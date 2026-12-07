@@ -294,6 +294,29 @@ void main() {
       expect(left.unacknowledged, isTrue);
     });
 
+    // An earlier flush's write of it committed after its timeout; the entry
+    // may have been changed since, and a repeat set would replace it whole.
+    test('leaves an entry the server already has unwritten, and takes its '
+        'log off the queue', () async {
+      final ProviderContainer container = await signedIn();
+      final FakeTrackerWrites writes = FakeTrackerWrites()
+        ..server['activities/a'] = <String, Object?>{'ownerID': 'u1'};
+      final _QueueBridge bridge = _QueueBridge(<QueuedLog>[
+        _log('a', now.subtract(const Duration(hours: 3))),
+      ]);
+
+      await flushQueuedLogs(
+        bridge: bridge,
+        writes: writes,
+        rejected: container.read(rejectedWritesProvider.notifier),
+        uid: 'u1',
+        now: now,
+      );
+
+      expect(writes.writes, isEmpty);
+      expect(bridge.queue, isEmpty);
+    });
+
     // testWidgets, which demangles the stack reportError prints.
     testWidgets('a refused write leaves the queue too', (tester) async {
       final ProviderContainer container = await signedIn();
@@ -498,6 +521,19 @@ void main() {
       );
       expect(ops(writes.writes), <String>['recordActivity:a']);
       expect(writes.checked, <String>['activities/b']);
+      expect(left.unacknowledged, isFalse);
+      expect(bridge.queue, isEmpty);
+    });
+
+    testWidgets('leaves an entry the server already has unwritten, and '
+        'takes its log off the queue', (tester) async {
+      final FakeTrackerWrites writes = FakeTrackerWrites()
+        ..server['activities/a'] = <String, Object?>{'ownerID': 'u1'};
+      final (FlushLeft left, _QueueBridge bridge) = await flushOnce(
+        tester,
+        writes,
+      );
+      expect(ops(writes.writes), isEmpty);
       expect(left.unacknowledged, isFalse);
       expect(bridge.queue, isEmpty);
     });
