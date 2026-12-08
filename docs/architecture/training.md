@@ -15,7 +15,9 @@ WorkoutKit on the phone; the Watch app itself holds nothing of Train's.
 
 **Engine** (`lib/train/`, pure Dart, `test/train_engine_test.dart`). `programme.dart`: the §3.3 weeks as one table
 (weeks 1 to 4 rebuild from very little, 5 is the base, 7 adds intervals), the exercises with a variant for each kit,
-and movement snacks. `plan.dart`: `trainState` replays the logs from `TrainingProfile.startWeek` at `weekSetAt`
+and movement snacks. `gym_menu.dart` (exported by `programme.dart`): the gym variants the coach may program when the
+kit includes `Equipment.gym` (barbell, machine and cable lifts, each `needs: {gym}`); the table never serves them.
+`plan.dart`: `trainState` replays the logs from `TrainingProfile.startWeek` at `weekSetAt`
 (advance after a clean week: no bad check-in and 80 % done, an unanswered next-morning check counting as fine; drop back
 a week after a bad check-in, at most once in 7 days and never below the start week, so bad days hold the plan rather
 than wind it back) and `upcoming` places the week on the chosen weekdays, serving nothing until a start week exists.
@@ -96,7 +98,8 @@ segment angles held at one anchor joint, with planted hands or feet solved by tw
 side views; a move whose arms work out to the sides (overhead press, breathe, stretch) is a front view
 (`resolveFront`, `FigureDef.frontView`), both sides at full strength. Each id in
 `figures.dart` is two to four eased keyframes or, for gait, cycling, stairs and the elliptical, a function of the loop
-position, plus props (floor, bench, box, bar, bike, rower, dumbbells, kettlebell) and an optional faint path of one
+position, plus props (floor, bench, box, bar, bike, rower, dumbbells, kettlebell, a barbell's plate end on, seats,
+pads, cable stations and the leg-press sled) and an optional faint path of one
 joint. Colours come from the theme: the working segments in `primary` at full strength, the rest of the body in
 `onSurface` blended toward the surface, far limbs fainter, props in `outline`. With animations disabled or
 `animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.

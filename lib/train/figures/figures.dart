@@ -258,14 +258,7 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
     extent: const Rect.fromLTRB(-0.05, 0, 0.6, 0.35),
   ),
   'romanianDeadlift': _keys(
-    const <Key>[
-      (Pose(upper: 4, fore: 4), 0.4, 1.8),
-      (
-        Pose(torso: 115, head: 12, thigh: 35, shin: -3, upper: -8, fore: -8),
-        0.3,
-        1.3,
-      ),
-    ],
+    _hingeKeys,
     still: 1,
     highlight: _both(<String>['thigh']),
     trace: 'wrist',
@@ -323,18 +316,7 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
     },
   ),
   'row': _keys(
-    const <Key>[
-      (
-        Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: 0, fore: 0),
-        0.3,
-        0.9,
-      ),
-      (
-        Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: -75, fore: -8),
-        0.4,
-        1.4,
-      ),
-    ],
+    _rowKeys,
     still: 1,
     highlight: _both(<String>['upper', 'fore']),
     trace: 'wrist',
@@ -585,6 +567,35 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
     highlight: _both(<String>['thigh']),
     ground: true,
   ),
+  'backSquat': _barbellSquat(front: false),
+  'frontSquat': _barbellSquat(front: true),
+  'deadlift': _deadlift(),
+  'romanianDeadliftBar': _keys(
+    _hingeKeys,
+    still: 1,
+    highlight: _both(<String>['thigh']),
+    trace: 'wrist',
+    back: (PropCanvas c, Rig r, double t) => _plate(c, r['wrist']),
+    front: (PropCanvas c, Rig r, double t) => _barEnd(c, r['wrist']),
+  ),
+  'rowBar': _keys(
+    _rowKeys,
+    still: 1,
+    highlight: _both(<String>['upper', 'fore']),
+    trace: 'wrist',
+    back: (PropCanvas c, Rig r, double t) => _plate(c, r['wrist']),
+    front: (PropCanvas c, Rig r, double t) => _barEnd(c, r['wrist']),
+  ),
+  'hipThrustBar': _hipThrust(barbell: true),
+  'benchPress': _benchPress(incline: false),
+  'inclinePress': _benchPress(incline: true),
+  'overheadPressBar': _overheadPressBar(),
+  'latPulldown': _latPulldown(),
+  'cableRow': _cableRow(),
+  'legPress': _legPress(),
+  'legExtension': _seatedLeg(curl: false),
+  'legCurlMachine': _seatedLeg(curl: true),
+  'facePull': _facePull(),
 };
 
 void _bench(PropCanvas c, double left, double right, double top) {
@@ -900,7 +911,7 @@ void _frontDumbbell(PropCanvas c, Offset w) {
   );
 }
 
-FigureDef _hipThrust() {
+FigureDef _hipThrust({bool barbell = false}) {
   const Offset shoulder = Offset(0, 0.44);
   const Offset foot = Offset(0.93, 0);
   Pose p(
@@ -931,7 +942,13 @@ FigureDef _hipThrust() {
     still: 1,
     highlight: <String>{'thigh'},
     trace: 'hip',
-    back: (PropCanvas c, Rig r, double t) => _bench(c, -0.55, 0.06, 0.38),
+    back: (PropCanvas c, Rig r, double t) {
+      _bench(c, -0.55, 0.06, 0.38);
+      if (barbell) _plate(c, _onFloor(r['hip']));
+    },
+    front: barbell
+        ? (PropCanvas c, Rig r, double t) => _barEnd(c, _onFloor(r['hip']))
+        : null,
     extent: const Rect.fromLTRB(-0.55, 0, 0.06, 0.38),
   );
 }
@@ -1046,4 +1063,384 @@ List<Offset> _clipX(List<Offset> pts, double left, double right) {
     out.add(e);
   }
   return out;
+}
+
+const List<Key> _hingeKeys = <Key>[
+  (Pose(upper: 4, fore: 4), 0.4, 1.8),
+  (
+    Pose(torso: 115, head: 12, thigh: 35, shin: -3, upper: -8, fore: -8),
+    0.3,
+    1.3,
+  ),
+];
+
+const List<Key> _rowKeys = <Key>[
+  (
+    Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: 0, fore: 0),
+    0.3,
+    0.9,
+  ),
+  (
+    Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: -75, fore: -8),
+    0.4,
+    1.4,
+  ),
+];
+
+/// A full-size plate's radius: a loaded bar on the floor sits this high.
+const double _plateRadius = 0.22;
+
+/// A barbell seen end on: the plate behind the figure.
+void _plate(PropCanvas c, Offset bar) {
+  c.circle(bar, _plateRadius, fill: false);
+  c.circle(bar, 0.12, fill: false);
+}
+
+/// The bar's end, drawn over the hand that holds it.
+void _barEnd(PropCanvas c, Offset bar) => c.circle(bar, 0.03);
+
+Offset _onFloor(Offset bar) => Offset(bar.dx, math.max(bar.dy, _plateRadius));
+
+FigureDef _barbellSquat({required bool front}) {
+  // The arms follow the torso so the bar stays on the shoulders as it leans.
+  Pose p(double torso, double head, double thigh, double shin) => Pose(
+    torso: torso,
+    head: head,
+    thigh: thigh,
+    shin: shin,
+    upper: front ? torso - 90 : torso - 200,
+    fore: front ? torso + 70 : torso - 15,
+  );
+  final List<Key> keys = front
+      ? <Key>[(p(180, 0, 0, 0), 0.6, 1.5), (p(160, 8, 92, -36), 0.3, 1.3)]
+      : <Key>[(p(180, 0, 0, 0), 0.6, 1.5), (p(140, 22, 90, -34), 0.3, 1.3)];
+  Offset bar(Rig r) {
+    final Offset spine = (r['shoulder'] - r['hip']) / Bones.torso;
+    final Offset forward = Offset(spine.dy, -spine.dx);
+    return r['shoulder'] + forward * (front ? 0.09 : -0.07) - spine * 0.02;
+  }
+
+  return _keys(
+    keys,
+    still: 1,
+    highlight: _both(<String>['thigh', 'shin']),
+    trace: 'hip',
+    back: (PropCanvas c, Rig r, double t) => _plate(c, bar(r)),
+    front: (PropCanvas c, Rig r, double t) => _barEnd(c, bar(r)),
+    extent: const Rect.fromLTRB(-0.3, 0, 0.3, 1.7),
+  );
+}
+
+FigureDef _deadlift() {
+  const Offset floorBar = Offset(0.06, _plateRadius);
+  final List<Key> keys = <Key>[
+    (
+      const Pose(
+        torso: 120,
+        head: 18,
+        thigh: 72,
+        shin: -24,
+        hand: floorBar,
+        hand2: floorBar,
+      ),
+      0.5,
+      1.3,
+    ),
+    (const Pose(hand: Offset(0.04, 0.82), hand2: Offset(0.04, 0.82)), 0.4, 1.5),
+  ];
+  return _keys(
+    keys,
+    still: 0,
+    highlight: _both(<String>['thigh']),
+    trace: 'wrist',
+    back: (PropCanvas c, Rig r, double t) => _plate(c, r['wrist']),
+    front: (PropCanvas c, Rig r, double t) => _barEnd(c, r['wrist']),
+  );
+}
+
+FigureDef _benchPress({required bool incline}) {
+  const double top = 0.45;
+  const Offset hip = Offset(0, 0.56);
+  final Offset foot = incline
+      ? const Offset(0.5, 0.07)
+      : const Offset(-0.55, 0.07);
+  Pose p(double upper, double fore) => Pose(
+    torso: incline ? 235 : 90,
+    head: incline ? -25 : 0,
+    upper: upper,
+    fore: fore,
+    foot: incline ? 90 : 60,
+    legBend: incline ? 1 : -1,
+    anchor: 'hip',
+    at: hip,
+    ankle: foot,
+    ankle2: foot,
+  );
+  final List<Key> keys = incline
+      ? <Key>[(p(172, 175), 0.4, 1.8), (p(15, 150), 0.4, 1.0)]
+      : <Key>[(p(178, 180), 0.4, 1.8), (p(285, 178), 0.4, 1.0)];
+  return _keys(
+    keys,
+    still: 0,
+    highlight: _both(<String>['upper', 'fore']),
+    trace: 'wrist',
+    back: (PropCanvas c, Rig r, double t) {
+      if (incline) {
+        final Offset spine = (r['shoulder'] - r['hip']) / Bones.torso;
+        final Offset behind = Offset(-spine.dy, spine.dx) * 0.11;
+        c.box(Rect.fromLTRB(-0.12, top - 0.1, 0.3, top));
+        c.line(
+          r['hip'] + behind,
+          r['shoulder'] + behind + spine * 0.12,
+          weight: 1.6,
+        );
+        c.line(const Offset(0.05, top - 0.1), Offset.zero);
+      } else {
+        _bench(c, -0.3, 0.85, top);
+        _plate(c, r['wrist']);
+      }
+    },
+    front: (PropCanvas c, Rig r, double t) =>
+        incline ? _dumbbells(c, r) : _barEnd(c, r['wrist']),
+    extent: incline
+        ? const Rect.fromLTRB(-0.55, 0, 0.6, 0.9)
+        : const Rect.fromLTRB(-0.3, 0, 0.85, 0.45),
+  );
+}
+
+FigureDef _overheadPressBar() {
+  final List<Key> keys = <Key>[
+    (const Pose(upper: 50, fore: 172), 0.4, 1.0),
+    (const Pose(upper: 160, fore: 165), 0.4, 1.5),
+  ];
+  return _keys(
+    keys,
+    still: 1,
+    frontView: true,
+    highlight: _both(<String>['upper', 'fore']),
+    trace: 'wrist',
+    extent: const Rect.fromLTRB(-0.75, 1.2, 0.75, 2.4),
+    front: (PropCanvas c, Rig r, double t) {
+      final double y = (r['wrist'].dy + r['wrist2'].dy) / 2;
+      final double reach = math.max(r['wrist'].dx, -r['wrist2'].dx) + 0.22;
+      c.line(Offset(-reach - 0.06, y), Offset(reach + 0.06, y), weight: 1.2);
+      for (final double side in <double>[-1, 1]) {
+        c.box(
+          Rect.fromCenter(
+            center: Offset(side * reach, y),
+            width: 0.05,
+            height: 2 * _plateRadius,
+          ),
+          radius: 0.015,
+        );
+      }
+    },
+  );
+}
+
+void _seat(PropCanvas c, Offset hip, {double back = 0}) {
+  c.box(
+    Rect.fromLTRB(hip.dx - 0.2, hip.dy - 0.16, hip.dx + 0.25, hip.dy - 0.08),
+  );
+  c.line(Offset(hip.dx, hip.dy - 0.16), Offset(hip.dx, 0));
+  if (back > 0) {
+    c.line(
+      Offset(hip.dx - 0.16, hip.dy - 0.08),
+      Offset(hip.dx - 0.2, hip.dy - 0.08 + back),
+      weight: 1.6,
+    );
+  }
+}
+
+FigureDef _latPulldown() {
+  const Offset hip = Offset(0, 0.58);
+  const Offset pulley = Offset(0.03, 2.25);
+  Pose p(double torso, Offset bar) => Pose(
+    torso: torso,
+    head: 180 - torso + 6,
+    thigh: 90,
+    shin: 0,
+    anchor: 'hip',
+    at: hip,
+    hand: bar,
+    hand2: bar,
+    armBend: 1,
+  );
+  final List<Key> keys = <Key>[
+    (p(188, const Offset(0.0, 1.62)), 0.4, 1.2),
+    (p(196, const Offset(0.03, 1.04)), 0.4, 1.6),
+  ];
+  return _keys(
+    keys,
+    still: 1,
+    highlight: _both(<String>['upper', 'fore']),
+    trace: 'wrist',
+    extent: const Rect.fromLTRB(-0.3, 0, 0.5, 2.3),
+    back: (PropCanvas c, Rig r, double t) {
+      _seat(c, hip);
+      c.box(const Rect.fromLTRB(0.16, 0.66, 0.42, 0.72), radius: 0.03);
+      c.line(r['wrist'], pulley, weight: 0.5, faint: true);
+      c.circle(pulley, 0.05, fill: false);
+    },
+    front: (PropCanvas c, Rig r, double t) => c.circle(r['wrist'], 0.03),
+  );
+}
+
+FigureDef _cableRow() {
+  const Offset hip = Offset(0, 0.38);
+  const Offset foot = Offset(0.78, 0.2);
+  const Offset pulley = Offset(1.12, 0.6);
+  Pose p(double torso, Offset hand) => Pose(
+    torso: torso,
+    head: 180 - torso,
+    foot: 170,
+    anchor: 'hip',
+    at: hip,
+    ankle: foot,
+    ankle2: foot,
+    hand: hand,
+    hand2: hand,
+  );
+  final List<Key> keys = <Key>[
+    (p(160, const Offset(0.72, 0.6)), 0.3, 1.0),
+    (p(182, const Offset(0.18, 0.66)), 0.4, 1.5),
+  ];
+  return _keys(
+    keys,
+    still: 1,
+    highlight: _both(<String>['upper', 'fore']),
+    trace: 'wrist',
+    extent: const Rect.fromLTRB(-0.3, 0, 1.2, 0.9),
+    back: (PropCanvas c, Rig r, double t) {
+      c.box(const Rect.fromLTRB(-0.3, 0.22, 0.9, 0.3));
+      c.line(const Offset(-0.25, 0.22), const Offset(-0.25, 0));
+      c.line(const Offset(0.85, 0.22), const Offset(0.85, 0));
+      c.line(const Offset(0.86, 0.3), const Offset(0.86, 0.12), weight: 1.4);
+      c.line(const Offset(1.15, 0), const Offset(1.15, 0.9));
+      c.line(r['wrist'], pulley, weight: 0.5, faint: true);
+      c.circle(pulley, 0.04, fill: false);
+    },
+    front: (PropCanvas c, Rig r, double t) => c.circle(r['wrist'], 0.03),
+  );
+}
+
+FigureDef _legPress() {
+  const Offset hip = Offset(0, 0.45);
+  const double line = 135;
+  Pose p(double reach) {
+    final Offset ankle = hip + dir(line) * reach;
+    return Pose(
+      torso: 245,
+      head: -45,
+      foot: 225,
+      upper: 175,
+      fore: 140,
+      anchor: 'hip',
+      at: hip,
+      ankle: ankle,
+      ankle2: ankle,
+      hand: const Offset(0.08, 0.42),
+      hand2: const Offset(0.08, 0.42),
+    );
+  }
+
+  final List<Key> keys = <Key>[(p(0.83), 0.4, 1.5), (p(0.42), 0.3, 1.2)];
+  return _keys(
+    keys,
+    still: 1,
+    highlight: _both(<String>['thigh', 'shin']),
+    trace: 'ankle',
+    extent: const Rect.fromLTRB(-0.55, 0, 0.95, 1.25),
+    back: (PropCanvas c, Rig r, double t) {
+      final Offset spine = (r['shoulder'] - r['hip']) / Bones.torso;
+      final Offset under = Offset(-spine.dy, spine.dx) * 0.1;
+      c.line(
+        r['hip'] + under,
+        r['shoulder'] + under + spine * 0.12,
+        weight: 1.6,
+      );
+      c.box(Rect.fromLTRB(-0.2, hip.dy - 0.14, 0.15, hip.dy - 0.08));
+      c.line(Offset(0, hip.dy - 0.14), Offset.zero);
+      c.line(
+        hip + dir(line) * 0.3,
+        hip + dir(line) * 1.05,
+        weight: 0.6,
+        faint: true,
+      );
+      c.line(hip + dir(line) * 1.05, Offset((hip + dir(line) * 1.05).dx, 0));
+    },
+    front: (PropCanvas c, Rig r, double t) {
+      final Offset plate = r['ankle'] + dir(line) * 0.04;
+      c.line(
+        plate + dir(line + 90) * 0.24,
+        plate - dir(line + 90) * 0.16,
+        weight: 1.6,
+      );
+    },
+  );
+}
+
+FigureDef _seatedLeg({required bool curl}) {
+  const Offset hip = Offset(0, 0.6);
+  Pose p(double shin) => Pose(
+    torso: 176,
+    thigh: 90,
+    shin: shin,
+    foot: shin + 90,
+    upper: 10,
+    fore: 60,
+    anchor: 'hip',
+    at: hip,
+  );
+  final List<Key> keys = curl
+      ? <Key>[(p(82), 0.3, 1.2), (p(-10), 0.4, 1.8)]
+      : <Key>[(p(-5), 0.3, 1.2), (p(82), 0.6, 1.8)];
+  return _keys(
+    keys,
+    still: 1,
+    highlight: _both(<String>['shin']),
+    trace: 'ankle',
+    extent: const Rect.fromLTRB(-0.3, 0, 0.95, 1.1),
+    back: (PropCanvas c, Rig r, double t) {
+      _seat(c, hip, back: 0.55);
+      c.line(Offset(r['knee'].dx, hip.dy - 0.12), Offset(r['knee'].dx, 0.06));
+      if (curl) {
+        c.box(
+          Rect.fromLTRB(0.12, hip.dy + 0.13, 0.4, hip.dy + 0.19),
+          radius: 0.03,
+        );
+      }
+    },
+    front: (PropCanvas c, Rig r, double t) {
+      final Offset along = (r['ankle'] - r['knee']) / Bones.shin;
+      final Offset side = Offset(along.dy, -along.dx) * (curl ? -1 : 1);
+      c.circle(r['ankle'] - along * 0.06 + side * 0.07, 0.05);
+      c.line(r['knee'], r['ankle'] + side * 0.07, weight: 0.5, faint: true);
+    },
+  );
+}
+
+FigureDef _facePull() {
+  const Offset pulley = Offset(1.05, 1.75);
+  final List<Key> keys = <Key>[
+    (const Pose(upper: 108, fore: 110), 0.3, 1.1),
+    (const Pose(upper: 115, fore: 222, head: 4), 0.5, 1.4),
+  ];
+  return _keys(
+    keys,
+    still: 1,
+    highlight: _both(<String>['upper']),
+    trace: 'wrist',
+    extent: const Rect.fromLTRB(-0.3, 0, 1.15, 1.9),
+    back: (PropCanvas c, Rig r, double t) {
+      c.line(const Offset(1.1, 0), const Offset(1.1, 1.9));
+      c.circle(pulley, 0.04, fill: false);
+      c.line(r['wrist'], pulley, weight: 0.5, faint: true);
+    },
+    front: (PropCanvas c, Rig r, double t) => c.line(
+      r['wrist'] + const Offset(0, 0.05),
+      r['wrist'] - const Offset(0, 0.05),
+      weight: 1.4,
+    ),
+  );
 }
