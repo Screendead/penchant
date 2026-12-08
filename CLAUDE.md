@@ -246,7 +246,7 @@ the backup's key.
 
 **Claude features** (`claude-features.md`, `ask-and-analyst.md`, `server.md`). Note reader, follow-up question, tag
 older notes, tidy my tags, weekly review in words, Ask, Analyst, Letter, Say it, Catch up and Train's coach: each off by default or
-sent only on a tap, each a callable in `functions/` with its own daily cap, refusing a guest or an unverified email
+sent only on a tap (the coach also sends unasked while "Let the coach run my plan" is on; Jack, 2026-12-08), each a callable in `functions/` with its own daily cap, refusing a guest or an unverified email
 (`claudeAllowedProvider`, `verifiedCaller`), and logging reason codes and counts only, never content. Each doc says
 exactly what is sent. Ask's model SQL runs on the device under the layers in `lib/ask/journal_db.dart` and no row or
 result leaves it; the Analyst sends cut results from a figures-only database that holds no note text. Server and device run the same checks on a reply
@@ -257,7 +257,8 @@ never name a habit or amount, and their actions are foreground (a background act
 count in totals, Insights, Ask or the letter.
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
-Train's coach's weekly Health trends while its opt-in switch is on (Jack, 2026-12-08; `training.md`). The
+Train's coach's Health share (weekly trends, 14 days of steps and workout minutes) while its opt-in switch is on
+(Jack, 2026-12-08; `training.md`). The
 only Health writes are a strength habit's entries, on the person's say-so, and their types never join `readTypes`.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
 types. Comparisons share the page's false-discovery family.
@@ -282,7 +283,8 @@ keeps nothing of the user's after a run.
 
 **Train** (`training.md`). A training programme whose rules and numbers come only from `docs/fitness/evidence.md`,
 started at the week the person picks (`TrainingProfile.startWeek`, sealed; absent asks once). Choosing a week restamps
-`weekSetAt`, from which the replay starts; logs are never wiped. Nothing read from Health leaves the device.
+`weekSetAt`, from which the replay starts; logs are never wiped. Nothing read from Health or the journal leaves the device except through the coach's
+off-by-default switches (Jack, 2026-12-08): Health as above, habits as 28 days of daily totals.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

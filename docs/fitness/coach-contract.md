@@ -616,10 +616,13 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   `coachMessageTextProvider` through `CoachStore.readMessage`; `RewardsStrip` on Train, opening
   `RewardsPage` at `/train/record`. A log's `LogFact.sets` is empty (no `results` yet), so no personal
   best is found. The home kit question leaves `Equipment.gym` to `kit.gym`.
+- The three switches are in Train settings. `coachTurnRequest` gates `health` and `habits` itself, and the habits
+  switch writes the intake's `habits.share` answer, so the two never disagree. The all-on request is `request` in
+  `functions/coach_talk_fixture.json`, checked by both sides.
 - Not yet built: proactive turns and notifications 6050 to 6053, the ledger closing days (`closeDays`
   is never called, so the ledger stays empty outside tests), storing `newMedals`, `longestStreak` and
   `bestLevel`, the award moment, `OwedCard` and "Make it up" on Train, `IntakeCard` on Train,
-  `stats: coachStats(...)` in `turn.dart`, the Health, Habits and "run my plan" switches in Settings,
+  `stats: coachStats(...)` in `turn.dart`,
   `results` in the request, restore and export of the two collections (so `Account.ownedCollections`
   does not list them yet), and Dart tests of the applier.
 
