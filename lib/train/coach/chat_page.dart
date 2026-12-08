@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,8 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/coach/voice/coach_voice.dart';
+import 'package:tracker/train/coach/voice/voice_widgets.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/sync_status.dart';
 
@@ -52,16 +56,30 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
   bool _busy = false;
   TurnAsk? _failedAsk;
   TalkFailure? _failure;
+  late final CoachVoice _voice = CoachVoice(
+    speech: ref.read(coachSpeechProvider),
+    text: _text,
+    send: () async {
+      await _send();
+      return _failure == null;
+    },
+  );
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual(
+      coachMessagesProvider,
+      (_, AsyncValue<List<StoredMessage>> next) => _voice.messages(next.value),
+      fireImmediately: true,
+    );
     _text.addListener(_typed);
   }
 
   @override
   void dispose() {
     _text.removeListener(_typed);
+    _voice.dispose();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -86,11 +104,11 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
     });
   }
 
-  void _say(String words) {
+  Future<void> _say(String words) async {
     if (words.isEmpty || _busy || ref.read(proactiveCoachProvider).running) {
       return;
     }
-    _run(
+    await _run(
       TurnAsk(
         triggers: const <CoachTrigger>[CoachTrigger.message],
         text: words,
@@ -98,18 +116,19 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
     );
   }
 
-  void _send() {
+  Future<void> _send() async {
     final String words = _text.text.trim();
     if (words.isEmpty || _busy || ref.read(proactiveCoachProvider).running) {
       return;
     }
+    _voice.sending();
     _text.clear();
-    _say(words);
+    await _say(words);
   }
 
   void _quick(String? words) {
     if (words != null) {
-      _say(words);
+      unawaited(_say(words));
       return;
     }
     _text.value = const TextEditingValue(
@@ -156,6 +175,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
           _DayLabel(day: startOfDay(m.message.at), today: today),
       ],
     ];
+    _voice.canListen = ref.watch(coachCanListenProvider).value ?? false;
 
     return Scaffold(
       body: SafeArea(
@@ -181,6 +201,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                       ),
                     ),
                   ),
+                  CoachTalkToggle(voice: _voice),
                 ],
               ),
             ),
@@ -198,6 +219,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                       ],
                     ),
             ),
+            CoachVoiceStrip(voice: _voice),
             _Centred(
               child: _Composer(
                 controller: _text,
@@ -205,6 +227,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                 busy: busy,
                 onSend: _send,
                 onQuick: _text.text.trim().isEmpty && !busy ? _quick : null,
+                mic: CoachMicButton(voice: _voice, enabled: !busy),
               ),
             ),
           ],
@@ -291,6 +314,7 @@ class _Composer extends StatelessWidget {
     required this.busy,
     required this.onSend,
     required this.onQuick,
+    required this.mic,
   });
 
   final TextEditingController controller;
@@ -300,6 +324,9 @@ class _Composer extends StatelessWidget {
 
   /// Null hides the quick replies.
   final void Function(String? words)? onQuick;
+
+  /// Dictation, between the field and Send.
+  final Widget mic;
 
   @override
   Widget build(BuildContext context) {
@@ -352,6 +379,7 @@ class _Composer extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: DialSpace.xs),
+              mic,
               FilledButton(
                 onPressed: busy || controller.text.trim().isEmpty
                     ? null

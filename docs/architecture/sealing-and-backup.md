@@ -97,4 +97,5 @@ are in `Account.ownedCollections`, so deletion, backup, export and restore cover
 destination path with `rev` 1 and renames each verdict's and commendation's `messageId` to the restored message's id
 (`restoredStateBytes`); a state the backup's key cannot open is skipped under "earlier key". A state that will not
 open on the device shows as blank, and every write to it is refused (`unreadable`) rather than replace what another
-key wrote; after "Start a new journal" that leaves the coach's state unwritable until the document is deleted.
+key wrote, so "Start a new journal" deletes the state and every coach message (`CoachStore.forget`, not awaited:
+offline it waits for the connection).

@@ -23,6 +23,7 @@ import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/coach/chat_page.dart';
 import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
 import 'package:tracker/train/coach/proactive.dart';
+import 'package:tracker/train/coach/store.dart' show coachStateProvider;
 import 'package:tracker/train/coach/talk.dart' show coachCallProvider;
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/rewards/award_moment.dart';
@@ -795,6 +796,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       today: today,
       note: ref.watch(coachNoteProvider).value,
       resultTag: TrainPage.coachTag,
+      coachRunsPlan: ref.watch(coachStateProvider).value?.runsPlan ?? false,
       onAccount: () => Navigator.of(context).pushNamed('/settings/account'),
       onReview: (BuildContext from) => _review(
         from,

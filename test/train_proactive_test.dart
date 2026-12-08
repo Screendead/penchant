@@ -568,4 +568,7 @@ class _Store implements CoachStore {
     messages.add(message);
     return id ?? newMessageId();
   }
+
+  @override
+  Future<void> forget(String uid) async {}
 }

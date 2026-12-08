@@ -17,6 +17,7 @@ import 'package:tracker/journal_key/recovery_key_state.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/coach/store.dart';
 
 import '../fake_account.dart';
 import '../fakes.dart';
@@ -67,6 +68,13 @@ class _FakeActions implements RecoveryKeyActions {
     }
     newJournals++;
   }
+}
+
+class _CoachStore extends Fake implements CoachStore {
+  final List<String> forgotten = <String>[];
+
+  @override
+  Future<void> forget(String uid) async => forgotten.add(uid);
 }
 
 class _Locked extends Notifier<bool> {
@@ -463,6 +471,7 @@ void main() {
       bool enabled = true,
       bool signedIn = true,
       FakeAccount? account,
+      CoachStore? coach,
     }) async {
       final _FakeActions actions = _FakeActions(outcome: outcome, fails: fails);
       await tester.pumpWidget(
@@ -471,6 +480,7 @@ void main() {
             journalNeedsRecoveryKeyProvider.overrideWithValue(locked),
             recoveryKeyActionsProvider.overrideWithValue(actions),
             accountProvider.overrideWithValue(account ?? FakeAccount()),
+            coachStoreProvider.overrideWithValue(coach ?? _CoachStore()),
           ],
           const Text('journal'),
           enabled: enabled,
@@ -565,7 +575,8 @@ void main() {
     testWidgets("I've lost my key explains, then starts a new journal", (
       tester,
     ) async {
-      final _FakeActions actions = await pumpEntry(tester);
+      final _CoachStore coach = _CoachStore();
+      final _FakeActions actions = await pumpEntry(tester, coach: coach);
       await tester.tap(find.text(RecoveryKeyCopy.lostKey));
       await tester.pumpAndSettle();
       expect(find.text(RecoveryKeyCopy.lostBody), findsOneWidget);
@@ -574,19 +585,23 @@ void main() {
       await tester.tap(find.text(RecoveryKeyCopy.startNewJournal));
       await tester.pumpAndSettle();
       expect(actions.newJournals, 1);
+      // The old coach state would refuse every write under the new key.
+      expect(coach.forgotten, <String>['u']);
       expect(find.byType(RecoveryKeyLostPage), findsNothing);
     });
 
     testWidgets('a new journal that fails stays on the page and says so', (
       tester,
     ) async {
-      await pumpEntry(tester, fails: true);
+      final _CoachStore coach = _CoachStore();
+      await pumpEntry(tester, fails: true, coach: coach);
       await tester.tap(find.text(RecoveryKeyCopy.lostKey));
       await tester.pumpAndSettle();
       await tester.tap(find.text(RecoveryKeyCopy.startNewJournal));
       await tester.pumpAndSettle();
       expect(find.byType(RecoveryKeyLostPage), findsOneWidget);
       expect(find.text(RecoveryKeyCopy.startNewFailed), findsOneWidget);
+      expect(coach.forgotten, isEmpty);
     });
 
     testWidgets("Keep looking goes back to the entry page", (tester) async {

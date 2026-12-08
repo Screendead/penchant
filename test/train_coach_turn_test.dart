@@ -347,6 +347,29 @@ void main() {
     expect(all, fixture['request']);
   });
 
+  group('coachText', () {
+    // functions/coach_talk.js refuses the whole request over one of these.
+    final RegExp control = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);
+
+    test('drops control and format characters, keeps line breaks', () {
+      const String typed =
+          'Knee​ sore‮\r\nskip\tlegs\u0007\rok \u{1F468}‍\u{1F469}';
+      final String out = coachText(typed, 1000, lines: true)!;
+      expect(out, 'Knee sore\nskiplegs\nok \u{1F468}\u{1F469}');
+      expect(control.hasMatch(out.replaceAll('\n', '')), isFalse);
+    });
+
+    test('a one-line field turns breaks into spaces', () {
+      expect(coachText('Bad knee\nleft side­', 200), 'Bad knee left side');
+    });
+
+    test('cuts after cleaning, never inside a surrogate pair', () {
+      expect(coachText('​abc', 3), 'abc');
+      expect(coachText('ab\u{1F4AA}', 3), 'ab');
+      expect(coachText(null, 3), isNull);
+    });
+  });
+
   group('coachHabitShares', () {
     test('unarchived habits this device can read, oldest first', () {
       expect(

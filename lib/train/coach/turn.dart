@@ -48,8 +48,23 @@ String? _cut(String? s, int max) {
   return s.substring(0, end);
 }
 
-// What functions/coach_talk.js refuses in a one-line string.
+// What functions/coach_talk.js refuses in a string; a line break is the
+// one control a multi-line field accepts.
 final RegExp _control = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);
+final RegExp _breaks = RegExp(r'\r\n?|\n');
+
+/// [s] as the coach's server accepts it: control and format characters
+/// (a zero-width joiner, a bidi mark, a tab) removed, line breaks kept as
+/// `\n` where [lines] allows them and made spaces where not, cut to [max].
+/// The server refuses the whole request over one such character.
+String? coachText(String? s, int max, {bool lines = false}) {
+  if (s == null) return null;
+  final String clean = s
+      .split(_breaks)
+      .map((String line) => line.replaceAll(_control, ''))
+      .join(lines ? '\n' : ' ');
+  return _cut(clean, max);
+}
 
 /// One day's Health figures the coach is shown while the person shares
 /// Health: weekly means, VO2max medians, and 14 days of steps and workout
@@ -145,8 +160,8 @@ class CoachHabitShare {
   Map<String, Object?> toJson() {
     final List<DateTime> sorted = days.keys.toList()..sort();
     return <String, Object?>{
-      'name': _cut(name.replaceAll(_control, ''), 60),
-      'unit': _cut(unit.replaceAll(_control, ''), 20),
+      'name': coachText(name, 60),
+      'unit': coachText(unit, 20),
       'days': <Map<String, Object?>>[
         for (final DateTime d in sorted.skip(
           sorted.length > habitDays ? sorted.length - habitDays : 0,
@@ -245,7 +260,7 @@ Map<String, Object?> coachTurnRequest({
     'v': requestVersion,
     'triggers': <String>[for (final CoachTrigger t in triggers) t.name],
     'retryOf': ?retryOf?.name,
-    'text': ?_cut(text, maxPersonMessage),
+    'text': ?coachText(text, maxPersonMessage, lines: true),
     'checkInTopic': ?checkInTopic?.name,
     'now': <String, Object?>{
       'date': dayKey(today),
@@ -276,11 +291,11 @@ Map<String, Object?> coachTurnRequest({
             <String, Object?>{
               'id': e.key,
               'section': (q?.section ?? _sectionOf(e.key)).name,
-              'q': ?_cut(q?.text, 200),
+              'q': ?coachText(q?.text, 200),
               if (e.value.skipped)
                 'skipped': true
               else
-                'a': _cut(_answerText(e.value), 1000),
+                'a': coachText(_answerText(e.value), 1000, lines: true),
             },
       ],
       'coachQuestions': <Map<String, Object?>>[
@@ -288,7 +303,7 @@ Map<String, Object?> coachTurnRequest({
           <String, Object?>{
             'id': q.id,
             'section': q.section.name,
-            'q': q.text,
+            'q': coachText(q.text, 200),
             'state': switch (state.intake.answers[q.id]) {
               null => 'open',
               IntakeAnswer(skipped: true) => 'skipped',
@@ -304,7 +319,7 @@ Map<String, Object?> coachTurnRequest({
         <String, Object?>{
           'id': n.id,
           'topic': n.topic.name,
-          'note': n.note,
+          'note': coachText(n.note, 200),
           'at': dayKey(n.at),
         },
     ],
@@ -357,7 +372,7 @@ Map<String, Object?> coachTurnRequest({
           if (l.effort case final int e when e >= 6 && e <= 20) 'effort': e,
           'after': ?l.feltAfter?.name,
           'nextDay': ?l.feltNextDay?.name,
-          'note': ?_cut(l.note, 500),
+          'note': ?coachText(l.note, 500, lines: true),
           if (l.served?.minutes case final int m) 'minutes': m.clamp(0, 600),
           'makesUp': ?l.makesUp,
           'spec': ?l.served?.spec.toJson(),
@@ -415,7 +430,7 @@ Map<String, Object?> coachTurnRequest({
           <String, Object?>{
             'day': dayKey(m.day),
             'time': ?m.time,
-            'text': m.text,
+            'text': coachText(m.text, 300),
             'proteinG': ?m.proteinG,
             'kcal': ?m.kcal,
           },
@@ -436,7 +451,7 @@ Map<String, Object?> coachTurnRequest({
         <String, Object?>{
           'role': m.role.name,
           'at': '${dayKey(m.at)} ${_hhmm(m.at)}',
-          'text': _cut(m.text, 1000),
+          'text': coachText(m.text, 1000, lines: true),
         },
     ],
     'refused': <Map<String, Object?>>[

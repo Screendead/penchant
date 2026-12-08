@@ -114,7 +114,7 @@ rewards, standing, owed sessions and weekly verdicts, where a sting (a miss, a f
 removes a medal, commendation, verdict or high-water mark; gym exercises (`Equipment.gym`, `lib/train/gym_menu.dart`);
 distance medals read on the device from Health. The coach talks in the chat (`/train/coach`) and changes the plan by
 actions the device checks and applies (`apply.dart`), writing weeks into `coachState`; the table programme serves any
-week it has not written. The older week card ("Review my week", "Ask your coach") still only suggests. Claude's choices,
+week it has not written. The older week card ("Review my week", "Ask your coach") changes nothing; its foot says the plan is the table programme's, or the coach's while it runs the plan. The device strips the control and format characters the server refuses (`coachText` in `turn.dart`) from every text it sends, and "Start a new journal" deletes `coachState` and `coachMessages` (`CoachStore.forget`), since a state sealed under the old key refuses every write. Claude's choices,
 not Jack's: Sonnet 5.5 with 60 turns a day; at most 6 proactive turns a day and 4 triggers a turn; quiet after 48
 hours; the verdict from Sunday 17:00; the last 20 messages, 80 memory notes, 14 days of Health series and 28 days of
 habit totals sent; at most 2 purchase suggestions a week; standing 0 to 1000 with +20 kept, -40 missed, +10 made up,
@@ -141,6 +141,20 @@ an error row with Retry, an empty state that invites the first message, and quic
 easy", "Too hard" send; "Log a meal" fills the composer). The column stops at 720 pt on a Mac. Renders:
 `test/coach_chat_render_test.dart`. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s
 transcript; the contract's "Where PR 1 departs" says what the prompt carries that no check does.
+
+**Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`; Jack, 2026-12-08: "I want to be able
+to actually *talk* to the coach, not just type"). The chat's composer has a microphone where the device can recognise
+speech for the person's language on the device (`coachCanListenProvider`): the live words fill the field and nothing is
+sent until Send. "Talk" in the header is hands-free: `CoachVoice` listens, and after 1.5 s with no new words puts what
+was said through the composer's own Send, the same `TurnAsk` as typed words, so the coach receives only the transcript,
+never audio. A coach message that reaches the thread while Talk is on is read aloud (`speak` on the speech channel,
+the best premium or enhanced voice installed for the language); it keeps listening while it speaks, so the person can
+talk over it: words that are all the reply's own (the microphone hearing the speaker) do not count, any other word
+stops the voice and starts the next message without those echoed words. After the reply it listens afresh; a failed
+turn leaves it idle until Listen. Leaving the page stops both. Action cards still land in the thread. The strip above
+the composer says listening, answering or speaking, with a glyph that moves only without reduce motion. On a Mac
+without an on-device model for the language, Talk reads replies aloud and the person types. Whether the phone's voice
+processing keeps the loudspeaker out of the microphone needs a run on a device; the echo check is the fallback.
 
 **Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`,
 `test/train_intake_render_test.dart`). About 100 questions in 15 sections, one section to a full-screen page, every

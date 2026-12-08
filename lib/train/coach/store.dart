@@ -71,6 +71,11 @@ abstract interface class CoachStore {
 
   /// Writes [message] under [id] (or a fresh one) and returns the id.
   Future<String> addMessage(String uid, CoachMessage message, {String? id});
+
+  /// Deletes the state and every message, for a new journal: what the old
+  /// key sealed never opens again, and a state that will not open refuses
+  /// every write.
+  Future<void> forget(String uid);
 }
 
 /// The state's bytes before sealing, refused past [maxStateBytes].
@@ -256,6 +261,25 @@ class FirestoreCoachStore implements CoachStore {
           }),
     );
     return doc.id;
+  }
+
+  @override
+  Future<void> forget(String uid) async {
+    await _stateDoc(uid).delete();
+    while (true) {
+      final QuerySnapshot<Map<String, dynamic>> page = await _firestore
+          .collection(coachMessagesCollection)
+          .where('ownerID', isEqualTo: uid)
+          .limit(400)
+          .get();
+      if (page.docs.isEmpty) return;
+      final WriteBatch batch = _firestore.batch();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in page.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
   }
 }
 
