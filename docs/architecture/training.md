@@ -122,3 +122,11 @@ high-water marks are never taken away. Distance medals read workout distance fro
 (`workoutDistance` in `HealthChannel.swift`), never sent. The UI draws medals in `medal_glyph.dart` from theme colours,
 tiers told apart by rim shape; the award moment fades in still under reduce motion. Render with
 `flutter test test/train_rewards_render_test.dart --dart-define=RENDER_DIR=<dir>` and look after changing a glyph.
+
+**Proactive coaching** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`,
+`test/train_proactive_render_test.dart`). Each Train open closes the days since the last open into the ledger and
+stores new medals and the high-water marks in one `coachState` transaction, then, only while "Let the coach run my
+plan" is on, starts one turn with no words from the person for whatever is due (after a session, the week's start,
+the Sunday-evening verdict, a finished intake, a check-in whose time came, or 48 hours quiet), at most 6 a day.
+Notices 6050 (quiet) and 6051 to 6053 (check-ins) carry fixed words and no figures; a tap opens the chat and starts
+the turn. Details in `docs/fitness/coach-contract.md`, "Where PR 1 departs".

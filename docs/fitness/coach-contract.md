@@ -616,9 +616,19 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   `coachMessageTextProvider` through `CoachStore.readMessage`; `RewardsStrip` on Train, opening
   `RewardsPage` at `/train/record`. A log's `LogFact.sets` is empty (no `results` yet), so no personal
   best is found. The home kit question leaves `Equipment.gym` to `kit.gym`.
-- Not yet built: proactive turns and notifications 6050 to 6053, the ledger closing days (`closeDays`
-  is never called, so the ledger stays empty outside tests), storing `newMedals`, `longestStreak` and
-  `bestLevel`, the award moment, `OwedCard` and "Make it up" on Train, `IntakeCard` on Train,
+- Proactive turns, closing days and notices (`lib/train/coach/proactive.dart`). Each Train open closes
+  days into the ledger in one transaction with new medals (an `event` message each and the award moment),
+  `longestStreak`, `bestLevel` and, while the coach runs the plan, `lastContactAt`. The first close starts
+  at `takenOverAt`, or with none at the open's day. A past table day is `upcoming` as of that morning with
+  only earlier logs and no readiness. Then one turn joins the due triggers (at most 4, the server's limit),
+  6 a day counting failures held in memory. An occasion is done once any proactive coach message is written
+  on or after its start, since only the first trigger is stored; the week's start and verdict both open at
+  Sunday 17:00. A due check-in is cleared in its turn's transaction. `intakeDone` is retried at open when no
+  coach message follows the finish. Notices: 6050 quiet and 6051 to 6053 check-ins, payload `coach:quiet` or
+  `coach:checkIn` (the topic is read from the state), listed by `trainNotices` so sign-out cancels them; a
+  tap opens `/train/coach` and starts the turn. `stats` goes flat in the shape `coach_talk.js` accepts
+  (`coachStatsJson`), and the ledger's statuses come from the engine. Commendations show the award moment.
+- Not yet built: the award moment for later personal bests, `OwedCard` and "Make it up" on Train, `IntakeCard` on Train,
   `stats: coachStats(...)` in `turn.dart`, the Health, Habits and "run my plan" switches in Settings,
   `results` in the request, restore and export of the two collections (so `Account.ownedCollections`
   does not list them yet), and Dart tests of the applier.

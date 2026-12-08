@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/widgets/circle_button.dart';
@@ -40,6 +41,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
   }
 
   Future<void> _run(TurnAsk ask, {CoachTrigger? retryOf}) async {
+    ref.read(proactiveCoachProvider.notifier).clearFailure();
     setState(() {
       _busy = true;
       _failure = null;
@@ -72,8 +74,11 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<StoredMessage> messages =
         ref.watch(coachMessagesProvider).value ?? const <StoredMessage>[];
-    final TurnAsk? failedAsk = _failedAsk;
-    final TalkFailure? failure = _failure;
+    // A turn the coach opened shows here as the person's own would.
+    final ProactiveView proactive = ref.watch(proactiveCoachProvider);
+    final bool busy = _busy || proactive.running;
+    final TurnAsk? failedAsk = _failure == null ? proactive.ask : _failedAsk;
+    final TalkFailure? failure = _failure ?? proactive.failure;
 
     return Scaffold(
       body: SafeArea(
@@ -104,7 +109,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
             ),
             const OfflineBanner(),
             Expanded(
-              child: messages.isEmpty && !_busy
+              child: messages.isEmpty && !busy
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(DialSpace.gutter),
@@ -125,14 +130,14 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                         if (failure != null && failedAsk != null)
                           _Failed(
                             words: CoachChatPage.failed(failure.words),
-                            onRetry: _busy
+                            onRetry: busy
                                 ? null
                                 : () => _run(
                                     failedAsk,
                                     retryOf: failedAsk.triggers.first,
                                   ),
                           ),
-                        if (_busy)
+                        if (busy)
                           Padding(
                             padding: const EdgeInsets.all(DialSpace.s),
                             child: Text(
@@ -171,7 +176,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                   ),
                   const SizedBox(width: DialSpace.s),
                   FilledButton(
-                    onPressed: _busy ? null : _send,
+                    onPressed: busy ? null : _send,
                     child: const Text(CoachChatPage.send),
                   ),
                 ],
