@@ -44,6 +44,8 @@ class Block {
     this.target = const Target.none(),
     this.needs = const <Equipment>{},
     this.cue,
+    this.figure,
+    this.howTo = const <String>[],
   });
 
   /// Shown on the Watch as the step's name, so short: "Easy pace",
@@ -62,6 +64,13 @@ class Block {
 
   /// One line of form or feel, shown under the block in the app only.
   final String? cue;
+
+  /// The drawing the session player shows: one of `figureIds`
+  /// (lib/train/figures/exercise_figure.dart). Null draws the generic one.
+  final String? figure;
+
+  /// Two to four short steps on how to do it, for the session player.
+  final List<String> howTo;
 }
 
 /// Blocks repeated `iterations` times, as WorkoutKit's IntervalBlock.
