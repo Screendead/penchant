@@ -187,7 +187,7 @@ urges, check-ins and day notes. The only ids sent are variant ids and the reques
 | `profile` | age (from birth year), body kg, typed resting HR, weekdays, training time, kit, cardio activity |
 | `intake` | every answered question as `{id, section, q, a}` (skipped ones as `skipped: true`), the coach's questions with their state, and `reaskDue` |
 | `memory` | `[{id, topic, note, at: date}]` |
-| `plan` | the table's week and lighter week (the fallback); readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; and whether this week and next are authored |
+| `plan` | the table's week and lighter week (the fallback); readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; and whether this week and next are authored, with their Mondays as `weekStarts` (the only weeks `set_week` takes) |
 | `logs` | the last 28 days: `{ref?, day, title, kind, outcome, effort, after, nextDay, note, minutes, spec}`, with the snapshot as served |
 | `ledger` | the last 28 days' entries: `{ref, title, status: kept, partial, missed, owed, excused, writtenOff, madeUp}`, and every open owed entry |
 | `stats` | `CoachStats` (PR 3): standing points and level, its change this week, current and longest streak, sessions and minutes this week and last, done share over 4 weeks, owed count, moves in 14 days, medals in 14 days, `nextMedals` (the two closest, with progress) |
@@ -634,6 +634,17 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
 - Backup, export, restore and account deletion cover `coachState` and `coachMessages`
   (`Account.ownedCollections`, matched against `functions/cleanup.js` by a test). Restore reseals the state at the
   new path with `rev` 1 and renames each `messageId` to the restored message's id.
+- The request's `plan` carries `weekStarts`, this week's and next week's Mondays, because in trials
+  the model sent `set_week` for the week after next (the plan's 14 days reach into it).
+- The prompt has the model `remember` (topic health) the one guardrail line when it gives it, and
+  treats the matter as closed in later turns; nothing on the device or server checks the prose for
+  it. Nor does anything refuse a reply whose words claim a change it sent no action for: "you still
+  owe Wednesday" needs no action, so a word match would refuse good replies. Both rest on the prompt
+  and `functions/tools/coach-talk-trial.js`, which applies each reply to a simulated state
+  (`coach-talk-sim.js`, the device's applier and refusals in JavaScript) and flags likely
+  unbacked claims for a reader.
+- `test/train_coach_apply_test.dart` runs `coach_talk_fixture.json` through `CoachReply.fromJson`
+  and `checkAction`, and covers the applier's changes and refusals.
 - Not yet built: the award moment for later personal bests, `OwedCard` and "Make it up" on Train, `IntakeCard` on
   Train, and `results` in the request.
 

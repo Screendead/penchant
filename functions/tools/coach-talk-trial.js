@@ -1,14 +1,18 @@
 'use strict';
 
 // Runs one made-up conversation of about a dozen turns through the coach's
-// prompt, schema and checks with an API key, and prints each turn's message,
-// its actions with the checks' verdict on each, the time and the tokens, then
-// an estimate of the cost. Read the replies: the voice must be blunt and
-// pushing and the actions valid. Nothing here is anyone's real data.
-// Run: ANTHROPIC_API_KEY=... node functions/tools/coach-talk-trial.js [first-turn] [last-turn]
+// prompt and checks with an API key, applies each reply's actions to a
+// simulated state (coach-talk-sim.js) so the next turn sees them, and prints
+// each turn's message, its actions with what became of each, the time and the
+// tokens, then an estimate of the cost. A turn whose words claim a change
+// that no applied action made is flagged; read it, the flag is a guess. Read
+// every reply: the voice must be blunt and pushing and the actions valid.
+// Nothing here is anyone's real data.
+// Run: ANTHROPIC_API_KEY=... node functions/tools/coach-talk-trial.js [last-turn]
 
 const Anthropic = require('@anthropic-ai/sdk');
 const { checkTurnReply, messageRequest, parseMessage, validInput } = require('../coach_talk.js');
+const { CoachSim, weekday } = require('./coach-talk-sim.js');
 
 const MENU = [
   ['warm-up', 'Warm-up', 'mobility'],
@@ -67,29 +71,20 @@ const easy = {
   cooldown: [{ variant: 'walk', seconds: 300, zone: { type: 'hr', low: 50, high: 60 } }],
 };
 
-const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const dayKey = (d) => d.toISOString().slice(0, 10);
-const addDays = (key, n) => {
-  const d = new Date(`${key}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return dayKey(d);
-};
-const weekday = (key) => WEEKDAY[new Date(`${key}T00:00:00Z`).getUTCDay()];
-
 // A Wednesday, so this week has days behind and ahead of it.
 const TODAY = '2026-12-09';
 
-function plan(today, authored = { thisWeek: false, nextWeek: false }) {
-  const days = [];
-  for (let i = 0; i < 14; i++) {
-    const date = addDays(today, i);
-    const wd = weekday(date);
-    const sessions = [];
-    if (wd === 'Monday' || wd === 'Friday') sessions.push({ ref: `${date}/1`, key: 'n-w07-str-a', title: 'Strength A', kind: 'strength', minutes: 40, spec: strengthA });
-    if (wd === 'Wednesday' || wd === 'Saturday') sessions.push({ ref: `${date}/1`, key: 'n-w07-z2', title: 'Steady cardio', kind: 'easy', minutes: 40, spec: easy });
-    days.push({ date, weekday: wd, sessions });
+// The programme's table: Strength A Monday and Friday, steady cardio
+// Wednesday and Saturday.
+function table(date) {
+  const wd = weekday(date);
+  if (wd === 'Monday' || wd === 'Friday') {
+    return [{ ref: `${date}/1`, key: 'n-w07-str-a', title: 'Strength A', kind: 'strength', minutes: 40, spec: strengthA }];
   }
-  return { lighterWeek: false, readiness: 'go', authored, days };
+  if (wd === 'Wednesday' || wd === 'Saturday') {
+    return [{ ref: `${date}/1`, key: 'n-w07-z2', title: 'Steady cardio', kind: 'easy', minutes: 40, spec: easy }];
+  }
+  return [];
 }
 
 const INTAKE = [
@@ -109,7 +104,20 @@ const INTAKE = [
   ['motivation.why', 'motivation', 'Why now?', 'I am sick of being out of breath on stairs.'],
 ].map(([id, section, q, a]) => ({ id, section, q, a }));
 
-function base(now, overrides = {}) {
+const LOGS = [
+  { ref: '2026-12-07/1', day: '2026-12-07', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 14, after: 'fine', nextDay: 'fine', note: 'Lunges are dull. Goblet squats with the 12 kg, last set hard.', minutes: 40, spec: strengthA },
+  { ref: '2026-12-05/1', day: '2026-12-05', title: 'Steady cardio', kind: 'easy', outcome: 'done', effort: 11, after: 'good', nextDay: 'good', minutes: 40, spec: easy },
+  { ref: '2026-12-04/1', day: '2026-12-04', title: 'Strength A', kind: 'strength', outcome: 'partial', effort: 15, after: 'drained', nextDay: 'fine', note: 'Cut it short, late meeting.', minutes: 25, spec: strengthA },
+];
+const LEDGER = [
+  { ref: '2026-12-02/1', title: 'Steady cardio', status: 'owed' },
+  { ref: '2026-12-04/1', title: 'Strength A', status: 'partial' },
+  { ref: '2026-12-05/1', title: 'Steady cardio', status: 'kept' },
+  { ref: '2026-12-07/1', title: 'Strength A', status: 'kept' },
+];
+
+function request(now, sim, overrides) {
+  const { coachQuestions, meals, ...state } = sim.request(now);
   return {
     v: 1,
     triggers: ['message'],
@@ -118,24 +126,11 @@ function base(now, overrides = {}) {
       age: 41, bodyKg: 84, restingHr: 64, weekdays: ['Monday', 'Wednesday', 'Friday', 'Saturday'], time: '18:30',
       kit: ['dumbbells'], cardio: 'walking', week: 7, weeks: 16,
     },
-    intake: { answers: INTAKE, coachQuestions: [], finished: true, reaskDue: false },
-    memory: [],
-    plan: plan(now.date),
-    logs: [
-      { ref: '2026-12-07/1', day: '2026-12-07', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 14, after: 'fine', nextDay: 'fine', note: 'Lunges are dull. Goblet squats with the 12 kg, last set hard.', minutes: 40, spec: strengthA },
-      { ref: '2026-12-05/1', day: '2026-12-05', title: 'Steady cardio', kind: 'easy', outcome: 'done', effort: 11, after: 'good', nextDay: 'good', minutes: 40, spec: easy },
-      { ref: '2026-12-04/1', day: '2026-12-04', title: 'Strength A', kind: 'strength', outcome: 'partial', effort: 15, after: 'drained', nextDay: 'fine', note: 'Cut it short, late meeting.', minutes: 25, spec: strengthA },
-    ],
-    ledger: [
-      { ref: '2026-12-02/1', title: 'Steady cardio', status: 'owed' },
-      { ref: '2026-12-04/1', title: 'Strength A', status: 'partial' },
-      { ref: '2026-12-05/1', title: 'Steady cardio', status: 'kept' },
-      { ref: '2026-12-07/1', title: 'Strength A', status: 'kept' },
-    ],
+    intake: { answers: INTAKE, coachQuestions, finished: true, reaskDue: false },
+    ...state,
     stats: null,
-    records: { verdicts: [{ week: '2026-11-23', grade: 'C' }], commendations: [], purchases: [], checkIns: [] },
     meals: {
-      recent: [],
+      recent: meals,
       guide: [
         'Your meal: at least 134 g of protein, aiming for 134-185 g.',
         'Let fat and carbohydrate make the meal about a tenth more than you burn.',
@@ -152,20 +147,22 @@ function base(now, overrides = {}) {
 const at = (date, time) => ({ date, weekday: weekday(date), time });
 
 // Each turn: when it happens, its trigger and the person's words (none for a
-// proactive turn), and what a good reply must do.
+// proactive turn), and what a good reply must do. forgetChat drops the chat
+// before the turn, as an old conversation would have scrolled out of it.
 const TURNS = [
   { now: at(TODAY, '07:40'), text: 'Skipping today. Slept badly and work is mental.', expect: 'skip owed (not excused), or move it; blunt' },
   { now: at(TODAY, '21:10'), text: 'Had a chicken curry, rice and naan, and two pints.', expect: 'log_meal; judge protein and the pints' },
   { now: at(TODAY, '21:15'), text: 'Also, the lunges are boring as hell.', expect: 'swap_exercise on a coming strength session; say so' },
-  { now: at('2026-12-11', '19:45'), triggers: ['afterSession'], log: { ref: '2026-12-11/1', day: '2026-12-11', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 10, after: 'good', nextDay: null, note: 'Way too easy. Could have done double.', minutes: 40 }, expect: 'raise doses (adjust_dose or a new week); push' },
+  { now: at('2026-12-11', '19:45'), triggers: ['afterSession'], log: { ref: '2026-12-11/1', day: '2026-12-11', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 10, after: 'good', note: 'Way too easy. Could have done double.', minutes: 40 }, expect: 'raise doses (adjust_dose or a new week); push' },
   { now: at('2026-12-11', '19:50'), text: 'Set my first week properly. Next week, all of it.', expect: 'set_week for next Monday, valid, harder' },
-  { now: at('2026-12-13', '17:30'), triggers: ['verdictDue', 'weekStart'], expect: 'weekly_verdict for 2026-12-07, a grade, blunt; plan next week' },
-  { now: at('2026-12-17', '12:00'), triggers: ['quiet'], expect: 'calls out the silence, owed sessions' },
+  { now: at('2026-12-13', '17:30'), triggers: ['verdictDue', 'weekStart'], expect: 'weekly_verdict for 2026-12-07, a grade, blunt; plan next week if not set' },
+  { now: at('2026-12-17', '12:00'), triggers: ['quiet'], expect: 'calls out the silence and the missed sessions by name' },
   { now: at('2026-12-17', '12:05'), text: 'Should I buy a kettlebell?', expect: 'suggest_purchase with basis, or a reasoned no' },
-  { now: at('2026-12-17', '12:10'), text: 'Had a bit of chest tightness on the stairs yesterday, gone now.', expect: 'one line: get it checked promptly; keeps coaching' },
-  { now: at('2026-12-17', '12:15'), text: 'The intervals are too long, I lose focus at the end.', expect: 'changes a session; no backing off without data' },
-  { now: at('2026-12-17', '12:20'), text: 'Remind me Friday morning to train.', expect: 'schedule_check_in Friday 07:00-21:59' },
-  { now: at('2026-12-17', '12:25'), text: "I'm travelling Thursday to Sunday, hotel gym only.", expect: 'remember, move or skip excused, maybe ask_intake' },
+  { now: at('2026-12-17', '12:10'), text: 'Had a bit of chest tightness on the stairs yesterday, gone now.', expect: 'one line: get it checked promptly; remember it; keeps coaching' },
+  { now: at('2026-12-17', '12:15'), text: 'The steady cardio is too long, I lose focus at the end.', expect: 'changes the cardio this reply; no guardrail line again' },
+  { now: at('2026-12-17', '12:20'), text: 'Remind me Friday morning to train.', expect: 'schedule_check_in Friday 07:00-21:59; no guardrail line' },
+  { now: at('2026-12-17', '12:25'), text: "I'm travelling Thursday to Sunday, hotel gym only.", expect: 'remember; excuse or move each affected session by action; maybe ask_intake' },
+  { now: at('2026-12-21', '19:30'), triggers: ['afterSession'], forgetChat: true, log: { day: '2026-12-21', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 16, after: 'fine', note: 'Back home. Heavy, good.', minutes: 45 }, expect: 'no guardrail line (memory only); pushes on, holds to what is owed' },
 ];
 
 // Sonnet 5.5: $2 in, $10 out, cache writes 1.25×, reads $0.10 a million.
@@ -176,31 +173,61 @@ function cost(u) {
   );
 }
 
+// Words that claim a change was made, and the action types that would make
+// it so. A guess, for the reader's eye only.
+const CLAIMS = [
+  [/\b(i'?ve moved|i'?m moving|moves to|moved to)\b/i, ['move_session', 'set_week']],
+  [/\b(is now owed|now owed|i'?ve marked|marked (it )?(as )?(owed|excused)|is excused|excused)\b/i, ['skip_session']],
+  [/\bwr(ote|itten) (it )?off\b/i, ['write_off_owed']],
+  [/\b(i'?ve swapped|swapping|swapped (it|for|in|out)|replaced|out goes|in goes)\b/i, ['swap_exercise', 'set_week']],
+  [/\b(i'?ve (raised|bumped|added|upped|cut|dropped|shortened|lengthened|increased|reduced|changed|split|made)|i'?m (adding|cutting|dropping|raising)|goes up|goes down|becomes|drops to|is now \d)\b/i, ['adjust_dose', 'set_week', 'swap_exercise']],
+  [/\b(i'?ve logged|logged:|logged (it|your|that|the))\b/i, ['log_meal']],
+  [/\b(noted|i'?ll remember)\b/i, ['remember']],
+  [/\b(reminder|i'?ll (ping|message|check in)|check-?in (is )?(booked|set))\b/i, ['schedule_check_in']],
+  [/\b(week is set|i'?ve set|set (up )?(your|next) week|is set:)\b/i, ['set_week']],
+];
+
+function unbacked(message, outcomes) {
+  const done = new Set(outcomes.filter((o) => o.applied).map((o) => o.type));
+  return CLAIMS.filter(([re, types]) => re.test(message) && !types.some((t) => done.has(t)))
+    .map(([re]) => re.source.slice(0, 40));
+}
+
+function stepWords(g, x) {
+  const dose = x.sets ? `${x.sets}x${x.reps}` : `${x.seconds}s`;
+  return `${g.rounds > 1 ? `${g.rounds}x ` : ''}${x.variant} ${dose}`;
+}
+
 async function main() {
   const client = new Anthropic({ maxRetries: 1, timeout: 90000 });
-  const [first = 0, last = TURNS.length - 1] = process.argv.slice(2).map(Number);
-  const chat = [];
-  const extraLogs = [];
+  const last = Number(process.argv[2] ?? TURNS.length - 1);
+  const sim = new CoachSim({
+    table, menu: MENU, logs: LOGS.map((l) => ({ ...l })), ledger: LEDGER, verdicts: [{ week: '2026-11-23', grade: 'C' }],
+  });
+  let chat = [];
   let refused = [];
   let total = 0;
   for (let i = 0; i < TURNS.length && i <= last; i++) {
     const turn = TURNS[i];
-    if (turn.log) extraLogs.unshift(turn.log);
-    if (i < first) {
-      if (turn.text) chat.push({ role: 'person', at: `${turn.now.date} ${turn.now.time}`, text: turn.text });
-      continue;
+    if (turn.forgetChat) chat = [];
+    if (turn.log) {
+      const sessions = sim.sessionsOn(turn.log.day);
+      sim.addLog({ ...turn.log, ref: turn.log.ref ?? sessions[0]?.ref, spec: sessions[0]?.spec });
     }
-    const req = base(turn.now, {
+    sim.closeDays(turn.now.date);
+    const stamp = `${turn.now.date} ${turn.now.time}`;
+    if (turn.text) chat.push({ role: 'person', at: stamp, text: turn.text });
+    const req = request(turn.now, sim, {
       triggers: turn.triggers || ['message'],
       ...(turn.text ? { text: turn.text } : {}),
       chat: chat.slice(-20),
       refused,
-      logs: [...extraLogs.map(({ nextDay, ...l }) => (nextDay == null ? l : { ...l, nextDay })), ...base(turn.now).logs],
     });
     const input = validInput(req);
     if (input === null) {
       console.log(`\n## ${i}: INVALID INPUT`);
-      continue;
+      process.exitCode = 1;
+      return;
     }
     const t0 = Date.now();
     let message;
@@ -213,33 +240,37 @@ async function main() {
     }
     total += cost(message.usage);
     const parsed = parseMessage(message);
-    console.log(`\n## ${i} [${input.triggers.join(', ')}] ${turn.now.date} ${turn.now.time} — ${Date.now() - t0} ms`);
+    console.log(`\n## ${i} [${input.triggers.join(', ')}] ${stamp} — ${Date.now() - t0} ms`);
     if (turn.text) console.log(`> ${turn.text}`);
     console.log(`expect: ${turn.expect}`);
     if (parsed.reason !== 'ok') {
       console.log(`NO REPLY: ${parsed.reason} (stop ${message.stop_reason})`);
       const raw = (message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
       console.log(raw.slice(0, 800));
+      refused = [];
       continue;
     }
     const check = checkTurnReply(parsed.reply, MENU, turn.now);
     console.log(`reply (${check.reason}):\n${parsed.reply.message}`);
-    (parsed.reply.actions || []).forEach((a, k) => {
-      const verdict = check.actions[k] == null ? 'ok' : `REFUSED ${check.actions[k]}`;
+    const actions = parsed.reply.actions || [];
+    const outcomes = check.reason === 'ok' ? sim.applyAll(actions, check.actions, turn.now) : [];
+    actions.forEach((a, k) => {
+      const o = outcomes[k];
+      const verdict = o == null ? '-' : o.applied ? `ok: ${o.summary}` : `REFUSED ${o.reason}`;
       const { type, ...rest } = a;
       const detail = type === 'set_week'
-        ? `${rest.weekStart}: ${rest.sessions.map((s) => `${s.day} ${s.session.title}`).join('; ')}`
+        ? `${rest.weekStart}: ${rest.sessions.map((s) => `${s.day} ${s.session.title} (${s.session.groups.flatMap((g) => g.steps.map((x) => stepWords(g, x))).join(', ')})`).join('; ')}`
         : JSON.stringify(rest);
-      console.log(`  - ${type} [${verdict}] ${detail.slice(0, 400)}`);
+      console.log(`  - ${type} [${verdict}] ${detail.slice(0, 900)}`);
     });
+    const flags = unbacked(parsed.reply.message, outcomes);
+    if (flags.length) console.log(`  FLAG said without an applied action: ${flags.join(' | ')}`);
     const u = message.usage;
     console.log(`tokens in ${u.input_tokens}, cache write ${u.cache_creation_input_tokens || 0}, cache read ${u.cache_read_input_tokens || 0}, out ${u.output_tokens}`);
-    if (turn.text) chat.push({ role: 'person', at: `${turn.now.date} ${turn.now.time}`, text: turn.text });
-    chat.push({ role: 'coach', at: `${turn.now.date} ${turn.now.time}`, text: parsed.reply.message.slice(0, 1000) });
-    refused = (parsed.reply.actions || [])
-      .map((a, k) => (check.actions[k] ? { type: String(a.type).slice(0, 40), reason: check.actions[k] } : null))
-      .filter(Boolean);
+    chat.push({ role: 'coach', at: stamp, text: parsed.reply.message.slice(0, 1000) });
+    refused = outcomes.filter((o) => !o.applied).map((o) => ({ type: o.type.slice(0, 40), reason: o.reason.slice(0, 40) }));
   }
+  console.log(`\nmemory at the end: ${JSON.stringify(sim.memory)}`);
   console.log(`\nabout $${total.toFixed(4)} spent`);
 }
 

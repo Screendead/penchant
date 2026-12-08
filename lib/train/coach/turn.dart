@@ -311,6 +311,7 @@ Map<String, Object?> coachTurnRequest({
     'plan': <String, Object?>{
       'lighterWeek': lighterWeek,
       'readiness': readiness.level.name,
+      'weekStarts': <String>[dayKey(monday), dayKey(addDays(monday, 7))],
       'authored': <String, Object?>{
         'thisWeek': state.weeks.any((AuthoredWeek w) => w.weekStart == monday),
         'nextWeek': state.weeks.any(
