@@ -141,7 +141,7 @@ actions in one `coachState` transaction, in the order given. **No action touches
 | `weekly_verdict` | `week` (Monday), `grade` A B C D F, `text` ≤1500 | the week has ended or ends today (Sunday); not older than the week before last | None yet for that week. Writes the paragraph as its own coach message (never updated) and a `VerdictRecord {week, grade, messageId}`. |
 | `write_off_owed` | `owed` ref, `why` ≤200 | — | The ledger entry is owed and open. Stamps `writtenOffAt`. |
 | `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200 (the data it rests on), `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217 | no link (`http`, `www.`) | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`, open) shows as a card with **Bought it** and **No**. **Bought it** asks which kit it adds, if any, and updates the profile's `equipment`, so the menu grows. |
-| `schedule_check_in` | `at` local `yyyy-MM-ddTHH:mm`, `topic` session week food general | ≥15 min ahead, ≤14 days, 07:00–21:59 | ≤3 pending. The device schedules a local notification with its own fixed words for the topic. The coach writes no notification text. |
+| `schedule_check_in` | `at` local `yyyy-MM-ddTHH:mm`, `topic` session week food general | ≥15 min ahead, ≤14 days, 07:00–21:59 | ≤3 pending. The device schedules a local notification with its own fixed words for the topic. Superseded by `notify` (below, "Where PR 1 departs"); still read. |
 
 Refusals are shown and fed back. The applier writes each action's `ActionOutcome {type, applied, reason, summary}` on
 the coach message, and the chat shows a refused one as a grey line ("Couldn't apply: move to Saturday, past"). The next
@@ -600,6 +600,15 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   "Make it up" opening the snapshot in the player; a route to `RewardsPage`; `stats: coachStats(...)` in `turn.dart`.
 
 ## Where PR 1 departs from this contract
+
+- **Tool calls since 2026-12-08** (Jack's call): the model makes each action as a tool call and writes the message
+  after the server's per-call verdicts; up to 5 model calls a turn within 110 s (callable 120 s, device 125 s);
+  Opus 5.5 for `weekStart`, `verdictDue` and `intakeDone` turns, Sonnet 5.5 otherwise; web search before
+  `suggest_purchase`, which adds `url` (one of that turn's search results, https, ≤500) and `price`; a `notify`
+  action (`at?`, `text` ≤120, `topic?`) supersedes `schedule_check_in` (still read) and carries the coach's words for a
+  check-in or the quiet notice: one line, no digit, link or habit name; undo of any applied action but a verdict or
+  commendation (`UndoRecord` in `coachState`, `ActionOutcome.undo`), told to the coach as a chat event.
+  `docs/architecture/training.md` ("Coach turns on the server") has the detail.
 
 - Replies are plain JSON described in the system prompt, not structured output: the full action union
   compiled to a grammar the API refused as too large. Server and device check every action as before.

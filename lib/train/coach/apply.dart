@@ -54,7 +54,8 @@ class _Refused implements Exception {
 /// which a week is copied from the first time an action changes one of its
 /// sessions. [newMessageId] names the messages a verdict or commendation
 /// writes. A notification may name none of [habits]. Each applied action
-/// leaves an [UndoRecord].
+/// but a verdict or commendation (those stay, Jack's call) leaves an
+/// [UndoRecord].
 Applied applyActions({
   required CoachState state,
   required List<CoachAction> actions,
@@ -88,7 +89,7 @@ Applied applyActions({
       );
       final Map<String, Object?> changes = _changes(s, next);
       String? undo;
-      if (changes.isNotEmpty) {
+      if (changes.isNotEmpty && a is! WeeklyVerdict && a is! Commend) {
         undo = 'u${next.nextUndo}';
         final bool plan = _planFields.any(changes.containsKey);
         next = next.copyWith(

@@ -121,6 +121,23 @@ habit totals sent; at most 2 purchase suggestions a week; standing 0 to 1000 wit
 +20 a full week; the one line for chest pain, fainting, palpitations or disproportionate breathlessness, said once
 and remembered.
 
+**Coach turns on the server** (`functions/coach_talk.js`; Jack, 2026-12-08: actions as tool calls, Opus for the plan,
+web search for purchases, notification words, undo). Each action is a tool call; the server runs the stateless checks
+on each and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes the
+message last (every round's words are kept). The device still gets `{message, actions}` and checks again. Turns
+triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on Opus 5.5 at effort medium; the rest
+on Sonnet 5.5 at effort low, both with adaptive thinking (with thinking off Sonnet once wrote its plan as the message).
+The server's `web_search` tool (at most 3 a turn) is offered every turn and the prompt allows it only before
+`suggest_purchase`, whose `url` must be one of that turn's search results and comes with `price`; queries name the
+product only. `notify` sets a notification's words: with `at` a check-in (a time already pending is replaced), without
+it the quiet notice (`CoachState.quietNotice`); `noticeRefusal` on both sides allows one line of at most 120
+characters with no digit, link or habit name (the request's habits on the server, every habit on the device). Every
+applied action except a verdict or commendation leaves an `UndoRecord` in `coachState` (field diffs as JSON, at most
+24); the chat shows **Undo** under its line while the record lives (plan changes until midnight, others 7 days) and
+nothing it made has changed since; undoing writes the event "Undid: ..." that the coach reads next turn. A purchase
+line has **Copy link** (no URL opener in the app). A turn has 110 s for all its calls; the callable 120 s, the device
+125 s. Claude's choices: those numbers, and the Opus triggers.
+
 **Coach switches** (`TrainSettingsPage`, `lib/train/coach/shares.dart`, `coachTurnRequest` in `turn.dart`,
 `test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.
 "Let the coach run my plan" (`coachState.runsPlan`, written through `intakeStoreProvider`, which holds offline edits)

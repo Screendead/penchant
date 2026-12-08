@@ -1129,6 +1129,13 @@ points (+20 kept, -40 missed, +10 made up, +20 a full week, 0 to 1000), the meda
 14 days of Health series sent; and the one line the coach says once, then remembers, for chest pain, fainting,
 palpitations or breathlessness far out of proportion to the effort.
 
+Jack also approved on 2026-12-08: notification text written by the coach; calendar free/busy for scheduling (never
+event titles); the body weight trend from Health; web search for purchases (real prices and links); Watch heart rate
+against the target per session; Opus for the weekly plan and verdict with chat on Sonnet; actions as tool calls;
+Penchant's Insights findings to the coach; multi-week training blocks with re-tests; the coach inside the player;
+Siri, widget and undo. Done on `claude/tc-server`: tool calls, the Opus and Sonnet split, purchase search, the
+coach's notification words, undo (not for verdicts or commendations, which stay).
+
 ## Jack's calls, Train's starting point (2026-12-08)
 
 - **No safety screen, doctor step or pacing track; the plan starts at the person's own level** (Jack, 2026-12-08).
