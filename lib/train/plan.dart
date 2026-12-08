@@ -294,7 +294,7 @@ _Position _position(
       }
     }
   }
-  final int pacingTop = pacingTopLevel(pacingStart);
+  int pacingTop = pacingTopLevel(pacingStart);
   if (track == Track.pacing) week = week.clamp(1, pacingTop);
 
   final Map<DateTime, List<SessionLog>> byDay = <DateTime, List<SessionLog>>{};
@@ -316,6 +316,7 @@ _Position _position(
         // Twice within 21 days is judgement (§1.4).
         track = Track.pacing;
         week = 1;
+        pacingTop = pacingTopLevel(1);
       } else {
         lastDrop = d;
         week = isLighterWeek(week) ? week : math.max(1, week - 1);

@@ -36,7 +36,9 @@ sign is reported the next morning. Logs keep the key of the plan as served.
 `startedOn`. "See a doctor first" is saved like any outcome, and the way back (`TrainGate(cleared: true)`) asks for the
 doctor's clearance and then sections B and C. Pacing the answers chose ends with answers that no longer pace. Pacing a
 check-in chose (worse the day after a session) ends only on his confirming a second clear screen and a clinician's
-agreement (`settledGate`); the model has nowhere to count screens, so that is his word.
+agreement (`settledGate`); the model has nowhere to count screens, so that is his word. A re-screen that keeps such
+pacing stores `pacingSeen`, so the next one asks again; the walk answer (`pacingFromMinutes`) is cleared on leaving
+pacing, and a check-in's move to pacing starts at 5 minutes and grows to 20.
 
 **Data** (`lib/data/training.dart`, `data-model.md` conventions). `trainingProfiles/{uid}` and `trainingSessions`,
 both born sealed with plaintext `ownerID` and `createdAt` only; rules as `urges`; days stored as `yyyy-MM-dd` keys.

@@ -130,6 +130,7 @@ class TrainingProfile {
     this.notify = true,
     this.coachSeesHealth = false,
     this.pacingFromMinutes,
+    this.pacingSeen = false,
   });
 
   final GateOutcome gate;
@@ -162,6 +163,10 @@ class TrainingProfile {
   /// asked when the screen paces; pacing starts there. Null starts it at the
   /// shortest walk.
   final int? pacingFromMinutes;
+
+  /// Pacing that a check-in chose (worse the day after a session) and a
+  /// re-screen kept: clear answers alone do not end it.
+  final bool pacingSeen;
 
   Track get track => gate == GateOutcome.pacing ? Track.pacing : Track.normal;
 }

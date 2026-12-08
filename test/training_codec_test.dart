@@ -19,6 +19,7 @@ void main() {
     notify: false,
     coachSeesHealth: true,
     pacingFromMinutes: 30,
+    pacingSeen: true,
   );
 
   group('TrainingProfile', () {
@@ -40,6 +41,7 @@ void main() {
       expect(read.notify, isFalse);
       expect(read.coachSeesHealth, isTrue);
       expect(read.pacingFromMinutes, 30);
+      expect(read.pacingSeen, isTrue);
       expect(read.track, Track.pacing);
     });
 

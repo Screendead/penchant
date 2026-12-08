@@ -608,6 +608,28 @@ void main() {
       expect(pacingSession(pacingLevels).minutes, 60);
     });
 
+    test("a check-in's move to pacing grows from 5 to 20 minutes only", () {
+      final TrainingProfile normal = profileOf(
+        screenedAt: DateTime(2026, 1, 5, 8),
+        startedOn: monday,
+        pacingFromMinutes: 60,
+      );
+      List<SessionLog> logs = <SessionLog>[
+        logOf('n-w01-mob-1', day(0), next: Felt.worse),
+      ];
+      expect(stateAt(day(1), logs, profile: normal).track, Track.pacing);
+      expect(stateAt(day(1), logs, profile: normal).week, 1);
+      for (int w = 0; w < 7; w++) {
+        final int from = 1 + 7 * w;
+        final int level = stateAt(day(from), logs, profile: normal).week;
+        logs = <SessionLog>[
+          ...logs,
+          ...cleanWeek(level, from, lastNext: Felt.good),
+        ];
+      }
+      expect(stateAt(day(50), logs, profile: normal).week, 4);
+    });
+
     test('with no walk given, starts at 5 minutes and stops at 20', () {
       expect(pacingSession(pacingStartLevel(null)).minutes, 5);
       expect(pacingSession(pacingTopLevel(pacingStartLevel(null))).minutes, 20);
