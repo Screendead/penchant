@@ -128,6 +128,7 @@ class TrainingProfile {
     this.equipment = const <Equipment>{},
     this.cardio = CardioActivity.walking,
     this.notify = true,
+    this.coachSeesHealth = false,
   });
 
   final GateOutcome gate;
@@ -151,6 +152,10 @@ class TrainingProfile {
   final Set<Equipment> equipment;
   final CardioActivity cardio;
   final bool notify;
+
+  /// Whether a request to the coach (lib/train/coach.dart) carries a weekly
+  /// summary of Health's figures. Off unless the person turns it on.
+  final bool coachSeesHealth;
 
   Track get track => gate == GateOutcome.pacing ? Track.pacing : Track.normal;
 }
@@ -200,7 +205,8 @@ class Readiness {
   final ReadinessLevel level;
 
   /// Plain sentences, no figures read from Health: "Your heart was working
-  /// harder overnight than usual."
+  /// harder overnight than usual." Shown on the device only: the coach is
+  /// sent [level] alone.
   final List<String> reasons;
 }
 

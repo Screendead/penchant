@@ -88,6 +88,7 @@ const List<String> trainingProfileContentFields = <String>[
   'equipment',
   'cardio',
   'notify',
+  'coachSeesHealth',
 ];
 const List<String> trainingSessionContentFields = <String>[
   'sessionKey',

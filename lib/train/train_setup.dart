@@ -80,6 +80,7 @@ class TrainSettings {
     required DateTime screenedAt,
     required DateTime startedOn,
     int? restingHr,
+    bool coachSeesHealth = false,
   }) => TrainingProfile(
     gate: gate,
     screenedAt: screenedAt,
@@ -92,6 +93,7 @@ class TrainSettings {
     equipment: equipment,
     cardio: cardio,
     notify: notify,
+    coachSeesHealth: coachSeesHealth,
   );
 }
 
@@ -496,6 +498,7 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
         screenedAt: current.screenedAt,
         startedOn: current.startedOn,
         restingHr: current.restingHr,
+        coachSeesHealth: current.coachSeesHealth,
       ),
     );
     if (!mounted) return;
