@@ -106,6 +106,20 @@ joint. Colours come from the theme: the working segments in `primary` at full st
 `test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
 (light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.
 
+**Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`; Jack, 2026-12-08: "I want to be able
+to actually *talk* to the coach, not just type"). The chat's composer has a microphone where the device can recognise
+speech for the person's language on the device (`coachCanListenProvider`): the live words fill the field and nothing is
+sent until Send. "Talk" in the header is hands-free: `CoachVoice` listens, and after 1.5 s with no new words puts what
+was said through the composer's own Send, the same `TurnAsk` as typed words, so the coach receives only the transcript,
+never audio. A coach message that reaches the thread while Talk is on is read aloud (`speak` on the speech channel,
+the best premium or enhanced voice installed for the language); it keeps listening while it speaks, so the person can
+talk over it: words that are all the reply's own (the microphone hearing the speaker) do not count, any other word
+stops the voice and starts the next message without those echoed words. After the reply it listens afresh; a failed
+turn leaves it idle until Listen. Leaving the page stops both. Action cards still land in the thread. The strip above
+the composer says listening, answering or speaking, with a glyph that moves only without reduce motion. On a Mac
+without an on-device model for the language, Talk reads replies aloud and the person types. Whether the phone's voice
+processing keeps the loudspeaker out of the microphone needs a run on a device; the echo check is the fallback.
+
 **Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`,
 `test/train_intake_render_test.dart`). About 100 questions in 15 sections, one section to a full-screen page, every
 question skippable, each answer saved as given into `coachState`'s `intake` through `IntakeStore` (wired by the

@@ -124,7 +124,7 @@ class CoachVoiceStrip extends StatelessWidget {
   const CoachVoiceStrip({super.key, required this.voice});
 
   static const String listening = 'Listening. Pause when you’re done.';
-  static const String thinking = 'Your coach is thinking…';
+  static const String thinking = 'Sent. Your coach is answering…';
   static const String speaking = 'Speaking. Talk over it to interrupt.';
   static const String paused = 'Tap Listen when you want to talk.';
   static const String readAloud = 'Your coach’s replies are read aloud.';
@@ -290,9 +290,7 @@ class _VoiceGlyphState extends State<VoiceGlyph>
           ),
           child: phase == VoicePhase.speaking
               ? null
-              : Center(
-                  child: StrokeIcon(DialGlyph.mic, size: 22, color: ring),
-                ),
+              : Center(child: StrokeIcon(DialGlyph.mic, size: 22, color: ring)),
         ),
       ),
     );

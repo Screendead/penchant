@@ -387,15 +387,15 @@ class _Page {
   }
 }
 
-Future<void> _shoot(WidgetTester tester, GlobalKey frame, String name) =>
-    tester.runAsync(() async {
-      final ui.Image image =
-          await (frame.currentContext!.findRenderObject()!
-                  as RenderRepaintBoundary)
-              .toImage(pixelRatio: 2);
-      final ByteData? png = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      await Directory(_dir).create(recursive: true);
-      await File('$_dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
-    });
+Future<void> _shoot(
+  WidgetTester tester,
+  GlobalKey frame,
+  String name,
+) => tester.runAsync(() async {
+  final ui.Image image =
+      await (frame.currentContext!.findRenderObject()! as RenderRepaintBoundary)
+          .toImage(pixelRatio: 2);
+  final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
+  await Directory(_dir).create(recursive: true);
+  await File('$_dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
+});

@@ -79,13 +79,13 @@ class ChannelSpeechSource implements CoachSpeech {
     _channel
         .invokeMethod<void>('start', <String, Object?>{'talk': talk})
         .catchError((Object e) {
-      if (identical(_words, words)) {
-        _words = null;
-        words
-          ..addError(e)
-          ..close();
-      }
-    });
+          if (identical(_words, words)) {
+            _words = null;
+            words
+              ..addError(e)
+              ..close();
+          }
+        });
     return words.stream;
   }
 
