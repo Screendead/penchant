@@ -12,7 +12,8 @@ session big, the week ahead, how the last sessions felt, and the one-meal guide.
 says what it is; a tap opens the session. On iOS 17+ with a Watch the coming week's sessions are already in the
 Workout app's top section (WorkoutKit's scheduler), so he opens Workout on the Watch and taps it; the app also offers
 "Preview on Watch". After the session (or the next morning) a short check-in asks how it went and how he feels; the
-answers drive progression and the drop-backs. Nothing read from Health leaves the device.
+answers drive progression and the drop-backs. Nothing read from Health leaves the device, except the coach's weekly
+trends while he has switched that on (Coach, `docs/architecture/training.md`).
 
 ## Engine (pure Dart, `lib/train/`)
 

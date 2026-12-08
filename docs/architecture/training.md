@@ -5,8 +5,9 @@ symptom-led pacing track, and the hand-off to the Apple Watch. Every rule and nu
 `docs/fitness/evidence.md` (cited by section in the code); `docs/fitness/contract.md` is the interface the parts were
 built to. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's View menu.
 
-**What leaves the device.** Nothing read from Health: HRV, resting heart rate and sleep are read by
-`recoveryInputsProvider`, turned into a `Readiness` on the device, and only its plain sentences are shown. The two
+**What leaves the device.** Nothing read from Health, except the coach's weekly trends while its switch is on (Coach,
+below): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
+device, and only its plain sentences are shown; the coach is sent its level alone. The two
 Firestore collections below hold the profile and the session logs, sealed. Notifications carry a session's title and
 length, never a Health figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) through
 WorkoutKit on the phone; the Watch app itself holds nothing of Train's.
@@ -55,3 +56,24 @@ asks for permission; sign-out cancels them.
 (debounced, skipped when nothing sent would change), reading finished workouts first because scheduling drops their
 marks. Access is asked once from a card on the page (`trainWatchAsked` in preferences: iOS cannot tell a refusal from
 never asked). Sign-out schedules an empty week.
+
+**Coach** (`lib/train/coach.dart`, `widgets/coach_card.dart`, `functions/coach.js`; Jack, 2026-12-08: "Opt-in switch,
+off by default"). A card under the progress ring, hidden while the plan is paused and in emulator builds: "Review my
+week" asks for a short note (what went well, what to watch, one focus, an optional meal nudge), kept sealed on the
+device as `coach-week` among the kept sealed files; "Ask your coach" opens a sheet for one question (300 characters)
+and a few sentences back, with an optional swap. Both send only on a tap through the callable `coachTrain` (Claude
+Sonnet 5.5, a cached static system prompt, structured output, 10 a day shared by both modes). `coachRequest` builds all
+that is sent: the track, week (pacing's level on that track), lighter week, readiness as `go`, `easy` or `rest`, the
+coming sessions' titles, minutes and steps, the last 14 days' logs (title, outcome, effort, both check-ins, the note),
+the meal guide's lines, the menu (the exercise variants the kit allows and the cardio activities) and the question.
+Never the readiness reasons, birth year, weight, resting heart rate, a bpm, an id or a date
+(`test/train_coach_test.dart`). The Health switch is Train settings' "Share Health with your coach"
+(`TrainingProfile.coachSeesHealth`, sealed, absent reads as off), which says first exactly what goes; while on, each
+request adds `health`: the 7-day means of HRV, resting heart rate and sleep for this week and last, and the median
+VO2max of the last 4 weeks and the 4 before (`coachHealthFrom`; VO2max is read for the coach alone, never an Insights
+outcome). The engine stays the authority: the coach changes nothing and nothing it says is applied. A red-flag word
+(chest pain, palpitations, fainting, unusual breathlessness and their forms) in the question or a note, or a warning
+sign in a check-in, stops the request on the device and refuses it on the server, showing `RedFlagNotice`; the model's
+own `stop` does the same. Server and device check every reply alike (`functions/coach_fixture.json`): numbers and
+number words must come from the request, no diagnosis, medication or promised results, and no exercise outside the
+menu; a failed check is no answer. `functions/tools/coach-trial.js` runs 15 cases against the real API.

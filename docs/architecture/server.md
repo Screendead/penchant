@@ -2,7 +2,8 @@
 
 **Server side.** Two scheduled functions in `functions/index.js`, and the callables `readNote` (Note reader,
 Follow-up question), `writeWeekly` (Weekly review in words), `askJournal` (Ask your journal), `investigate` (Analyst),
-`writeLetter` (Letter), `tidyTags` (Tidy my tags) and `readEntries` (Say it to log, Catch up), each requiring
+`writeLetter` (Letter), `tidyTags` (Tidy my tags), `readEntries` (Say it to log, Catch up) and `coachTrain` (Train's
+coach, 20 s; `training.md`), each requiring
 sign-in and a verified, non-guest account (`permission-denied`), answering `failed-precondition` until the Anthropic federation is set, with its own `DailyCap`, and sharing
 `maxInstances: 2`, 15 s, 256 MiB and the `note-reader@` service account (`writeLetter`: 220 s and 512 MiB, its client a
 200 s timeout, inside the app's 240 s). `monthlySummaries` (03:00 UTC on the 1st;
