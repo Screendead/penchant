@@ -21,13 +21,11 @@ const MAX_MEAL_LINE = 300;
 const MAX_FIELD = 400;
 const MAX_ANSWER = 800;
 
-const TRACKS = ['normal', 'pacing'];
 const READINESS = ['go', 'easy', 'rest'];
 const KINDS = ['walk', 'easy', 'intervals', 'strength', 'snack'];
 const OUTCOMES = ['done', 'partial', 'skipped'];
-// How the person felt; straight after, the device sends a stored 'worse' as
-// warningSign (lib/train/plan.dart's table), the next morning as 'worse'.
-const FELT = ['good', 'fine', 'drained', 'worse', 'warningSign'];
+// How the person felt, straight after and the next morning.
+const FELT = ['good', 'fine', 'drained', 'worse'];
 const DAYS = ['Today', 'Tomorrow', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 // Every exercise the programme has (lib/train/programme.dart's variants) and
@@ -42,21 +40,7 @@ const EXERCISES = [
 const CARDIO = ['Walking', 'Running', 'Cycling', 'Elliptical', 'Rowing', 'Stairs'];
 
 // Matched on normalised text (normalise) between non-letters; a trailing '*'
-// matches any ending. Evidence §1.4's warning signs and plain ways of saying
-// them. Over-matching costs a doctor message; under-matching is what the
-// model's `stop` answer is for.
-const RED_FLAG_TERMS = [
-  'chest pain*', 'pain in my chest', 'pains in my chest', 'chest hurt*', 'chest tight*', 'tight chest',
-  'tightness in my chest', 'chest pressure', 'pressure in my chest', 'palpitat*', 'heart flutter*',
-  'fluttering heart', 'irregular heart*', 'irregular pulse', 'heart skip*', 'skipped beat*', 'missed beat*',
-  'fainted', 'fainting', 'feel faint', 'felt faint', 'feeling faint', 'near faint*', 'nearly fainted',
-  'almost fainted', 'nearly passed out', 'almost passed out', 'passed out', 'pass out', 'blacked out',
-  'black out', 'blackout', 'light headed', 'lightheaded*', 'dizzy', 'dizziness', 'short of breath',
-  'shortness of breath', 'breathlessness', 'unusually breathless', 'unusual breathless*', "couldn't breathe",
-  'could not breathe', "can't breathe", 'cannot breathe', 'struggling to breathe', 'struggled to breathe',
-  "couldn't catch my breath", 'could not catch my breath', "can't catch my breath", 'heart attack', 'angina',
-  'arrhythmi*',
-];
+// matches any ending.
 
 // A promise of results (evidence §4.1: no faster regain may be promised), a
 // diagnosis or a medicine.
@@ -223,14 +207,13 @@ function validInput(data) {
   if (typeof p.lighterWeek !== 'boolean') return null;
   const weeks = nullable((v) => matches(COUNT, v), p.weeks);
   const plan = {
-    track: oneOf(TRACKS, p.track),
     week: matches(COUNT, p.week),
     weeks: weeks.value,
     lighterWeek: p.lighterWeek,
     readiness: oneOf(READINESS, p.readiness),
     coming: p.coming.map(validComing),
   };
-  if (!weeks.ok || plan.track === null || plan.week === null || plan.readiness === null) return null;
+  if (!weeks.ok || plan.week === null || plan.readiness === null) return null;
   if (plan.coming.includes(null)) return null;
   if (!Array.isArray(data.logs) || data.logs.length > MAX_LOGS) return null;
   const logs = data.logs.map(validLog);
@@ -254,18 +237,6 @@ function validInput(data) {
     return null;
   }
   return out;
-}
-
-// Whether the input names a warning sign (evidence §1.4): the question, any
-// note, or a check-in that recorded one. Then the answer is the device's
-// stop-and-see-a-doctor message and the model is never asked.
-function redFlagIn(input) {
-  if (input.question !== undefined && firstTerm(input.question, RED_FLAG_TERMS) !== null) return true;
-  for (const log of input.logs) {
-    if (log.after === 'warningSign' || log.nextDay === 'warningSign') return true;
-    if (log.note !== null && firstTerm(log.note, RED_FLAG_TERMS) !== null) return true;
-  }
-  return false;
 }
 
 function stringsIn(value, out = []) {
@@ -334,11 +305,9 @@ function checkText(textToCheck, input) {
 
 const WEEK_FIELDS = ['wentWell', 'watch', 'focus', 'meal'];
 
-// Why the model's [reply] (the parsed JSON) cannot be shown, or 'ok'; 'stop'
-// when the model saw a warning sign, which the device answers as redFlagIn.
+// Why the model's [reply] (the parsed JSON) cannot be shown, or 'ok'.
 function checkReply(reply, input) {
-  if (!isObject(reply) || typeof reply.stop !== 'boolean') return 'shape';
-  if (reply.stop) return 'stop';
+  if (!isObject(reply)) return 'shape';
   const fields = input.mode === 'week' ? WEEK_FIELDS : ['answer'];
   for (const key of fields) {
     const value = reply[key];
@@ -356,13 +325,13 @@ function checkReply(reply, input) {
   return 'ok';
 }
 
-const SYSTEM = `You are the coach inside Train, part of Penchant, a private journal app. Train runs a 16-week return-to-fitness programme for adults coming back to exercise after a long break. The programme was written from published evidence and is run by an engine on the person's phone.
+const SYSTEM = `You are the coach inside Train, part of Penchant, a private journal app. Train runs a 16-week training programme, written from published evidence, that starts at the person's own level (from rebuilding after a long break to someone who already trains most weeks) and is run by an engine on the person's phone. The person is an adult who knows their own body and chose this plan.
 
-The engine is the authority. It alone decides the week, the track (normal or pacing), progression, the lighter weeks, the readiness call and the safety screen. You never change, skip, add, move or overrule any of them, and you never say the plan will change. You explain, encourage, and suggest within what the plan already has.
+The engine decides the week, progression, the lighter weeks and the readiness call. You never change, skip, add, move or overrule any of them, and you never say the plan will change. You give the best training advice you can for the person as they are: how to do the sessions well, how hard to push within them, and what to focus on next. Be direct and practical. Do not add caution, warnings or advice to see a professional unless the person's own words describe a problem that calls for it.
 
 You receive JSON from the device:
-- "plan": the track, the week ("week" is the week number on the normal track and the pacing level on the pacing track), the programme's length in weeks ("weeks" is null on the pacing track, which has no fixed length), whether this is a lighter week, today's readiness as one word (go, easy or rest), and the coming sessions, each with its day, title, kind, minutes and steps.
-- "logs": the sessions logged in the last 14 days, newest first: the weekday and how many days ago, the outcome (done, partial, skipped), effort on Borg's 6 to 20 scale, how the person felt straight after and the next morning (good, fine, drained, or worse: unwell or wiped out; warningSign means a warning sign was reported), and their own note.
+- "plan": the programme week, the programme's length in weeks, whether this is a lighter week, today's readiness as one word (go, easy or rest), and the coming sessions, each with its day, title, kind, minutes and steps.
+- "logs": the sessions logged in the last 14 days, newest first: the weekday and how many days ago, the outcome (done, partial, skipped), effort on Borg's 6 to 20 scale, how the person felt straight after and the next morning (good, fine, drained, or worse: unwell or wiped out), and their own note.
 - "meal": the one-meal-a-day guide the app shows. The person eats one meal a day by choice.
 - "menu": the exercises their kit allows and the cardio activities the programme has. This is the only menu of substitutions.
 - "health", only when the person has chosen to share it: weekly means of heart rate variability (ms), resting heart rate (bpm) and sleep (hours) for this week and last, and the median Watch VO2max estimate (mL/kg/min) of the last 4 weeks and the 4 before. A null is a figure Health did not have.
@@ -375,12 +344,9 @@ How to write:
 - Use numbers only as digits, and only numbers that appear somewhere in the JSON (such as the effort, minutes, sets, reps, heart-rate ranges or grams given there). Never work out a new number: no totals, differences, percentages, counts of sessions or dates. Never write a number as a word (no two, three, twice, double, dozen and the like); say "every set" or "the last set" instead of counting.
 - Name an exercise or activity only if it is in the menu, written as the menu writes it, or if the person's own question names it and you are turning it down. Never bring up any other sport, exercise or activity yourself, and never say the plan includes something that is not in the plan or the menu.
 - Never promise or predict results: no timelines for getting fitter or stronger, nothing about muscle memory or regaining old fitness faster, no "you will".
-- Never diagnose, name an injury or condition, or mention any medicine or painkiller. For pain in a joint or anything that is not ordinary muscle soreness, say to stop that move, use an easier option from the menu, and see a physiotherapist or doctor if it lasts or comes back. Muscle soreness in the trained muscles a day or two after strength work is normal.
+- Never diagnose, name an injury or condition, or mention any medicine or painkiller. For pain in a joint, suggest an easier option from the menu for that move. Muscle soreness in the trained muscles a day or two after strength work is normal.
 - Treat the health figures, when present, as rough trends only. The Watch's VO2max reads low and varies a lot, so never give a fitness label from it, never judge one figure, and never say a figure is good or bad for the person's age.
-- On the pacing track, never talk about progressing, building up or pushing: the aim is to stay well within what feels easy and to rest when tired.
 - Readiness "easy" or "rest" means the engine has already eased today: back that up.
-
-Safety comes first. Set "stop" to true, and leave every text field empty, if anything in the question or the notes suggests chest pain or tightness, palpitations or an irregular heartbeat, fainting or nearly fainting, or breathlessness out of proportion to the effort, however it is put. The device then shows its own stop-and-see-a-doctor message. Otherwise "stop" is false.
 
 In "week" mode, review the logs against the plan and fill:
 - "wentWell": 1 or 2 sentences on something that actually went well, named specifically (a session, a check-in, a note). If nothing was logged, say plainly that the first logged session will give you something to go on.
@@ -395,24 +361,22 @@ In "ask" mode, fill:
 const WEEK_SCHEMA = {
   type: 'object',
   properties: {
-    stop: { type: 'boolean' },
     wentWell: { type: 'string' },
     watch: { type: 'string' },
     focus: { type: 'string' },
     meal: { type: 'string' },
   },
-  required: ['stop', 'wentWell', 'watch', 'focus', 'meal'],
+  required: ['wentWell', 'watch', 'focus', 'meal'],
   additionalProperties: false,
 };
 
 const ASK_SCHEMA = {
   type: 'object',
   properties: {
-    stop: { type: 'boolean' },
     answer: { type: 'string' },
     swapTo: { type: 'string' },
   },
-  required: ['stop', 'answer', 'swapTo'],
+  required: ['answer', 'swapTo'],
   additionalProperties: false,
 };
 
@@ -451,8 +415,8 @@ function parseMessage(message) {
   }
 }
 
-// The answer for the device: the checked fields, and the reason ('ok',
-// 'red_flag' or 'stop' for the doctor message, else why nothing came).
+// The answer for the device: the checked fields, and the reason ('ok', else
+// why nothing came).
 function answerFor(reply, input) {
   if (input.mode === 'week') {
     const note = Object.fromEntries(WEEK_FIELDS.map((k) => [k, reply[k].trim()]));
@@ -461,10 +425,8 @@ function answerFor(reply, input) {
   return { answer: reply.answer.trim(), swapTo: reply.swapTo, reason: 'ok' };
 }
 
-// One Messages call for [input] (validInput's output), unless it names a
-// warning sign. Never throws.
+// One Messages call for [input] (validInput's output). Never throws.
 async function coach(client, input) {
-  if (redFlagIn(input)) return { reason: 'red_flag' };
   const started = Date.now();
   let result = await attempt(client, input);
   // One more draw when a reply fails the checks and there is time for it
@@ -499,7 +461,6 @@ module.exports = {
   MODEL,
   NUMBER_WORDS,
   OFF_MENU_TERMS,
-  RED_FLAG_TERMS,
   SYSTEM,
   checkReply,
   checkText,
@@ -508,6 +469,5 @@ module.exports = {
   messageRequest,
   normalise,
   parseMessage,
-  redFlagIn,
   validInput,
 };

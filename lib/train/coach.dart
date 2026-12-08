@@ -31,63 +31,6 @@ import 'package:tracker/train/train_setup.dart' show cardioWord;
 // The shared checks: the same lists and rules as functions/coach.js, both
 // run over functions/coach_fixture.json.
 
-/// Evidence §1.4's warning signs as people write them (RED_FLAG_TERMS).
-const List<String> coachRedFlagTerms = <String>[
-  'chest pain*',
-  'pain in my chest',
-  'pains in my chest',
-  'chest hurt*',
-  'chest tight*',
-  'tight chest',
-  'tightness in my chest',
-  'chest pressure',
-  'pressure in my chest',
-  'palpitat*',
-  'heart flutter*',
-  'fluttering heart',
-  'irregular heart*',
-  'irregular pulse',
-  'heart skip*',
-  'skipped beat*',
-  'missed beat*',
-  'fainted',
-  'fainting',
-  'feel faint',
-  'felt faint',
-  'feeling faint',
-  'near faint*',
-  'nearly fainted',
-  'almost fainted',
-  'nearly passed out',
-  'almost passed out',
-  'passed out',
-  'pass out',
-  'blacked out',
-  'black out',
-  'blackout',
-  'light headed',
-  'lightheaded*',
-  'dizzy',
-  'dizziness',
-  'short of breath',
-  'shortness of breath',
-  'breathlessness',
-  'unusually breathless',
-  'unusual breathless*',
-  "couldn't breathe",
-  'could not breathe',
-  "can't breathe",
-  'cannot breathe',
-  'struggling to breathe',
-  'struggled to breathe',
-  "couldn't catch my breath",
-  'could not catch my breath',
-  "can't catch my breath",
-  'heart attack',
-  'angina',
-  'arrhythmi*',
-];
-
 /// A promise of results, a diagnosis or a medicine (DENIED_TERMS).
 const List<String> coachDeniedTerms = <String>[
   'guarantee*',
@@ -253,31 +196,6 @@ String? firstCoachTerm(String text, List<String> terms) {
   return null;
 }
 
-/// Whether [request] names a warning sign: the question, a note, or a
-/// check-in that recorded one (redFlagIn). Such a request is never sent.
-bool coachRedFlagIn(Map<String, Object?> request) {
-  if (request['question'] case final String q
-      when firstCoachTerm(q, coachRedFlagTerms) != null) {
-    return true;
-  }
-  for (final Map<String, Object?> log in _maps(request['logs'])) {
-    if (log['after'] == 'warningSign' || log['nextDay'] == 'warningSign') {
-      return true;
-    }
-    if (log['note'] case final String note
-        when firstCoachTerm(note, coachRedFlagTerms) != null) {
-      return true;
-    }
-  }
-  return false;
-}
-
-List<Map<String, Object?>> _maps(Object? value) => <Map<String, Object?>>[
-  if (value is List)
-    for (final Object? v in value)
-      if (v is Map<String, Object?>) v,
-];
-
 void _strings(Object? value, List<String> out) {
   if (value is String) {
     out.add(value);
@@ -362,11 +280,10 @@ String checkCoachText(String text, Map<String, Object?> request) {
 
 const List<String> _weekFields = <String>['wentWell', 'watch', 'focus', 'meal'];
 
-/// Why [reply] (the model's JSON) cannot be shown, or `ok`; `stop` when the
-/// model saw a warning sign. The rules of `checkReply` in functions/coach.js.
+/// Why [reply] (the model's JSON) cannot be shown, or `ok`. The rules of
+/// `checkReply` in functions/coach.js.
 String checkCoachReply(Object? reply, Map<String, Object?> request) {
-  if (reply is! Map || reply['stop'] is! bool) return 'shape';
-  if (reply['stop'] == true) return 'stop';
+  if (reply is! Map) return 'shape';
   final bool week = request['mode'] == 'week';
   for (final String key in week ? _weekFields : const <String>['answer']) {
     final Object? value = reply[key];
@@ -577,15 +494,8 @@ String? _cleanNote(String? note) {
   return t.length <= _noteMax ? t : t.substring(0, _noteMax).trimRight();
 }
 
-String? _felt(Felt? f, {required bool after}) => switch (f) {
-  null => null,
-  // Straight after, a stored worse is a warning sign (plan.dart's table).
-  Felt.worse when after => 'warningSign',
-  final Felt f => f.name,
-};
-
 /// The one request the coach is sent. What it holds is all that leaves the
-/// device: the plan as served (track, week, lighter week, readiness as a
+/// device: the plan as served (week, lighter week, readiness as a
 /// word, the coming sessions' titles, minutes and steps), the last 14 days'
 /// logs (outcome, effort, both check-ins, the person's note), the meal
 /// guide's lines, the menu of substitutions their kit allows, the question,
@@ -625,8 +535,8 @@ Map<String, Object?> coachRequest({
       'kind': plan.kind.name,
       'outcome': l.outcome.name,
       'effort': l.effort == null ? null : '${l.effort}',
-      'after': _felt(l.feltAfter, after: true),
-      'nextDay': _felt(l.feltNextDay, after: false),
+      'after': l.feltAfter?.name,
+      'nextDay': l.feltNextDay?.name,
       'note': _cleanNote(l.note),
     });
     if (logged.length == _maxLogs) break;
@@ -638,11 +548,8 @@ Map<String, Object?> coachRequest({
   return <String, Object?>{
     'mode': mode.name,
     'plan': <String, Object?>{
-      'track': state.track.name,
       'week': '${state.week}',
-      'weeks': state.track == Track.normal
-          ? '${programmeWeeks(Track.normal)}'
-          : null,
+      'weeks': '${programmeWeeks()}',
       'lighterWeek': state.lighterWeek,
       'readiness': readiness.level.name,
       'coming': <Map<String, Object?>>[
@@ -741,11 +648,6 @@ final class CoachAskAnswer extends CoachAnswer {
   final String? swapTo;
 }
 
-/// A warning sign: the device shows its stop-and-see-a-doctor message.
-final class CoachStop extends CoachAnswer {
-  const CoachStop();
-}
-
 enum CoachFailure { enough, offline, other }
 
 final class CoachFailed extends CoachAnswer {
@@ -763,7 +665,6 @@ class Coach {
   static const Duration timeout = Duration(seconds: 25);
 
   Future<CoachAnswer> ask(Map<String, Object?> request, DateTime now) async {
-    if (coachRedFlagIn(request)) return const CoachStop();
     final Object? answer;
     try {
       answer = await call(request).timeout(timeout);
@@ -787,13 +688,11 @@ class Coach {
   ) {
     if (answer is! Map) return const CoachFailed(CoachFailure.other);
     final Object? reason = answer['reason'];
-    if (reason == 'red_flag' || reason == 'stop') return const CoachStop();
     if (reason != 'ok') return const CoachFailed(CoachFailure.other);
     if (request['mode'] == 'week') {
       final Object? note = answer['note'];
       if (note is! Map) return const CoachFailed(CoachFailure.other);
       final Map<String, Object?> reply = <String, Object?>{
-        'stop': false,
         for (final String k in _weekFields) k: note[k],
       };
       if (checkCoachReply(reply, request) != 'ok') {
@@ -812,7 +711,6 @@ class Coach {
       );
     }
     final Map<String, Object?> reply = <String, Object?>{
-      'stop': false,
       'answer': answer['answer'],
       'swapTo': answer['swapTo'],
     };

@@ -711,8 +711,8 @@ void main() {
               trainingProfileProvider.overrideWithValue(
                 AsyncData<TrainingProfile?>(
                   TrainingProfile(
-                    gate: GateOutcome.normal,
-                    screenedAt: DateTime(2026, 12),
+                    weekSetAt: DateTime(2026, 12),
+                    startWeek: 1,
                     startedOn: DateTime(2026, 12),
                     birthYear: 1996,
                   ),
@@ -745,7 +745,7 @@ void main() {
           <Override>[],
           (BuildContext c) => CoachAskSheet.show(
             c,
-            onAsk: (String _) async => const CoachStop(),
+            onAsk: (String _) async => const CoachFailed(CoachFailure.other),
           ),
         ),
         fields: <_Field>[_Field('question', _plain(find.byType(TextField)))],

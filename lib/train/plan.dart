@@ -1,9 +1,7 @@
 // Where the person is in the programme, and which session falls on which
-// day. The week is replayed from the logs under docs/fitness/evidence.md
-// §1.4 and §3.3: advance only after a clean week, drop back a week on a bad
-// check-in, move to pacing on a flare the day after or a second drop-back
-// within 21 days, and stop for a doctor on a warning sign. Nothing advances
-// on the calendar alone.
+// day. The week is replayed from the logs from the week the person chose:
+// advance after a clean week with most sessions done, drop back a week after
+// a bad check-in. Nothing advances on the calendar alone.
 
 import 'dart:math' as math;
 
@@ -12,77 +10,30 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart';
 
-enum CheckInVerdict { carryOn, dropBack, toPacing, stopSeeDoctor }
+enum CheckInVerdict { carryOn, dropBack }
 
 class TrainState {
-  const TrainState({
-    required this.week,
-    this.lighterWeek = false,
-    this.paused = false,
-    this.pausedWhy,
-    this.track = Track.normal,
-    this.note,
-  });
+  const TrainState({required this.week, this.lighterWeek = false});
 
-  /// The programme week, or the level while pacing.
+  /// The programme week.
   final int week;
   final bool lighterWeek;
-
-  /// No sessions until the person acts on [pausedWhy] (sees a doctor and
-  /// answers the safety questions again), or until the start day.
-  final bool paused;
-  final String? pausedWhy;
-
-  /// The track being served, which check-ins can move to pacing before the
-  /// profile says so.
-  final Track track;
-
-  /// Something to act on while training goes on: the move to pacing, or the
-  /// four-weekly re-screen while pacing.
-  final String? note;
 }
 
-// The check-in questions (§1.4). A [SessionLog] has two [Felt] answers and no
-// other field, so each pair of questions folds into one, and the worst value
-// in each slot stands for the worst thing it can mean:
-//
-//   feltAfter    good, fine   back to normal, no warning signs   carry on
-//                drained      not back to normal after an hour   drop back
-//                worse        a warning sign (chest pain, palpitations,
-//                             fainting or disproportionate breathlessness)
-//                                                                stop: see a doctor
-//   feltNextDay  good, fine   nothing unusual                    carry on
-//                drained      breathing or heart rate unusual    drop back
-//                worse        more exhausted, foggy, unwell or sore all over
-//                             (the 12–48 h flare)                move to pacing
-//
-// A warning sign has no field of its own, so it is recorded as feltAfter
-// worse whenever it is reported, the next morning included; [feltAfterWith]
-// folds a screen's Felt choice and its warning-sign answer that way.
-
-/// The log's feltAfter from how he says he feels and the warning-sign
-/// question: a warning sign is always [Felt.worse]; without one, feeling
-/// worse an hour on is not being recovered, [Felt.drained].
-Felt feltAfterWith(Felt chosen, {required bool warningSigns}) => warningSigns
-    ? Felt.worse
-    : chosen == Felt.worse
-    ? Felt.drained
-    : chosen;
-
-/// What one session's check-ins call for (§1.4); the worst answer wins.
-/// Soreness only in the trained muscles is not a trigger, so it has no Felt.
-CheckInVerdict checkInVerdict(SessionLog log) {
-  if (log.feltAfter == Felt.worse) return CheckInVerdict.stopSeeDoctor;
-  if (log.feltNextDay == Felt.worse) return CheckInVerdict.toPacing;
-  if (log.feltAfter == Felt.drained || log.feltNextDay == Felt.drained) {
-    return CheckInVerdict.dropBack;
-  }
-  return CheckInVerdict.carryOn;
-}
+/// What one session's check-ins call for. Feeling unwell or wiped out
+/// straight after, or drained or worse the next morning, eases the plan back
+/// a week; ordinary tiredness straight after does not. Soreness only in the
+/// trained muscles is not a trigger, so it has no Felt.
+CheckInVerdict checkInVerdict(SessionLog log) =>
+    log.feltAfter == Felt.worse ||
+        log.feltNextDay == Felt.drained ||
+        log.feltNextDay == Felt.worse
+    ? CheckInVerdict.dropBack
+    : CheckInVerdict.carryOn;
 
 /// The oldest session done (or partly done) 12 to 48 hours ago whose
-/// next-day check is unanswered: the window in which a flare shows (§1.1).
-/// The question is about the day, so one answer covers every session of it.
+/// next-day check is unanswered. The question is about the day, so one
+/// answer covers every session of it. Unanswered, it counts as fine.
 SessionLog? awaitingNextDayCheck(List<SessionLog> logs, DateTime now) {
   final Set<DateTime> answered = _answeredDays(logs);
   SessionLog? oldest;
@@ -111,20 +62,14 @@ TrainState trainState({
   required DateTime now,
 }) {
   final _Position p = _position(profile, logs, now);
-  return TrainState(
-    week: p.week,
-    lighterWeek: p.track == Track.normal && isLighterWeek(p.week),
-    paused: p.paused,
-    pausedWhy: p.pausedWhy,
-    track: p.track,
-    note: p.note,
-  );
+  return TrainState(week: p.week, lighterWeek: isLighterWeek(p.week));
 }
 
 /// The main sessions of the next [days] days from today, at the profile's
 /// time, leaving out any already logged. Days past the current week repeat
 /// it: the next week is earned, not scheduled. [readiness] changes today's
-/// sessions only. Snacks are never here.
+/// sessions only. Snacks are never here. None until the person has chosen
+/// where to start.
 List<ScheduledSession> upcoming({
   required TrainingProfile profile,
   required List<SessionLog> logs,
@@ -132,17 +77,15 @@ List<ScheduledSession> upcoming({
   required DateTime now,
   int days = 7,
 }) {
+  if (profile.startWeek == null) return const <ScheduledSession>[];
   final _Position p = _position(profile, logs, now);
-  if (p.paused && !p.beforeStart) return const <ScheduledSession>[];
   final DateTime today = startOfDay(now);
-  final DateTime origin = startOfDay(profile.startedOn);
   final List<SessionPlan> week = weekSessions(
     p.week,
-    p.track,
     equipment: profile.equipment,
     cardio: profile.cardio,
   );
-  final bool daily = isDailyWeek(p.week, p.track);
+  final bool daily = isDailyWeek(p.week);
   final Map<int, List<SessionPlan>> layout = daily
       ? const <int, List<SessionPlan>>{}
       : _layout(week, profile.weekdays);
@@ -154,9 +97,8 @@ List<ScheduledSession> upcoming({
   final List<ScheduledSession> out = <ScheduledSession>[];
   for (int i = 0; i < days; i++) {
     final DateTime d = addDays(today, i);
-    // A check-in today that drops back or moves to pacing starts tomorrow:
-    // nothing more today.
-    if (d.isBefore(origin) || d.isBefore(p.since)) continue;
+    // A check-in today that drops back starts tomorrow: nothing more today.
+    if (d.isBefore(p.since)) continue;
     final List<SessionPlan> plans = daily
         ? <SessionPlan>[week[daysBetween(p.since, d) % week.length]]
         : layout[d.weekday] ?? const <SessionPlan>[];
@@ -178,41 +120,13 @@ List<ScheduledSession> upcoming({
 // ---------------------------------------------------------------------------
 // The replay.
 
-const String _seeDoctorWhy =
-    'See a doctor before you start training. Until then, keep to gentle '
-    'everyday movement that feels light.';
-const String _stopWhy =
-    'You noted a warning sign after a session. Stop training and see a '
-    'doctor; once you are free of symptoms, answer the safety questions '
-    'again to restart.';
-const String _pacingNote =
-    'Your check-ins show effort costing you more than it should, so your '
-    'plan has moved to gentle pacing. Tell your GP, and answer the safety '
-    'questions again.';
-const String _rescreenNote =
-    'It has been four weeks: answer the safety questions again to see where '
-    'you are.';
-
 class _Position {
-  const _Position({
-    required this.track,
-    required this.week,
-    required this.since,
-    this.paused = false,
-    this.pausedWhy,
-    this.beforeStart = false,
-    this.note,
-  });
+  const _Position({required this.week, required this.since});
 
-  final Track track;
   final int week;
 
-  /// The day the current week (or level) began.
+  /// The day the current week began.
   final DateTime since;
-  final bool paused;
-  final String? pausedWhy;
-  final bool beforeStart;
-  final String? note;
 }
 
 _Position _position(
@@ -221,81 +135,28 @@ _Position _position(
   DateTime now,
 ) {
   final DateTime today = startOfDay(now);
-  final DateTime origin = startOfDay(profile.startedOn);
-  if (profile.gate == GateOutcome.seeDoctor) {
-    return _Position(
-      track: Track.normal,
-      week: 1,
-      since: origin,
-      paused: true,
-      pausedWhy: _seeDoctorWhy,
-    );
-  }
-
-  // Answering the safety questions again starts afresh: logs from before it
-  // are history (Salman: "restart the process when symptom-free").
-  final DateTime screenDay = startOfDay(profile.screenedAt);
-  final DateTime begin = screenDay.isAfter(origin) ? screenDay : origin;
+  final int start = (profile.startWeek ?? 1).clamp(1, programmeWeeks());
+  // Choosing a week starts afresh from it: logs from before are history.
+  final DateTime setDay = startOfDay(profile.weekSetAt);
+  final DateTime begin = setDay.isAfter(today) ? today : setDay;
   final List<SessionLog> relevant = <SessionLog>[
     for (final SessionLog l in logs)
       if (!startOfDay(l.plannedFor).isBefore(begin) &&
-          !(l.loggedAt?.isBefore(profile.screenedAt) ?? false))
+          !(l.loggedAt?.isBefore(profile.weekSetAt) ?? false))
         l,
   ]..sort((SessionLog a, SessionLog b) => a.plannedFor.compareTo(b.plannedFor));
 
-  if (relevant.any(
-    (SessionLog l) => checkInVerdict(l) == CheckInVerdict.stopSeeDoctor,
-  )) {
-    return _Position(
-      track: profile.track,
-      week: 1,
-      since: begin,
-      paused: true,
-      pausedWhy: _stopWhy,
-    );
-  }
-
   // The logs reach back only so far, so the oldest one's key, which records
-  // the week it was served under, anchors the replay; with no logs at all
-  // the replay starts at week 1 and stays there.
-  Track track = profile.track;
-  final int pacingStart = pacingStartLevel(profile.pacingFromMinutes);
-  int week = profile.track == Track.pacing ? pacingStart : 1;
+  // the week it was served under, anchors the replay.
+  int week = start;
   DateTime since = begin;
-  SessionLog? first;
-  ({Track track, int week})? firstKey;
   for (final SessionLog l in relevant) {
-    firstKey = sessionKeyWeek(l.sessionKey);
-    if (firstKey != null) {
-      first = l;
-      break;
-    }
+    final int? keyed = sessionKeyWeek(l.sessionKey);
+    if (keyed == null) continue;
+    week = math.max(1, keyed);
+    if (week != start) since = startOfDay(l.plannedFor);
+    break;
   }
-  if (first != null &&
-      firstKey != null &&
-      !(profile.track == Track.pacing && firstKey.track == Track.normal)) {
-    track = firstKey.track;
-    week = math.max(1, firstKey.week);
-    if (track != profile.track || week != 1) {
-      since = startOfDay(first.plannedFor);
-    }
-  } else if (profile.track == Track.pacing) {
-    // A pacing re-screen keeps the level reached before it, or starts at the
-    // walk the new answers name if that is longer.
-    DateTime? latest;
-    for (final SessionLog l in logs) {
-      final DateTime day = startOfDay(l.plannedFor);
-      if (day.isBefore(origin) || !day.isBefore(begin)) continue;
-      final ({Track track, int week})? k = sessionKeyWeek(l.sessionKey);
-      if (k == null || k.track != Track.pacing) continue;
-      if (latest == null || day.isAfter(latest)) {
-        latest = day;
-        week = math.max(pacingStart, k.week);
-      }
-    }
-  }
-  int pacingTop = pacingTopLevel(pacingStart);
-  if (track == Track.pacing) week = week.clamp(1, pacingTop);
 
   final Map<DateTime, List<SessionLog>> byDay = <DateTime, List<SessionLog>>{};
   for (final SessionLog l in relevant) {
@@ -308,58 +169,32 @@ _Position _position(
   final DateTime end = addDays(today, 1);
   for (DateTime d = addDays(since, 1); !d.isAfter(end); d = addDays(d, 1)) {
     final CheckInVerdict v = _worst(byDay[addDays(d, -1)]);
-    if (v == CheckInVerdict.dropBack || v == CheckInVerdict.toPacing) {
-      if (track == Track.pacing) {
-        week = math.max(1, week - 1);
-      } else if (v == CheckInVerdict.toPacing ||
-          (lastDrop != null && daysBetween(lastDrop, d) <= 21)) {
-        // Twice within 21 days is judgement (§1.4).
-        track = Track.pacing;
-        week = 1;
-        pacingTop = pacingTopLevel(1);
-      } else {
-        lastDrop = d;
-        week = isLighterWeek(week) ? week : math.max(1, week - 1);
+    // At most one drop a week, and never below the chosen start: bad days
+    // hold the week, they cannot wind it back to the beginning.
+    if (v == CheckInVerdict.dropBack &&
+        (lastDrop == null || daysBetween(lastDrop, d) >= 7)) {
+      lastDrop = d;
+      final int back = isLighterWeek(week) ? week : week - 1;
+      if (back >= start && back != week) {
+        week = back;
+        since = d;
       }
-      since = d;
       continue;
     }
     if (d.isAfter(today) || daysBetween(since, d) < 7) continue;
-    final int planned = track == Track.pacing
-        ? 7
-        : weekSessions(
-            week,
-            track,
-            equipment: profile.equipment,
-            cardio: profile.cardio,
-          ).length;
+    final int planned = weekSessions(
+      week,
+      equipment: profile.equipment,
+      cardio: profile.cardio,
+    ).length;
     final List<SessionLog> window = <SessionLog>[
       for (int k = 7; k >= 1; k--) ...?byDay[addDays(d, -k)],
     ];
     if (!_cleanWeek(window, planned)) continue;
-    if (track == Track.pacing && week >= pacingTop) continue;
     week++;
     since = d;
   }
-
-  final String? note = track != profile.track
-      ? _pacingNote
-      : track == Track.pacing && daysBetween(screenDay, today) >= 28
-      ? _rescreenNote
-      : null;
-  final bool beforeStart = today.isBefore(origin);
-  final int wait = daysBetween(today, origin);
-  return _Position(
-    track: track,
-    week: week,
-    since: since,
-    paused: beforeStart,
-    pausedWhy: beforeStart
-        ? 'Your plan starts ${wait == 1 ? 'tomorrow' : 'in $wait days'}.'
-        : null,
-    beforeStart: beforeStart,
-    note: note,
-  );
+  return _Position(week: week, since: since);
 }
 
 CheckInVerdict _worst(List<SessionLog>? logs) {
@@ -371,24 +206,20 @@ CheckInVerdict _worst(List<SessionLog>? logs) {
   return worst;
 }
 
-/// §3.3 advanceWeekRequires over the last 7 days: every check-in clean and
-/// every training day's next-day check answered, at least 80 % of the week's sessions done, and readiness
-/// downgrades on no more than 2 days. A downgraded session done counts as
-/// done.
+/// A clean week over the last 7 days: no check-in that eases the plan back,
+/// at least 80 % of the week's sessions done, and readiness downgrades on no
+/// more than 2 days. A downgraded session done counts as done; an
+/// unanswered next-morning check counts as fine.
 bool _cleanWeek(List<SessionLog> window, int planned) {
-  final Set<DateTime> answered = _answeredDays(window);
   final Set<String> done = <String>{};
   final Set<DateTime> downgraded = <DateTime>{};
   for (final SessionLog l in window) {
     if (checkInVerdict(l) != CheckInVerdict.carryOn) return false;
-    if (l.outcome != SessionOutcome.skipped &&
-        !answered.contains(startOfDay(l.plannedFor))) {
-      return false;
-    }
     if (l.sessionKey.contains(readinessKeyMark)) {
       downgraded.add(startOfDay(l.plannedFor));
     }
-    if (l.outcome == SessionOutcome.done) {
+    if (l.outcome == SessionOutcome.done &&
+        sessionKeyWeek(l.sessionKey) != null) {
       done.add(_dayKey(l.plannedFor, l.sessionKey));
     }
   }

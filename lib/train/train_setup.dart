@@ -17,8 +17,11 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart' show nudgeTimeLabel;
 import 'package:tracker/train/model.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/train/train_actions.dart';
-import 'package:tracker/train/train_gate.dart';
+import 'package:tracker/train/programme.dart' show programmeWeeks;
+import 'package:tracker/train/widgets/choices.dart';
+import 'package:tracker/train/widgets/placement.dart';
 import 'package:tracker/widgets/dial_page.dart' show DialPage;
 import 'package:tracker/widgets/settings_card.dart';
 import 'package:tracker/writes/rejected_writes.dart';
@@ -54,8 +57,8 @@ Future<bool> saveTrainingProfile(
   }
 }
 
-/// The settings the setup form edits; the screening's fields come from the
-/// safety questions and are never edited here.
+/// The settings the setup form edits, and on first run where the plan
+/// starts.
 @immutable
 class TrainSettings {
   const TrainSettings({
@@ -66,6 +69,7 @@ class TrainSettings {
     required this.equipment,
     required this.cardio,
     required this.notify,
+    this.startWeek,
   });
 
   final int birthYear;
@@ -76,29 +80,37 @@ class TrainSettings {
   final CardioActivity cardio;
   final bool notify;
 
-  TrainingProfile profile({
-    required GateOutcome gate,
-    required DateTime screenedAt,
-    required DateTime startedOn,
-    int? restingHr,
-    bool coachSeesHealth = false,
-    int? pacingFromMinutes,
-    bool pacingSeen = false,
-  }) => TrainingProfile(
-    gate: gate,
-    screenedAt: screenedAt,
-    startedOn: startedOn,
+  /// Asked on first run only.
+  final int? startWeek;
+
+  /// A new profile starting today.
+  TrainingProfile first(DateTime now) => TrainingProfile(
+    weekSetAt: now,
+    startedOn: startOfDay(now),
     birthYear: birthYear,
-    restingHr: restingHr,
+    startWeek: startWeek ?? 1,
     bodyKg: bodyKg,
     trainAtMinute: trainAtMinute,
     weekdays: weekdays,
     equipment: equipment,
     cardio: cardio,
     notify: notify,
-    coachSeesHealth: coachSeesHealth,
-    pacingFromMinutes: pacingFromMinutes,
-    pacingSeen: pacingSeen,
+  );
+
+  /// [base] with these settings; where the plan is stays as it was.
+  TrainingProfile applyTo(TrainingProfile base) => TrainingProfile(
+    weekSetAt: base.weekSetAt,
+    startedOn: base.startedOn,
+    birthYear: birthYear,
+    startWeek: base.startWeek,
+    restingHr: base.restingHr,
+    bodyKg: bodyKg,
+    trainAtMinute: trainAtMinute,
+    weekdays: weekdays,
+    equipment: equipment,
+    cardio: cardio,
+    notify: notify,
+    coachSeesHealth: base.coachSeesHealth,
   );
 }
 
@@ -128,9 +140,13 @@ class TrainSetupForm extends StatefulWidget {
     required this.saveLabel,
     this.initial,
     this.saving = false,
+    this.askStart = false,
   });
 
   final TrainingProfile? initial;
+
+  /// First run: ask where the plan starts.
+  final bool askStart;
   final ValueChanged<TrainSettings> onSave;
   final String saveLabel;
   final bool saving;
@@ -142,8 +158,8 @@ class TrainSetupForm extends StatefulWidget {
       'protein guide, and can be left out. Both are sealed in your journal.';
   static const String daysLabel = 'Training days';
   static const String daysFoot =
-      'The first two weeks are a little every day. After that your sessions '
-      'fall on these days, and a full week borrows a free one.';
+      'Your sessions fall on these days, and a full week borrows a free one. '
+      'The two gentlest starting weeks are a little every day instead.';
   static const String timeLabel = 'Session time';
   static const String kitLabel = 'Kit you have';
   static const String kitFoot =
@@ -165,11 +181,12 @@ class TrainSetupForm extends StatefulWidget {
 class _TrainSetupFormState extends State<TrainSetupForm> {
   // Only the model's defaults are read from it.
   static final TrainingProfile _defaults = TrainingProfile(
-    gate: GateOutcome.normal,
-    screenedAt: DateTime(0),
+    weekSetAt: DateTime(0),
     startedOn: DateTime(0),
     birthYear: 0,
   );
+
+  int? _startWeek;
 
   late final TextEditingController _year = TextEditingController(
     text: widget.initial == null ? '' : '${widget.initial!.birthYear}',
@@ -232,6 +249,7 @@ class _TrainSetupFormState extends State<TrainSetupForm> {
       equipment: _equipment,
       cardio: _cardio,
       notify: _notify,
+      startWeek: _startWeek,
     ),
   );
 
@@ -239,11 +257,25 @@ class _TrainSetupFormState extends State<TrainSetupForm> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool yearBad = _year.text.trim().isNotEmpty && _birthYear == null;
-    final bool ready = _birthYear != null && _weightOk && _weekdays.isNotEmpty;
+    final bool ready =
+        _birthYear != null &&
+        _weightOk &&
+        _weekdays.isNotEmpty &&
+        (!widget.askStart || _startWeek != null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        if (widget.askStart) ...<Widget>[
+          const SizedBox(height: DialSpace.l),
+          const QuestionLabel(placementQuestion),
+          ChoiceRows<int>(
+            choices: placementChoices,
+            selected: _startWeek,
+            onChanged: (int w) => setState(() => _startWeek = w),
+          ),
+          const CardFoot(placementFoot),
+        ],
         const SizedBox(height: DialSpace.xl),
         TextField(
           controller: _year,
@@ -466,17 +498,17 @@ Future<void> askToNotify(WidgetRef ref, TrainSettings settings) async {
   }
 }
 
-/// Train's settings, edited after setup, and the way back to the safety
-/// questions.
+/// Train's settings, edited after setup, and the week the plan is on.
 class TrainSettingsPage extends ConsumerStatefulWidget {
   const TrainSettingsPage({super.key});
 
   static const String title = 'Your plan';
-  static const String safetyLabel = 'Safety';
-  static const String rescreenLabel = 'Answer the safety questions again';
-  static const String rescreenFoot =
-      'Do this whenever your health changes. New answers start the plan '
-      'afresh from them.';
+  static const String weekLabel = 'Programme week';
+  static String weekValue(int week) => 'Week $week';
+  static const String weekFoot =
+      'Move to any week. Your logs stay; the plan carries on from the week '
+      'you pick.';
+  static const String weekPickerTitle = 'Move to week';
 
   static const String coachLabel = 'Your coach';
   static const String healthLabel = 'Share Health with your coach';
@@ -517,20 +549,39 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
     final bool saved = await saveTrainingProfile(
       ref,
       messenger,
-      // The screening stays as it was: only new answers may restamp it.
-      settings.profile(
-        gate: current.gate,
-        screenedAt: current.screenedAt,
-        startedOn: current.startedOn,
-        restingHr: current.restingHr,
-        coachSeesHealth: current.coachSeesHealth,
-        pacingFromMinutes: current.pacingFromMinutes,
-        pacingSeen: current.pacingSeen,
-      ),
+      settings.applyTo(current),
     );
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) navigator.pop();
+  }
+
+  Future<void> _pickWeek(TrainingProfile p, int current) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final int? week = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) => SimpleDialog(
+        title: const Text(TrainSettingsPage.weekPickerTitle),
+        children: <Widget>[
+          for (int w = 1; w <= programmeWeeks(); w++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(w),
+              child: Text(
+                TrainSettingsPage.weekValue(w),
+                style: w == current
+                    ? const TextStyle(fontWeight: FontWeight.w600)
+                    : null,
+              ),
+            ),
+        ],
+      ),
+    );
+    if (week == null || week == current || !mounted) return;
+    await saveTrainingProfile(
+      ref,
+      messenger,
+      movedToWeek(p, week, clock.now()),
+    );
   }
 
   // Turning it on first says exactly what goes; off needs no asking.
@@ -556,31 +607,15 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
       );
       if (agreed != true || !mounted) return;
     }
-    await saveTrainingProfile(
-      ref,
-      messenger,
-      TrainingProfile(
-        gate: p.gate,
-        screenedAt: p.screenedAt,
-        startedOn: p.startedOn,
-        birthYear: p.birthYear,
-        restingHr: p.restingHr,
-        bodyKg: p.bodyKg,
-        trainAtMinute: p.trainAtMinute,
-        weekdays: p.weekdays,
-        equipment: p.equipment,
-        cardio: p.cardio,
-        notify: p.notify,
-        coachSeesHealth: on,
-        pacingFromMinutes: p.pacingFromMinutes,
-        pacingSeen: p.pacingSeen,
-      ),
-    );
+    await saveTrainingProfile(ref, messenger, p.copyWith(coachSeesHealth: on));
   }
 
   @override
   Widget build(BuildContext context) {
     final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
+    final int? week = profile?.startWeek == null
+        ? null
+        : ref.watch(trainStateProvider).value?.week;
     final bool claude = ref.watch(claudeAllowedProvider);
     return DialPage(
       title: TrainSettingsPage.title,
@@ -592,18 +627,21 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
             saving: _saving,
             onSave: (TrainSettings s) => _save(profile, s),
           ),
-          const CardSectionLabel(TrainSettingsPage.safetyLabel),
-          DialCard(
-            top: 0,
-            children: <Widget>[
-              CardRow(
-                label: TrainSettingsPage.rescreenLabel,
-                glyph: DialGlyph.right,
-                onTap: () => TrainGatePage.open(context),
-              ),
-            ],
-          ),
-          const CardFoot(TrainSettingsPage.rescreenFoot),
+          if (week != null) ...<Widget>[
+            const CardSectionLabel(TrainSettingsPage.weekLabel),
+            DialCard(
+              top: 0,
+              children: <Widget>[
+                CardRow(
+                  label: TrainSettingsPage.weekPickerTitle,
+                  value: Text(TrainSettingsPage.weekValue(week)),
+                  glyph: DialGlyph.right,
+                  onTap: () => _pickWeek(profile, week),
+                ),
+              ],
+            ),
+            const CardFoot(TrainSettingsPage.weekFoot),
+          ],
           const CardSectionLabel(TrainSettingsPage.coachLabel),
           DialCard(
             top: 0,
@@ -628,87 +666,6 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
           ),
           const CardFoot(TrainSettingsPage.coachFoot),
         ],
-      ],
-    );
-  }
-}
-
-/// The safety questions answered again by someone who has a plan: the new
-/// screening is saved over the old, every setting kept.
-class TrainGatePage extends ConsumerStatefulWidget {
-  const TrainGatePage({super.key, this.cleared = false});
-
-  /// Opened from "A doctor has cleared me".
-  final bool cleared;
-
-  static const String title = 'Safety questions';
-
-  static Future<void> open(BuildContext context, {bool cleared = false}) =>
-      Navigator.of(context).push(
-        DialPageRoute<void>(builder: (_) => TrainGatePage(cleared: cleared)),
-      );
-
-  @override
-  ConsumerState<TrainGatePage> createState() => _TrainGatePageState();
-}
-
-class _TrainGatePageState extends ConsumerState<TrainGatePage> {
-  bool _saving = false;
-
-  Future<void> _done(
-    TrainingProfile profile,
-    GateResult result, {
-    required bool pacingNow,
-    required bool returnConfirmed,
-  }) async {
-    if (_saving) return;
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final NavigatorState navigator = Navigator.of(context);
-    setState(() => _saving = true);
-    final bool saved = await saveTrainingProfile(
-      ref,
-      messenger,
-      rescreened(
-        profile,
-        result,
-        pacingNow: pacingNow,
-        returnConfirmed: returnConfirmed,
-        now: clock.now(),
-      ),
-    );
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (saved) navigator.pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
-    // Pacing that the check-ins chose (feeling worse the day after a
-    // session), now or kept by an earlier re-screen, was seen, so a clear set
-    // of answers alone does not end it; pacing the answers chose ends with
-    // answers that no longer pace.
-    final bool pacingNow =
-        (profile?.pacingSeen ?? false) ||
-        (profile?.gate != GateOutcome.pacing &&
-            ref.watch(trainStateProvider).value?.track == Track.pacing);
-    return DialPage(
-      title: TrainGatePage.title,
-      children: <Widget>[
-        const SizedBox(height: DialSpace.xl),
-        if (profile != null)
-          TrainGate(
-            cleared: widget.cleared,
-            pacingNow: pacingNow,
-            onNotCleared: () => Navigator.of(context).pop(),
-            onDone: (GateResult result, {required bool returnConfirmed}) =>
-                _done(
-                  profile,
-                  result,
-                  pacingNow: pacingNow,
-                  returnConfirmed: returnConfirmed,
-                ),
-          ),
       ],
     );
   }

@@ -108,28 +108,15 @@ class SessionPlan {
   final String? why;
 }
 
-/// The programme's tracks, set by the safety screen.
-enum Track {
-  /// The progressive programme.
-  normal,
-
-  /// Symptom-led pacing: no progression by the calendar, only by how the
-  /// person feels the day after.
-  pacing,
-}
-
-/// What the first-run screen concluded.
-enum GateOutcome { normal, pacing, seeDoctor }
-
 enum Equipment { pullUpBar, dumbbells, kettlebell, band, bench }
 
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
   const TrainingProfile({
-    required this.gate,
-    required this.screenedAt,
+    required this.weekSetAt,
     required this.startedOn,
     required this.birthYear,
+    this.startWeek,
     this.restingHr,
     this.bodyKg,
     this.trainAtMinute = 18 * 60,
@@ -138,16 +125,20 @@ class TrainingProfile {
     this.cardio = CardioActivity.walking,
     this.notify = true,
     this.coachSeesHealth = false,
-    this.pacingFromMinutes,
-    this.pacingSeen = false,
   });
 
-  final GateOutcome gate;
-  final DateTime screenedAt;
+  /// When the plan was last placed at [startWeek]: the replay starts here,
+  /// and logs from before it are history.
+  final DateTime weekSetAt;
 
-  /// The local midnight the programme began; weeks count from here.
+  /// The local midnight the programme began.
   final DateTime startedOn;
   final int birthYear;
+
+  /// The programme week the plan starts from at [weekSetAt], 1 to
+  /// `programmeWeeks()`. Null in profiles saved before it existed: the
+  /// person has not been asked yet.
+  final int? startWeek;
 
   /// Typed in when Health has none; Health's resting HR wins when present.
   final int? restingHr;
@@ -168,22 +159,38 @@ class TrainingProfile {
   /// summary of Health's figures. Off unless the person turns it on.
   final bool coachSeesHealth;
 
-  /// How long he said he can walk easily and feel no worse the next day,
-  /// asked when the screen paces; pacing starts there. Null starts it at the
-  /// shortest walk.
-  final int? pacingFromMinutes;
-
-  /// Pacing that a check-in chose (worse the day after a session) and a
-  /// re-screen kept: clear answers alone do not end it.
-  final bool pacingSeen;
-
-  Track get track => gate == GateOutcome.pacing ? Track.pacing : Track.normal;
+  TrainingProfile copyWith({
+    DateTime? weekSetAt,
+    DateTime? startedOn,
+    int? birthYear,
+    int? startWeek,
+    int? restingHr,
+    double? bodyKg,
+    int? trainAtMinute,
+    Set<int>? weekdays,
+    Set<Equipment>? equipment,
+    CardioActivity? cardio,
+    bool? notify,
+    bool? coachSeesHealth,
+  }) => TrainingProfile(
+    weekSetAt: weekSetAt ?? this.weekSetAt,
+    startedOn: startedOn ?? this.startedOn,
+    birthYear: birthYear ?? this.birthYear,
+    startWeek: startWeek ?? this.startWeek,
+    restingHr: restingHr ?? this.restingHr,
+    bodyKg: bodyKg ?? this.bodyKg,
+    trainAtMinute: trainAtMinute ?? this.trainAtMinute,
+    weekdays: weekdays ?? this.weekdays,
+    equipment: equipment ?? this.equipment,
+    cardio: cardio ?? this.cardio,
+    notify: notify ?? this.notify,
+    coachSeesHealth: coachSeesHealth ?? this.coachSeesHealth,
+  );
 }
 
 enum SessionOutcome { done, partial, skipped }
 
-/// How the person felt: straight after, and the next day (the check that
-/// catches post-exertional symptoms).
+/// How the person felt: straight after, and the next morning.
 enum Felt { good, fine, drained, worse }
 
 /// A logged session: what was planned, what happened, how it felt.
@@ -251,24 +258,4 @@ class ScheduledSession {
         '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}';
     return '${d}_${plan.key}';
   }
-}
-
-/// The first-run screen's conclusion and why, in plain words.
-class GateResult {
-  const GateResult(
-    this.outcome, {
-    this.waitDays = 0,
-    this.reasons = const <String>[],
-    this.pacingMinutes,
-  });
-
-  final GateOutcome outcome;
-
-  /// Days to wait symptom-free before starting (recent infection symptoms).
-  final int waitDays;
-  final List<String> reasons;
-
-  /// Pacing's starting walk, from [gatePacingFrom]'s answer; null when the
-  /// outcome is not pacing or it was not answered.
-  final int? pacingMinutes;
 }

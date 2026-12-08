@@ -33,7 +33,6 @@ List<String> _list(String key) => <String>[
 void main() {
   group('shared with functions/coach.js', () {
     test('the lists are the fixture’s', () {
-      expect(coachRedFlagTerms, _list('redFlagTerms'));
       expect(coachDeniedTerms, _list('deniedTerms'));
       expect(coachOffMenuTerms, _list('offMenuTerms'));
       expect(coachNumberWords, _list('numberWords'));
@@ -41,17 +40,6 @@ void main() {
       expect(<String>[
         for (final CardioActivity c in CardioActivity.values) cardioWord(c),
       ], _list('cardio'));
-    });
-
-    test('each red-flag case reads as the server reads it', () {
-      for (final Object? c in _fixture['redFlagCases']! as List<Object?>) {
-        final Map<String, Object?> rc = c! as Map<String, Object?>;
-        expect(
-          firstCoachTerm(rc['text']! as String, coachRedFlagTerms) != null,
-          rc['flag'],
-          reason: rc['text']! as String,
-        );
-      }
     });
 
     test('each reply case gets the server’s reason', () {
@@ -67,25 +55,15 @@ void main() {
         );
       }
     });
-
-    test('a recorded warning sign or a red-flag note is never sent', () {
-      final Map<String, Object?> sign = _payload(ask: false);
-      ((sign['logs']! as List<Object?>).first! as Map)['after'] = 'warningSign';
-      expect(coachRedFlagIn(sign), isTrue);
-      final Map<String, Object?> note = _payload(ask: true);
-      note['question'] = 'I felt light-headed on the stairs.';
-      expect(coachRedFlagIn(note), isTrue);
-      expect(coachRedFlagIn(_payload(ask: true)), isFalse);
-    });
   });
 
   group('coachRequest', () {
     final DateTime now = DateTime(2026, 12, 8, 9, 30);
     TrainingProfile profile({required bool shares}) => TrainingProfile(
-      gate: GateOutcome.normal,
-      screenedAt: DateTime(2026, 10, 1),
+      weekSetAt: DateTime(2026, 10, 1),
       startedOn: DateTime(2026, 10, 27),
       birthYear: 1987,
+      startWeek: 5,
       restingHr: 57,
       bodyKg: 81.5,
       equipment: const <Equipment>{Equipment.dumbbells},

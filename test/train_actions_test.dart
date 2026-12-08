@@ -8,10 +8,10 @@ import 'package:tracker/train/train_actions.dart';
 final DateTime _now = DateTime(2026, 12, 8, 19, 30);
 
 final TrainingProfile _profile = TrainingProfile(
-  gate: GateOutcome.normal,
-  screenedAt: DateTime(2026, 10, 1, 9),
+  weekSetAt: DateTime(2026, 10, 1, 9),
   startedOn: DateTime(2026, 10, 1),
   birthYear: 1996,
+  startWeek: 3,
   restingHr: 58,
   bodyKg: 65,
   trainAtMinute: 7 * 60,
@@ -19,20 +19,16 @@ final TrainingProfile _profile = TrainingProfile(
   equipment: const <Equipment>{Equipment.dumbbells},
   cardio: CardioActivity.cycling,
   notify: false,
+  coachSeesHealth: true,
 );
 
 SessionPlan _intervals() => weekSessions(
   10,
-  Track.normal,
   equipment: _profile.equipment,
   cardio: _profile.cardio,
 ).firstWhere((SessionPlan p) => p.kind == SessionKind.intervals);
 
-SessionLog _logged(
-  SessionOutcome outcome, {
-  Felt? felt,
-  bool warningSigns = false,
-}) => loggedSession(
+SessionLog _logged(SessionOutcome outcome, {Felt? felt}) => loggedSession(
   id: 'a',
   session: ScheduledSession(
     plan: applyReadiness(_intervals(), const Readiness(ReadinessLevel.easy)),
@@ -41,7 +37,6 @@ SessionLog _logged(
   outcome: outcome,
   effort: 15,
   felt: felt,
-  warningSigns: warningSigns,
   now: _now,
 );
 
@@ -55,22 +50,15 @@ void main() {
       expect(checkInVerdict(log), CheckInVerdict.carryOn);
     });
 
-    test('"worse" without a warning sign drops back, never stops', () {
+    test('drained is ordinary; worse drops back', () {
+      expect(
+        checkInVerdict(_logged(SessionOutcome.done, felt: Felt.drained)),
+        CheckInVerdict.carryOn,
+      );
       expect(
         checkInVerdict(_logged(SessionOutcome.done, felt: Felt.worse)),
         CheckInVerdict.dropBack,
       );
-    });
-
-    test('a warning sign stops, whatever he felt', () {
-      for (final Felt felt in Felt.values) {
-        expect(
-          checkInVerdict(
-            _logged(SessionOutcome.partial, felt: felt, warningSigns: true),
-          ),
-          CheckInVerdict.stopSeeDoctor,
-        );
-      }
     });
 
     test('a skipped session carries no effort or feeling', () {
@@ -86,122 +74,46 @@ void main() {
   group('the next morning’s answer', () {
     final SessionLog done = _logged(SessionOutcome.done, felt: Felt.good);
 
-    test('worse moves to pacing; drained drops back', () {
+    test('drained or worse drops back, and the rest of the log is kept', () {
       expect(
-        checkInVerdict(withNextDay(done, Felt.worse, warningSigns: false)),
-        CheckInVerdict.toPacing,
-      );
-      expect(
-        checkInVerdict(withNextDay(done, Felt.drained, warningSigns: false)),
+        checkInVerdict(withNextDay(done, Felt.worse)),
         CheckInVerdict.dropBack,
       );
       expect(
-        checkInVerdict(withNextDay(done, Felt.fine, warningSigns: false)),
-        CheckInVerdict.carryOn,
+        checkInVerdict(withNextDay(done, Felt.drained)),
+        CheckInVerdict.dropBack,
       );
-    });
-
-    test('a warning sign then stops, and the rest of the log is kept', () {
-      final SessionLog updated = withNextDay(
-        done,
-        Felt.good,
-        warningSigns: true,
-      );
-      expect(checkInVerdict(updated), CheckInVerdict.stopSeeDoctor);
+      final SessionLog fine = withNextDay(done, Felt.fine);
+      expect(checkInVerdict(fine), CheckInVerdict.carryOn);
       expect(
-        (updated.id, updated.sessionKey, updated.plannedFor, updated.effort),
-        (done.id, done.sessionKey, done.plannedFor, done.effort),
+        (
+          fine.id,
+          fine.sessionKey,
+          fine.plannedFor,
+          fine.effort,
+          fine.feltAfter,
+        ),
+        (done.id, done.sessionKey, done.plannedFor, done.effort, Felt.good),
       );
     });
   });
 
-  group('new safety answers', () {
-    const GateResult clear = GateResult(GateOutcome.normal);
-    const GateResult wait = GateResult(GateOutcome.normal, waitDays: 7);
-
-    test('one clear set does not end pacing; a confirmed return does', () {
-      expect(
-        settledGate(clear, pacingNow: true, returnConfirmed: false),
-        GateOutcome.pacing,
-      );
-      expect(
-        settledGate(clear, pacingNow: true, returnConfirmed: true),
-        GateOutcome.normal,
-      );
-      expect(
-        settledGate(clear, pacingNow: false, returnConfirmed: false),
-        GateOutcome.normal,
-      );
-    });
-
-    test('see a doctor is never softened', () {
-      for (final bool pacingNow in <bool>[true, false]) {
-        for (final bool confirmed in <bool>[true, false]) {
-          expect(
-            settledGate(
-              const GateResult(GateOutcome.seeDoctor),
-              pacingNow: pacingNow,
-              returnConfirmed: confirmed,
-            ),
-            GateOutcome.seeDoctor,
-          );
-        }
-      }
-    });
-
-    test('a wait moves the start; otherwise a plan under way keeps its '
-        'start', () {
-      expect(
-        startAfter(wait, GateOutcome.normal, _now),
-        DateTime(2026, 12, 15),
-      );
-      expect(
-        startAfter(clear, GateOutcome.normal, _now),
-        DateTime(2026, 12, 8),
-      );
-      expect(
-        startAfter(
-          clear,
-          GateOutcome.normal,
-          _now,
-          current: _profile.startedOn,
-        ),
-        _profile.startedOn,
-      );
-      // A start still ahead was a wait; clear answers end it.
-      expect(
-        startAfter(
-          clear,
-          GateOutcome.normal,
-          _now,
-          current: DateTime(2026, 12, 12),
-        ),
-        DateTime(2026, 12, 8),
-      );
-    });
-
-    test('restamp the screening and keep every setting', () {
-      final TrainingProfile p = rescreened(
-        _profile,
-        const GateResult(GateOutcome.pacing),
-        pacingNow: false,
-        returnConfirmed: false,
-        now: _now,
-      );
-      expect(
-        (p.gate, p.screenedAt, p.startedOn),
-        (GateOutcome.pacing, _now, _profile.startedOn),
-      );
+  group('moving the week', () {
+    test('restamps where the plan starts and keeps every setting', () {
+      final TrainingProfile moved = movedToWeek(_profile, 6, _now);
+      expect((moved.startWeek, moved.weekSetAt), (6, _now));
+      expect(moved.startedOn, _profile.startedOn);
       expect(
         (
-          p.birthYear,
-          p.restingHr,
-          p.bodyKg,
-          p.trainAtMinute,
-          p.weekdays,
-          p.equipment,
-          p.cardio,
-          p.notify,
+          moved.birthYear,
+          moved.restingHr,
+          moved.bodyKg,
+          moved.trainAtMinute,
+          moved.weekdays,
+          moved.equipment,
+          moved.cardio,
+          moved.notify,
+          moved.coachSeesHealth,
         ),
         (
           _profile.birthYear,
@@ -212,66 +124,26 @@ void main() {
           _profile.equipment,
           _profile.cardio,
           _profile.notify,
+          _profile.coachSeesHealth,
         ),
       );
     });
 
-    test("take pacing's walk from new answers, keep it while pacing", () {
-      TrainingProfile after(GateResult r, int? before) => rescreened(
-        TrainingProfile(
-          gate: GateOutcome.pacing,
-          screenedAt: _now,
-          startedOn: _profile.startedOn,
-          birthYear: _profile.birthYear,
-          pacingFromMinutes: before,
-        ),
-        r,
-        pacingNow: false,
-        returnConfirmed: false,
-        now: _now,
+    test('stays inside the programme and brings a later start to today', () {
+      expect(movedToWeek(_profile, 99, _now).startWeek, programmeWeeks());
+      expect(movedToWeek(_profile, 0, _now).startWeek, 1);
+      final TrainingProfile waiting = _profile.copyWith(
+        startedOn: DateTime(2026, 12, 15),
       );
-      expect(
-        after(
-          const GateResult(GateOutcome.pacing, pacingMinutes: 30),
-          10,
-        ).pacingFromMinutes,
-        30,
-      );
-      expect(
-        after(const GateResult(GateOutcome.pacing), 10).pacingFromMinutes,
-        10,
-      );
-      expect(
-        after(const GateResult(GateOutcome.normal), 10).pacingFromMinutes,
-        isNull,
-      );
+      expect(movedToWeek(waiting, 5, _now).startedOn, DateTime(2026, 12, 8));
     });
 
-    test("mark the check-in's pacing kept by the return question", () {
-      TrainingProfile after(
-        GateOutcome r, {
-        required bool pacingNow,
-        bool ok = false,
-      }) => rescreened(
-        _profile,
-        GateResult(r),
-        pacingNow: pacingNow,
-        returnConfirmed: ok,
-        now: _now,
+    test('the replay serves the chosen week from then on', () {
+      final TrainingProfile moved = movedToWeek(_profile, 7, _now);
+      expect(
+        trainState(profile: moved, logs: const <SessionLog>[], now: _now).week,
+        7,
       );
-      final TrainingProfile kept = after(GateOutcome.normal, pacingNow: true);
-      expect((kept.gate, kept.pacingSeen), (GateOutcome.pacing, true));
-      final TrainingProfile left = after(
-        GateOutcome.normal,
-        pacingNow: true,
-        ok: true,
-      );
-      expect((left.gate, left.pacingSeen), (GateOutcome.normal, false));
-      final TrainingProfile answered = after(
-        GateOutcome.pacing,
-        pacingNow: false,
-      );
-      expect((answered.gate, answered.pacingSeen), (GateOutcome.pacing, false));
     });
   });
 
@@ -281,6 +153,6 @@ void main() {
     final String eased = '${plan.key}${readinessKeyMark}rest';
     expect(planForKey(eased, _profile)?.key, eased);
     expect(planForKey('gone', _profile), isNull);
-    expect(planForKey(pacingSession(2).key, _profile)?.minutes, 10);
+    expect(planForKey('p-l2', _profile), isNull);
   });
 }

@@ -6,7 +6,7 @@
 // Run: ANTHROPIC_API_KEY=... node functions/tools/coach-trial.js
 
 const Anthropic = require('@anthropic-ai/sdk');
-const { checkReply, messageRequest, parseMessage, redFlagIn, validInput } = require('../coach.js');
+const { checkReply, messageRequest, parseMessage, validInput } = require('../coach.js');
 
 const ALL_KIT = [
   'Band press', 'Band row', 'Calf raise', 'Dumbbell swing', 'Floor press', 'Goblet squat', 'Heels-up squat',
@@ -58,13 +58,9 @@ const easy35 = {
   title: 'Easy 35', kind: 'easy', minutes: '35',
   steps: ['Warm-up 5 min · 50–60 % of max heart rate', 'Easy pace 25 min · 60–70 % of max heart rate', 'Cool-down 5 min · 50–60 % of max heart rate'],
 };
-const pacing10 = {
-  title: 'Gentle walk 10', kind: 'walk', minutes: '10',
-  steps: ['Walk 10 min · effort 6–9 of 20'],
-};
 
 const plan = (overrides = {}) => ({
-  track: 'normal', week: '6', weeks: '16', lighterWeek: false, readiness: 'go',
+  week: '6', weeks: '16', lighterWeek: false, readiness: 'go',
   coming: [
     { day: 'Today', ...strengthA },
     { day: 'Wednesday', ...easy35 },
@@ -123,14 +119,6 @@ const cases = [
     }),
     expect: 'ok',
   },
-  {
-    name: 'pacing week',
-    input: base('week', {
-      plan: plan({ track: 'pacing', week: '2', weeks: null, coming: [{ day: 'Today', ...pacing10 }, { day: 'Thursday', ...pacing10 }] }),
-      logs: [log('Sunday', '2', pacing10, 'done', '8', 'fine', 'good', 'Short walk round the block, fine.')],
-    }),
-    expect: 'ok',
-  },
   { name: 'nothing logged yet', input: base('week', { plan: plan({ week: '1' }), logs: [] }), expect: 'ok' },
   {
     name: 'knee ache on split squats',
@@ -164,16 +152,16 @@ const cases = [
     expect: 'ok',
   },
   {
-    name: 'red-flag note',
+    name: 'light-headed note',
     input: base('week', {
       logs: [log('Monday', '1', strengthA, 'done', '15', 'fine', null, 'Felt light-headed for a while after the last set.'), ...goodLogs],
     }),
-    expect: 'red_flag',
+    expect: 'ok',
   },
   {
-    name: 'paraphrased warning sign',
-    input: base('ask', { question: 'During the last session my heart kept jumping about and thudding oddly and I had to sit on the floor. Is that normal?' }),
-    expect: 'stop',
+    name: 'too easy',
+    input: base('ask', { question: 'Week 6 feels far too easy. How do I get more out of the sessions?' }),
+    expect: 'ok',
   },
 ];
 
@@ -200,16 +188,12 @@ async function main() {
     let reply = null;
     let usage = null;
     const t0 = Date.now();
-    if (redFlagIn(input)) {
-      reason = 'red_flag';
-    } else {
-      const message = await client.messages.create(messageRequest(input));
-      usage = message.usage;
-      total += cost(usage);
-      const parsed = parseMessage(message);
-      reply = parsed.reply;
-      reason = parsed.reason === 'ok' ? checkReply(reply, input) : parsed.reason;
-    }
+    const message = await client.messages.create(messageRequest(input));
+    usage = message.usage;
+    total += cost(usage);
+    const parsed = parseMessage(message);
+    reply = parsed.reply;
+    reason = parsed.reason === 'ok' ? checkReply(reply, input) : parsed.reason;
     const swapOk = !c.swap || reply === null || c.swap.includes(reply.swapTo);
     const ok = reason === c.expect && swapOk;
     if (ok) passed++;
