@@ -22,7 +22,8 @@ kit includes `Equipment.gym` (barbell, machine and cable lifts, each `needs: {gy
 a week after a bad check-in, at most once in 7 days and never below the start week, so bad days hold the plan rather
 than wind it back) and `upcoming` places the week on the chosen weekdays, serving nothing until a start week exists.
 Nothing pauses or stops the plan. `readiness.dart` only ever eases today's session, and marks the served plan's key
-with `~easy` or `~rest`. `heart.dart` (Tanaka) and `nutrition.dart` (§6.2) are arithmetic.
+with `~easy` or `~rest`; while the coach runs the plan it leaves the coach's own sessions alone
+(`upcoming(coachRuns:)`), since the coach is sent readiness and decides. `heart.dart` (Tanaka) and `nutrition.dart` (§6.2) are arithmetic.
 
 **The check-in's answers.** A `SessionLog` has `feltAfter` and `feltNextDay`, stored as chosen
 (`lib/train/train_actions.dart`: `loggedSession`, `withNextDay`; `test/train_actions_test.dart`). A bad check-in is
@@ -59,7 +60,11 @@ from a pause button beside End early); while paused the countdown and the sessio
 `lib/train/figures/exercise_figure.dart`), dose, cue and `Block.howTo` steps. A tap and a chime mark each change of
 step and a countdown's last three seconds; on iOS the `keepAwake` and `chime` methods of the Watch channel
 (`WorkoutChannel.swift`, answered before its iOS 17 check) hold the screen on while the player is open. It pops done
-or partial, and the page logs that through the same check-in sheet and `loggedSession` as "Log it".
+or partial, and the page logs that through the same check-in sheet and `loggedSession` as "Log it". Each set screen,
+and the rest after it, has reps and load steppers filled from the last time for that variant (`lastSetsOf`), so Done
+confirms them in one tap; a timed hold records its seconds. They are stored as `SessionLog.results` (24 at most, the
+log's content within 4000 bytes, `lib/data/training.dart`), always in kg; Train settings' "Weights in pounds"
+(`TrainingProfile.liftsInPounds`) changes only what the player shows.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the
 profile's time and one 09:00 check the morning after a done session. A tap opens `/train`; a check's tap also sets
@@ -126,8 +131,9 @@ and remembered.
 "Let the coach run my plan" (`coachState.runsPlan`, written through `intakeStoreProvider`, which holds offline edits)
 lets the coach send its turns unasked; it changes when a request goes, never what it holds. "Share Health with your
 coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary; the day-by-day `steps` and `workoutMinutes`
-(14 days) go only once `coachHealthSeen` reaches `coachHealthWords` (2), the wording that names them, and until then
-the row asks once inline. Workout distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the
+(14 days) go once `coachHealthSeen` reaches `coachHealthSeriesWords` (2), and the last 14 days' workouts (type, start,
+minutes, distance, average heart rate) once it reaches `coachHealthWords` (3), the wording that names them; until then
+the row asks once inline. Medal distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the
 same answer as the intake's `habits.share`) sends `habits`: each unarchived, readable habit's name, unit and daily
 totals for 28 days from its creation (`coachHabitShares`, counted as Trends counts), never notes, tags, triggers,
 times, urges or check-ins, and never in a notification. `coachTurnRequest` gates every block on its switch itself.
@@ -170,7 +176,9 @@ ledger, reads each entry's status from the logs (never the current plan), and de
 standing (replayed in day order, clamped 0 to 1000) and the medals due. Medals, commendations, verdicts and the two
 high-water marks are never taken away. Distance medals read workout distance from Health on the device
 (`workoutDistance` in `HealthChannel.swift`), never sent. The UI draws medals in `medal_glyph.dart` from theme colours,
-tiers told apart by rim shape; the award moment fades in still under reduce motion. Render with
+tiers told apart by rim shape; the award moment fades in still under reduce motion. Health workouts the plan did
+not cover, the coach's credits for them and its commitments also score standing (`outside.dart`; the numbers are in
+the contract), and Train shows owed sessions with "Make it up" and open commitments under today's session. Render with
 `flutter test test/train_rewards_render_test.dart --dart-define=RENDER_DIR=<dir>` and look after changing a glyph.
 
 **Proactive coaching** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`,

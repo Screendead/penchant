@@ -110,8 +110,10 @@ the refs `upcoming` gave), then applies the action. A moved session keeps its ke
 the table's sessions as well as the coach's, so what was scheduled is never lost. Before the first coach use there is
 no `coachState` and nothing closes; the first close starts at the day the state was created.
 
-**Readiness still only eases.** `applyReadiness` runs over a coach session as over a table one. PR 1 makes it map a
-coach session's cardio zones down the way it maps the table's.
+**Readiness goes to the coach while it runs the plan.** `upcoming(..., coachRuns: true)` serves a coach-written
+session as written: `applyReadiness` no longer eases it. The request's `plan` carries `readiness` and `runsPlan`, and
+the prompt makes the call the coach's (ease, move or keep, with an action). Table sessions, and every session while
+the coach does not run the plan, still ease as before.
 
 **Session refs.** The request names each scheduled session `"yyyy-MM-dd/<ordinal>"` (`SessionRef`). The ordinal is
 given when the session is placed, unique on its day, and never reused, so it is the highest ordinal the day has had in
@@ -142,10 +144,13 @@ actions in one `coachState` transaction, in the order given. **No action touches
 | `write_off_owed` | `owed` ref, `why` ≤200 | — | The ledger entry is owed and open. Stamps `writtenOffAt`. |
 | `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200 (the data it rests on), `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217 | no link (`http`, `www.`) | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`, open) shows as a card with **Bought it** and **No**. **Bought it** asks which kit it adds, if any, and updates the profile's `equipment`, so the menu grows. |
 | `schedule_check_in` | `at` local `yyyy-MM-ddTHH:mm`, `topic` session week food general | ≥15 min ahead, ≤14 days, 07:00–21:59 | ≤3 pending. The device schedules a local notification with its own fixed words for the topic. The coach writes no notification text. |
+| `credit_workout` | `workout` (`w<n>`), exactly one of `session` ref or `bonus: true`, `why` ≤200 | a `session` not in the future and not more than 13 days back | The workout exists and is not credited (`no_workout`, `already_credited`). With `session`: no log already covers it (`logged_session`), the workout is within 6 days of it (`too_far`), it is in the ledger or today's plan (`no_session`), not kept (`kept`), excused or written off (`not_owed`). It then counts as that session done. With `bonus`: +20 standing on top. |
+| `commit` | `what` ≤200, `by` day, `measure` sessions workouts minutes km, `target` (sessions and workouts 1–14, minutes 10–1500, km 1–500) | `by` not past, ≤ today+28 | ≤5 open (`too_many_open`). A `Commitment` (`k<n>`) the ledger checks at each open. |
 
 Refusals are shown and fed back. The applier writes each action's `ActionOutcome {type, applied, reason, summary}` on
 the coach message, and the chat shows a refused one as a grey line ("Couldn't apply: move to Saturday, past"). The next
-request carries `refused: [{type, reason}]` from the last turn, so the coach can correct itself.
+request carries `refused: [{type, reason}]` and `applied: [{type, summary}]` from the last turn, so the coach knows
+what took and can correct what did not.
 
 ## Proactive turns
 
@@ -187,14 +192,15 @@ urges, check-ins and day notes. The only ids sent are variant ids and the reques
 | `profile` | age (from birth year), body kg, typed resting HR, weekdays, training time, kit, cardio activity |
 | `intake` | every answered question as `{id, section, q, a}` (skipped ones as `skipped: true`), the coach's questions with their state, and `reaskDue` |
 | `memory` | `[{id, topic, note, at: date}]` |
-| `plan` | the table's week and lighter week (the fallback); readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; and whether this week and next are authored, with their Mondays as `weekStarts` (the only weeks `set_week` takes) |
-| `logs` | the last 28 days: `{ref?, day, title, kind, outcome, effort, after, nextDay, note, minutes, spec}`, with the snapshot as served |
+| `plan` | the table's week and lighter week (the fallback); readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; and whether this week and next are authored, with their Mondays as `weekStarts` (the only weeks `set_week` takes); `runsPlan` |
+| `logs` | the last 28 days: `{ref?, day, title, kind, outcome, effort, after, nextDay, note, minutes, spec, results?}`, with the snapshot as served; `results` as stored (below) |
 | `ledger` | the last 28 days' entries: `{ref, title, status: kept, partial, missed, owed, excused, writtenOff, madeUp}`, and every open owed entry |
 | `stats` | `CoachStats` (PR 3): standing points and level, its change this week, current and longest streak, sessions and minutes this week and last, done share over 4 weeks, owed count, moves in 14 days, medals in 14 days, `nextMedals` (the two closest, with progress) |
 | `records` | the last 8 verdicts `{week, grade}`, the last 4 commendation titles, open purchase suggestions, pending check-ins |
 | `meals` | the last 7 days of `MealRecord`, and the meal guide's lines (`nutritionFor`) |
 | `chat` | the last 20 messages `{role, at: "yyyy-MM-dd HH:mm", text}`, each cut to 1000 chars |
-| `refused` | the last turn's refused actions |
+| `refused`, `applied` | the last turn's refused actions, and its applied ones with their one-line summaries |
+| `commitments` | the newest 20: `{id, what, made, by, measure, target, have, status}` |
 | `menu` | as above |
 
 **While Train settings' "Share Health with your coach" is on** (the existing `coachSeesHealth`), `health` is today's
@@ -205,8 +211,11 @@ come from `HealthMetric.stepCount` and `workoutMinutes`, which are in `readTypes
 workout minutes show training the plan does not know about. What the switch shares has grown, so it needs new
 consent. The switch's words change to list the new items, the profile gains `coachHealthSeen: 2` (the version of the
 words last agreed to, sealed), and while that is below 2 the request sends the old summary alone and the settings
-page asks once. Per-workout detail (type, heart rate, distance) is left out: it would need a new channel method, and
-the daily minutes carry the signal.
+page asks once. Per-workout detail came later as words version 3 (`coachHealthWords`; the series need 2,
+`coachHealthSeriesWords`): at 3, `workouts` is the last 14 days of Health's workouts (at most 40), each
+`{id, date, time, activity, minutes, km?, avgHr?, planned, credit?, creditRef?}`. They come from a new `workouts`
+method in `HealthChannel.swift` over the workout type, already in `readTypes`, so `healthReadTypesVersion` is
+unchanged.
 
 **While the new "Share my habits with the coach" is on** (`coachState.seesHabits`, off by default, in Train
 settings), `habits` is `[{name, unit, days: [{date, total}]}]`: daily totals of each unarchived habit for 28 days,
@@ -375,8 +384,9 @@ state it does not know. So the state goes in its own document, under its own lar
   key through `planForKey`.
 - `ref`: the `SessionRef` it was scheduled as.
 - `makesUp`: the ref of the owed ledger entry it makes up.
-- `results`: optional, `[{step, reps?, kg?, seconds?}]` for each strength set the player or the check-in recorded.
-  This is what personal bests read.
+- `results`: optional, `[{step, reps?, kg?, seconds?}]` for each set the player recorded: `step` indexes the
+  snapshot's steps, `kg` is always kilograms (the profile's `liftsInPounds` changes only what the player shows and
+  steps by: 5 lb instead of 2.5 kg), `seconds` is a timed hold. This is what personal bests read.
 
 All of these are optional, so existing documents read unchanged. **Budget:** the log's content must encode to at most
 4000 bytes, or the rules refuse it and the log is lost. `results` is capped at 24 sets. When over, the device drops,
@@ -599,6 +609,23 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   message each and `showAwardMoment`), `longestStreak` and `bestLevel`; `RewardsStrip` and `OwedCard` on Train with
   "Make it up" opening the snapshot in the player; a route to `RewardsPage`; `stats: coachStats(...)` in `turn.dart`.
 
+## Training outside the plan (`lib/train/coach/outside.dart`)
+
+Each Train open reads Health's workouts since the ledger began (at most 60 days back) and records new ones in
+`coachState.workouts` (`WorkoutRecord`, `w<n>`, deduplicated by start, the newest 120 kept). A workout is planned
+when a trained log's `loggedAt` falls from 15 minutes before its start to 3 hours after its end; otherwise it is
+outside the plan. Standing (Claude's numbers): an outside workout of 20 minutes or more is +10, at most 3 a week; a
+`bonus` credit is +20 in its place. A `counts` credit enters the ledger as a done log of that session (as `makesUp`
+when the workout came after the session's day), so a missed session it covers is not owed.
+
+## Commitments
+
+`commit` stores a `Commitment` in `coachState.commitments` (≤40 kept, ≤5 open). Progress counts from the day made to
+`by`: trained logs (sessions), trained logs plus outside workouts (workouts), their minutes (a partial log counts
+half), or outside workouts' km. Each open settles it: kept as soon as the target is met (+20 standing), broken the
+day after `by` if not (−40). A settled one is stored with `have` and `settledOn`, so later logs never flip it. Open
+ones show on Train ("You said you would"), settled ones on the record page.
+
 ## Where PR 1 departs from this contract
 
 - Replies are plain JSON described in the system prompt, not structured output: the full action union
@@ -614,8 +641,8 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   turn only while the coach runs the plan); `rewardsInputsProvider` from the coach state, every log
   (`everySessionLogProvider`, the 120-day query with no window) and Health's workout distance;
   `coachMessageTextProvider` through `CoachStore.readMessage`; `RewardsStrip` on Train, opening
-  `RewardsPage` at `/train/record`. A log's `LogFact.sets` is empty (no `results` yet), so no personal
-  best is found. The home kit question leaves `Equipment.gym` to `kit.gym`.
+  `RewardsPage` at `/train/record`. A log's `LogFact.sets` comes from its `results`, so personal bests
+  fire. The home kit question leaves `Equipment.gym` to `kit.gym`.
 - Proactive turns, closing days and notices (`lib/train/coach/proactive.dart`). Each Train open closes
   days into the ledger in one transaction with new medals (an `event` message each and the award moment),
   `longestStreak`, `bestLevel` and, while the coach runs the plan, `lastContactAt`. The first close starts
@@ -645,8 +672,9 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   unbacked claims for a reader.
 - `test/train_coach_apply_test.dart` runs `coach_talk_fixture.json` through `CoachReply.fromJson`
   and `checkAction`, and covers the applier's changes and refusals.
-- Not yet built: the award moment for later personal bests, `OwedCard` and "Make it up" on Train, `IntakeCard` on
-  Train, and `results` in the request.
+- Built later: set results in the player and the request, `OwedCard` with "Make it up" (opening the owed
+  snapshot in the player and logging it as `makesUp`) and `IntakeCard` on Train, and the two sections below.
+  `RewardsPage`'s own "Make it up" is still not wired.
 
 ## The three PRs
 
