@@ -61,6 +61,7 @@ import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/train_nudges.dart';
 import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/app_lock/app_lock.dart';
@@ -344,6 +345,8 @@ Widget routePage(String? name, {DateTime? now}) {
       return const IntakePage(mode: IntakeMode.reask);
     case ['train', 'answers']:
       return const IntakePage(mode: IntakeMode.review);
+    case ['train', 'record']:
+      return RewardsPage(today: startOfDay(now ?? DateTime.now()));
     case ['ask']:
       return const AskPage();
     case ['letter']:

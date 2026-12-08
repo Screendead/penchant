@@ -1,12 +1,20 @@
-// Where the rewards UI gets its data. PR 1 (the coach's store) wires the first
-// two providers to coachState and the whole log history; until then they
-// read as nothing, and the rewards UI shows nothing.
+// Where the rewards UI gets its data: the coach's state, every session log
+// and the coach's messages.
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/providers/signed_in_user.dart';
+import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/model.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 
 /// What the engine reads: the coach's state and every log, not a window of
@@ -27,15 +35,78 @@ class RewardsInputs {
   final String Function(String variant)? nameOf;
 }
 
-/// Null until a coachState exists. PR 1 replaces the body.
-final rewardsInputsProvider = Provider.autoDispose<AsyncValue<RewardsInputs?>>(
-  (ref) => const AsyncData<RewardsInputs?>(null),
+/// What the engine reads of [log]. A make-up counts on the day it was done,
+/// any other log on its planned day. Set results are not logged yet, so
+/// [LogFact.sets] is empty and no personal best is found.
+LogFact logFact(SessionLog log) => LogFact(
+  day: startOfDay(
+    log.makesUp != null ? (log.loggedAt ?? log.plannedFor) : log.plannedFor,
+  ),
+  key: log.served?.key ?? log.sessionKey,
+  outcome: log.outcome,
+  ref: SessionRef.parse(log.ref),
+  makesUp: SessionRef.parse(log.makesUp),
+  minutes: log.served?.minutes ?? 0,
 );
 
+final DateTime _everyLogSince = DateTime(2000);
+
+/// Every log, newest first: the same query as [sessionLogsProvider] with no
+/// window, since an entry whose log is missing reads as owed.
+final everySessionLogProvider =
+    Provider.autoDispose<AsyncValue<List<SessionLog>>>(
+      (ref) => watchForSignedInUser(
+        ref,
+        (String uid) =>
+            sessionLogsForUserProvider((uid: uid, since: _everyLogSince)),
+      ),
+    );
+
+/// Kilometres of workouts since a day, from Health; null until it answers.
+final _workoutKmProvider = FutureProvider.autoDispose.family<double?, DateTime>(
+  (ref, DateTime since) =>
+      ref.watch(workoutDistanceSourceProvider).workoutKm(since),
+);
+
+/// Null until a coachState exists.
+final rewardsInputsProvider = Provider.autoDispose<AsyncValue<RewardsInputs?>>((
+  ref,
+) {
+  final AsyncValue<CoachState?> coach = ref.watch(coachStateProvider);
+  if (!coach.hasValue) {
+    return coach.hasError
+        ? AsyncError<RewardsInputs?>(coach.error!, coach.stackTrace!)
+        : const AsyncLoading<RewardsInputs?>();
+  }
+  final CoachState? state = coach.value;
+  if (state == null) return const AsyncData<RewardsInputs?>(null);
+  ref.watch(todayProvider);
+  final DateTime? since =
+      state.takenOverAt ?? state.ledger.firstOrNull?.ref.day;
+  final double? km = since == null
+      ? null
+      : ref.watch(_workoutKmProvider(startOfDay(since))).value;
+  return ref
+      .watch(everySessionLogProvider)
+      .whenData(
+        (List<SessionLog> logs) => RewardsInputs(
+          state: state,
+          logs: <LogFact>[for (final SessionLog l in logs) logFact(l)],
+          now: clock.now(),
+          workoutKm: km,
+        ),
+      );
+});
+
 /// A coachMessages document's text by id: a verdict's paragraph or a
-/// commendation's words. PR 1 replaces the body.
+/// commendation's words.
 final coachMessageTextProvider = FutureProvider.autoDispose
-    .family<String?, String>((ref, String id) async => null);
+    .family<String?, String>((ref, String id) async {
+      final CoachMessage? m = await ref
+          .watch(coachStoreProvider)
+          .readMessage(id);
+      return m?.text;
+    });
 
 /// Everything the rewards UI shows.
 class RewardsView {

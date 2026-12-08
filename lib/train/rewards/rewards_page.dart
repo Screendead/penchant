@@ -23,6 +23,7 @@ class RewardsPage extends ConsumerWidget {
   /// Opens an owed session in the player; PR 1 wires it.
   final ValueChanged<OwedSession>? onMakeUp;
 
+  static const String route = '/train/record';
   static const String title = 'Your record';
   static const String none =
       'Nothing yet. Your record starts with your coach: talk to it, or let it '

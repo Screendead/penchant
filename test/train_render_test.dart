@@ -23,7 +23,13 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -693,6 +699,7 @@ List<SessionLog> _week10Logs(TrainingProfile p, {required bool today}) {
 typedef _Page = ({
   TrainingProfile? profile,
   List<SessionLog> logs,
+  CoachState? coach,
   Readiness readiness,
   bool watch,
   bool watchAsked,
@@ -705,6 +712,7 @@ typedef _Page = ({
 _Page _page({
   TrainingProfile? profile,
   List<SessionLog> logs = const <SessionLog>[],
+  CoachState? coach,
   Readiness readiness = const Readiness.unknown(),
   bool watch = false,
   bool watchAsked = true,
@@ -715,6 +723,7 @@ _Page _page({
 }) => (
   profile: profile,
   logs: logs,
+  coach: coach,
   readiness: readiness,
   watch: watch,
   watchAsked: watchAsked,
@@ -723,6 +732,34 @@ _Page _page({
   page: page,
   act: act,
 );
+
+// The coach took over ten days ago: the week-10 sessions kept, one owed.
+CoachState _coachWithRecord(TrainingProfile p) {
+  final List<SessionLog> logs = _week10Logs(p, today: false);
+  LedgerEntry entry(DateTime day, SessionPlan plan) => LedgerEntry(
+    ref: SessionRef(startOfDay(day), 1),
+    snapshot: snapshotOf(plan)!,
+    closedAt: day,
+  );
+  final List<SessionPlan> week = weekSessions(
+    10,
+    equipment: p.equipment,
+    cardio: p.cardio,
+  );
+  return CoachState(
+    takenOverAt: _day(-10, 8),
+    closedThrough: startOfDay(_day(-1)),
+    ledger: <LedgerEntry>[
+      entry(_day(-7, 0), week[2]),
+      for (final SessionLog l in logs.reversed)
+        entry(
+          l.plannedFor,
+          week.firstWhere((SessionPlan s) => s.key == l.sessionKey),
+        ),
+    ],
+    medals: <MedalAward>[MedalAward('first-session', _day(-5, 19))],
+  );
+}
 
 // Yesterday evening's session, done, its next-day check still open.
 List<SessionLog> _awaiting(TrainingProfile p) {
@@ -783,6 +820,11 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-day': _page(
     profile: _week10Profile,
     logs: _week10Logs(_week10Profile, today: false),
+  ),
+  'page-day-record': _page(
+    profile: _week10Profile,
+    logs: _week10Logs(_week10Profile, today: false),
+    coach: _coachWithRecord(_week10Profile),
   ),
   'page-day-watch': _page(
     profile: _intervalsProfile,
@@ -981,6 +1023,12 @@ void main() {
                 ),
                 sessionLogsProvider.overrideWithValue(
                   AsyncData<List<SessionLog>>(page.logs),
+                ),
+                everySessionLogProvider.overrideWithValue(
+                  AsyncData<List<SessionLog>>(page.logs),
+                ),
+                coachStateProvider.overrideWithValue(
+                  AsyncData<CoachState?>(page.coach),
                 ),
                 readinessProvider.overrideWithValue(page.readiness),
                 claudeAllowedProvider.overrideWithValue(true),

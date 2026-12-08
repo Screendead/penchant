@@ -60,6 +60,10 @@ abstract interface class CoachStore {
   /// The newest [limit] messages, newest first.
   Stream<List<StoredMessage>> watchMessages(String uid, {int limit});
 
+  /// One message by id; null when it is missing, not the person's, or will
+  /// not open.
+  Future<CoachMessage?> readMessage(String id);
+
   /// A fresh message id, for a record that must name its message before it
   /// is written.
   String newMessageId();
@@ -188,6 +192,26 @@ class FirestoreCoachStore implements CoachStore {
           }
           return out;
         });
+  }
+
+  @override
+  Future<CoachMessage?> readMessage(String id) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
+          .collection(coachMessagesCollection)
+          .doc(id)
+          .get();
+      final Map<String, dynamic>? data = snap.data();
+      if (data == null) return null;
+      final Map<String, Object?>? opened = await SealedOpener(
+        _sealer,
+      ).open(coachMessagesCollection, id, data);
+      return CoachMessage.fromJson(opened);
+    } on FirebaseException catch (e) {
+      // A missing document reads as denied under the rules.
+      if (e.code == 'permission-denied' || e.code == 'not-found') return null;
+      rethrow;
+    }
   }
 
   @override

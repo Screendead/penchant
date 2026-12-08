@@ -14,6 +14,7 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/settings.dart';
+import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/vice_form.dart';
@@ -35,6 +36,7 @@ void main() {
       '/vices/v1/edit': EditVice,
       '/vices/v1/activities': ViceActivityHistoryPage,
       '/vices/v1/activities/a1': ViceActivityEditorPage,
+      '/train/record': RewardsPage,
     };
 
     test('each pushed name opens its page', () {

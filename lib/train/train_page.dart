@@ -23,7 +23,9 @@ import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/coach/chat_page.dart';
 import 'package:tracker/train/coach/talk.dart' show coachCallProvider;
 import 'package:tracker/train/intake/intake_page.dart';
-import 'package:tracker/train/rewards/rewards_strip.dart';
+import 'package:tracker/train/rewards/rewards_page.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/rewards/rewards_widgets.dart';
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
@@ -663,7 +665,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const CardFoot(TrainPage.watchRefused),
       const SizedBox(height: DialSpace.m),
       progress,
-      const RewardsStrip(),
+      ...?_rewards(),
       if (state.week < programmeWeeks())
         TextButton(
           onPressed: _saving ? null : () => _moveTo(profile, state.week + 1),
@@ -695,6 +697,20 @@ class _TrainPageState extends ConsumerState<TrainPage> {
   }
 
   // The coach's card; none where it cannot work (an emulator build).
+  /// The standing strip, once the coach has a state.
+  List<Widget>? _rewards() {
+    final RewardsView? view = ref.watch(rewardsViewProvider).value;
+    if (view == null) return null;
+    return <Widget>[
+      const SizedBox(height: DialSpace.m),
+      RewardsStrip(
+        stats: view.stats,
+        latest: view.latest,
+        onTap: () => Navigator.of(context).pushNamed(RewardsPage.route),
+      ),
+    ];
+  }
+
   Widget? _coach(
     TrainingProfile profile,
     TrainState state,
