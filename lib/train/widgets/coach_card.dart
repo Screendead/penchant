@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tracker/account/claude_access.dart' show claudeNeedsEmail;
 import 'package:tracker/claude/claude_working.dart';
 import 'package:tracker/data/day.dart';

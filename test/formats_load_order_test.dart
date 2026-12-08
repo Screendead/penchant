@@ -1,9 +1,6 @@
-import 'dart:ui';
-
-import 'package:flutter/material.dart' show MaterialLocalizations;
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tracker/formats.dart';
 
 // Its own file, so its own isolate: the app loads Flutter's date data before

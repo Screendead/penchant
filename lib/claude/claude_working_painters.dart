@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tracker/claude/claude_working.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/dial_theme.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // The starter trigger tree, as Jack picked it. An activity stores a node as
 // its path: the ids from the root down, joined by [triggerPathSeparator], such

@@ -276,14 +276,13 @@ class _QueryVisitor extends RecursiveAstVisitor<void> {
 
   static bool _hasFilterArg(MethodInvocation node) =>
       node.argumentList.arguments.any(
-        (Expression arg) =>
-            (arg is NamedExpression &&
-                _filterArgs.contains(arg.name.label.name)) ||
+        (Argument arg) =>
+            (arg is NamedArgument && _filterArgs.contains(arg.name.lexeme)) ||
             arg.toSource().startsWith('Filter'),
       );
 
   void _readChain(MethodInvocation collectionCall) {
-    final Expression arg = collectionCall.argumentList.arguments.single;
+    final Argument arg = collectionCall.argumentList.arguments.single;
     final List<Filter> filters = <Filter>[];
     final List<Order> orders = <Order>[];
     AstNode link = collectionCall;
@@ -321,7 +320,7 @@ class _QueryVisitor extends RecursiveAstVisitor<void> {
 
   // Null, reported, when the field is not a literal or the document id.
   String? _field(MethodInvocation call) {
-    final Expression first = call.argumentList.arguments.first;
+    final Argument first = call.argumentList.arguments.first;
     if (first is SimpleStringLiteral) return first.value;
     if (first is PrefixedIdentifier &&
         first.prefix.name == 'FieldPath' &&
@@ -339,10 +338,10 @@ class _QueryVisitor extends RecursiveAstVisitor<void> {
     final String? field = _field(call);
     if (field == null) return const <Filter>[];
     final List<Filter> filters = <Filter>[];
-    for (final Expression arg in call.argumentList.arguments.skip(1)) {
-      if (arg is! NamedExpression) continue;
-      final String name = arg.name.label.name;
-      final Expression value = arg.expression;
+    for (final Argument arg in call.argumentList.arguments.skip(1)) {
+      if (arg is! NamedArgument) continue;
+      final String name = arg.name.lexeme;
+      final Expression value = arg.argumentExpression;
       final FilterKind? kind = _equalityArgs.contains(name)
           ? FilterKind.equality
           : _containsArgs.contains(name)
@@ -371,14 +370,14 @@ class _QueryVisitor extends RecursiveAstVisitor<void> {
     final String field =
         _field(call) ?? call.argumentList.arguments.first.toSource();
     bool descending = false;
-    for (final Expression arg in call.argumentList.arguments.skip(1)) {
-      if (arg is NamedExpression && arg.name.label.name == 'descending') {
-        if (arg.expression case BooleanLiteral(:final bool value)) {
+    for (final Argument arg in call.argumentList.arguments.skip(1)) {
+      if (arg is NamedArgument && arg.name.lexeme == 'descending') {
+        if (arg.argumentExpression case BooleanLiteral(:final bool value)) {
           descending = value;
         } else {
           scan.unreadable.add(
             '${locate(call)}: orderBy direction this check cannot read: '
-            '${arg.expression.toSource()}',
+            '${arg.argumentExpression.toSource()}',
           );
         }
       }

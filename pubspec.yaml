@@ -63,6 +63,8 @@ dependencies:
   ffi: 2.2.0
   pdf: ^3.13.1
   printing: ^5.15.1
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   flutter_test:
@@ -77,7 +79,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   # test/firestore_index_coverage.dart parses lib/ for query shapes.
-  analyzer: ^12.1.0
+  analyzer: ^14.7.0
   mocktail: ^1.0.5
   test: ^1.31.0
   flutter_launcher_icons: ^0.14.4
