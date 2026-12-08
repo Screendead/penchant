@@ -770,7 +770,7 @@ class CoachReply {
       maxReplyMessage,
       allowNewlines: true,
     );
-    final Object? raw = m['actions'] ?? const <Object?>[];
+    final Object raw = m['actions'] ?? const <Object?>[];
     if (message == null || raw is! List) return null;
     final List<CoachAction> actions = <CoachAction>[
       for (final (int i, Object? a) in raw.indexed)
