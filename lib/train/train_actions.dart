@@ -3,6 +3,7 @@
 // rules can be tested off the screen.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/coach/session_spec.dart' show StepSpec;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart';
@@ -10,6 +11,11 @@ import 'package:tracker/train/readiness.dart';
 /// The log for [session] from the after-session sheet. The key is the plan
 /// as served (readiness's mark included), which the engine's week rule
 /// reads.
+/// The session the player served in place of the plan it opened with, after
+/// the coach changed it mid-session, keyed by that plan object: the page logs
+/// the session it opened, so the log's snapshot reads what was served here.
+final Expando<SessionPlan> servedInPlayer = Expando<SessionPlan>('served');
+
 SessionLog loggedSession({
   required String id,
   required ScheduledSession session,
@@ -17,6 +23,8 @@ SessionLog loggedSession({
   required DateTime now,
   int? effort,
   Felt? felt,
+  String? makesUp,
+  List<SetLog> results = const <SetLog>[],
 }) {
   final bool happened = outcome != SessionOutcome.skipped;
   return SessionLog(
@@ -27,21 +35,40 @@ SessionLog loggedSession({
     loggedAt: now,
     effort: happened ? effort : null,
     feltAfter: happened ? felt : null,
+    served: snapshotOf(servedInPlayer[session.plan] ?? session.plan),
+    ref: makesUp == null ? session.ref : null,
+    makesUp: makesUp,
+    results: happened ? results.take(maxSetResults).toList() : const <SetLog>[],
   );
 }
 
-/// [log] with the next morning's answer.
-SessionLog withNextDay(SessionLog log, Felt felt) => SessionLog(
-  id: log.id,
-  sessionKey: log.sessionKey,
-  plannedFor: log.plannedFor,
-  outcome: log.outcome,
-  loggedAt: log.loggedAt,
-  effort: log.effort,
-  feltAfter: log.feltAfter,
-  feltNextDay: felt,
-  note: log.note,
-);
+/// Each variant's last set as logged, newest log first in [logs]: what the
+/// player fills a set in with.
+Map<String, ({int? reps, double? kg})> lastSetsOf(List<SessionLog> logs) {
+  final Map<String, ({int? reps, double? kg})> out =
+      <String, ({int? reps, double? kg})>{};
+  final List<SessionLog> newestFirst = <SessionLog>[...logs]
+    ..sort(
+      (SessionLog a, SessionLog b) =>
+          (b.loggedAt ?? b.plannedFor).compareTo(a.loggedAt ?? a.plannedFor),
+    );
+  for (final SessionLog l in newestFirst) {
+    final List<StepSpec> steps = l.served?.spec.steps ?? const <StepSpec>[];
+    final Map<String, ({int? reps, double? kg})> here =
+        <String, ({int? reps, double? kg})>{};
+    for (final SetLog r in l.results) {
+      if (r.step >= steps.length || r.reps == null) continue;
+      here[steps[r.step].variant] = (reps: r.reps, kg: r.kg);
+    }
+    for (final MapEntry<String, ({int? reps, double? kg})> e in here.entries) {
+      out.putIfAbsent(e.key, () => e.value);
+    }
+  }
+  return out;
+}
+
+/// [log] with the next morning's answer; everything else it held stays.
+SessionLog withNextDay(SessionLog log, Felt felt) => log.withNextDay(felt);
 
 /// [profile] placed at [week] from [now]: the replay starts there, with the
 /// logs kept as history. A start day still ahead (from the removed wait)

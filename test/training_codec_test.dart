@@ -15,7 +15,11 @@ void main() {
     bodyKg: 72.5,
     trainAtMinute: 7 * 60 + 15,
     weekdays: const <int>{2, 4, 6},
-    equipment: const <Equipment>{Equipment.dumbbells, Equipment.band},
+    equipment: const <Equipment>{
+      Equipment.dumbbells,
+      Equipment.band,
+      Equipment.gym,
+    },
     cardio: CardioActivity.cycling,
     notify: false,
     coachSeesHealth: true,
@@ -35,7 +39,11 @@ void main() {
       expect(read.bodyKg, 72.5);
       expect(read.trainAtMinute, 435);
       expect(read.weekdays, <int>{2, 4, 6});
-      expect(read.equipment, <Equipment>{Equipment.dumbbells, Equipment.band});
+      expect(read.equipment, <Equipment>{
+        Equipment.dumbbells,
+        Equipment.band,
+        Equipment.gym,
+      });
       expect(read.cardio, CardioActivity.cycling);
       expect(read.notify, isFalse);
       expect(read.coachSeesHealth, isTrue);

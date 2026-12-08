@@ -1,0 +1,462 @@
+// One coach turn end to end (docs/fitness/coach-contract.md, "Architecture"):
+// the person's words are written first, so they stay in the chat whatever
+// happens; then the request goes to `coachTalk`, the reply is read and
+// checked again, its actions are applied in one transaction, and the
+// coach's message is written with what became of each.
+
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/firebase_init.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/apply.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/proactive.dart';
+import 'package:tracker/train/coach/rewards.dart' show LedgerEntry;
+import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
+import 'package:tracker/train/coach/shares.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/coach/turn.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/nutrition.dart';
+import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/rewards/award_moment.dart';
+import 'package:tracker/train/rewards/ledger_engine.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
+
+/// The device waits this long; the callable gives up at 120 s.
+const Duration coachTalkTimeout = Duration(seconds: 125);
+
+/// What a turn that failed shows under the person's words, with Retry.
+enum TalkFailure {
+  enough('That’s enough for today'),
+  offline('You’re offline'),
+  noKey('This device has no journal key'),
+  busy('The plan changed on another device; try again'),
+  full('Your coach’s notes are full'),
+  other('Something went wrong');
+
+  const TalkFailure(this.words);
+  final String words;
+}
+
+class TalkResult {
+  const TalkResult.ok() : failure = null;
+  const TalkResult.failed(TalkFailure this.failure);
+
+  final TalkFailure? failure;
+  bool get ok => failure == null;
+}
+
+/// The session under way in the player, for a turn asked from inside it.
+abstract interface class LiveTurn {
+  /// The session as served now; its key finds its ref in the plan.
+  SessionPlan get plan;
+
+  /// The request's `live`, read as the turn goes; null when it cannot say.
+  Map<String, Object?>? toJson(String ref);
+
+  /// One of the coach's changes to the session (a swap or dose change naming
+  /// its ref, or `end_session`), made to the run in place.
+  ActionOutcome apply(CoachAction action, CoachMenu menu);
+}
+
+/// A turn as asked for, kept so Retry can send it again.
+class TurnAsk {
+  const TurnAsk({
+    required this.triggers,
+    this.text,
+    this.checkInTopic,
+    this.clears = const <PendingCheckIn>[],
+    this.live,
+  });
+
+  final List<CoachTrigger> triggers;
+  final String? text;
+  final CheckInTopic? checkInTopic;
+
+  /// Check-ins this turn answers: cleared with the reply, so a failed turn
+  /// leaves them due.
+  final List<PendingCheckIn> clears;
+  final LiveTurn? live;
+}
+
+/// The ref of today's session in [plan] served as [live]'s key; one no
+/// session has when none is (readiness changed it since).
+String liveRef(LiveTurn live, List<ScheduledSession> plan, DateTime now) {
+  final DateTime today = startOfDay(now);
+  for (final ScheduledSession s in plan) {
+    if (s.ref != null &&
+        startOfDay(s.at) == today &&
+        s.plan.key == live.plan.key) {
+      return s.ref!;
+    }
+  }
+  return '${SessionRef(today, 99)}';
+}
+
+/// Whether [a] is for the session under way, ref [ref], not the plan.
+bool isLiveAction(CoachAction a, String ref) => switch (a) {
+  EndSession() => true,
+  SwapExercise(:final SessionRef session) ||
+  AdjustDose(:final SessionRef session) => '$session' == ref,
+  _ => false,
+};
+
+typedef CoachCall =
+    Future<Object?> Function(Map<String, Object?> data, Duration timeout);
+
+final Provider<CoachCall?> coachCallProvider = Provider<CoachCall?>((ref) {
+  if (useFirebaseEmulators) return null;
+  if (ref.watch(userProvider).value == null) return null;
+  if (!ref.watch(claudeAllowedProvider)) return null;
+  return (Map<String, Object?> data, Duration timeout) =>
+      callClaude('coachTalk', timeout, data);
+});
+
+class CoachTalk {
+  CoachTalk(this.ref);
+
+  final Ref ref;
+  int _running = 0;
+
+  /// A turn is in flight: a proactive one waits for the next open.
+  bool get busy => _running > 0;
+
+  /// Runs one turn. [retryOf] is set when the person tapped Retry: the
+  /// person's words are already in the chat and are not written again.
+  /// [written] is a state just written here, newer than the stream may be.
+  Future<TalkResult> turn(
+    TurnAsk ask, {
+    CoachTrigger? retryOf,
+    CoachState? written,
+  }) async {
+    _running++;
+    try {
+      return await _turn(ask, retryOf, written);
+    } finally {
+      _running--;
+    }
+  }
+
+  Future<TalkResult> _turn(
+    TurnAsk ask,
+    CoachTrigger? retryOf,
+    CoachState? written,
+  ) async {
+    final CoachCall? call = ref.read(coachCallProvider);
+    final User? user = ref.read(userProvider).value;
+    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    final List<SessionLog>? logs = ref.read(sessionLogsProvider).value;
+    if (call == null || user == null || profile == null || logs == null) {
+      return const TalkResult.failed(TalkFailure.other);
+    }
+    final CoachStore store = ref.read(coachStoreProvider);
+    final DateTime now = clock.now();
+    final String? text = ask.text;
+    try {
+      if (text != null && retryOf == null) {
+        await store.addMessage(
+          user.uid,
+          CoachMessage(role: MessageRole.person, at: now, text: text),
+        );
+      }
+    } on CoachStateRefused {
+      return const TalkResult.failed(TalkFailure.noKey);
+    }
+
+    final CoachState state =
+        written ?? ref.read(coachStateProvider).value ?? const CoachState();
+    final Readiness readiness = ref.read(readinessProvider);
+    final CoachMenu menu = coachMenu(profile.equipment, cardio: profile.cardio);
+    final List<ScheduledSession> table = upcoming(
+      profile: profile,
+      logs: logs,
+      readiness: readiness,
+      now: now,
+      days: planAheadDays + 1,
+    );
+    final List<ScheduledSession> plan = upcoming(
+      profile: profile,
+      logs: logs,
+      readiness: readiness,
+      now: now,
+      days: planAheadDays + 1,
+      authored: state.weeks,
+      menu: menu,
+      coachRuns: state.runsPlan,
+    );
+    final List<CoachMessage> chat = <CoachMessage>[
+      for (final StoredMessage m
+          in (ref.read(coachMessagesProvider).value ?? const <StoredMessage>[])
+              .reversed)
+        m.message,
+      if (text != null && retryOf == null)
+        CoachMessage(role: MessageRole.person, at: now, text: text),
+    ];
+    final List<ActionOutcome> outcomes =
+        chat.reversed
+            .where((CoachMessage m) => m.role == MessageRole.coach)
+            .firstOrNull
+            ?.outcomes ??
+        const <ActionOutcome>[];
+    final TrainState? train = ref.read(trainStateProvider).value;
+    final CoachHealthShare? health = profile.coachSeesHealth
+        ? await _share(() => ref.read(coachHealthShareProvider.future))
+        : null;
+    final List<CoachHabitShare>? habits = state.seesHabits
+        ? await _share(() => ref.read(coachHabitsProvider.future))
+        : null;
+    final List<CoachFinding>? findings =
+        state.seesHabits && state.habitsWords >= coachHabitsWords
+        ? await _share(() => ref.read(coachFindingsProvider.future))
+        : null;
+    final List<BusySpan>? busy = state.seesCalendar
+        ? await _share(() => ref.read(coachBusyProvider.future))
+        : null;
+    final List<SessionLog> every =
+        await settledValue(ref, everySessionLogProvider) ?? logs;
+    final RewardsReport record = rewardsReport(
+      state: state,
+      logs: <LogFact>[for (final SessionLog l in every) logFact(l)],
+      now: now,
+    );
+
+    final LiveTurn? live = ask.live;
+    final String? liveAt = live == null ? null : liveRef(live, plan, now);
+
+    final Map<String, Object?> request = coachTurnRequest(
+      triggers: retryOf == null
+          ? ask.triggers
+          : <CoachTrigger>[CoachTrigger.retry],
+      retryOf: retryOf,
+      text: text,
+      checkInTopic: ask.checkInTopic,
+      now: now,
+      profile: profile,
+      state: state,
+      upcoming: plan,
+      readiness: readiness,
+      logs: logs,
+      chat: chat
+          .where(
+            (CoachMessage m) => m.role != MessageRole.event || m.undid != null,
+          )
+          .toList(),
+      outcomes: outcomes,
+      menu: menu,
+      mealGuide: nutritionFor(
+        profile,
+        strengthDay: plan.any(
+          (ScheduledSession s) =>
+              s.plan.kind == SessionKind.strength &&
+              s.at.day == now.day &&
+              s.at.month == now.month,
+        ),
+      ).lines,
+      week: train?.week,
+      weeks: programmeWeeks(),
+      lighterWeek: train?.lighterWeek ?? false,
+      stats: record.stats,
+      statuses: <SessionRef, EntryStatus>{
+        for (final (LedgerEntry e, EntryStatus s) in record.statuses) e.ref: s,
+      },
+      commitments: record.commitments,
+      health: health,
+      habits: habits,
+      findings: findings,
+      busy: busy,
+      live: live?.toJson(liveAt!),
+    );
+
+    final Object? answer;
+    try {
+      answer = await call(request, coachTalkTimeout).timeout(coachTalkTimeout);
+    } on FirebaseFunctionsException catch (e) {
+      return TalkResult.failed(switch (e.code) {
+        'resource-exhausted' => TalkFailure.enough,
+        'unavailable' => TalkFailure.offline,
+        _ => TalkFailure.other,
+      });
+    } catch (_) {
+      return const TalkResult.failed(TalkFailure.other);
+    }
+    final CoachReply? reply = answer is Map && answer['reason'] == 'ok'
+        ? CoachReply.fromJson(answer['reply'])
+        : null;
+    if (reply == null) return const TalkResult.failed(TalkFailure.other);
+
+    // The session under way takes its own changes; the store, the rest.
+    final List<CoachAction> forPlan = <CoachAction>[
+      for (final CoachAction a in reply.actions)
+        if (liveAt == null || !isLiveAction(a, liveAt)) a,
+    ];
+    Applied? applied;
+    try {
+      await store.update(user.uid, (CoachState current) {
+        final Applied a = applyActions(
+          state: current,
+          actions: forPlan,
+          menu: menu,
+          now: now,
+          table: table,
+          logs: logs,
+          newMessageId: store.newMessageId,
+          habits: <String>[
+            for (final Vice v
+                in ref.read(viceListProvider).value ?? const <Vice>[])
+              v.name,
+            for (final CoachHabitShare h in habits ?? const <CoachHabitShare>[])
+              h.name,
+          ],
+        );
+        applied = a;
+        final CoachState next = a.state.copyWith(lastContactAt: now);
+        if (ask.clears.isEmpty) return next;
+        return next.copyWith(
+          checkIns: <PendingCheckIn>[
+            for (final PendingCheckIn c in next.checkIns)
+              if (!ask.clears.any(
+                (PendingCheckIn x) => x.at == c.at && x.topic == c.topic,
+              ))
+                c,
+          ],
+        );
+      });
+    } on CoachStateRefused catch (e) {
+      return TalkResult.failed(switch (e.reason) {
+        'state_full' => TalkFailure.full,
+        'no_key' => TalkFailure.noKey,
+        _ => TalkFailure.other,
+      });
+    } on FirebaseException catch (e) {
+      return TalkResult.failed(
+        e.code == 'unavailable' ? TalkFailure.offline : TalkFailure.busy,
+      );
+    }
+
+    final Applied done = applied!;
+    final Iterator<ActionOutcome> planned = done.outcomes.iterator;
+    final List<ActionOutcome> merged = <ActionOutcome>[
+      for (final CoachAction a in reply.actions)
+        if (liveAt != null && isLiveAction(a, liveAt))
+          live!.apply(a, menu)
+        else if (planned.moveNext())
+          planned.current,
+    ];
+    final DateTime at = clock.now();
+    await store.addMessage(
+      user.uid,
+      CoachMessage(
+        role: MessageRole.coach,
+        at: at,
+        text: reply.message,
+        trigger: retryOf ?? ask.triggers.first,
+        outcomes: merged,
+      ),
+    );
+    for (final (int i, ExtraMessage m) in done.extra.indexed) {
+      final CoachMessage x = m.message;
+      await store.addMessage(
+        user.uid,
+        CoachMessage(
+          role: x.role,
+          at: at.add(Duration(milliseconds: i + 1)),
+          text: x.text,
+          verdictWeek: x.verdictWeek,
+          verdictGrade: x.verdictGrade,
+          commendation: x.commendation,
+        ),
+        id: m.id,
+      );
+    }
+    ref.read(awardQueueProvider.notifier).add(<AwardMomentData>[
+      for (final ExtraMessage m in done.extra)
+        if (m.message.commendation case final String title)
+          AwardMomentData.commendation(title, m.message.text),
+    ]);
+    return const TalkResult.ok();
+  }
+
+  /// Takes back the applied action behind undo record [id] and tells the
+  /// chat, which the coach reads on its next turn. Null when done, else why
+  /// not: `gone`, `changed`, or a store refusal's reason.
+  Future<String?> undo(String id) async {
+    final User? user = ref.read(userProvider).value;
+    if (user == null) return 'gone';
+    final CoachStore store = ref.read(coachStoreProvider);
+    final DateTime now = clock.now();
+    String? summary;
+    try {
+      await store.update(user.uid, (CoachState current) {
+        final (CoachState next, String said) = undoAction(current, id, now);
+        summary = said;
+        return next;
+      });
+    } on UndoRefused catch (e) {
+      return e.reason;
+    } on CoachStateRefused catch (e) {
+      return e.reason;
+    } on FirebaseException {
+      return 'offline';
+    }
+    await store.addMessage(
+      user.uid,
+      CoachMessage(
+        role: MessageRole.event,
+        at: clock.now(),
+        text: 'Undid: ${summary!}',
+        undid: id,
+      ),
+    );
+    return null;
+  }
+
+  // A share that fails to read is left out; the turn still goes.
+  Future<T?> _share<T>(Future<T?> Function() read) async {
+    try {
+      return await read();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// "Let the coach run my plan", "Share my habits with the coach" and
+  /// "Share calendar busy times with your coach".
+  Future<void> setSwitches({
+    bool? runsPlan,
+    bool? seesHabits,
+    bool? seesCalendar,
+  }) async {
+    final User? user = ref.read(userProvider).value;
+    if (user == null) return;
+    final DateTime now = clock.now();
+    await ref
+        .read(coachStoreProvider)
+        .update(
+          user.uid,
+          (CoachState s) => s.copyWith(
+            runsPlan: runsPlan,
+            seesHabits: seesHabits,
+            seesCalendar: seesCalendar,
+            takenOverAt: runsPlan == true && s.takenOverAt == null ? now : null,
+          ),
+        );
+  }
+}
+
+final Provider<CoachTalk> coachTalkProvider = Provider<CoachTalk>(
+  CoachTalk.new,
+);

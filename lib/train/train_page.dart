@@ -20,17 +20,35 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach.dart';
+import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
+import 'package:tracker/train/coach/proactive.dart';
+import 'package:tracker/train/coach/store.dart' show coachStateProvider;
+import 'package:tracker/train/coach/talk.dart' show coachCallProvider;
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
+import 'package:tracker/train/intake/intake_card.dart';
+import 'package:tracker/train/intake/intake_edits.dart' show IntakeMode;
+import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/rewards/ledger_engine.dart'
+    show CommitmentView, OwedSession;
+import 'package:tracker/train/rewards/award_moment.dart';
+import 'package:tracker/train/rewards/rewards_page.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/rewards/rewards_widgets.dart';
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/train_actions.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
+import 'package:tracker/train/widgets/commitments_card.dart';
 import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/train/widgets/meal_card.dart';
 import 'package:tracker/train/widgets/placement.dart';
@@ -104,6 +122,8 @@ class TrainPage extends ConsumerStatefulWidget {
   static const String coachSentHealth =
       'Sent: your plan, the last two weeks’ logs, the meal guide and '
       'Health’s weekly figures';
+  static const String talkToCoach = 'Talk to your coach';
+  static const String tellCoach = 'Tell your coach about you';
   static const String coachFailed =
       'Your coach couldn’t write a note just now. Try again later.';
   static const String deleteTitle = 'Delete this log?';
@@ -141,8 +161,54 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(ref.read(trainWatchProvider.notifier).refreshCompleted());
+        unawaited(ref.read(proactiveCoachProvider.notifier).open());
       }
     });
+    ref.listenManual<CoachTrigger?>(
+      pendingCoachOpenProvider,
+      (_, _) => _openPendingCoach(),
+      fireImmediately: true,
+    );
+    ref.listenManual(
+      awardQueueProvider,
+      (_, _) => WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_showAwards()),
+      ),
+      fireImmediately: true,
+    );
+  }
+
+  // A tap on a coach notice: the chat, and the turn it asks for.
+  void _openPendingCoach() {
+    if (ref.read(pendingCoachOpenProvider) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final CoachTrigger? trigger = ref.read(pendingCoachOpenProvider);
+      if (!mounted || trigger == null) return;
+      ref.read(pendingCoachOpenProvider.notifier).clear();
+      unawaited(Navigator.of(context).pushNamed(CoachChatPage.route));
+      unawaited(
+        ref.read(proactiveCoachProvider.notifier).open(tapped: trigger),
+      );
+    });
+  }
+
+  bool _awarding = false;
+
+  // One at a time, over whichever page is on top.
+  Future<void> _showAwards() async {
+    if (_awarding) return;
+    _awarding = true;
+    try {
+      while (mounted) {
+        final AwardMomentData? next = ref
+            .read(awardQueueProvider.notifier)
+            .take();
+        if (next == null) break;
+        await showAwardMoment(context, next);
+      }
+    } finally {
+      _awarding = false;
+    }
   }
 
   // A tap on the next-morning notification. After the frame, as it may fire
@@ -204,6 +270,8 @@ class _TrainPageState extends ConsumerState<TrainPage> {
   Future<void> _log(
     ScheduledSession session, {
     SessionOutcome? initialOutcome,
+    List<SetLog> results = const <SetLog>[],
+    String? makesUp,
   }) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     if (_sheetOpen || !_canWrite(messenger)) return;
@@ -212,6 +280,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       context,
       plan: session.plan,
       initialOutcome: initialOutcome,
+      session: session,
     );
     _sheetOpen = false;
     if (answer == null || !mounted) return;
@@ -222,6 +291,8 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       effort: answer.effort,
       felt: answer.feltAfter,
       now: clock.now(),
+      results: results,
+      makesUp: makesUp,
     );
     if (!await _send(
       messenger,
@@ -323,14 +394,51 @@ class _TrainPageState extends ConsumerState<TrainPage> {
 
   // The player hands back how far the session went; logging it is the same
   // sheet and write as "Log it".
-  Future<void> _start(ScheduledSession session, int hrMax) async {
-    final SessionOutcome? outcome = await SessionPlayerPage.open(
+  Future<void> _start(
+    ScheduledSession session,
+    int hrMax, {
+    String? makesUp,
+  }) async {
+    final PlayerResult? result = await SessionPlayerPage.open(
       context,
       plan: session.plan,
       hrMax: hrMax,
+      lastSets: lastSetsOf(
+        ref.read(sessionLogsProvider).value ?? const <SessionLog>[],
+      ),
+      inPounds: ref.read(trainingProfileProvider).value?.liftsInPounds ?? false,
     );
-    if (outcome == null || !mounted) return;
-    await _log(session, initialOutcome: outcome);
+    if (result == null || !mounted) return;
+    await _log(
+      session,
+      initialOutcome: result.outcome,
+      results: result.results,
+      makesUp: makesUp,
+    );
+  }
+
+  // An owed session in the player, as it was served; its log is planned for
+  // the day it was owed from and makes that entry up.
+  Future<void> _makeUp(
+    OwedSession owed,
+    TrainingProfile profile,
+    int hrMax,
+  ) async {
+    final SessionSnapshot? snapshot = owed.entry.snapshot;
+    if (snapshot == null) return;
+    final DateTime day = owed.ref.day;
+    final int minute = profile.trainAtMinute.clamp(0, 24 * 60 - 1);
+    await _start(
+      ScheduledSession(
+        plan: planFromSnapshot(
+          snapshot,
+          coachMenu(profile.equipment, cardio: profile.cardio),
+        ),
+        at: DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60),
+      ),
+      hrMax,
+      makesUp: '${owed.ref}',
+    );
   }
 
   Future<void> _preview(ScheduledSession session) async {
@@ -556,6 +664,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         ),
         const SizedBox(height: DialSpace.m),
       ],
+      ?_intakeCard(),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, DialSpace.xs, 4, 0),
         child: SessionHero(
@@ -608,6 +717,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const SizedBox(height: DialSpace.xl),
         SessionBlocks(plan: shown.plan, hrMax: max),
       ],
+      ..._owedAndPromised(profile, today, max),
       for (final ScheduledSession other in todays)
         if (heroToday && other.id != shown?.id)
           DialCard(
@@ -657,12 +767,24 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const CardFoot(TrainPage.watchRefused),
       const SizedBox(height: DialSpace.m),
       progress,
+      ?_rewards(),
       if (state.week < programmeWeeks())
         TextButton(
           onPressed: _saving ? null : () => _moveTo(profile, state.week + 1),
           child: const ButtonWords(TrainPage.moveUpLabel),
         ),
       ?_coach(profile, state, upcoming, logs, today),
+      if (ref.watch(coachCallProvider) != null) ...<Widget>[
+        const SizedBox(height: DialSpace.m),
+        FilledButton.tonal(
+          onPressed: () => Navigator.of(context).pushNamed(CoachChatPage.route),
+          child: const ButtonWords(TrainPage.talkToCoach),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pushNamed(IntakePage.route),
+          child: const ButtonWords(TrainPage.tellCoach),
+        ),
+      ],
       ...recent,
       const SizedBox(height: DialSpace.m),
       MealCard(
@@ -675,6 +797,67 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         ),
       ),
     ];
+  }
+
+  /// The intake's card: to start it, finish it, or answer the eight-weekly
+  /// questions; only where the coach can work.
+  Widget? _intakeCard() {
+    if (ref.watch(coachCallProvider) == null) return null;
+    final CoachState? coach = ref.watch(coachStateProvider).value;
+    final IntakeCardState? card = intakeCardState(
+      coach?.intake ?? const CoachState().intake,
+      clock.now(),
+    );
+    if (card == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DialSpace.m),
+      child: IntakeCard(
+        state: card,
+        intake: coach?.intake ?? const CoachState().intake,
+        onOpen: (IntakeMode mode) => Navigator.of(context).pushNamed(
+          mode == IntakeMode.reask ? IntakePage.reaskRoute : IntakePage.route,
+        ),
+      ),
+    );
+  }
+
+  /// Owed sessions, each with "Make it up", and the commitments still open.
+  List<Widget> _owedAndPromised(
+    TrainingProfile profile,
+    DateTime today,
+    int hrMax,
+  ) {
+    final RewardsView? view = ref.watch(rewardsViewProvider).value;
+    if (view == null) return const <Widget>[];
+    final List<CommitmentView> open = <CommitmentView>[
+      for (final CommitmentView c in view.report.commitments)
+        if (c.status == CommitStatus.open) c,
+    ];
+    return <Widget>[
+      if (view.owed.isNotEmpty) ...<Widget>[
+        const SizedBox(height: DialSpace.m),
+        OwedCard(
+          owed: view.owed,
+          today: today,
+          onMakeUp: (OwedSession o) => _makeUp(o, profile, hrMax),
+        ),
+      ],
+      if (open.isNotEmpty) ...<Widget>[
+        const SizedBox(height: DialSpace.m),
+        CommitmentsCard(open: open, today: today),
+      ],
+    ];
+  }
+
+  /// The standing strip, once the coach has a state.
+  Widget? _rewards() {
+    final RewardsView? view = ref.watch(rewardsViewProvider).value;
+    if (view == null) return null;
+    return RewardsStrip(
+      stats: view.stats,
+      latest: view.latest,
+      onTap: () => Navigator.of(context).pushNamed(RewardsPage.route),
+    );
   }
 
   // The coach's card; none where it cannot work (an emulator build).
@@ -715,6 +898,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       today: today,
       note: ref.watch(coachNoteProvider).value,
       resultTag: TrainPage.coachTag,
+      coachRunsPlan: ref.watch(coachStateProvider).value?.runsPlan ?? false,
       onAccount: () => Navigator.of(context).pushNamed('/settings/account'),
       onReview: (BuildContext from) => _review(
         from,
@@ -824,7 +1008,10 @@ class _TrainPageState extends ConsumerState<TrainPage> {
           for (final SessionLog log in logs.take(5))
             CardRow(
               label: _titleOf(log, profile) ?? 'Session',
-              subtitle: _logWords(log),
+              subtitle: <String>[
+                _logWords(log),
+                if (log.heart case final SessionHeart h) heartLine(h),
+              ].join('\n'),
               value: Text(
                 daysBetween(log.plannedFor, today) < 2
                     ? dayWord(log.plannedFor, today)

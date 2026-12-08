@@ -6,6 +6,9 @@
 import 'dart:math' as math;
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/read.dart' show dayKey;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart';
@@ -67,15 +70,21 @@ TrainState trainState({
 
 /// The main sessions of the next [days] days from today, at the profile's
 /// time, leaving out any already logged. Days past the current week repeat
-/// it: the next week is earned, not scheduled. [readiness] changes today's
-/// sessions only. Snacks are never here. None until the person has chosen
-/// where to start.
+/// it: the next week is earned, not scheduled. A day inside one of the
+/// coach's [authored] weeks serves that week's sessions instead of the
+/// table's. [readiness] changes today's sessions only, and only the table's
+/// while [coachRuns]: then an authored week's sessions are the coach's call,
+/// and it is sent the readiness level to make it. Snacks are never here.
+/// None until the person has chosen where to start.
 List<ScheduledSession> upcoming({
   required TrainingProfile profile,
   required List<SessionLog> logs,
   required Readiness readiness,
   required DateTime now,
   int days = 7,
+  List<AuthoredWeek> authored = const <AuthoredWeek>[],
+  CoachMenu? menu,
+  bool coachRuns = false,
 }) {
   if (profile.startWeek == null) return const <ScheduledSession>[];
   final _Position p = _position(profile, logs, now);
@@ -99,17 +108,35 @@ List<ScheduledSession> upcoming({
     final DateTime d = addDays(today, i);
     // A check-in today that drops back starts tomorrow: nothing more today.
     if (d.isBefore(p.since)) continue;
-    final List<SessionPlan> plans = daily
-        ? <SessionPlan>[week[daysBetween(p.since, d) % week.length]]
-        : layout[d.weekday] ?? const <SessionPlan>[];
-    for (final SessionPlan plan in plans) {
+    final AuthoredWeek? week0 = authoredWeekFor(authored, d);
+    final bool coachWrote = week0 != null && menu != null;
+    final List<(String, SessionPlan)> plans = coachWrote
+        ? <(String, SessionPlan)>[
+            for (final PlannedSession s in week0.sessions)
+              if (s.ref.day == d)
+                ('${s.ref}', planFromSnapshot(s.snapshot, menu)),
+          ]
+        : <(String, SessionPlan)>[
+            for (final (int k, SessionPlan plan)
+                in (daily
+                        ? <SessionPlan>[
+                            week[daysBetween(p.since, d) % week.length],
+                          ]
+                        : layout[d.weekday] ?? const <SessionPlan>[])
+                    .indexed)
+              ('${dayKey(d)}/${k + 1}', plan),
+          ];
+    for (final (String ref, SessionPlan plan) in plans) {
       if (logged.contains(_dayKey(d, plan.key))) continue;
-      final SessionPlan shown = i == 0 ? applyReadiness(plan, readiness) : plan;
+      final SessionPlan shown = i == 0 && !(coachRuns && coachWrote)
+          ? applyReadiness(plan, readiness)
+          : plan;
       out.add(
         ScheduledSession(
           plan: shown,
           at: DateTime(d.year, d.month, d.day, minute ~/ 60, minute % 60),
           swappedFrom: identical(shown, plan) ? null : plan,
+          ref: ref,
         ),
       );
     }
@@ -400,4 +427,13 @@ int _farthestFreeDay(List<int> days) {
     }
   }
   return best;
+}
+
+/// The coach's week holding [day], if it wrote one.
+AuthoredWeek? authoredWeekFor(List<AuthoredWeek> weeks, DateTime day) {
+  for (final AuthoredWeek w in weeks) {
+    final int offset = daysBetween(w.weekStart, startOfDay(day));
+    if (offset >= 0 && offset < 7) return w;
+  }
+  return null;
 }

@@ -2,13 +2,18 @@
 // without a Firestore instance.
 // ignore_for_file: subtype_of_sealed_class
 
+import 'dart:convert';
+
 import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tracker/account/export.dart';
 import 'package:tracker/account/account.dart';
+import 'package:tracker/crypto/journal_field_sealer.dart';
+import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/data/updated_at.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/habit_line.dart';
@@ -904,4 +909,72 @@ void main() {
       locked,
     );
   });
+
+  test(
+    "the export opens the coach's state file and keeps its plaintext rev",
+    () async {
+      final JournalFieldSealer fileSealer = JournalFieldSealer(
+        Sealer(aes: AesGcm.with256bits(), key: List<int>.filled(32, 3)),
+      );
+      final Map<String, dynamic> stored = <String, dynamic>{
+        'ownerID': 'owner',
+        'createdAt': _at,
+        'rev': 4,
+        sealedField: Blob(
+          await fileSealer.sealFile(
+            utf8.encode(
+              jsonEncode(<String, Object?>{'rev': 3, 'runsPlan': true}),
+            ),
+            context: sealContext('coachState', 'owner'),
+          ),
+        ),
+      };
+      final Map<String, dynamic> exported = unsealed(
+        stored,
+        await SealedOpener(fileSealer).open('coachState', 'owner', stored),
+      );
+      expect(exported, <String, dynamic>{
+        'ownerID': 'owner',
+        'createdAt': _at,
+        'rev': 4,
+        'state': <String, Object?>{'rev': 3, 'runsPlan': true},
+      });
+
+      // Under another path, or with a key that opens fields only, the
+      // envelope stays.
+      expect(
+        await SealedOpener(fileSealer).open('coachState', 'other', stored),
+        isNull,
+      );
+      expect(
+        await SealedOpener(sealer).open('coachState', 'owner', stored),
+        isNull,
+      );
+
+      final Map<String, dynamic> json =
+          jsonDecode(
+                exportJson(
+                  AccountData(
+                    vices: const <StoredDocument>[],
+                    activities: const <StoredDocument>[],
+                    coachState: <StoredDocument>[(id: 'owner', data: exported)],
+                    coachMessages: <StoredDocument>[
+                      (
+                        id: 'm1',
+                        data: <String, dynamic>{
+                          'text': 'Hello',
+                          'createdAt': _at,
+                        },
+                      ),
+                    ],
+                  ),
+                  DateTime.utc(2026, 12, 8),
+                ),
+              )
+              as Map<String, dynamic>;
+      expect(json['coachState'].single['state']['runsPlan'], isTrue);
+      expect(json['coachState'].single['rev'], 4);
+      expect(json['coachMessages'].single['text'], 'Hello');
+    },
+  );
 }

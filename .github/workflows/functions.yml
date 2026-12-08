@@ -5,6 +5,7 @@ on:
       - "functions/**"
       - "firebase.json"
       - ".github/workflows/functions.yml"
+      - "docs/fitness/evidence.md"
   # Only a change that can alter what reaches production deploys.
   push:
     branches:

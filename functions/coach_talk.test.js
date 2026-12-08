@@ -1,0 +1,361 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const fixture = require('./coach_talk_fixture.json');
+const talk = require('./coach_talk.js');
+const { buildEvidence } = require('./tools/coach-evidence.js');
+
+const request = () => JSON.parse(JSON.stringify({
+  v: 1,
+  triggers: ['message'],
+  text: 'Skipping today, wiped out.',
+  now: fixture.now,
+  profile: { age: 40, bodyKg: 82, weekdays: ['Monday', 'Wednesday', 'Friday'], time: '18:00', kit: ['dumbbells'] },
+  intake: { answers: [{ id: 'push.overall', section: 'push', q: 'How hard should I push you?', a: '9' }] },
+  memory: [{ id: 'm1', topic: 'injury', note: 'Left knee clicks.', at: '2026-12-01' }],
+  plan: {
+    readiness: 'go',
+    authored: { thisWeek: false, nextWeek: false },
+    days: [{ date: '2026-12-09', weekday: 'Wednesday', sessions: [{ ref: '2026-12-09/1', title: 'Strength A', kind: 'strength', minutes: 40 }] }],
+  },
+  logs: [],
+  ledger: [],
+  stats: null,
+  records: { verdicts: [], commendations: [], purchases: [], checkIns: [] },
+  meals: { recent: [], guide: ['Protein 104-143 g.'] },
+  chat: [{ role: 'person', at: '2026-12-08 19:00', text: 'Done.' }],
+  refused: [],
+  menu: fixture.menu,
+}));
+
+test('the committed evidence bundle is the tool\'s output from evidence.md', () => {
+  const committed = fs.readFileSync(path.join(__dirname, 'coach_evidence.md'), 'utf8');
+  assert.equal(committed, buildEvidence());
+});
+
+test('the evidence bundle and the prompt hold none of the removed screen\'s words', () => {
+  for (const banned of ['DSQ', 'Safety gate', 'PAR-Q', 'PACING', 'post-exertional', 'see a doctor', 'GP visit']) {
+    assert.ok(!talk.SYSTEM.includes(banned), banned);
+  }
+});
+
+test('validInput takes a request in the contract\'s shape', () => {
+  assert.deepEqual(talk.validInput(request()), request());
+});
+
+test('validInput refuses any key the contract does not list, at any level', () => {
+  const extras = [
+    (r) => { r.uid = 'someone'; },
+    (r) => { r.email = 'a@b.c'; },
+    (r) => { r.profile.birthYear = 1985; },
+    (r) => { r.plan.days[0].sessions[0].id = 'abc'; },
+    (r) => { r.memory[0].docId = 'x'; },
+    (r) => { r.now.zone = 'Europe/London'; },
+    (r) => { r.readinessReasons = ['Low HRV']; },
+    (r) => { r.urges = []; },
+  ];
+  for (const add of extras) {
+    const r = request();
+    add(r);
+    assert.equal(talk.validInput(r), null);
+  }
+});
+
+test('validInput takes the device\'s request with every switch on', () => {
+  // test/train_coach_turn_test.dart builds this request from coachTurnRequest.
+  assert.deepEqual(talk.validInput(fixture.request), fixture.request);
+});
+
+test('validInput holds Health and habits to their allowlist', () => {
+  const all = () => JSON.parse(JSON.stringify(fixture.request));
+  const bad = [
+    (r) => { r.health.distanceKm = 5; },
+    (r) => { r.health.steps[0].source = 'Watch'; },
+    (r) => { r.health.steps = Array(15).fill(r.health.steps[0]); },
+    (r) => { r.health.workoutMinutes[0].value = -1; },
+    (r) => { r.habits[0].notes = ['x']; },
+    (r) => { r.habits[0].id = 'v1'; },
+    (r) => { r.habits[0].days[0].time = '21:00'; },
+    (r) => { r.habits[0].days[0].urges = 2; },
+    (r) => { r.habits[0].days = Array(29).fill(r.habits[0].days[0]); },
+    (r) => { r.habits[0].days[0].total = 2e6; },
+    (r) => { r.habits[0].name = 'Coffee\u200D'; },
+    (r) => { r.habits = Array(21).fill(r.habits[0]); },
+    (r) => { r.health.bodyKg[0].day = 'Monday'; },
+    (r) => { r.health.bodyKg = Array(13).fill(r.health.bodyKg[0]); },
+    (r) => { r.findings[0].habitId = 'v-beer'; },
+    (r) => { r.findings[0].outcome = 'respiratoryRate'; },
+    (r) => { r.findings[0].days = [{ date: '2026-12-01' }]; },
+    (r) => { r.findings = Array(13).fill(r.findings[0]); },
+    (r) => { r.calendar.busy[0].title = 'Dentist'; },
+    (r) => { r.calendar.busy[0].attendees = 3; },
+    (r) => { r.calendar.busy[0].start = '2026-12-09 09:00'; },
+    (r) => { r.calendar.location = 'Office'; },
+    (r) => { r.block.retests[0].result = -1; },
+    (r) => { r.block.weeks = 20; },
+  ];
+  for (const change of bad) {
+    const r = all();
+    change(r);
+    assert.equal(talk.validInput(r), null, change.toString());
+  }
+});
+
+test('validInput refuses values out of bounds and incoherent turns', () => {
+  const bad = [
+    (r) => { r.text = 'x'.repeat(1001); },
+    (r) => { r.triggers = []; },
+    (r) => { r.triggers = ['retry']; },
+    (r) => { delete r.text; },
+    (r) => { r.chat = Array(21).fill(r.chat[0]); },
+    (r) => { r.menu[0].id = 'Goblet Squat'; },
+    (r) => { r.now.date = '9 Dec'; },
+    (r) => { r.text = 'hi\u0000'; },
+  ];
+  for (const change of bad) {
+    const r = request();
+    change(r);
+    assert.equal(talk.validInput(r), null);
+  }
+  const retry = request();
+  retry.triggers = ['retry'];
+  retry.retryOf = 'message';
+  assert.notEqual(talk.validInput(retry), null);
+});
+
+const live = () => ({
+  ref: '2026-12-09/1',
+  spec: {
+    kind: 'strength',
+    title: 'Strength A',
+    groups: [{ rounds: 1, steps: [{ variant: 'goblet-squat-db', name: 'Goblet squat', sets: 3, reps: '8-12', restSec: 90 }] }],
+  },
+  step: 0,
+  variant: 'goblet-squat-db',
+  set: 2,
+  sets: 3,
+  state: 'working',
+  elapsedSec: 420,
+  done: [{ step: 0, sets: 1 }],
+});
+
+test('validInput takes the session under way and holds it to its keys', () => {
+  const r = request();
+  r.live = live();
+  assert.deepEqual(talk.validInput(r), r);
+  const bad = [
+    (l) => { l.reps = [10, 8]; },
+    (l) => { l.state = 'sprinting'; },
+    (l) => { l.ref = 'today'; },
+    (l) => { l.done[0].weightKg = 20; },
+    (l) => { delete l.spec; },
+  ];
+  for (const change of bad) {
+    const x = request();
+    x.live = live();
+    change(x.live);
+    assert.equal(talk.validInput(x), null, change.toString());
+  }
+});
+
+test('end_session applies only in a turn from the player', () => {
+  const reply = { message: 'Stop there.', actions: [{ type: 'end_session', why: 'Knee hurts on everything.' }] };
+  assert.deepEqual(talk.checkTurnReply(reply, fixture.menu, fixture.now).actions, ['no_live']);
+  assert.deepEqual(talk.checkTurnReply(reply, fixture.menu, fixture.now, { live: live() }).actions, [null]);
+  const blank = { message: 'Stop.', actions: [{ type: 'end_session' }] };
+  assert.deepEqual(talk.checkTurnReply(blank, fixture.menu, fixture.now, { live: live() }).actions, ['shape']);
+});
+
+test('checkTurnReply gives the fixture\'s outcome for every case', () => {
+  for (const c of fixture.cases) {
+    const got = talk.checkTurnReply(c.reply, fixture.menu, fixture.now, { habits: fixture.habits });
+    assert.equal(got.reason, c.expect, c.name);
+    if (c.expect === 'ok') assert.deepEqual(got.actions, c.actions, c.name);
+  }
+});
+
+test('the reply schema is a union of one closed object per action', () => {
+  const union = talk.REPLY_SCHEMA.properties.actions.items.anyOf;
+  assert.deepEqual(
+    union.map((a) => a.properties.type.const),
+    [
+      'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'remember', 'forget',
+      'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in', 'notify',
+      'credit_workout', 'commit',
+      'set_block', 'record_retest',
+      'end_session',
+    ],
+  );
+  for (const a of union) assert.equal(a.additionalProperties, false);
+});
+
+test('the tools are one per action the model may take, standing alone, and web search', () => {
+  const names = talk.TOOLS.map((t) => t.name);
+  assert.ok(!names.includes('schedule_check_in'));
+  assert.equal(names.at(-1), 'web_search');
+  const actions = talk.REPLY_SCHEMA.properties.actions.items.anyOf.map((a) => a.properties.type.const);
+  assert.deepEqual(names.slice(0, -1), actions.filter((t) => t !== 'schedule_check_in'));
+  for (const t of talk.TOOLS.slice(0, -1)) {
+    assert.equal(t.input_schema.additionalProperties, false, t.name);
+    assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
+    assert.ok(!('type' in t.input_schema.properties), t.name);
+  }
+});
+
+test('the week\'s plan and the verdict go to Opus, the rest to Sonnet', () => {
+  const r = request();
+  assert.equal(talk.modelFor(r), talk.MODEL);
+  for (const trigger of ['weekStart', 'verdictDue', 'intakeDone']) {
+    assert.equal(talk.modelFor({ ...r, triggers: [trigger] }), talk.PLAN_MODEL, trigger);
+  }
+  assert.equal(talk.modelFor({ ...r, triggers: ['retry'], retryOf: 'verdictDue' }), talk.PLAN_MODEL);
+  assert.equal(talk.messageRequest({ ...r, triggers: ['weekStart'] }).output_config.effort, 'medium');
+  assert.equal(talk.messageRequest(r).output_config.effort, 'low');
+});
+
+// A client that answers each call with the next of [replies], keeping what
+// it was sent.
+function scripted(replies) {
+  const sent = [];
+  return {
+    sent,
+    messages: {
+      create: async (body) => {
+        sent.push(JSON.parse(JSON.stringify(body)));
+        const next = replies.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    },
+  };
+}
+
+const use = (id, name, input) => ({ type: 'tool_use', id, name, input });
+const usage = { input_tokens: 1, output_tokens: 1 };
+
+test('coachTalk takes the calls, tells the model which the checks refused, and keeps its last words', async () => {
+  const client = scripted([
+    {
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        use('a', 'skip_session', { session: '2026-12-09/1', owed: true, why: 'Tired is not ill.' }),
+        use('b', 'move_session', { session: '2026-12-09/1', to: '2026-12-01' }),
+      ],
+    },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Owed, not excused.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, request());
+  assert.equal(turn.reason, 'ok');
+  assert.deepEqual(turn.reply, {
+    message: 'Owed, not excused.',
+    actions: [{ session: '2026-12-09/1', owed: true, why: 'Tired is not ill.', type: 'skip_session' }],
+  });
+  assert.deepEqual(turn.types, ['skip_session']);
+  assert.equal(turn.refused, 1);
+  assert.equal(turn.rounds, 2);
+  const results = client.sent[1].messages.at(-1).content;
+  assert.equal(results[0].content, 'Accepted.');
+  assert.match(results[1].content, /^Refused: past/);
+  assert.equal(results[1].is_error, true);
+});
+
+test('words written beside the calls give way to the message after their results', async () => {
+  const draft = 'Excused Friday for the trip.';
+  const turn = await talk.coachTalk(
+    scripted([
+      {
+        stop_reason: 'tool_use',
+        usage,
+        content: [
+          { type: 'text', text: draft },
+          use('a', 'remember', { note: 'Away Thursday to Sunday.', topic: 'schedule' }),
+        ],
+      },
+      { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: `${draft} Noted the trip too.` }] },
+    ]),
+    request(),
+  );
+  assert.equal(turn.reply.message, `${draft} Noted the trip too.`);
+  const kept = await talk.coachTalk(
+    scripted([
+      { stop_reason: 'tool_use', usage, content: [{ type: 'text', text: draft }, use('a', 'remember', { note: 'Away.', topic: 'schedule' })] },
+      { stop_reason: 'end_turn', usage, content: [] },
+    ]),
+    request(),
+  );
+  assert.equal(kept.reply.message, draft);
+});
+
+test('a purchase must link a page this turn\'s search returned', async () => {
+  const kettlebell = {
+    item: 'A 16 kg kettlebell', why: 'Outgrown the dumbbells.', basis: 'RIR 0 at 12 kg.', costLow: 40, costHigh: 70,
+    currency: 'GBP', price: 54.99,
+  };
+  const client = scripted([
+    {
+      stop_reason: 'tool_use',
+      usage: { ...usage, server_tool_use: { web_search_requests: 1 } },
+      content: [
+        { type: 'server_tool_use', id: 's', name: 'web_search', input: { query: '16 kg kettlebell' } },
+        {
+          type: 'web_search_tool_result',
+          tool_use_id: 's',
+          content: [{ type: 'web_search_result', url: 'https://shop.example.com/kb-16', title: 'KB' }],
+        },
+        use('a', 'suggest_purchase', { ...kettlebell, url: 'https://shop.example.com/made-up' }),
+        use('b', 'suggest_purchase', { ...kettlebell, url: 'https://shop.example.com/kb-16/' }),
+        use('c', 'suggest_purchase', { ...kettlebell }),
+      ],
+    },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Buy it.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, request());
+  assert.equal(turn.reason, 'ok');
+  assert.equal(turn.searches, 1);
+  assert.deepEqual(turn.reply.actions.map((a) => a.url), ['https://shop.example.com/kb-16/']);
+  const results = client.sent[1].messages.at(-1).content.map((r) => r.content);
+  assert.match(results[0], /link_unseen/);
+  assert.match(results[2], /no_link/);
+});
+
+test('coachTalk goes on after a paused search and refuses a link in the message', async () => {
+  const paused = await talk.coachTalk(
+    scripted([
+      { stop_reason: 'pause_turn', usage, content: [{ type: 'server_tool_use', id: 's', name: 'web_search', input: {} }] },
+      { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Nothing worth buying.' }] },
+    ]),
+    request(),
+  );
+  assert.equal(paused.reason, 'ok');
+  assert.equal(paused.rounds, 2);
+  const linked = await talk.coachTalk(
+    scripted([{ stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'See www.example.com' }] }]),
+    request(),
+  );
+  assert.equal(linked.reason, 'shape');
+});
+
+test('a notification never names a habit the request carries', async () => {
+  const r = JSON.parse(JSON.stringify(fixture.request));
+  const name = r.habits[0].name;
+  const client = scripted([
+    { stop_reason: 'tool_use', usage, content: [use('a', 'notify', { text: `No ${name} tonight. Train.` })] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Set.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, r);
+  assert.equal(turn.refused, 1);
+  assert.deepEqual(turn.reply.actions, []);
+});
+
+test('coachTalk never throws', async () => {
+  assert.equal((await talk.coachTalk(scripted([new Error('down')]), request())).reason, 'api_error');
+  assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'end_turn', usage, content: [] }]), request())).reason, 'empty');
+  assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'refusal', content: [] }]), request())).reason, 'refusal');
+  assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'max_tokens', usage, content: [] }]), request())).reason, 'max_tokens');
+  assert.equal((await talk.coachTalk(scripted([null]), request())).reason, 'refusal');
+});

@@ -34,6 +34,7 @@ class CoachCard extends StatelessWidget {
     this.note,
     this.resultTag,
     this.onAccount,
+    this.coachRunsPlan = false,
   });
 
   final CoachReach reach;
@@ -47,6 +48,10 @@ class CoachCard extends StatelessWidget {
   final ValueChanged<BuildContext> onReview;
   final ValueChanged<BuildContext> onAsk;
   final VoidCallback? onAccount;
+
+  /// "Let the coach run my plan" is on: the plan is the coach's, not the
+  /// table programme's.
+  final bool coachRunsPlan;
 
   static const String section = 'Your coach';
   static const String title = 'This week, from your coach';
@@ -67,6 +72,13 @@ class CoachCard extends StatelessWidget {
   static const String footHealth =
       'Claude wrote this from your plan, your logs and Health’s weekly '
       'figures. Your plan decides what comes next; this only suggests.';
+  static const String footRuns =
+      'Claude writes this from your plan and logs when you tap. Your coach '
+      'runs your plan in the chat; this note changes nothing.';
+  static const String footRunsHealth =
+      'Claude wrote this from your plan, your logs and Health’s weekly '
+      'figures. Your coach runs your plan in the chat; this note changes '
+      'nothing.';
   static const String account = 'Account settings';
 
   static String written(DateTime at, DateTime today) {
@@ -169,7 +181,12 @@ class CoachCard extends StatelessWidget {
             ),
           ],
         ),
-        CardFoot((note?.sawHealth ?? false) ? footHealth : foot),
+        CardFoot(switch ((coachRunsPlan, note?.sawHealth ?? false)) {
+          (true, true) => footRunsHealth,
+          (true, false) => footRuns,
+          (false, true) => footHealth,
+          (false, false) => foot,
+        }),
       ],
     );
   }

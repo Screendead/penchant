@@ -54,6 +54,10 @@ enum HealthChannel {
       let mlPerKgMinute = HKUnit.literUnit(with: .milli).unitDivided(
         by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
       return Statistic(type: HKQuantityType(.vo2Max), unit: mlPerKgMinute, options: average)
+    case "bodyMass":
+      // Train's coach alone reads it, as a weekly trend, while the person
+      // shares Health with the coach.
+      return Statistic(type: HKQuantityType(.bodyMass), unit: .gramUnit(with: .kilo), options: average)
     default:
       return nil
     }
@@ -61,7 +65,7 @@ enum HealthChannel {
 
   private static let quantityMetrics = [
     "heartRateVariabilitySDNN", "restingHeartRate", "respiratoryRate", "oxygenSaturation",
-    "appleSleepingWristTemperature", "stepCount", "activeEnergyBurned", "vo2Max",
+    "appleSleepingWristTemperature", "stepCount", "activeEnergyBurned", "vo2Max", "bodyMass",
   ]
 
   // Session types, read as minutes a day (HealthDays.sessionMinuteRows): only
@@ -117,6 +121,7 @@ enum HealthChannel {
       if let type = sessionType(metric) { types.insert(type) }
     }
     types.insert(HKCategoryType(.menstrualFlow))
+    for type in distanceTypes { types.insert(type) }
     if let type = stateOfMindType { types.insert(type) }
     return types
   }
@@ -319,10 +324,240 @@ enum HealthChannel {
         } else {
           bedSpans(from: from, to: to, completion: reply)
         }
+      case "workoutDistance":
+        guard let args = call.arguments as? [String: Any],
+          let from = (args["start"] as? NSNumber)?.int64Value, let to = (args["end"] as? NSNumber)?.int64Value,
+          from < to
+        else {
+          result(FlutterError(code: "bad-arguments", message: "workoutDistance takes start and end", details: nil))
+          return
+        }
+        workoutDistance(from: from, to: to) { outcome in
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let metres): result(metres)
+            case .failure(let error): result(flutterError(error))
+            }
+          }
+        }
+      case "workouts":
+        guard let args = call.arguments as? [String: Any],
+          let from = (args["start"] as? NSNumber)?.int64Value, let to = (args["end"] as? NSNumber)?.int64Value,
+          from < to
+        else {
+          result(FlutterError(code: "bad-arguments", message: "workouts takes start and end", details: nil))
+          return
+        }
+        workouts(from: from, to: to) { outcome in
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let rows): result(rows)
+            case .failure(let error): result(flutterError(error))
+            }
+          }
+        }
+      case "workoutSpans", "heartRateByMinute":
+        guard let args = call.arguments as? [String: Any],
+          let from = (args["start"] as? NSNumber)?.int64Value, let to = (args["end"] as? NSNumber)?.int64Value,
+          from < to, to - from <= (call.method == "workoutSpans" ? 8 * 86_400_000 : maxHeartMinutes * 60_000)
+        else {
+          result(FlutterError(code: "bad-arguments", message: "\(call.method) takes start and end", details: nil))
+          return
+        }
+        let reply: (Result<FlutterStandardTypedData, Error>) -> Void = { outcome in
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let data): result(data)
+            case .failure(let error): result(flutterError(error))
+            }
+          }
+        }
+        if call.method == "workoutSpans" {
+          workoutSpans(from: from, to: to, completion: reply)
+        } else {
+          heartRateByMinute(from: from, to: to, completion: reply)
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  // Train's ledger of training outside the plan: each workout that started
+  // in the range, as ["start": ms, "end": ms, "activity": word, "metres"?,
+  // "avgHr"?]. Read on the device; the coach sees it only while Health is
+  // shared with it. Every type read here is already in readTypes.
+  private static func workouts(
+    from: Int64, to: Int64, completion: @escaping (Result<[[String: Any]], Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    let query = HKSampleQuery(
+      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 200,
+      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+    ) { _, samples, error in
+      if let error {
+        if isNoData(error) { completion(.success([])) } else { completion(.failure(error)) }
+        return
+      }
+      var rows: [[String: Any]] = []
+      for case let workout as HKWorkout in samples ?? [] {
+        var row: [String: Any] = [
+          "start": Int64(workout.startDate.timeIntervalSince1970 * 1000),
+          "end": Int64(workout.endDate.timeIntervalSince1970 * 1000),
+          "activity": activityWord(workout.workoutActivityType),
+        ]
+        if #available(iOS 16.0, *) {
+          var metres = 0.0
+          for type in distanceTypes {
+            metres += workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+          }
+          if metres > 0 { row["metres"] = metres }
+          let bpm = HKUnit.count().unitDivided(by: .minute())
+          if let hr = workout.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: bpm) {
+            row["avgHr"] = hr
+          }
+        } else if let metres = workout.totalDistance?.doubleValue(for: .meter()), metres > 0 {
+          row["metres"] = metres
+        }
+        rows.append(row)
+      }
+      completion(.success(rows))
+    }
+    store.execute(query)
+  }
+
+  // Train's heart rate against a session's targets: the workouts that
+  // started in the range, then one workout's heart rate minute by minute.
+  // Read on the device only; Dart keeps a summary on the session's sealed log.
+  static let maxHeartMinutes: Int64 = 600
+
+  // Flat [start ms, end ms, ...], oldest first.
+  private static func workoutSpans(
+    from: Int64, to: Int64, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let predicate = NSPredicate(
+      format: "%K >= %@ AND %K < %@",
+      HKPredicateKeyPathStartDate, start as NSDate, HKPredicateKeyPathStartDate, end as NSDate)
+    let query = HKSampleQuery(
+      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 50,
+      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+    ) { _, samples, error in
+      if let error, !isNoData(error) {
+        completion(.failure(error))
+        return
+      }
+      var flat: [Double] = []
+      for case let workout as HKWorkout in samples ?? [] {
+        flat.append(workout.startDate.timeIntervalSince1970 * 1000)
+        flat.append(workout.endDate.timeIntervalSince1970 * 1000)
+      }
+      completion(.success(FlutterStandardTypedData(float64: flat.withUnsafeBufferPointer { Data(buffer: $0) })))
+    }
+    store.execute(query)
+  }
+
+  private static func activityWord(_ type: HKWorkoutActivityType) -> String {
+    switch type {
+    case .running: return "running"
+    case .walking: return "walking"
+    case .hiking: return "hiking"
+    case .cycling: return "cycling"
+    case .swimming: return "swimming"
+    case .rowing: return "rowing"
+    case .elliptical: return "elliptical"
+    case .stairClimbing, .stairs: return "stairs"
+    case .traditionalStrengthTraining: return "strength training"
+    case .functionalStrengthTraining: return "functional strength"
+    case .highIntensityIntervalTraining: return "HIIT"
+    case .crossTraining: return "cross training"
+    case .coreTraining: return "core training"
+    case .yoga: return "yoga"
+    case .pilates: return "pilates"
+    case .dance, .socialDance, .cardioDance: return "dance"
+    case .boxing, .kickboxing: return "boxing"
+    case .martialArts: return "martial arts"
+    case .climbing: return "climbing"
+    case .soccer: return "football"
+    case .basketball: return "basketball"
+    case .tennis: return "tennis"
+    case .badminton: return "badminton"
+    case .squash: return "squash"
+    case .golf: return "golf"
+    case .mixedCardio: return "mixed cardio"
+    case .flexibility: return "flexibility"
+    case .cooldown: return "cooldown"
+    default: return "workout"
+    }
+  }
+
+  // Flat [mean, max, ...] per minute from start, NaN for a minute without a
+  // reading.
+  private static func heartRateByMinute(
+    from: Int64, to: Int64, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let bpm = HKUnit.count().unitDivided(by: .minute())
+    let query = HKStatisticsCollectionQuery(
+      quantityType: HKQuantityType(.heartRate),
+      quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
+      options: [.discreteAverage, .discreteMax], anchorDate: start,
+      intervalComponents: DateComponents(minute: 1))
+    query.initialResultsHandler = { _, collection, error in
+      if let error, !isNoData(error) {
+        completion(.failure(error))
+        return
+      }
+      let minutes = Int((Double(to - from) / 60_000).rounded(.up))
+      var flat = [Double](repeating: .nan, count: minutes * 2)
+      collection?.enumerateStatistics(from: start, to: end) { stats, _ in
+        let i = Int(stats.startDate.timeIntervalSince(start) / 60)
+        guard i >= 0, i < minutes else { return }
+        if let mean = stats.averageQuantity()?.doubleValue(for: bpm) { flat[2 * i] = mean }
+        if let max = stats.maximumQuantity()?.doubleValue(for: bpm) { flat[2 * i + 1] = max }
+      }
+      completion(.success(FlutterStandardTypedData(float64: flat.withUnsafeBufferPointer { Data(buffer: $0) })))
+    }
+    store.execute(query)
+  }
+
+  // Train's distance medals: the walking, running and cycling distance of the
+  // workouts that ended in the range, in metres. Read on the device only.
+  private static let distanceTypes = [
+    HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
+  ]
+
+  private static func workoutDistance(
+    from: Int64, to: Int64, completion: @escaping (Result<Double, Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictEndDate)
+    let query = HKSampleQuery(
+      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: HKObjectQueryNoLimit,
+      sortDescriptors: nil
+    ) { _, samples, error in
+      if let error {
+        if isNoData(error) { completion(.success(0)) } else { completion(.failure(error)) }
+        return
+      }
+      var metres = 0.0
+      for case let workout as HKWorkout in samples ?? [] {
+        if #available(iOS 16.0, *) {
+          for type in distanceTypes {
+            metres += workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+          }
+        } else {
+          metres += workout.totalDistance?.doubleValue(for: .meter()) ?? 0
+        }
+      }
+      completion(.success(metres))
+    }
+    store.execute(query)
   }
 
   // HealthKit refuses reads while the device is locked, since Health data is

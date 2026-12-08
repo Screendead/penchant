@@ -41,6 +41,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Penchant listens only while you have the microphone on when you talk to your coach, to turn what you say into words on this Mac. The recording is never kept or sent anywhere.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Penchant turns what you say to your coach into words on this Mac only. The recording never leaves it; only the words are sent, as a typed message would be.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Penchant reads when your calendar events start and end and how many people each lists, to suggest Meeting when you log just after one. It never reads or keeps their titles or who is invited, never writes to your calendar, and nothing leaves this Mac.</string>
 	<key>NSCalendarsUsageDescription</key>

@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/errors/report_error.dart';
 
 /// The field that holds a document's content fields (a vice's name, unit,
@@ -92,6 +94,8 @@ const List<String> trainingProfileContentFields = <String>[
   'pacingFrom',
   'pacingSeen',
   'startWeek',
+  'coachHealthSeen',
+  'liftsInPounds',
 ];
 const List<String> trainingSessionContentFields = <String>[
   'sessionKey',
@@ -104,6 +108,10 @@ const List<String> trainingSessionContentFields = <String>[
   'feltNextDayAt',
   'note',
   'zone',
+  'served',
+  'ref',
+  'makesUp',
+  'results',
 ];
 
 const Map<String, List<String>> contentFields = <String, List<String>>{
@@ -116,6 +124,20 @@ const Map<String, List<String>> contentFields = <String, List<String>>{
   'trainingSessions': trainingSessionContentFields,
 };
 
+/// The coach's collections (lib/train/coach/store.dart): `coachState` holds
+/// one file envelope (Sealer.sealFile) of the state's JSON, not field
+/// content, so every generic reader of `sealed` opens it with
+/// [openStateFile]; `coachMessages` is born sealed with the field envelope.
+const String coachStateFileCollection = 'coachState';
+
+/// The decoded JSON in a `coachState` file envelope sealed for [context].
+Future<Object?> openStateFile(
+  FileSealer sealer,
+  List<int> envelope, {
+  required String context,
+}) async =>
+    jsonDecode(utf8.decode(await sealer.openFile(envelope, context: context)));
+
 /// Collections whose documents were sealed from their first write, so the
 /// first-launch migrator has nothing to seal there and never reads them.
 const Set<String> bornSealedCollections = <String>{
@@ -124,6 +146,8 @@ const Set<String> bornSealedCollections = <String>{
   'checkIns',
   'trainingProfiles',
   'trainingSessions',
+  'coachState',
+  'coachMessages',
 };
 
 /// Shown for a vice whose sealed fields this device cannot open.
@@ -160,7 +184,8 @@ class SealedOpener {
   final Set<String> _reported = <String>{};
 
   /// Null for a plaintext document, and for a sealed one that will not open;
-  /// [isSealed] tells them apart.
+  /// [isSealed] tells them apart. A `coachState` document's state comes back
+  /// whole under `state`, so it cannot overwrite the plaintext `rev`.
   Future<Map<String, Object?>?> open(
     String collection,
     String id,
@@ -178,6 +203,18 @@ class SealedOpener {
       }
       if (sealer == null) {
         throw StateError('no key on this device');
+      }
+      if (collection == coachStateFileCollection) {
+        if (sealer is! FileSealer) {
+          throw StateError('this key cannot open a file envelope');
+        }
+        return <String, Object?>{
+          'state': await openStateFile(
+            sealer as FileSealer,
+            envelope.bytes,
+            context: context,
+          ),
+        };
       }
       return await sealer.open(envelope.bytes, context: context);
     } catch (e, stack) {

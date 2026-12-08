@@ -94,7 +94,10 @@ void main() {
       ) async {
         const double cell = 170;
         tester.view.devicePixelRatio = 2;
-        tester.view.physicalSize = const Size(cell * 6 * 2, 205 * 5 * 2);
+        tester.view.physicalSize = Size(
+          cell * 6 * 2,
+          205 * ((figureIds.length + 5) ~/ 6) * 2.0,
+        );
         addTearDown(tester.view.reset);
         final GlobalKey key = GlobalKey();
         await tester.pumpWidget(

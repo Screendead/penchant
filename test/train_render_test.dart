@@ -23,8 +23,17 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/heart.dart';
+import 'package:tracker/insights/after_event.dart';
+import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -676,6 +685,16 @@ List<SessionLog> _week10Logs(TrainingProfile p, {required bool today}) {
         effort: plan.kind == SessionKind.intervals ? 16 : 13,
         feltAfter: Felt.fine,
         feltNextDay: next,
+        heart: plan.kind == SessionKind.intervals
+            ? const SessionHeart(
+                minutes: 31,
+                avgBpm: 142,
+                maxBpm: 171,
+                below: 4,
+                within: 16,
+                above: 11,
+              )
+            : null,
       );
   return <SessionLog>[
     if (today)
@@ -693,6 +712,8 @@ List<SessionLog> _week10Logs(TrainingProfile p, {required bool today}) {
 typedef _Page = ({
   TrainingProfile? profile,
   List<SessionLog> logs,
+  CoachState? coach,
+  double width,
   Readiness readiness,
   bool watch,
   bool watchAsked,
@@ -705,6 +726,8 @@ typedef _Page = ({
 _Page _page({
   TrainingProfile? profile,
   List<SessionLog> logs = const <SessionLog>[],
+  CoachState? coach,
+  double width = 390,
   Readiness readiness = const Readiness.unknown(),
   bool watch = false,
   bool watchAsked = true,
@@ -715,6 +738,8 @@ _Page _page({
 }) => (
   profile: profile,
   logs: logs,
+  coach: coach,
+  width: width,
   readiness: readiness,
   watch: watch,
   watchAsked: watchAsked,
@@ -723,6 +748,44 @@ _Page _page({
   page: page,
   act: act,
 );
+
+// The coach took over ten days ago: the week-10 sessions kept, one owed.
+CoachState _coachWithRecord(TrainingProfile p) {
+  final List<SessionLog> logs = _week10Logs(p, today: false);
+  LedgerEntry entry(DateTime day, SessionPlan plan) => LedgerEntry(
+    ref: SessionRef(startOfDay(day), 1),
+    snapshot: snapshotOf(plan)!,
+    closedAt: day,
+  );
+  final List<SessionPlan> week = weekSessions(
+    10,
+    equipment: p.equipment,
+    cardio: p.cardio,
+  );
+  return CoachState(
+    takenOverAt: _day(-10, 8),
+    closedThrough: startOfDay(_day(-1)),
+    ledger: <LedgerEntry>[
+      entry(_day(-7, 0), week[2]),
+      for (final SessionLog l in logs.reversed)
+        entry(
+          l.plannedFor,
+          week.firstWhere((SessionPlan s) => s.key == l.sessionKey),
+        ),
+    ],
+    medals: <MedalAward>[MedalAward('first-session', _day(-5, 19))],
+    commitments: <Commitment>[
+      Commitment(
+        id: 'k1',
+        what: 'Two workouts before Sunday.',
+        made: startOfDay(_day(-2)),
+        by: startOfDay(_day(5)),
+        measure: CommitMeasure.workouts,
+        target: 2,
+      ),
+    ],
+  );
+}
 
 // Yesterday evening's session, done, its next-day check still open.
 List<SessionLog> _awaiting(TrainingProfile p) {
@@ -784,6 +847,17 @@ final Map<String, _Page> _pages = <String, _Page>{
     profile: _week10Profile,
     logs: _week10Logs(_week10Profile, today: false),
   ),
+  'page-day-record': _page(
+    profile: _week10Profile,
+    logs: _week10Logs(_week10Profile, today: false),
+    coach: _coachWithRecord(_week10Profile),
+  ),
+  'page-day-record-wide': _page(
+    profile: _week10Profile,
+    logs: _week10Logs(_week10Profile, today: false),
+    coach: _coachWithRecord(_week10Profile),
+    width: 1100,
+  ),
   'page-day-watch': _page(
     profile: _intervalsProfile,
     logs: _week10Logs(_intervalsProfile, today: false),
@@ -843,6 +917,71 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-settings': _page(
     profile: _week10Profile,
     page: const TrainSettingsPage(),
+  ),
+  // Health shared under the old words, so the row asks again.
+  'page-settings-coach': _page(
+    profile: _week10Profile.copyWith(coachSeesHealth: true),
+    coach: const CoachState(
+      runsPlan: true,
+      seesHabits: true,
+      habitsWords: coachHabitsWords,
+      seesCalendar: true,
+    ),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text(TrainSettingsPage.coachFoot),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    },
+  ),
+  'page-settings-coach-wide': _page(
+    profile: _week10Profile.copyWith(coachSeesHealth: true),
+    coach: const CoachState(runsPlan: true, seesHabits: true),
+    page: const TrainSettingsPage(),
+    width: 1100,
+    act: (WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text(TrainSettingsPage.coachFoot),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    },
+  ),
+  'page-settings-habits-ask': _page(
+    profile: _week10Profile,
+    coach: const CoachState(),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.habitsLabel));
+    },
+  ),
+  'page-settings-calendar-ask': _page(
+    profile: _week10Profile,
+    coach: const CoachState(),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.calendarLabel));
+    },
+  ),
+  'page-settings-habits-again': _page(
+    profile: _week10Profile,
+    coach: const CoachState(seesHabits: true),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.habitsLabel));
+    },
+  ),
+  'page-settings-health-again': _page(
+    profile: _week10Profile.copyWith(coachSeesHealth: true),
+    coach: const CoachState(),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.healthLabel));
+    },
   ),
 };
 
@@ -948,14 +1087,14 @@ void main() {
       testWidgets('renders Train, ${scene.key}, $look', (
         WidgetTester tester,
       ) async {
+        final _Page page = scene.value;
         tester.view.devicePixelRatio = 2;
-        tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+        tester.view.physicalSize = Size(page.width * 2, 844 * 2);
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         tester.platformDispatcher.textScaleFactorTestValue = textScale;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final _Page page = scene.value;
         SharedPreferences.setMockInitialValues(<String, Object>{
           'trainWatchAsked': page.watchAsked,
         });
@@ -982,9 +1121,16 @@ void main() {
                 sessionLogsProvider.overrideWithValue(
                   AsyncData<List<SessionLog>>(page.logs),
                 ),
+                everySessionLogProvider.overrideWithValue(
+                  AsyncData<List<SessionLog>>(page.logs),
+                ),
+                coachStateProvider.overrideWithValue(
+                  AsyncData<CoachState?>(page.coach),
+                ),
                 readinessProvider.overrideWithValue(page.readiness),
                 claudeAllowedProvider.overrideWithValue(true),
                 coachNoteFileProvider.overrideWithValue(null),
+                calendarSourceProvider.overrideWithValue(_FakeCalendar()),
                 watchWorkoutsProvider.overrideWithValue(
                   page.watch ? _FakeWatch(page.watchDone) : null,
                 ),
@@ -1016,7 +1162,7 @@ void main() {
           if (extra > 0 &&
               page.check == null &&
               scene.key != 'page-log-sheet') {
-            tester.view.physicalSize = Size(390 * 2, (844 + extra) * 2);
+            tester.view.physicalSize = Size(page.width * 2, (844 + extra) * 2);
             await tester.pumpAndSettle();
           }
         });
@@ -1068,6 +1214,8 @@ void main() {
                 hrMax: _hrMax,
                 now: () => t,
                 effects: PlayerEffects.none,
+                lastSets: scene.value.lastSets,
+                inPounds: scene.value.inPounds,
               ),
             ),
           ),
@@ -1106,11 +1254,19 @@ void main() {
 // The session player at a moment: a plan, then taps (or none) each followed
 // by a jump of the clock.
 class _Player {
-  const _Player(this.plan, this.script, {this.size = const Size(390, 844)});
+  const _Player(
+    this.plan,
+    this.script, {
+    this.size = const Size(390, 844),
+    this.lastSets = const <String, LastSet>{},
+    this.inPounds = false,
+  });
 
   final SessionPlan plan;
   final List<(String?, Duration)> script;
   final Size size;
+  final Map<String, LastSet> lastSets;
+  final bool inPounds;
 }
 
 SessionPlan _playerPlan(SessionKind kind, int week) => weekSessions(
@@ -1141,6 +1297,14 @@ final Map<String, _Player> _players = <String, _Player>{
         (SessionPlayerPage.doneLabel, Duration(seconds: 20)),
         (SessionPlayerPage.pauseTooltip, Duration(minutes: 2)),
       ]),
+  'player-set-last-lb': _Player(
+    _playerPlan(SessionKind.strength, 9),
+    const <(String?, Duration)>[
+      (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
+    ],
+    lastSets: <String, LastSet>{'goblet-squat-db': (reps: 12, kg: 16)},
+    inPounds: true,
+  ),
   'player-cardio': _Player(
     _playerPlan(SessionKind.intervals, 10),
     const <(String?, Duration)>[
@@ -1155,3 +1319,15 @@ final Map<String, _Player> _players = <String, _Player>{
     size: Size(1100, 760),
   ),
 };
+
+class _FakeCalendar implements CalendarSource {
+  @override
+  Future<CalendarAccess> access() async => CalendarAccess.full;
+
+  @override
+  Future<bool> requestAccess() async => true;
+
+  @override
+  Future<List<CalendarEvent>> events(DateTime start, DateTime end) async =>
+      const <CalendarEvent>[];
+}

@@ -291,6 +291,52 @@ service cloud.firestore {
         && validSealed(request.resource.data.get('sealed', null));
     }
 
+    // Sealer.sealFile's envelope: 29 bytes around a plaintext padded to a
+    // power of two from 4096, here at most 256 KiB.
+    function validSealedLarge(sealed) {
+      return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
+    }
+
+    // Train's coach state, one per person under their uid, born sealed with
+    // the file envelope: the plan it wrote, its memory, the intake, the
+    // ledger and the rewards exist only inside it, so
+    // lib/train/coach/coach_state.dart is their only guard. A get by uid is
+    // allowed whether or not the document exists, so a transaction can create
+    // it; the ownerID half lets export and deletion list it by query. `rev`
+    // rises by exactly one on each write, so a write from a stale copy fails
+    // rather than overwrite another device's.
+    match /coachState/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || resource.data.ownerID == request.auth.uid);
+      allow delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt', 'rev'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt', 'rev'])
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.rev == 1
+        && validSealedLarge(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed', 'rev'])
+        && request.resource.data.rev is int
+        && request.resource.data.rev == resource.data.rev + 1
+        && validSealedLarge(request.resource.data.get('sealed', null));
+    }
+
+    // One message between the person and Train's coach, or a medal event,
+    // born sealed and never changed: a verdict or a commendation, once
+    // written, stays. `createdAt` is the device clock.
+    match /coachMessages/{messageID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+    }
+
     // The journal key's id and its copy wrapped under the recovery key; never
     // the key itself. The wrap is Sealer's envelope around 32 bytes: 61.
     match /keys/{uid} {

@@ -22,6 +22,7 @@ import 'package:tracker/insights/hours_after.dart';
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/insights_timing.dart';
 import 'package:tracker/insights/last_report_file.dart';
+import 'package:tracker/insights/training_outcomes.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/check_in_provider.dart';
 import 'package:tracker/providers/day_note_provider.dart';
@@ -31,8 +32,10 @@ import 'package:tracker/providers/reminders_provider.dart';
 import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
 import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/model.dart' show SessionLog;
 
 // Health values stay on the device: ReportProviderErrors sends every provider
 // failure to Crashlytics, so nothing below that reads or derives from Health
@@ -63,7 +66,7 @@ const String healthConnectedKey = 'healthConnected';
 /// Which set of read types the sheet last showed, so a later set can be asked
 /// for. Raise with each change to readTypes in ios/Runner/HealthChannel.swift.
 /// Absent for anyone who connected before it was kept.
-const int healthReadTypesVersion = 6;
+const int healthReadTypesVersion = 7;
 
 const String healthAskedVersionKey = 'healthAskedVersion';
 
@@ -159,10 +162,14 @@ final class HealthReady extends HealthState {
 
 // sleepingHeartRate's query holds up the whole read and its cost on a year
 // of nights is unmeasured: measure it on a device before reading it here.
-// vo2Max is Train's coach's alone (docs/architecture/training.md).
+// vo2Max and bodyMass are Train's coach's alone
+// (docs/architecture/training.md).
 final Set<HealthMetric> _engineMetrics = {
   for (final m in HealthMetric.values)
-    if (m != HealthMetric.sleepingHeartRate && m != HealthMetric.vo2Max) m,
+    if (m != HealthMetric.sleepingHeartRate &&
+        m != HealthMetric.vo2Max &&
+        m != HealthMetric.bodyMass)
+      m,
 };
 
 final healthStateProvider = FutureProvider.autoDispose<HealthState>((
@@ -385,6 +392,7 @@ final _engineProvider = FutureProvider.autoDispose
           samples: key.samples,
           events: key.events,
           reminders: key.reminders,
+          training: key.training,
           stays: key.stays,
           location: key.location,
           dayTags: key.dayTags,
@@ -432,6 +440,20 @@ final _savedViewProvider = FutureProvider.autoDispose
       final InsightsView? saved = await file.load();
       if (saved != null) session.lastView ??= saved;
     });
+
+/// Train's logged sessions as [trainingOutcomes], from those already read;
+/// never waited for, so a slow read leaves them out of this run alone.
+final insightsTrainingProvider = Provider.autoDispose<List<DailyOutcome>>((
+  ref,
+) {
+  final String? uid = ref.watch(insightsUidProvider);
+  if (uid == null) return const <DailyOutcome>[];
+  final DateTime since = addDays(ref.watch(todayProvider), -sessionLogDays);
+  final List<SessionLog>? logs = ref
+      .watch(sessionLogsForUserProvider((uid: uid, since: since)))
+      .value;
+  return logs == null ? const <DailyOutcome>[] : trainingOutcomes(logs);
+});
 
 final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
   final InsightsSession? session = ref.watch(insightsSessionProvider);
@@ -552,6 +574,7 @@ final insightsProvider = Provider.autoDispose<AsyncValue<InsightsView>>((ref) {
         archived: archived,
         events: events,
         reminders: reminders,
+        training: ref.watch(insightsTrainingProvider),
         stays: places.store.stays,
         location: location.value,
         dayTags: dayTags,

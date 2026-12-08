@@ -12,10 +12,17 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart' show nudgeTimeLabel;
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
+import 'package:tracker/train/intake/intake_edits.dart';
+import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
+import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/train_actions.dart';
@@ -111,6 +118,8 @@ class TrainSettings {
     cardio: cardio,
     notify: notify,
     coachSeesHealth: base.coachSeesHealth,
+    coachHealthSeen: base.coachHealthSeen,
+    liftsInPounds: base.liftsInPounds,
   );
 }
 
@@ -120,6 +129,7 @@ String equipmentWord(Equipment e) => switch (e) {
   Equipment.kettlebell => 'Kettlebell',
   Equipment.band => 'Resistance band',
   Equipment.bench => 'Bench',
+  Equipment.gym => 'A gym',
 };
 
 String cardioWord(CardioActivity c) => switch (c) {
@@ -511,24 +521,91 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
   static const String weekPickerTitle = 'Move to week';
 
   static const String coachLabel = 'Your coach';
+  static const String runsPlanLabel = 'Let the coach run my plan';
+  static const String runsPlanFoot =
+      'On, your coach writes your weeks, moves sessions, chases you when you '
+      'go quiet and grades each week without waiting to be asked. Each time, '
+      'with no tap from you, it sends Penchant’s server and Anthropic’s '
+      'Claude your age, weight, training days and kit, your intake answers, '
+      'its notes on you, your plan for the next two weeks, the last four '
+      'weeks’ sessions with your notes, your meals for the last week and your '
+      'last 20 messages, and Health, habits and calendar busy times if they '
+      'are on below. Off, nothing goes until you message it.';
+  static const String poundsLabel = 'Weights in pounds';
+  static const String poundsSubtitle =
+      'The session player asks for each set’s load in lb instead of kg.';
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =
-      'Weekly heart, sleep and VO2max trends go with each request.';
+      'Heart, sleep, VO2max and weight trends, 14 days of steps and workout '
+      'minutes, and each workout.';
+  static const String healthAgainSubtitle =
+      'Your coach can also see daily steps and workout minutes, each '
+      'workout’s type, length, distance and heart rate, each session’s heart '
+      'rate against its target, and your weekly weight. Tap to choose; until '
+      'then it gets what you agreed to before.';
   static const String healthTitle = 'Share Health with your coach?';
+  static const String healthAgainTitle = 'Share more with your coach?';
   static const String healthDisclosure =
-      'Each time you ask your coach, these go with your plan and logs to '
+      'Each time you ask your coach, or it acts on its own, these go to '
       'Penchant’s server and on to Anthropic’s Claude: your average heart '
       'rate variability, resting heart rate and sleep for the last week and '
-      'the week before, and your VO2max over the last four weeks and the four '
-      'before. Nothing else from Health is sent, and nothing day by day. '
+      'the week before; your VO2max over the last four weeks and the four '
+      'before; your steps and workout minutes for each of the last 14 days; '
+      'each workout of the last 14 days: its type, when it started, how '
+      'long it took, its distance and your average heart rate; for each '
+      'session of the last 28 days, its workout’s average and peak heart '
+      'rate and the minutes it spent below, in and above its target; and '
+      'your average weight for each of the last 12 weeks. While you also '
+      'share habits, what Insights found about how they go with your sleep '
+      'and heart goes too. Your total distance for medals is worked out on '
+      'this device. Nothing else from Health is sent. Anthropic does not use '
+      'it for training and '
+      'deletes it within 30 days. Switch this off to stop sending.';
+  static const String habitsLabel = 'Share habits with your coach';
+  static const String habitsSubtitle =
+      'Each habit’s daily totals for the last 28 days, and what Insights '
+      'found about them.';
+  static const String habitsAgainSubtitle =
+      'Your coach can now also see what Insights found about your habits. '
+      'Tap to choose; until then it gets the daily totals alone.';
+  static const String habitsTitle = 'Share habits with your coach?';
+  static const String habitsAgainTitle = 'Share what Insights found too?';
+  static const String habitsDisclosure =
+      'Each time you message your coach, or it acts on its own, this goes to '
+      'Penchant’s server and on to Anthropic’s Claude: the name and unit of '
+      'each habit you track, and its total for each of the last 28 days; and '
+      'what Insights last found on this device about how each habit goes '
+      'with your sleep, heart rate variability, resting heart rate and '
+      'skipped or cut-short Train sessions: the size of the effect, how sure '
+      'it is, and Insights’ sentence for it. Findings on sleep and heart go '
+      'only while you share Health too. No times, notes, tags, triggers, '
+      'urges or check-ins, and never in a notification. Anthropic does not use it for training and deletes it '
+      'within 30 days. Switch this off to stop sending.';
+  static const String calendarLabel =
+      'Share calendar busy times with your coach';
+  static const String calendarSubtitle =
+      'When you’re busy over the next two weeks, so sessions go around it.';
+  static const String calendarMacSubtitle =
+      'Turn it on on your iPhone, where Penchant can read your calendar.';
+  static const String calendarTitle = 'Share calendar busy times?';
+  static const String calendarDisclosure =
+      'Each time you message your coach, or it acts on its own, this goes to '
+      'Penchant’s server and on to Anthropic’s Claude: the start and end of '
+      'each busy stretch in your calendars over the next 14 days, with '
+      'overlapping events joined into one. Never a title, place, note, '
+      'attendee or which calendar it is in, and never in a notification. '
       'Anthropic does not use it for training and deletes it within 30 days. '
       'Switch this off to stop sending.';
+  static const String calendarDenied =
+      'Penchant can’t read your calendar. Allow it in Settings, Privacy & '
+      'Security, Calendars.';
   static const String turnOn = 'Turn on';
   static const String notNow = 'Not now';
   static const String coachFoot =
-      'Your coach gets your plan, the last two weeks’ sessions with your '
-      'notes and check-ins, the meal guide and your question, only when you '
-      'tap. Readiness goes as one word.';
+      'When you message your coach, the same goes with your words. Never your '
+      'name, email, urges, check-ins or day notes. The weekly note on Train '
+      'sends your plan, the last two weeks’ sessions with your notes, the '
+      'meal guide and your question, only when you tap.';
 
   static Future<void> open(BuildContext context) => Navigator.of(
     context,
@@ -584,15 +661,13 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
     );
   }
 
-  // Turning it on first says exactly what goes; off needs no asking.
-  Future<void> _shareHealth(TrainingProfile p, bool on) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    if (on) {
-      final bool? agreed = await showDialog<bool>(
+  Future<bool> _agree(String title, String disclosure) async =>
+      await showDialog<bool>(
         context: context,
         builder: (BuildContext context) => AlertDialog(
-          title: const Text(TrainSettingsPage.healthTitle),
-          content: const Text(TrainSettingsPage.healthDisclosure),
+          scrollable: true,
+          title: Text(title),
+          content: Text(disclosure),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -604,11 +679,113 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
             ),
           ],
         ),
-      );
-      if (agreed != true || !mounted) return;
+      ) ==
+      true;
+
+  // Turning it on first says exactly what goes; off needs no asking.
+  Future<void> _shareHealth(TrainingProfile p, bool on) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool again = on && p.coachSeesHealth;
+    if (on &&
+        !await _agree(
+          again
+              ? TrainSettingsPage.healthAgainTitle
+              : TrainSettingsPage.healthTitle,
+          TrainSettingsPage.healthDisclosure,
+        )) {
+      return;
     }
-    await saveTrainingProfile(ref, messenger, p.copyWith(coachSeesHealth: on));
+    if (!mounted) return;
+    await saveTrainingProfile(
+      ref,
+      messenger,
+      on
+          ? p.copyWith(coachSeesHealth: true, coachHealthSeen: coachHealthWords)
+          : p.copyWith(coachSeesHealth: false),
+    );
   }
+
+  Future<void> _coachEdit(CoachEdit edit) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final IntakeSave result = await ref.read(intakeStoreProvider).update(edit);
+    final String? words = switch (result) {
+      IntakeSave.saved => null,
+      IntakeSave.offline => IntakePage.offline,
+      IntakeSave.readOnly => IntakePage.readOnly,
+      IntakeSave.failed => IntakePage.failed,
+    };
+    if (words != null) {
+      messenger.showSnackBar(SnackBar(content: Text(words)));
+    }
+  }
+
+  Future<void> _runsPlan(bool on) => _coachEdit(runsPlanEdit(on, clock.now()));
+
+  // The intake's habits question and this switch are one answer.
+  Future<void> _shareHabits(bool on, {bool again = false}) async {
+    if (on &&
+        !await _agree(
+          again
+              ? TrainSettingsPage.habitsAgainTitle
+              : TrainSettingsPage.habitsTitle,
+          TrainSettingsPage.habitsDisclosure,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    await _coachEdit(
+      answerEdit(habitsShareId, IntakeAnswer(at: clock.now(), yes: on)),
+    );
+  }
+
+  // Turning it on asks for calendar access where it was never answered.
+  Future<void> _shareCalendar(CalendarSource? source, bool on) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    if (on) {
+      if (source == null) return;
+      if (!await _agree(
+        TrainSettingsPage.calendarTitle,
+        TrainSettingsPage.calendarDisclosure,
+      )) {
+        return;
+      }
+      bool allowed;
+      try {
+        allowed =
+            await source.access() == CalendarAccess.full ||
+            await source.requestAccess();
+      } catch (_) {
+        allowed = false;
+      }
+      if (!allowed) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text(TrainSettingsPage.calendarDenied)),
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
+    await _coachEdit((CoachState c) => c.copyWith(seesCalendar: on));
+  }
+
+  Widget _switchRow({
+    required String label,
+    required String? subtitle,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+    VoidCallback? onTap,
+  }) => MergeSemantics(
+    child: CardRow(
+      label: label,
+      subtitle: subtitle,
+      onTap: onChanged == null ? null : onTap ?? () => onChanged(!value),
+      trailing: Switch.adaptive(
+        value: value,
+        activeTrackColor: Theme.of(context).colorScheme.primary,
+        onChanged: onChanged,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -617,6 +794,17 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
         ? null
         : ref.watch(trainStateProvider).value?.week;
     final bool claude = ref.watch(claudeAllowedProvider);
+    final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
+    final bool coachWritable = coach?.writable ?? false;
+    final bool healthAgain =
+        profile != null &&
+        profile.coachSeesHealth &&
+        profile.coachHealthSeen < coachHealthWords;
+    final bool habitsAgain =
+        coach != null &&
+        coach.seesHabits &&
+        coach.habitsWords < coachHabitsWords;
+    final CalendarSource? calendar = ref.watch(calendarSourceProvider);
     return DialPage(
       title: TrainSettingsPage.title,
       children: <Widget>[
@@ -642,26 +830,81 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
             ),
             const CardFoot(TrainSettingsPage.weekFoot),
           ],
+          DialCard(
+            children: <Widget>[
+              _switchRow(
+                label: TrainSettingsPage.poundsLabel,
+                subtitle: TrainSettingsPage.poundsSubtitle,
+                value: profile.liftsInPounds,
+                onChanged: (bool on) => saveTrainingProfile(
+                  ref,
+                  ScaffoldMessenger.of(context),
+                  profile.copyWith(liftsInPounds: on),
+                ),
+              ),
+            ],
+          ),
           const CardSectionLabel(TrainSettingsPage.coachLabel),
           DialCard(
             top: 0,
             children: <Widget>[
               if (!claude)
-                const ClaudeNeedsEmailRow(label: TrainSettingsPage.healthLabel)
+                const ClaudeNeedsEmailRow(
+                  label: TrainSettingsPage.runsPlanLabel,
+                )
               else
-                MergeSemantics(
-                  child: CardRow(
-                    label: TrainSettingsPage.healthLabel,
-                    subtitle: TrainSettingsPage.healthSubtitle,
-                    onTap: () =>
-                        _shareHealth(profile, !profile.coachSeesHealth),
-                    trailing: Switch.adaptive(
-                      value: profile.coachSeesHealth,
-                      activeTrackColor: Theme.of(context).colorScheme.primary,
-                      onChanged: (bool on) => _shareHealth(profile, on),
-                    ),
-                  ),
+                _switchRow(
+                  label: TrainSettingsPage.runsPlanLabel,
+                  subtitle: null,
+                  value: coach?.runsPlan ?? false,
+                  onChanged: coachWritable ? _runsPlan : null,
                 ),
+            ],
+          ),
+          const CardFoot(TrainSettingsPage.runsPlanFoot),
+          DialCard(
+            children: <Widget>[
+              if (!claude) ...<Widget>[
+                const ClaudeNeedsEmailRow(label: TrainSettingsPage.healthLabel),
+                const ClaudeNeedsEmailRow(label: TrainSettingsPage.habitsLabel),
+                const ClaudeNeedsEmailRow(
+                  label: TrainSettingsPage.calendarLabel,
+                ),
+              ] else ...<Widget>[
+                _switchRow(
+                  label: TrainSettingsPage.healthLabel,
+                  subtitle: healthAgain
+                      ? TrainSettingsPage.healthAgainSubtitle
+                      : TrainSettingsPage.healthSubtitle,
+                  value: profile.coachSeesHealth,
+                  onChanged: (bool on) => _shareHealth(profile, on),
+                  onTap: healthAgain ? () => _shareHealth(profile, true) : null,
+                ),
+                _switchRow(
+                  label: TrainSettingsPage.habitsLabel,
+                  subtitle: habitsAgain
+                      ? TrainSettingsPage.habitsAgainSubtitle
+                      : TrainSettingsPage.habitsSubtitle,
+                  value: coach?.seesHabits ?? false,
+                  onChanged: coachWritable ? _shareHabits : null,
+                  onTap: habitsAgain && coachWritable
+                      ? () => _shareHabits(true, again: true)
+                      : null,
+                ),
+                _switchRow(
+                  label: TrainSettingsPage.calendarLabel,
+                  subtitle: calendar == null
+                      ? TrainSettingsPage.calendarMacSubtitle
+                      : TrainSettingsPage.calendarSubtitle,
+                  value: coach?.seesCalendar ?? false,
+                  // Off works anywhere; on only where a calendar can be read.
+                  onChanged:
+                      coachWritable &&
+                          (calendar != null || (coach?.seesCalendar ?? false))
+                      ? (bool on) => _shareCalendar(calendar, on)
+                      : null,
+                ),
+              ],
             ],
           ),
           const CardFoot(TrainSettingsPage.coachFoot),

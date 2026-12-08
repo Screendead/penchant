@@ -234,10 +234,12 @@ describe('runCleanup', () => {
 });
 
 describe('OWNED_COLLECTIONS', () => {
-  it('names every collection of owned documents, day notes, check-ins and Train\'s included', () => {
+  it('names every collection of owned documents, day notes, check-ins, Train\'s and its coach\'s included', () => {
     assert.deepEqual([...OWNED_COLLECTIONS].sort(), [
       'activities',
       'checkIns',
+      'coachMessages',
+      'coachState',
       'dayNotes',
       'trainingProfiles',
       'trainingSessions',

@@ -60,6 +60,16 @@ import 'package:tracker/widgets/place_sheet.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach.dart';
+import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/coach/voice/coach_voice.dart';
+import 'package:tracker/train/player/player_coach_sheet.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
@@ -70,6 +80,7 @@ import 'package:tracker/widgets/urge_note_fields.dart';
 
 import 'backup_fakes.dart';
 import 'fake_account.dart';
+import 'fake_intake_store.dart';
 import 'fake_sealer.dart';
 import 'fake_places.dart';
 import 'fake_writes.dart';
@@ -722,6 +733,9 @@ void main() {
                 const AsyncData<List<SessionLog>>(<SessionLog>[]),
               ),
               claudeAllowedProvider.overrideWithValue(true),
+              coachStateProvider.overrideWithValue(
+                const AsyncData<CoachState?>(null),
+              ),
             ], home: const TrainSettingsPage()),
           );
           await t.pump();
@@ -731,6 +745,31 @@ void main() {
           _Field('weight', _plain(find.byType(TextField).last)),
         ],
         action: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+  });
+
+  testWidgets('brief your coach', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'brief your coach',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              ...FakeIntakeStore().overrides,
+              trainingProfileProvider.overrideWithValue(
+                const AsyncData<TrainingProfile?>(null),
+              ),
+            ], home: const IntakePage()),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('long answer', _plain(find.byType(TextField).first)),
+          _Field('short answer', _plain(find.byType(TextField).last)),
+        ],
+        action: find.widgetWithText(FilledButton, IntakePage.next),
       ),
     );
   });
@@ -750,6 +789,28 @@ void main() {
         ),
         fields: <_Field>[_Field('question', _plain(find.byType(TextField)))],
         action: find.widgetWithText(FilledButton, CoachAskSheet.send),
+      ),
+    );
+  });
+
+  testWidgets('your coach, inside a session', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'your coach, inside a session',
+        open: (WidgetTester t) => _openRoute(
+          t,
+          <Override>[
+            coachSpeechProvider.overrideWithValue(null),
+            coachMessagesProvider.overrideWithValue(
+              const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
+            ),
+          ],
+          (BuildContext c) =>
+              PlayerCoachSheet.show(c, live: _NoLive(), since: DateTime(2026)),
+        ),
+        fields: <_Field>[_Field('message', _plain(find.byType(TextField)))],
+        action: find.widgetWithText(FilledButton, CoachChatPage.send),
       ),
     );
   });
@@ -1167,4 +1228,21 @@ class _OneBackup implements BackupFiles {
 
   @override
   Future<bool> save(Uint8List bytes, String name) async => true;
+}
+
+class _NoLive implements LiveTurn {
+  @override
+  SessionPlan get plan => const SessionPlan(
+    key: 'k',
+    kind: SessionKind.strength,
+    title: 'A',
+    minutes: 5,
+  );
+
+  @override
+  Map<String, Object?>? toJson(String ref) => null;
+
+  @override
+  ActionOutcome apply(CoachAction action, CoachMenu menu) =>
+      ActionOutcome(type: action.type, applied: false, reason: 'ended');
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/coach/actions.dart' show CheckInTopic;
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
 import 'package:tracker/train/model.dart';
 
 // Train's notifications keep [trainNoticeBase, + trainNoticeCount): clear of
@@ -15,6 +18,15 @@ const int trainSessionsAhead = 7;
 
 const int trainCheckNoticeId = trainNoticeBase + trainSessionsAhead;
 
+/// The coach's "gone quiet" notice, and the three check-ins it may set.
+const int coachQuietNoticeId = trainNoticeBase + 50;
+const int coachCheckInNoticeBase = coachQuietNoticeId + 1;
+const int coachCheckInsAhead = 3;
+
+/// How long after the last contact the coach's quiet notice fires, at the
+/// profile's training time.
+const Duration coachQuietAfter = Duration(hours: 48);
+
 /// When the next-morning check asks: the morning after the session.
 const int trainCheckMinute = 9 * 60;
 
@@ -25,6 +37,17 @@ class TrainCopy {
       '${plan.title} · ${plan.minutes} min';
   // Names no habit and no figure read from Health.
   static const String checkBody = 'How do you feel after yesterday’s session?';
+
+  // The device's own words, used unless the coach set its own; neither ever
+  // names a habit, an amount or a Health figure (noticeRefusal).
+  static const String coachQuietBody =
+      'Your coach is waiting to hear from you.';
+  static String coachCheckInBody(CheckInTopic topic) => switch (topic) {
+    CheckInTopic.session => 'Your coach wants to hear how the session went.',
+    CheckInTopic.week => 'Your coach is checking in on your week.',
+    CheckInTopic.food => 'Your coach is checking in on what you’ve eaten.',
+    CheckInTopic.general => 'Your coach is checking in.',
+  };
 }
 
 /// One Train notification to schedule.
@@ -56,6 +79,7 @@ class TrainNotice {
 
 const String _sessionPrefix = 'train:';
 const String _checkPrefix = 'train-check:';
+const String _coachPrefix = 'coach:';
 
 // Ids alone: a payload names nothing personal.
 String trainSessionPayload(String scheduledID) => '$_sessionPrefix$scheduledID';
@@ -67,9 +91,20 @@ String? trainSessionOfPayload(String? payload) =>
 
 String? trainCheckOfPayload(String? payload) => _idAfter(_checkPrefix, payload);
 
+String coachPayload(CoachTrigger trigger) => '$_coachPrefix${trigger.name}';
+
+/// The trigger a coach notice opens: quiet or checkIn.
+CoachTrigger? coachTriggerOfPayload(String? payload) =>
+    switch (_idAfter(_coachPrefix, payload)) {
+      'quiet' => CoachTrigger.quiet,
+      'checkIn' => CoachTrigger.checkIn,
+      _ => null,
+    };
+
 bool isTrainPayload(String? payload) =>
     trainSessionOfPayload(payload) != null ||
-    trainCheckOfPayload(payload) != null;
+    trainCheckOfPayload(payload) != null ||
+    coachTriggerOfPayload(payload) != null;
 
 String? _idAfter(String prefix, String? payload) {
   if (payload == null || !payload.startsWith(prefix)) return null;
@@ -81,15 +116,67 @@ String? _idAfter(String prefix, String? payload) {
 DateTime _onDay(DateTime day, int minute) =>
     DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
 
+/// The first moment at the training time [trainAtMinute] that is at least
+/// [coachQuietAfter] after [lastContact].
+DateTime coachQuietAt(DateTime lastContact, int trainAtMinute) {
+  final DateTime earliest = lastContact.add(coachQuietAfter);
+  final DateTime at = _onDay(startOfDay(earliest), trainAtMinute);
+  return at.isBefore(earliest)
+      ? _onDay(addDays(startOfDay(earliest), 1), trainAtMinute)
+      : at;
+}
+
+/// The coach's notices while it runs the plan: the quiet one, and the
+/// pending check-ins still ahead, soonest first.
+List<TrainNotice> coachNotices({
+  required TrainingProfile profile,
+  required CoachState? coach,
+  required DateTime now,
+}) {
+  if (coach == null || !coach.runsPlan) return const <TrainNotice>[];
+  final List<TrainNotice> notices = <TrainNotice>[];
+  if (coach.lastContactAt case final DateTime last) {
+    final DateTime at = coachQuietAt(last, profile.trainAtMinute);
+    if (at.isAfter(now)) {
+      notices.add(
+        TrainNotice(
+          id: coachQuietNoticeId,
+          at: at,
+          body: coach.quietNotice ?? TrainCopy.coachQuietBody,
+          payload: coachPayload(CoachTrigger.quiet),
+        ),
+      );
+    }
+  }
+  final List<PendingCheckIn> ahead = <PendingCheckIn>[
+    for (final PendingCheckIn c in coach.checkIns)
+      if (c.at.isAfter(now)) c,
+  ]..sort((PendingCheckIn a, PendingCheckIn b) => a.at.compareTo(b.at));
+  for (final (int i, PendingCheckIn c)
+      in ahead.take(coachCheckInsAhead).indexed) {
+    notices.add(
+      TrainNotice(
+        id: coachCheckInNoticeBase + i,
+        at: c.at,
+        body: c.text ?? TrainCopy.coachCheckInBody(c.topic),
+        payload: coachPayload(CoachTrigger.checkIn),
+      ),
+    );
+  }
+  return notices;
+}
+
 /// What Train should have waiting at [now]: the next [trainSessionsAhead]
-/// main sessions not yet logged, at the profile's time on their days, and a
-/// 09:00 check the morning after the newest done session still without one.
-/// Nothing before setup or with notifications off.
+/// main sessions not yet logged, at the profile's time on their days, a
+/// 09:00 check the morning after the newest done session still without one,
+/// and the coach's notices ([coachNotices]). Nothing before setup or with
+/// notifications off.
 List<TrainNotice> trainNotices({
   required TrainingProfile? profile,
   required List<ScheduledSession> upcoming,
   required List<SessionLog> logs,
   required DateTime now,
+  CoachState? coach,
 }) {
   if (profile == null || !profile.notify) return const <TrainNotice>[];
   final Set<(DateTime, String)> logged = <(DateTime, String)>{
@@ -139,6 +226,7 @@ List<TrainNotice> trainNotices({
       ),
     );
   }
+  notices.addAll(coachNotices(profile: profile, coach: coach, now: now));
   return notices;
 }
 
@@ -155,6 +243,20 @@ class PendingTrainOpen extends Notifier<bool> {
   void request() => state = true;
 
   void clear() => state = false;
+}
+
+/// A tap on a coach notice waiting for Train to open the chat and start the
+/// turn it asks for.
+final pendingCoachOpenProvider =
+    NotifierProvider<PendingCoachOpen, CoachTrigger?>(PendingCoachOpen.new);
+
+class PendingCoachOpen extends Notifier<CoachTrigger?> {
+  @override
+  CoachTrigger? build() => null;
+
+  void request(CoachTrigger trigger) => state = trigger;
+
+  void clear() => state = null;
 }
 
 /// The log id a next-morning check was tapped for, waiting for Train's

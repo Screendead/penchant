@@ -45,6 +45,7 @@ worktrees. `/finish-and-pitch` works through the whole queue: its DECIDED list i
 | Cloud Functions | Deployed by CI (below) | `functions/`, `.github/workflows/functions.yml` |
 | Train: a training programme (16 weeks started at the person's own level, advancing only after a clean week, Apple Watch hand-off through WorkoutKit, notifications) | Merged (#386, 2026-12-08), rules and index deployed; the safety screen, doctor step and pacing track since removed (see Jack's calls, Train's starting point). Unproven on a device: the Watch leg (scheduling, preview, finished workouts), notifications' taps, and Health-fed readiness | `lib/train/`, `docs/architecture/training.md`, `docs/fitness/` |
 | Train's coach: a weekly note and one-question answers from Claude, sent only on a tap, with an opt-in switch for Health's weekly trends | Merged (#387, 2026-12-08), functions deployed; the real-API trial (`functions/tools/coach-trial.js`) passed 15/15 before the red-flag stop was removed; its 14 cases since are not yet rerun. Unproven on a device: VO2max's HealthKit permission and reads, the live callable, prompt caching | `lib/train/coach.dart`, `functions/coach.js`, `docs/architecture/training.md` |
+| Train's coach agent: a chat coach that runs the plan (writes and moves sessions, holds owed sessions, weekly verdicts, proactive turns and notices), the ~100-question intake, rewards and standing, gym exercises, distance medals, the three coach switches, backup and restore of its two collections | Built on `claude/train-coach-agent` (2026-12-08): data, proactive, settings and voice, then this wave merged in (set results, outside workouts, commitments; tool calls, Opus and Sonnet, purchase search, the coach's notification words, undo; Insights findings, blocks and re-tests, calendar busy times, weight; the coach inside the player; heart rate against target; the Lock Screen player, "Tell my coach" from Siri, the standing widget). Analyze, format, the full `flutter test` (one flaky Insights file test, green alone), functions (141) and rules (250) suites green; the iOS simulator and unsigned macOS builds compile all the Swift. No PR yet. Real-API trial (Sonnet and Opus, 13 turns): blunt and specific, every change backed by a call; one turn sent its message twice (fixed since, untried). Not yet met the real API: `credit_workout`, `commit`, `record_retest`, the purchase search and the coach in the player since tool calls, because the trial key could make no further calls. Open: the server and the app must ship together; an older app drops a log's heart rate when it saves the next-day answer; the week card's foot still says the plan only suggests. Unproven on a device and against the live callable | `lib/train/coach/`, `lib/train/rewards/`, `lib/train/intake/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md` |
 
 Cloud Functions deploy through CI: `functions.yml` runs `npm --prefix functions test` on PRs touching `functions/`,
 `firebase.json` or itself and, on such a push to `master`, deploys (`firebase deploy --only functions`, pinned
@@ -1106,6 +1107,65 @@ Later that day, in chat, on the widgets (#158) and the nudge (#156):
   session logs, check-in answers and readiness as a word, and nothing from Health. With it on, each request also
   carries weekly means of HRV, resting heart rate and sleep and VO2max medians: the one exception to "nothing read from
   Health leaves the device". Per person, in the sealed training profile (`coachSeesHealth`).
+
+## Jack's calls, Train's coach agent (2026-12-08)
+
+Jack asked for a coach that runs the plan itself, talks in plain words, pushes bluntly and holds him to it. His calls:
+
+- **The coach owns the plan** while the one switch "Let the coach run my plan" is on; that switch is the consent for
+  its turns (with the last 20 messages, intake and memory) going to Claude without a tap.
+- **Go-ahead without doctor caveats**: no "check with a professional", no hedging on health.
+- **Blunt feedback**: what they did, what they didn't, what it costs.
+- **Purchases** may be suggested when the data supports one, with a rough cost and that data.
+- **The intake**: about 100 skippable questions in 15 sections.
+- **Rewards, standing, owed sessions and verdicts**; a sting never removes a reward (medals, commendations, verdicts and
+  high-water marks stay).
+- **Gym exercises** (`Equipment.gym`, 17 variants) and **distance medals** (Health asks again for distance, read on
+  the device only).
+
+Approved later the same day (Jack, 2026-12-08), all built on `claude/train-coach-agent`:
+
+- **Notification text written by the coach** (`notify`: one line, no figures, links or habit names).
+- **Calendar free/busy for scheduling**, never event titles, places or attendees (its own switch, off by default).
+- **The body-weight trend from Health** (12 weekly means, under the Health switch).
+- **Web search for purchases**, with real prices and links.
+- **Watch heart rate against the session's target**, per session.
+- **Opus for the weekly plan and verdict, Sonnet for chat.**
+- **The coach's actions as tool calls.**
+- **Penchant's Insights findings sent to the coach** (under the habits switch; Health-derived ones need Health too).
+- **Multi-week training blocks with re-tests.**
+- **The coach inside the session player**, by voice.
+- **Siri ("Tell my coach"), a standing widget, the player on the Lock Screen, and undo** (not for verdicts or
+  commendations, which stay).
+
+Claude's choices, not Jack's (each can change on his word): every specific number, including 60 coach turns a day, 6
+proactive turns a day, quiet after 48 hours, the verdict from Sunday 17:00, 2 purchase suggestions a week, the standing
+points (+20 kept, -40 missed, +10 made up, +20 a full week, 0 to 1000), the medal thresholds, the 28 days of habits and
+14 days of Health series sent; and the one line the coach says once, then remembers, for chest pain, fainting,
+palpitations or breathlessness far out of proportion to the effort. With this wave, likewise Claude's:
+
+- Outside training and commitments: +10 standing for a Health workout of 20 minutes or more outside the plan (at most
+  3 a week), +20 for a bonus credit, +20 for a kept commitment and -40 for a broken one, at most 5 open, due within 28
+  days; a workout is the logged session when a log was saved from 15 minutes before it started to 3 hours after it
+  ended.
+- Set results: loads stored in kg whatever is shown, steps of 2.5 kg or 5 lb, at most 24 sets a log; past the sealed
+  field's 4000 bytes the snapshot's cues go first, then step names, its why, then the note is cut.
+- Turns: Sonnet at effort low, Opus at medium for the week's start, the verdict and a finished intake; up to 5 model
+  calls and 3 searches a turn, 110 s on the server, 120 s for the callable, 125 s on the device. A purchase link must
+  be one of that turn's search results. Notifications: at most 120 characters, at most 3 pending. Undo: a change to the
+  plan until midnight, anything else for 7 days, 24 kept. "Copy link" rather than opening the link (opening it needs
+  the `url_launcher` plugin, new to the app: Jack's call, not yet asked).
+- Heart rate: the Health workout that started on the session's day, no later than 30 minutes after the log was saved,
+  at least 5 minutes long and nearest the plan's length; read minute by minute (at most 600); the summary is kept on the
+  session's sealed log whether or not Health is shared with the coach; filled in for logs of the last 2 days.
+- Findings: Insights' new "Train sessions missed" outcome (floor a quarter of a day's sessions, judged from 14 logged
+  days) also shows on the Insights page and in the weekly review; at most 12 findings go. Blocks: 8 to 12 weeks from
+  this Monday or next, up to 6 phases and 8 re-tests; a re-test is a session the coach places with its title.
+  Calendar: busy spans for the next 14 days, at most 150. Weight: 12 weekly means.
+- The Health switch's words are version 3 and name each workout, each session's heart rate and the weight together, so
+  everyone with Health on is asked once more; daily steps and workout minutes stay at version 2.
+- In the player: spoken replies of one or two sentences, at most 200 characters (prompt only); Talk starts when the
+  sheet opens.
 
 ## Jack's calls, Train's starting point (2026-12-08)
 

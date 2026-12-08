@@ -287,6 +287,23 @@ void main() {
 
   group('PlaintextMigrator.run', () {
     test(
+      "never reads a born-sealed collection, the coach's included",
+      () async {
+        final _RecordingSource source = _RecordingSource()..addVice('v0');
+        await PlaintextMigrator(
+          source: source,
+          sealer: FakeSealer(),
+        ).run(ownerID);
+        expect(source.read, <String>{'vices', 'activities'});
+        expect(
+          bornSealedCollections,
+          containsAll(<String>['coachState', 'coachMessages']),
+        );
+        expect(contentFields.keys, isNot(contains('coachState')));
+      },
+    );
+
+    test(
       'seals every plaintext document the user owns, 500 at most per batch',
       () async {
         final MemorySource source = MemorySource();
@@ -559,4 +576,19 @@ void main() {
       'Sealing waits for a connection',
     );
   });
+}
+
+class _RecordingSource extends MemorySource {
+  final Set<String> read = <String>{};
+
+  @override
+  Future<List<StoredDocument>> page(
+    String collection,
+    String uid, {
+    String? after,
+    required int limit,
+  }) {
+    read.add(collection);
+    return super.page(collection, uid, after: after, limit: limit);
+  }
 }

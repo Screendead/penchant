@@ -23,7 +23,19 @@ abstract interface class SpeechSource {
   Future<void> stop();
 }
 
-class ChannelSpeechSource implements SpeechSource {
+/// What the coach's chat needs beyond [SpeechSource]: listening in talk mode,
+/// which keeps the microphone open while the reply is spoken, and speech.
+abstract interface class CoachSpeech implements SpeechSource {
+  @override
+  Stream<String> listen({bool talk = false});
+
+  /// Reads [text] aloud; true when it finished, false when stopped.
+  Future<bool> speak(String text, {bool talk = false});
+
+  Future<void> stopSpeaking();
+}
+
+class ChannelSpeechSource implements CoachSpeech {
   ChannelSpeechSource({MethodChannel? channel})
     : _channel =
           channel ?? const MethodChannel('com.screendead.penchant/speech') {
@@ -60,23 +72,36 @@ class ChannelSpeechSource implements SpeechSource {
       await _channel.invokeMethod<bool>('requestAccess') ?? false;
 
   @override
-  Stream<String> listen() {
+  Stream<String> listen({bool talk = false}) {
     unawaited(_words?.close());
     final StreamController<String> words = StreamController<String>();
     _words = words;
-    _channel.invokeMethod<void>('start').catchError((Object e) {
-      if (identical(_words, words)) {
-        _words = null;
-        words
-          ..addError(e)
-          ..close();
-      }
-    });
+    _channel
+        .invokeMethod<void>('start', <String, Object?>{'talk': talk})
+        .catchError((Object e) {
+          if (identical(_words, words)) {
+            _words = null;
+            words
+              ..addError(e)
+              ..close();
+          }
+        });
     return words.stream;
   }
 
   @override
   Future<void> stop() => _channel.invokeMethod<void>('stop');
+
+  @override
+  Future<bool> speak(String text, {bool talk = false}) async =>
+      await _channel.invokeMethod<bool>('speak', <String, Object?>{
+        'text': text,
+        'talk': talk,
+      }) ??
+      false;
+
+  @override
+  Future<void> stopSpeaking() => _channel.invokeMethod<void>('stopSpeaking');
 }
 
 /// Why listening stopped: `denied`, `unavailable`, `audio` or `recognition`.
@@ -89,10 +114,21 @@ class SpeechFailed implements Exception {
   String toString() => 'SpeechFailed($reason)';
 }
 
-/// Null off iOS: the Mac has no channel, and typing works everywhere.
+/// The one channel object: a second would take over its call handler.
+final Provider<ChannelSpeechSource?> speechChannelProvider =
+    Provider<ChannelSpeechSource?>(
+      (Ref ref) =>
+          !kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.iOS ||
+                  defaultTargetPlatform == TargetPlatform.macOS)
+          ? ChannelSpeechSource()
+          : null,
+    );
+
+/// Say it's microphone: null off iOS, and typing works everywhere.
 final Provider<SpeechSource?> speechSourceProvider = Provider<SpeechSource?>(
-  (Ref ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-      ? ChannelSpeechSource()
+  (Ref ref) => defaultTargetPlatform == TargetPlatform.iOS
+      ? ref.watch(speechChannelProvider)
       : null,
 );
 

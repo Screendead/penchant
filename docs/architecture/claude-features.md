@@ -103,7 +103,9 @@ key, printing each letter, what was withheld and why, and the seconds taken.
 `/catch-up`, in the Penchant menu), in two modes: `now` (a sentence about now; yesterday and today allowed) and `days`
 (1 to 7 picked days of the last 14). The person types, or on iOS taps the microphone: `ios/Runner/SpeechChannel.swift`
 (`lib/say_it/speech.dart`) runs `SFSpeechRecognizer` with `requiresOnDeviceRecognition`, so the recording never leaves
-the device; where the locale has no on-device model the microphone is not offered (macOS has no channel). The words fill
+the device; where the locale has no on-device model the microphone is not offered. The macOS app compiles and registers
+the same channel for Train's coach (speech and its talk mode, `training.md`), but Say it offers the microphone on iOS
+only. The words fill
 the field and nothing is sent until Read it. `entryRequest` is the only payload: mode, text (500 or 2000), local now,
 the allowed dates with weekdays, and each unarchived, opened habit as a per-request number (`entryHabits`, never a
 document id) with name and unit words. The callable `readEntries` (`functions/entry_reader.js`: `validInput`, then
@@ -127,7 +129,9 @@ after another, after an event, at a place); "What it costs" and "What sets it of
 `spoken` entries keep their times.
 
 **Train's coach** (`lib/train/coach.dart`, `functions/coach.js`; sent only on a tap). The callable `coachTrain`; what
-it sends, the opt-in Health trends (Jack, 2026-12-08) and the shared red-flag and reply checks are in `training.md`.
+it sends, the opt-in Health trends (Jack, 2026-12-08) and the shared red-flag and reply checks are in `training.md`. Spoken to, the coach's chat
+sends only the transcript, exactly as a typed message; the recording stays on the device and replies are read aloud
+there ("Talking to the coach" in `training.md`).
 
 **Claude-working screen** (`lib/claude/`). Every Claude call in flight is shown through one component. The call site
 makes a `ClaudeWork` (status, optional detail, the person's own words sent as `subject`, `steps` for the analyst,

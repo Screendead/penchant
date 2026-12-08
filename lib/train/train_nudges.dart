@@ -7,6 +7,8 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_notices.dart';
 
@@ -26,11 +28,15 @@ final trainNoticesProvider = Provider.autoDispose<List<TrainNotice>?>((ref) {
   if (profile.value == null) return const <TrainNotice>[];
   if (!upcoming.hasValue || upcoming.hasError) return null;
   if (!logs.hasValue || logs.hasError) return null;
+  // A coach state that fails to load leaves Train's own notices standing.
+  final AsyncValue<CoachState?> coach = ref.watch(coachStateProvider);
+  if (!coach.hasValue && !coach.hasError) return null;
   return trainNotices(
     profile: profile.value,
     upcoming: upcoming.requireValue,
     logs: logs.requireValue,
     now: clock.now(),
+    coach: coach.hasError ? null : coach.value,
   );
 });
 

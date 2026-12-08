@@ -18,6 +18,8 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/train_page.dart';
@@ -73,6 +75,9 @@ Future<void> _pump(
         ),
         sessionLogsProvider.overrideWithValue(
           AsyncData<List<SessionLog>>(_oldLogs),
+        ),
+        coachStateProvider.overrideWithValue(
+          const AsyncData<CoachState?>(null),
         ),
         readinessProvider.overrideWithValue(const Readiness.unknown()),
         claudeAllowedProvider.overrideWithValue(true),

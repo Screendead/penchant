@@ -12,11 +12,13 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/journal_key/recovery_key_state.dart';
 import 'package:tracker/journal_key/secret_clipboard.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 class RecoveryKeyCopy {
@@ -654,8 +656,32 @@ class _RecoveryKeyLostPageState extends ConsumerState<RecoveryKeyLostPage> {
       }
       return;
     }
+    _forgetCoach();
     if (mounted) {
       navigator.pop();
+    }
+  }
+
+  // Not awaited: offline, the deletes wait for the connection, and the new
+  // journal must not wait on them.
+  void _forgetCoach() {
+    final String? uid = ref.read(userProvider).value?.uid;
+    if (uid == null) return;
+    try {
+      unawaited(
+        ref
+            .read(coachStoreProvider)
+            .forget(uid)
+            .catchError(
+              (Object e, StackTrace stack) => reportError(
+                e,
+                stack,
+                context: 'while clearing the coach for a new journal',
+              ),
+            ),
+      );
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while clearing the coach');
     }
   }
 
