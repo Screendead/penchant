@@ -126,10 +126,47 @@ final List<CoachMessage> _conversation = <CoachMessage>[
         type: 'remember',
         applied: true,
         summary: 'Noted: drinks about ten a week; aiming under five',
+        undo: 'u3',
       ),
     ],
   ),
+  _person(DateTime(2026, 12, 9, 21, 14), 'Should I buy a kettlebell?'),
+  _coach(
+    DateTime(2026, 12, 9, 21, 15),
+    'Yes. Your last three goblet squat sessions ended at zero reps in reserve '
+    'with the 12 kg, so the dumbbells cap you. A 16 kg bell moves you on.',
+    const <ActionOutcome>[
+      ActionOutcome(
+        type: 'suggest_purchase',
+        applied: true,
+        summary: 'Suggested: A 16 kg kettlebell, £54.99 at shop.example.com',
+        undo: 'u4',
+        link: 'https://shop.example.com/kettlebell-16kg',
+      ),
+    ],
+  ),
+  CoachMessage(
+    role: MessageRole.event,
+    at: DateTime(2026, 12, 9, 21, 18),
+    text: 'Undid: Noted: drinks about ten a week; aiming under five',
+    undid: 'u3',
+  ),
 ];
+
+/// The undo records the page offers: the purchase's, still live.
+final CoachState _undoable = CoachState(
+  undos: <UndoRecord>[
+    UndoRecord(
+      id: 'u4',
+      at: DateTime(2026, 12, 9, 21, 15),
+      until: DateTime(2026, 12, 16, 21, 15),
+      summary: 'Suggested: A 16 kg kettlebell, £54.99 at shop.example.com',
+      changes: const <String, Object?>{
+        'purchases': <String, Object?>{'add': <Object?>[], 'drop': <Object?>[]},
+      },
+    ),
+  ],
+);
 
 List<StoredMessage> _stored(List<CoachMessage> oldestFirst) => <StoredMessage>[
   for (final (int i, CoachMessage m) in oldestFirst.indexed)
@@ -205,6 +242,9 @@ void main() {
                   AsyncData<List<StoredMessage>>(_stored(s.messages)),
                 ),
                 coachTalkProvider.overrideWith((ref) => _Talk(ref, s.talk)),
+                coachStateProvider.overrideWithValue(
+                  AsyncData<CoachState?>(_undoable),
+                ),
               ],
               child: RepaintBoundary(
                 key: frame,

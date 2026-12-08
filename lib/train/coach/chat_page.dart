@@ -763,40 +763,58 @@ class _OutcomesState extends ConsumerState<_Outcomes> {
               Padding(
                 padding: EdgeInsets.only(top: i == 0 ? 0 : DialSpace.xxs),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    StrokeIcon(
-                      o.applied ? DialGlyph.check : DialGlyph.alert,
-                      size: MediaQuery.textScalerOf(context).scale(16),
-                      color: o.applied ? scheme.primary : scheme.error,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: StrokeIcon(
+                        o.applied ? DialGlyph.check : DialGlyph.alert,
+                        size: MediaQuery.textScalerOf(context).scale(16),
+                        color: o.applied ? scheme.primary : scheme.error,
+                      ),
                     ),
                     const SizedBox(width: DialSpace.xs),
                     Flexible(
-                      child: Text(
-                        _outcomeWords(o),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.bodySmall?.copyWith(
-                          color: o.applied
-                              ? scheme.onSurface
-                              : scheme.onSurfaceVariant,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            _outcomeWords(o),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.bodySmall?.copyWith(
+                              color: o.applied
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (o.applied &&
+                              (o.link != null || undoable.contains(o.undo)))
+                            Wrap(
+                              spacing: DialSpace.xs,
+                              children: <Widget>[
+                                if (o.link case final String link)
+                                  TextButton(
+                                    style: small,
+                                    onPressed: () => _copy(link),
+                                    child: const Text('Copy link'),
+                                  ),
+                                if (o.undo case final String id
+                                    when undoable.contains(id))
+                                  TextButton(
+                                    style: small,
+                                    onPressed: _undoing == null
+                                        ? () => _undo(id)
+                                        : null,
+                                    child: const Text('Undo'),
+                                  ),
+                              ],
+                            ),
+                        ],
                       ),
                     ),
-                    if (o.applied && o.link != null)
-                      TextButton(
-                        style: small,
-                        onPressed: () => _copy(o.link!),
-                        child: const Text('Copy link'),
-                      ),
-                    if (o.undo case final String id
-                        when o.applied && undoable.contains(id))
-                      TextButton(
-                        style: small,
-                        onPressed: _undoing == null ? () => _undo(id) : null,
-                        child: const Text('Undo'),
-                      ),
                   ],
                 ),
               ),
