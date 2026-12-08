@@ -21,6 +21,7 @@ analyzer:
 plugins:
   # Exact, and moved with the Flutter pin: the plugin's analysis_server_plugin must speak the protocol of the
   # pinned Dart's analysis server, or it never starts and `dart analyze` hangs (3.1.6 to 3.1.8 under Dart 3.12).
+  # 3.1.9 runs under Dart 3.14 (Flutter 3.50.1).
   # Its diagnostics show in `dart analyze` and the IDE, not in `flutter analyze`.
   riverpod_lint: 3.1.9
 

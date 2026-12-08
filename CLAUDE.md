@@ -172,12 +172,18 @@ touching the rules, indexes, `firebase.json` or the suite. A PR with no checks h
   macOS app unsigned (debug) on `macos-26` runners, since nothing else before merge compiles Swift (#213). By hand
   (`gh workflow run macos-build.yml`) it also builds macOS release and debug with the emulator define.
 
-Nothing builds an iOS release or deploys either app. Flutter is pinned in `.github/actions/setup-flutter/action.yml`;
-bump it when the local `flutter --version` changes. CI uses `dart analyze` because riverpod_lint, an analyzer plugin
+Nothing builds an iOS release or deploys either app. Flutter is pinned (3.50.1, Dart 3.14) in
+`.github/actions/setup-flutter/action.yml`; bump it when the local `flutter --version` changes. CI uses `dart analyze` because riverpod_lint, an analyzer plugin
 (top-level `plugins:` in `analysis_options.yaml`, not a `pubspec.yaml` dependency) pinned to 3.1.9, fails
 `dart analyze` and shows in the IDE, but `flutter analyze` prints none of its warnings on this pin. Move it only with
 the Flutter pin: a plugin whose `analysis_server_plugin` speaks another protocol than the pinned Dart's analysis server
-never starts, and `dart analyze` hangs (3.1.6 to 3.1.8 under Dart 3.12).
+never starts, and `dart analyze` hangs (3.1.6 to 3.1.8 under Dart 3.12). After a move, plant a violation (a public field
+on a `Notifier`) and check `dart analyze` reports it: finishing proves no hang, not that the plugin ran.
+
+Code imports `package:material_ui` and `package:cupertino_ui`, never the SDK's deprecated `flutter/material.dart` or
+`flutter/cupertino.dart`. fl_chart and printing still use the SDK's copy, a separate `Theme` and set of types; that is
+harmless while the app uses only their line and bar charts (which read `DefaultTextStyle`) and `Printing.raster`. A
+dependency widget that reads the SDK's `Theme.of` needs `MaterialUiCompatibilityBridge` around it.
 
 ## Architecture
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // A banner sits in a column above a screen's content, which takes what is
 // left. Unbounded, large text grows it past the screen and leaves the content
