@@ -34,13 +34,15 @@ const String _dir = String.fromEnvironment('RENDER_DIR');
 final DateTime _now = DateTime(2026, 12, 8, 9, 30);
 final DateTime _then = DateTime(2026, 10, 6, 8);
 
-Map<String, IntakeAnswer> _skipBefore(IntakeSection s) => <String, IntakeAnswer>{
-  for (final IntakeQuestion q in intakeBank)
-    if (q.section.index < s.index) q.id: IntakeAnswer.skipped(_now),
-};
+Map<String, IntakeAnswer> _skipBefore(IntakeSection s) =>
+    <String, IntakeAnswer>{
+      for (final IntakeQuestion q in intakeBank)
+        if (q.section.index < s.index) q.id: IntakeAnswer.skipped(_now),
+    };
 
 IntakeAnswer _t(String t) => IntakeAnswer(at: _now, text: t);
-IntakeAnswer _n(num n, [DateTime? at]) => IntakeAnswer(at: at ?? _now, number: n);
+IntakeAnswer _n(num n, [DateTime? at]) =>
+    IntakeAnswer(at: at ?? _now, number: n);
 IntakeAnswer _c(List<String> c) => IntakeAnswer(at: _now, choices: c);
 
 final Map<String, IntakeAnswer> _full = <String, IntakeAnswer>{
@@ -103,28 +105,34 @@ class _Scene {
 final Map<String, _Scene> _scenes = <String, _Scene>{
   'goals': _Scene(
     IntakeMode.full,
-    IntakeState(answers: <String, IntakeAnswer>{
-      for (final MapEntry<String, IntakeAnswer> e in _full.entries)
-        if (e.key.startsWith('goals.')) e.key: e.value,
-    }),
+    IntakeState(
+      answers: <String, IntakeAnswer>{
+        for (final MapEntry<String, IntakeAnswer> e in _full.entries)
+          if (e.key.startsWith('goals.')) e.key: e.value,
+      },
+    ),
   ),
   'strength': _Scene(
     IntakeMode.full,
-    IntakeState(answers: <String, IntakeAnswer>{
-      ..._skipBefore(IntakeSection.strength),
-      'strength.pushUps': _n(14),
-      'strength.plank': _n(50),
-      'strength.weak': _c(<String>['Pulling', 'Core', 'Stamina']),
-    }),
+    IntakeState(
+      answers: <String, IntakeAnswer>{
+        ..._skipBefore(IntakeSection.strength),
+        'strength.pushUps': _n(14),
+        'strength.plank': _n(50),
+        'strength.weak': _c(<String>['Pulling', 'Core', 'Stamina']),
+      },
+    ),
   ),
   'push': _Scene(
     IntakeMode.full,
-    IntakeState(answers: <String, IntakeAnswer>{
-      ..._skipBefore(IntakeSection.push),
-      'push.overall': _n(8),
-      'push.cardio': _n(7),
-      'push.strength': _n(9),
-    }),
+    IntakeState(
+      answers: <String, IntakeAnswer>{
+        ..._skipBefore(IntakeSection.push),
+        'push.overall': _n(8),
+        'push.cardio': _n(7),
+        'push.strength': _n(9),
+      },
+    ),
   ),
   'coach': _Scene(
     IntakeMode.full,
@@ -184,17 +192,17 @@ const Map<String, _Look> _looks = <String, _Look>{
   'tall': _Look(Size(390, 3000), Brightness.light),
 };
 
-Future<void> _shoot(WidgetTester tester, GlobalKey frame, String name) =>
-    tester.runAsync(() async {
-      final ui.Image image =
-          await (frame.currentContext!.findRenderObject()!
-                  as RenderRepaintBoundary)
-              .toImage(pixelRatio: 2);
-      final ByteData? png = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      await File('$_dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
-    });
+Future<void> _shoot(
+  WidgetTester tester,
+  GlobalKey frame,
+  String name,
+) => tester.runAsync(() async {
+  final ui.Image image =
+      await (frame.currentContext!.findRenderObject()! as RenderRepaintBoundary)
+          .toImage(pixelRatio: 2);
+  final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
+  await File('$_dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
+});
 
 void _view(WidgetTester tester, _Look look) {
   tester.view.devicePixelRatio = 2;

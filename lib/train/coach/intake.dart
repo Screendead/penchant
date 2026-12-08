@@ -1,6 +1,7 @@
 // The intake: the questions the person answers before the coach plans, the
 // coach's own follow-ups, and the answers (docs/fitness/coach-contract.md,
-// "Intake"). The bank itself is lib/train/coach/intake_bank.dart (PR 2).
+// "Intake"). The bank is lib/train/coach/intake_bank.dart; the screens are
+// lib/train/intake/.
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/read.dart';

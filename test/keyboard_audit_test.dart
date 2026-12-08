@@ -60,6 +60,7 @@ import 'package:tracker/widgets/place_sheet.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach.dart';
+import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
@@ -70,6 +71,7 @@ import 'package:tracker/widgets/urge_note_fields.dart';
 
 import 'backup_fakes.dart';
 import 'fake_account.dart';
+import 'fake_intake_store.dart';
 import 'fake_sealer.dart';
 import 'fake_places.dart';
 import 'fake_writes.dart';
@@ -731,6 +733,31 @@ void main() {
           _Field('weight', _plain(find.byType(TextField).last)),
         ],
         action: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+  });
+
+  testWidgets('brief your coach', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'brief your coach',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              ...FakeIntakeStore().overrides,
+              trainingProfileProvider.overrideWithValue(
+                const AsyncData<TrainingProfile?>(null),
+              ),
+            ], home: const IntakePage()),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('long answer', _plain(find.byType(TextField).first)),
+          _Field('short answer', _plain(find.byType(TextField).last)),
+        ],
+        action: find.widgetWithText(FilledButton, IntakePage.next),
       ),
     );
   });
