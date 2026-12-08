@@ -83,8 +83,10 @@ test('redFlagIn reads the question, the notes and a recorded warning sign', () =
 });
 
 test('checkReply gives each fixture case its reason', () => {
-  for (const { mode, reply, expect } of fixture.checkCases) {
-    const input = coach.validInput(mode === 'week' ? week() : ask());
+  for (const { mode, question, reply, expect } of fixture.checkCases) {
+    const data = mode === 'week' ? week() : ask();
+    if (question !== undefined) data.question = question;
+    const input = coach.validInput(data);
     assert.equal(coach.checkReply(reply, input), expect, JSON.stringify(reply));
   }
 });

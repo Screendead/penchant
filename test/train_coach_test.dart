@@ -58,7 +58,10 @@ void main() {
       for (final Object? c in _fixture['checkCases']! as List<Object?>) {
         final Map<String, Object?> cc = c! as Map<String, Object?>;
         expect(
-          checkCoachReply(cc['reply'], _payload(ask: cc['mode'] != 'week')),
+          checkCoachReply(cc['reply'], <String, Object?>{
+            ..._payload(ask: cc['mode'] != 'week'),
+            if (cc['question'] case final String q) 'question': q,
+          }),
           cc['expect'],
           reason: jsonEncode(cc['reply']),
         );

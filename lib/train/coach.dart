@@ -227,6 +227,24 @@ RegExp _termPattern(String term) {
 
 /// The first of [terms] found in [text], or null. A trailing '*' matches any
 /// ending.
+/// A refusal to promise ("I can't promise") is not a promise
+/// (DECLINED_PROMISE in functions/coach.js).
+final RegExp _declinedPromise = RegExp(
+  r"(?:can't|cant|cannot|can not|won't|will not|don't|do not|never) promise|no promises?",
+);
+
+/// "Don't double up" on a missed session is advice, not a figure
+/// (DOUBLE_UP in functions/coach.js).
+final RegExp _doubleUp = RegExp('doubl(?:e|ing) up');
+
+/// Whether [x] names [term], or the first word of a term of several words
+/// ("bench" for "bench press*"), as namedIn in functions/coach.js.
+bool _namedIn(String x, String term) {
+  final String first = term.split(' ').first;
+  return firstCoachTerm(x, <String>[term]) != null ||
+      (first != term && firstCoachTerm(x, <String>[first]) != null);
+}
+
 String? firstCoachTerm(String text, List<String> terms) {
   final String n = coachNormalise(text);
   for (final String term in terms) {
@@ -308,10 +326,15 @@ String checkCoachText(String text, Map<String, Object?> request) {
     for (final String s in sent)
       for (final Match m in _numberWord.allMatches(coachNormalise(s))) m[0]!,
   };
-  for (final Match m in _numberWord.allMatches(coachNormalise(text))) {
+  for (final Match m in _numberWord.allMatches(
+    coachNormalise(text).replaceAll(_doubleUp, ' '),
+  )) {
     if (!words.contains(m[0])) return 'number_word';
   }
-  final String? denied = firstCoachTerm(text, coachDeniedTerms);
+  final String? denied = firstCoachTerm(
+    coachNormalise(text).replaceAll(_declinedPromise, ' '),
+    coachDeniedTerms,
+  );
   if (denied != null) return 'denied:$denied';
   String rest = coachNormalise(text);
   for (final String name in _menuNames(request)) {
@@ -326,9 +349,12 @@ String checkCoachText(String text, Map<String, Object?> request) {
   final List<String> onMenu = <String>[];
   if (menu is Map) _strings(menu['exercises'], onMenu);
   final String? offMenu = firstCoachTerm(rest, <String>[
-    ...coachOffMenuTerms,
-    for (final String e in programmeExercises()..sort())
-      if (!onMenu.contains(e)) ...<String>[e, '${e}s'],
+    for (final String t in <String>[
+      ...coachOffMenuTerms,
+      for (final String e in programmeExercises()..sort())
+        if (!onMenu.contains(e)) ...<String>[e, '${e}s'],
+    ])
+      if (!sent.any((String x) => _namedIn(x, t))) t,
   ]);
   if (offMenu != null) return 'off_menu:$offMenu';
   return 'ok';

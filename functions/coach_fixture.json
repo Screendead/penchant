@@ -502,6 +502,57 @@
         "meal": ""
       },
       "expect": "length"
+    },
+    {
+      "question": "Can I go swimming instead of Wednesday?",
+      "reply": {
+        "stop": false,
+        "answer": "Swimming is not part of the plan; Cycling keeps the same easy effort.",
+        "swapTo": "Cycling"
+      },
+      "expect": "ok"
+    },
+    {
+      "question": "Can I go swimming instead of Wednesday?",
+      "reply": {
+        "stop": false,
+        "answer": "Swimming is not part of the plan; yoga would suit.",
+        "swapTo": ""
+      },
+      "expect": "off_menu:yoga"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "I can't promise how quickly anything comes back; keep each set clean.",
+        "swapTo": ""
+      },
+      "expect": "ok"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "I promise this will work.",
+        "swapTo": ""
+      },
+      "expect": "denied:promise*"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "No need to double up; do today's Strength A as listed.",
+        "swapTo": ""
+      },
+      "expect": "ok"
+    },
+    {
+      "question": "I used to bench a lot. Will that come back?",
+      "reply": {
+        "stop": false,
+        "answer": "Bench press isn't part of this plan; the Push-up is the closest.",
+        "swapTo": "Push-up"
+      },
+      "expect": "ok"
     }
   ]
 }
