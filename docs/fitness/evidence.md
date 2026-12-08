@@ -549,6 +549,9 @@ knee-height step or bench. Each session takes 35–45 min with 2 min rest on com
   12 and calves 8. Upper body: 4–6 per muscle at 2 sets, 6–9 at 3.
 - **Without dumbbells or kettlebell:** use the bodyweight variants with slower lowering and more reps, still to the
   target RIR. Drop the kettlebell swing for single-leg Romanian deadlifts holding nothing.
+- **How-to steps** (the session player's numbered setup, movement, form and breathing lines for each exercise, and the
+  pace and talk-test lines for cardio steps, in `lib/train/programme.dart`) are standard coaching guidance: *judgement*,
+  not a sourced rule. They change no dose.
 
 ### 4.3 Progression (double progression; *Judgement*, built on the RIR evidence above)
 

@@ -48,6 +48,17 @@ today's session with its steps, the week, progress with "Too easy? Move up a wee
 delete) and the meal guide. A day's logged sessions are rebuilt from their keys (`planForKey`) since `upcoming` drops
 them. `test/train_render_test.dart` renders the pieces and the page's states.
 
+**Session player** (`lib/train/player/`, `test/train_player_test.dart`). "Start session" on today's card opens
+`SessionPlayerPage`: `playerSteps` flattens the plan (warm-up, each group's rounds, each strength block as its sets with
+a rest after each but the session's last, cool-down; a hold such as "20–40 s" is timed at the top of its range, each
+side in turn); `SessionRun` keeps every countdown as a wall-clock end time from an injected clock, so a tick after the
+screen locks catches up through whatever ended. Every step pauses (a timed step from its main button, a set or rest
+from a pause button beside End early); while paused the countdown and the session clock hold and the main button is Resume. Each step shows its figure (`Block.figure`, drawn by
+`lib/train/figures/exercise_figure.dart`), dose, cue and `Block.howTo` steps. A tap and a chime mark each change of
+step and a countdown's last three seconds; on iOS the `keepAwake` and `chime` methods of the Watch channel
+(`WorkoutChannel.swift`, answered before its iOS 17 check) hold the screen on while the player is open. It pops done
+or partial, and the page logs that through the same check-in sheet and `loggedSession` as "Log it".
+
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the
 profile's time and one 09:00 check the morning after a done session. A tap opens `/train`; a check's tap also sets
 `pendingTrainCheckProvider`, which the page answers with the sheet once the logs and the journal key are there. Setup
@@ -78,3 +89,16 @@ outcome). The engine stays the authority: the coach changes nothing and nothing 
 every reply alike (`functions/coach_fixture.json`): numbers and
 number words must come from the request, no diagnosis, medication or promised results, and no exercise outside the
 menu; a failed check is no answer. `functions/tools/coach-trial.js` runs 14 cases against the real API.
+
+**Exercise figures** (`lib/train/figures/`). `ExerciseFigure(figure:)` draws a stick figure looping through
+an exercise at its own tempo, for each id in `figureIds` (an unknown id draws `generic`). A pose is a set of absolute
+segment angles held at one anchor joint, with planted hands or feet solved by two-bone IK (`pose.dart`). Most ids are
+side views; a move whose arms work out to the sides (overhead press, breathe, stretch) is a front view
+(`resolveFront`, `FigureDef.frontView`), both sides at full strength. Each id in
+`figures.dart` is two to four eased keyframes or, for gait, cycling, stairs and the elliptical, a function of the loop
+position, plus props (floor, bench, box, bar, bike, rower, dumbbells, kettlebell) and an optional faint path of one
+joint. Colours come from the theme: the working segments in `primary` at full strength, the rest of the body in
+`onSurface` blended toward the surface, far limbs fainter, props in `outline`. With animations disabled or
+`animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.
+`test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
+(light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.

@@ -46,6 +46,11 @@ SessionPlan snackSession() => const SessionPlan(
           duration: Duration(minutes: 2),
           target: Target(TargetType.rpe, 6, 9),
           cue: 'Any pace that feels easy.',
+          figure: 'walk',
+          howTo: <String>[
+            'Stand up and walk: round the room, the house or the block.',
+            'Any easy pace; swing your arms and loosen your shoulders.',
+          ],
         ),
       ],
     ),
@@ -69,6 +74,12 @@ SessionPlan stairSnackSession() => const SessionPlan(
           duration: Duration(minutes: 1),
           target: Target(TargetType.rpe, 14, 16),
           cue: 'Three flights, briskly.',
+          figure: 'stairs',
+          howTo: <String>[
+            'Climb three flights at a brisk, steady pace, whole foot on each step.',
+            'Stand tall, a light hand on the rail; breathing harder is the point.',
+            'Walk back down easily.',
+          ],
         ),
       ],
     ),
@@ -604,6 +615,8 @@ class _Variant {
   const _Variant(
     this.name,
     this.reps, {
+    required this.figure,
+    required this.howTo,
     this.needs = const <Equipment>{},
     this.cue,
     this.perSide,
@@ -611,6 +624,10 @@ class _Variant {
 
   final String name;
   final String reps;
+
+  /// One of `figureIds`.
+  final String figure;
+  final List<String> howTo;
   final Set<Equipment> needs;
   final String? cue;
 
@@ -646,6 +663,13 @@ const _Variant _towelRow = _Variant(
   cue:
       'Towel round the handle of a shut door that opens away from you; '
       'lean back and pull.',
+  figure: 'row',
+  howTo: <String>[
+    'Loop a towel round the handle of a shut door that opens away from you, an end in each hand.',
+    'Feet near the door, lean back on straight arms with your body straight.',
+    'Pull your chest to your hands, squeezing your shoulder blades, then lower slowly.',
+    'Walk your feet closer to the door to make it harder.',
+  ],
 );
 const _Variant _dumbbellRow = _Variant(
   'One-arm row',
@@ -653,12 +677,26 @@ const _Variant _dumbbellRow = _Variant(
   needs: <Equipment>{Equipment.dumbbells},
   perSide: true,
   cue: 'Hand and knee on the sofa; pull to your hip.',
+  figure: 'row',
+  howTo: <String>[
+    'One hand and the same knee on the sofa, the other foot on the floor, back flat.',
+    'Let the dumbbell hang, then pull it to your hip, elbow close to your side.',
+    'Squeeze your shoulder blade at the top, then lower slowly to a full stretch.',
+    'Breathe out as you pull; finish one side, then switch.',
+  ],
 );
 const _Variant _oneLegDeadlift = _Variant(
   'One-leg deadlift',
   '10–15',
   perSide: true,
   cue: 'Holding nothing; tip forward on one leg, back flat, slowly.',
+  figure: 'oneLegDeadlift',
+  howTo: <String>[
+    'Stand on one leg, knee soft, arms relaxed.',
+    'Tip forward from the hip as the free leg reaches straight back, hips level.',
+    'Lower until your body is near level with the floor, then come back up slowly.',
+    'A fingertip on a wall helps balance; finish one side, then switch.',
+  ],
 );
 const _Exercise _calfRaise = _Exercise(_Group.legs, <_Variant>[
   _Variant(
@@ -666,11 +704,25 @@ const _Exercise _calfRaise = _Exercise(_Group.legs, <_Variant>[
     '10–25',
     needs: <Equipment>{Equipment.dumbbells},
     cue: 'One leg on a step edge, a dumbbell in the same hand.',
+    figure: 'calfRaise',
+    howTo: <String>[
+      'Stand on one foot with its ball on the edge of a step, a dumbbell in the same hand and the other on a wall.',
+      'Lower your heel below the step for a full stretch.',
+      'Rise as high as you can onto your toes and pause for a second.',
+      'Slow and full range; finish one side, then switch.',
+    ],
   ),
   _Variant(
     'Calf raise',
     '10–25',
     cue: 'One leg on a step edge; full stretch at the bottom.',
+    figure: 'calfRaise',
+    howTo: <String>[
+      'Stand on one foot with its ball on the edge of a step, a hand on the wall for balance.',
+      'Lower your heel below the step for a full stretch.',
+      'Rise as high as you can onto your toes and pause for a second.',
+      'Slow and full range; finish one side, then switch.',
+    ],
   ),
 ], perSide: true);
 
@@ -682,14 +734,39 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '8–15',
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'One dumbbell held at your chest; sit down between your heels.',
+        figure: 'squat',
+        howTo: <String>[
+          'Feet a little wider than your hips, toes turned slightly out, one dumbbell held upright by its end at your chest.',
+          'Sit down between your heels until your thighs are at least level with the floor.',
+          'Chest up, heels down, knees pushed out over your toes.',
+          'Breathe in on the way down, out as you drive up through your whole foot.',
+        ],
       ),
       _Variant(
         'Goblet squat',
         '8–15',
         needs: <Equipment>{Equipment.kettlebell},
         cue: 'Kettlebell held at your chest; sit down between your heels.',
+        figure: 'squat',
+        howTo: <String>[
+          'Feet a little wider than your hips, toes turned slightly out, the kettlebell held by its horns at your chest.',
+          'Sit down between your heels until your thighs are at least level with the floor.',
+          'Chest up, heels down, knees pushed out over your toes.',
+          'Breathe in on the way down, out as you drive up through your whole foot.',
+        ],
       ),
-      _Variant('Tempo squat', '12–25', cue: 'Three seconds down, then stand.'),
+      _Variant(
+        'Tempo squat',
+        '12–25',
+        cue: 'Three seconds down, then stand.',
+        figure: 'squat',
+        howTo: <String>[
+          'Feet a little wider than your hips, toes turned slightly out, arms out in front for balance.',
+          'Take three seconds to sit down between your heels, pause, then stand up smoothly.',
+          'Chest up, heels down, knees pushed out over your toes.',
+          'Breathe in on the way down, out as you drive up through your whole foot.',
+        ],
+      ),
     ], compound: true),
     _Exercise(
       _Group.legs,
@@ -699,8 +776,26 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           '8–12',
           needs: <Equipment>{Equipment.dumbbells},
           cue: 'Back foot up on the sofa, a dumbbell in each hand.',
+          figure: 'splitSquat',
+          howTo: <String>[
+            'Stand a long stride in front of the sofa and rest the top of your back foot on it, a dumbbell in each hand.',
+            'Lower straight down until your back knee nearly touches the floor.',
+            'Front knee over the middle of your foot, body tall, most of your weight on the front leg.',
+            'Drive up through the front heel; finish one side, then switch.',
+          ],
         ),
-        _Variant('Split squat', '8–12', cue: 'Back foot up on the sofa.'),
+        _Variant(
+          'Split squat',
+          '8–12',
+          cue: 'Back foot up on the sofa.',
+          figure: 'splitSquat',
+          howTo: <String>[
+            'Stand a long stride in front of the sofa and rest the top of your back foot on it.',
+            'Lower straight down until your back knee nearly touches the floor.',
+            'Front knee over the middle of your foot, body tall, most of your weight on the front leg.',
+            'Drive up through the front heel; finish one side, then switch.',
+          ],
+        ),
       ],
       compound: true,
       perSide: true,
@@ -710,6 +805,13 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         'Leg curl',
         '8–15',
         cue: 'Heels on a towel on a hard floor; hips up, pull your heels in.',
+        figure: 'legCurl',
+        howTo: <String>[
+          'Lie on your back on a hard floor, knees bent, heels on a towel.',
+          'Lift your hips until you are straight from shoulders to knees.',
+          'Slide your heels out until your legs are nearly straight, then pull them back in, hips up the whole time.',
+          'You should feel it in the backs of your thighs.',
+        ],
       ),
     ]),
     _Exercise(_Group.upper, <_Variant>[
@@ -717,6 +819,13 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         'Push-up',
         '6–15',
         cue: 'Once 15 comes easily, raise your feet.',
+        figure: 'pushUp',
+        howTo: <String>[
+          'Hands just wider than your shoulders, body straight from head to heels.',
+          'Lower your chest to a fist above the floor, elbows about 45° from your sides.',
+          'Squeeze your stomach and glutes so your hips stay in line.',
+          'Breathe in on the way down, out as you push the floor away.',
+        ],
       ),
     ], compound: true),
     _Exercise(_Group.upper, <_Variant>[
@@ -725,6 +834,13 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '5–10',
         needs: <Equipment>{Equipment.pullUpBar},
         cue: 'From a full hang; past 10, hold a dumbbell between your feet.',
+        figure: 'pullUp',
+        howTo: <String>[
+          'Hands just wider than your shoulders, palms facing away; hang with your arms straight.',
+          'Draw your shoulder blades down, then pull until your chin clears the bar.',
+          'Lower all the way under control, without swinging.',
+          'Breathe out as you pull.',
+        ],
       ),
       _dumbbellRow,
       _towelRow,
@@ -735,6 +851,13 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         'Hollow hold',
         '20–40 s',
         cue: 'Lower back pressed into the floor.',
+        figure: 'hollowHold',
+        howTo: <String>[
+          'Lie on your back, arms overhead, legs straight.',
+          'Press your lower back into the floor, then lift your shoulders and legs a few inches.',
+          'Hold with your lower back down; bend your knees or bring your arms in to make it easier.',
+          'Breathe steadily; don’t hold your breath.',
+        ],
       ),
     ]),
   ],
@@ -745,12 +868,26 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '8–12',
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Hinge at the hips, knees soft, back flat.',
+        figure: 'romanianDeadlift',
+        howTo: <String>[
+          'Stand hip-width apart, the dumbbells in front of your thighs, knees soft.',
+          'Push your hips back and slide the weight down your thighs, back flat.',
+          'Stop when you feel a strong stretch in the backs of your thighs, usually just below the knee.',
+          'Drive your hips forward to stand tall; breathe out at the top.',
+        ],
       ),
       _Variant(
         'Romanian deadlift',
         '8–12',
         needs: <Equipment>{Equipment.kettlebell},
         cue: 'Hinge at the hips, knees soft, back flat.',
+        figure: 'romanianDeadlift',
+        howTo: <String>[
+          'Stand hip-width apart, the kettlebell in front of your thighs, knees soft.',
+          'Push your hips back and slide the weight down your thighs, back flat.',
+          'Stop when you feel a strong stretch in the backs of your thighs, usually just below the knee.',
+          'Drive your hips forward to stand tall; breathe out at the top.',
+        ],
       ),
       _oneLegDeadlift,
     ], compound: true),
@@ -762,11 +899,25 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           '8–12',
           needs: <Equipment>{Equipment.dumbbells},
           cue: 'A dumbbell in each hand; step back, knee to the floor.',
+          figure: 'reverseLunge',
+          howTo: <String>[
+            'Stand tall, feet hip-width apart, a dumbbell in each hand.',
+            'Take a long step back and lower until your back knee nearly touches the floor.',
+            'Front knee over your foot, body upright.',
+            'Push through the front heel to step back up; finish one side, then switch.',
+          ],
         ),
         _Variant(
           'Reverse lunge',
           '8–12',
           cue: 'Step back and lower your knee towards the floor.',
+          figure: 'reverseLunge',
+          howTo: <String>[
+            'Stand tall, feet hip-width apart.',
+            'Take a long step back and lower until your back knee nearly touches the floor.',
+            'Front knee over your foot, body upright.',
+            'Push through the front heel to step back up; finish one side, then switch.',
+          ],
         ),
       ],
       compound: true,
@@ -780,6 +931,13 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         perSide: false,
         needs: <Equipment>{Equipment.band},
         cue: 'Band round something fixed; squeeze your shoulder blades.',
+        figure: 'row',
+        howTo: <String>[
+          'Loop the band round something solid at chest height and step back until it is taut.',
+          'Stand tall, knees soft, arms straight in front of you.',
+          'Pull your hands to your lower ribs, squeezing your shoulder blades together.',
+          'Return slowly; breathe out as you pull.',
+        ],
       ),
       _towelRow,
     ], compound: true),
@@ -789,17 +947,38 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '6–12',
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Standing, ribs down; press straight up.',
+        figure: 'overheadPress',
+        howTo: <String>[
+          'Stand hip-width apart, dumbbells at your shoulders, palms forward.',
+          'Brace your stomach and squeeze your glutes so your ribs stay down.',
+          'Press straight up until your arms are straight by your ears, then lower to your shoulders.',
+          'Breathe out as you press.',
+        ],
       ),
       _Variant(
         'Band press',
         '8–15',
         needs: <Equipment>{Equipment.band},
         cue: 'Standing on the band; press straight up.',
+        figure: 'overheadPress',
+        howTo: <String>[
+          'Stand on the middle of the band, an end in each hand at your shoulders.',
+          'Brace your stomach and squeeze your glutes so your ribs stay down.',
+          'Press straight up until your arms are straight by your ears, then lower slowly.',
+          'Breathe out as you press.',
+        ],
       ),
       _Variant(
         'Pike push-up',
         '6–12',
         cue: 'Hips high, head lowering between your hands.',
+        figure: 'pikePushUp',
+        howTo: <String>[
+          'From a push-up position, walk your feet in and lift your hips high into an upside-down V.',
+          'Bend your elbows to lower the top of your head towards the floor between your hands.',
+          'Elbows angled back, not flared; press back up.',
+          'Feet up on a step makes it harder.',
+        ],
       ),
     ], compound: true),
     _Exercise(_Group.legs, <_Variant>[
@@ -808,11 +987,25 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '10–20',
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Shoulders on the sofa, one foot down, a dumbbell on that hip.',
+        figure: 'hipThrust',
+        howTo: <String>[
+          'Upper back against the edge of the sofa, one foot flat on the floor, the other leg lifted, a dumbbell held on that hip.',
+          'Drive through the heel to lift your hips until you are straight from shoulders to knee.',
+          'Squeeze your glutes hard at the top for a second, chin tucked.',
+          'Lower under control; finish one side, then switch.',
+        ],
       ),
       _Variant(
         'Hip thrust',
         '10–20',
         cue: 'Shoulders on the sofa, one foot down; squeeze at the top.',
+        figure: 'hipThrust',
+        howTo: <String>[
+          'Upper back against the edge of the sofa, one foot flat on the floor, the other leg lifted.',
+          'Drive through the heel to lift your hips until you are straight from shoulders to knee.',
+          'Squeeze your glutes hard at the top for a second, chin tucked.',
+          'Lower under control; finish one side, then switch.',
+        ],
       ),
     ], perSide: true),
     _Exercise(
@@ -822,6 +1015,13 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           'Side plank',
           '20–45 s',
           cue: 'Straight line from head to heels.',
+          figure: 'sidePlank',
+          howTo: <String>[
+            'Lie on your side, elbow under your shoulder, legs stacked.',
+            'Lift your hips until you are straight from head to heels.',
+            'Keep your hips from sagging or rolling; knees down makes it easier.',
+            'Breathe steadily; hold, then switch sides.',
+          ],
         ),
       ],
       perSide: true,
@@ -835,12 +1035,26 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '12–20',
         needs: <Equipment>{Equipment.kettlebell},
         cue: 'Snap your hips forward; your arms only guide the bell.',
+        figure: 'swing',
+        howTo: <String>[
+          'Feet just wider than your hips, the kettlebell a foot in front of you.',
+          'Hinge, swing the weight back between your legs, then snap your hips forward to float it to chest height.',
+          'Arms stay loose: the power comes from your hips, not your arms or back.',
+          'Let it fall back into the hinge; breathe out sharply at the top.',
+        ],
       ),
       _Variant(
         'Dumbbell swing',
         '12–20',
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Hold one end; snap your hips forward.',
+        figure: 'swing',
+        howTo: <String>[
+          'Feet just wider than your hips, one end of a dumbbell held in both hands.',
+          'Hinge, swing the weight back between your legs, then snap your hips forward to float it to chest height.',
+          'Arms stay loose: the power comes from your hips, not your arms or back.',
+          'Let it fall back into the hinge; breathe out sharply at the top.',
+        ],
       ),
       _oneLegDeadlift,
     ], compound: true),
@@ -852,17 +1066,38 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           '8–12',
           needs: <Equipment>{Equipment.bench, Equipment.dumbbells},
           cue: 'Knee-height bench, a dumbbell in each hand.',
+          figure: 'stepUp',
+          howTo: <String>[
+            'Face a knee-height bench, a dumbbell in each hand.',
+            'Put your whole foot on it and drive up through that heel until you stand tall on top.',
+            'Don’t push off the back foot; step down slowly.',
+            'Finish one side, then switch.',
+          ],
         ),
         _Variant(
           'Step-up',
           '8–12',
           needs: <Equipment>{Equipment.bench},
           cue: 'Knee-height bench; drive up through the front heel.',
+          figure: 'stepUp',
+          howTo: <String>[
+            'Face a knee-height bench.',
+            'Put your whole foot on it and drive up through that heel until you stand tall on top.',
+            'Don’t push off the back foot; step down slowly.',
+            'Finish one side, then switch.',
+          ],
         ),
         _Variant(
           'Step-up',
           '8–12',
           cue: 'A sturdy knee-height step, or two stairs up.',
+          figure: 'stepUp',
+          howTo: <String>[
+            'Face a sturdy knee-height step, or two stairs up.',
+            'Put your whole foot on it and drive up through that heel until you stand tall on top.',
+            'Don’t push off the back foot; step down slowly.',
+            'Finish one side, then switch.',
+          ],
         ),
       ],
       compound: true,
@@ -874,6 +1109,13 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '5–10',
         needs: <Equipment>{Equipment.pullUpBar},
         cue: 'Palms facing you, from a full hang.',
+        figure: 'pullUp',
+        howTo: <String>[
+          'Hands shoulder-width apart, palms facing you; hang with your arms straight.',
+          'Draw your shoulder blades down, then pull until your chin clears the bar.',
+          'Lower all the way under control, without swinging.',
+          'Breathe out as you pull.',
+        ],
       ),
       _dumbbellRow,
       _towelRow,
@@ -884,11 +1126,25 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '6–12',
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Lying on the floor; elbows touch down each rep.',
+        figure: 'floorPress',
+        howTo: <String>[
+          'Lie on your back, knees bent, a dumbbell in each hand above your chest.',
+          'Lower until your upper arms touch the floor, elbows about 45° from your sides.',
+          'Pause lightly, then press straight up.',
+          'Breathe out as you press.',
+        ],
       ),
       _Variant(
         'Pike push-up',
         '6–12',
         cue: 'Hips high, head lowering between your hands.',
+        figure: 'pikePushUp',
+        howTo: <String>[
+          'From a push-up position, walk your feet in and lift your hips high into an upside-down V.',
+          'Bend your elbows to lower the top of your head towards the floor between your hands.',
+          'Elbows angled back, not flared; press back up.',
+          'Feet up on a step makes it harder.',
+        ],
       ),
     ], compound: true),
     _Exercise(_Group.legs, <_Variant>[
@@ -897,17 +1153,38 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '12–20',
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Heels on a book, a dumbbell at your chest.',
+        figure: 'squat',
+        howTo: <String>[
+          'Heels raised on a book, feet hip-width apart, a dumbbell at your chest.',
+          'Keep your body upright and sink straight down, knees travelling forward over your toes.',
+          'Go as deep as you can with a flat back, then stand.',
+          'Breathe in on the way down, out on the way up; you should feel it in the front of your thighs.',
+        ],
       ),
       _Variant(
         'Heels-up squat',
         '12–20',
         needs: <Equipment>{Equipment.kettlebell},
         cue: 'Heels on a book, the kettlebell at your chest.',
+        figure: 'squat',
+        howTo: <String>[
+          'Heels raised on a book, feet hip-width apart, the kettlebell at your chest.',
+          'Keep your body upright and sink straight down, knees travelling forward over your toes.',
+          'Go as deep as you can with a flat back, then stand.',
+          'Breathe in on the way down, out on the way up; you should feel it in the front of your thighs.',
+        ],
       ),
       _Variant(
         'Heels-up squat',
         '15–30',
         cue: 'Heels on a book; three seconds down.',
+        figure: 'squat',
+        howTo: <String>[
+          'Heels raised on a book, feet hip-width apart.',
+          'Keep your body upright and sink straight down, knees travelling forward over your toes.',
+          'Go as deep as you can with a flat back, then stand.',
+          'Take three seconds down; you should feel it in the front of your thighs.',
+        ],
       ),
     ], compound: true),
     _calfRaise,
@@ -966,6 +1243,8 @@ SessionPlan _cardioPlan(
       duration: Duration(minutes: minutes),
       target: target,
       cue: _cue(s, dose.template, cardio),
+      figure: _cardioFigure(s, dose.template, cardio),
+      howTo: _cardioHowTo(s, dose.template, cardio),
     );
     switch (s.role) {
       case _Role.warmup:
@@ -1017,6 +1296,112 @@ String? _cue(_Step s, _Template template, CardioActivity cardio) {
   final String feel = low == high ? low : '$low to $high';
   final String fallback = 'No heart rate? Go by feel: $feel.';
   return cue == null ? fallback : '$cue $fallback';
+}
+
+// The walking templates are walks whatever the profile's activity, as their
+// names say; the rest run as the chosen activity.
+bool _walkTemplate(_Template t) =>
+    t == _Template.mobility ||
+    t == _Template.walkEasy ||
+    t == _Template.brisk ||
+    t == _Template.continuous;
+
+bool _hardStep(_Step s) =>
+    s.role == _Role.work &&
+    (s.target.type == TargetType.hrPctMax
+        ? s.target.low >= 0.6
+        : s.target.low >= 12);
+
+String _cardioFigure(_Step s, _Template t, CardioActivity cardio) {
+  if (t == _Template.mobility) return 'stretch';
+  if (_walkTemplate(t) || cardio == CardioActivity.walking) {
+    return _hardStep(s) ? 'briskWalk' : 'walk';
+  }
+  return switch (cardio) {
+    CardioActivity.walking => 'walk',
+    CardioActivity.running => 'run',
+    CardioActivity.cycling => 'cycle',
+    CardioActivity.elliptical => 'elliptical',
+    CardioActivity.rowing => 'rowErg',
+    CardioActivity.stairs => 'stairs',
+  };
+}
+
+// Standard coaching for each kind of step (judgement, not a sourced rule:
+// docs/fitness/evidence.md).
+List<String> _cardioHowTo(_Step s, _Template t, CardioActivity cardio) {
+  if (t == _Template.mobility) {
+    return const <String>[
+      'Stand or sit tall. Breathe in through your nose for four, out slowly '
+          'for six, for a couple of minutes.',
+      'Roll your shoulders and neck, then reach overhead and to each side.',
+      'Hold a calf, thigh and hip stretch for 20–30 seconds each side, '
+          'without bouncing.',
+    ];
+  }
+  final CardioActivity a = _walkTemplate(t) ? CardioActivity.walking : cardio;
+  final String form = switch (a) {
+    CardioActivity.walking =>
+      'Tall posture, quick short steps, arms bent and swinging from the '
+          'shoulder.',
+    CardioActivity.running =>
+      'Relaxed shoulders, short quiet strides landing under your hips.',
+    CardioActivity.cycling =>
+      'A gear that lets you spin smoothly, around 80–90 turns a minute.',
+    CardioActivity.elliptical =>
+      'Stand tall, push and pull through the handles, heels down.',
+    CardioActivity.rowing =>
+      'Legs, then body, then arms on the drive; arms, body, legs on the way '
+          'back.',
+    CardioActivity.stairs =>
+      'Whole foot on each step, stand tall, a light hand on the rail.',
+  };
+  switch (s.role) {
+    case _Role.warmup:
+      return <String>[
+        'Start easy and build gradually over these minutes.',
+        form,
+        'By the end you should be warm and breathing a little faster.',
+      ];
+    case _Role.cooldown:
+      return <String>[
+        'Bring the pace right down.',
+        'Let your breathing settle before you stop.',
+      ];
+    case _Role.recovery:
+      return <String>[
+        'Drop straight to an easy pace; keep moving.',
+        'Let your breathing come back down before the next effort.',
+      ];
+    case _Role.work:
+      if (t == _Template.intervalsIntro || t == _Template.fourByFour) {
+        return <String>[
+          'Build to a pace you could hold for this spell and no longer.',
+          form,
+          'Talk test: only a few words at a time.',
+          'Ease off straight into the easy pace when the time is up.',
+        ];
+      }
+      if (t == _Template.z2) {
+        return <String>[
+          'A steady effort: breathing deeper, but under control.',
+          form,
+          'Talk test: you can talk in full sentences the whole way.',
+        ];
+      }
+      if (_hardStep(s)) {
+        return <String>[
+          'Pick up the pace until your breathing is deeper and quicker.',
+          form,
+          'Talk test: you can talk in sentences, but not sing.',
+        ];
+      }
+      return <String>[
+        'A comfortable, steady pace.',
+        form,
+        'Talk test: you can talk in full sentences the whole way.',
+      ];
+  }
 }
 
 /// Borg's words for the 6 to 20 scale; even numbers take the word below.
@@ -1143,6 +1528,12 @@ const Block _strengthWarmup = Block(
   duration: Duration(minutes: 5),
   target: Target(TargetType.rpe, 9, 11),
   cue: 'Easy squats, arm circles, a few light reps of the first move.',
+  figure: 'squat',
+  howTo: <String>[
+    'A minute of marching on the spot or easy stepping to get warm.',
+    'Ten easy squats, then ten arm circles each way.',
+    'A few light reps of the first exercise.',
+  ],
 );
 
 _Variant _variantFor(_Exercise e, Set<Equipment> kit, bool bodyweight) =>
@@ -1164,6 +1555,8 @@ Block _strengthBlock(_Exercise e, _Variant v, _StrengthDose dose, Target rir) {
     target: rir,
     needs: v.needs,
     cue: v.cue,
+    figure: v.figure,
+    howTo: v.howTo,
   );
 }
 
