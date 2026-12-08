@@ -33,7 +33,7 @@ class PlayerCoachSheet extends ConsumerStatefulWidget {
   final VoidCallback? onClose;
 
   static const String title = 'Your coach';
-  static const String hint = 'Too heavy, a knee, another set…';
+  static const String closeTooltip = 'Back to the session';
   static const String empty =
       'Say what’s going on and your coach changes the session as you go.';
 
@@ -213,7 +213,7 @@ class _PlayerCoachSheetState extends ConsumerState<PlayerCoachSheet> {
                     const SizedBox(width: DialSpace.xs),
                     CircleButton(
                       icon: DialGlyph.close,
-                      tooltip: 'Close',
+                      tooltip: PlayerCoachSheet.closeTooltip,
                       onPressed:
                           widget.onClose ??
                           () => Navigator.of(context).maybePop(),
@@ -277,7 +277,7 @@ class _PlayerCoachSheetState extends ConsumerState<PlayerCoachSheet> {
                           maxLength: maxPersonMessage,
                           textCapitalization: TextCapitalization.sentences,
                           decoration: const InputDecoration(
-                            hintText: PlayerCoachSheet.hint,
+                            hintText: CoachChatPage.hint,
                             counterText: '',
                           ),
                           onSubmitted: (_) => _send(),
