@@ -45,6 +45,7 @@ worktrees. `/finish-and-pitch` works through the whole queue: its DECIDED list i
 | Cloud Functions | Deployed by CI (below) | `functions/`, `.github/workflows/functions.yml` |
 | Train: a training programme (16 weeks started at the person's own level, advancing only after a clean week, Apple Watch hand-off through WorkoutKit, notifications) | Merged (#386, 2026-12-08), rules and index deployed; the safety screen, doctor step and pacing track since removed (see Jack's calls, Train's starting point). Unproven on a device: the Watch leg (scheduling, preview, finished workouts), notifications' taps, and Health-fed readiness | `lib/train/`, `docs/architecture/training.md`, `docs/fitness/` |
 | Train's coach: a weekly note and one-question answers from Claude, sent only on a tap, with an opt-in switch for Health's weekly trends | Merged (#387, 2026-12-08), functions deployed; the real-API trial (`functions/tools/coach-trial.js`) passed 15/15 before the red-flag stop was removed; its 14 cases since are not yet rerun. Unproven on a device: VO2max's HealthKit permission and reads, the live callable, prompt caching | `lib/train/coach.dart`, `functions/coach.js`, `docs/architecture/training.md` |
+| Train's coach agent: a chat coach that runs the plan (writes and moves sessions, holds owed sessions, weekly verdicts, proactive turns and notices), the ~100-question intake, rewards and standing, gym exercises, distance medals, the three coach switches, backup and restore of its two collections | Built on `claude/train-coach-agent` (data, proactive, settings and voice merged in, 2026-12-08); full `flutter test`, functions and rules suites green; no PR yet. Open: the coach cannot see which of its last turn's actions applied (only refusals are sent), so it can wrongly say a change didn't land; `results` is not in logs, so personal-best medals never fire; the week card's foot still says the plan only suggests; `functions/coach_talk.js` and the device must ship together (`plan.weekStarts`). Unproven on a device and against the live callable | `lib/train/coach/`, `lib/train/rewards/`, `lib/train/intake/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md` |
 
 Cloud Functions deploy through CI: `functions.yml` runs `npm --prefix functions test` on PRs touching `functions/`,
 `firebase.json` or itself and, on such a push to `master`, deploys (`firebase deploy --only functions`, pinned
@@ -1106,6 +1107,27 @@ Later that day, in chat, on the widgets (#158) and the nudge (#156):
   session logs, check-in answers and readiness as a word, and nothing from Health. With it on, each request also
   carries weekly means of HRV, resting heart rate and sleep and VO2max medians: the one exception to "nothing read from
   Health leaves the device". Per person, in the sealed training profile (`coachSeesHealth`).
+
+## Jack's calls, Train's coach agent (2026-12-08)
+
+Jack asked for a coach that runs the plan itself, talks in plain words, pushes bluntly and holds him to it. His calls:
+
+- **The coach owns the plan** while the one switch "Let the coach run my plan" is on; that switch is the consent for
+  its turns (with the last 20 messages, intake and memory) going to Claude without a tap.
+- **Go-ahead without doctor caveats**: no "check with a professional", no hedging on health.
+- **Blunt feedback**: what they did, what they didn't, what it costs.
+- **Purchases** may be suggested when the data supports one, with a rough cost and that data.
+- **The intake**: about 100 skippable questions in 15 sections.
+- **Rewards, standing, owed sessions and verdicts**; a sting never removes a reward (medals, commendations, verdicts and
+  high-water marks stay).
+- **Gym exercises** (`Equipment.gym`, 17 variants) and **distance medals** (Health asks again for distance, read on
+  the device only).
+
+Claude's choices, not Jack's (each can change on his word): every specific number, including 60 coach turns a day, 6
+proactive turns a day, quiet after 48 hours, the verdict from Sunday 17:00, 2 purchase suggestions a week, the standing
+points (+20 kept, -40 missed, +10 made up, +20 a full week, 0 to 1000), the medal thresholds, the 28 days of habits and
+14 days of Health series sent; and the one line the coach says once, then remembers, for chest pain, fainting,
+palpitations or breathlessness far out of proportion to the effort.
 
 ## Jack's calls, Train's starting point (2026-12-08)
 

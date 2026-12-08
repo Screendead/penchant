@@ -665,6 +665,9 @@ Each PR updates `docs/architecture/training.md` for what it adds, and keeps `CLA
 
 ## Questions only Jack can answer
 
+All three answered by Jack on 2026-12-08: distance medals yes (Health asks again; read on the device only), the one
+"Let the coach run my plan" switch is enough consent for proactive turns, and gym exercises yes, as built below.
+
 1. **Distance medals.** They need Health to ask again, for walking, running and cycling distance, read on the device
    only. Yes, or leave the `km-` medals out?
 2. **Proactive turns and the chat history leave the device.** With "Let the coach run my plan" on, every proactive

@@ -92,3 +92,8 @@ restores on the emulators.
 
 **Train.** `trainingProfiles` and `trainingSessions` are born sealed (`bornSealedCollections`); their content is read
 only by `lib/data/training.dart`. Restore writes the profile under the destination uid, since the rules fix its id.
+`coachState/{uid}` (one file envelope, plaintext `rev`) and `coachMessages` (field envelopes) are born sealed too and
+are in `Account.ownedCollections`, so deletion, backup, export and restore cover them. Restore reseals the state at the
+destination path with `rev` 1 and renames each verdict's and commendation's `messageId` to the restored message's id
+(`restoredStateBytes`); a state the backup's key cannot open is skipped under "earlier key". A state that will not
+open on the device keeps the stored `rev`, so the next write still passes the rules' `rev + 1` check.

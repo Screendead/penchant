@@ -87,7 +87,7 @@ Never the readiness reasons, birth year, weight, resting heart rate, a bpm, an i
 (`TrainingProfile.coachSeesHealth`, sealed, absent reads as off), which says first exactly what goes; while on, each
 request adds `health`: the 7-day means of HRV, resting heart rate and sleep for this week and last, and the median
 VO2max of the last 4 weeks and the 4 before (`coachHealthFrom`; VO2max is read for the coach alone, never an Insights
-outcome). The engine stays the authority: the coach changes nothing and nothing it says is applied. Server and device check
+outcome). This card's note changes nothing and nothing it says is applied; the coach agent (below) is what changes the plan. Server and device check
 every reply alike (`functions/coach_fixture.json`): numbers and
 number words must come from the request, no diagnosis, medication or promised results, and no exercise outside the
 menu; a failed check is no answer. `functions/tools/coach-trial.js` runs 14 cases against the real API.
@@ -105,6 +105,21 @@ joint. Colours come from the theme: the working segments in `primary` at full st
 `animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.
 `test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
 (light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.
+
+**Coach agent** (`lib/train/coach/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md`; Jack, 2026-12-08).
+Jack's calls: the coach owns the plan while "Let the coach run my plan" is on (one switch is the consent for its turns
+going without a tap); it gives the go-ahead plainly, with no doctor caveats or "check with a professional"; its
+feedback is blunt; it may suggest a purchase only with a cost and the data it rests on; the ~100-question intake;
+rewards, standing, owed sessions and weekly verdicts, where a sting (a miss, a falling standing, a low grade) never
+removes a medal, commendation, verdict or high-water mark; gym exercises (`Equipment.gym`, `lib/train/gym_menu.dart`);
+distance medals read on the device from Health. The coach talks in the chat (`/train/coach`) and changes the plan by
+actions the device checks and applies (`apply.dart`), writing weeks into `coachState`; the table programme serves any
+week it has not written. The older week card ("Review my week", "Ask your coach") still only suggests. Claude's choices,
+not Jack's: Sonnet 5.5 with 60 turns a day; at most 6 proactive turns a day and 4 triggers a turn; quiet after 48
+hours; the verdict from Sunday 17:00; the last 20 messages, 80 memory notes, 14 days of Health series and 28 days of
+habit totals sent; at most 2 purchase suggestions a week; standing 0 to 1000 with +20 kept, -40 missed, +10 made up,
++20 a full week; the one line for chest pain, fainting, palpitations or disproportionate breathlessness, said once
+and remembered.
 
 **Coach switches** (`TrainSettingsPage`, `lib/train/coach/shares.dart`, `coachTurnRequest` in `turn.dart`,
 `test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.

@@ -156,3 +156,5 @@ lacks, when a `where` with a Firestore filter argument or an `orderBy` sits outs
 **Train** (`training.md`). `trainingProfiles/{uid}` (one per person, read by an `ownerID` query because a get of a
 missing document is denied) and `trainingSessions` (`ownerID` and a `createdAt` window newest first, index as `urges`):
 both born sealed, plaintext `ownerID` and `createdAt` only, updates change `sealed` alone, owner-only reads and deletes.
+The coach's `coachState/{uid}` (one sealed file, plaintext `rev` raised by one on each write) and append-only
+`coachMessages` are in `docs/fitness/coach-contract.md`, "Storage".
