@@ -46,6 +46,7 @@ class Block {
     this.cue,
     this.figure,
     this.howTo = const <String>[],
+    this.variant,
   });
 
   /// Shown on the Watch as the step's name, so short: "Easy pace",
@@ -71,6 +72,10 @@ class Block {
 
   /// Two to four short steps on how to do it, for the session player.
   final List<String> howTo;
+
+  /// The coach's menu id (lib/train/coach/menu.dart); null on a block built
+  /// before ids, which snapshotOf reads from its figure.
+  final String? variant;
 }
 
 /// Blocks repeated `iterations` times, as WorkoutKit's IntervalBlock.
@@ -243,10 +248,15 @@ class ScheduledSession {
     required this.plan,
     required this.at,
     this.swappedFrom,
+    this.ref,
   });
 
   final SessionPlan plan;
   final DateTime at;
+
+  /// The coach's handle for it, `2026-12-10/1`: the authored week's, or
+  /// the table's day and its place in the day.
+  final String? ref;
 
   /// The session readiness replaced, when it did.
   final SessionPlan? swappedFrom;

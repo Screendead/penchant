@@ -315,6 +315,54 @@ class CoachState {
   /// When [runsPlan] was first turned on: blocks count from here.
   final DateTime? takenOverAt;
 
+  CoachState copyWith({
+    int? version,
+    int? rev,
+    bool? runsPlan,
+    bool? seesHabits,
+    List<AuthoredWeek>? weeks,
+    List<MemoryNote>? memory,
+    int? nextMemory,
+    IntakeState? intake,
+    List<LedgerEntry>? ledger,
+    DateTime? closedThrough,
+    List<MedalAward>? medals,
+    List<VerdictRecord>? verdicts,
+    List<CommendationRecord>? commendations,
+    int? longestStreak,
+    int? bestLevel,
+    List<MealRecord>? meals,
+    List<PurchaseRecord>? purchases,
+    int? nextPurchase,
+    List<PendingCheckIn>? checkIns,
+    List<MoveRecord>? moves,
+    DateTime? lastContactAt,
+    DateTime? takenOverAt,
+  }) => CoachState(
+    version: version ?? this.version,
+    rev: rev ?? this.rev,
+    runsPlan: runsPlan ?? this.runsPlan,
+    seesHabits: seesHabits ?? this.seesHabits,
+    weeks: weeks ?? this.weeks,
+    memory: memory ?? this.memory,
+    nextMemory: nextMemory ?? this.nextMemory,
+    intake: intake ?? this.intake,
+    ledger: ledger ?? this.ledger,
+    closedThrough: closedThrough ?? this.closedThrough,
+    medals: medals ?? this.medals,
+    verdicts: verdicts ?? this.verdicts,
+    commendations: commendations ?? this.commendations,
+    longestStreak: longestStreak ?? this.longestStreak,
+    bestLevel: bestLevel ?? this.bestLevel,
+    meals: meals ?? this.meals,
+    purchases: purchases ?? this.purchases,
+    nextPurchase: nextPurchase ?? this.nextPurchase,
+    checkIns: checkIns ?? this.checkIns,
+    moves: moves ?? this.moves,
+    lastContactAt: lastContactAt ?? this.lastContactAt,
+    takenOverAt: takenOverAt ?? this.takenOverAt,
+  );
+
   /// Whether this build may write it back.
   bool get writable => version <= coachStateVersion;
 

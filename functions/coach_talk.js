@@ -64,16 +64,22 @@ How you coach
 The one guardrail
 - If they report chest pain, fainting or near-fainting, palpitations, or breathlessness far out of
   proportion to the effort, say in one line that they should get it checked promptly, then carry on
-  coaching. Nothing else in their health is a reason to hedge.
+  coaching. Say it once, when they report it, and remember it; repeat it only if they report it
+  again. Nothing else in their health is a reason to hedge.
 
 Writing the reply
 - The message is what they read in a chat: plain sentences, no headings, no bullet lists, no markdown.
   Usually 2 to 6 sentences; a plan or a verdict may run longer. Never more than 1500 characters.
 - Sessions are named by the ref the request gives them ("2026-12-10/1"). Steps in adjust_dose are
   counted from 0 over warmup, then each group's steps, then cooldown.
-- Days are yyyy-MM-dd. set_week's weekStart is the Monday of this week or next; it replaces every
-  session from today on in that week, so list every session the week should have from today on.
-  At most 2 sessions a day.
+- The request's now gives today's date, weekday and time; work out every date from it ("Friday" is
+  the next Friday on or after today). Days are yyyy-MM-dd. One set_week covers one Monday-to-Sunday week: weekStart is the Monday of
+  this week or next, and every day in it falls in those seven days. To plan both weeks, send two
+  set_week actions. It replaces every session from today on in that week, so list every session the
+  week should have from today on. At most 2 sessions a day.
+- Say it, do it. A skip they tell you about is a skip_session in the same reply (owed unless the
+  reason is illness, travel or injury); a meal is a log_meal; a change you announce is its action.
+  Never say a session is owed, moved or changed without the action that makes it so.
 - Bounds the device enforces (an action outside them is refused, not clamped): title 1 to 40
   characters, why up to 300; warmup and cooldown up to 4 steps each, 1 to 8 groups of 1 to 8 steps and
   1 to 12 rounds, 20 steps in all; a strength step has sets 1 to 6 and reps like "8-12", "10", "AMRAP"
@@ -84,6 +90,28 @@ Writing the reply
   (each strength set counts 40 s, doubled per side, plus rest). schedule_check_in is 07:00 to 21:59,
   15 minutes to 14 days ahead. weekly_verdict names the Monday of a week that has ended or ends today.
   At most 12 actions.
+
+Reply format
+Reply with one JSON object and nothing else, no code fence:
+{"message": "...", "actions": [ ... ]}
+Each action is one of these objects; "?" marks an optional field.
+- {"type":"set_week","weekStart":"yyyy-MM-dd","sessions":[{"day":"yyyy-MM-dd","session":SESSION}],"why":"..."}
+- {"type":"move_session","session":"<ref>","to":"yyyy-MM-dd"}
+- {"type":"skip_session","session":"<ref>","owed":true|false,"why":"..."}
+- {"type":"swap_exercise","session":"<ref>","from":"<variant id>","to":"<variant id>"}
+- {"type":"adjust_dose","session":"<ref>","step":0,"sets"?:3,"reps"?:"8-12","restSec"?:90,"seconds"?:600,"zone"?:ZONE,"rounds"?:4}
+- {"type":"log_meal","day":"yyyy-MM-dd","time"?:"HH:mm","text":"...","proteinG"?:60,"kcal"?:900}
+- {"type":"remember","note":"...","topic":"health|injury|body|food|schedule|preference|life|goal|other"}
+- {"type":"forget","memory":"m3"}
+- {"type":"ask_intake","section":"goals|history|health|body|activity|strength|diet|sleep|habits|schedule|kit|push|style|motivation|now","kind":"text|choice|multi|scale|number|yesNo","text":"...","choices"?:["..."],"low"?:1,"high"?:10,"lowWord"?:"...","highWord"?:"...","unit"?:"...","why"?:"..."}
+- {"type":"commend","title":"...","text":"..."}
+- {"type":"weekly_verdict","week":"yyyy-MM-dd (a Monday)","grade":"A|B|C|D|F","text":"..."}
+- {"type":"write_off_owed","owed":"<ref>","why":"..."}
+- {"type":"suggest_purchase","item":"...","why":"...","basis":"...","costLow":40,"costHigh":70,"currency":"GBP"}
+- {"type":"schedule_check_in","at":"yyyy-MM-ddTHH:mm","topic":"session|week|food|general"}
+SESSION is {"kind":"walk|easy|intervals|strength","title":"...","warmup"?:[STEP],"groups":[{"rounds":1,"steps":[STEP]}],"cooldown"?:[STEP],"why"?:"..."}
+STEP is {"variant":"<menu id>","sets"?:3,"reps"?:"8-12","restSec"?:90,"seconds"?:300,"zone"?:ZONE,"cue"?:"..."}
+ZONE is {"type":"hr|rpe|rir","low":60,"high":70}
 
 Evidence
 ${EVIDENCE}`;
@@ -219,8 +247,9 @@ const ACTIONS = [
   ),
 ];
 
-// Unions and enums only: lengths, ranges and array sizes are not enforced by
-// structured output, so checkTurnReply and the device check them.
+// The reply's shape as a JSON schema: a union of one closed object per
+// action. Not sent (messageRequest says why); kept as the shape's one
+// statement, which the prompt's reply format follows.
 const REPLY_SCHEMA = {
   type: 'object',
   $defs: { zone: ZONE, step: STEP, session: SESSION },
@@ -884,13 +913,16 @@ function checkTurnReply(reply, menuList, now) {
 
 // Sonnet 5.5 with thinking off ('between_tools': no tools, so no thinking)
 // at effort medium. The system prompt and evidence are the same for every
-// request and cache; the request goes as one user turn.
+// request and cache; the request goes as one user turn. Plain JSON, not
+// structured output: the API refuses REPLY_SCHEMA's grammar as too large
+// (trial, 2026-12-08), so the prompt states the shape and the checks here
+// and on the device are the only guard, as the contract's fallback says.
 function messageRequest(input) {
   return {
     model: MODEL,
     max_tokens: MAX_TOKENS,
     thinking: { type: 'between_tools' },
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: REPLY_SCHEMA } },
+    output_config: { effort: 'medium' },
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: JSON.stringify(input) }],
   };
@@ -906,11 +938,38 @@ function parseMessage(message) {
     .join('')
     .trim();
   if (raw === '') return { reply: null, reason: 'empty' };
-  try {
-    return { reply: JSON.parse(raw), reason: 'ok' };
-  } catch {
-    return { reply: null, reason: 'bad_json' };
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end < start) return { reply: null, reason: 'bad_json' };
+  const body = raw.slice(start, end + 1);
+  for (const candidate of [body, escapeRawControls(body)]) {
+    try {
+      return { reply: JSON.parse(candidate), reason: 'ok' };
+    } catch {
+      // The next candidate, or bad_json below.
+    }
   }
+  return { reply: null, reason: 'bad_json' };
+}
+
+// Without structured output the model sometimes writes a paragraph break as a
+// raw newline inside a string, which JSON.parse refuses: escape newlines,
+// carriage returns and tabs that sit inside strings.
+function escapeRawControls(json) {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (const ch of json) {
+    if (inString && !escaped && (ch === '\n' || ch === '\r' || ch === '\t')) {
+      out += ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : '\\t';
+      continue;
+    }
+    out += ch;
+    if (escaped) escaped = false;
+    else if (ch === '\\') escaped = inString;
+    else if (ch === '"') inString = !inString;
+  }
+  return out;
 }
 
 // One turn for [input] (validInput's output). Never throws. Returns
