@@ -97,7 +97,7 @@ const INTAKE = [
   ['goals.main', 'goals', 'What do you most want from training?', 'Get back the fitness I had at 30, and lose the gut.'],
   ['history.peak', 'history', 'What was your fittest?', 'Lifted 4 days a week for years, strong upper body. Legs always lagged.'],
   ['health.conditions', 'health', 'Anything about your health I should know?', 'Was ill for a while last year, mostly recovered. Some fatigue on bad days.'],
-  ['body.weight', 'body', 'What do you weigh?', '84'],
+  ['body.weight', 'body', 'What do you weigh?', '78'],
   ['activity.job', 'activity', 'What is your work like?', 'Desk, all day'],
   ['diet.alcohol', 'diet', 'Drinks in a normal week?', '10'],
   ['schedule.days', 'schedule', 'Which days can you train?', 'Monday, Wednesday, Friday, Saturday'],
@@ -129,7 +129,7 @@ function request(now, sim, overrides) {
     triggers: ['message'],
     now,
     profile: {
-      age: 41, bodyKg: 84, restingHr: 64, weekdays: ['Monday', 'Wednesday', 'Friday', 'Saturday'], time: '18:30',
+      age: 34, bodyKg: 78, restingHr: 60, weekdays: ['Monday', 'Wednesday', 'Friday', 'Saturday'], time: '18:30',
       kit: ['dumbbells'], cardio: 'walking', week: 7, weeks: 16,
     },
     intake: { answers: INTAKE, coachQuestions, finished: true, reaskDue: false },

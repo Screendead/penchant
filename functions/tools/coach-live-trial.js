@@ -54,7 +54,7 @@ function request(text) {
     triggers: ['message'],
     text,
     now: { date: '2026-12-09', weekday: 'Wednesday', time: '18:20' },
-    profile: { age: 36, bodyKg: 84, weekdays: ['Monday', 'Wednesday', 'Friday'], time: '18:00', kit: ['dumbbells'] },
+    profile: { age: 34, bodyKg: 78, weekdays: ['Monday', 'Wednesday', 'Friday'], time: '18:00', kit: ['dumbbells'] },
     intake: { answers: [{ id: 'push.strength', section: 'push', q: 'How hard should I push your strength?', a: '8' }] },
     memory: [],
     plan: {
