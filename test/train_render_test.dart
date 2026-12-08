@@ -1112,7 +1112,6 @@ class _Player {
 
 SessionPlan _playerPlan(SessionKind kind, int week) => weekSessions(
   week,
-  Track.normal,
   equipment: const <Equipment>{Equipment.dumbbells},
   cardio: CardioActivity.running,
 ).firstWhere((SessionPlan p) => p.kind == kind);
