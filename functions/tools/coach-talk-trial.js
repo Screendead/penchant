@@ -256,7 +256,7 @@ async function main() {
     const outcomes = check.reason === 'ok' ? sim.applyAll(actions, check.actions, turn.now) : [];
     actions.forEach((a, k) => {
       const o = outcomes[k];
-      const verdict = o == null ? '-' : o.applied ? 'ok' : `REFUSED ${o.reason}`;
+      const verdict = o == null ? '-' : o.applied ? `ok: ${o.summary}` : `REFUSED ${o.reason}`;
       const { type, ...rest } = a;
       const detail = type === 'set_week'
         ? `${rest.weekStart}: ${rest.sessions.map((s) => `${s.day} ${s.session.title} (${s.session.groups.flatMap((g) => g.steps.map((x) => stepWords(g, x))).join(', ')})`).join('; ')}`

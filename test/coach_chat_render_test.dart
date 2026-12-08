@@ -80,6 +80,12 @@ final List<CoachMessage> _conversation = <CoachMessage>[
     verdictGrade: Grade.d,
   ),
   CoachMessage(
+    role: MessageRole.coach,
+    at: DateTime(2026, 12, 7, 19, 42),
+    text: 'Four sessions in a row after two missed weeks, the last one heavy.',
+    commendation: 'Back on it',
+  ),
+  CoachMessage(
     role: MessageRole.event,
     at: DateTime(2026, 12, 8, 7, 0),
     text: 'Medal: four weeks running',
@@ -211,6 +217,22 @@ void main() {
           if (s.tap case final String label) {
             await tester.tap(find.text(label));
             await tester.pumpAndSettle();
+          }
+          // As tall as the conversation, so one PNG shows all of it.
+          if (s.messages.isNotEmpty) {
+            final ScrollableState list = tester.state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(ListView),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+            final double extra = list.position.maxScrollExtent;
+            if (extra > 0) {
+              tester.view.physicalSize = Size(width * 2, (844 + extra) * 2);
+              await tester.pumpAndSettle();
+            }
           }
         });
 

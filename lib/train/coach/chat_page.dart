@@ -536,7 +536,7 @@ class _Record extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox.square(
-                    dimension: 44,
+                    dimension: MediaQuery.textScalerOf(context).scale(44),
                     child: Center(
                       child: grade != null
                           ? Text(
@@ -547,7 +547,7 @@ class _Record extends StatelessWidget {
                             )
                           : StrokeIcon(
                               DialGlyph.check,
-                              size: 22,
+                              size: MediaQuery.textScalerOf(context).scale(22),
                               color: scheme.onPrimary,
                             ),
                     ),
@@ -767,7 +767,7 @@ class _Failed extends StatelessWidget {
               children: <Widget>[
                 StrokeIcon(
                   DialGlyph.alert,
-                  size: 18,
+                  size: MediaQuery.textScalerOf(context).scale(18),
                   color: scheme.onErrorContainer,
                 ),
                 const SizedBox(width: DialSpace.xs),
