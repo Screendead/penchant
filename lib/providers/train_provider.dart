@@ -324,9 +324,7 @@ final upcomingSessionsProvider =
           readiness: readiness,
           now: clock.now(),
           authored: coach?.weeks ?? const <AuthoredWeek>[],
-          menu: coach == null
-              ? null
-              : coachMenu(p.equipment, cardio: p.cardio),
+          menu: coach == null ? null : coachMenu(p.equipment, cardio: p.cardio),
         );
       });
     });

@@ -536,6 +536,20 @@ coach", with their words.
 **Stings never take a reward away.** Standing falls, the current streak resets and owed sessions pile up, but medals,
 commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no money stakes.
 
+## Where PR 1 departs from this contract
+
+- Replies are plain JSON described in the system prompt, not structured output: the full action union
+  compiled to a grammar the API refused as too large. Server and device check every action as before.
+- `snapshotOf(SessionPlan)` takes no menu; `planFromSnapshot` takes one.
+- Authored weeks are served whenever they exist, not only while "Let the coach run my plan" is on.
+- `coachState` read is `request.auth.uid == uid || resource.data.ownerID == request.auth.uid`, so the
+  ownerID query that backup and delete use is allowed.
+- The file envelope's overhead is 29 bytes (12 nonce, 16 tag, 1 version), not 33; `validSealedLarge` uses 29.
+- `CoachStore` writes outside `TrackerWrites`; the turn controller is `lib/train/coach/talk.dart`.
+- Not yet built: proactive turns and notifications 6050 to 6053, the ledger closing days, the Health,
+  Habits and "run my plan" switches in Settings, `results` in the request, restore and export of the two
+  collections (so `Account.ownedCollections` does not list them yet), and Dart tests of the applier.
+
 ## The three PRs
 
 **Merge order.** `claude/train-guided` first (the player, `Block.figure`/`howTo`, `lib/train/player/`, and the Start
