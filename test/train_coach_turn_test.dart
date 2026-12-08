@@ -75,7 +75,6 @@ CoachState state({bool habits = false, bool runsPlan = false}) => CoachState(
       km: 18.44,
       avgHr: 131,
       credit: WorkoutCredit.bonus,
-      creditWhy: 'Long ride on a rest day.',
     ),
   ],
   commitments: <Commitment>[
@@ -225,7 +224,14 @@ Map<String, Object?> request({
         text: 'Done.',
       ),
     ],
-    refused: const <ActionOutcome>[],
+    outcomes: const <ActionOutcome>[
+      ActionOutcome(
+        type: 'move_session',
+        applied: true,
+        summary: 'Moved Strength A to Thursday’s slot…',
+      ),
+      ActionOutcome(type: 'swap_exercise', applied: false, reason: 'off_menu'),
+    ],
     menu: menu,
     mealGuide: const <String>['Protein 104-143 g.'],
     week: 6,

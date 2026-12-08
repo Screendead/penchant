@@ -1155,8 +1155,9 @@ class _Stepper extends StatelessWidget {
                 tooltip: lessTip,
                 onPressed: onLess,
               ),
-              ConstrainedBox(
+              Container(
                 constraints: const BoxConstraints(minWidth: 56),
+                padding: const EdgeInsets.symmetric(horizontal: DialSpace.xs),
                 child: ExcludeSemantics(
                   child: Text(
                     value,

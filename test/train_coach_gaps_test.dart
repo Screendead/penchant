@@ -2,6 +2,7 @@
 // the coach (docs/fitness/coach-contract.md).
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'package:tracker/train/coach/messages.dart' show ActionOutcome;
 import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/coach/store.dart' show maxStateBytes;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/player/player_effects.dart';
@@ -25,6 +27,8 @@ import 'package:tracker/train/readiness.dart' show applyReadiness;
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart' show logFact;
 import 'package:tracker/train/train_actions.dart' show lastSetsOf;
+
+import 'fake_sealer.dart';
 
 // Monday 7 December 2026.
 final DateTime mon = DateTime(2026, 12, 7);
@@ -119,7 +123,7 @@ void main() {
       expect(back.withNextDay(Felt.good).results, hasLength(2));
     });
 
-    test('a log at every bound fits 4000 bytes after the drops', () {
+    test('a log at every bound fits 4000 bytes after the drops', () async {
       final String cue = '𝄞' * 60;
       final StepSpec step = StepSpec(
         variant: 'goblet-squat-db',
@@ -167,6 +171,12 @@ void main() {
         utf8.encode(jsonEncode(content)).length,
         lessThanOrEqualTo(maxLogContentBytes),
       );
+      // firestore.rules bounds `sealed` to 4125 bytes.
+      final Uint8List sealed = await FakeSealer().seal(
+        content,
+        context: 'trainingSessions/l',
+      );
+      expect(sealed.length, lessThanOrEqualTo(4125));
       final SessionLog back = SessionLogContent.read('l', content)!.log;
       expect(back.results, hasLength(24));
       expect(back.served!.spec.steps, hasLength(20));
@@ -685,5 +695,39 @@ void main() {
         applyReadiness(table, const Readiness(ReadinessLevel.rest)).key,
       );
     });
+  });
+
+  test('the new lists at their bounds take a small share of the state', () {
+    final CoachState full = CoachState(
+      workouts: <WorkoutRecord>[
+        for (int i = 0; i < maxWorkouts; i++)
+          WorkoutRecord(
+            id: 'w${100000 + i}',
+            start: DateTime(2026, 12, 1, 7, 30),
+            minutes: 1440,
+            activity: '𝄞' * 30,
+            km: 999.99,
+            avgHr: 250,
+            credit: WorkoutCredit.counts,
+            creditRef: SessionRef(DateTime(2026, 12, 1), 99),
+          ),
+      ],
+      commitments: <Commitment>[
+        for (int i = 0; i < maxCommitments; i++)
+          Commitment(
+            id: 'k${100000 + i}',
+            what: '𝄞' * 200,
+            made: DateTime(2026, 12, 1),
+            by: DateTime(2026, 12, 29),
+            measure: CommitMeasure.minutes,
+            target: 1500,
+            status: CommitStatus.broken,
+            have: 1499,
+            settledOn: DateTime(2026, 12, 30),
+          ),
+      ],
+    );
+    final int bytes = utf8.encode(jsonEncode(full.toJson())).length;
+    expect(bytes, lessThan(maxStateBytes ~/ 4));
   });
 }

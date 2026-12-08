@@ -24,7 +24,7 @@ const int maxPurchases = 30;
 const int maxCheckIns = 3;
 const int maxMoves = 60;
 const int maxWorkouts = 120;
-const int maxCommitments = 40;
+const int maxCommitments = 20;
 
 /// Open commitments at once (Claude's choice).
 const int maxOpenCommitments = 5;
@@ -46,7 +46,6 @@ class WorkoutRecord {
     this.avgHr,
     this.credit,
     this.creditRef,
-    this.creditWhy,
   });
 
   /// `w<n>`, never reused.
@@ -62,24 +61,23 @@ class WorkoutRecord {
 
   /// The planned session it counts as, for [WorkoutCredit.counts].
   final SessionRef? creditRef;
-  final String? creditWhy;
 
   static final RegExp idPattern = RegExp(r'^w\d{1,6}$');
 
   DateTime get end => start.add(Duration(minutes: minutes));
 
-  WorkoutRecord credited(WorkoutCredit how, SessionRef? ref, String why) =>
-      WorkoutRecord(
-        id: id,
-        start: start,
-        minutes: minutes,
-        activity: activity,
-        km: km,
-        avgHr: avgHr,
-        credit: how,
-        creditRef: ref,
-        creditWhy: why,
-      );
+  // The coach's reason lives in its message's action line, not here: the
+  // state holds up to [maxWorkouts] of these under its size cap.
+  WorkoutRecord credited(WorkoutCredit how, SessionRef? ref) => WorkoutRecord(
+    id: id,
+    start: start,
+    minutes: minutes,
+    activity: activity,
+    km: km,
+    avgHr: avgHr,
+    credit: how,
+    creditRef: ref,
+  );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
@@ -90,7 +88,6 @@ class WorkoutRecord {
     'avgHr': ?avgHr,
     'credit': ?credit?.name,
     if (creditRef case final SessionRef r) 'creditRef': '$r',
-    'creditWhy': ?creditWhy,
   };
 
   static WorkoutRecord? fromJson(Object? json) {
@@ -113,7 +110,6 @@ class WorkoutRecord {
       avgHr: intIn(m['avgHr'], 30, 250),
       credit: byName(WorkoutCredit.values, m['credit']),
       creditRef: SessionRef.parse(m['creditRef']),
-      creditWhy: textIn(m['creditWhy'], 200),
     );
   }
 }

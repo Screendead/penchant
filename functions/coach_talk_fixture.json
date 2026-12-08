@@ -1757,8 +1757,18 @@
         "text": "Done."
       }
     ],
-    "refused": [],
-    "applied": [],
+    "refused": [
+      {
+        "type": "swap_exercise",
+        "reason": "off_menu"
+      }
+    ],
+    "applied": [
+      {
+        "type": "move_session",
+        "summary": "Moved Strength A to Thursday’s slot…"
+      }
+    ],
     "commitments": [
       {
         "id": "k1",

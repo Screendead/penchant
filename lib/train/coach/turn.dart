@@ -238,7 +238,7 @@ Map<String, Object?> coachTurnRequest({
   required Readiness readiness,
   required List<SessionLog> logs,
   required List<CoachMessage> chat,
-  required List<ActionOutcome> refused,
+  required List<ActionOutcome> outcomes,
   required CoachMenu menu,
   required List<String> mealGuide,
   Map<String, IntakeQuestion> questions = const <String, IntakeQuestion>{},
@@ -466,14 +466,14 @@ Map<String, Object?> coachTurnRequest({
     ],
     'refused': <Map<String, Object?>>[
       for (final ActionOutcome o
-          in refused
+          in outcomes
               .where((ActionOutcome o) => !o.applied)
               .take(maxActionsPerReply))
         <String, Object?>{'type': o.type, 'reason': o.reason ?? 'refused'},
     ],
     'applied': <Map<String, Object?>>[
       for (final ActionOutcome o
-          in refused
+          in outcomes
               .where((ActionOutcome o) => o.applied)
               .take(maxActionsPerReply))
         <String, Object?>{

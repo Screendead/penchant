@@ -7,7 +7,8 @@ clean week, and the hand-off to the Apple Watch. There is no safety screen, doct
 built to. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's View menu.
 
 **What leaves the device.** Nothing read from Health or the journal, except through the coach's switches in Train
-settings, each off by default (Jack, 2026-12-08; Coach switches, below): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
+settings, each off by default (Jack, 2026-12-08; Coach switches, below; the Health one sends weekly trends, daily
+steps and workout minutes, and each recent workout's type, start, length, distance and average heart rate): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
 device, and only its plain sentences are shown; the coach is sent its level alone. The two
 Firestore collections below hold the profile and the session logs, sealed. Notifications carry a session's title and
 length, never a Health figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) through

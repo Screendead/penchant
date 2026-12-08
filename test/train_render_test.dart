@@ -1179,6 +1179,8 @@ void main() {
                 hrMax: _hrMax,
                 now: () => t,
                 effects: PlayerEffects.none,
+                lastSets: scene.value.lastSets,
+                inPounds: scene.value.inPounds,
               ),
             ),
           ),
@@ -1217,11 +1219,19 @@ void main() {
 // The session player at a moment: a plan, then taps (or none) each followed
 // by a jump of the clock.
 class _Player {
-  const _Player(this.plan, this.script, {this.size = const Size(390, 844)});
+  const _Player(
+    this.plan,
+    this.script, {
+    this.size = const Size(390, 844),
+    this.lastSets = const <String, LastSet>{},
+    this.inPounds = false,
+  });
 
   final SessionPlan plan;
   final List<(String?, Duration)> script;
   final Size size;
+  final Map<String, LastSet> lastSets;
+  final bool inPounds;
 }
 
 SessionPlan _playerPlan(SessionKind kind, int week) => weekSessions(
@@ -1252,6 +1262,14 @@ final Map<String, _Player> _players = <String, _Player>{
         (SessionPlayerPage.doneLabel, Duration(seconds: 20)),
         (SessionPlayerPage.pauseTooltip, Duration(minutes: 2)),
       ]),
+  'player-set-last-lb': _Player(
+    _playerPlan(SessionKind.strength, 9),
+    const <(String?, Duration)>[
+      (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
+    ],
+    lastSets: <String, LastSet>{'goblet-squat-db': (reps: 12, kg: 16)},
+    inPounds: true,
+  ),
   'player-cardio': _Player(
     _playerPlan(SessionKind.intervals, 10),
     const <(String?, Duration)>[

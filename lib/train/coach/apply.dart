@@ -540,11 +540,7 @@ String _day(DateTime d) => weekdayName(d);
         null,
       );
 
-    case CreditWorkout(
-      :final String workout,
-      :final SessionRef? session,
-      :final String why,
-    ):
+    case CreditWorkout(:final String workout, :final SessionRef? session):
       final int i = s.workouts.indexWhere((WorkoutRecord w) => w.id == workout);
       if (i < 0) throw const _Refused('no_workout');
       final WorkoutRecord w = s.workouts[i];
@@ -557,7 +553,7 @@ String _day(DateTime d) => weekdayName(d);
         return (
           s.copyWith(
             workouts: <WorkoutRecord>[...s.workouts]
-              ..[i] = w.credited(WorkoutCredit.bonus, null, why),
+              ..[i] = w.credited(WorkoutCredit.bonus, null),
           ),
           'Rewarded on top: $what',
           null,
@@ -590,7 +586,7 @@ String _day(DateTime d) => weekdayName(d);
       return (
         s.copyWith(
           workouts: <WorkoutRecord>[...s.workouts]
-            ..[i] = w.credited(WorkoutCredit.counts, session, why),
+            ..[i] = w.credited(WorkoutCredit.counts, session),
         ),
         'Counted $what as ${_day(session.day)}’s session',
         null,

@@ -166,7 +166,7 @@ class CoachTalk {
       if (text != null && retryOf == null)
         CoachMessage(role: MessageRole.person, at: now, text: text),
     ];
-    final List<ActionOutcome> refused =
+    final List<ActionOutcome> outcomes =
         chat.reversed
             .where((CoachMessage m) => m.role == MessageRole.coach)
             .firstOrNull
@@ -203,7 +203,7 @@ class CoachTalk {
       chat: chat
           .where((CoachMessage m) => m.role != MessageRole.event)
           .toList(),
-      refused: refused,
+      outcomes: outcomes,
       menu: menu,
       mealGuide: nutritionFor(
         profile,
