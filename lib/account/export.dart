@@ -325,6 +325,8 @@ String exportJson(AccountData data, DateTime exportedAt) {
     'checkIns': documents(data.checkIns),
     'trainingProfiles': documents(data.trainingProfiles),
     'trainingSessions': documents(data.trainingSessions),
+    'coachState': documents(data.coachState),
+    'coachMessages': documents(data.coachMessages),
   });
 }
 
