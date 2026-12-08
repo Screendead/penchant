@@ -34,7 +34,7 @@ final coachHealthShareProvider = FutureProvider.autoDispose<CoachHealthShare?>((
   final bool series = ref.watch(
     trainingProfileProvider.select(
       (AsyncValue<TrainingProfile?> p) =>
-          (p.value?.coachHealthSeen ?? 0) >= coachHealthWords,
+          (p.value?.coachHealthSeen ?? 0) >= coachHealthSeriesWords,
     ),
   );
   final Map<HealthMetric, Map<DateTime, double>> daily =

@@ -57,6 +57,7 @@ import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/design/motion_binding.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
+import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/train_nudges.dart';
@@ -229,6 +230,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(dailyNudgeStartupProvider, (_, _) {});
     ref.listen(trainNudgesProvider, (_, _) {});
     ref.listen(trainWatchProvider, (_, _) {});
+    ref.listen(sessionHeartFillProvider, (_, _) {});
     ref.listen<bool>(pendingTrainOpenProvider, (_, _) => _openPendingTrain());
     ref.listen(quitWhenSyncedProvider, (_, _) {});
 

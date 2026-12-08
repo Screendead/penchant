@@ -78,6 +78,14 @@ final List<SessionLog> logs = <SessionLog>[
     effort: 14,
     feltAfter: Felt.good,
     note: 'Squats felt heavy.',
+    heart: SessionHeart(
+      minutes: 31,
+      avgBpm: 138,
+      maxBpm: 171,
+      below: 4,
+      within: 16,
+      above: 11,
+    ),
   ),
 ];
 
@@ -267,10 +275,10 @@ void main() {
     expect(without(on, 'health'), request());
   });
 
-  test('Health on after agreeing to the new words: adds the two series', () {
+  test('Health on after agreeing to the series words: adds the two series', () {
     final Map<String, Object?> on = request(
       shareHealth: true,
-      seen: coachHealthWords,
+      seen: coachHealthSeriesWords,
     );
     final Map<String, Object?> h = on['health']! as Map<String, Object?>;
     expect(h.keys.toSet(), <String>{
@@ -290,6 +298,34 @@ void main() {
     ]);
     expect(without(on, 'health'), request());
     expect(jsonEncode(on), isNot(contains('istance')));
+  });
+
+  test('Health on under the newest words: each log adds its heart rate', () {
+    final Map<String, Object?> on = request(
+      shareHealth: true,
+      seen: coachHealthWords,
+    );
+    final Map<String, Object?> series = request(
+      shareHealth: true,
+      seen: coachHealthSeriesWords,
+    );
+    expect(without(on, 'logs'), without(series, 'logs'));
+    final List<Object?> sent = on['logs']! as List<Object?>;
+    expect((sent.single! as Map<String, Object?>)['heart'], <String, Object?>{
+      'minutes': 31,
+      'avgBpm': 138,
+      'maxBpm': 171,
+      'belowMin': 4,
+      'inMin': 16,
+      'aboveMin': 11,
+    });
+    for (final Map<String, Object?> r in <Map<String, Object?>>[
+      request(),
+      request(seen: coachHealthWords),
+      series,
+    ]) {
+      expect(jsonEncode(r['logs']), isNot(contains('heart')));
+    }
   });
 
   test('habits on: daily totals by habit, and nothing else of an entry', () {

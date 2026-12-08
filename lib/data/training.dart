@@ -45,6 +45,7 @@ const String sessionNoteField = 'note';
 const String servedField = 'served';
 const String sessionRefField = 'ref';
 const String makesUpField = 'makesUp';
+const String heartField = 'hr';
 
 const int minBirthYear = 1900;
 const int maxBirthYear = 2100;
@@ -169,6 +170,7 @@ class SessionLogContent {
     servedField: ?log.served?.toJson(),
     sessionRefField: ?log.ref,
     makesUpField: ?log.makesUp,
+    heartField: ?log.heart?.toJson(),
   };
 
   /// Never throws. Null when the session's key, day or outcome will not
@@ -197,6 +199,7 @@ class SessionLogContent {
         served: SessionSnapshot.fromJson(content[servedField]),
         ref: _ref(content[sessionRefField]),
         makesUp: _ref(content[makesUpField]),
+        heart: SessionHeart.fromJson(content[heartField]),
       ),
       zone: readZone(content[zoneField]),
       feltNextDayAt: readWrittenAt(content[feltNextDayAtField]),

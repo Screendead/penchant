@@ -3,6 +3,7 @@
 // session shape mirrors WorkoutKit's CustomWorkout (warm-up, repeated
 // groups, cool-down) so the Watch hand-off is a direct translation.
 
+import 'package:tracker/train/coach/read.dart' show intIn, mapIn;
 import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
 
 /// What a session trains. `snack` is a few minutes of movement in the day,
@@ -129,8 +130,11 @@ enum Equipment {
 }
 
 /// The Health switch's words: 1 named the weekly summary, 2 adds daily steps
-/// and workout minutes.
-const int coachHealthWords = 2;
+/// and workout minutes, 3 adds each session's heart rate against its target.
+const int coachHealthWords = 3;
+
+/// The words that first named the day-by-day steps and workout minutes.
+const int coachHealthSeriesWords = 2;
 
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
@@ -219,6 +223,78 @@ class TrainingProfile {
 
 enum SessionOutcome { done, partial, skipped }
 
+/// A session's heart rate from its Health workout, read on the device:
+/// minutes against each step's heart-rate target, and the beats per minute.
+class SessionHeart {
+  const SessionHeart({
+    required this.minutes,
+    required this.avgBpm,
+    required this.maxBpm,
+    this.below = 0,
+    this.within = 0,
+    this.above = 0,
+  });
+
+  /// The workout's length.
+  final int minutes;
+  final int avgBpm;
+  final int maxBpm;
+
+  /// Minutes of steps with a heart-rate target, by where the minute's mean
+  /// fell; zero all three when the session had no such step.
+  final int below;
+  final int within;
+  final int above;
+
+  int get targeted => below + within + above;
+
+  // Short keys: the log's whole envelope must stay inside the sealed field's
+  // 4 KiB.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'm': minutes,
+    'a': avgBpm,
+    'x': maxBpm,
+    if (targeted > 0) ...<String, Object?>{'b': below, 'i': within, 'o': above},
+  };
+
+  /// Never throws; null for anything out of range.
+  static SessionHeart? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final int? minutes = intIn(m['m'], 1, 600);
+    final int? avg = intIn(m['a'], 30, 250);
+    final int? max = intIn(m['x'], 30, 250);
+    if (minutes == null || avg == null || max == null || max < avg) {
+      return null;
+    }
+    final int below = intIn(m['b'], 0, 600) ?? 0;
+    final int within = intIn(m['i'], 0, 600) ?? 0;
+    final int above = intIn(m['o'], 0, 600) ?? 0;
+    if (below + within + above > minutes) return null;
+    return SessionHeart(
+      minutes: minutes,
+      avgBpm: avg,
+      maxBpm: max,
+      below: below,
+      within: within,
+      above: above,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SessionHeart &&
+      other.minutes == minutes &&
+      other.avgBpm == avgBpm &&
+      other.maxBpm == maxBpm &&
+      other.below == below &&
+      other.within == within &&
+      other.above == above;
+
+  @override
+  int get hashCode =>
+      Object.hash(minutes, avgBpm, maxBpm, below, within, above);
+}
+
 /// How the person felt: straight after, and the next morning.
 enum Felt { good, fine, drained, worse }
 
@@ -237,6 +313,7 @@ class SessionLog {
     this.served,
     this.ref,
     this.makesUp,
+    this.heart,
   });
 
   final String id;
@@ -263,7 +340,14 @@ class SessionLog {
   /// The ref of the owed session this one makes up.
   final String? makesUp;
 
-  SessionLog withNextDay(Felt? felt) => SessionLog(
+  /// Heart rate from the matching Health workout, once one was found.
+  final SessionHeart? heart;
+
+  SessionLog withNextDay(Felt felt) => _with(feltNextDay: felt);
+
+  SessionLog withHeart(SessionHeart heart) => _with(heart: heart);
+
+  SessionLog _with({Felt? feltNextDay, SessionHeart? heart}) => SessionLog(
     id: id,
     sessionKey: sessionKey,
     plannedFor: plannedFor,
@@ -271,11 +355,12 @@ class SessionLog {
     loggedAt: loggedAt,
     effort: effort,
     feltAfter: feltAfter,
-    feltNextDay: felt,
+    feltNextDay: feltNextDay ?? this.feltNextDay,
     note: note,
     served: served,
     ref: ref,
     makesUp: makesUp,
+    heart: heart ?? this.heart,
   );
 }
 

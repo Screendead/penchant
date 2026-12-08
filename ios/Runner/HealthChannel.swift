@@ -336,10 +336,94 @@ enum HealthChannel {
             }
           }
         }
+      case "workouts", "heartRateByMinute":
+        guard let args = call.arguments as? [String: Any],
+          let from = (args["start"] as? NSNumber)?.int64Value, let to = (args["end"] as? NSNumber)?.int64Value,
+          from < to, to - from <= (call.method == "workouts" ? 8 * 86_400_000 : maxHeartMinutes * 60_000)
+        else {
+          result(FlutterError(code: "bad-arguments", message: "\(call.method) takes start and end", details: nil))
+          return
+        }
+        let reply: (Result<FlutterStandardTypedData, Error>) -> Void = { outcome in
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let data): result(data)
+            case .failure(let error): result(flutterError(error))
+            }
+          }
+        }
+        if call.method == "workouts" {
+          workoutSpans(from: from, to: to, completion: reply)
+        } else {
+          heartRateByMinute(from: from, to: to, completion: reply)
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  // Train's heart rate against a session's targets: the workouts that
+  // started in the range, then one workout's heart rate minute by minute.
+  // Read on the device only; Dart keeps a summary on the session's sealed log.
+  static let maxHeartMinutes: Int64 = 600
+
+  // Flat [start ms, end ms, ...], oldest first.
+  private static func workoutSpans(
+    from: Int64, to: Int64, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let predicate = NSPredicate(
+      format: "%K >= %@ AND %K < %@",
+      HKPredicateKeyPathStartDate, start as NSDate, HKPredicateKeyPathStartDate, end as NSDate)
+    let query = HKSampleQuery(
+      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 50,
+      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+    ) { _, samples, error in
+      if let error, !isNoData(error) {
+        completion(.failure(error))
+        return
+      }
+      var flat: [Double] = []
+      for case let workout as HKWorkout in samples ?? [] {
+        flat.append(workout.startDate.timeIntervalSince1970 * 1000)
+        flat.append(workout.endDate.timeIntervalSince1970 * 1000)
+      }
+      completion(.success(FlutterStandardTypedData(float64: flat.withUnsafeBufferPointer { Data(buffer: $0) })))
+    }
+    store.execute(query)
+  }
+
+  // Flat [mean, max, ...] per minute from start, NaN for a minute without a
+  // reading.
+  private static func heartRateByMinute(
+    from: Int64, to: Int64, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let bpm = HKUnit.count().unitDivided(by: .minute())
+    let query = HKStatisticsCollectionQuery(
+      quantityType: HKQuantityType(.heartRate),
+      quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
+      options: [.discreteAverage, .discreteMax], anchorDate: start,
+      intervalComponents: DateComponents(minute: 1))
+    query.initialResultsHandler = { _, collection, error in
+      if let error, !isNoData(error) {
+        completion(.failure(error))
+        return
+      }
+      let minutes = Int((Double(to - from) / 60_000).rounded(.up))
+      var flat = [Double](repeating: .nan, count: minutes * 2)
+      collection?.enumerateStatistics(from: start, to: end) { stats, _ in
+        let i = Int(stats.startDate.timeIntervalSince(start) / 60)
+        guard i >= 0, i < minutes else { return }
+        if let mean = stats.averageQuantity()?.doubleValue(for: bpm) { flat[2 * i] = mean }
+        if let max = stats.maximumQuantity()?.doubleValue(for: bpm) { flat[2 * i + 1] = max }
+      }
+      completion(.success(FlutterStandardTypedData(float64: flat.withUnsafeBufferPointer { Data(buffer: $0) })))
+    }
+    store.execute(query)
   }
 
   // Train's distance medals: the walking, running and cycling distance of the

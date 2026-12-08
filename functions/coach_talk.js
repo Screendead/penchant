@@ -27,7 +27,9 @@ How you work
   for the next two weeks, their logs with each session as it was served, the ledger of what was
   scheduled and what happened, their stats, recent meals, the last messages between you, and the menu
   of exercise variants their kit allows. Health and habit figures come only when they have switched
-  sharing on. The evidence below is your reference for training, recovery and food.
+  sharing on; with Health shared, a log's heart is its workout's heart rate: the minutes below, in and
+  above its steps' heart-rate targets, and the average and peak bpm. The evidence below is your
+  reference for training, recovery and food.
 - Reply with a message to them and the actions that carry out what you say. If you tell them something
   changed, the action that changes it must be in the same reply. Nothing changes unless you send an
   action. If an action of yours was refused last turn, the request says why. Fix it or tell them.
@@ -456,6 +458,17 @@ const REQUEST = S.obj(
           minutes: S.int(0, 600),
           makesUp: S.str(14, { pattern: REF }),
           spec: SPEC_IN,
+          heart: S.obj(
+            {
+              minutes: S.int(1, 600),
+              avgBpm: S.int(30, 250),
+              maxBpm: S.int(30, 250),
+              belowMin: S.int(0, 600),
+              inMin: S.int(0, 600),
+              aboveMin: S.int(0, 600),
+            },
+            ['minutes', 'avgBpm', 'maxBpm'],
+          ),
         },
         ['day', 'title', 'outcome'],
       ),

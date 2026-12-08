@@ -9,7 +9,8 @@ built to. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's Vi
 **What leaves the device.** Nothing read from Health or the journal, except through the coach's switches in Train
 settings, each off by default (Jack, 2026-12-08; Coach switches, below): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
 device, and only its plain sentences are shown; the coach is sent its level alone. The two
-Firestore collections below hold the profile and the session logs, sealed. Notifications carry a session's title and
+Firestore collections below hold the profile and the session logs, sealed; a log carries its workout's heart-rate
+summary (below). Notifications carry a session's title and
 length, never a Health figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) through
 WorkoutKit on the phone; the Watch app itself holds nothing of Train's.
 
@@ -127,7 +128,8 @@ and remembered.
 lets the coach send its turns unasked; it changes when a request goes, never what it holds. "Share Health with your
 coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary; the day-by-day `steps` and `workoutMinutes`
 (14 days) go only once `coachHealthSeen` reaches `coachHealthWords` (2), the wording that names them, and until then
-the row asks once inline. Workout distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the
+the row asks once inline (`coachHealthSeriesWords`). Each log's `heart` goes only under words version 3
+(`coachHealthWords`), which name it; until the person agrees the row asks again. Workout distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the
 same answer as the intake's `habits.share`) sends `habits`: each unarchived, readable habit's name, unit and daily
 totals for 28 days from its creation (`coachHabitShares`, counted as Trends counts), never notes, tags, triggers,
 times, urges or check-ins, and never in a notification. `coachTurnRequest` gates every block on its switch itself.
@@ -180,3 +182,16 @@ plan" is on, starts one turn with no words from the person for whatever is due (
 the Sunday-evening verdict, a finished intake, a check-in whose time came, or 48 hours quiet), at most 6 a day.
 Notices 6050 (quiet) and 6051 to 6053 (check-ins) carry fixed words and no figures; a tap opens the chat and starts
 the turn. Details in `docs/fitness/coach-contract.md`, "Where PR 1 departs".
+
+**Heart rate against target** (`lib/train/session_heart.dart`, `lib/train/widgets/session_heart_line.dart`,
+`test/train_session_heart_test.dart`; Jack, 2026-12-08). For a session that happened, the device finds the Health
+workout that started on its planned day nearest the plan's length (`workouts` in `HealthChannel.swift`, which also
+finds the Watch's WorkoutKit workouts), reads its heart rate minute by minute (`heartRateByMinute`, at most 600
+minutes) and counts each minute's mean against the target of the step its middle falls in, timing the plan from the
+workout's start up to its first untimed step. `SessionHeart` (minutes, mean and peak bpm, minutes below, in and above)
+is stored on the sealed log under `hr` with one-letter keys, about 50 bytes of the field's 4 KiB. `SessionHeartFill`
+(kept alive by MyApp, iOS only) fills logs of the last 2 days that have none, retrying after 10 minutes when the logs
+or the Watch's finished set change. The after-session sheet shows it before logging when given `session`
+(`PendingSessionHeart`); a log row shows `SessionHeartText(log.heart!)`. Heart rate was already in `readTypes`, so
+`healthReadTypesVersion` is unchanged. A build from before this field rewrites a log without it when it saves the
+next-day answer.

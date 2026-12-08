@@ -533,17 +533,20 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
       'Heart, sleep and VO2max trends, and 14 days of steps and workout '
       'minutes.';
   static const String healthAgainSubtitle =
-      'Your coach can also see daily steps and workout minutes. Tap to '
-      'choose; until then it gets the weekly trends alone.';
+      'Your coach can also see daily steps, workout minutes and each '
+      'session’s heart rate. Tap to choose; until then it gets what you '
+      'agreed to before.';
   static const String healthTitle = 'Share Health with your coach?';
-  static const String healthAgainTitle = 'Share steps and workouts too?';
+  static const String healthAgainTitle = 'Share more with your coach?';
   static const String healthDisclosure =
       'Each time you ask your coach, or it acts on its own, these go to '
       'Penchant’s server and on to Anthropic’s Claude: your average heart '
       'rate variability, resting heart rate and sleep for the last week and '
       'the week before; your VO2max over the last four weeks and the four '
-      'before; and your steps and workout minutes for each of the last 14 '
-      'days. Workout distance stays on this device, for your medals. Nothing '
+      'before; your steps and workout minutes for each of the last 14 '
+      'days; and, for each session of the last 28 days, its workout’s average and '
+      'peak heart rate and the minutes it spent below, in and above its '
+      'target. Workout distance stays on this device, for your medals. Nothing '
       'else from Health is sent. Anthropic does not use it for training and '
       'deletes it within 30 days. Switch this off to stop sending.';
   static const String habitsLabel = 'Share habits with your coach';

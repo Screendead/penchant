@@ -1623,7 +1623,15 @@
         "outcome": "done",
         "effort": 14,
         "after": "good",
-        "note": "Squats felt heavy."
+        "note": "Squats felt heavy.",
+        "heart": {
+          "minutes": 31,
+          "avgBpm": 138,
+          "maxBpm": 171,
+          "belowMin": 4,
+          "inMin": 16,
+          "aboveMin": 11
+        }
       }
     ],
     "ledger": [],

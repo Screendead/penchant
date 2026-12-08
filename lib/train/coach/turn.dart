@@ -256,6 +256,8 @@ Map<String, Object?> coachTurnRequest({
     for (final IntakeQuestion q in state.intake.coachQuestions) q.id: q,
   };
   final DateTime logsFrom = addDays(today, -logDays);
+  final bool heart =
+      profile.coachSeesHealth && profile.coachHealthSeen >= coachHealthWords;
   return <String, Object?>{
     'v': requestVersion,
     'triggers': <String>[for (final CoachTrigger t in triggers) t.name],
@@ -376,6 +378,7 @@ Map<String, Object?> coachTurnRequest({
           if (l.served?.minutes case final int m) 'minutes': m.clamp(0, 600),
           'makesUp': ?l.makesUp,
           'spec': ?l.served?.spec.toJson(),
+          if (heart) 'heart': ?_heartJson(l.heart),
         },
     ],
     'ledger': <Map<String, Object?>>[
@@ -464,7 +467,7 @@ Map<String, Object?> coachTurnRequest({
     'menu': menu.toJson(),
     if (profile.coachSeesHealth && health != null)
       'health': health.toJson(
-        series: profile.coachHealthSeen >= coachHealthWords,
+        series: profile.coachHealthSeen >= coachHealthSeriesWords,
       ),
     if (state.seesHabits && habits != null)
       'habits': <Map<String, Object?>>[
@@ -474,6 +477,21 @@ Map<String, Object?> coachTurnRequest({
 }
 
 int _within(int v, int low, int high) => v.clamp(low, high);
+
+// A session's heart rate as `coach_talk.js` accepts it: minutes against the
+// steps' targets only when the session had one.
+Map<String, Object?>? _heartJson(SessionHeart? h) => h == null
+    ? null
+    : <String, Object?>{
+        'minutes': h.minutes,
+        'avgBpm': h.avgBpm,
+        'maxBpm': h.maxBpm,
+        if (h.targeted > 0) ...<String, Object?>{
+          'belowMin': h.below,
+          'inMin': h.within,
+          'aboveMin': h.above,
+        },
+      };
 
 /// [stats] in the shape `coach_talk.js` accepts: flat, each figure in its
 /// range, the share left out when there is none.
