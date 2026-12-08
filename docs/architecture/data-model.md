@@ -152,3 +152,7 @@ parses every query chained from `.collection(...)` in `lib/` and fails when one 
 lacks, when a `where` with a Firestore filter argument or an `orderBy` sits outside such a chain, or when a chain uses
 `limitToLast` (whose reversed sorts it does not model). The delta read's `ownerID` + `updatedAt` range has its own
 (`activities`: `ownerID` asc, `updatedAt` asc); nothing reads every day note, so they have none.
+
+**Train** (`training.md`). `trainingProfiles/{uid}` (one per person, read by an `ownerID` query because a get of a
+missing document is denied) and `trainingSessions` (`ownerID` and a `createdAt` window newest first, index as `urges`):
+both born sealed, plaintext `ownerID` and `createdAt` only, updates change `sealed` alone, owner-only reads and deletes.

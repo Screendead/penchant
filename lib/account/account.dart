@@ -17,6 +17,8 @@ class AccountData {
     this.dayNotes = const <StoredDocument>[],
     this.urges = const <StoredDocument>[],
     this.checkIns = const <StoredDocument>[],
+    this.trainingProfiles = const <StoredDocument>[],
+    this.trainingSessions = const <StoredDocument>[],
   });
 
   final List<StoredDocument> vices;
@@ -24,6 +26,8 @@ class AccountData {
   final List<StoredDocument> dayNotes;
   final List<StoredDocument> urges;
   final List<StoredDocument> checkIns;
+  final List<StoredDocument> trainingProfiles;
+  final List<StoredDocument> trainingSessions;
 }
 
 // Thrown by signOut and deleteAccount when entries recorded on this device
@@ -74,6 +78,8 @@ class Account {
     'dayNotes',
     'urges',
     'checkIns',
+    'trainingProfiles',
+    'trainingSessions',
   ];
 
   User _signedInUser() {
@@ -194,6 +200,8 @@ class Account {
       dayNotes: await _readOwned('dayNotes', uid),
       urges: await _readOwned('urges', uid),
       checkIns: await _readOwned('checkIns', uid),
+      trainingProfiles: await _readOwned('trainingProfiles', uid),
+      trainingSessions: await _readOwned('trainingSessions', uid),
     );
   }
 

@@ -201,6 +201,7 @@ exist; raise the cap only with Jack's say-so.
 | `platform.md` | Mac helpers (`PenchantMenuBar`, `PenchantSync`), Swift packages, `lib/firebase_init.dart`, API key, macOS auth fields |
 | `server.md` | `functions/index.js`, `monthlySummaries`, `dailyOrphanCleanup`, the callables' shared limits |
 | `design.md` | `lib/design/`, fonts, habit colours, `lib/report/`, `lib/app_lock/` |
+| `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift` |
 
 Flutter over Firebase Auth + Firestore (project `screendead-vice-tracker`) for iOS 15+ and macOS 12+ only; both
 platforms are bundle ID `com.screendead.penchant` on one Firebase iOS app registration. The app is Penchant and its UI
@@ -271,6 +272,11 @@ keeps nothing of the user's after a run.
 
 **Server side** (`server.md`). `functions/index.js`: the scheduled `monthlySummaries` (reads only `viceID` and
 `quantity`) and `dailyOrphanCleanup` (dry while `DELETE_ORPHANED_DATA` is false), and the Claude callables.
+
+**Train** (`training.md`). A training programme whose rules and numbers come only from `docs/fitness/evidence.md`.
+A warning sign is stored as `feltAfter == worse` and stops the plan, so check-in answers are written only through
+`lib/train/train_actions.dart`; only new safety answers restamp `screenedAt`. Nothing read from Health leaves the
+device.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

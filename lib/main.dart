@@ -58,6 +58,9 @@ import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/design/motion_binding.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
+import 'package:tracker/train/train_nudges.dart';
+import 'package:tracker/train/train_page.dart';
+import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/app_lock/app_lock.dart';
 import 'package:tracker/app_lock/app_lock_gate.dart';
 import 'package:tracker/widgets/info_box.dart';
@@ -152,6 +155,43 @@ class _MyAppState extends ConsumerState<MyApp> {
     if (!showing) navigator.pushNamed(NoteSearchPage.route);
   }
 
+  // Brings Train to the top, or leaves it there if it already is.
+  void _openTrain() {
+    final NavigatorState? navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    bool showing = false;
+    navigator.popUntil((Route<dynamic> top) {
+      showing = top.settings.name == TrainPage.route;
+      return true;
+    });
+    if (!showing) navigator.pushNamed(TrainPage.route);
+  }
+
+  // A Train notification's tap: Train, once someone is signed in. After the
+  // frame, so a sign-in's pop to the first route has already run.
+  void _openPendingTrain() {
+    if (!ref.read(pendingTrainOpenProvider) ||
+        ref.read(userProvider).value == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final NavigatorState? navigator = navigatorKey.currentState;
+      if (!mounted ||
+          navigator == null ||
+          !ref.read(pendingTrainOpenProvider) ||
+          ref.read(userProvider).value == null) {
+        return;
+      }
+      ref.read(pendingTrainOpenProvider.notifier).clear();
+      bool showing = false;
+      navigator.popUntil((Route<dynamic> top) {
+        showing = top.settings.name == trainRoute;
+        return true;
+      });
+      if (!showing) navigator.pushNamed(trainRoute);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<User?> userValue = ref.watch(userProvider);
@@ -167,6 +207,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     // sign-in keyboard. It goes at once, not animated out.
     ref.listen<AsyncValue<User?>>(userProvider, (previous, next) {
       if (previous?.value?.uid != next.value?.uid) {
+        _openPendingTrain();
         navigatorKey.currentState?.popUntil((Route<dynamic> r) => r.isFirst);
         messengerKey.currentState
           ?..clearSnackBars()
@@ -183,6 +224,9 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(entryPromptListenerProvider, (_, _) {});
     ref.listen(askQuestionListenerProvider, (_, _) {});
     ref.listen(dailyNudgeStartupProvider, (_, _) {});
+    ref.listen(trainNudgesProvider, (_, _) {});
+    ref.listen(trainWatchProvider, (_, _) {});
+    ref.listen<bool>(pendingTrainOpenProvider, (_, _) => _openPendingTrain());
     ref.listen(quitWhenSyncedProvider, (_, _) {});
 
     return GestureDetector(
@@ -213,6 +257,7 @@ class _MyAppState extends ConsumerState<MyApp> {
             child: AppLockGate(
               child: AppMenuBar(
                 onFind: user == null ? null : _openNoteSearch,
+                onTrain: user == null ? null : _openTrain,
                 child: rejectedWritesBuilder(
                   context,
                   RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
@@ -286,6 +331,8 @@ Widget routePage(String? name, {DateTime? now}) {
       return const WeeklyReviewPage();
     case ['search']:
       return const NoteSearchPage();
+    case ['train']:
+      return const TrainPage();
     case ['ask']:
       return const AskPage();
     case ['letter']:

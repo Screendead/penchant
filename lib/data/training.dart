@@ -1,0 +1,185 @@
+import 'package:tracker/data/activity_content.dart';
+import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
+import 'package:tracker/train/model.dart';
+
+// Train's two collections, both born sealed: `ownerID` and `createdAt` stay
+// plaintext for the queries and the rules; everything else exists only inside
+// the envelope, so these readers are its only guard. Instants are UTC ms, as a
+// check-in's `promptedAt`; a local day (`startedOn`, `plannedFor`) is its
+// `yyyy-MM-dd` key, as a day note's, so it names the same day after the
+// person crosses a time zone.
+
+const String trainingProfilesCollection = 'trainingProfiles';
+const String trainingSessionsCollection = 'trainingSessions';
+
+const String gateField = 'gate';
+const String screenedAtField = 'screenedAt';
+const String startedOnField = 'startedOn';
+const String birthYearField = 'birthYear';
+const String restingHrField = 'restingHr';
+const String bodyKgField = 'bodyKg';
+const String trainAtMinuteField = 'trainAtMinute';
+const String weekdaysField = 'weekdays';
+const String equipmentField = 'equipment';
+const String cardioField = 'cardio';
+const String notifyField = 'notify';
+
+const String sessionKeyField = 'sessionKey';
+const String plannedForField = 'plannedFor';
+const String sessionOutcomeField = 'outcome';
+const String loggedAtField = 'loggedAt';
+const String effortField = 'effort';
+const String feltAfterField = 'feltAfter';
+const String feltNextDayField = 'feltNextDay';
+const String feltNextDayAtField = 'feltNextDayAt';
+const String sessionNoteField = 'note';
+
+const int minBirthYear = 1900;
+const int maxBirthYear = 2100;
+const int minRestingHr = 25;
+const int maxRestingHr = 150;
+const double minBodyKg = 20;
+const double maxBodyKg = 400;
+const int minutesPerDay = 24 * 60;
+
+/// Borg's scale.
+const int minEffort = 6;
+const int maxEffort = 20;
+
+T? _byName<T extends Enum>(List<T> values, Object? value) =>
+    value is String ? values.where((T v) => v.name == value).firstOrNull : null;
+
+DateTime? _day(Object? value) => value is String ? parseDayKey(value) : null;
+
+int? _intIn(Object? value, int min, int max) =>
+    value is int && value >= min && value <= max ? value : null;
+
+double? _doubleIn(Object? value, double min, double max) {
+  if (value is! num) return null;
+  final double v = value.toDouble();
+  return v.isFinite && v >= min && v <= max ? v : null;
+}
+
+Set<T> _names<T extends Enum>(List<T> values, Object? value) => <T>{
+  if (value is List<Object?>)
+    for (final Object? name in value) ?_byName(values, name),
+};
+
+/// The profile's sealed content.
+Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
+    <String, Object?>{
+      gateField: p.gate.name,
+      screenedAtField: p.screenedAt.toUtc().millisecondsSinceEpoch,
+      startedOnField: dayKey(p.startedOn),
+      birthYearField: p.birthYear,
+      restingHrField: ?p.restingHr,
+      bodyKgField: ?p.bodyKg,
+      trainAtMinuteField: p.trainAtMinute,
+      weekdaysField: (p.weekdays.toList()..sort()),
+      equipmentField: <String>[for (final Equipment e in p.equipment) e.name],
+      cardioField: p.cardio.name,
+      notifyField: p.notify,
+    };
+
+/// Never throws. Null when the screen's outcome, its time, the start day or
+/// the birth year will not read: without them there is no programme. Any
+/// other missing or out-of-range value reads as the default.
+TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
+  final GateOutcome? gate = _byName(GateOutcome.values, content[gateField]);
+  final DateTime? screenedAt = readWrittenAt(content[screenedAtField]);
+  final DateTime? startedOn = _day(content[startedOnField]);
+  final int? birthYear = _intIn(
+    content[birthYearField],
+    minBirthYear,
+    maxBirthYear,
+  );
+  if (gate == null ||
+      screenedAt == null ||
+      startedOn == null ||
+      birthYear == null) {
+    return null;
+  }
+  final TrainingProfile defaults = TrainingProfile(
+    gate: gate,
+    screenedAt: screenedAt,
+    startedOn: startedOn,
+    birthYear: birthYear,
+  );
+  final Object? weekdays = content[weekdaysField];
+  final Set<int> days = <int>{
+    if (weekdays is List<Object?>)
+      for (final Object? d in weekdays) ?_intIn(d, 1, 7),
+  };
+  final Object? notify = content[notifyField];
+  return TrainingProfile(
+    gate: gate,
+    screenedAt: screenedAt,
+    startedOn: startedOn,
+    birthYear: birthYear,
+    restingHr: _intIn(content[restingHrField], minRestingHr, maxRestingHr),
+    bodyKg: _doubleIn(content[bodyKgField], minBodyKg, maxBodyKg),
+    trainAtMinute:
+        _intIn(content[trainAtMinuteField], 0, minutesPerDay - 1) ??
+        defaults.trainAtMinute,
+    weekdays: days.isEmpty ? defaults.weekdays : days,
+    equipment: _names(Equipment.values, content[equipmentField]),
+    cardio:
+        _byName(CardioActivity.values, content[cardioField]) ?? defaults.cardio,
+    notify: notify is bool ? notify : defaults.notify,
+  );
+}
+
+/// A logged session's sealed content: the log, and two fields [SessionLog]
+/// does not carry, the time zone when it was logged and when the next-day
+/// answer came.
+class SessionLogContent {
+  const SessionLogContent(this.log, {this.zone, this.feltNextDayAt});
+
+  final SessionLog log;
+
+  /// The device's IANA time zone when the session was logged.
+  final String? zone;
+  final DateTime? feltNextDayAt;
+
+  Map<String, Object?> toMap() => <String, Object?>{
+    sessionKeyField: log.sessionKey,
+    plannedForField: dayKey(log.plannedFor),
+    sessionOutcomeField: log.outcome.name,
+    loggedAtField: ?log.loggedAt?.toUtc().millisecondsSinceEpoch,
+    effortField: ?log.effort,
+    feltAfterField: ?log.feltAfter?.name,
+    feltNextDayField: ?log.feltNextDay?.name,
+    feltNextDayAtField: ?feltNextDayAt?.toUtc().millisecondsSinceEpoch,
+    sessionNoteField: ?log.note,
+    zoneField: ?zone,
+  };
+
+  /// Never throws. Null when the session's key, day or outcome will not
+  /// read; any other bad value reads as absent.
+  static SessionLogContent? read(String id, Map<String, Object?> content) {
+    final Object? key = content[sessionKeyField];
+    final DateTime? plannedFor = _day(content[plannedForField]);
+    final SessionOutcome? outcome = _byName(
+      SessionOutcome.values,
+      content[sessionOutcomeField],
+    );
+    if (key is! String || key.isEmpty || plannedFor == null) return null;
+    if (outcome == null) return null;
+    final Object? note = content[sessionNoteField];
+    return SessionLogContent(
+      SessionLog(
+        id: id,
+        sessionKey: key,
+        plannedFor: plannedFor,
+        outcome: outcome,
+        loggedAt: readWrittenAt(content[loggedAtField]),
+        effort: _intIn(content[effortField], minEffort, maxEffort),
+        feltAfter: _byName(Felt.values, content[feltAfterField]),
+        feltNextDay: _byName(Felt.values, content[feltNextDayField]),
+        note: note is String && note.trim().isNotEmpty ? note : null,
+      ),
+      zone: readZone(content[zoneField]),
+      feltNextDayAt: readWrittenAt(content[feltNextDayAtField]),
+    );
+  }
+}

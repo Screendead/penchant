@@ -89,13 +89,16 @@ final todayLogTargetProvider = Provider<TodayLogTarget>(
 /// carries the app, Edit, View and Window menus too; elsewhere it adds
 /// nothing.
 class AppMenuBar extends ConsumerWidget {
-  const AppMenuBar({super.key, required this.child, this.onFind});
+  const AppMenuBar({super.key, required this.child, this.onFind, this.onTrain});
 
   final Widget child;
 
   /// Opens note search from Edit > Find (Cmd-F); null while nobody is
   /// signed in.
   final VoidCallback? onFind;
+
+  /// Opens Train from View > Train; null while nobody is signed in.
+  final VoidCallback? onTrain;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -116,7 +119,12 @@ class AppMenuBar extends ConsumerWidget {
         : tallyOrder(listed, habitMarks(all ?? listed));
 
     return PlatformMenuBar(
-      menus: appMenus(ref, habits, onFind: covered ? null : onFind),
+      menus: appMenus(
+        ref,
+        habits,
+        onFind: covered ? null : onFind,
+        onTrain: covered ? null : onTrain,
+      ),
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -132,6 +140,7 @@ List<PlatformMenuItem> appMenus(
   WidgetRef ref,
   List<Vice> habits, {
   VoidCallback? onFind,
+  VoidCallback? onTrain,
 }) {
   PlatformMenuItem provided(PlatformProvidedMenuItemType type) =>
       PlatformProvidedMenuItem(type: type);
@@ -263,6 +272,12 @@ List<PlatformMenuItem> appMenus(
     PlatformMenu(
       label: 'View',
       menus: <PlatformMenuItem>[
+        if (onTrain != null)
+          PlatformMenuItemGroup(
+            members: <PlatformMenuItem>[
+              PlatformMenuItem(label: 'Train', onSelected: onTrain),
+            ],
+          ),
         provided(PlatformProvidedMenuItemType.toggleFullScreen),
       ],
     ),

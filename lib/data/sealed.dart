@@ -75,12 +75,41 @@ const List<String> checkInContentFields = <String>[
   'answeredVia',
 ];
 
+// Train's profile and logged sessions (lib/data/training.dart). Born sealed.
+const List<String> trainingProfileContentFields = <String>[
+  'gate',
+  'screenedAt',
+  'startedOn',
+  'birthYear',
+  'restingHr',
+  'bodyKg',
+  'trainAtMinute',
+  'weekdays',
+  'equipment',
+  'cardio',
+  'notify',
+];
+const List<String> trainingSessionContentFields = <String>[
+  'sessionKey',
+  'plannedFor',
+  'outcome',
+  'loggedAt',
+  'effort',
+  'feltAfter',
+  'feltNextDay',
+  'feltNextDayAt',
+  'note',
+  'zone',
+];
+
 const Map<String, List<String>> contentFields = <String, List<String>>{
   'vices': viceContentFields,
   'activities': activityContentFields,
   'dayNotes': dayNoteContentFields,
   'urges': urgeContentFields,
   'checkIns': checkInContentFields,
+  'trainingProfiles': trainingProfileContentFields,
+  'trainingSessions': trainingSessionContentFields,
 };
 
 /// Collections whose documents were sealed from their first write, so the
@@ -89,6 +118,8 @@ const Set<String> bornSealedCollections = <String>{
   'dayNotes',
   'urges',
   'checkIns',
+  'trainingProfiles',
+  'trainingSessions',
 };
 
 /// Shown for a vice whose sealed fields this device cannot open.

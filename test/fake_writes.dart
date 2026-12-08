@@ -7,6 +7,8 @@ import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/check_in.dart';
+import 'package:tracker/data/training.dart';
+import 'package:tracker/train/model.dart';
 import 'package:tracker/data/urge.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/writes/tracker_writes.dart';
@@ -375,6 +377,58 @@ class FakeTrackerWrites implements TrackerWrites {
     collection: checkInsCollection,
     op: WriteOp.delete,
   );
+
+  // Train's documents as this fake holds them, for screens that read back
+  // what they wrote.
+  TrainingProfile? trainingProfile;
+  final Map<String, SessionLog> sessionLogs = <String, SessionLog>{};
+
+  @override
+  Future<SentWrite> saveTrainingProfile(TrainingProfile p) async {
+    _requireKey();
+    final bool exists = trainingProfile != null;
+    trainingProfile = p;
+    return _write(
+      Write('saveTrainingProfile', 'profile', trainingProfileContent(p)),
+      collection: trainingProfilesCollection,
+      op: exists ? WriteOp.update : WriteOp.create,
+    );
+  }
+
+  @override
+  String newSessionLogID() => 'session-${++_ids}';
+
+  @override
+  Future<SentWrite> recordSessionLog(SessionLog log) async {
+    _requireKey();
+    sessionLogs[log.id] = log;
+    return _write(
+      Write('recordSessionLog', log.id, SessionLogContent(log).toMap()),
+      collection: trainingSessionsCollection,
+      op: WriteOp.create,
+    );
+  }
+
+  @override
+  Future<SentWrite> updateSessionLog(SessionLog log) async {
+    _requireKey();
+    sessionLogs[log.id] = log;
+    return _write(
+      Write('updateSessionLog', log.id, SessionLogContent(log).toMap()),
+      collection: trainingSessionsCollection,
+      op: WriteOp.update,
+    );
+  }
+
+  @override
+  Future<SentWrite> deleteSessionLog(String id) async {
+    sessionLogs.remove(id);
+    return _write(
+      Write('deleteSessionLog', id),
+      collection: trainingSessionsCollection,
+      op: WriteOp.delete,
+    );
+  }
 
   @override
   Future<void> waitForPendingWrites() => pendingWrites ?? Future<void>.value();

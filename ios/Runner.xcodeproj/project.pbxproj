@@ -49,6 +49,8 @@
 		A1E57C0D9B3F4E6A8C2D2A01 /* SentenceEmbeddingChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E57C0D9B3F4E6A8C2D2A02 /* SentenceEmbeddingChannel.swift */; };
 		A1E57C0D9B3F4E6A8C2D5E01 /* SpeechChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E57C0D9B3F4E6A8C2D5E02 /* SpeechChannel.swift */; };
 		A1E57C0D9B3F4E6A8C2D6F01 /* LabelChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E57C0D9B3F4E6A8C2D6F02 /* LabelChannel.swift */; };
+		A1E57C0D9B3F4E6A8C2D7A01 /* WorkoutChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E57C0D9B3F4E6A8C2D7A02 /* WorkoutChannel.swift */; };
+		A1E57C0D9B3F4E6A8C2D7A03 /* WorkoutKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1E57C0D9B3F4E6A8C2D7A04 /* WorkoutKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		A3305B6566B6172AA643B955 /* WatchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B385AF16AA957A503C8C0B06 /* WatchModel.swift */; };
 		B1532FE5C4A6B7DD73859D49 /* NightChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7076D6AFD8B32D39DDC6A8 /* NightChannel.swift */; };
 		BF5576092445DE5D11E90DB1 /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 159B767A1C675D568D71AAF7 /* Snapshot.swift */; };
@@ -194,6 +196,8 @@
 		A1E57C0D9B3F4E6A8C2D2A02 /* SentenceEmbeddingChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SentenceEmbeddingChannel.swift; sourceTree = "<group>"; };
 		A1E57C0D9B3F4E6A8C2D5E02 /* SpeechChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpeechChannel.swift; sourceTree = "<group>"; };
 		A1E57C0D9B3F4E6A8C2D6F02 /* LabelChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LabelChannel.swift; sourceTree = "<group>"; };
+		A1E57C0D9B3F4E6A8C2D7A02 /* WorkoutChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutChannel.swift; sourceTree = "<group>"; };
+		A1E57C0D9B3F4E6A8C2D7A04 /* WorkoutKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WorkoutKit.framework; path = System/Library/Frameworks/WorkoutKit.framework; sourceTree = SDKROOT; };
 		A4C9459F8D54DA18A6252F28 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		B385AF16AA957A503C8C0B06 /* WatchModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
 		BB7817A797D5C1CC37CBACC6 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
@@ -225,6 +229,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+				A1E57C0D9B3F4E6A8C2D7A03 /* WorkoutKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -286,6 +291,7 @@
 				A4C9459F8D54DA18A6252F28 /* Foundation.framework */,
 				FDAF3C8130B148446AF8C30B /* WidgetKit.framework */,
 				BB7817A797D5C1CC37CBACC6 /* SwiftUI.framework */,
+				A1E57C0D9B3F4E6A8C2D7A04 /* WorkoutKit.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
@@ -386,6 +392,7 @@
 				A1E57C0D9B3F4E6A8C2D1E02 /* PlacesChannel.swift */,
 				A1E57C0D9B3F4E6A8C2D1F02 /* PhotosChannel.swift */,
 				A1E57C0D9B3F4E6A8C2D6F02 /* LabelChannel.swift */,
+				A1E57C0D9B3F4E6A8C2D7A02 /* WorkoutChannel.swift */,
 				7AA94BC842A28F0E5104D1B2 /* AppShortcuts.swift */,
 				2CC8BF16A2E2BF31EDCE1023 /* Runner.entitlements */,
 				C0932597FC6A65292A8F3473 /* WatchLink.swift */,
@@ -713,6 +720,7 @@
 				A1E57C0D9B3F4E6A8C2D1E01 /* PlacesChannel.swift in Sources */,
 				A1E57C0D9B3F4E6A8C2D1F01 /* PhotosChannel.swift in Sources */,
 				A1E57C0D9B3F4E6A8C2D6F01 /* LabelChannel.swift in Sources */,
+				A1E57C0D9B3F4E6A8C2D7A01 /* WorkoutChannel.swift in Sources */,
 				8EE7B624B3FF8FD24ECF5F41 /* AppShortcuts.swift in Sources */,
 				55472B4E166DAC649E7BA254 /* Snapshot.swift in Sources */,
 				35537E769B73D3EB43BF6ADD /* LogQueue.swift in Sources */,

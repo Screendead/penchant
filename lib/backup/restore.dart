@@ -20,6 +20,8 @@ const List<String> restorableCollections = <String>[
   'dayNotes',
   'urges',
   'checkIns',
+  'trainingProfiles',
+  'trainingSessions',
 ];
 
 // The create rules each collection's plaintext fields must pass, beside
@@ -30,6 +32,8 @@ const Map<String, List<String>> _structuralFields = <String, List<String>>{
   'dayNotes': <String>['day', 'createdAt'],
   'urges': <String>['viceID', 'createdAt'],
   'checkIns': <String>['createdAt'],
+  'trainingProfiles': <String>['createdAt'],
+  'trainingSessions': <String>['createdAt'],
 };
 
 // Rules allow at most 20 document access calls in a batched write
@@ -42,6 +46,8 @@ const Map<String, int> _batchSize = <String, int>{
   'dayNotes': 400,
   'urges': 20,
   'checkIns': 400,
+  'trainingProfiles': 400,
+  'trainingSessions': 400,
 };
 
 enum SkipReason {
@@ -130,7 +136,7 @@ class AccountNotEmpty extends RestoreRefusal {
 
 /// Firestore document ids for the restored documents: the same for every run
 /// of one backup into one account, so a second run finds what the first
-/// wrote. A day note's id is fixed by the rules.
+/// wrote. A day note's and a training profile's ids are fixed by the rules.
 String restoredID(
   String collection,
   StoredDocument doc, {
@@ -139,6 +145,9 @@ String restoredID(
 }) {
   if (collection == 'dayNotes') {
     return '${destinationUid}_${doc.data['day']}';
+  }
+  if (collection == 'trainingProfiles') {
+    return destinationUid;
   }
   final List<int> digest = const DartSha256()
       .hashSync(
@@ -294,7 +303,7 @@ Map<String, Object> _structural(
         'viceID': _vice(data, viceIDs),
         'createdAt': createdAt,
       };
-    case 'checkIns':
+    case 'checkIns' || 'trainingProfiles' || 'trainingSessions':
       return <String, Object>{'createdAt': createdAt};
   }
   throw UnknownCollection(collection);
