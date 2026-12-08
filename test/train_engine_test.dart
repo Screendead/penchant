@@ -1,9 +1,8 @@
-// The Train engine's safety and progression rules (docs/fitness/evidence.md
-// §1, §3.3, §5.2): what the screen cannot show at a glance.
+// The Train engine's progression rules (docs/fitness/evidence.md §3.3,
+// §5.2): what the screen cannot show at a glance.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
-import 'package:tracker/train/gate.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
@@ -15,17 +14,15 @@ final DateTime monday = DateTime(2026, 1, 5);
 DateTime day(int offset) => addDays(monday, offset);
 
 TrainingProfile profileOf({
-  GateOutcome gate = GateOutcome.normal,
-  DateTime? screenedAt,
+  DateTime? weekSetAt,
   DateTime? startedOn,
   Set<int> weekdays = const <int>{1, 3, 5},
-  int? pacingFromMinutes,
+  int? startWeek = 1,
 }) => TrainingProfile(
-  gate: gate,
-  pacingFromMinutes: pacingFromMinutes,
-  screenedAt: screenedAt ?? DateTime(2025, 12, 1, 8),
+  weekSetAt: weekSetAt ?? DateTime(2025, 12, 1, 8),
   startedOn: startedOn ?? DateTime(2025, 12, 1),
   birthYear: 1996,
+  startWeek: startWeek,
   weekdays: weekdays,
 );
 
@@ -60,250 +57,28 @@ TrainState stateAt(
   TrainingProfile? profile,
 }) => trainState(profile: profile ?? profileOf(), logs: logs, now: now);
 
-Map<String, Object> cleanAnswers() => <String, Object>{
-  for (final GateQuestion q in gateQuestions)
-    q.id: q.kind == GateAnswerKind.yesNo ? false : (frequency: 0, severity: 0),
-};
+List<ScheduledSession> served(
+  DateTime now,
+  List<SessionLog> logs, {
+  TrainingProfile? profile,
+}) => upcoming(
+  profile: profile ?? profileOf(),
+  logs: logs,
+  readiness: const Readiness.unknown(),
+  now: now,
+);
 
 void main() {
-  group('gate', () {
-    test('clean answers start the normal programme now', () {
-      final GateResult r = gateOutcome(cleanAnswers());
-      expect(r.outcome, GateOutcome.normal);
-      expect(r.waitDays, 0);
-    });
-
-    test('no answers at all send a doctor first', () {
-      expect(gateOutcome(<String, Object>{}).outcome, GateOutcome.seeDoctor);
-    });
-
-    for (final GateQuestion q in gateQuestions.where(
-      (GateQuestion q) => q.id.startsWith('A'),
-    )) {
-      test('${q.id} yes, missing or malformed sends a doctor first', () {
-        for (final Object? answer in <Object?>[true, null, 'no']) {
-          final Map<String, Object> a = cleanAnswers()..remove(q.id);
-          if (answer != null) a[q.id] = answer;
-          expect(gateOutcome(a).outcome, GateOutcome.seeDoctor);
-        }
-      });
-    }
-
-    test('section A wins over a positive PEM screen', () {
-      final Map<String, Object> a = cleanAnswers()
-        ..['A3'] = true
-        ..['B1'] = (frequency: 4, severity: 4);
-      expect(gateOutcome(a).outcome, GateOutcome.seeDoctor);
-    });
-
-    test('a PEM item at frequency and severity of at least 2 paces', () {
-      for (final ({int frequency, int severity}) answer
-          in <({int frequency, int severity})>[
-            (frequency: 2, severity: 2),
-            (frequency: 4, severity: 4),
-            (frequency: 2, severity: 3),
-          ]) {
-        for (final String id in <String>['B1', 'B2', 'B3', 'B4', 'B5']) {
-          final Map<String, Object> a = cleanAnswers()..[id] = answer;
-          expect(gateOutcome(a).outcome, GateOutcome.pacing, reason: id);
-        }
-      }
-    });
-
-    test('a PEM item below 2 on either scale does not pace', () {
-      for (final ({int frequency, int severity}) answer
-          in <({int frequency, int severity})>[
-            (frequency: 4, severity: 1),
-            (frequency: 1, severity: 4),
-          ]) {
-        final Map<String, Object> a = cleanAnswers()..['B2'] = answer;
-        expect(gateOutcome(a).outcome, GateOutcome.normal);
-      }
-    });
-
-    test('a missing, malformed or out-of-range PEM item paces', () {
-      for (final Object? answer in <Object?>[
-        null,
-        true,
-        (frequency: 5, severity: 0),
-        (frequency: 0, severity: -1),
-      ]) {
-        final Map<String, Object> a = cleanAnswers()..remove('B4');
-        if (answer != null) a['B4'] = answer;
-        expect(gateOutcome(a).outcome, GateOutcome.pacing);
-      }
-    });
-
-    group('follow-ups to a scored PEM item', () {
-      Map<String, Object> scored({
-        Object? lasts = 1,
-        Object? starts = 1,
-        Object? walked = true,
-      }) => <String, Object>{
-        ...cleanAnswers(),
-        'B4': (frequency: 3, severity: 2),
-        gateWorseFor.id: ?lasts,
-        gateWorseFrom.id: ?starts,
-        gateWalkedWell.id: ?walked,
-      };
-
-      test('short-lived, prompt and a brisk half hour managed: normal', () {
-        for (final int lasts in <int>[0, 1, 2, 3, 4]) {
-          final GateResult r = gateOutcome(scored(lasts: lasts));
-          expect(r.outcome, GateOutcome.normal, reason: '$lasts');
-          expect(r.reasons, hasLength(2));
-        }
-      });
-
-      test('14 hours or more, a late start or no brisk half hour paces', () {
-        for (final Map<String, Object> a in <Map<String, Object>>[
-          scored(lasts: 5),
-          scored(lasts: 6),
-          scored(starts: 3),
-          scored(walked: false),
-        ]) {
-          expect(gateOutcome(a).outcome, GateOutcome.pacing);
-        }
-      });
-
-      test('a missing or malformed follow-up paces', () {
-        for (final Map<String, Object> a in <Map<String, Object>>[
-          scored(lasts: null),
-          scored(starts: null),
-          scored(walked: null),
-          scored(lasts: 7),
-          scored(starts: -1),
-          scored(lasts: 'short'),
-        ]) {
-          expect(gateOutcome(a).outcome, GateOutcome.pacing);
-        }
-      });
-
-      test("pacing's walk comes from its question", () {
-        final Map<String, Object> a = scored(walked: false);
-        expect(gateOutcome(a).pacingMinutes, isNull);
-        for (int i = 0; i < gatePacingFromMinutes.length; i++) {
-          a[gatePacingFrom.id] = i;
-          expect(gateOutcome(a).pacingMinutes, gatePacingFromMinutes[i]);
-        }
-        a[gatePacingFrom.id] = 99;
-        expect(gateOutcome(a).pacingMinutes, isNull);
-      });
-
-      test('recent symptoms still wait 7 days', () {
-        final GateResult r = gateOutcome(scored()..['C1'] = true);
-        expect(r.outcome, GateOutcome.normal);
-        expect(r.waitDays, 7);
-      });
-    });
-
-    group('questions asked', () {
-      List<String> ids(Map<String, Object> a, {bool cleared = false}) =>
-          <String>[
-            for (final GateQuestion q in gateQuestionsFor(a, cleared: cleared))
-              q.id,
-          ];
-
-      test('a clean screen asks no follow-ups', () {
-        expect(ids(cleanAnswers()), <String>[
-          for (final GateQuestion q in gateQuestions) q.id,
-        ]);
-        expect(ids(<String, Object>{}), ids(cleanAnswers()));
-      });
-
-      test('a scored item adds the follow-ups before section C', () {
-        final List<String> asked = ids(
-          cleanAnswers()..['B2'] = (frequency: 2, severity: 2),
-        );
-        expect(asked.sublist(asked.indexOf('B5') + 1), <String>[
-          'B9',
-          'B10',
-          'B11',
-          'C1',
-        ]);
-      });
-
-      test('the walk question comes last, once complete answers pace', () {
-        final Map<String, Object> a = cleanAnswers()
-          ..['B2'] = (frequency: 2, severity: 2)
-          ..['B9'] = 6
-          ..['B10'] = 1;
-        expect(ids(a), isNot(contains('P1')));
-        a['B11'] = false;
-        expect(ids(a).last, 'P1');
-        a['B9'] = 1;
-        a['B11'] = true;
-        expect(ids(a), isNot(contains('P1')));
-      });
-
-      test('a clearance replaces section A', () {
-        final List<String> asked = ids(<String, Object>{}, cleared: true);
-        expect(asked.first, gateDoctorClearance.id);
-        expect(asked.where((String id) => id.startsWith('A')), isEmpty);
-      });
-    });
-
-    test('pacing wins over recent symptoms', () {
-      final Map<String, Object> a = cleanAnswers()
-        ..['B1'] = (frequency: 2, severity: 2)
-        ..['C1'] = true;
-      expect(gateOutcome(a).outcome, GateOutcome.pacing);
-    });
-
-    test('recent symptoms, or no answer about them, wait 7 days', () {
-      for (final Object? answer in <Object?>[true, null]) {
-        final Map<String, Object> a = cleanAnswers()..remove('C1');
-        if (answer != null) a['C1'] = answer;
-        final GateResult r = gateOutcome(a);
-        expect(r.outcome, GateOutcome.normal);
-        expect(r.waitDays, 7);
-      }
-    });
-
-    test("a doctor's clearance skips section A only", () {
-      final Map<String, Object> cleared = <String, Object>{
-        gateDoctorClearance.id: true,
-        'B1': (frequency: 0, severity: 0),
-        'B2': (frequency: 0, severity: 0),
-        'B3': (frequency: 0, severity: 0),
-        'B4': (frequency: 0, severity: 0),
-        'B5': (frequency: 0, severity: 0),
-        'C1': false,
-      };
-      expect(gateOutcome(cleared).outcome, GateOutcome.normal);
-      expect(
-        gateOutcome(<String, Object>{gateDoctorClearance.id: true}).outcome,
-        GateOutcome.pacing,
-      );
-      expect(
-        gateOutcome(<String, Object>{
-          ...cleared,
-          gateDoctorClearance.id: false,
-        }).outcome,
-        GateOutcome.seeDoctor,
-      );
-    });
-  });
-
   group('check-ins', () {
-    test('each answer maps to its verdict, the worst winning', () {
+    test('each answer maps to its verdict', () {
       CheckInVerdict v(Felt? after, Felt? next) =>
           checkInVerdict(logOf('k', monday, after: after, next: next));
       expect(v(Felt.good, Felt.fine), CheckInVerdict.carryOn);
       expect(v(null, null), CheckInVerdict.carryOn);
-      expect(v(Felt.drained, Felt.good), CheckInVerdict.dropBack);
+      expect(v(Felt.drained, Felt.good), CheckInVerdict.carryOn);
+      expect(v(Felt.worse, Felt.good), CheckInVerdict.dropBack);
       expect(v(Felt.good, Felt.drained), CheckInVerdict.dropBack);
-      expect(v(Felt.drained, Felt.worse), CheckInVerdict.toPacing);
-      expect(v(Felt.worse, Felt.good), CheckInVerdict.stopSeeDoctor);
-      expect(v(Felt.worse, Felt.worse), CheckInVerdict.stopSeeDoctor);
-    });
-
-    test('a warning sign always stops; feeling worse alone drops back', () {
-      for (final Felt chosen in Felt.values) {
-        expect(feltAfterWith(chosen, warningSigns: true), Felt.worse);
-      }
-      expect(feltAfterWith(Felt.worse, warningSigns: false), Felt.drained);
-      expect(feltAfterWith(Felt.fine, warningSigns: false), Felt.fine);
+      expect(v(Felt.good, Felt.worse), CheckInVerdict.dropBack);
     });
 
     test('the next-day check is due 12 to 48 hours after a session', () {
@@ -339,7 +114,7 @@ void main() {
 
   group('week', () {
     final TrainingProfile fresh = profileOf(
-      screenedAt: DateTime(2026, 1, 5, 8),
+      weekSetAt: DateTime(2026, 1, 5, 8),
       startedOn: monday,
     );
     List<SessionLog> weekOne({Felt? lastNext = Felt.good, int done = 7}) =>
@@ -365,8 +140,57 @@ void main() {
       expect(stateAt(day(7), weekOne(done: 5), profile: fresh).week, 1);
     });
 
-    test('an unanswered next-day check holds until answered', () {
-      expect(stateAt(day(7), weekOne(lastNext: null), profile: fresh).week, 1);
+    test('an unanswered next-day check counts as fine', () {
+      final List<SessionLog> unanswered = <SessionLog>[
+        for (final SessionLog l in weekOne())
+          logOf(l.sessionKey, l.plannedFor, next: null),
+      ];
+      expect(stateAt(day(7), unanswered, profile: fresh).week, 2);
+    });
+
+    test('starts at the chosen week, from when it was chosen', () {
+      final TrainingProfile placed = profileOf(
+        weekSetAt: DateTime(2026, 1, 5, 8),
+        startedOn: DateTime(2025, 12, 1),
+        startWeek: 5,
+      );
+      final List<SessionLog> before = <SessionLog>[
+        logOf('n-w01-mob-1', day(-3), after: Felt.worse, next: Felt.worse),
+        logOf('n-w01-mob-2', day(-2)),
+      ];
+      expect(stateAt(monday, before, profile: placed).week, 5);
+      final List<ScheduledSession> next = served(
+        monday,
+        before,
+        profile: placed,
+      );
+      expect(next, isNotEmpty);
+      expect(
+        next.every((ScheduledSession s) => s.plan.key.startsWith('n-w05-')),
+        isTrue,
+      );
+    });
+
+    test('nothing is served until a start week is chosen', () {
+      expect(
+        served(
+          monday,
+          const <SessionLog>[],
+          profile: profileOf(startWeek: null),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a start day still ahead does not hold the plan back', () {
+      final TrainingProfile p = profileOf(
+        weekSetAt: DateTime(2026, 1, 5, 8),
+        startedOn: day(4),
+      );
+      expect(
+        served(monday, const <SessionLog>[], profile: p).first.at.day,
+        monday.day,
+      );
     });
 
     test('readiness downgrades on more than 2 days hold', () {
@@ -382,17 +206,18 @@ void main() {
       expect(stateAt(day(7), week(3)).week, 5);
     });
 
-    test('a bad check-in drops back a week, never below week 1', () {
+    test('a bad check-in drops back a week, never below the start', () {
       final List<SessionLog> logs = <SessionLog>[
         anchor(5, monday),
         logOf('n-w05-str-a', day(2), next: Felt.drained),
       ];
       expect(stateAt(day(1), logs).week, 5);
       expect(stateAt(day(3), logs).week, 4);
+      expect(stateAt(day(3), logs, profile: profileOf(startWeek: 5)).week, 5);
       expect(
         stateAt(day(3), <SessionLog>[
           anchor(1, monday),
-          logOf('n-w01-mob-1', day(2), after: Felt.drained),
+          logOf('n-w01-mob-1', day(2), after: Felt.worse),
         ]).week,
         1,
       );
@@ -402,25 +227,35 @@ void main() {
       final TrainingProfile p = profileOf(
         weekdays: const <int>{1, 2, 3, 4, 5, 6, 7},
       );
-      for (final List<SessionLog> bad in <List<SessionLog>>[
-        <SessionLog>[logOf('n-w05-easy-1', monday, after: Felt.drained)],
-        <SessionLog>[
-          logOf('n-w05-str-a', day(-3), after: Felt.drained),
-          logOf('n-w04-cont-1', monday, after: Felt.drained),
-        ],
-      ]) {
-        final List<ScheduledSession> next = upcoming(
-          profile: p,
-          logs: <SessionLog>[anchor(5, day(-6)), ...bad],
-          readiness: const Readiness.unknown(),
-          now: monday,
-        );
-        expect(next, isNotEmpty);
-        expect(
-          next.where((ScheduledSession s) => isSameDay(s.at, monday)),
-          isEmpty,
-        );
-      }
+      final List<ScheduledSession> next = served(monday, <SessionLog>[
+        anchor(5, day(-6)),
+        logOf('n-w05-easy-1', monday, after: Felt.worse),
+      ], profile: p);
+      expect(next, isNotEmpty);
+      expect(
+        next.where((ScheduledSession s) => isSameDay(s.at, monday)),
+        isEmpty,
+      );
+    });
+
+    test('bad days every day cannot wind the plan back or trap it', () {
+      final TrainingProfile p = profileOf(startWeek: 7);
+      final List<SessionLog> bad = <SessionLog>[
+        anchor(7, day(-1)),
+        for (int i = 0; i < 42; i++)
+          logOf('n-w07-easy-1', day(i), next: Felt.drained),
+      ];
+      // At most one drop a week, never below the start week.
+      expect(stateAt(day(3), bad, profile: p).week, 7);
+      expect(stateAt(day(42), bad, profile: p).week, 7);
+      final List<SessionLog> recovered = <SessionLog>[
+        ...bad,
+        for (int i = 42; i < 49; i++) logOf('n-w07-easy-1', day(i)),
+        for (int i = 42; i < 49; i++) logOf('n-w07-str-a', day(i)),
+        for (int i = 42; i < 49; i++) logOf('n-w07-str-b', day(i)),
+        for (int i = 42; i < 49; i++) logOf('n-w07-int', day(i)),
+      ];
+      expect(stateAt(day(49), recovered, profile: p).week, 8);
     });
 
     test('one next-day answer covers every session of that day', () {
@@ -445,224 +280,15 @@ void main() {
       expect(s.lighterWeek, isTrue);
     });
 
-    test('a second drop-back within 21 days moves to pacing', () {
+    test('old pacing logs and warning signs neither stop nor demote', () {
       final List<SessionLog> logs = <SessionLog>[
-        anchor(5, monday),
-        logOf('n-w05-str-a', day(2), next: Felt.drained),
-        logOf('n-w04-cont-1', day(7), after: Felt.drained),
+        anchor(5, day(-1)),
+        logOf('p-l3', day(1), next: Felt.worse),
+        logOf('n-w05-str-a', day(2), after: Felt.worse),
       ];
-      final TrainState s = stateAt(day(8), logs);
-      expect(s.track, Track.pacing);
-      expect(s.week, 1);
-      expect(s.note, isNotNull);
-      final List<ScheduledSession> next = upcoming(
-        profile: profileOf(),
-        logs: logs,
-        readiness: const Readiness.unknown(),
-        now: day(8),
-      );
-      expect(next, hasLength(7));
-      expect(
-        next.every((ScheduledSession s) => s.plan.key.startsWith('p-')),
-        isTrue,
-      );
-    });
-
-    test('drop-backs more than 21 days apart only drop back', () {
-      final TrainState s = stateAt(day(40), <SessionLog>[
-        anchor(5, monday),
-        logOf('n-w05-str-a', day(2), next: Felt.drained),
-        logOf('n-w04-cont-1', day(30), next: Felt.drained),
-      ]);
-      expect(s.track, Track.normal);
-      expect(s.week, 3);
-    });
-
-    test('a flare the day after moves to pacing at once', () {
-      final TrainState s = stateAt(day(2), <SessionLog>[
-        anchor(9, monday),
-        logOf('n-w09-int', day(1), next: Felt.worse),
-      ]);
-      expect(s.track, Track.pacing);
-      expect(s.paused, isFalse);
-    });
-
-    test('a warning sign pauses everything until the gate is retaken', () {
-      final List<SessionLog> logs = <SessionLog>[
-        anchor(9, monday),
-        logOf('n-w09-int', day(1), after: Felt.worse),
-      ];
-      final TrainState stopped = stateAt(day(1), logs);
-      expect(stopped.paused, isTrue);
-      expect(stopped.pausedWhy, isNotNull);
-      expect(
-        upcoming(
-          profile: profileOf(),
-          logs: logs,
-          readiness: const Readiness.unknown(),
-          now: day(1),
-        ),
-        isEmpty,
-      );
-      final TrainState retaken = stateAt(
-        day(20),
-        logs,
-        profile: profileOf(screenedAt: day(19).add(const Duration(hours: 9))),
-      );
-      expect(retaken.paused, isFalse);
-      expect(retaken.track, Track.normal);
-      expect(retaken.week, 1);
-    });
-
-    test('see a doctor first serves nothing', () {
-      final TrainingProfile p = profileOf(gate: GateOutcome.seeDoctor);
-      expect(stateAt(day(3), const <SessionLog>[], profile: p).paused, isTrue);
-      expect(
-        upcoming(
-          profile: p,
-          logs: const <SessionLog>[],
-          readiness: const Readiness.unknown(),
-          now: day(3),
-        ),
-        isEmpty,
-      );
-    });
-
-    test('nothing is served before the start day', () {
-      final TrainingProfile p = profileOf(
-        screenedAt: monday,
-        startedOn: day(4),
-      );
-      expect(stateAt(monday, const <SessionLog>[], profile: p).paused, isTrue);
-      final List<ScheduledSession> next = upcoming(
-        profile: p,
-        logs: const <SessionLog>[],
-        readiness: const Readiness.unknown(),
-        now: monday,
-      );
-      expect(next, isNotEmpty);
-      expect(
-        next.every((ScheduledSession s) => !s.at.isBefore(day(4))),
-        isTrue,
-      );
-    });
-  });
-
-  group('pacing', () {
-    final TrainingProfile pacing = profileOf(
-      gate: GateOutcome.pacing,
-      screenedAt: DateTime(2026, 1, 5, 8),
-      startedOn: monday,
-    );
-    List<SessionLog> cleanWeek(
-      int level,
-      int from, {
-      Felt? lastNext,
-    }) => <SessionLog>[
-      for (int i = 0; i < 7; i++)
-        logOf('p-l$level', day(from + i), next: i == 6 ? lastNext : Felt.good),
-    ];
-
-    test('grows a level only after a week of clean next-day checks', () {
-      expect(stateAt(day(7), const <SessionLog>[], profile: pacing).week, 1);
-      expect(
-        stateAt(
-          day(7),
-          cleanWeek(1, 0, lastNext: Felt.good),
-          profile: pacing,
-        ).week,
-        2,
-      );
-      expect(
-        stateAt(day(7), cleanWeek(1, 0, lastNext: null), profile: pacing).week,
-        1,
-      );
-    });
-
-    test('starts at the walk he manages and grows at most three steps', () {
-      final TrainingProfile from30 = profileOf(
-        gate: GateOutcome.pacing,
-        screenedAt: DateTime(2026, 1, 5, 8),
-        startedOn: monday,
-        pacingFromMinutes: 30,
-      );
-      final TrainState start = stateAt(
-        day(0),
-        const <SessionLog>[],
-        profile: from30,
-      );
-      expect(start.week, pacingStartLevel(30));
-      expect(pacingSession(start.week).minutes, 30);
-      List<SessionLog> logs = <SessionLog>[];
-      for (int w = 0; w < 6; w++) {
-        final int level = stateAt(day(7 * w), logs, profile: from30).week;
-        logs = <SessionLog>[
-          ...logs,
-          ...cleanWeek(level, 7 * w, lastNext: Felt.good),
-        ];
-      }
-      expect(
-        stateAt(day(42), logs, profile: from30).week,
-        pacingTopLevel(pacingStartLevel(30)),
-      );
-      expect(pacingSession(pacingLevels).minutes, 60);
-    });
-
-    test("a check-in's move to pacing grows from 5 to 20 minutes only", () {
-      final TrainingProfile normal = profileOf(
-        screenedAt: DateTime(2026, 1, 5, 8),
-        startedOn: monday,
-        pacingFromMinutes: 60,
-      );
-      List<SessionLog> logs = <SessionLog>[
-        logOf('n-w01-mob-1', day(0), next: Felt.worse),
-      ];
-      expect(stateAt(day(1), logs, profile: normal).track, Track.pacing);
-      expect(stateAt(day(1), logs, profile: normal).week, 1);
-      for (int w = 0; w < 7; w++) {
-        final int from = 1 + 7 * w;
-        final int level = stateAt(day(from), logs, profile: normal).week;
-        logs = <SessionLog>[
-          ...logs,
-          ...cleanWeek(level, from, lastNext: Felt.good),
-        ];
-      }
-      expect(stateAt(day(50), logs, profile: normal).week, 4);
-    });
-
-    test('with no walk given, starts at 5 minutes and stops at 20', () {
-      expect(pacingSession(pacingStartLevel(null)).minutes, 5);
-      expect(pacingSession(pacingTopLevel(pacingStartLevel(null))).minutes, 20);
-      expect(pacingStartLevel(7), 1);
-      expect(pacingSession(pacingStartLevel(45)).minutes, 45);
-      expect(pacingSession(pacingStartLevel(600)).minutes, 60);
-    });
-
-    test('a bad day drops a level', () {
-      final List<SessionLog> logs = <SessionLog>[
-        ...cleanWeek(1, 0, lastNext: Felt.good),
-        logOf('p-l2', day(7), next: Felt.drained),
-      ];
-      expect(stateAt(day(8), logs, profile: pacing).week, 1);
-    });
-
-    test('is daily, gentle and never intervals', () {
-      final List<ScheduledSession> next = upcoming(
-        profile: pacing,
-        logs: const <SessionLog>[],
-        readiness: const Readiness(ReadinessLevel.rest),
-        now: monday,
-      );
-      expect(next, hasLength(7));
-      for (final ScheduledSession s in next) {
-        expect(s.plan.kind, SessionKind.walk);
-        for (final Block b in <Block>[
-          for (final BlockGroup g in s.plan.groups) ...g.blocks,
-        ]) {
-          expect(b.target.type, TargetType.rpe);
-          expect(b.target.high, lessThanOrEqualTo(11));
-        }
-      }
+      final TrainingProfile p = profileOf(startWeek: 5);
+      expect(stateAt(day(4), logs, profile: p).week, 5);
+      expect(served(day(4), logs, profile: p), isNotEmpty);
     });
   });
 
@@ -687,7 +313,6 @@ void main() {
             next.length,
             weekSessions(
               week,
-              Track.normal,
               equipment: const <Equipment>{},
               cardio: CardioActivity.walking,
             ).length,
@@ -883,19 +508,7 @@ void main() {
           Equipment.values.toSet(),
         })
           for (int w = 1; w <= 20; w++)
-            weekSessions(
-              w,
-              Track.normal,
-              equipment: kit,
-              cardio: CardioActivity.walking,
-            ),
-        for (int l = 1; l <= pacingLevels; l++)
-          weekSessions(
-            l,
-            Track.pacing,
-            equipment: const <Equipment>{},
-            cardio: CardioActivity.walking,
-          ),
+            weekSessions(w, equipment: kit, cardio: CardioActivity.walking),
         <SessionPlan>[snackSession(), stairSnackSession()],
       ];
       List<Block> blocks(SessionPlan p) => <Block>[

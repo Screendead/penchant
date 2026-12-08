@@ -5,8 +5,7 @@ import 'package:tracker/train/train_notices.dart';
 
 TrainingProfile _profile({bool notify = true, int at = 18 * 60 + 30}) =>
     TrainingProfile(
-      gate: GateOutcome.normal,
-      screenedAt: DateTime(2026, 11, 1),
+      weekSetAt: DateTime(2026, 11, 1),
       startedOn: DateTime(2026, 11, 2),
       birthYear: 1990,
       trainAtMinute: at,

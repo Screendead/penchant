@@ -1,6 +1,7 @@
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/programme.dart' show programmeWeeks;
 
 // Train's two collections, both born sealed: `ownerID` and `createdAt` stay
 // plaintext for the queries and the rules; everything else exists only inside
@@ -12,8 +13,13 @@ import 'package:tracker/train/model.dart';
 const String trainingProfilesCollection = 'trainingProfiles';
 const String trainingSessionsCollection = 'trainingSessions';
 
+// Profiles from before the screen was removed carry `gate`, `pacingFrom`
+// and `pacingSeen`; they are read past. `gate` is still written, as builds
+// from then read no profile without it. The week-set instant keeps the
+// `screenedAt` name, which it shared with the screen's time.
 const String gateField = 'gate';
-const String screenedAtField = 'screenedAt';
+const String weekSetAtField = 'screenedAt';
+const String startWeekField = 'startWeek';
 const String startedOnField = 'startedOn';
 const String birthYearField = 'birthYear';
 const String restingHrField = 'restingHr';
@@ -24,8 +30,6 @@ const String equipmentField = 'equipment';
 const String cardioField = 'cardio';
 const String notifyField = 'notify';
 const String coachSeesHealthField = 'coachSeesHealth';
-const String pacingFromField = 'pacingFrom';
-const String pacingSeenField = 'pacingSeen';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -71,9 +75,10 @@ Set<T> _names<T extends Enum>(List<T> values, Object? value) => <T>{
 /// The profile's sealed content.
 Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
     <String, Object?>{
-      gateField: p.gate.name,
-      screenedAtField: p.screenedAt.toUtc().millisecondsSinceEpoch,
+      gateField: 'normal',
+      weekSetAtField: p.weekSetAt.toUtc().millisecondsSinceEpoch,
       startedOnField: dayKey(p.startedOn),
+      startWeekField: ?p.startWeek,
       birthYearField: p.birthYear,
       restingHrField: ?p.restingHr,
       bodyKgField: ?p.bodyKg,
@@ -83,31 +88,23 @@ Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
       cardioField: p.cardio.name,
       notifyField: p.notify,
       coachSeesHealthField: p.coachSeesHealth,
-      pacingFromField: ?p.pacingFromMinutes,
-      pacingSeenField: p.pacingSeen,
     };
 
-/// Never throws. Null when the screen's outcome, its time, the start day or
-/// the birth year will not read: without them there is no programme. Any
-/// other missing or out-of-range value reads as the default.
+/// Never throws. Null when the start day or the birth year will not read:
+/// without them there is no programme. Any other missing or out-of-range
+/// value reads as the default.
 TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
-  final GateOutcome? gate = _byName(GateOutcome.values, content[gateField]);
-  final DateTime? screenedAt = readWrittenAt(content[screenedAtField]);
   final DateTime? startedOn = _day(content[startedOnField]);
   final int? birthYear = _intIn(
     content[birthYearField],
     minBirthYear,
     maxBirthYear,
   );
-  if (gate == null ||
-      screenedAt == null ||
-      startedOn == null ||
-      birthYear == null) {
-    return null;
-  }
+  if (startedOn == null || birthYear == null) return null;
+  final DateTime weekSetAt =
+      readWrittenAt(content[weekSetAtField]) ?? startedOn;
   final TrainingProfile defaults = TrainingProfile(
-    gate: gate,
-    screenedAt: screenedAt,
+    weekSetAt: weekSetAt,
     startedOn: startedOn,
     birthYear: birthYear,
   );
@@ -118,11 +115,12 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
   };
   final Object? notify = content[notifyField];
   final Object? coachSeesHealth = content[coachSeesHealthField];
+  final Object? startWeek = content[startWeekField];
   return TrainingProfile(
-    gate: gate,
-    screenedAt: screenedAt,
+    weekSetAt: weekSetAt,
     startedOn: startedOn,
     birthYear: birthYear,
+    startWeek: startWeek is int ? startWeek.clamp(1, programmeWeeks()) : null,
     restingHr: _intIn(content[restingHrField], minRestingHr, maxRestingHr),
     bodyKg: _doubleIn(content[bodyKgField], minBodyKg, maxBodyKg),
     trainAtMinute:
@@ -135,8 +133,6 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
     notify: notify is bool ? notify : defaults.notify,
     // Absent in profiles saved before the coach: off.
     coachSeesHealth: coachSeesHealth == true,
-    pacingFromMinutes: _intIn(content[pacingFromField], 1, 24 * 60),
-    pacingSeen: content[pacingSeenField] == true,
   );
 }
 

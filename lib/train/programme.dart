@@ -5,26 +5,16 @@
 
 import 'package:tracker/train/model.dart';
 
-/// Weeks in the normal programme before its last four weeks repeat as a
-/// cycle; 0 for pacing, which has no end and no calendar.
-int programmeWeeks(Track track) => switch (track) {
-  Track.normal => _weeks.length,
-  Track.pacing => 0,
-};
+/// Weeks in the programme before its last four weeks repeat as a cycle.
+int programmeWeeks() => _weeks.length;
 
-/// The main sessions of a normal week, or of a pacing level (pacing's `week`
-/// is its level, 1 to [pacingLevels]). Snacks are not among them: they are a
-/// daily count, [snacksPerDay].
+/// The main sessions of a week. Snacks are not among them: they are a daily
+/// count, [snacksPerDay].
 List<SessionPlan> weekSessions(
-  int week,
-  Track track, {
+  int week, {
   required Set<Equipment> equipment,
   required CardioActivity cardio,
 }) {
-  if (track == Track.pacing) {
-    final SessionPlan plan = pacingSession(week);
-    return List<SessionPlan>.filled(7, plan);
-  }
   final int w = week < 1 ? 1 : week;
   final _Week spec = _weekSpec(w);
   final List<SessionPlan> plans = <SessionPlan>[];
@@ -88,14 +78,11 @@ SessionPlan stairSnackSession() => const SessionPlan(
       'and lungs.',
 );
 
-/// The day's minimum count of [snackSession]. None while pacing: there every
-/// bit of activity counts against the day's limit (judgement).
-int snacksPerDay(int week, Track track) =>
-    track == Track.pacing ? 0 : _weekSpec(week < 1 ? 1 : week).snacksPerDay;
+/// The day's minimum count of [snackSession].
+int snacksPerDay(int week) => _weekSpec(week < 1 ? 1 : week).snacksPerDay;
 
 /// The week's [stairSnackSession] goal, or null in weeks without one.
-({int perDay, int daysPerWeek})? stairSnacks(int week, Track track) {
-  if (track == Track.pacing) return null;
+({int perDay, int daysPerWeek})? stairSnacks(int week) {
   final _Week spec = _weekSpec(week < 1 ? 1 : week);
   return spec.stairSnacksPerDay == 0
       ? null
@@ -108,74 +95,14 @@ bool isLighterWeek(int week) =>
     _weekSpec(week < 1 ? 1 : week).stage == _Stage.lighter;
 
 /// Weeks whose sessions are daily by the evidence (Salman's first two
-/// phases) rather than on the person's chosen days. Pacing is daily too.
-bool isDailyWeek(int week, Track track) =>
-    track == Track.pacing || _weekSpec(week < 1 ? 1 : week).daily;
+/// phases) rather than on the person's chosen days.
+bool isDailyWeek(int week) => _weekSpec(week < 1 ? 1 : week).daily;
 
-/// The track and week (or pacing level) a session key was made for, or null
-/// for a key this file did not make.
-({Track track, int week})? sessionKeyWeek(String key) {
-  final RegExpMatch? m = RegExp(r'^([np])-[wl](\d+)').firstMatch(key);
-  if (m == null) return null;
-  return (
-    track: m.group(1) == 'p' ? Track.pacing : Track.normal,
-    week: int.parse(m.group(2)!),
-  );
-}
-
-// Pacing (§1.3): symptom-led, no intervals, RPE ≤ 11 and no heart-rate
-// ceiling (none was sourced). The evidence gives no session for it, so this
-// is judgement: one easy walk a day, starting at the walk he says he already
-// manages (no fixed dose: World Physiotherapy 2021), whose length grows a
-// step only after a week of clean next-day check-ins (plan.dart), never by
-// the calendar, and at most [pacingSteps] steps; past that, the way back to
-// the normal programme is the safety questions answered again.
-const List<int> _pacingMinutes = <int>[5, 10, 15, 20, 30, 45, 60];
-
-/// The number of pacing levels.
-const int pacingLevels = 7;
-
-/// How many levels pacing may grow past the one it started at.
-const int pacingSteps = 3;
-
-/// The level whose walk is the longest within [minutes]; level 1 for null.
-int pacingStartLevel(int? minutes) {
-  int level = 1;
-  for (int l = 1; l <= pacingLevels; l++) {
-    if (minutes != null && _pacingMinutes[l - 1] <= minutes) level = l;
-  }
-  return level;
-}
-
-/// The highest level pacing grows to from [start].
-int pacingTopLevel(int start) => (start + pacingSteps).clamp(1, pacingLevels);
-
-/// Pacing's one session at a level (1 to [pacingLevels]).
-SessionPlan pacingSession(int level) {
-  final int l = level.clamp(1, pacingLevels);
-  final int minutes = _pacingMinutes[l - 1];
-  return SessionPlan(
-    key: 'p-l$l',
-    kind: SessionKind.walk,
-    title: 'Gentle walk',
-    minutes: minutes,
-    groups: <BlockGroup>[
-      BlockGroup(
-        blocks: <Block>[
-          Block(
-            name: 'Gentle walk',
-            duration: Duration(minutes: minutes),
-            target: const Target(TargetType.rpe, 6, 11),
-            cue: 'Stop before any symptoms start, even partway.',
-          ),
-        ],
-      ),
-    ],
-    why:
-        'An easy walk within what you already manage, stopping before any '
-        'symptoms start. It grows only after a week in which you feel fine '
-        'every next morning.',
-  );
+/// The programme week a session key was made for, or null for a key this
+/// file does not make (the removed pacing track's `p-` keys among them).
+int? sessionKeyWeek(String key) {
+  final RegExpMatch? m = RegExp(r'^n-w(\d+)').firstMatch(key);
+  return m == null ? null : int.parse(m.group(1)!);
 }
 
 // ---------------------------------------------------------------------------

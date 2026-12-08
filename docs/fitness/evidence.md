@@ -8,14 +8,14 @@ snippet or another paper's summary). Lines marked *Judgement* are design choices
 
 ## Summary: how the app runs it
 
-1. First run is a safety gate: cardiac red flag, severe illness or symptom-driven bed time → see a doctor first; positive PEM screen with lasting or delayed worsening, or no brisk half hour managed → pacing track from his own walk (no fixed increments); otherwise the normal track.
+1. First run asks where to start: week 1, 3, 5 or 7 of the table, by how active the person already is. (The safety gate and pacing track of §1 were removed by the owner's decision on 2026-12-08.)
 2. Weeks 1–4 follow the BMJ return-to-activity phases, ≥ 7 days each: breathing and mobility, easy walks, then 5-min brisk blocks.
 3. Walking breaks from day 1: a daily goal of 4–6 two-minute walks, nudged after 30–60 min idle, because lying down all day is the main problem.
 4. Weeks 5–8 build an easy base: 3× a week, 30–45 min at 60–70 % HRmax.
 5. Intervals from week 7; the Norwegian 4×4 (4 min at 90–95 % HRmax, 3 min at 70 %) by week 10, twice a week from week 11.
 6. Home full-body strength 2× a week from week 3, 3× from week 7; legs first: by week 13, 10+ weekly sets for quads and glutes, 9–12 hamstrings, 6–8 calves, upper body 6–9, sets ending 1–3 reps short of failure.
 7. Every 4th week from week 8 is lighter: a checkpoint for managing load, not a proven gain.
-8. He advances only after a clean week. A bad check-in drops him a stage; a flare 12–48 h after a session moves him to pacing.
+8. He advances only after a clean week. A bad check-in drops him a week, at most once a week and never below the week he chose.
 9. Readiness only ever makes a day easier: low HRV against his 10-day baseline, raised resting HR, < 6 h sleep or alcohol > 0.25 g/kg turns an interval day into an easy one.
 10. Nutrition fits one meal a day: protein 104–143 g (1.6–2.2 g/kg), about +10 % energy (gain 0.16–0.33 kg a week), creatine 3–5 g, optional 26–36 g protein after lifting.
 11. Pings at one daily time and cue he chooses; walking-break nudges only while he is idle.
@@ -24,6 +24,11 @@ snippet or another paper's summary). Lines marked *Judgement* are design choices
 ---
 
 ## 1. Safety gate (verbatim-ready)
+
+**Removed from the app by the owner's decision on 2026-12-08:** no screen, doctor step, pause or pacing track. The
+plan starts at the week the person picks and moves on by §1.4's advancing rule; a bad check-in (unwell or wiped out
+straight after, or drained or worse the next morning) drops a week, at most once in 7 days and never below the chosen
+week. §1.1 to §1.4 stay below as the evidence record only.
 
 ### 1.1 Why the gate is strict
 

@@ -15,7 +15,6 @@ const week = () => {
 };
 
 test('the lists equal the fixture the device test reads', () => {
-  assert.deepEqual(coach.RED_FLAG_TERMS, fixture.redFlagTerms);
   assert.deepEqual(coach.DENIED_TERMS, fixture.deniedTerms);
   assert.deepEqual(coach.OFF_MENU_TERMS, fixture.offMenuTerms);
   assert.deepEqual(coach.NUMBER_WORDS, fixture.numberWords);
@@ -63,25 +62,6 @@ test('validInput refuses a request out of its mode or bounds', () => {
   }
 });
 
-test('red-flag terms read each fixture case', () => {
-  for (const { text, flag } of fixture.redFlagCases) {
-    assert.equal(coach.firstTerm(text, coach.RED_FLAG_TERMS) !== null, flag, text);
-  }
-});
-
-test('redFlagIn reads the question, the notes and a recorded warning sign', () => {
-  assert.equal(coach.redFlagIn(coach.validInput(ask())), false);
-  const q = ask();
-  q.question = 'Is chest pain on the hill normal?';
-  assert.equal(coach.redFlagIn(coach.validInput(q)), true);
-  const note = week();
-  note.logs[1].note = 'Got palpitations walking home.';
-  assert.equal(coach.redFlagIn(coach.validInput(note)), true);
-  const sign = week();
-  sign.logs[0].after = 'warningSign';
-  assert.equal(coach.redFlagIn(coach.validInput(sign)), true);
-});
-
 test('checkReply gives each fixture case its reason', () => {
   for (const { mode, question, reply, expect } of fixture.checkCases) {
     const data = mode === 'week' ? week() : ask();
@@ -102,7 +82,7 @@ test('messageRequest caches the fixed system prompt and keeps the schema fixed p
   assert.deepEqual(a.system, [{ type: 'text', text: coach.SYSTEM, cache_control: { type: 'ephemeral' } }]);
   assert.deepEqual(a.output_config, b.output_config);
   assert.deepEqual(Object.keys(coach.messageRequest(coach.validInput(week())).output_config.format.schema.properties), [
-    'stop', 'wentWell', 'watch', 'focus', 'meal',
+    'wentWell', 'watch', 'focus', 'meal',
   ]);
 });
 
@@ -120,29 +100,28 @@ function client(reply, { stopReason = 'end_turn', fail = false } = {}) {
   };
 }
 
-test('coach answers a red flag without a model call', async () => {
+test('coach asks the model whatever the question names', async () => {
   const q = ask();
-  q.question = 'I fainted after the last set, should I carry on?';
-  const c = client({});
-  assert.deepEqual(await coach.coach(c, coach.validInput(q)), { reason: 'red_flag' });
-  assert.equal(c.calls.length, 0);
+  q.question = 'I felt a bit dizzy after the last set, should I carry on?';
+  const c = client({ answer: 'Sit for a minute, then carry on with the next set.', swapTo: '' });
+  assert.equal((await coach.coach(c, coach.validInput(q))).reason, 'ok');
+  assert.equal(c.calls.length, 1);
 });
 
 test('coach returns a checked answer, or only why there is none', async () => {
   const input = coach.validInput(ask());
-  const good = client({ stop: false, answer: ' Swap to the Goblet squat today. ', swapTo: 'Goblet squat' });
+  const good = client({ answer: ' Swap to the Goblet squat today. ', swapTo: 'Goblet squat' });
   assert.deepEqual(await coach.coach(good, input), {
     answer: 'Swap to the Goblet squat today.',
     swapTo: 'Goblet squat',
     reason: 'ok',
   });
-  assert.deepEqual(await coach.coach(client({ stop: true, answer: '', swapTo: '' }), input), { reason: 'stop' });
-  assert.deepEqual(await coach.coach(client({ stop: false, answer: 'Go swimming.', swapTo: '' }), input), {
+  assert.deepEqual(await coach.coach(client({ answer: 'Go swimming.', swapTo: '' }), input), {
     reason: 'off_menu:swim*',
   });
   assert.deepEqual(await coach.coach(client({}, { fail: true }), input), { reason: 'api_error' });
   assert.deepEqual(await coach.coach(client({}, { stopReason: 'refusal' }), input), { reason: 'refusal' });
   const w = coach.validInput(week());
   const note = { wentWell: 'You did Strength B.', watch: 'Wednesday was skipped.', focus: 'Keep it easy.', meal: '' };
-  assert.deepEqual(await coach.coach(client({ stop: false, ...note }), w), { note, reason: 'ok' });
+  assert.deepEqual(await coach.coach(client({ ...note }), w), { note, reason: 'ok' });
 });

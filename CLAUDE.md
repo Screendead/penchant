@@ -280,10 +280,9 @@ keeps nothing of the user's after a run.
 **Server side** (`server.md`). `functions/index.js`: the scheduled `monthlySummaries` (reads only `viceID` and
 `quantity`) and `dailyOrphanCleanup` (dry while `DELETE_ORPHANED_DATA` is false), and the Claude callables.
 
-**Train** (`training.md`). A training programme whose rules and numbers come only from `docs/fitness/evidence.md`.
-A warning sign is stored as `feltAfter == worse` and stops the plan, so check-in answers are written only through
-`lib/train/train_actions.dart`; only new safety answers restamp `screenedAt`. Nothing read from Health leaves the
-device.
+**Train** (`training.md`). A training programme whose rules and numbers come only from `docs/fitness/evidence.md`,
+started at the week the person picks (`TrainingProfile.startWeek`, sealed; absent asks once). Choosing a week restamps
+`weekSetAt`, from which the replay starts; logs are never wiped. Nothing read from Health leaves the device.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

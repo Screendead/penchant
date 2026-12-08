@@ -227,3 +227,17 @@ class QuestionLabel extends StatelessWidget {
     );
   }
 }
+
+/// A button's label that may run to two lines at large text sizes and still
+/// sit inside its pill.
+class ButtonWords extends StatelessWidget {
+  const ButtonWords(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Text(text, textAlign: TextAlign.center),
+  );
+}
