@@ -115,6 +115,48 @@ test('validInput refuses values out of bounds and incoherent turns', () => {
   assert.notEqual(talk.validInput(retry), null);
 });
 
+const live = () => ({
+  ref: '2026-12-09/1',
+  spec: {
+    kind: 'strength',
+    title: 'Strength A',
+    groups: [{ rounds: 1, steps: [{ variant: 'goblet-squat-db', name: 'Goblet squat', sets: 3, reps: '8-12', restSec: 90 }] }],
+  },
+  step: 0,
+  set: 2,
+  sets: 3,
+  state: 'working',
+  elapsedSec: 420,
+  done: [{ step: 0, sets: 1 }],
+});
+
+test('validInput takes the session under way and holds it to its keys', () => {
+  const r = request();
+  r.live = live();
+  assert.deepEqual(talk.validInput(r), r);
+  const bad = [
+    (l) => { l.reps = [10, 8]; },
+    (l) => { l.state = 'sprinting'; },
+    (l) => { l.ref = 'today'; },
+    (l) => { l.done[0].weightKg = 20; },
+    (l) => { delete l.spec; },
+  ];
+  for (const change of bad) {
+    const x = request();
+    x.live = live();
+    change(x.live);
+    assert.equal(talk.validInput(x), null, change.toString());
+  }
+});
+
+test('end_session applies only in a turn from the player', () => {
+  const reply = { message: 'Stop there.', actions: [{ type: 'end_session', why: 'Knee hurts on everything.' }] };
+  assert.deepEqual(talk.checkTurnReply(reply, fixture.menu, fixture.now).actions, ['no_live']);
+  assert.deepEqual(talk.checkTurnReply(reply, fixture.menu, fixture.now, live()).actions, [null]);
+  const blank = { message: 'Stop.', actions: [{ type: 'end_session' }] };
+  assert.deepEqual(talk.checkTurnReply(blank, fixture.menu, fixture.now, live()).actions, ['shape']);
+});
+
 test('checkTurnReply gives the fixture\'s outcome for every case', () => {
   for (const c of fixture.cases) {
     const got = talk.checkTurnReply(c.reply, fixture.menu, fixture.now);
@@ -130,6 +172,7 @@ test('the reply schema is a union of one closed object per action', () => {
     [
       'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'remember', 'forget',
       'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in',
+      'end_session',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);

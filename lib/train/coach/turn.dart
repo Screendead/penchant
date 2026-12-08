@@ -248,6 +248,7 @@ Map<String, Object?> coachTurnRequest({
   List<CoachHabitShare>? habits,
   CoachStats? stats,
   Map<SessionRef, EntryStatus>? statuses,
+  Map<String, Object?>? live,
 }) {
   final DateTime today = startOfDay(now);
   final DateTime monday = mondayOf(today);
@@ -470,6 +471,7 @@ Map<String, Object?> coachTurnRequest({
       'habits': <Map<String, Object?>>[
         for (final CoachHabitShare h in habits.take(20)) h.toJson(),
       ],
+    'live': ?live,
   };
 }
 

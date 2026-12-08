@@ -84,6 +84,21 @@ The one guardrail
   ease the plan for it. Only a new report in this turn's text brings it back.
   Nothing else in their health is a reason to hedge.
 
+Mid-session
+- When the request has live, they are in the middle of that session and talking to you from the player,
+  often out of breath, and your message is read aloud. Reply in one or two short sentences, at most 200
+  characters: what you changed and what to do now. No verdicts, no plan talk.
+- live.spec is the session as served now, live.step the step they are on (counted as adjust_dose counts),
+  live.set of live.sets the set, live.state working, resting, paused, ready or finished, and live.done
+  the sets done of each step so far. Change it with swap_exercise or adjust_dose naming live.ref: the
+  change applies to the steps still ahead, the steps done stay as they were. In adjust_dose, sets is the
+  step's total, done ones included: "add a set" on a 3-set step is sets 4.
+- "Too heavy" or "too hard": swap the step for an easier variant of the same kind, or cut reps or sets,
+  now. "Too easy": the reverse. Pain in a joint on an exercise: swap it for one that spares that joint
+  for the rest of the session and remember it (topic injury); if it hurts whatever they do, end it.
+- End the session early with end_session only when they ask to stop or carrying on would do harm; say
+  in a few words why. Everything else in these instructions still holds.
+
 Writing the reply
 - The message is what they read in a chat: plain sentences, no headings, no bullet lists, no markdown.
   Usually 2 to 6 sentences; a plan or a verdict may run longer. Never more than 1500 characters.
@@ -143,6 +158,7 @@ Each action is one of these objects; "?" marks an optional field.
 - {"type":"write_off_owed","owed":"<ref>","why":"..."}
 - {"type":"suggest_purchase","item":"...","why":"...","basis":"...","costLow":40,"costHigh":70,"currency":"GBP"}
 - {"type":"schedule_check_in","at":"yyyy-MM-ddTHH:mm","topic":"session|week|food|general"}
+- {"type":"end_session","why":"..."} (only with live)
 SESSION is {"kind":"walk|easy|intervals|strength","title":"...","warmup"?:[STEP],"groups":[{"rounds":1,"steps":[STEP]}],"cooldown"?:[STEP],"why"?:"..."}
 STEP is {"variant":"<menu id>","sets"?:3,"reps"?:"8-12","restSec"?:90,"seconds"?:300,"zone"?:ZONE,"cue"?:"..."}
 ZONE is {"type":"hr|rpe|rir","low":60,"high":70}
@@ -279,6 +295,7 @@ const ACTIONS = [
     { at: str, topic: { type: 'string', enum: CHECK_IN_TOPICS } },
     ['at', 'topic'],
   ),
+  action('end_session', { why: str }, ['why']),
 ];
 
 // The reply's shape as a JSON schema: a union of one closed object per
@@ -348,6 +365,23 @@ const SPEC_IN = S.obj(
     why: S.str(300, { lines: true }),
   },
   ['kind', 'title', 'groups'],
+);
+// The session under way, when the turn is asked from inside the player.
+const LIVE_IN = S.obj(
+  {
+    ref: S.str(14, { pattern: REF }),
+    spec: SPEC_IN,
+    step: S.int(0, 19),
+    round: S.int(1, 12),
+    rounds: S.int(1, 12),
+    set: S.int(1, 6),
+    sets: S.int(1, 6),
+    side: S.int(1, 2),
+    state: S.oneOf(['ready', 'working', 'resting', 'paused', 'finished']),
+    elapsedSec: S.int(0, 36000),
+    done: S.arr(S.obj({ step: S.int(0, 19), sets: S.int(0, 72) }, ['step', 'sets']), 20),
+  },
+  ['ref', 'spec', 'step', 'state'],
 );
 const PAIR = (a, b) => S.obj({ [a]: S.opt(S.num(0, 100000)), [b]: S.opt(S.num(0, 100000)) });
 const SERIES = S.arr(S.obj({ date: S.str(10, { pattern: DAY }), value: S.num(0, 1000000) }, ['date', 'value']), 14);
@@ -573,6 +607,7 @@ const REQUEST = S.obj(
       ),
       20,
     ),
+    live: LIVE_IN,
   },
   ['v', 'triggers', 'now', 'menu'],
 );
@@ -841,6 +876,8 @@ function readsAs(a) {
       if (typeof a.currency !== 'string' || !/^[A-Z]{3}$/.test(a.currency)) return false;
       return ![item, why, basis].some((t) => LINK.test(t));
     }
+    case 'end_session':
+      return text(a.why, 200) != null;
     case 'schedule_check_in':
       return typeof a.at === 'string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.test(a.at) &&
         dayOf(a.at.slice(0, 10)) != null && CHECK_IN_TOPICS.includes(a.topic);
@@ -851,7 +888,7 @@ function readsAs(a) {
 
 // checkAction: why [a] cannot apply whatever the stored state, or null.
 // [now] is the request's {date, time}.
-function checkTurnAction(a, menu, now) {
+function checkTurnAction(a, menu, now, live = null) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
   if (!ACTIONS.some((s) => s.properties.type.const === a.type)) return 'unknown_type';
   if (!readsAs(a)) return 'shape';
@@ -915,6 +952,8 @@ function checkTurnAction(a, menu, now) {
       if (daysBetween(week, today) > 13) return 'late';
       return null;
     }
+    case 'end_session':
+      return live ? null : 'no_live';
     case 'schedule_check_in': {
       const [, d, h, m] = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(a.at);
       const [nh, nm] = now.time.split(':').map(Number);
@@ -932,7 +971,7 @@ function checkTurnAction(a, menu, now) {
 // The whole reply's check, and one reason (or null) per action. The reply
 // is refused only for its shape; refused actions are marked and the rest
 // kept.
-function checkTurnReply(reply, menuList, now) {
+function checkTurnReply(reply, menuList, now, live = null) {
   if (!isObject(reply)) return { reason: 'shape', actions: [] };
   const message = text(reply.message, 1500, { lines: true });
   const raw = reply.actions === undefined ? [] : reply.actions;
@@ -940,7 +979,7 @@ function checkTurnReply(reply, menuList, now) {
   const menu = new Map((menuList || []).map((i) => [i.id, i]));
   return {
     reason: 'ok',
-    actions: raw.map((a, i) => (i < 12 ? checkTurnAction(a, menu, now) : 'too_many')),
+    actions: raw.map((a, i) => (i < 12 ? checkTurnAction(a, menu, now, live) : 'too_many')),
   };
 }
 
@@ -1020,7 +1059,7 @@ async function coachTalk(client, input) {
   }
   const parsed = parseMessage(message);
   if (parsed.reason !== 'ok') return { reason: parsed.reason };
-  const check = checkTurnReply(parsed.reply, input.menu, input.now);
+  const check = checkTurnReply(parsed.reply, input.menu, input.now, input.live);
   if (check.reason !== 'ok') return { reason: check.reason };
   const reply = { message: parsed.reply.message.trim(), actions: parsed.reply.actions || [] };
   return {

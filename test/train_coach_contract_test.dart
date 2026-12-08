@@ -145,6 +145,7 @@ void main() {
         'at': '2026-12-09T08:00',
         'topic': 'session',
       },
+      <String, Object?>{'type': 'end_session', 'why': 'Knee pain on squats.'},
     ];
 
     test('every type has a sample', () {

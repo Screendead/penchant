@@ -11,6 +11,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -57,6 +58,19 @@ class TalkResult {
   bool get ok => failure == null;
 }
 
+/// The session under way in the player, for a turn asked from inside it.
+abstract interface class LiveTurn {
+  /// The session as served now; its key finds its ref in the plan.
+  SessionPlan get plan;
+
+  /// The request's `live`, read as the turn goes; null when it cannot say.
+  Map<String, Object?>? toJson(String ref);
+
+  /// One of the coach's changes to the session (a swap or dose change naming
+  /// its ref, or `end_session`), made to the run in place.
+  ActionOutcome apply(CoachAction action, CoachMenu menu);
+}
+
 /// A turn as asked for, kept so Retry can send it again.
 class TurnAsk {
   const TurnAsk({
@@ -64,6 +78,7 @@ class TurnAsk {
     this.text,
     this.checkInTopic,
     this.clears = const <PendingCheckIn>[],
+    this.live,
   });
 
   final List<CoachTrigger> triggers;
@@ -73,7 +88,30 @@ class TurnAsk {
   /// Check-ins this turn answers: cleared with the reply, so a failed turn
   /// leaves them due.
   final List<PendingCheckIn> clears;
+  final LiveTurn? live;
 }
+
+/// The ref of today's session in [plan] served as [live]'s key; one no
+/// session has when none is (readiness changed it since).
+String liveRef(LiveTurn live, List<ScheduledSession> plan, DateTime now) {
+  final DateTime today = startOfDay(now);
+  for (final ScheduledSession s in plan) {
+    if (s.ref != null &&
+        startOfDay(s.at) == today &&
+        s.plan.key == live.plan.key) {
+      return s.ref!;
+    }
+  }
+  return '${dayKey(today)}/99';
+}
+
+/// Whether [a] is for the session under way, ref [ref], not the plan.
+bool isLiveAction(CoachAction a, String ref) => switch (a) {
+  EndSession() => true,
+  SwapExercise(:final SessionRef session) ||
+  AdjustDose(:final SessionRef session) => '$session' == ref,
+  _ => false,
+};
 
 typedef CoachCall =
     Future<Object?> Function(Map<String, Object?> data, Duration timeout);
@@ -186,6 +224,9 @@ class CoachTalk {
       now: now,
     );
 
+    final LiveTurn? live = ask.live;
+    final String? ref = live == null ? null : liveRef(live, plan, now);
+
     final Map<String, Object?> request = coachTurnRequest(
       triggers: retryOf == null
           ? ask.triggers
@@ -222,6 +263,7 @@ class CoachTalk {
       },
       health: health,
       habits: habits,
+      live: live?.toJson(ref!),
     );
 
     final Object? answer;
@@ -241,12 +283,17 @@ class CoachTalk {
         : null;
     if (reply == null) return const TalkResult.failed(TalkFailure.other);
 
+    // The session under way takes its own changes; the store, the rest.
+    final List<CoachAction> forPlan = <CoachAction>[
+      for (final CoachAction a in reply.actions)
+        if (ref == null || !isLiveAction(a, ref)) a,
+    ];
     Applied? applied;
     try {
       await store.update(user.uid, (CoachState current) {
         final Applied a = applyActions(
           state: current,
-          actions: reply.actions,
+          actions: forPlan,
           menu: menu,
           now: now,
           table: table,
@@ -279,6 +326,14 @@ class CoachTalk {
     }
 
     final Applied done = applied!;
+    final Iterator<ActionOutcome> planned = done.outcomes.iterator;
+    final List<ActionOutcome> outcomes = <ActionOutcome>[
+      for (final CoachAction a in reply.actions)
+        if (ref != null && isLiveAction(a, ref))
+          live!.apply(a, menu)
+        else if (planned.moveNext())
+          planned.current,
+    ];
     final DateTime at = clock.now();
     await store.addMessage(
       user.uid,
@@ -287,7 +342,7 @@ class CoachTalk {
         at: at,
         text: reply.message,
         trigger: retryOf ?? ask.triggers.first,
-        outcomes: done.outcomes,
+        outcomes: outcomes,
       ),
     );
     for (final (int i, ExtraMessage m) in done.extra.indexed) {

@@ -68,6 +68,7 @@ sealed class CoachAction {
     'write_off_owed',
     'suggest_purchase',
     'schedule_check_in',
+    'end_session',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -92,6 +93,7 @@ sealed class CoachAction {
       'write_off_owed' => WriteOffOwed._read(m),
       'suggest_purchase' => SuggestPurchase._read(m),
       'schedule_check_in' => ScheduleCheckIn._read(m),
+      'end_session' => EndSession._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -669,6 +671,25 @@ final class ScheduleCheckIn extends CoachAction {
   }
 }
 
+/// Ends the session the person is doing in the player, from the player's
+/// coach only; refused as `no_live` anywhere else.
+final class EndSession extends CoachAction {
+  const EndSession({required this.why});
+
+  final String why;
+
+  @override
+  String get type => 'end_session';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{'type': type, 'why': why};
+
+  static EndSession? _read(Map<String, Object?> m) {
+    final String? why = textIn(m['why'], 200);
+    return why == null ? null : EndSession(why: why);
+  }
+}
+
 /// The Monday of [day]'s week.
 DateTime mondayOf(DateTime day) =>
     addDays(startOfDay(day), -(day.weekday - DateTime.monday));
@@ -741,7 +762,8 @@ String? checkAction(CoachAction action, CoachMenu menu, DateTime now) {
         Forget() ||
         AskIntake() ||
         Commend() ||
-        SuggestPurchase():
+        SuggestPurchase() ||
+        EndSession():
       break;
   }
   return null;

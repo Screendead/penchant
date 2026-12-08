@@ -24,6 +24,9 @@ class PlayerStep {
     this.set,
     this.sets,
     this.side,
+    this.slot = 0,
+    this.part = 0,
+    this.round = 1,
   });
 
   final PlayerStepKind kind;
@@ -41,6 +44,32 @@ class PlayerStep {
 
   /// 1 or 2 for a hold done on each side in turn.
   final int? side;
+
+  /// The block's place in [SessionSpec.steps]: the index the coach's
+  /// `adjust_dose` names.
+  final int slot;
+
+  /// 0 for the warm-up, 1 onwards for each group, then the cool-down.
+  final int part;
+
+  /// The group's round, 1-based.
+  final int round;
+}
+
+/// Whether [a] comes before (negative), at (0) or after [b] in a session,
+/// whichever plan each was made from.
+int stepOrder(PlayerStep a, PlayerStep b) {
+  for (final (int x, int y) in <(int, int)>[
+    (a.part, b.part),
+    (a.round, b.round),
+    (a.slot, b.slot),
+    (a.set ?? 1, b.set ?? 1),
+    (a.side ?? 1, b.side ?? 1),
+    (a.kind == PlayerStepKind.rest ? 1 : 0, b.kind == PlayerStepKind.rest ? 1 : 0),
+  ]) {
+    if (x != y) return x.compareTo(y);
+  }
+  return 0;
 }
 
 final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
@@ -52,7 +81,7 @@ final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
 List<PlayerStep> playerSteps(SessionPlan plan) {
   final List<PlayerStep> steps = <PlayerStep>[];
 
-  void add(Block b, String section) {
+  void add(Block b, String section, int slot, int part, int round) {
     if (b.duration case final Duration d) {
       steps.add(
         PlayerStep(
@@ -60,6 +89,9 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
           block: b,
           section: section,
           duration: d,
+          slot: slot,
+          part: part,
+          round: round,
         ),
       );
       return;
@@ -83,6 +115,9 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
               set: set,
               sets: sets,
               side: perSide ? side : null,
+              slot: slot,
+              part: part,
+              round: round,
             ),
           );
         }
@@ -94,6 +129,9 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             section: section,
             set: set,
             sets: sets,
+            slot: slot,
+            part: part,
+            round: round,
           ),
         );
       }
@@ -106,14 +144,18 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             duration: Duration(seconds: rest),
             set: set,
             sets: sets,
+            slot: slot,
+            part: part,
+            round: round,
           ),
         );
       }
     }
   }
 
+  int slot = 0;
   for (final Block b in plan.warmup) {
-    add(b, 'Warm-up');
+    add(b, 'Warm-up', slot++, 0, 1);
   }
   // A cardio plan's last work rep is a group of its own (no recovery after
   // it), so rounds count across the groups.
@@ -122,20 +164,27 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
     (int sum, BlockGroup g) => sum + g.iterations,
   );
   int round = 0;
-  for (final BlockGroup g in plan.groups) {
+  for (final (int gi, BlockGroup g) in plan.groups.indexed) {
     for (int i = 0; i < g.iterations; i++) {
       round++;
-      for (final Block b in g.blocks) {
-        add(b, rounds > 1 ? 'Round $round of $rounds' : '');
+      for (final (int bi, Block b) in g.blocks.indexed) {
+        add(
+          b,
+          rounds > 1 ? 'Round $round of $rounds' : '',
+          slot + bi,
+          gi + 1,
+          i + 1,
+        );
       }
     }
+    slot += g.blocks.length;
   }
   // A rest is only ever between sets: none after the session's last.
   if (steps.isNotEmpty && steps.last.kind == PlayerStepKind.rest) {
     steps.removeLast();
   }
   for (final Block b in plan.cooldown) {
-    add(b, 'Cool-down');
+    add(b, 'Cool-down', slot++, plan.groups.length + 1, 1);
   }
   return steps;
 }
@@ -279,6 +328,37 @@ class SessionRun {
       _leftWhenPaused = left + moreRest;
     } else {
       _endsAt = _endsAt?.add(moreRest);
+    }
+  }
+
+  /// The plan changed under the person: the steps done stay as they were
+  /// and the rest come from [next], from the first at or after where they
+  /// are. The step under way keeps its clock unless it changed; a changed
+  /// one starts again, held if paused. Nothing left ends the session.
+  void revise(List<PlayerStep> next) {
+    if (finished) return;
+    final PlayerStep here = step;
+    final int from = next.indexWhere(
+      (PlayerStep s) => stepOrder(s, here) >= 0,
+    );
+    if (from < 0) {
+      steps.removeRange(_index + 1, steps.length);
+      if (!started) return;
+      finish();
+      return;
+    }
+    steps.replaceRange(_index, steps.length, next.sublist(from));
+    final PlayerStep now = step;
+    if (!started ||
+        (identical(now.block, here.block) &&
+            now.kind == here.kind &&
+            now.duration == here.duration &&
+            stepOrder(now, here) == 0)) {
+      return;
+    }
+    _enter(_index, _now());
+    if (paused) {
+      _leftWhenPaused = _endsAt?.difference(_now());
     }
   }
 

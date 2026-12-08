@@ -539,6 +539,9 @@ String _day(DateTime d) => weekdayName(d);
         null,
       );
 
+    case EndSession():
+      throw const _Refused('no_live');
+
     case RefusedAction(:final String reason):
       throw _Refused(reason);
   }
