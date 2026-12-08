@@ -572,6 +572,13 @@ Each PR updates `docs/architecture/training.md` for what it adds, and keeps `CLA
 2. **Proactive turns and the chat history leave the device.** With "Let the coach run my plan" on, every proactive
    turn sends the last 20 messages, the intake and the memory to Claude without a tap. That is the point of the
    feature, but it is a change from "sent only on a tap". Is the one switch enough consent?
-3. **Gym exercises.** The coach can suggest a gym membership, but the menu has no barbell or machine variants. Until
-   they are added (new variants with figures and how-to), the coach can only program home exercises at a gym. Should
-   they be added, as their own PR?
+3. **Gym exercises.** Added (`claude/train-coach-gym`). `Equipment.gym` ("A gym" in the kit picker) means a full gym:
+   barbells and a rack, cables, machines, dumbbells and benches. `lib/train/gym_menu.dart` holds 17 strength variants,
+   each `needs: {gym}`, with its own figure and how-to: `back-squat-bb`, `front-squat-bb`, `deadlift-bb`,
+   `romanian-deadlift-bb`, `bench-press-bb`, `incline-press-db`, `overhead-press-bb`, `row-bb`, `lat-pulldown`,
+   `cable-row`, `leg-press`, `leg-curl-machine`, `leg-extension`, `face-pull`, `hip-thrust-bb`,
+   `bulgarian-split-squat-db`, `pull-up-assisted`. Gym cardio machines use the cardio ids (`row-erg`, `cycle`,
+   `elliptical`, `run`, `brisk-walk`, `stairs`). `coachMenu(kit)` adds `gymVariantsFor(kit)`'s `menuItem`s, and the
+   device builds a gym step's Block from `gymVariant(id)`. Gym does not imply the home kit: a gym-only profile's menu
+   holds the gym variants and the no-kit ones, and the table programme still serves its home variants for the kit
+   ticked. The rep ranges are judgement (evidence.md names home exercises only).

@@ -115,7 +115,18 @@ class SessionPlan {
   final String? why;
 }
 
-enum Equipment { pullUpBar, dumbbells, kettlebell, band, bench }
+enum Equipment {
+  pullUpBar,
+  dumbbells,
+  kettlebell,
+  band,
+  bench,
+
+  /// A gym: barbells and a rack, cable stations and machines, as well as
+  /// dumbbells and benches. Only the coach's gym menu (gym_menu.dart) needs
+  /// it; the table programme serves home exercises.
+  gym,
+}
 
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {

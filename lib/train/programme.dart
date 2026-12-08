@@ -7,6 +7,8 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
 
+export 'package:tracker/train/gym_menu.dart';
+
 /// Weeks in the programme before its last four weeks repeat as a cycle.
 int programmeWeeks() => _weeks.length;
 

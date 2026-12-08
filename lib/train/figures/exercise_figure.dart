@@ -36,6 +36,21 @@ const List<String> figureIds = <String>[
   'breathe',
   'stretch',
   'generic',
+  'backSquat',
+  'frontSquat',
+  'deadlift',
+  'romanianDeadliftBar',
+  'rowBar',
+  'hipThrustBar',
+  'benchPress',
+  'inclinePress',
+  'overheadPressBar',
+  'latPulldown',
+  'cableRow',
+  'legPress',
+  'legExtension',
+  'legCurlMachine',
+  'facePull',
 ];
 
 FigureDef _def(String id) => figureDefs[id] ?? figureDefs['generic']!;

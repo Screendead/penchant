@@ -120,6 +120,7 @@ String equipmentWord(Equipment e) => switch (e) {
   Equipment.kettlebell => 'Kettlebell',
   Equipment.band => 'Resistance band',
   Equipment.bench => 'Bench',
+  Equipment.gym => 'A gym',
 };
 
 String cardioWord(CardioActivity c) => switch (c) {
