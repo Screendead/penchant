@@ -125,14 +125,30 @@ bool isDailyWeek(int week, Track track) =>
 
 // Pacing (§1.3): symptom-led, no intervals, RPE ≤ 11 and no heart-rate
 // ceiling (none was sourced). The evidence gives no session for it, so this
-// is judgement: one short easy walk a day whose length grows a step only
-// after a week of clean next-day check-ins (plan.dart), never by the
-// calendar, and stops growing at 20 minutes; past that, the way back to the
-// normal programme is the safety questions answered again, not more minutes.
-const List<int> _pacingMinutes = <int>[5, 10, 15, 20];
+// is judgement: one easy walk a day, starting at the walk he says he already
+// manages (no fixed dose: World Physiotherapy 2021), whose length grows a
+// step only after a week of clean next-day check-ins (plan.dart), never by
+// the calendar, and at most [pacingSteps] steps; past that, the way back to
+// the normal programme is the safety questions answered again.
+const List<int> _pacingMinutes = <int>[5, 10, 15, 20, 30, 45, 60];
 
 /// The number of pacing levels.
-const int pacingLevels = 4;
+const int pacingLevels = 7;
+
+/// How many levels pacing may grow past the one it started at.
+const int pacingSteps = 3;
+
+/// The level whose walk is the longest within [minutes]; level 1 for null.
+int pacingStartLevel(int? minutes) {
+  int level = 1;
+  for (int l = 1; l <= pacingLevels; l++) {
+    if (minutes != null && _pacingMinutes[l - 1] <= minutes) level = l;
+  }
+  return level;
+}
+
+/// The highest level pacing grows to from [start].
+int pacingTopLevel(int start) => (start + pacingSteps).clamp(1, pacingLevels);
 
 /// Pacing's one session at a level (1 to [pacingLevels]).
 SessionPlan pacingSession(int level) {
@@ -155,12 +171,10 @@ SessionPlan pacingSession(int level) {
         ],
       ),
     ],
-    why: l == pacingLevels
-        ? 'A short, easy walk, stopping before any symptoms start. This is '
-              'as far as pacing goes; more comes from a doctor agreeing, not '
-              'from pushing.'
-        : 'A short, easy walk, stopping before any symptoms start. It grows '
-              'only after a week in which you feel fine every next morning.',
+    why:
+        'An easy walk within what you already manage, stopping before any '
+        'symptoms start. It grows only after a week in which you feel fine '
+        'every next morning.',
   );
 }
 

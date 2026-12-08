@@ -215,6 +215,64 @@ void main() {
         ),
       );
     });
+
+    test("take pacing's walk from new answers, keep it while pacing", () {
+      TrainingProfile after(GateResult r, int? before) => rescreened(
+        TrainingProfile(
+          gate: GateOutcome.pacing,
+          screenedAt: _now,
+          startedOn: _profile.startedOn,
+          birthYear: _profile.birthYear,
+          pacingFromMinutes: before,
+        ),
+        r,
+        pacingNow: false,
+        returnConfirmed: false,
+        now: _now,
+      );
+      expect(
+        after(
+          const GateResult(GateOutcome.pacing, pacingMinutes: 30),
+          10,
+        ).pacingFromMinutes,
+        30,
+      );
+      expect(
+        after(const GateResult(GateOutcome.pacing), 10).pacingFromMinutes,
+        10,
+      );
+      expect(
+        after(const GateResult(GateOutcome.normal), 10).pacingFromMinutes,
+        isNull,
+      );
+    });
+
+    test("mark the check-in's pacing kept by the return question", () {
+      TrainingProfile after(
+        GateOutcome r, {
+        required bool pacingNow,
+        bool ok = false,
+      }) => rescreened(
+        _profile,
+        GateResult(r),
+        pacingNow: pacingNow,
+        returnConfirmed: ok,
+        now: _now,
+      );
+      final TrainingProfile kept = after(GateOutcome.normal, pacingNow: true);
+      expect((kept.gate, kept.pacingSeen), (GateOutcome.pacing, true));
+      final TrainingProfile left = after(
+        GateOutcome.normal,
+        pacingNow: true,
+        ok: true,
+      );
+      expect((left.gate, left.pacingSeen), (GateOutcome.normal, false));
+      final TrainingProfile answered = after(
+        GateOutcome.pacing,
+        pacingNow: false,
+      );
+      expect((answered.gate, answered.pacingSeen), (GateOutcome.pacing, false));
+    });
   });
 
   test('a stored key finds the plan it was served as', () {

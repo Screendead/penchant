@@ -376,6 +376,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         gate: result.outcome,
         screenedAt: now,
         startedOn: startAfter(result, result.outcome, now),
+        pacingFromMinutes: result.pacingMinutes,
       ),
     );
     if (mounted) setState(() => _saving = false);

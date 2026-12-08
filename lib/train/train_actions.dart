@@ -112,6 +112,11 @@ TrainingProfile rescreened(
     cardio: profile.cardio,
     notify: profile.notify,
     coachSeesHealth: profile.coachSeesHealth,
+    pacingFromMinutes: gate == GateOutcome.pacing
+        ? result.pacingMinutes ?? profile.pacingFromMinutes
+        : null,
+    // Kept in pacing by the return question: the check-in's pacing stands.
+    pacingSeen: gate == GateOutcome.pacing && pacingNow,
   );
 }
 

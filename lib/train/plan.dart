@@ -259,7 +259,8 @@ _Position _position(
   // the week it was served under, anchors the replay; with no logs at all
   // the replay starts at week 1 and stays there.
   Track track = profile.track;
-  int week = 1;
+  final int pacingStart = pacingStartLevel(profile.pacingFromMinutes);
+  int week = profile.track == Track.pacing ? pacingStart : 1;
   DateTime since = begin;
   SessionLog? first;
   ({Track track, int week})? firstKey;
@@ -279,7 +280,8 @@ _Position _position(
       since = startOfDay(first.plannedFor);
     }
   } else if (profile.track == Track.pacing) {
-    // A pacing re-screen keeps the level reached before it.
+    // A pacing re-screen keeps the level reached before it, or starts at the
+    // walk the new answers name if that is longer.
     DateTime? latest;
     for (final SessionLog l in logs) {
       final DateTime day = startOfDay(l.plannedFor);
@@ -288,11 +290,12 @@ _Position _position(
       if (k == null || k.track != Track.pacing) continue;
       if (latest == null || day.isAfter(latest)) {
         latest = day;
-        week = k.week;
+        week = math.max(pacingStart, k.week);
       }
     }
   }
-  if (track == Track.pacing) week = week.clamp(1, pacingLevels);
+  int pacingTop = pacingTopLevel(pacingStart);
+  if (track == Track.pacing) week = week.clamp(1, pacingTop);
 
   final Map<DateTime, List<SessionLog>> byDay = <DateTime, List<SessionLog>>{};
   for (final SessionLog l in relevant) {
@@ -313,6 +316,7 @@ _Position _position(
         // Twice within 21 days is judgement (§1.4).
         track = Track.pacing;
         week = 1;
+        pacingTop = pacingTopLevel(1);
       } else {
         lastDrop = d;
         week = isLighterWeek(week) ? week : math.max(1, week - 1);
@@ -333,7 +337,7 @@ _Position _position(
       for (int k = 7; k >= 1; k--) ...?byDay[addDays(d, -k)],
     ];
     if (!_cleanWeek(window, planned)) continue;
-    if (track == Track.pacing && week >= pacingLevels) continue;
+    if (track == Track.pacing && week >= pacingTop) continue;
     week++;
     since = d;
   }

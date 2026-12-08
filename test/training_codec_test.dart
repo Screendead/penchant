@@ -18,6 +18,8 @@ void main() {
     cardio: CardioActivity.cycling,
     notify: false,
     coachSeesHealth: true,
+    pacingFromMinutes: 30,
+    pacingSeen: true,
   );
 
   group('TrainingProfile', () {
@@ -38,6 +40,8 @@ void main() {
       expect(read.cardio, CardioActivity.cycling);
       expect(read.notify, isFalse);
       expect(read.coachSeesHealth, isTrue);
+      expect(read.pacingFromMinutes, 30);
+      expect(read.pacingSeen, isTrue);
       expect(read.track, Track.pacing);
     });
 
@@ -53,6 +57,23 @@ void main() {
           coachSeesHealthField: 'yes',
         })!.coachSeesHealth,
         isFalse,
+      );
+    });
+
+    test('reads a profile saved before the pacing walk as having none', () {
+      expect(
+        readTrainingProfile(
+          <String, Object?>{...trainingProfileContent(profile)}
+            ..remove(pacingFromField),
+        )!.pacingFromMinutes,
+        isNull,
+      );
+      expect(
+        readTrainingProfile(<String, Object?>{
+          ...trainingProfileContent(profile),
+          pacingFromField: -5,
+        })!.pacingFromMinutes,
+        isNull,
       );
     });
 
@@ -147,6 +168,23 @@ void main() {
       expect(
         read.feltNextDayAt!.isAtSameMomentAs(DateTime.utc(2026, 12, 9, 8)),
         isTrue,
+      );
+    });
+
+    test('reads a profile saved before the pacing walk as having none', () {
+      expect(
+        readTrainingProfile(
+          <String, Object?>{...trainingProfileContent(profile)}
+            ..remove(pacingFromField),
+        )!.pacingFromMinutes,
+        isNull,
+      );
+      expect(
+        readTrainingProfile(<String, Object?>{
+          ...trainingProfileContent(profile),
+          pacingFromField: -5,
+        })!.pacingFromMinutes,
+        isNull,
       );
     });
 

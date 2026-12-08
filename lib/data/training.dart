@@ -24,6 +24,8 @@ const String equipmentField = 'equipment';
 const String cardioField = 'cardio';
 const String notifyField = 'notify';
 const String coachSeesHealthField = 'coachSeesHealth';
+const String pacingFromField = 'pacingFrom';
+const String pacingSeenField = 'pacingSeen';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -81,6 +83,8 @@ Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
       cardioField: p.cardio.name,
       notifyField: p.notify,
       coachSeesHealthField: p.coachSeesHealth,
+      pacingFromField: ?p.pacingFromMinutes,
+      pacingSeenField: p.pacingSeen,
     };
 
 /// Never throws. Null when the screen's outcome, its time, the start day or
@@ -131,6 +135,8 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
     notify: notify is bool ? notify : defaults.notify,
     // Absent in profiles saved before the coach: off.
     coachSeesHealth: coachSeesHealth == true,
+    pacingFromMinutes: _intIn(content[pacingFromField], 1, 24 * 60),
+    pacingSeen: content[pacingSeenField] == true,
   );
 }
 

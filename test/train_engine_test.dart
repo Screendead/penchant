@@ -19,8 +19,10 @@ TrainingProfile profileOf({
   DateTime? screenedAt,
   DateTime? startedOn,
   Set<int> weekdays = const <int>{1, 3, 5},
+  int? pacingFromMinutes,
 }) => TrainingProfile(
   gate: gate,
+  pacingFromMinutes: pacingFromMinutes,
   screenedAt: screenedAt ?? DateTime(2025, 12, 1, 8),
   startedOn: startedOn ?? DateTime(2025, 12, 1),
   birthYear: 1996,
@@ -130,6 +132,115 @@ void main() {
         if (answer != null) a['B4'] = answer;
         expect(gateOutcome(a).outcome, GateOutcome.pacing);
       }
+    });
+
+    group('follow-ups to a scored PEM item', () {
+      Map<String, Object> scored({
+        Object? lasts = 1,
+        Object? starts = 1,
+        Object? walked = true,
+      }) => <String, Object>{
+        ...cleanAnswers(),
+        'B4': (frequency: 3, severity: 2),
+        gateWorseFor.id: ?lasts,
+        gateWorseFrom.id: ?starts,
+        gateWalkedWell.id: ?walked,
+      };
+
+      test('short-lived, prompt and a brisk half hour managed: normal', () {
+        for (final int lasts in <int>[0, 1, 2, 3, 4]) {
+          final GateResult r = gateOutcome(scored(lasts: lasts));
+          expect(r.outcome, GateOutcome.normal, reason: '$lasts');
+          expect(r.reasons, hasLength(2));
+        }
+      });
+
+      test('14 hours or more, a late start or no brisk half hour paces', () {
+        for (final Map<String, Object> a in <Map<String, Object>>[
+          scored(lasts: 5),
+          scored(lasts: 6),
+          scored(starts: 3),
+          scored(walked: false),
+        ]) {
+          expect(gateOutcome(a).outcome, GateOutcome.pacing);
+        }
+      });
+
+      test('a missing or malformed follow-up paces', () {
+        for (final Map<String, Object> a in <Map<String, Object>>[
+          scored(lasts: null),
+          scored(starts: null),
+          scored(walked: null),
+          scored(lasts: 7),
+          scored(starts: -1),
+          scored(lasts: 'short'),
+        ]) {
+          expect(gateOutcome(a).outcome, GateOutcome.pacing);
+        }
+      });
+
+      test("pacing's walk comes from its question", () {
+        final Map<String, Object> a = scored(walked: false);
+        expect(gateOutcome(a).pacingMinutes, isNull);
+        for (int i = 0; i < gatePacingFromMinutes.length; i++) {
+          a[gatePacingFrom.id] = i;
+          expect(gateOutcome(a).pacingMinutes, gatePacingFromMinutes[i]);
+        }
+        a[gatePacingFrom.id] = 99;
+        expect(gateOutcome(a).pacingMinutes, isNull);
+      });
+
+      test('recent symptoms still wait 7 days', () {
+        final GateResult r = gateOutcome(scored()..['C1'] = true);
+        expect(r.outcome, GateOutcome.normal);
+        expect(r.waitDays, 7);
+      });
+    });
+
+    group('questions asked', () {
+      List<String> ids(Map<String, Object> a, {bool cleared = false}) =>
+          <String>[
+            for (final GateQuestion q in gateQuestionsFor(a, cleared: cleared))
+              q.id,
+          ];
+
+      test('a clean screen asks no follow-ups', () {
+        expect(ids(cleanAnswers()), <String>[
+          for (final GateQuestion q in gateQuestions) q.id,
+        ]);
+        expect(ids(<String, Object>{}), ids(cleanAnswers()));
+      });
+
+      test('a scored item adds the follow-ups before section C', () {
+        final List<String> asked = ids(
+          cleanAnswers()..['B2'] = (frequency: 2, severity: 2),
+        );
+        expect(asked.sublist(asked.indexOf('B5') + 1), <String>[
+          'B9',
+          'B10',
+          'B11',
+          'C1',
+        ]);
+      });
+
+      test('the walk question comes last, once complete answers pace', () {
+        final Map<String, Object> a = cleanAnswers()
+          ..['B2'] = (frequency: 2, severity: 2)
+          ..['B9'] = 6
+          ..['B10'] = 1;
+        expect(ids(a), isNot(contains('P1')));
+        a['B11'] = false;
+        expect(ids(a).last, 'P1');
+        a['B9'] = 1;
+        a['B11'] = true;
+        expect(ids(a), isNot(contains('P1')));
+      });
+
+      test('a clearance replaces section A', () {
+        final List<String> asked = ids(<String, Object>{}, cleared: true);
+        expect(asked.first, gateDoctorClearance.id);
+        expect(asked.where((String id) => id.startsWith('A')), isEmpty);
+      });
     });
 
     test('pacing wins over recent symptoms', () {
@@ -466,6 +577,65 @@ void main() {
         stateAt(day(7), cleanWeek(1, 0, lastNext: null), profile: pacing).week,
         1,
       );
+    });
+
+    test('starts at the walk he manages and grows at most three steps', () {
+      final TrainingProfile from30 = profileOf(
+        gate: GateOutcome.pacing,
+        screenedAt: DateTime(2026, 1, 5, 8),
+        startedOn: monday,
+        pacingFromMinutes: 30,
+      );
+      final TrainState start = stateAt(
+        day(0),
+        const <SessionLog>[],
+        profile: from30,
+      );
+      expect(start.week, pacingStartLevel(30));
+      expect(pacingSession(start.week).minutes, 30);
+      List<SessionLog> logs = <SessionLog>[];
+      for (int w = 0; w < 6; w++) {
+        final int level = stateAt(day(7 * w), logs, profile: from30).week;
+        logs = <SessionLog>[
+          ...logs,
+          ...cleanWeek(level, 7 * w, lastNext: Felt.good),
+        ];
+      }
+      expect(
+        stateAt(day(42), logs, profile: from30).week,
+        pacingTopLevel(pacingStartLevel(30)),
+      );
+      expect(pacingSession(pacingLevels).minutes, 60);
+    });
+
+    test("a check-in's move to pacing grows from 5 to 20 minutes only", () {
+      final TrainingProfile normal = profileOf(
+        screenedAt: DateTime(2026, 1, 5, 8),
+        startedOn: monday,
+        pacingFromMinutes: 60,
+      );
+      List<SessionLog> logs = <SessionLog>[
+        logOf('n-w01-mob-1', day(0), next: Felt.worse),
+      ];
+      expect(stateAt(day(1), logs, profile: normal).track, Track.pacing);
+      expect(stateAt(day(1), logs, profile: normal).week, 1);
+      for (int w = 0; w < 7; w++) {
+        final int from = 1 + 7 * w;
+        final int level = stateAt(day(from), logs, profile: normal).week;
+        logs = <SessionLog>[
+          ...logs,
+          ...cleanWeek(level, from, lastNext: Felt.good),
+        ];
+      }
+      expect(stateAt(day(50), logs, profile: normal).week, 4);
+    });
+
+    test('with no walk given, starts at 5 minutes and stops at 20', () {
+      expect(pacingSession(pacingStartLevel(null)).minutes, 5);
+      expect(pacingSession(pacingTopLevel(pacingStartLevel(null))).minutes, 20);
+      expect(pacingStartLevel(7), 1);
+      expect(pacingSession(pacingStartLevel(45)).minutes, 45);
+      expect(pacingSession(pacingStartLevel(600)).minutes, 60);
     });
 
     test('a bad day drops a level', () {

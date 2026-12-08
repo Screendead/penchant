@@ -43,8 +43,8 @@ worktrees. `/finish-and-pitch` works through the whole queue: its DECIDED list i
 | Tech-debt register | Counts in `tech-debt/README.md` (from `tools/tech-debt-recount.py`); 162 issues on 2026-08-11 | `tech-debt/README.md` |
 | Product backlog | Counts in `ideas/README.md` | `ideas/README.md` |
 | Cloud Functions | Deployed by CI (below) | `functions/`, `.github/workflows/functions.yml` |
-| Train: a training programme (safety screen, 16 weeks that advance only after a clean week, pacing, Apple Watch hand-off through WorkoutKit, notifications) | Built on `claude/fitness-app-architecture-d5d759`, 2026-12-08; not merged. Unproven on a device: the Watch leg (scheduling, preview, finished workouts), notifications' taps, and Health-fed readiness. New rules and an index ride the merge | `lib/train/`, `docs/architecture/training.md`, `docs/fitness/` |
-| Train's coach: a weekly note and one-question answers from Claude, sent only on a tap, with an opt-in switch for Health's weekly trends | Built on `claude/train-coach` (on top of the Train PR), 2026-12-08; not merged. The real-API trial (`functions/tools/coach-trial.js`, 15 cases) has not run: no valid Anthropic key was reachable from the session. Unproven on a device: VO2max's HealthKit permission and reads, the live callable, prompt caching | `lib/train/coach.dart`, `functions/coach.js`, `docs/architecture/training.md` |
+| Train: a training programme (safety screen, 16 weeks that advance only after a clean week, pacing, Apple Watch hand-off through WorkoutKit, notifications) | Merged (#386, 2026-12-08), rules and index deployed; the safety screen's PEM follow-ups and own-level pacing added later (see Jack's calls, Train's safety screen). Unproven on a device: the Watch leg (scheduling, preview, finished workouts), notifications' taps, and Health-fed readiness | `lib/train/`, `docs/architecture/training.md`, `docs/fitness/` |
+| Train's coach: a weekly note and one-question answers from Claude, sent only on a tap, with an opt-in switch for Health's weekly trends | Merged (#387, 2026-12-08), functions deployed; the real-API trial (`functions/tools/coach-trial.js`) passed 15/15. Unproven on a device: VO2max's HealthKit permission and reads, the live callable, prompt caching | `lib/train/coach.dart`, `functions/coach.js`, `docs/architecture/training.md` |
 
 Cloud Functions deploy through CI: `functions.yml` runs `npm --prefix functions test` on PRs touching `functions/`,
 `firebase.json` or itself and, on such a push to `master`, deploys (`firebase deploy --only functions`, pinned
@@ -1106,6 +1106,12 @@ Later that day, in chat, on the widgets (#158) and the nudge (#156):
   session logs, check-in answers and readiness as a word, and nothing from Health. With it on, each request also
   carries weekly means of HRV, resting heart rate and sleep and VO2max medians: the one exception to "nothing read from
   Health leaves the device". Per person, in the sealed training profile (`coachSeesHealth`).
+
+## Jack's calls, Train's safety screen (2026-12-08)
+
+- **How the PEM screen decides pacing.** Jack chose follow-up questions before pacing, and pacing that starts at the person's own level. A DSQ-PEM item at 2/2 is followed by how long and how late feeling worse comes and whether a brisk
+  half hour went well; only lasting (14 h or more), delayed or untested tolerance paces, and pacing starts at the walk
+  the person names (`docs/fitness/evidence.md` §1.2–1.3). Pacing the answers chose ends with answers that no longer pace.
 
 ## Calls waiting on Jack (UNDECIDED)
 

@@ -29,7 +29,8 @@ class TrainGate extends StatefulWidget {
   /// doctor's clearance, then answers sections B and C.
   final bool cleared;
 
-  /// He is pacing now, so a clear result alone does not end it.
+  /// He is pacing because a check-in saw him worse the day after a session,
+  /// so a clear result alone does not end it.
   final bool pacingNow;
 
   /// The clearance was answered "not yet": nothing changes.
@@ -80,12 +81,12 @@ class TrainGate extends StatefulWidget {
 }
 
 class _TrainGateState extends State<TrainGate> {
-  late final List<GateQuestion> _questions = <GateQuestion>[
-    if (widget.cleared) gateDoctorClearance,
-    for (final GateQuestion q in gateQuestions)
-      if (!widget.cleared || !q.id.startsWith('A')) q,
-  ];
   final Map<String, Object> _answers = <String, Object>{};
+
+  // Grows and shrinks with the answers: the follow-ups and the pacing walk
+  // join only when the answers call for them.
+  List<GateQuestion> get _questions =>
+      gateQuestionsFor(_answers, cleared: widget.cleared);
   late bool _intro = widget.firstRun;
   int _index = 0;
   GateResult? _result;
