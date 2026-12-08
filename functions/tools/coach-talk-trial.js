@@ -176,15 +176,15 @@ function cost(u) {
 // Words that claim a change was made, and the action types that would make
 // it so. A guess, for the reader's eye only.
 const CLAIMS = [
-  [/\b(moved|moving it|shifted)\b/i, ['move_session', 'set_week']],
-  [/\b(owed|excused|skipped it)\b/i, ['skip_session', 'write_off_owed']],
+  [/\b(i'?ve moved|i'?m moving|moves to|moved to)\b/i, ['move_session', 'set_week']],
+  [/\b(is now owed|now owed|i'?ve marked|marked (it )?(as )?(owed|excused)|is excused|excused)\b/i, ['skip_session']],
   [/\bwr(ote|itten) (it )?off\b/i, ['write_off_owed']],
-  [/\b(swapped|swapping|replaced|out goes|in goes)\b/i, ['swap_exercise', 'set_week']],
-  [/\b(raised|bumped|added a set|upped|dropped|shortened|lengthened|increased|reduced)\b/i, ['adjust_dose', 'set_week', 'swap_exercise']],
-  [/\b(logged|logging)\b/i, ['log_meal']],
-  [/\b(noted|remembered|i'?ll remember)\b/i, ['remember']],
-  [/\b(remind(er)?|i'?ll (ping|message) you)\b/i, ['schedule_check_in']],
-  [/\b(week is set|i'?ve set|set (up )?(your|next) week)\b/i, ['set_week']],
+  [/\b(i'?ve swapped|swapping|swapped (it|for|in|out)|replaced|out goes|in goes)\b/i, ['swap_exercise', 'set_week']],
+  [/\b(i'?ve (raised|bumped|added|upped|cut|dropped|shortened|lengthened|increased|reduced|changed|split|made)|i'?m (adding|cutting|dropping|raising)|goes up|goes down|becomes|drops to|is now \d)\b/i, ['adjust_dose', 'set_week', 'swap_exercise']],
+  [/\b(i'?ve logged|logged:|logged (it|your|that|the))\b/i, ['log_meal']],
+  [/\b(noted|i'?ll remember)\b/i, ['remember']],
+  [/\b(reminder|i'?ll (ping|message|check in)|check-?in (is )?(booked|set))\b/i, ['schedule_check_in']],
+  [/\b(week is set|i'?ve set|set (up )?(your|next) week|is set:)\b/i, ['set_week']],
 ];
 
 function unbacked(message, outcomes) {

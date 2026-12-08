@@ -313,6 +313,7 @@ class CoachSim {
     return {
       lighterWeek: false,
       readiness: 'go',
+      weekStarts: [monday, addDays(monday, 7)],
       authored: { thisWeek: this.weeks.has(monday), nextWeek: this.weeks.has(addDays(monday, 7)) },
       days,
     };

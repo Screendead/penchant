@@ -1,5 +1,7 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -8,8 +10,9 @@ import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/sync_status.dart';
 
-/// The conversation with the coach: newest at the bottom, a composer under
-/// it, what each action did as a small card under the coach's words.
+/// The conversation with the coach: newest at the bottom, quick replies and
+/// a composer under it, what each action did in a compact card under the
+/// coach's words.
 class CoachChatPage extends ConsumerStatefulWidget {
   const CoachChatPage({super.key});
 
@@ -19,25 +22,51 @@ class CoachChatPage extends ConsumerStatefulWidget {
   static const String send = 'Send';
   static const String retry = 'Retry';
   static const String thinking = 'Your coach is writing…';
+  static const String emptyTitle = 'Talk to your coach';
   static const String empty =
-      'Say what’s going on: a session you’ll miss, a meal, how a week felt.';
-  static String failed(String why) => 'Your coach didn’t answer: $why.';
+      'Say what’s going on: a session you’ll miss, a meal, how a week felt. '
+      'Your coach changes the plan as you talk.';
+  static const String mealPrompt = 'I ate ';
+  static String failed(String why) => 'Your coach didn’t answer. $why.';
+
+  /// Quick replies: the label and the words sent, or null words for one
+  /// that fills the composer for the person to finish.
+  static const List<(String, String?)> quickReplies = <(String, String?)>[
+    ('Skipping today', 'Skipping today.'),
+    ('Too easy', 'That was too easy.'),
+    ('Too hard', 'That was too hard.'),
+    ('Log a meal', null),
+  ];
 
   @override
   ConsumerState<CoachChatPage> createState() => _CoachChatPageState();
 }
 
+/// The widest the conversation runs, so lines stay readable on a Mac.
+const double _column = 720;
+
 class _CoachChatPageState extends ConsumerState<CoachChatPage> {
   final TextEditingController _text = TextEditingController();
+  final FocusNode _focus = FocusNode();
   bool _busy = false;
   TurnAsk? _failedAsk;
   TalkFailure? _failure;
 
   @override
+  void initState() {
+    super.initState();
+    _text.addListener(_typed);
+  }
+
+  @override
   void dispose() {
+    _text.removeListener(_typed);
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
+
+  void _typed() => setState(() {});
 
   Future<void> _run(TurnAsk ask, {CoachTrigger? retryOf}) async {
     setState(() {
@@ -55,10 +84,8 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
     });
   }
 
-  void _send() {
-    final String words = _text.text.trim();
+  void _say(String words) {
     if (words.isEmpty || _busy) return;
-    _text.clear();
     _run(
       TurnAsk(
         triggers: const <CoachTrigger>[CoachTrigger.message],
@@ -67,13 +94,59 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
     );
   }
 
+  void _send() {
+    final String words = _text.text.trim();
+    if (words.isEmpty || _busy) return;
+    _text.clear();
+    _say(words);
+  }
+
+  void _quick(String? words) {
+    if (words != null) {
+      _say(words);
+      return;
+    }
+    _text.value = const TextEditingValue(
+      text: CoachChatPage.mealPrompt,
+      selection: TextSelection.collapsed(
+        offset: CoachChatPage.mealPrompt.length,
+      ),
+    );
+    _focus.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<StoredMessage> messages =
         ref.watch(coachMessagesProvider).value ?? const <StoredMessage>[];
     final TurnAsk? failedAsk = _failedAsk;
     final TalkFailure? failure = _failure;
+    final DateTime today = startOfDay(clock.now());
+    bool sameDay(int i, int j) =>
+        startOfDay(messages[i].message.at) ==
+        startOfDay(messages[j].message.at);
+
+    final List<Widget> items = <Widget>[
+      if (failure != null && failedAsk != null)
+        _Failed(
+          words: CoachChatPage.failed(failure.words),
+          onRetry: _busy
+              ? null
+              : () => _run(failedAsk, retryOf: failedAsk.triggers.first),
+        ),
+      if (_busy) const _Writing(),
+      for (final (int i, StoredMessage m) in messages.indexed) ...<Widget>[
+        _Bubble(
+          message: m.message,
+          joined:
+              i + 1 < messages.length &&
+              messages[i + 1].message.role == m.message.role &&
+              sameDay(i, i + 1),
+        ),
+        if (i + 1 == messages.length || !sameDay(i, i + 1))
+          _DayLabel(day: startOfDay(m.message.at), today: today),
+      ],
+    ];
 
     return Scaffold(
       body: SafeArea(
@@ -104,77 +177,25 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
             ),
             const OfflineBanner(),
             Expanded(
-              child: messages.isEmpty && !_busy
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(DialSpace.gutter),
-                        child: Text(
-                          CoachChatPage.empty,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                      ),
-                    )
+              child: messages.isEmpty && !_busy && failure == null
+                  ? const _Empty()
                   : ListView(
                       reverse: true,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: DialSpace.gutter,
                         vertical: DialSpace.m,
                       ),
                       children: <Widget>[
-                        if (failure != null && failedAsk != null)
-                          _Failed(
-                            words: CoachChatPage.failed(failure.words),
-                            onRetry: _busy
-                                ? null
-                                : () => _run(
-                                    failedAsk,
-                                    retryOf: failedAsk.triggers.first,
-                                  ),
-                          ),
-                        if (_busy)
-                          Padding(
-                            padding: const EdgeInsets.all(DialSpace.s),
-                            child: Text(
-                              CoachChatPage.thinking,
-                              style: TextStyle(color: scheme.onSurfaceVariant),
-                            ),
-                          ),
-                        for (final StoredMessage m in messages)
-                          _Bubble(message: m.message),
+                        for (final Widget item in items) _Centred(child: item),
                       ],
                     ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DialSpace.gutter,
-                DialSpace.s,
-                DialSpace.gutter,
-                DialSpace.m,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _text,
-                      minLines: 1,
-                      maxLines: 5,
-                      maxLength: 2000,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: CoachChatPage.hint,
-                        counterText: '',
-                      ),
-                      onSubmitted: (_) => _send(),
-                    ),
-                  ),
-                  const SizedBox(width: DialSpace.s),
-                  FilledButton(
-                    onPressed: _busy ? null : _send,
-                    child: const Text(CoachChatPage.send),
-                  ),
-                ],
+            _Centred(
+              child: _Composer(
+                controller: _text,
+                focus: _focus,
+                busy: _busy,
+                onSend: _send,
+                onQuick: _text.text.trim().isEmpty && !_busy ? _quick : null,
               ),
             ),
           ],
@@ -184,76 +205,68 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
   }
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message});
+/// [child] in the conversation's column: the gutter on a phone, centred at
+/// [_column] wide on a wider window.
+class _Centred extends StatelessWidget {
+  const _Centred({required this.child});
 
-  final CoachMessage message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _column),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: DialSpace.gutter),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty();
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme type = Theme.of(context).textTheme;
-    final bool mine = message.role == MessageRole.person;
-    final String? text = message.text;
-    final String? grade = message.verdictGrade?.letter;
-    final String? commendation = message.commendation;
-
-    if (message.role == MessageRole.event) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: DialSpace.s),
-        child: Text(
-          text ?? '',
-          textAlign: TextAlign.center,
-          style: type.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      );
-    }
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: DialSpace.xs),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(DialSpace.gutter),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
-            crossAxisAlignment: mine
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              if (grade != null)
-                Text(
-                  'Week grade: $grade',
-                  style: type.titleMedium?.copyWith(color: scheme.primary),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
                 ),
-              if (commendation != null)
-                Text(
-                  commendation,
-                  style: type.titleSmall?.copyWith(color: scheme.tertiary),
-                ),
-              if (text != null && text.isNotEmpty)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: mine
-                        ? scheme.primaryContainer
-                        : scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: SelectableText(
-                      text,
-                      style: type.bodyLarge?.copyWith(
-                        color: mine
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface,
-                      ),
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.all(DialSpace.m),
+                  child: StrokeIcon(
+                    DialGlyph.train,
+                    size: 32,
+                    color: scheme.onPrimaryContainer,
                   ),
                 ),
-              for (final ActionOutcome o in message.outcomes)
-                _OutcomeCard(outcome: o),
+              ),
+              const SizedBox(height: DialSpace.m),
+              Text(
+                CoachChatPage.emptyTitle,
+                textAlign: TextAlign.center,
+                style: type.titleMedium,
+              ),
+              const SizedBox(height: DialSpace.xs),
+              Text(
+                CoachChatPage.empty,
+                textAlign: TextAlign.center,
+                style: type.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -262,34 +275,465 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-class _OutcomeCard extends StatelessWidget {
-  const _OutcomeCard({required this.outcome});
+class _Composer extends StatelessWidget {
+  const _Composer({
+    required this.controller,
+    required this.focus,
+    required this.busy,
+    required this.onSend,
+    required this.onQuick,
+  });
 
-  final ActionOutcome outcome;
+  final TextEditingController controller;
+  final FocusNode focus;
+  final bool busy;
+  final VoidCallback onSend;
+
+  /// Null hides the quick replies.
+  final void Function(String? words)? onQuick;
+
+  @override
+  Widget build(BuildContext context) {
+    final void Function(String? words)? quick = onQuick;
+    return Padding(
+      padding: const EdgeInsets.only(top: DialSpace.xs, bottom: DialSpace.s),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (quick != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: DialSpace.xs),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(
+                  children: <Widget>[
+                    for (final (int i, (String label, String? words))
+                        in CoachChatPage.quickReplies.indexed)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          left: i == 0 ? 0 : DialSpace.xs,
+                        ),
+                        child: ActionChip(
+                          label: Text(label),
+                          onPressed: () => quick(words),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  focusNode: focus,
+                  minLines: 1,
+                  maxLines: 5,
+                  maxLength: maxPersonMessage,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: CoachChatPage.hint,
+                    counterText: '',
+                  ),
+                  onSubmitted: (_) => onSend(),
+                ),
+              ),
+              const SizedBox(width: DialSpace.xs),
+              FilledButton(
+                onPressed: busy || controller.text.trim().isEmpty
+                    ? null
+                    : onSend,
+                child: const Text(CoachChatPage.send),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const List<String> _months = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const List<String> _weekdays = <String>[
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+String _dayWords(DateTime day, DateTime today) {
+  final int ago = daysBetween(day, today);
+  if (ago == 0) return 'Today';
+  if (ago == 1) return 'Yesterday';
+  final String date = '${day.day} ${_months[day.month - 1]}';
+  if (ago > 0 && ago < 7) return '${_weekdays[day.weekday - 1]} $date';
+  return day.year == today.year ? date : '$date ${day.year}';
+}
+
+class _DayLabel extends StatelessWidget {
+  const _DayLabel({required this.day, required this.today});
+
+  final DateTime day;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: DialSpace.m, bottom: DialSpace.xxs),
+    child: Text(
+      _dayWords(day, today),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
+/// The corner on the speaker's side is tighter, so a run of bubbles reads
+/// as one side of the conversation.
+BorderRadius _bubbleShape({required bool mine}) => BorderRadius.only(
+  topLeft: const Radius.circular(18),
+  topRight: const Radius.circular(18),
+  bottomLeft: Radius.circular(mine ? 18 : 6),
+  bottomRight: Radius.circular(mine ? 6 : 18),
+);
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.message, required this.joined});
+
+  final CoachMessage message;
+
+  /// Whether the message before it is from the same side, the same day.
+  final bool joined;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme type = Theme.of(context).textTheme;
-    final String words = outcome.applied
-        ? (outcome.summary ?? outcome.type.replaceAll('_', ' '))
-        : 'Not done: ${outcome.type.replaceAll('_', ' ')}'
-              '${outcome.reason == null ? '' : ' (${outcome.reason})'}';
-    return Padding(
-      padding: const EdgeInsets.only(top: DialSpace.xs),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: scheme.outlineVariant),
-          borderRadius: BorderRadius.circular(10),
+    final bool mine = message.role == MessageRole.person;
+    final String? text = message.text;
+    final EdgeInsets gap = EdgeInsets.only(
+      top: joined ? DialSpace.xxs : DialSpace.s,
+    );
+
+    if (message.role == MessageRole.event) {
+      return Padding(
+        padding: gap,
+        child: Text(
+          text ?? '',
+          textAlign: TextAlign.center,
+          style: type.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Text(
-            words,
-            style: type.bodySmall?.copyWith(
-              color: outcome.applied
-                  ? scheme.onSurface
-                  : scheme.onSurfaceVariant,
+      );
+    }
+    if (message.verdictGrade != null || message.commendation != null) {
+      return Padding(
+        padding: gap,
+        child: _Record(message: message),
+      );
+    }
+    return Padding(
+      padding: gap,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints c) => Align(
+          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: c.maxWidth * 0.85),
+            child: Column(
+              crossAxisAlignment: mine
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
+              children: <Widget>[
+                if (text != null && text.isNotEmpty)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: mine
+                          ? scheme.primary
+                          : scheme.surfaceContainerHigh,
+                      borderRadius: _bubbleShape(mine: mine),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: SelectableText(
+                        text,
+                        style: type.bodyLarge?.copyWith(
+                          color: mine ? scheme.onPrimary : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (message.outcomes.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: DialSpace.xxs),
+                    child: _Outcomes(outcomes: message.outcomes),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A weekly verdict or a commendation: the grade or the title above the
+/// coach's words, as a card of its own.
+class _Record extends StatelessWidget {
+  const _Record({required this.message});
+
+  final CoachMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme type = Theme.of(context).textTheme;
+    final String? grade = message.verdictGrade?.letter;
+    final DateTime? week = message.verdictWeek;
+    final String heading = grade != null
+        ? (week == null
+              ? 'Last week'
+              : 'Week of ${week.day} ${_months[week.month - 1]}')
+        : message.commendation!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(DialRadius.tile),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: Center(
+                      child: grade != null
+                          ? Text(
+                              grade,
+                              style: type.titleLarge?.copyWith(
+                                color: scheme.onPrimary,
+                              ),
+                            )
+                          : StrokeIcon(
+                              DialGlyph.check,
+                              size: 22,
+                              color: scheme.onPrimary,
+                            ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: DialSpace.s),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        grade != null ? 'Weekly verdict' : 'Commended',
+                        style: type.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(heading, style: type.titleMedium),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (message.text case final String text
+                when text.isNotEmpty) ...<Widget>[
+              const SizedBox(height: DialSpace.s),
+              SelectableText(
+                text,
+                style: type.bodyLarge?.copyWith(color: scheme.onSurface),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const Map<String, String> _actionWords = <String, String>{
+  'set_week': 'Set a week',
+  'move_session': 'Move a session',
+  'skip_session': 'Skip a session',
+  'swap_exercise': 'Swap an exercise',
+  'adjust_dose': 'Change a dose',
+  'log_meal': 'Log a meal',
+  'remember': 'Make a note',
+  'forget': 'Forget a note',
+  'ask_intake': 'Ask you a question',
+  'commend': 'Commend you',
+  'weekly_verdict': 'Grade the week',
+  'write_off_owed': 'Write off a session',
+  'suggest_purchase': 'Suggest a purchase',
+  'schedule_check_in': 'Set a check-in',
+};
+
+const Map<String, String> _reasonWords = <String, String>{
+  'past': 'that day has passed',
+  'too_far': 'too far ahead',
+  'same_day': 'it’s already on that day',
+  'off_menu': 'not something your kit allows',
+  'per_day': 'two sessions that day already',
+  'no_session': 'no such session',
+  'not_in_session': 'not in that session',
+  'no_step': 'no such step',
+  'rounds': 'no such round',
+  'minutes': 'the session would be too long or too short',
+  'steps': 'too many steps',
+  'kind': 'the wrong kind of exercise',
+  'dose': 'the dose was out of bounds',
+  'zone': 'the effort was out of bounds',
+  'day': 'a day outside that week',
+  'week_start': 'not a week it can plan',
+  'early': 'that week isn’t over',
+  'late': 'that week was too long ago',
+  'too_old': 'more than a week ago',
+  'future': 'a day still to come',
+  'memory_full': 'its notes are full',
+  'no_memory': 'no such note',
+  'too_many_questions': 'too many questions open',
+  'one_a_week': 'once a week at most',
+  'already_given': 'already given',
+  'no_entry': 'no such session',
+  'not_owed': 'that session isn’t owed',
+  'two_a_week': 'twice a week at most',
+  'already_open': 'already suggested',
+  'three_pending': 'three check-ins already set',
+  'hour': 'outside 7:00 to 22:00',
+  'too_many': 'too many changes at once',
+  'same': 'nothing would change',
+};
+
+String _outcomeWords(ActionOutcome o) {
+  if (o.applied) {
+    return o.summary ?? _actionWords[o.type] ?? o.type.replaceAll('_', ' ');
+  }
+  final String what = _actionWords[o.type] ?? 'A change';
+  final String? why = _reasonWords[o.reason];
+  return why == null ? '$what: not done' : '$what: not done, $why';
+}
+
+/// What the coach's actions did, a line each, in one compact card.
+class _Outcomes extends StatelessWidget {
+  const _Outcomes({required this.outcomes});
+
+  final List<ActionOutcome> outcomes;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme type = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final (int i, ActionOutcome o) in outcomes.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : DialSpace.xxs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: StrokeIcon(
+                        o.applied ? DialGlyph.check : DialGlyph.alert,
+                        size: 16,
+                        color: o.applied ? scheme.primary : scheme.error,
+                      ),
+                    ),
+                    const SizedBox(width: DialSpace.xs),
+                    Flexible(
+                      child: Text(
+                        _outcomeWords(o),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.bodySmall?.copyWith(
+                          color: o.applied
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The coach's side while a turn runs: still, so nothing loops on screen.
+class _Writing extends StatelessWidget {
+  const _Writing();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme type = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: DialSpace.s),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          liveRegion: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: _bubbleShape(mine: false),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Text(
+                CoachChatPage.thinking,
+                style: type.bodyLarge?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
             ),
           ),
         ),
@@ -307,18 +751,45 @@ class _Failed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme type = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: DialSpace.s),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(words, style: TextStyle(color: scheme.error)),
+      padding: const EdgeInsets.only(top: DialSpace.s),
+      child: Semantics(
+        liveRegion: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.errorContainer,
+            borderRadius: BorderRadius.circular(14),
           ),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text(CoachChatPage.retry),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+            child: Row(
+              children: <Widget>[
+                StrokeIcon(
+                  DialGlyph.alert,
+                  size: 18,
+                  color: scheme.onErrorContainer,
+                ),
+                const SizedBox(width: DialSpace.xs),
+                Expanded(
+                  child: Text(
+                    words,
+                    style: type.bodyMedium?.copyWith(
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onRetry,
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.onErrorContainer,
+                  ),
+                  child: const Text(CoachChatPage.retry),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
