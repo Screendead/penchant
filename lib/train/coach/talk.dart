@@ -156,6 +156,7 @@ class CoachTalk {
       days: planAheadDays + 1,
       authored: state.weeks,
       menu: menu,
+      coachRuns: state.runsPlan,
     );
     final List<CoachMessage> chat = <CoachMessage>[
       for (final StoredMessage m
@@ -220,6 +221,7 @@ class CoachTalk {
       statuses: <SessionRef, EntryStatus>{
         for (final (LedgerEntry e, EntryStatus s) in record.statuses) e.ref: s,
       },
+      commitments: record.commitments,
       health: health,
       habits: habits,
     );

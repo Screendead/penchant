@@ -278,6 +278,24 @@ class CoachSim {
         this.checkIns.push({ at: a.at, topic: a.topic });
         return `Check-in set for ${weekday(a.at.slice(0, 10))} at ${a.at.slice(11)}`;
       }
+      case 'commit': {
+        this.commitments = this.commitments || [];
+        if (this.commitments.filter((c) => c.status === 'open').length >= 5) throw new Refused('too_many_open');
+        this.commitments.push({
+          id: `k${this.commitments.length + 1}`, what: a.what, made: today, by: a.by, measure: a.measure,
+          target: a.target, have: 0, status: 'open',
+        });
+        return `Holding you to: ${a.what}`;
+      }
+      case 'credit_workout': {
+        const w = (this.workouts || []).find((x) => x.id === a.workout);
+        if (!w) throw new Refused('no_workout');
+        if (w.credit) throw new Refused('already_credited');
+        if (w.planned) throw new Refused('logged_session');
+        w.credit = a.bonus ? 'bonus' : 'counts';
+        if (!a.bonus) w.creditRef = a.session;
+        return a.bonus ? `Rewarded on top: ${w.activity}` : `Counted ${w.activity} as a session`;
+      }
       default:
         throw new Refused('unknown_type');
     }

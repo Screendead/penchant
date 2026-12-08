@@ -17,13 +17,14 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/actions.dart' show CheckInTopic, mondayOf;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
-import 'package:tracker/train/programme.dart' show snapshotOf;
+import 'package:tracker/train/programme.dart' show snapshotOf, variantName;
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
@@ -233,21 +234,27 @@ OpenEdit openEdit(
   required DateTime now,
   required bool contact,
   double? workoutKm,
+  List<HealthWorkout>? workouts,
 }) {
   final DateTime? anchor = state.takenOverAt;
   final ({List<LedgerEntry> ledger, DateTime? closedThrough}) closed =
       state.closedThrough == null && anchor == null
       ? (ledger: state.ledger, closedThrough: addDays(startOfDay(now), -1))
       : closeDays(state, planFor, now, createdAt: anchor ?? now);
-  final CoachState s = state.copyWith(
+  CoachState s = state.copyWith(
     ledger: pruneSnapshots(closed.ledger, servedRefs),
     closedThrough: closed.closedThrough,
   );
+  if (workouts != null) {
+    s = recordWorkouts(s, workouts, since: workoutsSince(s, now));
+  }
+  s = settleCommitments(s, logs, now);
   final RewardsReport report = rewardsReport(
     state: s,
     logs: logs,
     now: now,
     workoutKm: workoutKm,
+    nameOf: (String id) => variantName(id) ?? id,
   );
   return OpenEdit(
     s.copyWith(
@@ -260,8 +267,22 @@ OpenEdit openEdit(
   );
 }
 
+/// Workouts are kept from when the ledger began, and at most 60 days back.
+DateTime workoutsSince(CoachState s, DateTime now) {
+  final DateTime floor = addDays(startOfDay(now), -60);
+  final DateTime begin = startOfDay(
+    s.takenOverAt ?? s.ledger.firstOrNull?.ref.day ?? now,
+  );
+  return begin.isBefore(floor) ? floor : begin;
+}
+
 bool _sameRecord(CoachState a, CoachState b) =>
     a.closedThrough == b.closedThrough &&
+    a.workouts.length == b.workouts.length &&
+    a.commitments.where((Commitment c) => c.status == CommitStatus.open).length ==
+        b.commitments
+            .where((Commitment c) => c.status == CommitStatus.open)
+            .length &&
     a.ledger.length == b.ledger.length &&
     a.medals.length == b.medals.length &&
     a.longestStreak == b.longestStreak &&
@@ -424,6 +445,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
           if (SessionRef.parse(l.ref) case final SessionRef r) r,
     };
     final double? km = await _workoutKm(read, now);
+    final List<HealthWorkout>? workouts = await _workouts(read, now);
     OpenEdit edit(CoachState s) => openEdit(
       s,
       planFor: planFor,
@@ -432,6 +454,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       now: now,
       contact: s.runsPlan,
       workoutKm: km,
+      workouts: workouts,
     );
     final OpenEdit preview = edit(read);
     List<MedalAward> fresh = const <MedalAward>[];
@@ -481,6 +504,16 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     } else {
       _failed++;
       state = ProactiveView(ask: turn.ask, failure: result.failure);
+    }
+  }
+
+  Future<List<HealthWorkout>?> _workouts(CoachState s, DateTime now) async {
+    try {
+      return await ref
+          .read(healthWorkoutSourceProvider)
+          .workouts(workoutsSince(s, now));
+    } catch (_) {
+      return null;
     }
   }
 

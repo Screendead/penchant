@@ -13,6 +13,7 @@ import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
@@ -136,6 +137,9 @@ class CoachHealthShare {
   };
 }
 
+/// The days of outside workouts the coach is shown.
+const int workoutDays = 14;
+
 /// The days of habit totals the coach is shown.
 const int habitDays = 28;
 
@@ -248,6 +252,7 @@ Map<String, Object?> coachTurnRequest({
   List<CoachHabitShare>? habits,
   CoachStats? stats,
   Map<SessionRef, EntryStatus>? statuses,
+  List<CommitmentView>? commitments,
 }) {
   final DateTime today = startOfDay(now);
   final DateTime monday = mondayOf(today);
@@ -325,6 +330,7 @@ Map<String, Object?> coachTurnRequest({
     ],
     'plan': <String, Object?>{
       'lighterWeek': lighterWeek,
+      'runsPlan': state.runsPlan,
       'readiness': readiness.level.name,
       'weekStarts': <String>[dayKey(monday), dayKey(addDays(monday, 7))],
       'authored': <String, Object?>{
@@ -376,6 +382,10 @@ Map<String, Object?> coachTurnRequest({
           if (l.served?.minutes case final int m) 'minutes': m.clamp(0, 600),
           'makesUp': ?l.makesUp,
           'spec': ?l.served?.spec.toJson(),
+          if (l.results.isNotEmpty)
+            'results': <Map<String, Object?>>[
+              for (final SetLog r in l.results.take(maxSetResults)) r.toJson(),
+            ],
         },
     ],
     'ledger': <Map<String, Object?>>[
@@ -461,16 +471,76 @@ Map<String, Object?> coachTurnRequest({
               .take(maxActionsPerReply))
         <String, Object?>{'type': o.type, 'reason': o.reason ?? 'refused'},
     ],
+    'applied': <Map<String, Object?>>[
+      for (final ActionOutcome o
+          in refused
+              .where((ActionOutcome o) => o.applied)
+              .take(maxActionsPerReply))
+        <String, Object?>{
+          'type': o.type,
+          'summary': ?coachText(o.summary, 200),
+        },
+    ],
+    'commitments': <Map<String, Object?>>[
+      for (final CommitmentView c
+          in (commitments ??
+                  <CommitmentView>[
+                    for (final Commitment c in state.commitments)
+                      (commitment: c, status: c.status, have: c.have ?? 0),
+                  ])
+              .reversed
+              .take(20))
+        <String, Object?>{
+          'id': c.commitment.id,
+          'what': coachText(c.commitment.what, 200),
+          'made': dayKey(c.commitment.made),
+          'by': dayKey(c.commitment.by),
+          'measure': c.commitment.measure.name,
+          'target': c.commitment.target,
+          'have': c.have.clamp(0, 100000),
+          'status': c.status.name,
+        },
+    ],
     'menu': menu.toJson(),
     if (profile.coachSeesHealth && health != null)
       'health': health.toJson(
         series: profile.coachHealthSeen >= coachHealthWords,
       ),
+    if (profile.coachSeesHealth)
+      'workouts': _workouts(state, logs, today),
     if (state.seesHabits && habits != null)
       'habits': <Map<String, Object?>>[
         for (final CoachHabitShare h in habits.take(20)) h.toJson(),
       ],
   };
+}
+
+// The last [workoutDays] days of Health's workouts, newest first: whether a
+// log made each one a planned session, and how the coach credited it.
+List<Map<String, Object?>> _workouts(
+  CoachState state,
+  List<SessionLog> logs,
+  DateTime today,
+) {
+  final DateTime from = addDays(today, -workoutDays);
+  final List<LogFact> times = logTimes(logs);
+  return <Map<String, Object?>>[
+    for (final WorkoutRecord w in state.workouts.reversed
+        .where((WorkoutRecord w) => !w.start.isBefore(from))
+        .take(40))
+      <String, Object?>{
+        'id': w.id,
+        'date': dayKey(w.start),
+        'time': _hhmm(w.start),
+        'activity': coachText(w.activity, 30),
+        'minutes': w.minutes.clamp(1, 1440),
+        if (w.km case final double km) 'km': (km * 10).round() / 10,
+        'avgHr': ?w.avgHr,
+        'planned': w.credit != WorkoutCredit.counts && plannedWorkout(w, times),
+        'credit': ?w.credit?.name,
+        if (w.creditRef case final SessionRef r) 'creditRef': '$r',
+      },
+  ];
 }
 
 int _within(int v, int low, int high) => v.clamp(low, high);

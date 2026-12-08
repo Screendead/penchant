@@ -94,6 +94,8 @@ const List<String> trainingProfileContentFields = <String>[
   'pacingFrom',
   'pacingSeen',
   'startWeek',
+  'coachHealthSeen',
+  'liftsInPounds',
 ];
 const List<String> trainingSessionContentFields = <String>[
   'sessionKey',
@@ -109,6 +111,7 @@ const List<String> trainingSessionContentFields = <String>[
   'served',
   'ref',
   'makesUp',
+  'results',
 ];
 
 const Map<String, List<String>> contentFields = <String, List<String>>{

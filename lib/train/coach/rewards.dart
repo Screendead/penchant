@@ -258,8 +258,29 @@ const int standingMissed = -40;
 const int standingMadeUp = 10;
 const int standingFullWeek = 20;
 
-/// What one closed ledger entry (or a kept week) did.
-enum StandingEvent { kept, partial, missed, excused, madeUp, fullWeek }
+/// A workout outside the plan, 20 minutes or more, at most three a week; one
+/// the coach rewards on top earns a kept session's points.
+const int standingOutside = 10;
+const int standingOutsideBonus = 20;
+
+/// A commitment kept or broken: as a session kept or missed.
+const int standingCommitKept = 20;
+const int standingCommitBroken = -40;
+
+/// What one closed ledger entry (or a kept week, an outside workout or a
+/// settled commitment) did.
+enum StandingEvent {
+  kept,
+  partial,
+  missed,
+  excused,
+  madeUp,
+  fullWeek,
+  outside,
+  outsideBonus,
+  commitKept,
+  commitBroken,
+}
 
 int standingStep(int points, StandingEvent event) {
   final int delta = switch (event) {
@@ -269,6 +290,10 @@ int standingStep(int points, StandingEvent event) {
     StandingEvent.excused => 0,
     StandingEvent.madeUp => standingMadeUp,
     StandingEvent.fullWeek => standingFullWeek,
+    StandingEvent.outside => standingOutside,
+    StandingEvent.outsideBonus => standingOutsideBonus,
+    StandingEvent.commitKept => standingCommitKept,
+    StandingEvent.commitBroken => standingCommitBroken,
   };
   return (points + delta).clamp(0, standingMax);
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
 import 'package:tracker/train/coach/session_spec.dart';
@@ -32,6 +34,7 @@ const String cardioField = 'cardio';
 const String notifyField = 'notify';
 const String coachSeesHealthField = 'coachSeesHealth';
 const String coachHealthSeenField = 'coachHealthSeen';
+const String liftsInPoundsField = 'liftsInPounds';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -45,6 +48,10 @@ const String sessionNoteField = 'note';
 const String servedField = 'served';
 const String sessionRefField = 'ref';
 const String makesUpField = 'makesUp';
+const String resultsField = 'results';
+
+/// The most a log's sealed content may encode to; the rules refuse more.
+const int maxLogContentBytes = 4000;
 
 const int minBirthYear = 1900;
 const int maxBirthYear = 2100;
@@ -94,6 +101,7 @@ Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
       notifyField: p.notify,
       coachSeesHealthField: p.coachSeesHealth,
       if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
+      if (p.liftsInPounds) liftsInPoundsField: true,
     };
 
 /// Never throws. Null when the start day or the birth year will not read:
@@ -140,6 +148,7 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
     // Absent in profiles saved before the coach: off.
     coachSeesHealth: coachSeesHealth == true,
     coachHealthSeen: _intIn(content[coachHealthSeenField], 0, 100) ?? 0,
+    liftsInPounds: content[liftsInPoundsField] == true,
   );
 }
 
@@ -155,7 +164,67 @@ class SessionLogContent {
   final String? zone;
   final DateTime? feltNextDayAt;
 
-  Map<String, Object?> toMap() => <String, Object?>{
+  /// The content, fitted to [maxLogContentBytes]: past it, the snapshot's
+  /// cues go, then its step names (the ids stay), then its why, then the
+  /// note is cut.
+  Map<String, Object?> toMap() {
+    final Map<String, Object?> full = _map(log.served?.toJson());
+    if (_fits(full)) return full;
+    final Map<String, Object?>? served = log.served?.toJson();
+    if (served != null) {
+      _dropStepKey(served, 'cue');
+      Map<String, Object?> m = _map(served);
+      if (_fits(m)) return m;
+      _dropStepKey(served, 'name');
+      m = _map(served);
+      if (_fits(m)) return m;
+      (served['spec']! as Map<String, Object?>).remove('why');
+      m = _map(served);
+      if (_fits(m)) return m;
+    }
+    final Map<String, Object?> m = _map(served);
+    final String? note = log.note;
+    if (note == null) return m;
+    final List<int> noteBytes = utf8.encode(note);
+    int keep = noteBytes.length;
+    while (!_fits(m)) {
+      keep -= _bytes(m) - maxLogContentBytes;
+      // Back to a character boundary: a continuation byte is 10xxxxxx.
+      while (keep > 0 && (noteBytes[keep] & 0xC0) == 0x80) {
+        keep--;
+      }
+      if (keep <= 0) return m..remove(sessionNoteField);
+      m[sessionNoteField] = utf8.decode(noteBytes.sublist(0, keep));
+    }
+    return m;
+  }
+
+  static int _bytes(Map<String, Object?> m) => utf8.encode(jsonEncode(m)).length;
+
+  static bool _fits(Map<String, Object?> m) =>
+      _bytes(m) <= maxLogContentBytes;
+
+  static void _dropStepKey(Map<String, Object?> served, String key) {
+    final Object? spec = served['spec'];
+    if (spec is! Map<String, Object?>) return;
+    void drop(Object? steps) {
+      if (steps is! List) return;
+      for (final Object? s in steps) {
+        if (s is Map<String, Object?>) s.remove(key);
+      }
+    }
+
+    drop(spec['warmup']);
+    drop(spec['cooldown']);
+    final Object? groups = spec['groups'];
+    if (groups is List) {
+      for (final Object? g in groups) {
+        if (g is Map<String, Object?>) drop(g['steps']);
+      }
+    }
+  }
+
+  Map<String, Object?> _map(Map<String, Object?>? served) => <String, Object?>{
     sessionKeyField: log.sessionKey,
     plannedForField: dayKey(log.plannedFor),
     sessionOutcomeField: log.outcome.name,
@@ -166,9 +235,13 @@ class SessionLogContent {
     feltNextDayAtField: ?feltNextDayAt?.toUtc().millisecondsSinceEpoch,
     sessionNoteField: ?log.note,
     zoneField: ?zone,
-    servedField: ?log.served?.toJson(),
+    servedField: ?served,
     sessionRefField: ?log.ref,
     makesUpField: ?log.makesUp,
+    if (log.results.isNotEmpty)
+      resultsField: <Map<String, Object?>>[
+        for (final SetLog r in log.results.take(maxSetResults)) r.toJson(),
+      ],
   };
 
   /// Never throws. Null when the session's key, day or outcome will not
@@ -197,6 +270,11 @@ class SessionLogContent {
         served: SessionSnapshot.fromJson(content[servedField]),
         ref: _ref(content[sessionRefField]),
         makesUp: _ref(content[makesUpField]),
+        results: <SetLog>[
+          if (content[resultsField] case final List<Object?> raw)
+            for (final Object? r in raw.take(maxSetResults))
+              ?SetLog.fromJson(r),
+        ],
       ),
       zone: readZone(content[zoneField]),
       feltNextDayAt: readWrittenAt(content[feltNextDayAtField]),

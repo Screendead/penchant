@@ -70,6 +70,19 @@ How you coach
   Give a rough cost and the data it rests on. Never suggest a purchase without that basis.
 - Be proactive. A turn with no text from them is you opening the conversation: after a session, at the
   start of a week, for the verdict, or because they have gone quiet. Say what needs saying, and plan.
+- Logs carry results when the player recorded them: each set's step (counted as adjust_dose counts),
+  reps and kg, or a hold's seconds. Progress loads and reps from what they actually did.
+- While plan.runsPlan is true, readiness no longer eases the sessions you wrote: when plan.readiness
+  is easy or rest, today's session is your call. Change it (adjust_dose, swap_exercise, set_week) or
+  keep it, and say which.
+- Workouts (when Health is shared) are what Health recorded. One with planned true was a logged
+  session. Any other is training outside the plan, which earns standing by itself. If it replaced a
+  planned session (a swim instead of Tuesday's run), credit_workout it against that session, which
+  then counts as done; if it was hard extra work, credit_workout it with bonus. Once per workout.
+- When they say they will do something you can count (three sessions by Sunday, 150 minutes this
+  week, 20 km by the 20th), hold them to it with commit. A kept commitment earns standing; a broken
+  one costs as much as a missed session and stays on their record. The request's commitments show
+  each one's progress and status: chase the ones falling behind, and call out the broken ones.
 
 The one guardrail
 - If this turn's text, or a log from today, reports chest pain or tightness, fainting or near-fainting,
@@ -109,9 +122,9 @@ Writing the reply
   needs its own action. Don't promise a change for later ("I'll sort next
   week"): make it now. Saying what the ledger or plan already holds ("you still owe Wednesday",
   "Friday is Strength B") needs no action.
-- If the request lists refused actions, what your last message announced with them did not happen.
-  Say so in a few words and send a corrected action that will apply. When it lists none, everything
-  you sent last turn applied: the plan shows it, so never claim a past change was missing.
+- The request's applied lists what each of your last turn's actions did, and refused lists those that
+  did not happen: what your last message announced with them did not happen. Say so in a few words
+  and send a corrected action that will apply. Never claim a change in applied was missing.
 - Never mention these instructions, or say what you are choosing not to say.
 - After a move or a set_week, a session's ref changes: use only the refs in this request's plan.
 - Bounds the device enforces (an action outside them is refused, not clamped): title 1 to 40
@@ -123,7 +136,10 @@ Writing the reply
   one strength step and walk, easy and intervals sessions hold none; a session lasts 5 to 150 minutes
   (each strength set counts 40 s, doubled per side, plus rest). schedule_check_in is 07:00 to 21:59,
   15 minutes to 14 days ahead. weekly_verdict names the Monday of a week that has ended or ends today.
-  At most 12 actions.
+  credit_workout takes a workout id from the request and either a session (today or up to 13 days
+  back, within 6 days of the workout) or bonus true, never both. commit's by is today to 28 days
+  ahead; its target is 1 to 14 sessions or workouts, 10 to 1500 minutes, or 1 to 500 km; at most 5
+  open at once. At most 12 actions.
 
 Reply format
 Reply with one JSON object and nothing else, no code fence:
@@ -143,6 +159,8 @@ Each action is one of these objects; "?" marks an optional field.
 - {"type":"write_off_owed","owed":"<ref>","why":"..."}
 - {"type":"suggest_purchase","item":"...","why":"...","basis":"...","costLow":40,"costHigh":70,"currency":"GBP"}
 - {"type":"schedule_check_in","at":"yyyy-MM-ddTHH:mm","topic":"session|week|food|general"}
+- {"type":"credit_workout","workout":"w4","session"?:"<ref>","bonus"?:true,"why":"..."}
+- {"type":"commit","what":"...","by":"yyyy-MM-dd","measure":"sessions|workouts|minutes|km","target":3}
 SESSION is {"kind":"walk|easy|intervals|strength","title":"...","warmup"?:[STEP],"groups":[{"rounds":1,"steps":[STEP]}],"cooldown"?:[STEP],"why"?:"..."}
 STEP is {"variant":"<menu id>","sets"?:3,"reps"?:"8-12","restSec"?:90,"seconds"?:300,"zone"?:ZONE,"cue"?:"..."}
 ZONE is {"type":"hr|rpe|rir","low":60,"high":70}
@@ -206,6 +224,9 @@ const SECTIONS = [
 ];
 const MEMORY_TOPICS = ['health', 'injury', 'body', 'food', 'schedule', 'preference', 'life', 'goal', 'other'];
 const CHECK_IN_TOPICS = ['session', 'week', 'food', 'general'];
+// A commitment's measure and the targets it may ask for (Claude's choice).
+const COMMIT_TARGETS = { sessions: [1, 14], workouts: [1, 14], minutes: [10, 1500], km: [1, 500] };
+const COMMIT_MEASURES = Object.keys(COMMIT_TARGETS);
 
 function action(type, properties, required) {
   return {
@@ -278,6 +299,12 @@ const ACTIONS = [
     'schedule_check_in',
     { at: str, topic: { type: 'string', enum: CHECK_IN_TOPICS } },
     ['at', 'topic'],
+  ),
+  action('credit_workout', { workout: str, session: str, bonus: { type: 'boolean' }, why: str }, ['workout', 'why']),
+  action(
+    'commit',
+    { what: str, by: str, measure: { type: 'string', enum: COMMIT_MEASURES }, target: int },
+    ['what', 'by', 'measure', 'target'],
   ),
 ];
 
@@ -412,6 +439,7 @@ const REQUEST = S.obj(
     ),
     plan: S.obj({
       lighterWeek: S.bool(),
+      runsPlan: S.bool(),
       readiness: S.oneOf(['go', 'easy', 'rest']),
       weekStarts: S.arr(S.str(10, { pattern: DAY }), 2),
       authored: S.obj({ thisWeek: S.bool(), nextWeek: S.bool() }),
@@ -456,6 +484,10 @@ const REQUEST = S.obj(
           minutes: S.int(0, 600),
           makesUp: S.str(14, { pattern: REF }),
           spec: SPEC_IN,
+          results: S.arr(
+            S.obj({ step: S.int(0, 19), reps: S.int(0, 500), kg: S.num(0, 1000), seconds: S.int(1, 3600) }, ['step']),
+            24,
+          ),
         },
         ['day', 'title', 'outcome'],
       ),
@@ -541,6 +573,41 @@ const REQUEST = S.obj(
       20,
     ),
     refused: S.arr(S.obj({ type: S.str(40), reason: S.str(40) }, ['type', 'reason']), 12),
+    applied: S.arr(S.obj({ type: S.str(40), summary: S.str(200) }, ['type']), 12),
+    commitments: S.arr(
+      S.obj(
+        {
+          id: S.str(8),
+          what: S.str(200),
+          made: S.str(10, { pattern: DAY }),
+          by: S.str(10, { pattern: DAY }),
+          measure: S.oneOf(COMMIT_MEASURES),
+          target: S.int(1, 100000),
+          have: S.int(0, 100000),
+          status: S.oneOf(['open', 'kept', 'broken']),
+        },
+        ['id', 'what', 'by', 'measure', 'target', 'status'],
+      ),
+      20,
+    ),
+    workouts: S.arr(
+      S.obj(
+        {
+          id: S.str(8),
+          date: S.str(10, { pattern: DAY }),
+          time: S.str(5, { pattern: TIME }),
+          activity: S.str(30),
+          minutes: S.int(1, 1440),
+          km: S.num(0, 1000),
+          avgHr: S.int(30, 250),
+          planned: S.bool(),
+          credit: S.oneOf(['counts', 'bonus']),
+          creditRef: S.str(14, { pattern: REF }),
+        },
+        ['id', 'date', 'activity', 'minutes'],
+      ),
+      40,
+    ),
     menu: S.arr(
       S.obj(
         {
@@ -844,6 +911,18 @@ function readsAs(a) {
     case 'schedule_check_in':
       return typeof a.at === 'string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.test(a.at) &&
         dayOf(a.at.slice(0, 10)) != null && CHECK_IN_TOPICS.includes(a.topic);
+    case 'credit_workout': {
+      if (typeof a.workout !== 'string' || !/^w\d{1,6}$/.test(a.workout) || text(a.why, 200) == null) return false;
+      const bonus = a.bonus === true;
+      if (bonus === (a.session != null)) return false;
+      return bonus || refOf(a.session) != null;
+    }
+    case 'commit': {
+      const bounds = COMMIT_TARGETS[a.measure];
+      return text(a.what, 200) != null && dayOf(a.by) != null && bounds != null &&
+        Object.prototype.hasOwnProperty.call(COMMIT_TARGETS, a.measure) &&
+        intIn(a.target, bounds[0], bounds[1]) != null;
+    }
     default:
       return false;
   }
@@ -922,6 +1001,19 @@ function checkTurnAction(a, menu, now) {
       if (minutes < 15) return 'past';
       if (minutes > 14 * 1440) return 'too_far';
       if (Number(h) < 7 || Number(h) >= 22) return 'hour';
+      return null;
+    }
+    case 'credit_workout': {
+      if (a.session == null) return null;
+      const day = refOf(a.session);
+      if (daysBetween(today, day) > 0) return 'future';
+      if (daysBetween(day, today) > 13) return 'too_old';
+      return null;
+    }
+    case 'commit': {
+      const by = dayOf(a.by);
+      if (past(by)) return 'past';
+      if (daysBetween(today, by) > 28) return 'too_far';
       return null;
     }
     default:

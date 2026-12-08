@@ -24,6 +24,7 @@ class PlayerStep {
     this.set,
     this.sets,
     this.side,
+    this.stepIndex,
   });
 
   final PlayerStepKind kind;
@@ -41,6 +42,17 @@ class PlayerStep {
 
   /// 1 or 2 for a hold done on each side in turn.
   final int? side;
+
+  /// The block's index among the served snapshot's steps (warm-up, each
+  /// group's steps once, cool-down), which a set's result names; null past
+  /// what a snapshot keeps.
+  final int? stepIndex;
+
+  /// A strength set or a timed hold: what a set result records.
+  bool get recordable =>
+      stepIndex != null &&
+      (kind == PlayerStepKind.set ||
+          (kind == PlayerStepKind.timed && set != null));
 }
 
 final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
@@ -52,7 +64,7 @@ final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
 List<PlayerStep> playerSteps(SessionPlan plan) {
   final List<PlayerStep> steps = <PlayerStep>[];
 
-  void add(Block b, String section) {
+  void add(Block b, String section, int? index) {
     if (b.duration case final Duration d) {
       steps.add(
         PlayerStep(
@@ -60,6 +72,7 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
           block: b,
           section: section,
           duration: d,
+          stepIndex: index,
         ),
       );
       return;
@@ -83,6 +96,7 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
               set: set,
               sets: sets,
               side: perSide ? side : null,
+              stepIndex: index,
             ),
           );
         }
@@ -94,6 +108,7 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             section: section,
             set: set,
             sets: sets,
+            stepIndex: index,
           ),
         );
       }
@@ -106,15 +121,27 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             duration: Duration(seconds: rest),
             set: set,
             sets: sets,
+            stepIndex: index,
           ),
         );
       }
     }
   }
 
-  for (final Block b in plan.warmup) {
-    add(b, 'Warm-up');
+  // Indexes as snapshotOf (programme.dart) keeps them: at most 4 warm-up
+  // steps, 8 groups of 8, 4 cool-down.
+  int next = 0;
+  int? indexOf(int i, int keep) => i < keep ? next++ : null;
+  for (final (int i, Block b) in plan.warmup.indexed) {
+    add(b, 'Warm-up', indexOf(i, 4));
   }
+  final List<List<int?>> groupIndex = <List<int?>>[
+    for (final (int gi, BlockGroup g) in plan.groups.indexed)
+      <int?>[
+        for (final (int i, Block _) in g.blocks.indexed)
+          gi < 8 ? indexOf(i, 8) : null,
+      ],
+  ];
   // A cardio plan's last work rep is a group of its own (no recovery after
   // it), so rounds count across the groups.
   final int rounds = plan.groups.fold(
@@ -122,11 +149,11 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
     (int sum, BlockGroup g) => sum + g.iterations,
   );
   int round = 0;
-  for (final BlockGroup g in plan.groups) {
+  for (final (int gi, BlockGroup g) in plan.groups.indexed) {
     for (int i = 0; i < g.iterations; i++) {
       round++;
-      for (final Block b in g.blocks) {
-        add(b, rounds > 1 ? 'Round $round of $rounds' : '');
+      for (final (int bi, Block b) in g.blocks.indexed) {
+        add(b, rounds > 1 ? 'Round $round of $rounds' : '', groupIndex[gi][bi]);
       }
     }
   }
@@ -134,8 +161,8 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
   if (steps.isNotEmpty && steps.last.kind == PlayerStepKind.rest) {
     steps.removeLast();
   }
-  for (final Block b in plan.cooldown) {
-    add(b, 'Cool-down');
+  for (final (int i, Block b) in plan.cooldown.indexed) {
+    add(b, 'Cool-down', indexOf(i, 4));
   }
   return steps;
 }

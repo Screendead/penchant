@@ -68,6 +68,8 @@ sealed class CoachAction {
     'write_off_owed',
     'suggest_purchase',
     'schedule_check_in',
+    'credit_workout',
+    'commit',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -92,6 +94,8 @@ sealed class CoachAction {
       'write_off_owed' => WriteOffOwed._read(m),
       'suggest_purchase' => SuggestPurchase._read(m),
       'schedule_check_in' => ScheduleCheckIn._read(m),
+      'credit_workout' => CreditWorkout._read(m),
+      'commit' => Commit._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -669,6 +673,107 @@ final class ScheduleCheckIn extends CoachAction {
   }
 }
 
+/// Credits a workout Health recorded outside the plan: as [session] done
+/// (a planned session it replaced), or with [bonus] as training on top.
+final class CreditWorkout extends CoachAction {
+  const CreditWorkout({
+    required this.workout,
+    required this.why,
+    this.session,
+  });
+
+  /// `w<n>`, from the request's workouts.
+  final String workout;
+  final SessionRef? session;
+  final String why;
+
+  bool get bonus => session == null;
+
+  @override
+  String get type => 'credit_workout';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'workout': workout,
+    if (session case final SessionRef r) 'session': '$r' else 'bonus': true,
+    'why': why,
+  };
+
+  static final RegExp workoutPattern = RegExp(r'^w\d{1,6}$');
+
+  static CreditWorkout? _read(Map<String, Object?> m) {
+    final Object? workout = m['workout'];
+    final String? why = textIn(m['why'], 200);
+    final Object? rawSession = m['session'];
+    final SessionRef? session = SessionRef.parse(rawSession);
+    final bool bonus = m['bonus'] == true;
+    if (workout is! String || !workoutPattern.hasMatch(workout)) return null;
+    if (why == null) return null;
+    // One or the other: a session it counts as, or a bonus.
+    if (bonus == (rawSession != null) || (rawSession != null && session == null)) {
+      return null;
+    }
+    return CreditWorkout(workout: workout, why: why, session: session);
+  }
+}
+
+/// What a commitment may ask for, by measure (Claude's choice).
+const Map<String, (int, int)> commitTargets = <String, (int, int)>{
+  'sessions': (1, 14),
+  'workouts': (1, 14),
+  'minutes': (10, 1500),
+  'km': (1, 500),
+};
+
+/// The furthest a commitment's deadline may be, in days.
+const int commitAheadDays = 28;
+
+/// Something the person said they would do, measured by [measure] from
+/// today to [by] inclusive.
+final class Commit extends CoachAction {
+  const Commit({
+    required this.what,
+    required this.by,
+    required this.measure,
+    required this.target,
+  });
+
+  final String what;
+  final DateTime by;
+
+  /// sessions, workouts, minutes or km (CommitMeasure's names).
+  final String measure;
+  final int target;
+
+  @override
+  String get type => 'commit';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'what': what,
+    'by': dayKey(by),
+    'measure': measure,
+    'target': target,
+  };
+
+  static Commit? _read(Map<String, Object?> m) {
+    final String? what = textIn(m['what'], 200);
+    final DateTime? by = dayIn(m['by']);
+    final Object? measure = m['measure'];
+    if (what == null || by == null || measure is! String) return null;
+    final (int, int)? bounds = commitTargets[measure];
+    if (bounds == null) return null;
+    final int? target = intIn(m['target'], bounds.$1, bounds.$2);
+    if (target == null) return null;
+    return Commit(what: what, by: by, measure: measure, target: target);
+  }
+}
+
+/// How far back a workout may be credited against a session, in days.
+const int creditBackDays = 13;
+
 /// The Monday of [day]'s week.
 DateTime mondayOf(DateTime day) =>
     addDays(startOfDay(day), -(day.weekday - DateTime.monday));
@@ -737,6 +842,14 @@ String? checkAction(CoachAction action, CoachMenu menu, DateTime now) {
       if (until < const Duration(minutes: 15)) return 'past';
       if (until > const Duration(days: 14)) return 'too_far';
       if (at.hour < 7 || at.hour >= 22) return 'hour';
+    case CreditWorkout(:final SessionRef? session):
+      if (session != null) {
+        if (daysBetween(today, session.day) > 0) return 'future';
+        if (daysBetween(session.day, today) > creditBackDays) return 'too_old';
+      }
+    case Commit(:final DateTime by):
+      if (past(by)) return 'past';
+      if (daysBetween(today, by) > commitAheadDays) return 'too_far';
     case Remember() ||
         Forget() ||
         AskIntake() ||

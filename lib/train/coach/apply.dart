@@ -10,6 +10,7 @@ import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
@@ -539,9 +540,104 @@ String _day(DateTime d) => weekdayName(d);
         null,
       );
 
+    case CreditWorkout(
+      :final String workout,
+      :final SessionRef? session,
+      :final String why,
+    ):
+      final int i = s.workouts.indexWhere((WorkoutRecord w) => w.id == workout);
+      if (i < 0) throw const _Refused('no_workout');
+      final WorkoutRecord w = s.workouts[i];
+      if (w.credit != null) throw const _Refused('already_credited');
+      if (plannedWorkout(w, logTimes(logs))) throw const _Refused('logged_session');
+      final String what = '${w.activity}, ${w.minutes} min';
+      if (session == null) {
+        return (
+          s.copyWith(
+            workouts: <WorkoutRecord>[...s.workouts]
+              ..[i] = w.credited(WorkoutCredit.bonus, null, why),
+          ),
+          'Rewarded on top: $what',
+          null,
+        );
+      }
+      if (daysBetween(session.day, startOfDay(w.start)).abs() > 6) {
+        throw const _Refused('too_far');
+      }
+      if (s.workouts.any((WorkoutRecord x) => x.creditRef == session)) {
+        throw const _Refused('already_credited');
+      }
+      if (logs.any(
+        (SessionLog l) =>
+            (l.ref == '$session' || l.makesUp == '$session') &&
+            l.outcome != SessionOutcome.skipped,
+      )) {
+        throw const _Refused('kept');
+      }
+      final LedgerEntry? entry = s.ledger
+          .where((LedgerEntry e) => e.ref == session)
+          .firstOrNull;
+      final bool isToday = session.day == today;
+      if (entry == null && !(isToday && _inPlan(s, table, session))) {
+        throw const _Refused('no_session');
+      }
+      if (entry != null &&
+          (entry.skip == SkipKind.excused || entry.writtenOffAt != null)) {
+        throw const _Refused('not_owed');
+      }
+      return (
+        s.copyWith(
+          workouts: <WorkoutRecord>[...s.workouts]
+            ..[i] = w.credited(WorkoutCredit.counts, session, why),
+        ),
+        'Counted $what as ${_day(session.day)}’s session',
+        null,
+      );
+
+    case Commit(
+      :final String what,
+      :final DateTime by,
+      :final String measure,
+      :final int target,
+    ):
+      final int open = s.commitments
+          .where((Commitment c) => c.status == CommitStatus.open)
+          .length;
+      if (open >= maxOpenCommitments) throw const _Refused('too_many_open');
+      return (
+        s.copyWith(
+          commitments: <Commitment>[
+            ...s.commitments,
+            Commitment(
+              id: 'k${s.nextCommitment}',
+              what: what,
+              made: now,
+              by: by,
+              measure: CommitMeasure.values.byName(measure),
+              target: target,
+            ),
+          ],
+          nextCommitment: s.nextCommitment + 1,
+        ),
+        'Holding you to: $what, by ${_day(by)} ${_dateWord(by)}',
+        null,
+      );
+
     case RefusedAction(:final String reason):
       throw _Refused(reason);
   }
+}
+
+// Whether [ref] is in today's plan: the authored week's, or the table's.
+bool _inPlan(
+  CoachState s,
+  List<ScheduledSession> table,
+  SessionRef ref,
+) {
+  if (authoredWeekFor(s.weeks, ref.day) case final AuthoredWeek w) {
+    return w.sessions.any((PlannedSession p) => p.ref == ref);
+  }
+  return table.any((ScheduledSession t) => t.ref == '$ref');
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');

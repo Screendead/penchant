@@ -11,10 +11,12 @@ import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/programme.dart' show variantName;
 import 'package:tracker/train/rewards/ledger_engine.dart';
 
 /// What the engine reads: the coach's state and every log, not a window of
@@ -36,18 +38,32 @@ class RewardsInputs {
 }
 
 /// What the engine reads of [log]. A make-up counts on the day it was done,
-/// any other log on its planned day. Set results are not logged yet, so
-/// [LogFact.sets] is empty and no personal best is found.
-LogFact logFact(SessionLog log) => LogFact(
-  day: startOfDay(
-    log.makesUp != null ? (log.loggedAt ?? log.plannedFor) : log.plannedFor,
-  ),
-  key: log.served?.key ?? log.sessionKey,
-  outcome: log.outcome,
-  ref: SessionRef.parse(log.ref),
-  makesUp: SessionRef.parse(log.makesUp),
-  minutes: log.served?.minutes ?? 0,
-);
+/// any other log on its planned day. Each set result names its variant
+/// through the served snapshot; one whose step it no longer has is dropped.
+LogFact logFact(SessionLog log) {
+  final List<StepSpec> steps = log.served?.spec.steps ?? const <StepSpec>[];
+  return LogFact(
+    day: startOfDay(
+      log.makesUp != null ? (log.loggedAt ?? log.plannedFor) : log.plannedFor,
+    ),
+    key: log.served?.key ?? log.sessionKey,
+    outcome: log.outcome,
+    ref: SessionRef.parse(log.ref),
+    makesUp: SessionRef.parse(log.makesUp),
+    minutes: log.served?.minutes ?? 0,
+    loggedAt: log.loggedAt,
+    sets: <SetResult>[
+      for (final SetLog r in log.results)
+        if (r.step < steps.length)
+          SetResult(
+            variant: steps[r.step].variant,
+            reps: r.reps,
+            kg: r.kg,
+            seconds: r.seconds,
+          ),
+    ],
+  );
+}
 
 final DateTime _everyLogSince = DateTime(2000);
 
@@ -94,6 +110,7 @@ final rewardsInputsProvider = Provider.autoDispose<AsyncValue<RewardsInputs?>>((
           logs: <LogFact>[for (final SessionLog l in logs) logFact(l)],
           now: clock.now(),
           workoutKm: km,
+          nameOf: (String id) => variantName(id) ?? id,
         ),
       );
 });
@@ -194,4 +211,69 @@ class ChannelWorkoutDistanceSource implements WorkoutDistanceSource {
 
 final workoutDistanceSourceProvider = Provider<WorkoutDistanceSource>(
   (ref) => const ChannelWorkoutDistanceSource(),
+);
+
+/// The workouts Health recorded, read on the device: what the ledger keeps
+/// as training outside the plan. Sent to the coach only while Health is
+/// shared.
+abstract interface class HealthWorkoutSource {
+  /// Workouts that started from [since] to now, or null when Health cannot
+  /// say.
+  Future<List<HealthWorkout>?> workouts(DateTime since);
+}
+
+class ChannelHealthWorkoutSource implements HealthWorkoutSource {
+  const ChannelHealthWorkoutSource({
+    MethodChannel channel = const MethodChannel(
+      'com.screendead.penchant/health',
+    ),
+  }) : _channel = channel;
+
+  final MethodChannel _channel;
+
+  @override
+  Future<List<HealthWorkout>?> workouts(DateTime since) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+    try {
+      final List<Object?>? rows = await _channel.invokeListMethod<Object?>(
+        'workouts',
+        <String, Object?>{
+          'start': since.millisecondsSinceEpoch,
+          'end': DateTime.now().millisecondsSinceEpoch,
+        },
+      );
+      return rows == null ? null : healthWorkoutsFrom(rows);
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+}
+
+/// The channel's rows as workouts; a row that will not read is left out.
+List<HealthWorkout> healthWorkoutsFrom(List<Object?> rows) => <HealthWorkout>[
+  for (final Object? r in rows)
+    if (r case {
+      'start': final int start,
+      'end': final int end,
+      'activity': final String activity,
+    } when end > start)
+      HealthWorkout(
+        start: DateTime.fromMillisecondsSinceEpoch(start),
+        end: DateTime.fromMillisecondsSinceEpoch(end),
+        activity: activity,
+        km: switch (r['metres']) {
+          final num m when m.isFinite && m > 0 => m / 1000,
+          _ => null,
+        },
+        avgHr: switch (r['avgHr']) {
+          final num h when h.isFinite && h > 0 => h.round(),
+          _ => null,
+        },
+      ),
+];
+
+final healthWorkoutSourceProvider = Provider<HealthWorkoutSource>(
+  (ref) => const ChannelHealthWorkoutSource(),
 );

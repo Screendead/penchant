@@ -72,8 +72,10 @@ TrainState trainState({
 /// time, leaving out any already logged. Days past the current week repeat
 /// it: the next week is earned, not scheduled. A day inside one of the
 /// coach's [authored] weeks serves that week's sessions instead of the
-/// table's. [readiness] changes today's sessions only. Snacks are never
-/// here. None until the person has chosen where to start.
+/// table's. [readiness] changes today's sessions only, and only the table's
+/// while [coachRuns]: then an authored week's sessions are the coach's call,
+/// and it is sent the readiness level to make it. Snacks are never here.
+/// None until the person has chosen where to start.
 List<ScheduledSession> upcoming({
   required TrainingProfile profile,
   required List<SessionLog> logs,
@@ -82,6 +84,7 @@ List<ScheduledSession> upcoming({
   int days = 7,
   List<AuthoredWeek> authored = const <AuthoredWeek>[],
   CoachMenu? menu,
+  bool coachRuns = false,
 }) {
   if (profile.startWeek == null) return const <ScheduledSession>[];
   final _Position p = _position(profile, logs, now);
@@ -106,7 +109,8 @@ List<ScheduledSession> upcoming({
     // A check-in today that drops back starts tomorrow: nothing more today.
     if (d.isBefore(p.since)) continue;
     final AuthoredWeek? week0 = authoredWeekFor(authored, d);
-    final List<(String, SessionPlan)> plans = week0 != null && menu != null
+    final bool coachWrote = week0 != null && menu != null;
+    final List<(String, SessionPlan)> plans = coachWrote
         ? <(String, SessionPlan)>[
             for (final PlannedSession s in week0.sessions)
               if (s.ref.day == d)
@@ -124,7 +128,9 @@ List<ScheduledSession> upcoming({
           ];
     for (final (String ref, SessionPlan plan) in plans) {
       if (logged.contains(_dayKey(d, plan.key))) continue;
-      final SessionPlan shown = i == 0 ? applyReadiness(plan, readiness) : plan;
+      final SessionPlan shown = i == 0 && !(coachRuns && coachWrote)
+          ? applyReadiness(plan, readiness)
+          : plan;
       out.add(
         ScheduledSession(
           plan: shown,

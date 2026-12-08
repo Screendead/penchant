@@ -3,6 +3,7 @@
 // rules can be tested off the screen.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/coach/session_spec.dart' show StepSpec;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart';
@@ -18,6 +19,7 @@ SessionLog loggedSession({
   int? effort,
   Felt? felt,
   String? makesUp,
+  List<SetLog> results = const <SetLog>[],
 }) {
   final bool happened = outcome != SessionOutcome.skipped;
   return SessionLog(
@@ -29,9 +31,38 @@ SessionLog loggedSession({
     effort: happened ? effort : null,
     feltAfter: happened ? felt : null,
     served: snapshotOf(session.plan),
-    ref: session.ref,
+    ref: makesUp == null ? session.ref : null,
     makesUp: makesUp,
+    results: happened
+        ? results.take(maxSetResults).toList()
+        : const <SetLog>[],
   );
+}
+
+/// Each variant's last set as logged, newest log first in [logs]: what the
+/// player fills a set in with.
+Map<String, ({int? reps, double? kg})> lastSetsOf(List<SessionLog> logs) {
+  final Map<String, ({int? reps, double? kg})> out =
+      <String, ({int? reps, double? kg})>{};
+  final List<SessionLog> newestFirst = <SessionLog>[...logs]
+    ..sort(
+      (SessionLog a, SessionLog b) => (b.loggedAt ?? b.plannedFor).compareTo(
+        a.loggedAt ?? a.plannedFor,
+      ),
+    );
+  for (final SessionLog l in newestFirst) {
+    final List<StepSpec> steps = l.served?.spec.steps ?? const <StepSpec>[];
+    final Map<String, ({int? reps, double? kg})> here =
+        <String, ({int? reps, double? kg})>{};
+    for (final SetLog r in l.results) {
+      if (r.step >= steps.length || r.reps == null) continue;
+      here[steps[r.step].variant] = (reps: r.reps, kg: r.kg);
+    }
+    for (final MapEntry<String, ({int? reps, double? kg})> e in here.entries) {
+      out.putIfAbsent(e.key, () => e.value);
+    }
+  }
+  return out;
 }
 
 /// [log] with the next morning's answer; everything else it held stays.

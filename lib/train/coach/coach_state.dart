@@ -23,6 +23,190 @@ const int maxMeals = 60;
 const int maxPurchases = 30;
 const int maxCheckIns = 3;
 const int maxMoves = 60;
+const int maxWorkouts = 120;
+const int maxCommitments = 40;
+
+/// Open commitments at once (Claude's choice).
+const int maxOpenCommitments = 5;
+
+/// How an outside workout was credited by the coach: as a planned session
+/// done, or on top of the plan.
+enum WorkoutCredit { counts, bonus }
+
+/// A workout Health recorded, kept in the ledger as training the plan did
+/// not schedule (docs/fitness/coach-contract.md, "Training outside the
+/// plan"). One a log matches is that session, not outside training.
+class WorkoutRecord {
+  const WorkoutRecord({
+    required this.id,
+    required this.start,
+    required this.minutes,
+    required this.activity,
+    this.km,
+    this.avgHr,
+    this.credit,
+    this.creditRef,
+    this.creditWhy,
+  });
+
+  /// `w<n>`, never reused.
+  final String id;
+  final DateTime start;
+  final int minutes;
+
+  /// Health's activity type in a word or two ("running", "swimming").
+  final String activity;
+  final double? km;
+  final int? avgHr;
+  final WorkoutCredit? credit;
+
+  /// The planned session it counts as, for [WorkoutCredit.counts].
+  final SessionRef? creditRef;
+  final String? creditWhy;
+
+  static final RegExp idPattern = RegExp(r'^w\d{1,6}$');
+
+  DateTime get end => start.add(Duration(minutes: minutes));
+
+  WorkoutRecord credited(WorkoutCredit how, SessionRef? ref, String why) =>
+      WorkoutRecord(
+        id: id,
+        start: start,
+        minutes: minutes,
+        activity: activity,
+        km: km,
+        avgHr: avgHr,
+        credit: how,
+        creditRef: ref,
+        creditWhy: why,
+      );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'start': instantOut(start),
+    'minutes': minutes,
+    'activity': activity,
+    if (km case final double k) 'km': (k * 100).round() / 100,
+    'avgHr': ?avgHr,
+    'credit': ?credit?.name,
+    if (creditRef case final SessionRef r) 'creditRef': '$r',
+    'creditWhy': ?creditWhy,
+  };
+
+  static WorkoutRecord? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final Object? id = m['id'];
+    final DateTime? start = instantIn(m['start']);
+    final int? minutes = intIn(m['minutes'], 1, 1440);
+    final String? activity = textIn(m['activity'], 30);
+    if (id is! String || !idPattern.hasMatch(id)) return null;
+    if (start == null || minutes == null || activity == null) return null;
+    final Object? km = m['km'];
+    return WorkoutRecord(
+      id: id,
+      start: start,
+      minutes: minutes,
+      activity: activity,
+      km: km is num && km.isFinite && km >= 0 && km <= 1000
+          ? km.toDouble()
+          : null,
+      avgHr: intIn(m['avgHr'], 30, 250),
+      credit: byName(WorkoutCredit.values, m['credit']),
+      creditRef: SessionRef.parse(m['creditRef']),
+      creditWhy: textIn(m['creditWhy'], 200),
+    );
+  }
+}
+
+/// What a commitment counts, from the day it was made to its deadline:
+/// logged sessions (done or partial); those and outside workouts; their
+/// minutes; outside workouts' kilometres.
+enum CommitMeasure { sessions, workouts, minutes, km }
+
+enum CommitStatus { open, kept, broken }
+
+/// Something the person said they would do, held by the coach (`commit`).
+/// Settled once its deadline's day has closed; a settled one never reopens.
+class Commitment {
+  const Commitment({
+    required this.id,
+    required this.what,
+    required this.made,
+    required this.by,
+    required this.measure,
+    required this.target,
+    this.status = CommitStatus.open,
+    this.have,
+    this.settledOn,
+  });
+
+  /// `k<n>`, never reused.
+  final String id;
+  final String what;
+  final DateTime made;
+
+  /// The last day that counts.
+  final DateTime by;
+  final CommitMeasure measure;
+  final int target;
+  final CommitStatus status;
+
+  /// What it reached, stored when settled.
+  final int? have;
+
+  /// The day it was settled: its deadline, or the day its target was met.
+  final DateTime? settledOn;
+
+  static final RegExp idPattern = RegExp(r'^k\d{1,6}$');
+
+  Commitment settled(CommitStatus to, int reached, DateTime on) => Commitment(
+    id: id,
+    what: what,
+    made: made,
+    by: by,
+    measure: measure,
+    target: target,
+    status: to,
+    have: reached,
+    settledOn: on,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'what': what,
+    'made': instantOut(made),
+    'by': dayOut(by),
+    'measure': measure.name,
+    'target': target,
+    'status': status.name,
+    'have': ?have,
+    if (settledOn case final DateTime d) 'settledOn': dayOut(d),
+  };
+
+  static Commitment? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final Object? id = m['id'];
+    final String? what = textIn(m['what'], 200);
+    final DateTime? made = instantIn(m['made']);
+    final DateTime? by = dayIn(m['by']);
+    final CommitMeasure? measure = byName(CommitMeasure.values, m['measure']);
+    final int? target = intIn(m['target'], 1, 100000);
+    if (id is! String || !idPattern.hasMatch(id)) return null;
+    if (what == null || made == null || by == null) return null;
+    if (measure == null || target == null) return null;
+    return Commitment(
+      id: id,
+      what: what,
+      made: made,
+      by: by,
+      measure: measure,
+      target: target,
+      status: byName(CommitStatus.values, m['status']) ?? CommitStatus.open,
+      have: intIn(m['have'], 0, 1000000),
+      settledOn: dayIn(m['settledOn']),
+    );
+  }
+}
 
 /// One session the coach placed, with the handle the request names it by.
 class PlannedSession {
@@ -273,6 +457,10 @@ class CoachState {
     this.moves = const <MoveRecord>[],
     this.lastContactAt,
     this.takenOverAt,
+    this.workouts = const <WorkoutRecord>[],
+    this.nextWorkout = 1,
+    this.commitments = const <Commitment>[],
+    this.nextCommitment = 1,
   });
 
   /// The content version it was written by.
@@ -315,6 +503,12 @@ class CoachState {
   /// When [runsPlan] was first turned on: blocks count from here.
   final DateTime? takenOverAt;
 
+  /// Workouts Health recorded since the ledger began, oldest first.
+  final List<WorkoutRecord> workouts;
+  final int nextWorkout;
+  final List<Commitment> commitments;
+  final int nextCommitment;
+
   CoachState copyWith({
     int? version,
     int? rev,
@@ -338,6 +532,10 @@ class CoachState {
     List<MoveRecord>? moves,
     DateTime? lastContactAt,
     DateTime? takenOverAt,
+    List<WorkoutRecord>? workouts,
+    int? nextWorkout,
+    List<Commitment>? commitments,
+    int? nextCommitment,
   }) => CoachState(
     version: version ?? this.version,
     rev: rev ?? this.rev,
@@ -361,6 +559,10 @@ class CoachState {
     moves: moves ?? this.moves,
     lastContactAt: lastContactAt ?? this.lastContactAt,
     takenOverAt: takenOverAt ?? this.takenOverAt,
+    workouts: workouts ?? this.workouts,
+    nextWorkout: nextWorkout ?? this.nextWorkout,
+    commitments: commitments ?? this.commitments,
+    nextCommitment: nextCommitment ?? this.nextCommitment,
   );
 
   /// Whether this build may write it back.
@@ -393,6 +595,12 @@ class CoachState {
     'moves': <Object?>[for (final MoveRecord m in moves) m.toJson()],
     if (lastContactAt != null) 'lastContactAt': instantOut(lastContactAt!),
     if (takenOverAt != null) 'takenOverAt': instantOut(takenOverAt!),
+    'workouts': <Object?>[for (final WorkoutRecord w in workouts) w.toJson()],
+    'nextWorkout': nextWorkout,
+    'commitments': <Object?>[
+      for (final Commitment c in commitments) c.toJson(),
+    ],
+    'nextCommitment': nextCommitment,
   };
 
   /// Never throws; whatever will not read reads as empty.
@@ -453,6 +661,18 @@ class CoachState {
       moves: listOf<MoveRecord>(m['moves'], MoveRecord.fromJson, max: maxMoves),
       lastContactAt: instantIn(m['lastContactAt']),
       takenOverAt: instantIn(m['takenOverAt']),
+      workouts: listOf<WorkoutRecord>(
+        m['workouts'],
+        WorkoutRecord.fromJson,
+        max: maxWorkouts,
+      ),
+      nextWorkout: intIn(m['nextWorkout'], 1, 999999) ?? 1,
+      commitments: listOf<Commitment>(
+        m['commitments'],
+        Commitment.fromJson,
+        max: maxCommitments,
+      ),
+      nextCommitment: intIn(m['nextCommitment'], 1, 999999) ?? 1,
     );
   }
 }

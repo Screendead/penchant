@@ -10,6 +10,7 @@ import 'dart:math' as math;
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart' show SessionOutcome;
@@ -37,6 +38,7 @@ class LogFact {
     this.makesUp,
     this.minutes = 0,
     this.sets = const <SetResult>[],
+    this.loggedAt,
   });
 
   /// The day it was trained: the planned day, or for a make-up the day it was
@@ -52,6 +54,10 @@ class LogFact {
   /// The served snapshot's minutes; 0 when unknown.
   final int minutes;
   final List<SetResult> sets;
+
+  /// When it was logged; an outside workout that ends near it is this
+  /// session, not training outside the plan.
+  final DateTime? loggedAt;
 
   bool get trained => outcome != SessionOutcome.skipped;
 }
@@ -334,6 +340,8 @@ class RewardsReport {
     required this.longestStreak,
     required this.bestLevel,
     required this.keptWeeks,
+    this.outside = const <WorkoutRecord>[],
+    this.commitments = const <CommitmentView>[],
   });
 
   /// Every entry's status, in ledger order.
@@ -356,7 +364,16 @@ class RewardsReport {
 
   /// The Mondays of weeks kept, oldest first.
   final List<DateTime> keptWeeks;
+
+  /// Workouts Health recorded that no log or credit made a planned session.
+  final List<WorkoutRecord> outside;
+
+  /// Every commitment as it stands, in the order made.
+  final List<CommitmentView> commitments;
 }
+
+/// A commitment with its status and progress at the report's time.
+typedef CommitmentView = ({Commitment commitment, CommitStatus status, int have});
 
 enum _Week { kept, broken, neutral }
 
@@ -393,6 +410,23 @@ MedalRule ruleFor(String id) => medalRules.firstWhere(
 RewardsReport rewardsReport({
   required CoachState state,
   required List<LogFact> logs,
+  required DateTime now,
+  double? workoutKm,
+  String Function(String variant)? nameOf,
+}) => _report(
+  state: state,
+  // A workout the coach counted as a session is that session's log.
+  logs: <LogFact>[...logs, ...creditFacts(state)],
+  outside: outsideWorkouts(state, logs),
+  now: now,
+  workoutKm: workoutKm,
+  nameOf: nameOf,
+);
+
+RewardsReport _report({
+  required CoachState state,
+  required List<LogFact> logs,
+  required List<WorkoutRecord> outside,
   required DateTime now,
   double? workoutKm,
   String Function(String variant)? nameOf,
@@ -535,6 +569,42 @@ RewardsReport rewardsReport({
   }
   for (final DateTime monday in keptWeeks) {
     events.add(_Event(addDays(monday, 6), 2, 0, StandingEvent.fullWeek));
+  }
+  final Map<DateTime, int> outsideInWeek = <DateTime, int>{};
+  for (final WorkoutRecord w in outside) {
+    final DateTime day = startOfDay(w.start);
+    if (day.isAfter(today)) continue;
+    if (w.credit == WorkoutCredit.bonus) {
+      events.add(_Event(day, 1, 0, StandingEvent.outsideBonus));
+      continue;
+    }
+    if (w.minutes < outsideMinMinutes) continue;
+    final int n = outsideInWeek[weekOf(day)] ?? 0;
+    if (n >= outsidePerWeek) continue;
+    outsideInWeek[weekOf(day)] = n + 1;
+    events.add(_Event(day, 1, 0, StandingEvent.outside));
+  }
+  final List<CommitmentView> commitments = <CommitmentView>[];
+  for (final Commitment c in state.commitments) {
+    final ({CommitStatus status, int have, DateTime? on}) v = commitmentStatus(
+      c,
+      logs,
+      outside,
+      now,
+    );
+    commitments.add((commitment: c, status: v.status, have: v.have));
+    if (v.on case final DateTime on when v.status != CommitStatus.open) {
+      events.add(
+        _Event(
+          on,
+          2,
+          0,
+          v.status == CommitStatus.kept
+              ? StandingEvent.commitKept
+              : StandingEvent.commitBroken,
+        ),
+      );
+    }
   }
   events.sort((_Event a, _Event b) {
     final int byDay = a.day.compareTo(b.day);
@@ -728,6 +798,8 @@ RewardsReport rewardsReport({
     longestStreak: stats.longestStreak,
     bestLevel: bestLevel,
     keptWeeks: keptWeeks,
+    outside: outside,
+    commitments: commitments,
   );
 }
 

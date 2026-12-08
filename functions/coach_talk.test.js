@@ -130,6 +130,7 @@ test('the reply schema is a union of one closed object per action', () => {
     [
       'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'remember', 'forget',
       'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in',
+      'credit_workout', 'commit',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);

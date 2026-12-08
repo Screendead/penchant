@@ -148,6 +148,7 @@ class TrainingProfile {
     this.notify = true,
     this.coachSeesHealth = false,
     this.coachHealthSeen = 0,
+    this.liftsInPounds = false,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -186,6 +187,9 @@ class TrainingProfile {
   /// below [coachHealthWords], the coach gets the weekly summary alone.
   final int coachHealthSeen;
 
+  /// Weights in the session player in pounds; stored in kilograms either way.
+  final bool liftsInPounds;
+
   TrainingProfile copyWith({
     DateTime? weekSetAt,
     DateTime? startedOn,
@@ -200,6 +204,7 @@ class TrainingProfile {
     bool? notify,
     bool? coachSeesHealth,
     int? coachHealthSeen,
+    bool? liftsInPounds,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -214,7 +219,56 @@ class TrainingProfile {
     notify: notify ?? this.notify,
     coachSeesHealth: coachSeesHealth ?? this.coachSeesHealth,
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
+    liftsInPounds: liftsInPounds ?? this.liftsInPounds,
   );
+}
+
+/// Kilograms in a pound.
+const double kgPerPound = 0.45359237;
+
+/// Most set results one log keeps (docs/fitness/coach-contract.md).
+const int maxSetResults = 24;
+
+/// One set as done: a strength set's reps and load, or a hold's seconds.
+/// [step] indexes the served snapshot's steps (warm-up, each group's steps
+/// once, cool-down).
+class SetLog {
+  const SetLog({required this.step, this.reps, this.kg, this.seconds});
+
+  final int step;
+  final int? reps;
+
+  /// Always kilograms; a profile in pounds converts at the edges.
+  final double? kg;
+  final int? seconds;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'step': step,
+    'reps': ?reps,
+    if (kg case final double k) 'kg': (k * 100).round() / 100,
+    'seconds': ?seconds,
+  };
+
+  /// Null when the step will not read or the set holds nothing.
+  static SetLog? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final Object? step = json['step'];
+    final Object? reps = json['reps'];
+    final Object? kg = json['kg'];
+    final Object? seconds = json['seconds'];
+    if (step is! int || step < 0 || step > 19) return null;
+    final SetLog s = SetLog(
+      step: step,
+      reps: reps is int && reps >= 0 && reps <= 500 ? reps : null,
+      kg: kg is num && kg.isFinite && kg >= 0 && kg <= 1000
+          ? kg.toDouble()
+          : null,
+      seconds: seconds is int && seconds > 0 && seconds <= 3600
+          ? seconds
+          : null,
+    );
+    return s.reps == null && s.seconds == null ? null : s;
+  }
 }
 
 enum SessionOutcome { done, partial, skipped }
@@ -237,6 +291,7 @@ class SessionLog {
     this.served,
     this.ref,
     this.makesUp,
+    this.results = const <SetLog>[],
   });
 
   final String id;
@@ -263,6 +318,9 @@ class SessionLog {
   /// The ref of the owed session this one makes up.
   final String? makesUp;
 
+  /// The sets as done, at most [maxSetResults]; personal bests read these.
+  final List<SetLog> results;
+
   SessionLog withNextDay(Felt? felt) => SessionLog(
     id: id,
     sessionKey: sessionKey,
@@ -276,6 +334,7 @@ class SessionLog {
     served: served,
     ref: ref,
     makesUp: makesUp,
+    results: results,
   );
 }
 

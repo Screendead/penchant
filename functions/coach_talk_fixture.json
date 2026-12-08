@@ -1048,6 +1048,99 @@
         null,
         "too_many"
       ]
+    },
+    {
+      "name": "outside workouts and commitments",
+      "reply": {
+        "message": "Counted and held.",
+        "actions": [
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-12-08/1",
+            "why": "Swam instead"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w4",
+            "bonus": true,
+            "why": "Hard extra ride"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-12-10/1",
+            "why": "Ahead"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-11-20/1",
+            "why": "Old"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "why": "Neither"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-12-08/1",
+            "bonus": true,
+            "why": "Both"
+          },
+          {
+            "type": "commit",
+            "what": "Three sessions by Sunday",
+            "by": "2026-12-13",
+            "measure": "sessions",
+            "target": 3
+          },
+          {
+            "type": "commit",
+            "what": "Yesterday",
+            "by": "2026-12-08",
+            "measure": "sessions",
+            "target": 1
+          },
+          {
+            "type": "commit",
+            "what": "Far off",
+            "by": "2027-01-20",
+            "measure": "km",
+            "target": 50
+          },
+          {
+            "type": "commit",
+            "what": "Too few minutes",
+            "by": "2026-12-13",
+            "measure": "minutes",
+            "target": 5
+          },
+          {
+            "type": "commit",
+            "what": "Unknown measure",
+            "by": "2026-12-13",
+            "measure": "reps",
+            "target": 5
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "future",
+        "too_old",
+        "shape",
+        "shape",
+        null,
+        "past",
+        "too_far",
+        "shape",
+        "shape"
+      ]
     }
   ],
   "request": {

@@ -1918,3 +1918,7 @@ SessionSnapshot? snapshotOf(SessionPlan plan) {
     ),
   );
 }
+
+/// A variant's name from its id, whatever the kit; null for an id no menu
+/// holds.
+String? variantName(String id) => coachMenu(Equipment.values.toSet())[id]?.name;
