@@ -469,16 +469,24 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       primary = Row(
         children: <Widget>[
           Expanded(
+            flex: 2,
             child: OutlinedButton(
               onPressed: () => _act(_run.addRest),
-              child: const Text(SessionPlayerPage.addRestLabel),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(SessionPlayerPage.addRestLabel, maxLines: 1),
+              ),
             ),
           ),
           const SizedBox(width: DialSpace.xs),
           Expanded(
+            flex: 3,
             child: FilledButton(
               onPressed: () => _act(_run.next),
-              child: const Text(SessionPlayerPage.skipRestLabel),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(SessionPlayerPage.skipRestLabel, maxLines: 1),
+              ),
             ),
           ),
         ],
@@ -671,7 +679,7 @@ class _Dial extends StatelessWidget {
               child: ExerciseFigure(
                 key: ValueKey<String>(shown.block.figure ?? 'generic'),
                 figure: shown.block.figure ?? 'generic',
-                size: size * 0.7,
+                size: size * 0.62,
                 animate: !still && !rest && run.started && !run.paused,
               ),
             ),
