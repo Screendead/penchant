@@ -177,7 +177,7 @@ class CoachCard extends StatelessWidget {
             ),
           ],
         ),
-        CardFoot(note?.sawHealth ?? false ? footHealth : foot),
+        CardFoot(!stopped && (note?.sawHealth ?? false) ? footHealth : foot),
       ],
     );
   }
