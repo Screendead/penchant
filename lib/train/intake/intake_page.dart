@@ -400,15 +400,22 @@ class _IntakePageState extends ConsumerState<IntakePage> {
             ),
           ),
           if (progress != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: DialSpace.gutter),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(DialRadius.pill),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 4,
-                  backgroundColor: colors.line,
-                  semanticsLabel: 'Page ${_at + 1} of ${_pages.length}',
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: DialSpace.gutter,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(DialRadius.pill),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      backgroundColor: colors.line,
+                      semanticsLabel: 'Page ${_at + 1} of ${_pages.length}',
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -688,7 +695,7 @@ class _QuestionBlock extends StatelessWidget {
               ignoring: !enabled,
               child: IntakeAnswerField(
                 question: question,
-                answer: skippedInRound ? null : answer,
+                answer: skippedInRound || earlier == answer ? null : answer,
                 onChanged: onChanged,
               ),
             ),

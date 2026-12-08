@@ -199,7 +199,19 @@ class _IntakeAnswerFieldState extends State<IntakeAnswerField> {
           style: DialType.of(context).monoL,
           decoration: _box(context).copyWith(
             hintText: '${_q.low}–${_q.high}',
-            suffixText: _q.unit,
+            // Always shown, unlike suffixText, which hides in an empty box.
+            suffixIcon: _q.unit == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 16),
+                    child: Text(
+                      _q.unit!,
+                      style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+                        color: DialColors.of(context).muted,
+                      ),
+                    ),
+                  ),
+            suffixIconConstraints: const BoxConstraints(),
             errorText: bad ? IntakeAnswerField.numberError(_q) : null,
             errorMaxLines: 2,
           ),

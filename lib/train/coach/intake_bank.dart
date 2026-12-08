@@ -1120,7 +1120,8 @@ String intakeSectionLead(IntakeSection s) => switch (s) {
   IntakeSection.history => 'What you have done before, and how it ended.',
   IntakeSection.health =>
     'What the plan has to work around. Share what you choose to.',
-  IntakeSection.body => 'Starting numbers. Weigh in the morning if you can.',
+  IntakeSection.body =>
+    'Numbers to measure from. Weigh in the morning if you can.',
   IntakeSection.activity => 'How much you move outside training.',
   IntakeSection.strength =>
     'Do the tests if you can, today. Guesses make a worse plan.',
