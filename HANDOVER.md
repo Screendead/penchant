@@ -43,6 +43,7 @@ worktrees. `/finish-and-pitch` works through the whole queue: its DECIDED list i
 | Tech-debt register | Counts in `tech-debt/README.md` (from `tools/tech-debt-recount.py`); 162 issues on 2026-08-11 | `tech-debt/README.md` |
 | Product backlog | Counts in `ideas/README.md` | `ideas/README.md` |
 | Cloud Functions | Deployed by CI (below) | `functions/`, `.github/workflows/functions.yml` |
+| Train: a training programme (safety screen, 16 weeks that advance only after a clean week, pacing, Apple Watch hand-off through WorkoutKit, notifications) | Built on `claude/fitness-app-architecture-d5d759`, 2026-12-08; not merged. Unproven on a device: the Watch leg (scheduling, preview, finished workouts), notifications' taps, and Health-fed readiness. New rules and an index ride the merge | `lib/train/`, `docs/architecture/training.md`, `docs/fitness/` |
 
 Cloud Functions deploy through CI: `functions.yml` runs `npm --prefix functions test` on PRs touching `functions/`,
 `firebase.json` or itself and, on such a push to `master`, deploys (`firebase deploy --only functions`, pinned

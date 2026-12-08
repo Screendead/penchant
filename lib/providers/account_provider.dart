@@ -9,6 +9,8 @@ import 'package:tracker/providers/journal_read.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder/heavy_day_nudge.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/writes/queued_write_journal.dart';
 
 final accountProvider = Provider<Account>((ref) {
@@ -35,6 +37,25 @@ final accountProvider = Provider<Account>((ref) {
       // Off and withdrawn: a prompt names nothing, but the next account on
       // this device never turned them on.
       await ref.read(checkInsProvider.notifier).forget();
+      try {
+        await ref.read(nudgeSchedulerProvider).cancelTrain();
+      } catch (_) {
+        // A session's notification may still arrive; it names no habit, and
+        // its tap opens Train for whoever is signed in.
+      }
+      try {
+        // An empty week takes the scheduled sessions out of the Workout app.
+        await ref
+            .read(watchWorkoutsProvider)
+            ?.scheduleWeek(
+              const <ScheduledSession>[],
+              hrMax: 0,
+              cardio: CardioActivity.walking,
+            );
+      } catch (_) {
+        // A session may stay in the Workout app; it names a workout, nothing
+        // from the journal.
+      }
       // The delta read's cursors describe the cache just cleared.
       await PrefsJournalCursorStore.clearAll();
     },

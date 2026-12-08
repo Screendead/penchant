@@ -18,6 +18,7 @@ import 'package:tracker/onboarding/onboarding.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/sync_status_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
+import 'package:tracker/train/train_page.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/penchant_mark.dart';
@@ -31,6 +32,7 @@ class Homepage extends ConsumerStatefulWidget {
   static const Key menuKey = ValueKey<String>('penchant-menu');
   static const String habitsItem = 'Habits';
   static const String insightsItem = 'Insights';
+  static const String trainItem = 'Train';
   static const String searchItem = 'Search';
   static const String askItem = 'Ask your journal';
   static const String letterItem = 'Letter';
@@ -213,6 +215,13 @@ class _AppMenu extends ConsumerWidget {
                 onPressed: () =>
                     Navigator.of(context).pushNamed(InsightsPage.route),
                 child: const Text(Homepage.insightsItem),
+              ),
+              MenuItemButton(
+                style: itemStyle,
+                leadingIcon: const StrokeIcon(DialGlyph.train, size: 20),
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(TrainPage.route),
+                child: const Text(Homepage.trainItem),
               ),
               MenuItemButton(
                 style: itemStyle,

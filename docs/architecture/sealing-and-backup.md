@@ -89,3 +89,6 @@ skipping what is there, so a cut-short run finishes on the next. A collection re
 `BackupFiles` in `ios/Runner/AppDelegate.swift` (export from a tmp folder removed on close; open in place) and
 `macos/Runner/MainFlutterWindow.swift` (`files.user-selected.read-write`). `integration_test/backup_test.dart` saves and
 restores on the emulators.
+
+**Train.** `trainingProfiles` and `trainingSessions` are born sealed (`bornSealedCollections`); their content is read
+only by `lib/data/training.dart`. Restore writes the profile under the destination uid, since the rules fix its id.

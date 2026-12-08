@@ -57,6 +57,9 @@ import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
 import 'package:tracker/widgets/note_panels.dart';
 import 'package:tracker/widgets/place_sheet.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
@@ -688,6 +691,42 @@ void main() {
         },
         fields: <_Field>[_Field('question', _plain(find.byType(TextField)))],
         action: find.widgetWithText(FilledButton, AskPage.ask),
+      ),
+    );
+  });
+
+  testWidgets('train plan settings', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'train plan settings',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+              offlineProvider.overrideWith((ref) => Stream.value(false)),
+              trainingProfileProvider.overrideWithValue(
+                AsyncData<TrainingProfile?>(
+                  TrainingProfile(
+                    gate: GateOutcome.normal,
+                    screenedAt: DateTime(2026, 12),
+                    startedOn: DateTime(2026, 12),
+                    birthYear: 1996,
+                  ),
+                ),
+              ),
+              sessionLogsProvider.overrideWithValue(
+                const AsyncData<List<SessionLog>>(<SessionLog>[]),
+              ),
+            ], home: const TrainSettingsPage()),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('year of birth', _plain(find.byType(TextField).first)),
+          _Field('weight', _plain(find.byType(TextField).last)),
+        ],
+        action: find.widgetWithText(FilledButton, 'Save'),
       ),
     );
   });

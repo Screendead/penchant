@@ -178,6 +178,8 @@ const Map<String, (String, String)> _nouns = <String, (String, String)>{
   'dayNotes': ('day note', 'day notes'),
   'urges': ('urge', 'urges'),
   'checkIns': ('check-in', 'check-ins'),
+  'trainingProfiles': ('training plan', 'training plans'),
+  'trainingSessions': ('training session', 'training sessions'),
 };
 
 /// "2 habits, 140 entries", in [restorableCollections] order.

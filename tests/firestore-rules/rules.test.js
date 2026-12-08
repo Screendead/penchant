@@ -1801,6 +1801,275 @@ describe('checkIns', () => {
   });
 });
 
+// lib/data/training.dart: Train's settings, one born-sealed document per
+// person under their uid. Only the envelope ever changes.
+describe('trainingProfiles', () => {
+  const at = new Date('2026-12-01T09:30:00Z');
+  const newProfile = (overrides = {}) => ({
+    sealed: envelope,
+    ownerID: ALICE,
+    createdAt: at,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, `trainingProfiles/${ALICE}`), newProfile());
+      await setDoc(doc(db, `trainingProfiles/${BOB}`), newProfile({ ownerID: BOB }));
+    });
+  });
+
+  const clearAlice = () =>
+    testEnv.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), `trainingProfiles/${ALICE}`)));
+
+  describe('create', () => {
+    it('allows the owner a sealed profile under their own uid', async () => {
+      await clearAlice();
+      await assertSucceeds(setDoc(doc(asAlice(), `trainingProfiles/${ALICE}`), newProfile()));
+    });
+
+    it('denies a profile under any other id, owned by someone else, or written signed out', async () => {
+      await clearAlice();
+      await assertFails(setDoc(doc(asAlice(), 'trainingProfiles/other'), newProfile()));
+      await assertFails(addDoc(collection(asAlice(), 'trainingProfiles'), newProfile()));
+      await assertFails(setDoc(doc(asAlice(), `trainingProfiles/${ALICE}`), newProfile({ ownerID: BOB })));
+      await assertFails(setDoc(doc(asGuest(), `trainingProfiles/${ALICE}`), newProfile()));
+    });
+
+    it('denies a profile without its envelope, or with content beside it', async () => {
+      await clearAlice();
+      const db = asAlice();
+      const path = `trainingProfiles/${ALICE}`;
+      await assertFails(setDoc(doc(db, path), without(newProfile(), 'sealed')));
+      await assertFails(setDoc(doc(db, path), newProfile({ birthYear: 1990 })));
+      await assertFails(setDoc(doc(db, path), newProfile({ gate: 'normal' })));
+      await assertFails(setDoc(doc(db, path), { ...without(newProfile(), 'sealed'), bodyKg: 70 }));
+    });
+
+    it('denies a missing, extra or mistyped field', async () => {
+      await clearAlice();
+      const db = asAlice();
+      const path = `trainingProfiles/${ALICE}`;
+      for (const key of ['ownerID', 'createdAt']) {
+        await assertFails(setDoc(doc(db, path), without(newProfile(), key)));
+      }
+      await assertFails(setDoc(doc(db, path), newProfile({ viceID: 'aliceVice' })));
+      await assertFails(setDoc(doc(db, path), newProfile({ updatedAt: serverTimestamp() })));
+      await assertFails(setDoc(doc(db, path), newProfile({ createdAt: '2026-12-01' })));
+      await assertFails(setDoc(doc(db, path), newProfile({ sealed: 'not bytes' })));
+    });
+
+    it('bounds the envelope as the other collections do', async () => {
+      await clearAlice();
+      const db = asAlice();
+      const path = `trainingProfiles/${ALICE}`;
+      await assertFails(setDoc(doc(db, path), newProfile({ sealed: bytesOf(29) })));
+      await assertFails(setDoc(doc(db, path), newProfile({ sealed: bytesOf(4126) })));
+      await assertSucceeds(setDoc(doc(db, path), newProfile({ sealed: bytesOf(4125) })));
+    });
+  });
+
+  describe('read', () => {
+    it('lets the owner read their profile by the query the app makes, and nobody else', async () => {
+      const snapshot = await assertSucceeds(
+        getDocs(query(collection(asAlice(), 'trainingProfiles'), where('ownerID', '==', ALICE), limit(1))),
+      );
+      assert.deepEqual(snapshot.docs.map((d) => d.id), [ALICE]);
+      await assertSucceeds(getDoc(doc(asAlice(), `trainingProfiles/${ALICE}`)));
+      await assertFails(getDoc(doc(asAlice(), `trainingProfiles/${BOB}`)));
+      await assertFails(getDoc(doc(asGuest(), `trainingProfiles/${ALICE}`)));
+      await assertFails(getDocs(collection(asAlice(), 'trainingProfiles')));
+      await assertFails(getDocs(query(collection(asAlice(), 'trainingProfiles'), where('ownerID', '==', BOB))));
+    });
+
+    it('answers the query with nothing, not a denial, before setup', async () => {
+      await clearAlice();
+      const snapshot = await assertSucceeds(
+        getDocs(query(collection(asAlice(), 'trainingProfiles'), where('ownerID', '==', ALICE), limit(1))),
+      );
+      assert.equal(snapshot.size, 0);
+    });
+  });
+
+  describe('update', () => {
+    it('lets the owner replace the envelope', async () => {
+      await assertSucceeds(updateDoc(doc(asAlice(), `trainingProfiles/${ALICE}`), { sealed: bytesOf(29 + 256, 2) }));
+    });
+
+    it('denies changing the owner or time, so a second full save must be an update', async () => {
+      const db = asAlice();
+      const path = `trainingProfiles/${ALICE}`;
+      await assertFails(updateDoc(doc(db, path), { ownerID: BOB }));
+      await assertFails(updateDoc(doc(db, path), { createdAt: new Date() }));
+      await assertFails(updateDoc(doc(db, path), { updatedAt: serverTimestamp() }));
+      await assertFails(setDoc(doc(db, path), newProfile({ createdAt: new Date('2026-12-08T10:00:00Z') })));
+    });
+
+    it('denies plaintext content, removing the envelope, or an envelope out of bounds', async () => {
+      const db = asAlice();
+      const path = `trainingProfiles/${ALICE}`;
+      await assertFails(updateDoc(doc(db, path), { bodyKg: 70 }));
+      await assertFails(updateDoc(doc(db, path), { sealed: deleteField() }));
+      await assertFails(updateDoc(doc(db, path), { sealed: bytesOf(29) }));
+      await assertFails(updateDoc(doc(db, path), { sealed: bytesOf(4126) }));
+    });
+
+    it('denies changing another user\'s profile', async () => {
+      await assertFails(updateDoc(doc(asAlice(), `trainingProfiles/${BOB}`), { sealed: envelope }));
+      await assertFails(updateDoc(doc(asGuest(), `trainingProfiles/${ALICE}`), { sealed: envelope }));
+    });
+  });
+
+  describe('delete', () => {
+    it('lets the owner delete their profile, and nobody else', async () => {
+      await assertFails(deleteDoc(doc(asBob(), `trainingProfiles/${ALICE}`)));
+      await assertFails(deleteDoc(doc(asGuest(), `trainingProfiles/${ALICE}`)));
+      await assertFails(deleteDoc(doc(asAlice(), `trainingProfiles/${BOB}`)));
+      await assertSucceeds(deleteDoc(doc(asAlice(), `trainingProfiles/${ALICE}`)));
+    });
+
+    it('allows the account deletion sweep over the owner\'s profile', async () => {
+      const db = asAlice();
+      const owned = query(collection(db, 'trainingProfiles'), where('ownerID', '==', ALICE));
+      const snapshot = await assertSucceeds(getDocs(query(owned, limit(500))));
+      const batch = writeBatch(db);
+      snapshot.docs.forEach((d) => batch.delete(d.ref));
+      await assertSucceeds(batch.commit());
+      assert.equal((await getDocs(owned)).size, 0);
+    });
+  });
+});
+
+// lib/data/training.dart: one logged Train session, born sealed. Only the
+// envelope ever changes (the next-day answer).
+describe('trainingSessions', () => {
+  const at = new Date('2026-12-08T18:40:00Z');
+  const newSession = (overrides = {}) => ({
+    sealed: envelope,
+    ownerID: ALICE,
+    createdAt: at,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'trainingSessions/aliceSession'), newSession());
+      await setDoc(doc(db, 'trainingSessions/aliceOldSession'), newSession({ createdAt: new Date('2026-06-01T09:00:00Z') }));
+      await setDoc(doc(db, 'trainingSessions/bobSession'), newSession({ ownerID: BOB }));
+    });
+  });
+
+  describe('create', () => {
+    it('allows the owner a sealed session', async () => {
+      await assertSucceeds(setDoc(doc(asAlice(), 'trainingSessions/new'), newSession()));
+      await assertSucceeds(addDoc(collection(asAlice(), 'trainingSessions'), newSession()));
+    });
+
+    it('denies a session owned by someone else, or written signed out', async () => {
+      await assertFails(setDoc(doc(asAlice(), 'trainingSessions/new'), newSession({ ownerID: BOB })));
+      await assertFails(setDoc(doc(asGuest(), 'trainingSessions/new'), newSession()));
+    });
+
+    it('denies a session without its envelope, or with content beside it', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), without(newSession(), 'sealed')));
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ effort: 14 })));
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ feltNextDay: 'worse' })));
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), { ...without(newSession(), 'sealed'), outcome: 'done' }));
+    });
+
+    it('denies a habit, a missing, extra or mistyped field', async () => {
+      const db = asAlice();
+      for (const key of ['ownerID', 'createdAt']) {
+        await assertFails(setDoc(doc(db, 'trainingSessions/new'), without(newSession(), key)));
+      }
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ viceID: 'aliceVice' })));
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ updatedAt: serverTimestamp() })));
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ createdAt: '2026-12-08' })));
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ sealed: 'not bytes' })));
+    });
+
+    it('bounds the envelope as the other collections do', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ sealed: bytesOf(29) })));
+      await assertFails(setDoc(doc(db, 'trainingSessions/new'), newSession({ sealed: bytesOf(4126) })));
+      await assertSucceeds(setDoc(doc(db, 'trainingSessions/new'), newSession({ sealed: bytesOf(4125) })));
+    });
+  });
+
+  describe('read', () => {
+    it('lets the owner read a window of their sessions by the query the app makes', async () => {
+      const snapshot = await assertSucceeds(
+        getDocs(
+          query(
+            collection(asAlice(), 'trainingSessions'),
+            where('ownerID', '==', ALICE),
+            where('createdAt', '>=', Timestamp.fromDate(new Date('2026-08-10T00:00:00Z'))),
+            orderBy('createdAt', 'desc'),
+          ),
+        ),
+      );
+      assert.deepEqual(snapshot.docs.map((d) => d.id), ['aliceSession']);
+      await assertSucceeds(getDoc(doc(asAlice(), 'trainingSessions/aliceSession')));
+    });
+
+    it('denies reading another user\'s session, a missing one, or listing them all', async () => {
+      await assertFails(getDoc(doc(asAlice(), 'trainingSessions/bobSession')));
+      await assertFails(getDoc(doc(asGuest(), 'trainingSessions/aliceSession')));
+      await assertFails(getDoc(doc(asAlice(), 'trainingSessions/missing')));
+      await assertFails(getDocs(collection(asAlice(), 'trainingSessions')));
+      await assertFails(getDocs(query(collection(asAlice(), 'trainingSessions'), where('ownerID', '==', BOB))));
+    });
+  });
+
+  describe('update', () => {
+    it('lets the owner replace the envelope', async () => {
+      await assertSucceeds(updateDoc(doc(asAlice(), 'trainingSessions/aliceSession'), { sealed: bytesOf(29 + 256, 2) }));
+    });
+
+    it('denies changing the owner or time', async () => {
+      const db = asAlice();
+      await assertFails(updateDoc(doc(db, 'trainingSessions/aliceSession'), { ownerID: BOB }));
+      await assertFails(updateDoc(doc(db, 'trainingSessions/aliceSession'), { createdAt: new Date() }));
+      await assertFails(updateDoc(doc(db, 'trainingSessions/aliceSession'), { updatedAt: serverTimestamp() }));
+    });
+
+    it('denies plaintext content, removing the envelope, or an envelope out of bounds', async () => {
+      const db = asAlice();
+      await assertFails(updateDoc(doc(db, 'trainingSessions/aliceSession'), { feltNextDay: 'worse' }));
+      await assertFails(updateDoc(doc(db, 'trainingSessions/aliceSession'), { sealed: deleteField() }));
+      await assertFails(updateDoc(doc(db, 'trainingSessions/aliceSession'), { sealed: bytesOf(29) }));
+      await assertFails(updateDoc(doc(db, 'trainingSessions/aliceSession'), { sealed: bytesOf(4126) }));
+    });
+
+    it('denies changing another user\'s session', async () => {
+      await assertFails(updateDoc(doc(asAlice(), 'trainingSessions/bobSession'), { sealed: envelope }));
+      await assertFails(updateDoc(doc(asGuest(), 'trainingSessions/aliceSession'), { sealed: envelope }));
+    });
+  });
+
+  describe('delete', () => {
+    it('lets the owner delete their session, and nobody else', async () => {
+      await assertFails(deleteDoc(doc(asBob(), 'trainingSessions/aliceSession')));
+      await assertFails(deleteDoc(doc(asGuest(), 'trainingSessions/aliceSession')));
+      await assertFails(deleteDoc(doc(asAlice(), 'trainingSessions/bobSession')));
+      await assertSucceeds(deleteDoc(doc(asAlice(), 'trainingSessions/aliceSession')));
+    });
+
+    it('allows the account deletion sweep over the owner\'s sessions', async () => {
+      const db = asAlice();
+      const owned = query(collection(db, 'trainingSessions'), where('ownerID', '==', ALICE));
+      const snapshot = await assertSucceeds(getDocs(query(owned, limit(500))));
+      const batch = writeBatch(db);
+      snapshot.docs.forEach((d) => batch.delete(d.ref));
+      await assertSucceeds(batch.commit());
+      assert.equal((await getDocs(owned)).size, 0);
+    });
+  });
+});
+
 // The delta read's cursor: an optional server time on every create and update
 // of an entry or a day note, never a client-chosen one.
 describe('updatedAt', () => {

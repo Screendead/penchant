@@ -169,6 +169,32 @@ Future<Map<String, List<StoredDocument>>> _journal() async =>
           },
         ),
       ],
+      'trainingProfiles': <StoredDocument>[
+        (
+          id: _from,
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'sealed': await _sealed(
+              'trainingProfiles',
+              _from,
+              <String, Object?>{'gate': 'normal'},
+            ),
+          },
+        ),
+      ],
+      'trainingSessions': <StoredDocument>[
+        (
+          id: 's1',
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'sealed': await _sealed('trainingSessions', 's1', <String, Object?>{
+              'sessionKey': 'n-w01-walk',
+            }),
+          },
+        ),
+      ],
     };
 
 Future<OpenedBackup> _backup([Map<String, List<StoredDocument>>? j]) async =>
@@ -333,13 +359,24 @@ void main() {
     expect(checkIn.data.keys, <String>{'createdAt', 'ownerID', 'sealed'});
     expect(await _opened(checkIn), <String, Object?>{'strength': 2});
 
+    final RestoreWrite profile = plan.writes['trainingProfiles']!.single;
+    expect(profile.id, _to);
+    expect(profile.data.keys, <String>{'createdAt', 'ownerID', 'sealed'});
+    expect(await _opened(profile), <String, Object?>{'gate': 'normal'});
+
+    final RestoreWrite session = plan.writes['trainingSessions']!.single;
+    expect(session.data.keys, <String>{'createdAt', 'ownerID', 'sealed'});
+    expect(await _opened(session), <String, Object?>{
+      'sessionKey': 'n-w01-walk',
+    });
+
     expect(plan.skipped, <SkipReason, int>{
       SkipReason.habitMissing: 1,
       SkipReason.badAmount: 1,
       SkipReason.earlierKey: 1,
     });
     expect(plan.trimmed, 1);
-    expect(plan.total, 7);
+    expect(plan.total, 9);
   });
 
   test('ids are new, and the same on every run', () async {
@@ -441,6 +478,8 @@ void main() {
         'dayNotes': 1,
         'urges': 1,
         'checkIns': 1,
+        'trainingProfiles': 1,
+        'trainingSessions': 1,
       });
       expect(
         target.batches.first.map((RestoreWrite w) => w.collection),
@@ -484,7 +523,7 @@ void main() {
       );
       expect(second.stoppedBy, isNull);
       expect(second.alreadyThere, 22);
-      expect(second.writtenTotal, 55 - 22);
+      expect(second.writtenTotal, 57 - 22);
       expect(target.stored['activities'], hasLength(50));
       expect(target.stored['vices'], hasLength(2));
     });

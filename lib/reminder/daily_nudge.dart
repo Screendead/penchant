@@ -13,6 +13,7 @@ import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/heavy_day.dart';
 import 'package:tracker/reminder/heavy_day_nudge.dart';
+import 'package:tracker/train/train_notices.dart';
 
 /// The words of the daily nudge, kept neutral (C16): no streaks, no guilt.
 class NudgeCopy {
@@ -59,6 +60,10 @@ enum NudgeAction {
   checkInAnswer,
   // A random check-in tapped: its sheet, to answer there.
   checkIn,
+  // A Train session's notification tapped: Train.
+  train,
+  // Train's next-morning check tapped: Train, and the check's sheet.
+  trainCheck,
 }
 
 /// A press on a notification, with the day a day-note one is about or the
@@ -71,6 +76,7 @@ class NudgeTap {
     this.urgeID,
     this.checkIn,
     this.checkInStrength,
+    this.trainCheckLogID,
   });
 
   final NudgeAction action;
@@ -78,6 +84,7 @@ class NudgeTap {
   final String? urgeID;
   final ({String id, DateTime promptedAt})? checkIn;
   final int? checkInStrength;
+  final String? trainCheckLogID;
 
   @override
   bool operator ==(Object other) =>
@@ -86,11 +93,18 @@ class NudgeTap {
       other.day == day &&
       other.urgeID == urgeID &&
       other.checkIn == checkIn &&
-      other.checkInStrength == checkInStrength;
+      other.checkInStrength == checkInStrength &&
+      other.trainCheckLogID == trainCheckLogID;
 
   @override
-  int get hashCode =>
-      Object.hash(action, day, urgeID, checkIn, checkInStrength);
+  int get hashCode => Object.hash(
+    action,
+    day,
+    urgeID,
+    checkIn,
+    checkInStrength,
+    trainCheckLogID,
+  );
 }
 
 NudgeAction? nudgeActionFor(String? actionId, {String? payload}) =>
@@ -105,6 +119,8 @@ NudgeAction? nudgeActionFor(String? actionId, {String? payload}) =>
         checkInStrengthOfAction(actionId) == null
             ? NudgeAction.checkIn
             : NudgeAction.checkInAnswer,
+      _ when trainCheckOfPayload(payload) != null => NudgeAction.trainCheck,
+      _ when trainSessionOfPayload(payload) != null => NudgeAction.train,
       _logActionId => NudgeAction.log,
       _cleanActionId => NudgeAction.clean,
       _ when payload == _reviewPayload => NudgeAction.review,
@@ -124,6 +140,7 @@ NudgeTap? nudgeTapFor(String? actionId, {String? payload}) {
     checkInStrength: action == NudgeAction.checkInAnswer
         ? checkInStrengthOfAction(actionId)
         : null,
+    trainCheckLogID: trainCheckOfPayload(payload),
   );
 }
 
@@ -197,6 +214,7 @@ const String _reviewPayload = 'weekly-review';
 const String _experimentPayload = 'experiment';
 // Room for the longest plan run on many times over.
 const int _experimentIds = 1000;
+const String _trainCategory = 'train';
 
 /// When the weekly review notification comes: Monday morning.
 const int reviewWeekday = DateTime.monday;
@@ -254,6 +272,13 @@ abstract class NudgeScheduler {
 
   /// Withdraws the check-in for answer [id] once answered in the app.
   Future<void> withdrawCheckIn(String id);
+
+  /// Replaces every waiting Train notification with [notices]; one already
+  /// shown stays.
+  Future<void> scheduleTrain(List<TrainNotice> notices);
+
+  /// Withdraws every Train notification, waiting or shown.
+  Future<void> cancelTrain();
 }
 
 class LocalNudgeScheduler implements NudgeScheduler {
@@ -315,6 +340,8 @@ class LocalNudgeScheduler implements NudgeScheduler {
               ),
           ],
         ),
+        // No actions: a tap brings the app forward, where the journal key is.
+        DarwinNotificationCategory(_trainCategory),
       ];
 
   @override
@@ -582,6 +609,36 @@ class LocalNudgeScheduler implements NudgeScheduler {
   @override
   Future<void> withdrawCheckIn(String id) =>
       _cancelMatching((String? payload) => checkInOfPayload(payload)?.id == id);
+
+  @override
+  Future<void> scheduleTrain(List<TrainNotice> notices) async {
+    for (final PendingNotificationRequest p
+        in await _plugin.pendingNotificationRequests()) {
+      if (isTrainPayload(p.payload)) await _plugin.cancel(id: p.id);
+    }
+    if (notices.isEmpty) return;
+    await _setLocalZone();
+    const DarwinNotificationDetails darwin = DarwinNotificationDetails(
+      categoryIdentifier: _trainCategory,
+      presentBadge: false,
+    );
+    for (final TrainNotice n in notices) {
+      await _plugin.zonedSchedule(
+        id: n.id,
+        body: n.body,
+        payload: n.payload,
+        scheduledDate: tz.TZDateTime.from(n.at, tz.local),
+        notificationDetails: const NotificationDetails(
+          iOS: darwin,
+          macOS: darwin,
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+  }
+
+  @override
+  Future<void> cancelTrain() => _cancelMatching(isTrainPayload);
 
   // Delivered and still in Notification Centre; on a system the plugin
   // cannot ask, none.
@@ -948,6 +1005,13 @@ final dailyNudgeStartupProvider = FutureProvider<void>((Ref ref) async {
           ref
               .read(pendingCheckInProvider.notifier)
               .request(id, promptedAt, strength: tap.checkInStrength);
+        }
+      case NudgeAction.train:
+        ref.read(pendingTrainOpenProvider.notifier).request();
+      case NudgeAction.trainCheck:
+        ref.read(pendingTrainOpenProvider.notifier).request();
+        if (tap.trainCheckLogID case final String id) {
+          ref.read(pendingTrainCheckProvider.notifier).request(id);
         }
       case NudgeAction.clean:
         break;

@@ -12,10 +12,12 @@ import 'package:tracker/data/day_note.dart';
 import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/data/training.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/urge.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/notes/follow_up.dart';
+import 'package:tracker/train/model.dart';
 
 enum WriteOp { create, update, delete }
 
@@ -98,10 +100,12 @@ class TrackerWrites {
     void Function()? onWrite,
     FieldSealer? sealer,
     String? Function()? zone,
+    String? Function()? uid,
     void Function(String activityID)? onActivityDeleted,
   }) : _onWrite = onWrite,
        _sealer = sealer,
        _zone = zone,
+       _uid = uid,
        _onActivityDeleted = onActivityDeleted;
 
   final FirebaseFirestore _firestore;
@@ -110,6 +114,9 @@ class TrackerWrites {
   // The device's time zone as last read, or null while unknown; a log never
   // waits for it.
   final String? Function()? _zone;
+  // The signed-in user's uid, read at each Train write, whose methods take
+  // no owner.
+  final String? Function()? _uid;
   final void Function(String activityID)? _onActivityDeleted;
 
   // The SDK sees the write only once the envelope exists, so an offline
@@ -139,8 +146,8 @@ class TrackerWrites {
     return write(Blob(envelope));
   }
 
-  /// Whether [addVice], [recordActivity], [setDayNote], [recordUrge] and
-  /// [recordCheckIn] can write: the journal key has
+  /// Whether [addVice], [recordActivity], [setDayNote], [recordUrge],
+  /// [recordCheckIn] and Train's writes can write: the journal key has
   /// loaded. Callers check first and tell the user rather than lose input.
   bool get canCreate => _sealer != null;
 
@@ -654,6 +661,176 @@ class TrackerWrites {
         op: WriteOp.delete,
       ),
     );
+  }
+
+  String _ownerID() =>
+      _uid?.call() ?? (throw StateError('no signed-in user to write for'));
+
+  CollectionReference<Map<String, dynamic>> get _trainingProfiles =>
+      _firestore.collection(trainingProfilesCollection);
+
+  CollectionReference<Map<String, dynamic>> get _trainingSessions =>
+      _firestore.collection(trainingSessionsCollection);
+
+  // The one document per person, under their uid. A second save replaces the
+  // envelope alone: the rules refuse a changed `createdAt`, and a set() over
+  // an existing document is judged as that update. The lookup is a query
+  // because the rules deny a get of a missing document.
+  Future<SentWrite> saveTrainingProfile(TrainingProfile p) async {
+    final FieldSealer sealer = _createSealer();
+    final String ownerID = _ownerID();
+    final DocumentReference<Map<String, dynamic>> profile = _trainingProfiles
+        .doc(ownerID);
+    final Query<Map<String, dynamic>> lookup = _firestore
+        .collection('trainingProfiles')
+        .where('ownerID', isEqualTo: ownerID)
+        .limit(1);
+    // When neither answers, a create; if a profile exists after all, the
+    // rules refuse it and the write settles as failed.
+    bool exists = false;
+    try {
+      exists = (await lookup.get()).docs.isNotEmpty;
+    } on FirebaseException {
+      try {
+        exists = (await lookup.get(
+          const GetOptions(source: Source.cache),
+        )).docs.isNotEmpty;
+      } on FirebaseException {
+        exists = false;
+      }
+    }
+    return _issued(
+      SentWrite(
+        _sealing(
+          sealer,
+          profile,
+          trainingProfileContent(p),
+          (Blob envelope) => exists
+              ? profile.update({sealedField: envelope})
+              : profile.set({
+                  sealedField: envelope,
+                  'ownerID': ownerID,
+                  'createdAt': clock.now(),
+                }),
+        ),
+        collection: _trainingProfiles.id,
+        id: ownerID,
+        op: exists ? WriteOp.update : WriteOp.create,
+      ),
+    );
+  }
+
+  // On the device, so the next-morning check can name the log before the
+  // server answers.
+  String newSessionLogID() => _trainingSessions.doc().id;
+
+  // Born sealed. `createdAt` is the device clock, as an urge's is, so a log
+  // made offline still falls in the window query.
+  Future<SentWrite> recordSessionLog(SessionLog log) async {
+    final FieldSealer sealer = _createSealer();
+    final String ownerID = _ownerID();
+    final DateTime now = clock.now();
+    final DocumentReference<Map<String, dynamic>> doc = _trainingSessions.doc(
+      log.id,
+    );
+    return _issued(
+      SentWrite(
+        _sealing(
+          sealer,
+          doc,
+          SessionLogContent(
+            log,
+            zone: _zone?.call(),
+            feltNextDayAt: log.feltNextDay == null ? null : now,
+          ).toMap(),
+          (Blob envelope) => doc.set({
+            sealedField: envelope,
+            'ownerID': ownerID,
+            'createdAt': log.loggedAt ?? now,
+          }),
+        ),
+        collection: _trainingSessions.id,
+        id: log.id,
+        op: WriteOp.create,
+      ),
+    );
+  }
+
+  // The whole envelope again: the rules let nothing else change. The stored
+  // time zone and next-day time, which [SessionLog] does not carry, are kept
+  // when this device can read them; the next-day time is stamped when the
+  // answer first arrives.
+  Future<SentWrite> updateSessionLog(SessionLog log) async {
+    final FieldSealer sealer = _createSealer();
+    final String ownerID = _ownerID();
+    final SessionLogContent? stored = await _readSessionLog(
+      sealer,
+      log.id,
+      ownerID,
+    );
+    final DateTime? feltNextDayAt = switch (log.feltNextDay) {
+      null => null,
+      final Felt felt when stored?.log.feltNextDay == felt =>
+        stored?.feltNextDayAt ?? clock.now(),
+      _ => clock.now(),
+    };
+    final DocumentReference<Map<String, dynamic>> doc = _trainingSessions.doc(
+      log.id,
+    );
+    return _issued(
+      SentWrite(
+        _sealing(
+          sealer,
+          doc,
+          SessionLogContent(
+            log,
+            zone: stored?.zone,
+            feltNextDayAt: feltNextDayAt,
+          ).toMap(),
+          (Blob envelope) => doc.update({sealedField: envelope}),
+        ),
+        collection: _trainingSessions.id,
+        id: log.id,
+        op: WriteOp.update,
+      ),
+    );
+  }
+
+  Future<SentWrite> deleteSessionLog(String id) async => _issued(
+    SentWrite(
+      _trainingSessions.doc(id).delete(),
+      collection: _trainingSessions.id,
+      id: id,
+      op: WriteOp.delete,
+    ),
+  );
+
+  // From the server or else this device's cache; null when it is gone, will
+  // not open, or nothing answers.
+  Future<SessionLogContent?> _readSessionLog(
+    FieldSealer sealer,
+    String id,
+    String ownerID,
+  ) async {
+    final DocumentReference<Map<String, dynamic>> doc = _trainingSessions.doc(
+      id,
+    );
+    DocumentSnapshot<Map<String, dynamic>> snapshot;
+    try {
+      snapshot = await doc.get();
+    } on FirebaseException {
+      try {
+        snapshot = await doc.get(const GetOptions(source: Source.cache));
+      } on FirebaseException {
+        return null;
+      }
+    }
+    final Map<String, dynamic>? data = snapshot.data();
+    if (data == null || data['ownerID'] != ownerID) return null;
+    final Map<String, Object?>? opened = await SealedOpener(
+      sealer,
+    ).open(trainingSessionsCollection, id, data);
+    return opened == null ? null : SessionLogContent.read(id, opened);
   }
 
   // [stamp] adds [updatedNow] to the write but not to [SentWrite.fields]: an

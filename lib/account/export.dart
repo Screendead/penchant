@@ -11,8 +11,11 @@ import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/activity_triggers.dart';
 import 'package:tracker/data/check_in.dart';
+import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/data/training.dart';
 import 'package:tracker/data/urge.dart';
 import 'package:tracker/notes/follow_up.dart';
+import 'package:tracker/train/model.dart';
 
 @immutable
 class ExportFile {
@@ -58,6 +61,12 @@ List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
         name: 'penchant-check-ins-$stamp.csv',
         mimeType: 'text/csv',
         contents: exportCheckInsCsv(data),
+      ),
+    if (data.trainingSessions.isNotEmpty)
+      ExportFile(
+        name: 'penchant-training-$stamp.csv',
+        mimeType: 'text/csv',
+        contents: exportTrainingSessionsCsv(data),
       ),
   ];
 }
@@ -246,6 +255,55 @@ String exportCheckInsCsv(AccountData data) {
   return csv.toString();
 }
 
+const List<String> trainingSessionsCsvHeader = <String>[
+  'time',
+  'session_id',
+  'session',
+  'planned_for',
+  'outcome',
+  'logged_at',
+  'effort',
+  'felt_after',
+  'felt_next_day',
+  'felt_next_day_at',
+  'note',
+  'time_zone',
+];
+
+// One row per logged Train session, oldest first. One that would not open
+// keeps its time and leaves the rest blank; the JSON keeps its envelope.
+String exportTrainingSessionsCsv(AccountData data) {
+  final List<StoredDocument> sessions = List<StoredDocument>.of(
+    data.trainingSessions,
+  )..sort((a, b) => _sortKey(a).compareTo(_sortKey(b)));
+  final StringBuffer csv = StringBuffer()
+    ..write(_csvRow(trainingSessionsCsvHeader));
+  for (final StoredDocument session in sessions) {
+    final SessionLogContent? content = SessionLogContent.read(
+      session.id,
+      session.data,
+    );
+    final SessionLog? log = content?.log;
+    csv.write(
+      _csvRow(<Object?>[
+        _plain(session.data['createdAt']),
+        session.id,
+        log?.sessionKey,
+        log == null ? null : dayKey(log.plannedFor),
+        log?.outcome.name,
+        _plain(log?.loggedAt),
+        log?.effort,
+        log?.feltAfter?.name,
+        log?.feltNextDay?.name,
+        _plain(content?.feltNextDayAt),
+        log?.note,
+        content?.zone,
+      ]),
+    );
+  }
+  return csv.toString();
+}
+
 // Every stored field, unknown ones included, so nothing logged is lost.
 String exportJson(AccountData data, DateTime exportedAt) {
   List<Map<String, Object?>> documents(List<StoredDocument> docs) =>
@@ -265,6 +323,8 @@ String exportJson(AccountData data, DateTime exportedAt) {
     'dayNotes': documents(data.dayNotes),
     'urges': documents(data.urges),
     'checkIns': documents(data.checkIns),
+    'trainingProfiles': documents(data.trainingProfiles),
+    'trainingSessions': documents(data.trainingSessions),
   });
 }
 

@@ -254,6 +254,43 @@ service cloud.firestore {
         && validSealed(request.resource.data.sealed);
     }
 
+    // Train's settings, one per person under their uid, born sealed: every
+    // setting exists only inside the envelope, so lib/data/training.dart is
+    // its only guard. Read by an ownerID query, since a get of a missing
+    // document is denied. Only the envelope ever changes.
+    match /trainingProfiles/{uid} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealed(request.resource.data.get('sealed', null));
+    }
+
+    // One logged Train session, born sealed: what was planned, how it went and
+    // how it felt exist only inside the envelope. `createdAt` is the device
+    // clock at logging, as an entry's is. Only the envelope ever changes (the
+    // next-day answer).
+    match /trainingSessions/{sessionID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealed(request.resource.data.get('sealed', null));
+    }
+
     // The journal key's id and its copy wrapped under the recovery key; never
     // the key itself. The wrap is Sealer's envelope around 32 bytes: 61.
     match /keys/{uid} {
