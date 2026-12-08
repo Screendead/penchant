@@ -105,3 +105,11 @@ joint. Colours come from the theme: the working segments in `primary` at full st
 `animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.
 `test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
 (light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.
+
+**Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`,
+`test/train_intake_render_test.dart`). About 100 questions in 15 sections, one section to a full-screen page, every
+question skippable, each answer saved as given into `coachState`'s `intake` through `IntakeStore` (wired by the
+coach's store), and a last page listing every answer with the "Let the coach run my plan" switch. Routes
+`/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask) and `/train/answers`. Ids are stable:
+answers and their history are keyed by them. Weight, resting heart rate, kit, days and time also update the profile.
+`docs/fitness/coach-contract.md`, "Intake", has the rules.

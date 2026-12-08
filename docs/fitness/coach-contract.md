@@ -533,6 +533,35 @@ coach", with their words.
 **Verdicts** come from `weekly_verdict`. Each week has one grade, and the week's paragraph is kept for good in its
 `coachMessages` document. The rewards page lists every week with its grade, and tapping one shows the paragraph.
 
+**As built (PR 2).** Where the build differs from the lines above, the build is the decision:
+
+- **One section to a page**, not one question: about 100 questions on 15 pages (plus "From your coach" and the last
+  page) is quicker to get through, and each section's lead line sets up its questions. One progress bar over the
+  pages; each question numbered within its section.
+- **Files.** The bank is `lib/train/coach/intake_bank.dart` (101 questions; `intakeQuestion(id, state)` looks one up,
+  bank or coach-added, for the request's `q`). The screens are `lib/train/intake/`: `intake_page.dart`
+  (`IntakePage`, routes `/train/intake`, `/train/intake/now` for the re-ask, `/train/answers` for "Your answers"),
+  `intake_answer_field.dart` (`IntakeAnswerField`, one control per `IntakeKind`, and `intakeAnswerWords`; the chat's
+  `ask_intake` card can reuse both), `intake_card.dart` (`IntakeCard`: start, resume, re-ask) and `intake_edits.dart`.
+- **Short and long text** are one kind; `intakeLongAnswers` lists the ids that get a roomy box.
+- **Coach-added questions** get their own page, "From your coach", each labelled with its section, rather than being
+  mixed into the bank's sections.
+- **History** moves only in a re-ask round: an answer from before the round goes to `history` when a new one is given.
+  A correction inside the round, or any edit outside one, replaces the answer. Skipping in a round keeps the old one.
+- **The re-ask card** says "5 minutes": the re-ask set is 26 questions, more than the 2 minutes above allowed.
+- **Writes.** Every change is a pure `CoachState -> CoachState` edit (`answerEdit`, `finishEdit`, `runsPlanEdit`),
+  applied by `IntakeStore.update` to a fresh read in the transaction; choices and yes/no save at once, typed answers
+  after 800 ms or on leaving the page. Edits round-trip `CoachState` through JSON so no field is dropped.
+  `habits.share` sets `seesHabits`; the last page holds the `runsPlan` switch, and turning it on first stamps
+  `takenOverAt`. `body.weight`, `health.restingHr`, `kit.have`, `schedule.days` and `schedule.time` reach the profile
+  through `saveTrainingProfile` when the page closes.
+- **What PR 1 wires** (`lib/train/intake/intake_store.dart`): `intakeCoachStateProvider` (the stored `CoachState`, a
+  missing document as `const CoachState()`) and `intakeStoreProvider` (an `IntakeStore`: `update(edit)` returning
+  saved, offline, readOnly or failed, and `intakeDone(reask:)`, which starts an `intakeDone` turn only while
+  `runsPlan` is on). Both throw until wired. Then `train_page.dart` shows `IntakeCard` when `intakeCardState` is not
+  null and pushes the route for the mode it asks for, and Train settings gets a "Your answers" row to
+  `IntakePage.answersRoute`.
+
 **Stings never take a reward away.** Standing falls, the current streak resets and owed sessions pile up, but medals,
 commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no money stakes.
 
@@ -560,7 +589,7 @@ small wiring edit to it after PR 1 merges, as their last commit.
 | PR | owns | may touch after PR 1 merges |
 | --- | --- | --- |
 | **1. Coach: chat and plan edits** | `functions/coach_talk.js`, `coach_talk.test.js`, `coach_talk_fixture.json`, `coach_evidence.md`, `tools/coach-evidence.js`, and the `coachTalk` export in `index.js` (cap 60); the `functions.yml` paths; `lib/train/coach/turn.dart` (request), `apply.dart` (applier), `store.dart` (`coachState` transactions and providers, `coachMessages` writes and the chat provider), `chat_page.dart` and its widgets, `notices.dart` (6050 to 6053); variant ids and `coachMenu` in `programme.dart`; serving authored weeks in `plan.dart` (`upcoming` takes `CoachState.weeks`); `served`/`ref`/`makesUp`/`results` in `training.dart` and `model.dart`'s `SessionLog`; rules, rules tests, indexes, `ownedCollections`, `OWNED_COLLECTIONS`, restore; the Health re-consent and Habits switch in Train settings; `train_page.dart` (the coach card becomes "Talk to your coach", which opens the chat); removing `coachTrain`'s card, `CoachNoteFile` and `coach-week` once `coachTalk` ships (the callable itself goes one PR later, after devices update) | — |
-| **2. Intake** | `lib/train/coach/intake_bank.dart`, `intake_page.dart` and its widgets, the re-ask card widget, `test/train_intake_test.dart` and render scenes | one line in `train_page.dart` (the re-ask card and the first-run route into the intake); in `turn.dart`, nothing (the intake is already in the request) |
+| **2. Intake** | `lib/train/coach/intake_bank.dart`, `lib/train/intake/` (the page, its widgets), the re-ask card widget, `test/train_intake_test.dart` and render scenes | one line in `train_page.dart` (the re-ask card and the first-run route into the intake); in `turn.dart`, nothing (the intake is already in the request) |
 | **3. Rewards and standing** | `lib/train/coach/ledger_engine.dart` (`closeDays`, entry status, owed, streaks, standing, `CoachStats coachStats(...)`, new medals), `rewards_page.dart`, the standing card, the owed list widget, distance in `HealthChannel.swift` and `healthReadTypesVersion`, `test/train_ledger_test.dart` and render scenes | in `train_page.dart`, the standing card and owed list; in `turn.dart`, `stats: coachStats(...)` (PR 1 sends `stats: null` until then) |
 
 Each PR updates `docs/architecture/training.md` for what it adds, and keeps `CLAUDE.md`'s Train lines short.
