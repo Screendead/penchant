@@ -679,7 +679,7 @@ class _Outcomes extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 1),
                       child: StrokeIcon(
                         o.applied ? DialGlyph.check : DialGlyph.alert,
-                        size: 16,
+                        size: MediaQuery.textScalerOf(context).scale(16),
                         color: o.applied ? scheme.primary : scheme.error,
                       ),
                     ),

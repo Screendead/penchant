@@ -1,0 +1,376 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/apply.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/model.dart';
+
+final Map<String, Object?> _fixture =
+    jsonDecode(File('functions/coach_talk_fixture.json').readAsStringSync())
+        as Map<String, Object?>;
+
+CoachMenu _menuOf(List<Object?> raw) => CoachMenu(<MenuItem>[
+  for (final Object? i in raw)
+    if (i case final Map<String, Object?> m)
+      MenuItem(
+        id: m['id']! as String,
+        name: m['name']! as String,
+        variantClass: VariantClass.values.byName(m['class']! as String),
+        perSide: m['perSide'] == true,
+      ),
+]);
+
+final CoachMenu _menu = _menuOf(_fixture['menu']! as List<Object?>);
+
+/// The fixture's now: Wednesday 9 December 2026, 18:00.
+final DateTime _now = DateTime(2026, 12, 9, 18);
+
+SessionSpec _spec(Map<String, Object?> json) => SessionSpec.fromJson(json)!;
+
+final SessionSpec _strength = _spec(<String, Object?>{
+  'kind': 'strength',
+  'title': 'Strength A',
+  'warmup': <Object?>[
+    <String, Object?>{'variant': 'warm-up', 'seconds': 300},
+  ],
+  'groups': <Object?>[
+    <String, Object?>{
+      'rounds': 1,
+      'steps': <Object?>[
+        <String, Object?>{
+          'variant': 'goblet-squat-db',
+          'sets': 3,
+          'reps': '8-12',
+          'restSec': 90,
+        },
+        <String, Object?>{
+          'variant': 'push-up',
+          'sets': 3,
+          'reps': '6-15',
+          'restSec': 90,
+        },
+      ],
+    },
+  ],
+});
+
+final SessionSpec _walk = _spec(<String, Object?>{
+  'kind': 'walk',
+  'title': 'Walk',
+  'groups': <Object?>[
+    <String, Object?>{
+      'rounds': 1,
+      'steps': <Object?>[
+        <String, Object?>{'variant': 'brisk-walk', 'seconds': 1800},
+      ],
+    },
+  ],
+});
+
+PlannedSession _planned(String ref, SessionSpec spec) => PlannedSession(
+  SessionRef.parse(ref)!,
+  SessionSnapshot(key: 'k-$ref', spec: spec, minutes: 30),
+);
+
+/// This week authored: Strength A today and Friday, a walk tomorrow.
+final CoachState _state = CoachState(
+  weeks: <AuthoredWeek>[
+    AuthoredWeek(
+      weekStart: DateTime(2026, 12, 7),
+      sessions: <PlannedSession>[
+        _planned('2026-12-09/1', _strength),
+        _planned('2026-12-10/1', _walk),
+        _planned('2026-12-11/1', _strength),
+      ],
+      setAt: DateTime(2026, 12, 7),
+    ),
+  ],
+);
+
+Applied _apply(List<Map<String, Object?>> actions, {CoachState? state}) {
+  int id = 0;
+  return applyActions(
+    state: state ?? _state,
+    actions: <CoachAction>[
+      for (final Map<String, Object?> a in actions) CoachAction.read(a),
+    ],
+    menu: _menu,
+    now: _now,
+    table: const <ScheduledSession>[],
+    logs: const <SessionLog>[],
+    newMessageId: () => 'x${id++}',
+  );
+}
+
+List<String?> _reasons(Applied a) => <String?>[
+  for (final ActionOutcome o in a.outcomes) o.applied ? null : o.reason,
+];
+
+Iterable<String> _refs(CoachState s) => <String>[
+  for (final AuthoredWeek w in s.weeks)
+    for (final PlannedSession p in w.sessions) '${p.ref}',
+];
+
+void main() {
+  group('coach_talk_fixture.json through the device', () {
+    final CoachMenu menu = _menuOf(_fixture['menu']! as List<Object?>);
+    final Map<String, Object?> now = _fixture['now']! as Map<String, Object?>;
+    final List<int> date = (now['date']! as String)
+        .split('-')
+        .map(int.parse)
+        .toList();
+    final List<int> time = (now['time']! as String)
+        .split(':')
+        .map(int.parse)
+        .toList();
+    final DateTime at = DateTime(date[0], date[1], date[2], time[0], time[1]);
+
+    for (final Object? raw in _fixture['cases']! as List<Object?>) {
+      final Map<String, Object?> c = raw! as Map<String, Object?>;
+      test('${c['name']}', () {
+        final CoachReply? reply = CoachReply.fromJson(c['reply']);
+        expect(reply == null ? 'shape' : 'ok', c['expect']);
+        if (reply == null) return;
+        expect(<String?>[
+          for (final CoachAction a in reply.actions)
+            a is RefusedAction ? a.reason : checkAction(a, menu, at),
+        ], c['actions']);
+      });
+    }
+  });
+
+  group('applyActions', () {
+    test('a skip leaves the plan and enters the ledger as owed', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'skip_session',
+          'session': '2026-12-09/1',
+          'owed': true,
+          'why': 'Slept badly',
+        },
+        <String, Object?>{
+          'type': 'skip_session',
+          'session': '2026-12-10/2',
+          'owed': false,
+          'why': 'No such',
+        },
+      ]);
+      expect(_reasons(a), <String?>[null, 'no_session']);
+      expect(_refs(a.state), isNot(contains('2026-12-09/1')));
+      expect(a.state.ledger.single.ref, SessionRef.parse('2026-12-09/1'));
+      expect(a.state.ledger.single.skip, SkipKind.owed);
+    });
+
+    test('a swap changes only a step the session holds', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'swap_exercise',
+          'session': '2026-12-11/1',
+          'from': 'goblet-squat-db',
+          'to': 'split-squat',
+        },
+        <String, Object?>{
+          'type': 'swap_exercise',
+          'session': '2026-12-10/1',
+          'from': 'goblet-squat-db',
+          'to': 'split-squat',
+        },
+        <String, Object?>{
+          'type': 'swap_exercise',
+          'session': '2026-12-11/1',
+          'from': 'push-up',
+          'to': 'walk',
+        },
+      ]);
+      expect(_reasons(a), <String?>[null, 'not_in_session', 'kind']);
+      final PlannedSession friday = a.state.weeks.single.sessions.firstWhere(
+        (PlannedSession p) => '${p.ref}' == '2026-12-11/1',
+      );
+      expect(
+        friday.snapshot.spec.steps.map((StepSpec s) => s.variant),
+        containsAllInOrder(<String>['split-squat', 'push-up']),
+      );
+    });
+
+    test('a dose changes the step counted over warmup first', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'adjust_dose',
+          'session': '2026-12-11/1',
+          'step': 1,
+          'sets': 5,
+        },
+        <String, Object?>{
+          'type': 'adjust_dose',
+          'session': '2026-12-11/1',
+          'step': 9,
+          'sets': 5,
+        },
+      ]);
+      expect(_reasons(a), <String?>[null, 'no_step']);
+      final StepSpec goblet = a.state.weeks.single.sessions
+          .firstWhere((PlannedSession p) => '${p.ref}' == '2026-12-11/1')
+          .snapshot
+          .spec
+          .steps[1];
+      expect(goblet.variant, 'goblet-squat-db');
+      expect(goblet.sets, 5);
+    });
+
+    test('a move takes a new ref and refuses a full day', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'move_session',
+          'session': '2026-12-10/1',
+          'to': '2026-12-11',
+        },
+        <String, Object?>{
+          'type': 'move_session',
+          'session': '2026-12-09/1',
+          'to': '2026-12-11',
+        },
+      ]);
+      expect(_reasons(a), <String?>[null, 'per_day']);
+      expect(
+        _refs(a.state),
+        containsAll(<String>['2026-12-11/1', '2026-12-11/2', '2026-12-09/1']),
+      );
+      expect(a.state.moves.single.to, SessionRef.parse('2026-12-11/2'));
+    });
+
+    test('a week is set from today on and keeps past days', () {
+      final Applied a = _apply(
+        <Map<String, Object?>>[
+          <String, Object?>{
+            'type': 'set_week',
+            'weekStart': '2026-12-07',
+            'why': 'Harder',
+            'sessions': <Object?>[
+              <String, Object?>{'day': '2026-12-12', 'session': _walk.toJson()},
+            ],
+          },
+        ],
+        state: _state.copyWith(
+          weeks: <AuthoredWeek>[
+            AuthoredWeek(
+              weekStart: DateTime(2026, 12, 7),
+              sessions: <PlannedSession>[
+                _planned('2026-12-07/1', _strength),
+                ..._state.weeks.single.sessions,
+              ],
+              setAt: DateTime(2026, 12, 7),
+            ),
+          ],
+        ),
+      );
+      expect(_reasons(a), <String?>[null]);
+      expect(_refs(a.state), <String>['2026-12-07/1', '2026-12-12/1']);
+    });
+
+    test('notes, commendations, purchases and check-ins keep their limits', () {
+      Map<String, Object?> buy(String item) => <String, Object?>{
+        'type': 'suggest_purchase',
+        'item': item,
+        'why': 'Capped at 12 kg',
+        'basis': 'Effort 10 at the heaviest dumbbell',
+        'costLow': 40,
+        'costHigh': 70,
+        'currency': 'GBP',
+      };
+      Map<String, Object?> checkIn(String at) => <String, Object?>{
+        'type': 'schedule_check_in',
+        'at': at,
+        'topic': 'session',
+      };
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'remember',
+          'note': 'Hates lunges',
+          'topic': 'preference',
+        },
+        <String, Object?>{'type': 'forget', 'memory': 'm1'},
+        <String, Object?>{'type': 'forget', 'memory': 'm1'},
+        <String, Object?>{
+          'type': 'commend',
+          'title': 'Showed up',
+          'text': 'Four in a row.',
+        },
+        <String, Object?>{'type': 'commend', 'title': 'Again', 'text': 'No.'},
+        buy('Kettlebell'),
+        buy('kettlebell'),
+        buy('Bench'),
+      ]);
+      expect(_reasons(a), <String?>[
+        null,
+        null,
+        'no_memory',
+        null,
+        'one_a_week',
+        null,
+        'already_open',
+        null,
+      ]);
+      expect(a.state.memory, isEmpty);
+      expect(a.extra.single.message.commendation, 'Showed up');
+      expect(
+        _reasons(_apply(<Map<String, Object?>>[buy('Rack')], state: a.state)),
+        <String?>['two_a_week'],
+      );
+
+      final Applied b = _apply(<Map<String, Object?>>[
+        checkIn('2026-12-10T08:00'),
+        checkIn('2026-12-11T08:00'),
+        checkIn('2026-12-12T08:00'),
+        checkIn('2026-12-13T08:00'),
+      ]);
+      expect(_reasons(b), <String?>[null, null, null, 'three_pending']);
+    });
+
+    test('a write-off needs an owed entry, and a verdict comes once', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'write_off_owed',
+          'owed': '2026-12-02/1',
+          'why': 'Stale',
+        },
+        <String, Object?>{
+          'type': 'skip_session',
+          'session': '2026-12-10/1',
+          'owed': false,
+          'why': 'Ill',
+        },
+        <String, Object?>{
+          'type': 'write_off_owed',
+          'owed': '2026-12-10/1',
+          'why': 'Excused already',
+        },
+        <String, Object?>{
+          'type': 'weekly_verdict',
+          'week': '2026-11-30',
+          'grade': 'D',
+          'text': 'Half a week.',
+        },
+        <String, Object?>{
+          'type': 'weekly_verdict',
+          'week': '2026-11-30',
+          'grade': 'C',
+          'text': 'Again.',
+        },
+      ]);
+      expect(_reasons(a), <String?>[
+        'no_entry',
+        null,
+        'not_owed',
+        null,
+        'already_given',
+      ]);
+      expect(a.state.verdicts.single.grade, Grade.d);
+    });
+  });
+}
