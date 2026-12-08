@@ -128,6 +128,10 @@ enum Equipment {
   gym,
 }
 
+/// The Health switch's words: 1 named the weekly summary, 2 adds daily steps
+/// and workout minutes.
+const int coachHealthWords = 2;
+
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
   const TrainingProfile({
@@ -143,6 +147,7 @@ class TrainingProfile {
     this.cardio = CardioActivity.walking,
     this.notify = true,
     this.coachSeesHealth = false,
+    this.coachHealthSeen = 0,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -177,6 +182,10 @@ class TrainingProfile {
   /// summary of Health's figures. Off unless the person turns it on.
   final bool coachSeesHealth;
 
+  /// The version of the Health switch's words the person last agreed to:
+  /// below [coachHealthWords], the coach gets the weekly summary alone.
+  final int coachHealthSeen;
+
   TrainingProfile copyWith({
     DateTime? weekSetAt,
     DateTime? startedOn,
@@ -190,6 +199,7 @@ class TrainingProfile {
     CardioActivity? cardio,
     bool? notify,
     bool? coachSeesHealth,
+    int? coachHealthSeen,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -203,6 +213,7 @@ class TrainingProfile {
     cardio: cardio ?? this.cardio,
     notify: notify ?? this.notify,
     coachSeesHealth: coachSeesHealth ?? this.coachSeesHealth,
+    coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
   );
 }
 

@@ -1049,5 +1049,787 @@
         "too_many"
       ]
     }
-  ]
+  ],
+  "request": {
+    "v": 1,
+    "triggers": [
+      "message"
+    ],
+    "text": "Skipping today, wiped out.",
+    "now": {
+      "date": "2026-12-08",
+      "weekday": "Tuesday",
+      "time": "18:30"
+    },
+    "profile": {
+      "age": 39,
+      "bodyKg": 81.5,
+      "restingHr": 57,
+      "weekdays": [
+        "Monday",
+        "Wednesday",
+        "Friday"
+      ],
+      "time": "18:00",
+      "kit": [
+        "dumbbells"
+      ],
+      "cardio": "walking",
+      "week": 6,
+      "weeks": 12
+    },
+    "intake": {
+      "answers": [
+        {
+          "id": "push.overall",
+          "section": "push",
+          "a": "9"
+        }
+      ],
+      "coachQuestions": [],
+      "finished": false,
+      "reaskDue": false
+    },
+    "memory": [
+      {
+        "id": "m1",
+        "topic": "injury",
+        "note": "Left knee clicks.",
+        "at": "2026-12-01"
+      }
+    ],
+    "plan": {
+      "lighterWeek": false,
+      "readiness": "easy",
+      "authored": {
+        "thisWeek": false,
+        "nextWeek": false
+      },
+      "days": [
+        {
+          "date": "2026-12-08",
+          "weekday": "Tuesday",
+          "sessions": [
+            {
+              "ref": "2026-12-08/1",
+              "key": "n-w02-walk-2",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-09",
+          "weekday": "Wednesday",
+          "sessions": [
+            {
+              "ref": "2026-12-09/1",
+              "key": "n-w02-walk-3",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-10",
+          "weekday": "Thursday",
+          "sessions": [
+            {
+              "ref": "2026-12-10/1",
+              "key": "n-w02-walk-4",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-11",
+          "weekday": "Friday",
+          "sessions": [
+            {
+              "ref": "2026-12-11/1",
+              "key": "n-w02-walk-5",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-12",
+          "weekday": "Saturday",
+          "sessions": [
+            {
+              "ref": "2026-12-12/1",
+              "key": "n-w02-walk-6",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-13",
+          "weekday": "Sunday",
+          "sessions": [
+            {
+              "ref": "2026-12-13/1",
+              "key": "n-w02-walk-7",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 30,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1800,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-14",
+          "weekday": "Monday",
+          "sessions": [
+            {
+              "ref": "2026-12-14/1",
+              "key": "n-w02-walk-1",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-15",
+          "weekday": "Tuesday",
+          "sessions": [
+            {
+              "ref": "2026-12-15/1",
+              "key": "n-w02-walk-2",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-16",
+          "weekday": "Wednesday",
+          "sessions": [
+            {
+              "ref": "2026-12-16/1",
+              "key": "n-w02-walk-3",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-17",
+          "weekday": "Thursday",
+          "sessions": [
+            {
+              "ref": "2026-12-17/1",
+              "key": "n-w02-walk-4",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-18",
+          "weekday": "Friday",
+          "sessions": [
+            {
+              "ref": "2026-12-18/1",
+              "key": "n-w02-walk-5",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-19",
+          "weekday": "Saturday",
+          "sessions": [
+            {
+              "ref": "2026-12-19/1",
+              "key": "n-w02-walk-6",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-20",
+          "weekday": "Sunday",
+          "sessions": [
+            {
+              "ref": "2026-12-20/1",
+              "key": "n-w02-walk-7",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 30,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1800,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-21",
+          "weekday": "Monday",
+          "sessions": [
+            {
+              "ref": "2026-12-21/1",
+              "key": "n-w02-walk-1",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "logs": [
+      {
+        "day": "2026-12-07",
+        "title": "Session",
+        "outcome": "done",
+        "effort": 14,
+        "after": "good",
+        "note": "Squats felt heavy."
+      }
+    ],
+    "ledger": [],
+    "stats": null,
+    "records": {
+      "verdicts": [],
+      "commendations": [],
+      "purchases": [],
+      "checkIns": []
+    },
+    "meals": {
+      "recent": [],
+      "guide": [
+        "Protein 104-143 g."
+      ]
+    },
+    "chat": [
+      {
+        "role": "person",
+        "at": "2026-12-07 19:00",
+        "text": "Done."
+      }
+    ],
+    "refused": [],
+    "menu": [
+      {
+        "id": "goblet-squat-db",
+        "name": "Goblet squat",
+        "class": "strength",
+        "needs": [
+          "dumbbells"
+        ]
+      },
+      {
+        "id": "walk",
+        "name": "Walk",
+        "class": "cardio"
+      }
+    ],
+    "health": {
+      "hrvMs": {
+        "thisWeek": 47.0,
+        "lastWeek": 52.0
+      },
+      "restingHr": {
+        "thisWeek": 63.0,
+        "lastWeek": 61.0
+      },
+      "sleepHours": {
+        "thisWeek": 5.5,
+        "lastWeek": 6.8
+      },
+      "vo2Max": {
+        "last4Weeks": 33.4,
+        "previous4Weeks": 33.1
+      },
+      "steps": [
+        {
+          "date": "2026-12-07",
+          "value": 12345.0
+        },
+        {
+          "date": "2026-12-08",
+          "value": 4021.0
+        }
+      ],
+      "workoutMinutes": [
+        {
+          "date": "2026-12-07",
+          "value": 42.0
+        }
+      ]
+    },
+    "habits": [
+      {
+        "name": "Beer",
+        "unit": "drinks",
+        "days": [
+          {
+            "date": "2026-11-11",
+            "total": 0
+          },
+          {
+            "date": "2026-11-12",
+            "total": 0
+          },
+          {
+            "date": "2026-11-13",
+            "total": 0
+          },
+          {
+            "date": "2026-11-14",
+            "total": 0
+          },
+          {
+            "date": "2026-11-15",
+            "total": 0
+          },
+          {
+            "date": "2026-11-16",
+            "total": 0
+          },
+          {
+            "date": "2026-11-17",
+            "total": 0
+          },
+          {
+            "date": "2026-11-18",
+            "total": 0
+          },
+          {
+            "date": "2026-11-19",
+            "total": 0
+          },
+          {
+            "date": "2026-11-20",
+            "total": 0
+          },
+          {
+            "date": "2026-11-21",
+            "total": 0
+          },
+          {
+            "date": "2026-11-22",
+            "total": 0
+          },
+          {
+            "date": "2026-11-23",
+            "total": 0
+          },
+          {
+            "date": "2026-11-24",
+            "total": 0
+          },
+          {
+            "date": "2026-11-25",
+            "total": 0
+          },
+          {
+            "date": "2026-11-26",
+            "total": 0
+          },
+          {
+            "date": "2026-11-27",
+            "total": 0
+          },
+          {
+            "date": "2026-11-28",
+            "total": 0
+          },
+          {
+            "date": "2026-11-29",
+            "total": 0
+          },
+          {
+            "date": "2026-11-30",
+            "total": 0
+          },
+          {
+            "date": "2026-12-01",
+            "total": 0
+          },
+          {
+            "date": "2026-12-02",
+            "total": 0
+          },
+          {
+            "date": "2026-12-03",
+            "total": 0
+          },
+          {
+            "date": "2026-12-04",
+            "total": 0
+          },
+          {
+            "date": "2026-12-05",
+            "total": 0
+          },
+          {
+            "date": "2026-12-06",
+            "total": 3
+          },
+          {
+            "date": "2026-12-07",
+            "total": 0
+          },
+          {
+            "date": "2026-12-08",
+            "total": 0
+          }
+        ]
+      },
+      {
+        "name": "Coffee ☕",
+        "unit": "cups",
+        "days": [
+          {
+            "date": "2026-12-06",
+            "total": 0
+          },
+          {
+            "date": "2026-12-07",
+            "total": 0
+          },
+          {
+            "date": "2026-12-08",
+            "total": 1.5
+          }
+        ]
+      }
+    ]
+  }
 }

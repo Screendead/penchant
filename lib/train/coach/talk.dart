@@ -14,7 +14,6 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
-import 'package:tracker/train/coach.dart' show CoachHealth, coachHealthProvider;
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -23,6 +22,7 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/rewards.dart' show LedgerEntry;
 import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
+import 'package:tracker/train/coach/shares.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/turn.dart';
 import 'package:tracker/train/model.dart';
@@ -172,8 +172,11 @@ class CoachTalk {
             ?.outcomes ??
         const <ActionOutcome>[];
     final TrainState? train = ref.read(trainStateProvider).value;
-    final CoachHealth? health = profile.coachSeesHealth
-        ? await _health()
+    final CoachHealthShare? health = profile.coachSeesHealth
+        ? await _share(() => ref.read(coachHealthShareProvider.future))
+        : null;
+    final List<CoachHabitShare>? habits = state.seesHabits
+        ? await _share(() => ref.read(coachHabitsProvider.future))
         : null;
     final List<SessionLog> every =
         await settledValue(ref, everySessionLogProvider) ?? logs;
@@ -217,18 +220,8 @@ class CoachTalk {
       statuses: <SessionRef, EntryStatus>{
         for (final (LedgerEntry e, EntryStatus s) in record.statuses) e.ref: s,
       },
-      health: health == null
-          ? null
-          : CoachHealthShare(
-              hrvMs: health.hrvMs,
-              hrvMsLastWeek: health.hrvMsLastWeek,
-              restingHr: health.restingHr,
-              restingHrLastWeek: health.restingHrLastWeek,
-              sleepHours: health.sleepHours,
-              sleepHoursLastWeek: health.sleepHoursLastWeek,
-              vo2Max: health.vo2Max,
-              vo2MaxBefore: health.vo2MaxBefore,
-            ),
+      health: health,
+      habits: habits,
     );
 
     final Object? answer;
@@ -320,9 +313,10 @@ class CoachTalk {
     return const TalkResult.ok();
   }
 
-  Future<CoachHealth?> _health() async {
+  // A share that fails to read is left out; the turn still goes.
+  Future<T?> _share<T>(Future<T?> Function() read) async {
     try {
-      return await ref.read(coachHealthProvider.future);
+      return await read();
     } catch (_) {
       return null;
     }

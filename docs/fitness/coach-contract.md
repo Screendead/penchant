@@ -628,10 +628,14 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   `coach:checkIn` (the topic is read from the state), listed by `trainNotices` so sign-out cancels them; a
   tap opens `/train/coach` and starts the turn. `stats` goes flat in the shape `coach_talk.js` accepts
   (`coachStatsJson`), and the ledger's statuses come from the engine. Commendations show the award moment.
-- Not yet built: the award moment for later personal bests, `OwedCard` and "Make it up" on Train, `IntakeCard` on Train,
-  `stats: coachStats(...)` in `turn.dart`, the Health, Habits and "run my plan" switches in Settings,
-  `results` in the request, restore and export of the two collections (so `Account.ownedCollections`
-  does not list them yet), and Dart tests of the applier.
+- The three switches are in Train settings. `coachTurnRequest` gates `health` and `habits` itself, and the habits
+  switch writes the intake's `habits.share` answer, so the two never disagree. The all-on request is `request` in
+  `functions/coach_talk_fixture.json`, checked by both sides.
+- Backup, export, restore and account deletion cover `coachState` and `coachMessages`
+  (`Account.ownedCollections`, matched against `functions/cleanup.js` by a test). Restore reseals the state at the
+  new path with `rev` 1 and renames each `messageId` to the restored message's id.
+- Not yet built: the award moment for later personal bests, `OwedCard` and "Make it up" on Train, `IntakeCard` on
+  Train, and `results` in the request.
 
 ## The three PRs
 

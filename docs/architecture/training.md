@@ -6,8 +6,8 @@ clean week, and the hand-off to the Apple Watch. There is no safety screen, doct
 `docs/fitness/evidence.md` (cited by section in the code); `docs/fitness/contract.md` is the interface the parts were
 built to. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's View menu.
 
-**What leaves the device.** Nothing read from Health, except the coach's weekly trends while its switch is on (Coach,
-below): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
+**What leaves the device.** Nothing read from Health or the journal, except through the coach's switches in Train
+settings, each off by default (Jack, 2026-12-08; Coach switches, below): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
 device, and only its plain sentences are shown; the coach is sent its level alone. The two
 Firestore collections below hold the profile and the session logs, sealed. Notifications carry a session's title and
 length, never a Health figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) through
@@ -105,6 +105,19 @@ joint. Colours come from the theme: the working segments in `primary` at full st
 `animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.
 `test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
 (light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.
+
+**Coach switches** (`TrainSettingsPage`, `lib/train/coach/shares.dart`, `coachTurnRequest` in `turn.dart`,
+`test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.
+"Let the coach run my plan" (`coachState.runsPlan`, written through `intakeStoreProvider`, which holds offline edits)
+lets the coach send its turns unasked; it changes when a request goes, never what it holds. "Share Health with your
+coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary; the day-by-day `steps` and `workoutMinutes`
+(14 days) go only once `coachHealthSeen` reaches `coachHealthWords` (2), the wording that names them, and until then
+the row asks once inline. Workout distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the
+same answer as the intake's `habits.share`) sends `habits`: each unarchived, readable habit's name, unit and daily
+totals for 28 days from its creation (`coachHabitShares`, counted as Trends counts), never notes, tags, triggers,
+times, urges or check-ins, and never in a notification. `coachTurnRequest` gates every block on its switch itself.
+The all-on request is `request` in `functions/coach_talk_fixture.json`, which `coach_talk.test.js` feeds `validInput`;
+`UPDATE_COACH_REQUEST=1` rewrites it from the Dart test after a deliberate change.
 
 **Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`,
 `test/train_intake_render_test.dart`). About 100 questions in 15 sections, one section to a full-screen page, every
