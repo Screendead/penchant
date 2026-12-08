@@ -536,6 +536,40 @@ coach", with their words.
 **Stings never take a reward away.** Standing falls, the current streak resets and owed sessions pile up, but medals,
 commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no money stakes.
 
+**As built (PR 3, Claude's decisions where the above was silent).** The engine is
+`lib/train/rewards/ledger_engine.dart`, re-exported from `lib/train/coach/ledger_engine.dart`; the UI is in
+`lib/train/rewards/` (`rewards_strip`/`OwedCard`/`GradeBadge`/`StandingChart` in `rewards_widgets.dart`,
+`rewards_page.dart`, `award_moment.dart`, `medal_glyph.dart`), tests `test/train_ledger_test.dart` and
+`test/train_rewards_render_test.dart`.
+
+- The engine reads `LogFact {day, key, outcome, ref?, makesUp?, minutes, sets[{variant, reps?, kg?, seconds?}]}`, not
+  `SessionLog`; PR 1 maps each log (`results` step indexes resolved to variant ids through `served`).
+- `closeDays(state, planFor, now, {createdAt})` returns `(ledger, closedThrough)`; `planFor(day)` gives that day's
+  `PlannedSession`s. `pruneSnapshots(ledger, servedRefs)` does the snapshot drop. `rewardsReport(...)` returns
+  statuses, owed, `CoachStats`, weekly standing history, `newMedals` and the two high-water marks to store.
+- **Logs must be the whole history.** `sessionLogsProvider` reads 120 days; an entry whose log has aged out reads as
+  owed. PR 1 feeds `rewardsInputsProvider` (`lib/train/rewards/rewards_source.dart`) from an unwindowed read.
+- Key matching for pre-ref logs ignores readiness's `~easy`/`~rest`. A make-up log (`makesUp` set) never keeps
+  another entry.
+- **A week of only excused entries is neutral**, like an empty week: no streak, no +20, no `first-full-week`.
+- **Replay order:** by day; within a day entries by ordinal, then make-ups, then the week's +20 (dated its Sunday).
+  A skip ahead costs on the day it was skipped. A logged session whose day has not closed counts at once (by ref),
+  so standing moves the day he trains.
+- `block-<n>` and the done share leave excused entries out of the denominator. `streak-N` is awarded from the
+  longest run in the replay, so a late open never misses one.
+- A personal best compares each session's top set with the best so far (highest kg, then reps); later bests give no
+  medal and no event line yet (PR 1 may add one).
+- `CoachStats.toJson` keys (`CoachStats.keys`): `standing {points, level, changeThisWeek, best}`,
+  `streak {current, longest}`, `thisWeek`/`lastWeek {sessions, minutes}`, `doneShare4Weeks` (0–1 or null), `owed`,
+  `moves14Days`, `medals14Days` (titles), `nextMedals [{title, progress, have, need, unit}]`.
+- **Distance** is the walking, running and cycling distance of workouts (HealthKit workout statistics), not all-day
+  distance, from a new `workoutDistance` method on the Health channel; both distance types join `readTypes`
+  (`healthReadTypesVersion` 7) and the Health purpose string says why. PR 1 passes `workoutKm` from
+  `workoutDistanceSourceProvider` since `takenOverAt` (or the state's creation).
+- **PR 1 wires:** `rewardsInputsProvider` and `coachMessageTextProvider`; storing `newMedals` (with an `event`
+  message each and `showAwardMoment`), `longestStreak` and `bestLevel`; `RewardsStrip` and `OwedCard` on Train with
+  "Make it up" opening the snapshot in the player; a route to `RewardsPage`; `stats: coachStats(...)` in `turn.dart`.
+
 ## The three PRs
 
 **Merge order.** `claude/train-guided` first (the player, `Block.figure`/`howTo`, `lib/train/player/`, and the Start
@@ -547,7 +581,7 @@ small wiring edit to it after PR 1 merges, as their last commit.
 | --- | --- | --- |
 | **1. Coach: chat and plan edits** | `functions/coach_talk.js`, `coach_talk.test.js`, `coach_talk_fixture.json`, `coach_evidence.md`, `tools/coach-evidence.js`, and the `coachTalk` export in `index.js` (cap 60); the `functions.yml` paths; `lib/train/coach/turn.dart` (request), `apply.dart` (applier), `store.dart` (`coachState` transactions and providers, `coachMessages` writes and the chat provider), `chat_page.dart` and its widgets, `notices.dart` (6050 to 6053); variant ids and `coachMenu` in `programme.dart`; serving authored weeks in `plan.dart` (`upcoming` takes `CoachState.weeks`); `served`/`ref`/`makesUp`/`results` in `training.dart` and `model.dart`'s `SessionLog`; rules, rules tests, indexes, `ownedCollections`, `OWNED_COLLECTIONS`, restore; the Health re-consent and Habits switch in Train settings; `train_page.dart` (the coach card becomes "Talk to your coach", which opens the chat); removing `coachTrain`'s card, `CoachNoteFile` and `coach-week` once `coachTalk` ships (the callable itself goes one PR later, after devices update) | — |
 | **2. Intake** | `lib/train/coach/intake_bank.dart`, `intake_page.dart` and its widgets, the re-ask card widget, `test/train_intake_test.dart` and render scenes | one line in `train_page.dart` (the re-ask card and the first-run route into the intake); in `turn.dart`, nothing (the intake is already in the request) |
-| **3. Rewards and standing** | `lib/train/coach/ledger_engine.dart` (`closeDays`, entry status, owed, streaks, standing, `CoachStats coachStats(...)`, new medals), `rewards_page.dart`, the standing card, the owed list widget, distance in `HealthChannel.swift` and `healthReadTypesVersion`, `test/train_ledger_test.dart` and render scenes | in `train_page.dart`, the standing card and owed list; in `turn.dart`, `stats: coachStats(...)` (PR 1 sends `stats: null` until then) |
+| **3. Rewards and standing** | `lib/train/rewards/` (engine re-exported at `lib/train/coach/ledger_engine.dart`) (`closeDays`, entry status, owed, streaks, standing, `CoachStats coachStats(...)`, new medals), `rewards_page.dart`, the standing card, the owed list widget, distance in `HealthChannel.swift` and `healthReadTypesVersion`, `test/train_ledger_test.dart` and render scenes | in `train_page.dart`, the standing card and owed list; in `turn.dart`, `stats: coachStats(...)` (PR 1 sends `stats: null` until then) |
 
 Each PR updates `docs/architecture/training.md` for what it adds, and keeps `CLAUDE.md`'s Train lines short.
 

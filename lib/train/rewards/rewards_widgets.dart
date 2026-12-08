@@ -1,0 +1,613 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/tokens.dart';
+import 'package:tracker/formats.dart';
+import 'package:tracker/train/coach/actions.dart' show Grade;
+import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/rewards/ledger_engine.dart';
+import 'package:tracker/train/rewards/medal_glyph.dart';
+import 'package:tracker/widgets/settings_card.dart';
+
+/// A thin bar for how far through the level the standing is.
+class StandingBar extends StatelessWidget {
+  const StandingBar(this.progress, {super.key, this.height = 6});
+
+  final double progress;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height),
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ColoredBox(color: DialColors.of(context).line),
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: progress.clamp(0.0, 1.0),
+              child: ColoredBox(color: theme.colorScheme.primary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "▲ 40 this week", "▼ 120 this week", or "Level this week".
+String changeWords(int change) => change == 0
+    ? 'No change this week'
+    : '${change > 0 ? '▲' : '▼'} ${change.abs()} this week';
+
+/// "180 to Consistent", or the top level's line.
+String nextLevelWords(CoachStats s) {
+  final int? next = s.nextLevelFrom;
+  return next == null
+      ? 'The top level'
+      : '${next - s.points} to ${standingLevels[s.level + 1].name}';
+}
+
+String weeksWords(int n) => '$n ${pluralWord(n, one: 'week', other: 'weeks')}';
+
+/// "Week of 30 Nov".
+String weekWords(DateTime monday) => 'Week of ${formatShortDay(monday)}';
+
+/// The compact record for the Train page: standing with its bar and change,
+/// the streak, what is owed and the latest medal. Tapping opens the record.
+class RewardsStrip extends StatelessWidget {
+  const RewardsStrip({super.key, required this.stats, this.latest, this.onTap});
+
+  final CoachStats stats;
+  final MedalAward? latest;
+  final VoidCallback? onTap;
+
+  static const String label = 'Standing';
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors colors = DialColors.of(context);
+    final DialType type = DialType.of(context);
+    final TextStyle quiet = theme.textTheme.bodySmall!.copyWith(
+      color: colors.muted,
+    );
+    final bool falling = stats.changeThisWeek < 0;
+
+    Widget figure(String value, String word, {bool loud = false}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          value,
+          style: type.monoM.copyWith(
+            color: loud ? theme.colorScheme.primary : null,
+            fontWeight: loud ? FontWeight.w700 : null,
+          ),
+        ),
+        Text(word, style: quiet),
+      ],
+    );
+
+    final MedalAward? latest = this.latest;
+    return DialCard(
+      children: <Widget>[
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            label,
+                            style: quiet.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: DialSpace.xxs),
+                          Text(
+                            stats.levelName,
+                            style: type.displayM.copyWith(
+                              fontSize: 22,
+                              height: 1.15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (latest != null) ...<Widget>[
+                      const SizedBox(width: DialSpace.s),
+                      Semantics(
+                        label: 'Latest medal: ${ruleTitle(latest.id)}',
+                        child: MedalGlyph.of(latest.id, size: 48),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: DialSpace.s),
+                StandingBar(stats.levelProgress),
+                const SizedBox(height: DialSpace.xs),
+                Wrap(
+                  spacing: DialSpace.s,
+                  runSpacing: DialSpace.xxs,
+                  children: <Widget>[
+                    Text(
+                      changeWords(stats.changeThisWeek),
+                      style: quiet.copyWith(
+                        color: falling ? theme.colorScheme.onSurface : null,
+                        fontWeight: falling ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    Text(nextLevelWords(stats), style: quiet),
+                  ],
+                ),
+                const SizedBox(height: DialSpace.m),
+                Divider(height: 1, color: colors.line),
+                const SizedBox(height: DialSpace.s),
+                Wrap(
+                  spacing: DialSpace.xxl,
+                  runSpacing: DialSpace.s,
+                  children: <Widget>[
+                    figure('${stats.streak}', 'Week streak'),
+                    figure('${stats.longestStreak}', 'Longest'),
+                    figure('${stats.owed}', 'Owed', loud: stats.owed > 0),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String ruleTitle(String id) => ruleFor(id).title;
+
+/// Owed sessions: missed and not yet made up. Three are listed, then a count.
+/// They stay until made up or written off by the coach.
+class OwedCard extends StatelessWidget {
+  const OwedCard({
+    super.key,
+    required this.owed,
+    required this.today,
+    this.onMakeUp,
+  });
+
+  final List<OwedSession> owed;
+  final DateTime today;
+  final ValueChanged<OwedSession>? onMakeUp;
+
+  static const String title = 'Owed';
+  static const String line =
+      'Missed and not made up. They stay here until you do them.';
+  static const String makeUpLabel = 'Make it up';
+
+  static String fromWords(DateTime day, DateTime today) {
+    final int ago = daysBetween(day, today);
+    if (ago >= 0 && ago < 7) return 'From ${dayWord(day, today)}';
+    return 'From ${formatShortDay(day)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors colors = DialColors.of(context);
+    final DialType type = DialType.of(context);
+    final TextStyle quiet = theme.textTheme.bodySmall!.copyWith(
+      color: colors.muted,
+    );
+    final List<OwedSession> shown = owed.take(3).toList();
+    final int more = owed.length - shown.length;
+    return DialCard(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: type.displayM.copyWith(fontSize: 20, height: 1.2),
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      borderRadius: BorderRadius.circular(DialRadius.pill),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        '${owed.length}',
+                        style: type.monoM.copyWith(
+                          color: theme.colorScheme.onPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: DialSpace.xxs),
+              Text(line, style: quiet),
+            ],
+          ),
+        ),
+        for (final OwedSession o in shown) ...<Widget>[
+          Divider(height: 1, indent: 18, color: colors.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: DialSpace.s,
+              runSpacing: DialSpace.xs,
+              children: <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      o.title ?? 'Session',
+                      style: theme.textTheme.bodyLarge!.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      <String>[
+                        fromWords(o.ref.day, today),
+                        if (o.minutes != null) '${o.minutes} min',
+                      ].join(' · '),
+                      style: quiet,
+                    ),
+                  ],
+                ),
+                if (onMakeUp != null)
+                  OutlinedButton(
+                    onPressed: () => onMakeUp!(o),
+                    child: const Text(makeUpLabel),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (more > 0) ...<Widget>[
+          Divider(height: 1, indent: 18, color: colors.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+            child: Text('and $more more', style: quiet),
+          ),
+        ] else
+          const SizedBox(height: DialSpace.xs),
+      ],
+    );
+  }
+}
+
+/// A grade as a square badge: A and B filled in the accent, C outlined, D and
+/// F greyed, so a bad week reads as one at a glance. The light accent is ink,
+/// so the tiers differ by fill rather than colour.
+class GradeBadge extends StatelessWidget {
+  const GradeBadge(this.grade, {super.key, this.size = 40});
+
+  final Grade grade;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final DialType type = DialType.of(context);
+    final (Color? fill, Color ink, Color? rim) = switch (grade) {
+      Grade.a || Grade.b => (scheme.primary, scheme.onPrimary, null),
+      Grade.c => (null, scheme.onSurface, scheme.onSurface),
+      Grade.d ||
+      Grade.f => (DialColors.of(context).line, scheme.onSurface, null),
+    };
+    return Semantics(
+      label: 'Grade ${grade.letter}',
+      child: ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: size,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(size * 0.3),
+              border: rim == null ? null : Border.all(color: rim, width: 2),
+            ),
+            child: Center(
+              child: MediaQuery.withNoTextScaling(
+                child: Text(
+                  grade.letter,
+                  style: type.displayM.copyWith(
+                    fontSize: size * 0.5,
+                    height: 1,
+                    color: ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Standing week by week, with the level lines behind it.
+class StandingChart extends StatelessWidget {
+  const StandingChart(this.history, {super.key, this.height = 120});
+
+  final List<StandingPoint> history;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors colors = DialColors.of(context);
+    final List<StandingPoint> shown = history.length > 26
+        ? history.sublist(history.length - 26)
+        : history;
+    return Semantics(
+      label:
+          'Standing over ${weeksWords(shown.length)}, '
+          'now ${shown.isEmpty ? 0 : shown.last.points} points',
+      image: true,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: height,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _StandingPainter(
+              points: <int>[for (final StandingPoint p in shown) p.points],
+              line: theme.colorScheme.primary,
+              grid: colors.line,
+              label: colors.muted,
+              textStyle: theme.textTheme.labelSmall!.copyWith(
+                color: colors.muted,
+                fontSize: 10,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StandingPainter extends CustomPainter {
+  const _StandingPainter({
+    required this.points,
+    required this.line,
+    required this.grid,
+    required this.label,
+    required this.textStyle,
+  });
+
+  final List<int> points;
+  final Color line;
+  final Color grid;
+  final Color label;
+  final TextStyle textStyle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    final int top = points.reduce(math.max);
+    final int level = standingLevel(top);
+    final int ceiling = level + 1 < standingLevels.length
+        ? standingLevels[level + 1].from
+        : standingMax;
+    const double pad = 4;
+    final double h = size.height - pad * 2;
+    double y(num p) => pad + h - h * p / ceiling;
+
+    final Paint gridPaint = Paint()
+      ..color = grid
+      ..strokeWidth = 1;
+    for (final ({String name, int from}) l in standingLevels) {
+      if (l.from == 0 || l.from > ceiling) continue;
+      final double ly = y(l.from);
+      canvas.drawLine(Offset(0, ly), Offset(size.width, ly), gridPaint);
+      final TextPainter tp = TextPainter(
+        text: TextSpan(text: l.name, style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(size.width - tp.width, ly - tp.height - 1));
+    }
+    canvas.drawLine(Offset(0, y(0)), Offset(size.width, y(0)), gridPaint);
+
+    final double step = points.length < 2
+        ? 0
+        : (size.width - 8) / (points.length - 1);
+    final Path path = Path();
+    for (int i = 0; i < points.length; i++) {
+      final Offset o = Offset(4 + i * step, y(points[i]));
+      i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+    }
+    if (points.length > 1) {
+      final Path area = Path.from(path)
+        ..lineTo(4 + (points.length - 1) * step, y(0))
+        ..lineTo(4, y(0))
+        ..close();
+      canvas.drawPath(area, Paint()..color = line.withValues(alpha: 0.12));
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..color = line,
+    );
+    canvas.drawCircle(
+      Offset(4 + (points.length - 1) * step, y(points.last)),
+      4,
+      Paint()..color = line,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StandingPainter old) =>
+      old.points != points || old.line != line || old.grid != grid;
+}
+
+/// A medal in the cabinet: earned with its date, or locked with its rule.
+class MedalTile extends StatelessWidget {
+  const MedalTile({
+    super.key,
+    required this.id,
+    required this.title,
+    this.award,
+    this.onTap,
+  });
+
+  final String id;
+  final String title;
+  final MedalAward? award;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors colors = DialColors.of(context);
+    final MedalAward? award = this.award;
+    return Semantics(
+      button: onTap != null,
+      label:
+          '$title, ${award == null ? 'not yet earned' : 'earned ${formatDate(award.at)}'}',
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(DialRadius.tile),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                MedalGlyph.of(id, earned: award != null, size: 60),
+                const SizedBox(height: 6),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall!.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: award == null ? colors.muted : null,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  award == null ? 'Locked' : formatShortDay(award.at),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall!.copyWith(
+                    color: colors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cabinet's tiles in rule order: each fixed medal earned or locked, and
+/// for a counted one (blocks, personal bests) each earned instance, or one
+/// locked tile when there is none.
+List<({String id, String title, MedalAward? award, MedalRule rule})> cabinet(
+  List<MedalAward> medals,
+) {
+  final Map<String, MedalAward> byId = <String, MedalAward>{
+    for (final MedalAward a in medals) a.id: a,
+  };
+  return <({String id, String title, MedalAward? award, MedalRule rule})>[
+    for (final MedalRule r in medalRules)
+      if (r.id.endsWith(
+        '-',
+      )) ...<({String id, String title, MedalAward? award, MedalRule rule})>[
+        for (final MedalAward a in medals.where(
+          (MedalAward a) => a.id.startsWith(r.id),
+        ))
+          (id: a.id, title: a.detail ?? r.title, award: a, rule: r),
+        if (!medals.any((MedalAward a) => a.id.startsWith(r.id)))
+          (id: '${r.id}0', title: r.title, award: null, rule: r),
+      ] else
+        (id: r.id, title: r.title, award: byId[r.id], rule: r),
+  ];
+}
+
+/// The cabinet's sheet for one medal.
+Future<void> showMedalSheet(
+  BuildContext context, {
+  required String id,
+  required MedalRule rule,
+  MedalAward? award,
+}) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors colors = DialColors.of(context);
+    final DialType type = DialType.of(context);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            MedalGlyph.of(id, earned: award != null, size: 128),
+            const SizedBox(height: DialSpace.m),
+            Text(
+              rule.title,
+              textAlign: TextAlign.center,
+              style: type.displayM.copyWith(fontSize: 24),
+            ),
+            if (award?.detail != null && award!.detail != rule.title) ...[
+              const SizedBox(height: DialSpace.xxs),
+              Text(
+                award.detail!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge,
+              ),
+            ],
+            const SizedBox(height: DialSpace.xs),
+            Text(
+              rule.rule,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium!.copyWith(color: colors.muted),
+            ),
+            const SizedBox(height: DialSpace.s),
+            Text(
+              award == null ? 'Not yet' : 'Earned ${formatDate(award.at)}',
+              style: type.monoM,
+            ),
+          ],
+        ),
+      ),
+    );
+  },
+);

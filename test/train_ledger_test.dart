@@ -154,9 +154,7 @@ void main() {
 
     test('a skipped session already in the ledger is not added twice', () {
       final CoachState state = CoachState(
-        ledger: <LedgerEntry>[
-          entry(d(1), skip: SkipKind.owed, closedAt: d(0)),
-        ],
+        ledger: <LedgerEntry>[entry(d(1), skip: SkipKind.owed, closedAt: d(0))],
         closedThrough: d(0),
       );
       final r = closeDays(
@@ -432,10 +430,15 @@ void main() {
       ]);
 
       // The same, but the sixth week all missed: 400 - 120.
-      final RewardsReport fell = report(ledger, <LogFact>[
-        for (final LedgerEntry e in ledger)
-          if (e.ref.day.isBefore(d(35))) done(e.ref.day),
-      ], through: d(41), now: d(41).add(const Duration(hours: 20)));
+      final RewardsReport fell = report(
+        ledger,
+        <LogFact>[
+          for (final LedgerEntry e in ledger)
+            if (e.ref.day.isBefore(d(35))) done(e.ref.day),
+        ],
+        through: d(41),
+        now: d(41).add(const Duration(hours: 20)),
+      );
       expect(fell.stats.points, 280);
       expect(fell.stats.changeThisWeek, -120);
       expect(fell.stats.level, standingLevel(280));
@@ -498,13 +501,13 @@ void main() {
     test('a partial session counts as half its minutes and no session', () {
       final List<LogFact> logs = <LogFact>[
         for (int i = 0; i < 10; i++)
-          done(
-            d(i),
-            outcome: SessionOutcome.partial,
-            minutes: 120,
-          ),
+          done(d(i), outcome: SessionOutcome.partial, minutes: 120),
       ];
-      final RewardsReport r = report(const <LedgerEntry>[], logs, through: d(9));
+      final RewardsReport r = report(
+        const <LedgerEntry>[],
+        logs,
+        through: d(9),
+      );
       expect(ids(r), contains('hours-10'));
       expect(ids(r), isNot(contains('first-session')));
     });
@@ -551,13 +554,17 @@ void main() {
       final List<LogFact> four = <LogFact>[
         for (int i = 0; i < 4; i++) done(d(10 + i), makesUp: ref(d(i))),
       ];
-      expect(ids(report(ledger, four, through: d(20))), isNot(contains('made-good')));
+      expect(
+        ids(report(ledger, four, through: d(20))),
+        isNot(contains('made-good')),
+      );
       expect(
         ids(
-          report(<LedgerEntry>[...ledger], <LogFact>[
-            ...four,
-            done(d(14), makesUp: ref(d(4))),
-          ], through: d(20)),
+          report(
+            <LedgerEntry>[...ledger],
+            <LogFact>[...four, done(d(14), makesUp: ref(d(4)))],
+            through: d(20),
+          ),
         ),
         contains('made-good'),
       );
@@ -657,8 +664,7 @@ void main() {
         state: CoachState(ledger: ledger, closedThrough: d(9)),
         logs: <LogFact>[
           for (final LedgerEntry e in ledger)
-            if (e.ref.day != d(2) && !e.ref.day.isAfter(d(9)))
-              done(e.ref.day),
+            if (e.ref.day != d(2) && !e.ref.day.isAfter(d(9))) done(e.ref.day),
         ],
         now: d(10).add(const Duration(hours: 9)),
         workoutKm: 12,

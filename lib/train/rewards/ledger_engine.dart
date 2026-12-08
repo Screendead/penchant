@@ -145,9 +145,7 @@ typedef DayPlan = List<PlannedSession> Function(DateTime day);
 }) {
   final DateTime yesterday = addDays(startOfDay(now), -1);
   final DateTime? through = state.closedThrough;
-  DateTime day = through == null
-      ? startOfDay(createdAt)
-      : addDays(through, 1);
+  DateTime day = through == null ? startOfDay(createdAt) : addDays(through, 1);
   if (day.isAfter(yesterday)) {
     return (ledger: state.ledger, closedThrough: through);
   }
@@ -319,7 +317,9 @@ class CoachStats {
     'owed': owed,
     'moves14Days': moves14Days,
     'medals14Days': medals14Days,
-    'nextMedals': <Object?>[for (final MedalProgress m in nextMedals) m.toJson()],
+    'nextMedals': <Object?>[
+      for (final MedalProgress m in nextMedals) m.toJson(),
+    ],
   };
 }
 
@@ -402,9 +402,10 @@ RewardsReport rewardsReport({
   final DateTime? through = state.closedThrough;
   final LogIndex index = LogIndex(logs);
 
-  final List<(LedgerEntry, EntryStatus)> statuses = <(LedgerEntry, EntryStatus)>[
-    for (final LedgerEntry e in state.ledger) (e, entryStatus(e, index)),
-  ];
+  final List<(LedgerEntry, EntryStatus)> statuses =
+      <(LedgerEntry, EntryStatus)>[
+        for (final LedgerEntry e in state.ledger) (e, entryStatus(e, index)),
+      ];
 
   final List<OwedSession> owed =
       <OwedSession>[
@@ -511,7 +512,8 @@ RewardsReport rewardsReport({
   final Set<SessionRef> inLedger = <SessionRef>{
     for (final LedgerEntry e in state.ledger) e.ref,
   };
-  final Map<SessionRef, SessionOutcome> pending = <SessionRef, SessionOutcome>{};
+  final Map<SessionRef, SessionOutcome> pending =
+      <SessionRef, SessionOutcome>{};
   for (final LogFact l in logs) {
     final SessionRef? ref = l.ref;
     if (ref == null || l.makesUp != null || !l.trained) continue;
@@ -564,9 +566,8 @@ RewardsReport rewardsReport({
   // Counts.
   int doneLogs = 0;
   double minutes = 0;
-  int weekSessions(DateTime monday) => logs
-      .where((LogFact l) => l.trained && weekOf(l.day) == monday)
-      .length;
+  int weekSessions(DateTime monday) =>
+      logs.where((LogFact l) => l.trained && weekOf(l.day) == monday).length;
   int weekMinutes(DateTime monday) => logs
       .where((LogFact l) => l.trained && weekOf(l.day) == monday)
       .fold(
@@ -761,8 +762,7 @@ List<({String variant, String detail})> personalBests(List<LogFact> logs) {
   bool beats(
     ({double kg, int reps, int seconds}) s,
     ({double kg, int reps, int seconds}) b,
-  ) =>
-      s.seconds > 0 || b.seconds > 0
+  ) => s.seconds > 0 || b.seconds > 0
       ? s.seconds > b.seconds
       : (s.kg >= b.kg && s.reps > b.reps) || (s.kg > b.kg && s.reps >= b.reps);
 

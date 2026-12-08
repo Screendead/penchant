@@ -102,3 +102,12 @@ joint. Colours come from the theme: the working segments in `primary` at full st
 `animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.
 `test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
 (light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.
+
+**Rewards and standing** (`lib/train/rewards/`, `test/train_ledger_test.dart`, `test/train_rewards_render_test.dart`;
+the rules are in `docs/fitness/coach-contract.md`). `ledger_engine.dart` is pure: it closes days into the coach's
+ledger, reads each entry's status from the logs (never the current plan), and derives owed sessions, streaks,
+standing (replayed in day order, clamped 0 to 1000) and the medals due. Medals, commendations, verdicts and the two
+high-water marks are never taken away. Distance medals read workout distance from Health on the device
+(`workoutDistance` in `HealthChannel.swift`), never sent. The UI draws medals in `medal_glyph.dart` from theme colours,
+tiers told apart by rim shape; the award moment fades in still under reduce motion. Render with
+`flutter test test/train_rewards_render_test.dart --dart-define=RENDER_DIR=<dir>` and look after changing a glyph.

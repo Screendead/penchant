@@ -74,7 +74,9 @@ class RewardsView {
 
   MedalAward? get latest => medals.isEmpty
       ? null
-      : medals.reduce((MedalAward a, MedalAward b) => b.at.isAfter(a.at) ? b : a);
+      : medals.reduce(
+          (MedalAward a, MedalAward b) => b.at.isAfter(a.at) ? b : a,
+        );
 }
 
 final rewardsViewProvider = Provider.autoDispose<AsyncValue<RewardsView?>>((
@@ -105,13 +107,11 @@ class ChannelWorkoutDistanceSource implements WorkoutDistanceSource {
   Future<double?> workoutKm(DateTime since) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
     try {
-      final num? metres = await _channel.invokeMethod<num>(
-        'workoutDistance',
-        <String, Object?>{
-          'start': since.millisecondsSinceEpoch,
-          'end': DateTime.now().millisecondsSinceEpoch,
-        },
-      );
+      final num? metres = await _channel
+          .invokeMethod<num>('workoutDistance', <String, Object?>{
+            'start': since.millisecondsSinceEpoch,
+            'end': DateTime.now().millisecondsSinceEpoch,
+          });
       return metres == null ? null : metres / 1000;
     } on PlatformException {
       return null;
