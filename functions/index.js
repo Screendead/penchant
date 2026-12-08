@@ -20,6 +20,7 @@ const tagTidy = require('./tag_tidy.js');
 const { verifiedCaller } = require('./caller.js');
 const letter = require('./letter.js');
 const analyst = require('./analyst.js');
+const coach = require('./coach.js');
 
 initializeApp();
 
@@ -286,6 +287,10 @@ const noteCap = new DailyCap();
 const askCap = new DailyCap(60);
 const weeklyCap = new DailyCap(10);
 const letterCap = new DailyCap(3);
+// Inside the coach callable's 20 s timeout and the app's 25 s wait.
+const COACH_SDK_TIMEOUT_MS = 15000;
+// Both modes share it.
+const coachCap = new DailyCap(coach.DAILY_CAP);
 const tidyCap = new DailyCap(tagTidy.DAILY_CAP);
 // An investigation counts once, at its first step; later steps carry the
 // transcript from the device, which proves nothing, so steps are capped too.
@@ -382,6 +387,27 @@ exports.writeWeekly = onCall(CALLABLE, async (request) => {
   const { text, reason } = await writeWeekly(client, figures);
   logger.info('writeWeekly', { reason });
   return { text, reason };
+});
+
+// Train's coach: a note on the last fortnight, or an answer to one question,
+// over the plan, the session logs and (while the person's switch is on) a
+// weekly Health summary. A warning sign in the question or the notes answers
+// `red_flag` without a model call or a use of the cap. Logs the mode and the
+// reason code up to any colon only: never the uid, the input or the reply.
+exports.coachTrain = onCall({ ...CALLABLE, timeoutSeconds: 20 }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to ask your coach.');
+  requireVerified('coachTrain', request.auth);
+  const input = coach.validInput(request.data);
+  if (input == null) throw new HttpsError('invalid-argument', 'The request is not in the expected form.');
+  const client = configuredClient('coachTrain', COACH_SDK_TIMEOUT_MS);
+  if (coach.redFlagIn(input)) {
+    logger.info('coachTrain', { mode: input.mode, reason: 'red_flag' });
+    return { reason: 'red_flag' };
+  }
+  takeCap('coachTrain', coachCap, request.auth.uid);
+  const answer = await coach.coach(client, input);
+  logger.info('coachTrain', { mode: input.mode, reason: answer.reason.split(':')[0], health: input.health != null });
+  return answer;
 });
 
 // A question about the journal turned into SQL the device runs. Logs the

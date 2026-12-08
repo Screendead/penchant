@@ -22,6 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/gate.dart';
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -36,6 +38,7 @@ import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/watch_workouts.dart';
+import 'package:tracker/train/widgets/coach_card.dart';
 import 'package:tracker/train/widgets/gate_cards.dart';
 import 'package:tracker/train/widgets/meal_card.dart';
 import 'package:tracker/train/widgets/progress_card.dart';
@@ -597,7 +600,108 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     },
     sheet: true,
   ),
+  'coach-empty': (build: () => <Widget>[_coachCard()], act: null, sheet: false),
+  'coach-note': (
+    build: () => <Widget>[_coachCard(note: _coachNote)],
+    act: null,
+    sheet: false,
+  ),
+  'coach-stopped': (
+    build: () => <Widget>[_coachCard(note: _coachNote, stopped: true)],
+    act: null,
+    sheet: false,
+  ),
+  'coach-needs-email': (
+    build: () => <Widget>[_coachCard(reach: CoachReach.needsEmail)],
+    act: null,
+    sheet: false,
+  ),
+  'coach-offline': (
+    build: () => <Widget>[_coachCard(reach: CoachReach.offline)],
+    act: null,
+    sheet: false,
+  ),
+  'coach-ask': (
+    build: () => <Widget>[
+      CoachAskSheet(
+        onAsk: (String _) async => const CoachStop(),
+        onClose: () {},
+      ),
+    ],
+    act: null,
+    sheet: true,
+  ),
+  'coach-ask-answer': (
+    build: () => <Widget>[
+      CoachAskSheet(
+        onAsk: (String _) async => const CoachStop(),
+        onClose: () {},
+        question: 'Can I swap today’s walk for a bike ride?',
+        answer: const CoachAskAnswer(
+          'Yes. Today is an easy 30 minutes, so a steady ride at the same '
+          'easy effort does the same job: you should be able to talk in full '
+          'sentences the whole way.',
+          swapTo: 'Cycling',
+        ),
+      ),
+    ],
+    act: null,
+    sheet: true,
+  ),
+  'coach-ask-stop': (
+    build: () => <Widget>[
+      CoachAskSheet(
+        onAsk: (String _) async => const CoachStop(),
+        onClose: () {},
+        question: 'My chest felt tight on the hill yesterday',
+        answer: const CoachStop(),
+      ),
+    ],
+    act: null,
+    sheet: true,
+  ),
+  'coach-ask-enough': (
+    build: () => <Widget>[
+      CoachAskSheet(
+        onAsk: (String _) async => const CoachStop(),
+        onClose: () {},
+        question: 'I missed Tuesday',
+        answer: const CoachFailed(CoachFailure.enough),
+      ),
+    ],
+    act: null,
+    sheet: true,
+  ),
 };
+
+final CoachNote _coachNote = CoachNote(
+  wentWell:
+      'You did all three sessions, and Thursday’s intervals went from 3 to 4 '
+      'rounds at effort 15.',
+  watch:
+      'Saturday’s squats felt worse the next day. Keep 2 reps in reserve '
+      'rather than chasing the top of the range.',
+  focus:
+      'Keep Tuesday’s walk truly easy, so Thursday’s intervals get your best '
+      'effort.',
+  meal: 'On strength days, put the protein on the plate first.',
+  writtenAt: _now.subtract(const Duration(days: 2)),
+  sawHealth: true,
+);
+
+Widget _coachCard({
+  CoachReach reach = CoachReach.ready,
+  CoachNote? note,
+  bool stopped = false,
+}) => CoachCard(
+  reach: reach,
+  today: _now,
+  note: note,
+  stopped: stopped,
+  onReview: (BuildContext _) {},
+  onAsk: (BuildContext _) {},
+  onAccount: () {},
+);
 
 // ---------------------------------------------------------------------------
 // The whole page, against the real engine.
@@ -1030,6 +1134,8 @@ void main() {
                   AsyncData<List<SessionLog>>(page.logs),
                 ),
                 readinessProvider.overrideWithValue(page.readiness),
+                claudeAllowedProvider.overrideWithValue(true),
+                coachNoteFileProvider.overrideWithValue(null),
                 watchWorkoutsProvider.overrideWithValue(
                   page.watch ? _FakeWatch(page.watchDone) : null,
                 ),

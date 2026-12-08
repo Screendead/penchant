@@ -3,7 +3,8 @@
 **Note reader** (`lib/notes/`, off by default; Settings' "Suggest tags from notes", per device, `NoteReaderSetting`,
 which says first what is sent). `noteReaderProvider` is null unless that switch is on, a user is signed in and the
 build is not an emulator build. It calls the callable function `readNote` (cloud_functions) with the note's text
-alone (journal text leaves the device unsealed only here and in the Letter, below), and emits each `ReadTag` (`path`, `quote`) whose path
+alone (journal text leaves the device unsealed only here, in the Letter, below, and in Train's coach,
+`training.md`, which sends session notes), and emits each `ReadTag` (`path`, `quote`) whose path
 is in the tree and whose quote is in the note. `functions/note_reader.js` asks Claude Haiku 5.5 (thinking off, effort
 low, structured output over the leaf paths of `functions/note_tags.js`, a copy of the Dart tree that a test compares)
 for at most 4 tags of a note of at most 2000 UTF-16 units, drops any it cannot verify, and logs counts and reason
@@ -124,6 +125,9 @@ counts on its calendar day in day totals, never moved to the evening before, and
 habit on that day from the comparisons of time of day (last and first use, hours after, the hour before, one habit
 after another, after an event, at a place); "What it costs" and "What sets it off" say how many were left out.
 `spoken` entries keep their times.
+
+**Train's coach** (`lib/train/coach.dart`, `functions/coach.js`; sent only on a tap). The callable `coachTrain`; what
+it sends, the opt-in Health trends (Jack, 2026-12-08) and the shared red-flag and reply checks are in `training.md`.
 
 **Claude-working screen** (`lib/claude/`). Every Claude call in flight is shown through one component. The call site
 makes a `ClaudeWork` (status, optional detail, the person's own words sent as `subject`, `steps` for the analyst,

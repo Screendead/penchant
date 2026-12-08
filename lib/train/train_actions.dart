@@ -111,6 +111,7 @@ TrainingProfile rescreened(
     equipment: profile.equipment,
     cardio: profile.cardio,
     notify: profile.notify,
+    coachSeesHealth: profile.coachSeesHealth,
   );
 }
 

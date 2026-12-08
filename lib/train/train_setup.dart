@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/page_transitions.dart';
@@ -80,6 +81,7 @@ class TrainSettings {
     required DateTime screenedAt,
     required DateTime startedOn,
     int? restingHr,
+    bool coachSeesHealth = false,
   }) => TrainingProfile(
     gate: gate,
     screenedAt: screenedAt,
@@ -92,6 +94,7 @@ class TrainSettings {
     equipment: equipment,
     cardio: cardio,
     notify: notify,
+    coachSeesHealth: coachSeesHealth,
   );
 }
 
@@ -471,6 +474,26 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
       'Do this whenever your health changes. New answers start the plan '
       'afresh from them.';
 
+  static const String coachLabel = 'Your coach';
+  static const String healthLabel = 'Share Health with your coach';
+  static const String healthSubtitle =
+      'Weekly heart, sleep and VO2max trends go with each request.';
+  static const String healthTitle = 'Share Health with your coach?';
+  static const String healthDisclosure =
+      'Each time you ask your coach, these go with your plan and logs to '
+      'Penchant’s server and on to Anthropic’s Claude: your average heart '
+      'rate variability, resting heart rate and sleep for the last week and '
+      'the week before, and your VO2max over the last four weeks and the four '
+      'before. Nothing else from Health is sent, and nothing day by day. '
+      'Anthropic does not use it for training and deletes it within 30 days. '
+      'Switch this off to stop sending.';
+  static const String turnOn = 'Turn on';
+  static const String notNow = 'Not now';
+  static const String coachFoot =
+      'Your coach gets your plan, the last two weeks’ sessions with your '
+      'notes and check-ins, the meal guide and your question, only when you '
+      'tap. Readiness goes as one word.';
+
   static Future<void> open(BuildContext context) => Navigator.of(
     context,
   ).push(DialPageRoute<void>(builder: (_) => const TrainSettingsPage()));
@@ -496,6 +519,7 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
         screenedAt: current.screenedAt,
         startedOn: current.startedOn,
         restingHr: current.restingHr,
+        coachSeesHealth: current.coachSeesHealth,
       ),
     );
     if (!mounted) return;
@@ -503,9 +527,53 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
     if (saved) navigator.pop();
   }
 
+  // Turning it on first says exactly what goes; off needs no asking.
+  Future<void> _shareHealth(TrainingProfile p, bool on) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    if (on) {
+      final bool? agreed = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) => AlertDialog(
+          title: const Text(TrainSettingsPage.healthTitle),
+          content: const Text(TrainSettingsPage.healthDisclosure),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(TrainSettingsPage.notNow),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(TrainSettingsPage.turnOn),
+            ),
+          ],
+        ),
+      );
+      if (agreed != true || !mounted) return;
+    }
+    await saveTrainingProfile(
+      ref,
+      messenger,
+      TrainingProfile(
+        gate: p.gate,
+        screenedAt: p.screenedAt,
+        startedOn: p.startedOn,
+        birthYear: p.birthYear,
+        restingHr: p.restingHr,
+        bodyKg: p.bodyKg,
+        trainAtMinute: p.trainAtMinute,
+        weekdays: p.weekdays,
+        equipment: p.equipment,
+        cardio: p.cardio,
+        notify: p.notify,
+        coachSeesHealth: on,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
+    final bool claude = ref.watch(claudeAllowedProvider);
     return DialPage(
       title: TrainSettingsPage.title,
       children: <Widget>[
@@ -528,6 +596,29 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
             ],
           ),
           const CardFoot(TrainSettingsPage.rescreenFoot),
+          const CardSectionLabel(TrainSettingsPage.coachLabel),
+          DialCard(
+            top: 0,
+            children: <Widget>[
+              if (!claude)
+                const ClaudeNeedsEmailRow(label: TrainSettingsPage.healthLabel)
+              else
+                MergeSemantics(
+                  child: CardRow(
+                    label: TrainSettingsPage.healthLabel,
+                    subtitle: TrainSettingsPage.healthSubtitle,
+                    onTap: () =>
+                        _shareHealth(profile, !profile.coachSeesHealth),
+                    trailing: Switch.adaptive(
+                      value: profile.coachSeesHealth,
+                      activeTrackColor: Theme.of(context).colorScheme.primary,
+                      onChanged: (bool on) => _shareHealth(profile, on),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const CardFoot(TrainSettingsPage.coachFoot),
         ],
       ],
     );

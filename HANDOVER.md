@@ -44,6 +44,7 @@ worktrees. `/finish-and-pitch` works through the whole queue: its DECIDED list i
 | Product backlog | Counts in `ideas/README.md` | `ideas/README.md` |
 | Cloud Functions | Deployed by CI (below) | `functions/`, `.github/workflows/functions.yml` |
 | Train: a training programme (safety screen, 16 weeks that advance only after a clean week, pacing, Apple Watch hand-off through WorkoutKit, notifications) | Built on `claude/fitness-app-architecture-d5d759`, 2026-12-08; not merged. Unproven on a device: the Watch leg (scheduling, preview, finished workouts), notifications' taps, and Health-fed readiness. New rules and an index ride the merge | `lib/train/`, `docs/architecture/training.md`, `docs/fitness/` |
+| Train's coach: a weekly note and one-question answers from Claude, sent only on a tap, with an opt-in switch for Health's weekly trends | Built on `claude/train-coach` (on top of the Train PR), 2026-12-08; not merged. The real-API trial (`functions/tools/coach-trial.js`, 15 cases) has not run: no valid Anthropic key was reachable from the session. Unproven on a device: VO2max's HealthKit permission and reads, the live callable, prompt caching | `lib/train/coach.dart`, `functions/coach.js`, `docs/architecture/training.md` |
 
 Cloud Functions deploy through CI: `functions.yml` runs `npm --prefix functions test` on PRs touching `functions/`,
 `firebase.json` or itself and, on such a push to `master`, deploys (`firebase deploy --only functions`, pinned
@@ -1098,6 +1099,13 @@ Later that day, in chat, on the widgets (#158) and the nudge (#156):
   control can only open the app on every press, via `OpenIntent`; a local notification after each such log is the
   other option; Jack, 2026-11-11: "skip control centre"). Not proven on a device: the URL reaching the app cold and
   warm on both platforms (build 1398 installed on both; post-merge e2e on 7eb482a green).
+
+## Jack's calls, Train's coach (2026-12-08)
+
+- **What Health the coach sees.** Jack: "Opt-in switch, off by default". With the switch off the coach gets the plan,
+  session logs, check-in answers and readiness as a word, and nothing from Health. With it on, each request also
+  carries weekly means of HRV, resting heart rate and sleep and VO2max medians: the one exception to "nothing read from
+  Health leaves the device". Per person, in the sealed training profile (`coachSeesHealth`).
 
 ## Calls waiting on Jack (UNDECIDED)
 

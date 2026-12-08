@@ -57,9 +57,12 @@ import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
 import 'package:tracker/widgets/note_panels.dart';
 import 'package:tracker/widgets/place_sheet.dart';
+import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart';
+import 'package:tracker/train/widgets/coach_card.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
@@ -718,6 +721,7 @@ void main() {
               sessionLogsProvider.overrideWithValue(
                 const AsyncData<List<SessionLog>>(<SessionLog>[]),
               ),
+              claudeAllowedProvider.overrideWithValue(true),
             ], home: const TrainSettingsPage()),
           );
           await t.pump();
@@ -727,6 +731,25 @@ void main() {
           _Field('weight', _plain(find.byType(TextField).last)),
         ],
         action: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+  });
+
+  testWidgets('ask your coach', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'ask your coach',
+        open: (WidgetTester t) => _openRoute(
+          t,
+          <Override>[],
+          (BuildContext c) => CoachAskSheet.show(
+            c,
+            onAsk: (String _) async => const CoachStop(),
+          ),
+        ),
+        fields: <_Field>[_Field('question', _plain(find.byType(TextField)))],
+        action: find.widgetWithText(FilledButton, CoachAskSheet.send),
       ),
     );
   });

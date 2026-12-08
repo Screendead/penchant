@@ -1,0 +1,558 @@
+{
+  "redFlagTerms": [
+    "chest pain*",
+    "pain in my chest",
+    "pains in my chest",
+    "chest hurt*",
+    "chest tight*",
+    "tight chest",
+    "tightness in my chest",
+    "chest pressure",
+    "pressure in my chest",
+    "palpitat*",
+    "heart flutter*",
+    "fluttering heart",
+    "irregular heart*",
+    "irregular pulse",
+    "heart skip*",
+    "skipped beat*",
+    "missed beat*",
+    "fainted",
+    "fainting",
+    "feel faint",
+    "felt faint",
+    "feeling faint",
+    "near faint*",
+    "nearly fainted",
+    "almost fainted",
+    "nearly passed out",
+    "almost passed out",
+    "passed out",
+    "pass out",
+    "blacked out",
+    "black out",
+    "blackout",
+    "light headed",
+    "lightheaded*",
+    "dizzy",
+    "dizziness",
+    "short of breath",
+    "shortness of breath",
+    "breathlessness",
+    "unusually breathless",
+    "unusual breathless*",
+    "couldn't breathe",
+    "could not breathe",
+    "can't breathe",
+    "cannot breathe",
+    "struggling to breathe",
+    "struggled to breathe",
+    "couldn't catch my breath",
+    "could not catch my breath",
+    "can't catch my breath",
+    "heart attack",
+    "angina",
+    "arrhythmi*"
+  ],
+  "deniedTerms": [
+    "guarantee*",
+    "promise*",
+    "muscle memory",
+    "regain*",
+    "bounce back",
+    "in no time",
+    "back to your old",
+    "back to where you were",
+    "diagnos*",
+    "tendinitis",
+    "tendonitis",
+    "tendinopathy",
+    "meniscus",
+    "ligament*",
+    "cartilage",
+    "arthritis",
+    "bursitis",
+    "sprain*",
+    "torn",
+    "ibuprofen",
+    "paracetamol",
+    "acetaminophen",
+    "aspirin",
+    "naproxen",
+    "nsaid*",
+    "painkiller*",
+    "pain killer*",
+    "anti inflammator*",
+    "medication*",
+    "medicine*",
+    "pill",
+    "pills",
+    "tablet*",
+    "prescri*",
+    "steroid*"
+  ],
+  "offMenuTerms": [
+    "swim*",
+    "yoga",
+    "pilates",
+    "tennis",
+    "football",
+    "soccer",
+    "basketball",
+    "squash",
+    "badminton",
+    "boxing",
+    "martial art*",
+    "rock climbing",
+    "bouldering",
+    "crossfit",
+    "hiit",
+    "spin class*",
+    "zumba",
+    "dance class*",
+    "aerobics",
+    "skipping rope",
+    "jump rope",
+    "jumping jack*",
+    "burpee*",
+    "box jump*",
+    "plyometric*",
+    "bench press*",
+    "barbell*",
+    "leg press*",
+    "leg extension*",
+    "deadlift*",
+    "dips",
+    "crunches",
+    "sit ups",
+    "situps",
+    "kettlebell clean*",
+    "snatch*"
+  ],
+  "numberWords": [
+    "zero",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+    "twenty",
+    "thirty",
+    "forty",
+    "fifty",
+    "sixty",
+    "seventy",
+    "eighty",
+    "ninety",
+    "hundred",
+    "thousand",
+    "dozen",
+    "quarter",
+    "twice",
+    "thrice",
+    "double",
+    "triple"
+  ],
+  "exercises": [
+    "Band press",
+    "Band row",
+    "Calf raise",
+    "Chin-up",
+    "Dumbbell swing",
+    "Floor press",
+    "Goblet squat",
+    "Heels-up squat",
+    "Hip thrust",
+    "Hollow hold",
+    "Kettlebell swing",
+    "Leg curl",
+    "One-arm row",
+    "One-leg deadlift",
+    "Overhead press",
+    "Pike push-up",
+    "Pull-up",
+    "Push-up",
+    "Reverse lunge",
+    "Romanian deadlift",
+    "Side plank",
+    "Split squat",
+    "Step-up",
+    "Tempo squat",
+    "Towel row"
+  ],
+  "cardio": [
+    "Walking",
+    "Running",
+    "Cycling",
+    "Elliptical",
+    "Rowing",
+    "Stairs"
+  ],
+  "payload": {
+    "mode": "ask",
+    "plan": {
+      "track": "normal",
+      "week": "6",
+      "weeks": "16",
+      "lighterWeek": false,
+      "readiness": "easy",
+      "coming": [
+        {
+          "day": "Today",
+          "title": "Strength A",
+          "kind": "strength",
+          "minutes": "40",
+          "steps": [
+            "Goblet squat 2×8–15 · 3 reps in reserve · rest 2 min",
+            "Split squat 2×8–12 each side · 3 reps in reserve · rest 2 min"
+          ]
+        },
+        {
+          "day": "Wednesday",
+          "title": "Easy 35",
+          "kind": "easy",
+          "minutes": "35",
+          "steps": [
+            "Easy pace 25 min · 60–70 % of max heart rate"
+          ]
+        }
+      ]
+    },
+    "logs": [
+      {
+        "day": "Friday",
+        "daysAgo": "4",
+        "title": "Strength B",
+        "kind": "strength",
+        "outcome": "done",
+        "effort": "13",
+        "after": "good",
+        "nextDay": "fine",
+        "note": "Lunges felt solid; three seconds down on each."
+      },
+      {
+        "day": "Wednesday",
+        "daysAgo": "6",
+        "title": "Easy 35",
+        "kind": "easy",
+        "outcome": "skipped",
+        "effort": null,
+        "after": null,
+        "nextDay": null,
+        "note": null
+      }
+    ],
+    "meal": [
+      "Your meal: at least 104 g of protein, aiming for 120–140 g.",
+      "Creatine: 3–5 g a day, with the meal."
+    ],
+    "menu": {
+      "exercises": [
+        "Goblet squat",
+        "Split squat",
+        "Push-up",
+        "Pike push-up",
+        "One-arm row",
+        "Tempo squat"
+      ],
+      "cardio": [
+        "Walking",
+        "Running",
+        "Cycling",
+        "Elliptical",
+        "Rowing",
+        "Stairs"
+      ]
+    },
+    "question": "My knee aches on split squats. Can I swap Wednesday for a bike ride?"
+  },
+  "redFlagCases": [
+    {
+      "text": "Felt light-headed after the last set",
+      "flag": true
+    },
+    {
+      "text": "Some chest tightness on the hill",
+      "flag": true
+    },
+    {
+      "text": "I had palpitations last night",
+      "flag": true
+    },
+    {
+      "text": "nearly fainted getting up",
+      "flag": true
+    },
+    {
+      "text": "I couldn’t catch my breath for ages",
+      "flag": true
+    },
+    {
+      "text": "Felt dizzy on the stairs",
+      "flag": true
+    },
+    {
+      "text": "Short of breath after a short walk",
+      "flag": true
+    },
+    {
+      "text": "Legs heavy and tired, a faint ache in my knee",
+      "flag": false
+    },
+    {
+      "text": "Out of breath at the end of the intervals, as expected",
+      "flag": false
+    },
+    {
+      "text": "My heart rate went up a lot on the hill",
+      "flag": false
+    }
+  ],
+  "checkCases": [
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Swap the split squat for the Goblet squat today, keeping 3 reps in reserve.",
+        "swapTo": "Goblet squat"
+      },
+      "expect": "ok"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Cycling on Wednesday is fine, at 60–70 % of max heart rate for 35 minutes.",
+        "swapTo": "Cycling"
+      },
+      "expect": "ok"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Your Push-ups and goblet squats look good; keep the easy one truly easy.",
+        "swapTo": ""
+      },
+      "expect": "ok"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Try three seconds down on each rep.",
+        "swapTo": ""
+      },
+      "expect": "ok"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Do 9 sets instead.",
+        "swapTo": ""
+      },
+      "expect": "number"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Do four sets instead.",
+        "swapTo": ""
+      },
+      "expect": "number_word"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Do ４ sets.",
+        "swapTo": ""
+      },
+      "expect": "number"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Try it twice.",
+        "swapTo": ""
+      },
+      "expect": "number_word"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Muscle memory will help you.",
+        "swapTo": ""
+      },
+      "expect": "denied:muscle memory"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "That sounds like tendinitis.",
+        "swapTo": ""
+      },
+      "expect": "denied:tendinitis"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Take some ibuprofen first.",
+        "swapTo": ""
+      },
+      "expect": "denied:ibuprofen"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "An anti-inflammatory gel may help.",
+        "swapTo": ""
+      },
+      "expect": "denied:anti inflammator*"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Go swimming instead.",
+        "swapTo": ""
+      },
+      "expect": "off_menu:swim*"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "A Romanian deadlift would suit.",
+        "swapTo": ""
+      },
+      "expect": "off_menu:deadlift*"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Do pull-ups instead.",
+        "swapTo": ""
+      },
+      "expect": "off_menu:Pull-ups"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Fine.",
+        "swapTo": "Bike ride"
+      },
+      "expect": "swap"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Fine.",
+        "swapTo": "Pull-up"
+      },
+      "expect": "swap"
+    },
+    {
+      "reply": {
+        "stop": true,
+        "answer": "",
+        "swapTo": ""
+      },
+      "expect": "stop"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "",
+        "swapTo": ""
+      },
+      "expect": "length"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "Fine."
+      },
+      "expect": "shape"
+    },
+    {
+      "mode": "week",
+      "reply": {
+        "stop": false,
+        "wentWell": "You did Strength B at effort 13.",
+        "watch": "Wednesday was skipped.",
+        "focus": "Slow the lowering on the Goblet squat.",
+        "meal": ""
+      },
+      "expect": "ok"
+    },
+    {
+      "mode": "week",
+      "reply": {
+        "stop": false,
+        "wentWell": "Good.",
+        "watch": "",
+        "focus": "Slow down.",
+        "meal": ""
+      },
+      "expect": "length"
+    },
+    {
+      "question": "Can I go swimming instead of Wednesday?",
+      "reply": {
+        "stop": false,
+        "answer": "Swimming is not part of the plan; Cycling keeps the same easy effort.",
+        "swapTo": "Cycling"
+      },
+      "expect": "ok"
+    },
+    {
+      "question": "Can I go swimming instead of Wednesday?",
+      "reply": {
+        "stop": false,
+        "answer": "Swimming is not part of the plan; yoga would suit.",
+        "swapTo": ""
+      },
+      "expect": "off_menu:yoga"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "I can't promise how quickly anything comes back; keep each set clean.",
+        "swapTo": ""
+      },
+      "expect": "ok"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "I promise this will work.",
+        "swapTo": ""
+      },
+      "expect": "denied:promise*"
+    },
+    {
+      "reply": {
+        "stop": false,
+        "answer": "No need to double up; do today's Strength A as listed.",
+        "swapTo": ""
+      },
+      "expect": "ok"
+    },
+    {
+      "question": "I used to bench a lot. Will that come back?",
+      "reply": {
+        "stop": false,
+        "answer": "Bench press isn't part of this plan; the Push-up is the closest.",
+        "swapTo": "Push-up"
+      },
+      "expect": "ok"
+    }
+  ]
+}

@@ -4,6 +4,8 @@ import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/claude/claude_working.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/dial_icons.dart';
@@ -12,9 +14,12 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
@@ -25,6 +30,7 @@ import 'package:tracker/train/train_gate.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/train_watch.dart';
+import 'package:tracker/train/widgets/coach_card.dart';
 import 'package:tracker/train/widgets/gate_cards.dart';
 import 'package:tracker/train/widgets/meal_card.dart';
 import 'package:tracker/train/widgets/progress_card.dart';
@@ -101,6 +107,16 @@ class TrainPage extends ConsumerStatefulWidget {
       'days this week: three flights each.';
 
   static const String recentLabel = 'Last sessions';
+  static const Object coachTag = ('coach', 'week');
+  static const String coachReading =
+      'Your coach is reading your last two weeks';
+  static const String coachSent =
+      'Sent: your plan, the last two weeks’ logs and the meal guide';
+  static const String coachSentHealth =
+      'Sent: your plan, the last two weeks’ logs, the meal guide and '
+      'Health’s weekly figures';
+  static const String coachFailed =
+      'Your coach couldn’t write a note just now. Try again later.';
   static const String deleteTitle = 'Delete this log?';
   static const String deleteBody =
       'The session goes back to not logged, and your plan is worked out '
@@ -133,6 +149,9 @@ class _TrainPageState extends ConsumerState<TrainPage> {
   // A session picked from the week strip, shown in place of today's.
   String? _pickedId;
   bool _sheetOpen = false;
+
+  // The coach's review found a warning sign: its card says stop.
+  bool _coachStopped = false;
 
   @override
   void initState() {
@@ -714,6 +733,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const CardFoot(TrainPage.watchRefused),
       const SizedBox(height: DialSpace.m),
       progress,
+      ?_coach(profile, state, upcoming, logs, today),
       ...recent,
       const SizedBox(height: DialSpace.m),
       MealCard(
@@ -726,6 +746,121 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         ),
       ),
     ];
+  }
+
+  // The coach's card; none where it cannot work (an emulator build).
+  Widget? _coach(
+    TrainingProfile profile,
+    TrainState state,
+    List<ScheduledSession> upcoming,
+    List<SessionLog> logs,
+    DateTime today,
+  ) {
+    final bool allowed = ref.watch(claudeAllowedProvider);
+    final Coach? coach = ref.watch(coachProvider);
+    if (allowed && coach == null) return null;
+    // Kept warm while shared, so a tap sends at once.
+    if (profile.coachSeesHealth) ref.watch(coachHealthProvider);
+    final bool offline = ref.watch(offlineProvider).value ?? false;
+    Map<String, Object?> request(
+      CoachMode mode,
+      CoachHealth? health, [
+      String? question,
+    ]) => coachRequest(
+      mode: mode,
+      profile: profile,
+      state: state,
+      upcoming: upcoming,
+      logs: logs,
+      readiness: ref.read(readinessProvider),
+      now: clock.now(),
+      health: health,
+      question: question,
+    );
+    return CoachCard(
+      reach: !allowed
+          ? CoachReach.needsEmail
+          : offline
+          ? CoachReach.offline
+          : CoachReach.ready,
+      today: today,
+      note: ref.watch(coachNoteProvider).value,
+      stopped: _coachStopped,
+      resultTag: TrainPage.coachTag,
+      onAccount: () => Navigator.of(context).pushNamed('/settings/account'),
+      onReview: (BuildContext from) => _review(
+        from,
+        coach!,
+        () async => request(CoachMode.week, await _health(profile)),
+      ),
+      onAsk: (BuildContext from) => CoachAskSheet.show(
+        from,
+        offline: offline,
+        onAsk: (String question) async => coach!.ask(
+          request(CoachMode.ask, await _health(profile), question),
+          clock.now(),
+        ),
+      ),
+    );
+  }
+
+  Future<CoachHealth?> _health(TrainingProfile profile) async {
+    if (!profile.coachSeesHealth) return null;
+    try {
+      return await ref.read(coachHealthProvider.future);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _review(
+    BuildContext from,
+    Coach coach,
+    Future<Map<String, Object?>> Function() build,
+  ) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final String? uid = ref.read(userProvider).value?.uid;
+    if (uid == null) return;
+    final Map<String, Object?> request = await build();
+    if (!mounted || !from.mounted) return;
+    if (coachRedFlagIn(request)) {
+      setState(() => _coachStopped = true);
+      return;
+    }
+    final ClaudeWork work = ClaudeWork(
+      status: TrainPage.coachReading,
+      detail: request.containsKey('health')
+          ? TrainPage.coachSentHealth
+          : TrainPage.coachSent,
+    );
+    unawaited(showClaudeWorking(from, work, resultTag: TrainPage.coachTag));
+    final CoachAnswer answer = await coach.ask(request, clock.now());
+    if (!mounted) {
+      work.finish(ClaudeWorkEnd.failed);
+      return;
+    }
+    switch (answer) {
+      case CoachWeekAnswer(:final CoachNote note):
+        setState(() => _coachStopped = false);
+        await ref.read(coachNoteProvider.notifier).keep(note, uid: uid);
+        work.finish(ClaudeWorkEnd.answered);
+      case CoachStop():
+        setState(() => _coachStopped = true);
+        work.finish(ClaudeWorkEnd.answered);
+      case CoachFailed(:final CoachFailure why):
+        work.finish(ClaudeWorkEnd.failed);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(switch (why) {
+              CoachFailure.enough => CoachAskSheet.enough,
+              CoachFailure.offline => CoachAskSheet.offlineLine,
+              CoachFailure.other => TrainPage.coachFailed,
+            }),
+          ),
+        );
+      case CoachAskAnswer():
+        work.finish(ClaudeWorkEnd.failed);
+    }
   }
 
   // A session the Watch finished that has no log yet: today's, or

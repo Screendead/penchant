@@ -111,7 +111,12 @@ enum HealthMetric {
   /// like the sleep metrics, in beats per minute. A sample is inside when its
   /// midpoint is. A night with no asleep time or no sample in it has no value,
   /// as has every night for someone never asked for heart rate.
-  sleepingHeartRate('sleepingHeartRate');
+  sleepingHeartRate('sleepingHeartRate'),
+
+  /// The day's average of the Watch's cardio fitness estimates, in mL/kg·min;
+  /// most days have none. Read for Train's coach only (a trend, and only while
+  /// the person shares Health with it), never an Insights outcome.
+  vo2Max('vo2Max');
 
   const HealthMetric(this.id);
 

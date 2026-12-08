@@ -17,6 +17,7 @@ void main() {
     equipment: const <Equipment>{Equipment.dumbbells, Equipment.band},
     cardio: CardioActivity.cycling,
     notify: false,
+    coachSeesHealth: true,
   );
 
   group('TrainingProfile', () {
@@ -36,7 +37,23 @@ void main() {
       expect(read.equipment, <Equipment>{Equipment.dumbbells, Equipment.band});
       expect(read.cardio, CardioActivity.cycling);
       expect(read.notify, isFalse);
+      expect(read.coachSeesHealth, isTrue);
       expect(read.track, Track.pacing);
+    });
+
+    test('reads a profile saved before the coach as not sharing Health', () {
+      final TrainingProfile read = readTrainingProfile(
+        <String, Object?>{...trainingProfileContent(profile)}
+          ..remove(coachSeesHealthField),
+      )!;
+      expect(read.coachSeesHealth, isFalse);
+      expect(
+        readTrainingProfile(<String, Object?>{
+          ...trainingProfileContent(profile),
+          coachSeesHealthField: 'yes',
+        })!.coachSeesHealth,
+        isFalse,
+      );
     });
 
     test('seals only the fields sealed.dart lists', () {

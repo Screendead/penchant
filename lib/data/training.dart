@@ -23,6 +23,7 @@ const String weekdaysField = 'weekdays';
 const String equipmentField = 'equipment';
 const String cardioField = 'cardio';
 const String notifyField = 'notify';
+const String coachSeesHealthField = 'coachSeesHealth';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -79,6 +80,7 @@ Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
       equipmentField: <String>[for (final Equipment e in p.equipment) e.name],
       cardioField: p.cardio.name,
       notifyField: p.notify,
+      coachSeesHealthField: p.coachSeesHealth,
     };
 
 /// Never throws. Null when the screen's outcome, its time, the start day or
@@ -111,6 +113,7 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
       for (final Object? d in weekdays) ?_intIn(d, 1, 7),
   };
   final Object? notify = content[notifyField];
+  final Object? coachSeesHealth = content[coachSeesHealthField];
   return TrainingProfile(
     gate: gate,
     screenedAt: screenedAt,
@@ -126,6 +129,8 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
     cardio:
         _byName(CardioActivity.values, content[cardioField]) ?? defaults.cardio,
     notify: notify is bool ? notify : defaults.notify,
+    // Absent in profiles saved before the coach: off.
+    coachSeesHealth: coachSeesHealth == true,
   );
 }
 
