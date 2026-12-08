@@ -38,7 +38,8 @@ class StoredMessage {
 class CoachStateRefused implements Exception {
   const CoachStateRefused(this.reason);
 
-  /// `state_full`, `read_only` (a newer build wrote it), `no_key`.
+  /// `state_full`, `read_only` (a newer build wrote it), `no_key`,
+  /// `unreadable` (sealed under a key this device does not hold).
   final String reason;
 
   @override
@@ -106,16 +107,18 @@ class FirestoreCoachStore implements CoachStore {
   DocumentReference<Map<String, dynamic>> _stateDoc(String uid) =>
       _firestore.collection(coachStateCollection).doc(uid);
 
-  Future<CoachState?> _open(String uid, Map<String, dynamic>? data) async {
+  /// The stored state, a blank one when there is none or it will not open;
+  /// with [strict], a sealed state that will not open is refused instead, so
+  /// a write never replaces what another key wrote.
+  Future<CoachState?> _open(
+    String uid,
+    Map<String, dynamic>? data, {
+    bool strict = false,
+  }) async {
     if (data == null) return null;
     final Object? rev = data['rev'];
-    // A state this key cannot open keeps the stored rev, or the rules refuse
-    // every later write.
-    final CoachState blank = rev is int
-        ? const CoachState().copyWith(rev: rev)
-        : const CoachState();
     final Object? envelope = data[sealedField];
-    if (envelope is! Blob) return blank;
+    if (envelope is! Blob) return const CoachState();
     try {
       final Uint8List bytes = await _fileSealer.openFile(
         envelope.bytes,
@@ -124,8 +127,9 @@ class FirestoreCoachStore implements CoachStore {
       final CoachState state = decodeState(bytes);
       return rev is int ? state.copyWith(rev: rev) : state;
     } catch (e, stack) {
+      if (strict) throw const CoachStateRefused('unreadable');
       reportError(e, stack, context: 'while opening the coach state');
-      return blank;
+      return const CoachState();
     }
   }
 
@@ -146,7 +150,7 @@ class FirestoreCoachStore implements CoachStore {
     return _firestore.runTransaction<CoachState>((Transaction tx) async {
       final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(doc);
       final CoachState current =
-          await _open(uid, snap.data()) ?? const CoachState();
+          await _open(uid, snap.data(), strict: true) ?? const CoachState();
       if (!current.writable) throw const CoachStateRefused('read_only');
       final int rev = snap.exists ? current.rev + 1 : 1;
       final CoachState next = change(current).copyWith(rev: rev);

@@ -54,9 +54,13 @@ class IntakePage extends ConsumerStatefulWidget {
   static const String runsPlan = 'Let the coach run my plan';
   static const String runsPlanWhat =
       'It writes your weeks, moves sessions, chases you when you go quiet '
-      'and grades each week, without waiting to be asked. Each time, it sends '
-      'Claude your answers, its notes, your plan and logs and your last 20 '
-      'messages. Off, it acts only when you message it.';
+      'and grades each week, without waiting to be asked. Each time, with no '
+      'tap from you, it sends Penchant’s server and Anthropic’s Claude your '
+      'age, weight, training days and kit, your answers, its notes on you, '
+      'your plan for the next two weeks, the last four weeks’ sessions with '
+      'your notes, your meals for the last week and your last 20 messages, '
+      'and Health and habits if they are on in Train settings. Off, nothing '
+      'goes until you message it.';
   static const String offline = 'Saved when you’re back online';
   static const String readOnly =
       'A newer Penchant wrote these answers. Update to change them.';

@@ -100,7 +100,9 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
 
   void _send() {
     final String words = _text.text.trim();
-    if (words.isEmpty || _busy) return;
+    if (words.isEmpty || _busy || ref.read(proactiveCoachProvider).running) {
+      return;
+    }
     _text.clear();
     _say(words);
   }
