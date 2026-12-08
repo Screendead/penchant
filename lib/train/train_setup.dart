@@ -82,6 +82,7 @@ class TrainSettings {
     required DateTime startedOn,
     int? restingHr,
     bool coachSeesHealth = false,
+    int? pacingFromMinutes,
   }) => TrainingProfile(
     gate: gate,
     screenedAt: screenedAt,
@@ -95,6 +96,7 @@ class TrainSettings {
     cardio: cardio,
     notify: notify,
     coachSeesHealth: coachSeesHealth,
+    pacingFromMinutes: pacingFromMinutes,
   );
 }
 
@@ -520,6 +522,7 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
         startedOn: current.startedOn,
         restingHr: current.restingHr,
         coachSeesHealth: current.coachSeesHealth,
+        pacingFromMinutes: current.pacingFromMinutes,
       ),
     );
     if (!mounted) return;
@@ -566,6 +569,7 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
         cardio: p.cardio,
         notify: p.notify,
         coachSeesHealth: on,
+        pacingFromMinutes: p.pacingFromMinutes,
       ),
     );
   }
@@ -676,9 +680,11 @@ class _TrainGatePageState extends ConsumerState<TrainGatePage> {
   @override
   Widget build(BuildContext context) {
     final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
-    // The check-ins can have moved him to pacing before the profile says so.
+    // Pacing that the check-ins chose (feeling worse the day after a
+    // session) is seen, so a clear set of answers alone does not end it;
+    // pacing the answers chose ends with answers that no longer pace.
     final bool pacingNow =
-        profile?.gate == GateOutcome.pacing ||
+        profile?.gate != GateOutcome.pacing &&
         ref.watch(trainStateProvider).value?.track == Track.pacing;
     return DialPage(
       title: TrainGatePage.title,

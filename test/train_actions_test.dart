@@ -215,6 +215,33 @@ void main() {
         ),
       );
     });
+
+    test("take pacing's walk from new answers, else keep the old one", () {
+      TrainingProfile after(GateResult r, int? before) => rescreened(
+        TrainingProfile(
+          gate: GateOutcome.pacing,
+          screenedAt: _now,
+          startedOn: _profile.startedOn,
+          birthYear: _profile.birthYear,
+          pacingFromMinutes: before,
+        ),
+        r,
+        pacingNow: false,
+        returnConfirmed: false,
+        now: _now,
+      );
+      expect(
+        after(
+          const GateResult(GateOutcome.pacing, pacingMinutes: 30),
+          10,
+        ).pacingFromMinutes,
+        30,
+      );
+      expect(
+        after(const GateResult(GateOutcome.normal), 10).pacingFromMinutes,
+        10,
+      );
+    });
   });
 
   test('a stored key finds the plan it was served as', () {

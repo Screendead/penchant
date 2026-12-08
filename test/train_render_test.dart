@@ -500,6 +500,27 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     act: null,
     sheet: false,
   ),
+  'gate-choice': (
+    build: () => <Widget>[
+      GateQuestionCard(
+        question: gateWorseFor,
+        answer: 2,
+        onAnswer: (Object _) {},
+        number: 14,
+        of: 17,
+      ),
+      const SizedBox(height: 16),
+      GateQuestionCard(
+        question: gatePacingFrom,
+        answer: null,
+        onAnswer: (Object _) {},
+        number: 17,
+        of: 17,
+      ),
+    ],
+    act: null,
+    sheet: false,
+  ),
   'result-doctor': (
     build: () => <Widget>[
       GateResultCard(

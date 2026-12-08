@@ -135,6 +135,14 @@ class _GateQuestionCardState extends State<GateQuestionCard> {
                   selected: answer is bool ? answer : null,
                   onChanged: widget.onAnswer,
                 ),
+                GateAnswerKind.choice => ChoiceRows<int>(
+                  choices: <Choice<int>>[
+                    for (int i = 0; i < q.choices.length; i++)
+                      Choice<int>(i, q.choices[i]),
+                  ],
+                  selected: answer is int ? answer : null,
+                  onChanged: widget.onAnswer,
+                ),
                 GateAnswerKind.frequencySeverity => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[

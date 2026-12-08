@@ -129,6 +129,7 @@ class TrainingProfile {
     this.cardio = CardioActivity.walking,
     this.notify = true,
     this.coachSeesHealth = false,
+    this.pacingFromMinutes,
   });
 
   final GateOutcome gate;
@@ -156,6 +157,11 @@ class TrainingProfile {
   /// Whether a request to the coach (lib/train/coach.dart) carries a weekly
   /// summary of Health's figures. Off unless the person turns it on.
   final bool coachSeesHealth;
+
+  /// How long he said he can walk easily and feel no worse the next day,
+  /// asked when the screen paces; pacing starts there. Null starts it at the
+  /// shortest walk.
+  final int? pacingFromMinutes;
 
   Track get track => gate == GateOutcome.pacing ? Track.pacing : Track.normal;
 }
@@ -239,6 +245,7 @@ class GateResult {
     this.outcome, {
     this.waitDays = 0,
     this.reasons = const <String>[],
+    this.pacingMinutes,
   });
 
   final GateOutcome outcome;
@@ -246,4 +253,8 @@ class GateResult {
   /// Days to wait symptom-free before starting (recent infection symptoms).
   final int waitDays;
   final List<String> reasons;
+
+  /// Pacing's starting walk, from [gatePacingFrom]'s answer; null when the
+  /// outcome is not pacing or it was not answered.
+  final int? pacingMinutes;
 }

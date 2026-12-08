@@ -112,6 +112,7 @@ TrainingProfile rescreened(
     cardio: profile.cardio,
     notify: profile.notify,
     coachSeesHealth: profile.coachSeesHealth,
+    pacingFromMinutes: result.pacingMinutes ?? profile.pacingFromMinutes,
   );
 }
 

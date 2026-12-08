@@ -8,7 +8,7 @@ snippet or another paper's summary). Lines marked *Judgement* are design choices
 
 ## Summary: how the app runs it
 
-1. First run is a safety gate: cardiac red flag, severe illness or symptom-driven bed time → see a doctor first; positive PEM screen → pacing track (no fixed increments); otherwise the normal track.
+1. First run is a safety gate: cardiac red flag, severe illness or symptom-driven bed time → see a doctor first; positive PEM screen with lasting or delayed worsening, or no brisk half hour managed → pacing track from his own walk (no fixed increments); otherwise the normal track.
 2. Weeks 1–4 follow the BMJ return-to-activity phases, ≥ 7 days each: breathing and mobility, easy walks, then 5-min brisk blocks.
 3. Walking breaks from day 1: a daily goal of 4–6 two-minute walks, nudged after 30–60 min idle, because lying down all day is the main problem.
 4. Weeks 5–8 build an easy base: 3× a week, 30–45 min at 60–70 % HRmax.
@@ -87,11 +87,22 @@ Instructions:
 Cotler's scoring rule reads: "A frequency and severity score of 2, 2 on any items 1–5 is indicative of PEM."
 - The app reads this as **frequency ≥ 2 and severity ≥ 2**. A literal "exactly 2 and 2" would wave through a 4/4
   answer, so ≥ is the conservative reading. *Judgement.*
-- Item 9 of 14 h or more is Cotler's step-2 criterion for ME/CFS, not for PEM. The app records it but does not
-  decide on it.
-- Caution: B4, "Minimum exercise makes you physically tired", may score positive from plain deconditioning. The
-  instrument was validated in ME/CFS, and World Physio notes it is not yet validated in long COVID. The app should not
-  try to second-guess a positive answer.
+- Items 1–5 alone over-call PEM outside the groups they were validated in (ME/CFS, MS, post-polio; no healthy or
+  deconditioned controls). In a German general-population sample they flagged 12.8 %; adding the step-2 criteria
+  (items 7/8 and worsening lasting ≥ 14 h) cut that to 0.8 %
+  ([PMC12443770](https://pmc.ncbi.nlm.nih.gov/articles/PMC12443770/)) **[full]**. World Physio asks for "both screening
+  and supplementary questions (questions 1-10) alongside self-report", and for monitoring "in the days following
+  increased physical activity"
+  ([Briefing Paper 9](https://world.physio/sites/default/files/2021-07/Briefing-Paper-9-Long-Covid-FINAL-English-202107.pdf)).
+- So a scored item is followed up (Jack, 2026-12-08):
+  - **B9** (item 9, how long feeling worse lasts, with "I don't feel worse" added): 14 h or more paces. Cotler uses
+    14 h for ME/CFS, not PEM; using it here is *judgement*.
+  - **B10**, when it starts: "the next day or later" paces (the 12–48 h delay World Physio and NICE NG206 describe).
+    *Judgement* wording.
+  - **B11**: "In the last month, have you walked briskly for 30 minutes or more and felt no worse over the next two
+    days?" Anything but yes paces. Observed tolerance is how WHO and World Physio judge PESE; the question is
+    *judgement*.
+- A missed case is caught by §1.4: worse 12–48 h after a session moves him to pacing.
 
 **Section C: recent symptoms** (Salman's 7-symptom-free-days rule).
 
@@ -103,7 +114,8 @@ Cotler's scoring rule reads: "A frequency and severity score of 2, 2 on any item
 
 ```text
 if any(A1..A8 == yes):          track = DOCTOR_FIRST
-elif any(Bi.freq >= 2 and Bi.sev >= 2 for i in 1..5):
+elif any(Bi.freq >= 2 and Bi.sev >= 2 for i in 1..5) and (
+        B9 >= 14 h or B10 == next day or later or B11 != yes):
                                  track = PACING          # and advise a GP visit
 elif C1 == yes:                  track = WAIT_7_DAYS     # re-ask daily; any yes restarts the 7 days
 else:                            track = NORMAL          # starts at week 1, stage 1
@@ -116,10 +128,15 @@ else:                            track = NORMAL          # starts at week 1, sta
 
 **PACING** (symptom-titrated; WHO 2023, World Physio 2021):
 - No fixed weekly increments and no intervals.
+- It starts at the walk he says he manages with no worse next day (P1: under 10, 10–20, 20–30, 30–45, 45–60, 60+ min →
+  5, 10, 20, 30, 45, 60 min), since World Physio says "Graded exercise therapy or fixed activity prescription should
+  not be used". It grows one step (5, 10, 15, 20, 30, 45, 60 min) after a clean week, at most three steps. *Judgement.*
 - Daily activity at RPE ≤ 11 (Borg 6–20), stopping before symptoms appear.
 - He logs symptoms the next day, and Watch HR is shown so he can see his effort.
 - DSQ-PEM is re-screened every 4 weeks.
-- He returns to NORMAL only when two re-screens in a row are negative and he confirms a clinician agrees. *Judgement.*
+- Pacing chosen by the answers ends when re-answered questions no longer pace. Pacing chosen by a check-in (worse the
+  day after a session) ends only when two re-screens in a row are negative and he confirms a clinician agrees.
+  *Judgement.*
 - There is deliberately **no HR ceiling**: no number for one was sourced (see Unsourced).
 
 ### 1.4 Per-session and next-day check-in
