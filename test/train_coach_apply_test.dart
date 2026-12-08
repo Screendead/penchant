@@ -93,7 +93,11 @@ final CoachState _state = CoachState(
   ],
 );
 
-Applied _apply(List<Map<String, Object?>> actions, {CoachState? state}) {
+Applied _apply(
+  List<Map<String, Object?>> actions, {
+  CoachState? state,
+  DateTime? now,
+}) {
   int id = 0;
   return applyActions(
     state: state ?? _state,
@@ -101,7 +105,8 @@ Applied _apply(List<Map<String, Object?>> actions, {CoachState? state}) {
       for (final Map<String, Object?> a in actions) CoachAction.read(a),
     ],
     menu: _menu,
-    now: _now,
+    now: now ?? _now,
+    habits: const <String>['Beer'],
     table: const <ScheduledSession>[],
     logs: const <SessionLog>[],
     newMessageId: () => 'x${id++}',
@@ -139,7 +144,18 @@ void main() {
         if (reply == null) return;
         expect(<String?>[
           for (final CoachAction a in reply.actions)
-            a is RefusedAction ? a.reason : checkAction(a, menu, at),
+            a is RefusedAction
+                ? a.reason
+                : checkAction(
+                    a,
+                    menu,
+                    at,
+                    habits: <String>[
+                      for (final Object? h
+                          in _fixture['habits']! as List<Object?>)
+                        h! as String,
+                    ],
+                  ),
         ], c['actions']);
       });
     }
@@ -371,6 +387,141 @@ void main() {
         'already_given',
       ]);
       expect(a.state.verdicts.single.grade, Grade.d);
+    });
+  });
+
+  group('notifications in the coach\'s words', () {
+    test('notify sets the quiet notice or a check-in, never with a habit', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{'type': 'notify', 'text': 'Two days quiet. Move.'},
+        <String, Object?>{
+          'type': 'notify',
+          'at': '2026-12-10T08:00',
+          'text': 'Walk first thing.',
+          'topic': 'session',
+        },
+        <String, Object?>{
+          'type': 'notify',
+          'at': '2026-12-10T08:00',
+          'text': 'Walk before work.',
+        },
+        <String, Object?>{'type': 'notify', 'text': 'No beer tonight.'},
+        <String, Object?>{'type': 'notify', 'text': 'Sleep 8 hours.'},
+      ]);
+      expect(_reasons(a), <String?>[
+        null,
+        null,
+        null,
+        'notice_habit',
+        'notice_words',
+      ]);
+      expect(a.state.quietNotice, 'Two days quiet. Move.');
+      expect(a.state.checkIns.single.text, 'Walk before work.');
+      expect(a.state.checkIns.single.topic, CheckInTopic.general);
+    });
+  });
+
+  group('purchases with a link', () {
+    test('a link and price read, show in the summary and reach the card', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'suggest_purchase',
+          'item': 'A 16 kg kettlebell',
+          'why': 'Outgrown the dumbbells.',
+          'basis': 'RIR 0 at 12 kg.',
+          'costLow': 40,
+          'costHigh': 70,
+          'currency': 'GBP',
+          'url': 'https://shop.example.com/kb-16',
+          'price': 54.99,
+        },
+      ]);
+      final ActionOutcome o = a.outcomes.single;
+      expect(
+        o.summary,
+        'Suggested: A 16 kg kettlebell, £54.99 at shop.example.com',
+      );
+      expect(o.link, 'https://shop.example.com/kb-16');
+      final PurchaseRecord p = a.state.purchases.single;
+      expect(
+        PurchaseRecord.fromJson(p.toJson())!.suggestion.url,
+        'https://shop.example.com/kb-16',
+      );
+    });
+  });
+
+  group('undo', () {
+    final Map<String, Object?> move = <String, Object?>{
+      'type': 'move_session',
+      'session': '2026-12-10/1',
+      'to': '2026-12-12',
+    };
+    final Map<String, Object?> note = <String, Object?>{
+      'type': 'remember',
+      'note': 'Hates lunges',
+      'topic': 'preference',
+    };
+
+    test('takes back an action and only that one', () {
+      final Applied a = _apply(<Map<String, Object?>>[move, note]);
+      final String moveUndo = a.outcomes[0].undo!;
+      final String noteUndo = a.outcomes[1].undo!;
+      expect(moveUndo, isNot(noteUndo));
+      final (CoachState back, String said) = undoAction(
+        a.state,
+        moveUndo,
+        _now,
+      );
+      expect(said, a.outcomes[0].summary);
+      expect(_refs(back), _refs(_state));
+      expect(back.memory.single.note, 'Hates lunges');
+      expect(back.undos.map((UndoRecord u) => u.id), <String>[noteUndo]);
+      final (CoachState noNote, _) = undoAction(back, noteUndo, _now);
+      expect(noNote.memory, isEmpty);
+      expect(noNote.undos, isEmpty);
+      expect(
+        () => undoAction(noNote, noteUndo, _now),
+        throwsA(isA<UndoRefused>()),
+      );
+    });
+
+    test('is refused once something since has changed what it made', () {
+      final Applied a = _apply(<Map<String, Object?>>[move]);
+      final Applied b = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'skip_session',
+          'session': '2026-12-12/1',
+          'owed': true,
+          'why': 'Busy',
+        },
+      ], state: a.state);
+      expect(_reasons(b), <String?>[null]);
+      expect(
+        () => undoAction(b.state, a.outcomes.single.undo!, _now),
+        throwsA(
+          isA<UndoRefused>().having(
+            (UndoRefused r) => r.reason,
+            'reason',
+            'changed',
+          ),
+        ),
+      );
+    });
+
+    test('a plan change lasts until midnight, a note a week', () {
+      final Applied a = _apply(<Map<String, Object?>>[move, note]);
+      final DateTime tomorrow = DateTime(2026, 12, 10, 8);
+      expect(
+        () => undoAction(a.state, a.outcomes[0].undo!, tomorrow),
+        throwsA(isA<UndoRefused>()),
+      );
+      expect(
+        undoAction(a.state, a.outcomes[1].undo!, tomorrow).$1.memory,
+        isEmpty,
+      );
+      final CoachState stored = CoachState.fromJson(a.state.toJson());
+      expect(stored.undos.length, 2);
+      expect(undoAction(stored, a.outcomes[0].undo!, _now).$1.weeks.length, 1);
     });
   });
 }
