@@ -637,6 +637,7 @@ const Map<String, String> _actionWords = <String, String>{
   'write_off_owed': 'Write off a session',
   'suggest_purchase': 'Suggest a purchase',
   'schedule_check_in': 'Set a check-in',
+  'end_session': 'End the session',
 };
 
 const Map<String, String> _reasonWords = <String, String>{
@@ -673,6 +674,9 @@ const Map<String, String> _reasonWords = <String, String>{
   'hour': 'outside 7:00 to 22:00',
   'too_many': 'too many changes at once',
   'same': 'nothing would change',
+  'no_live': 'only from inside a session',
+  'done_already': 'that part is done',
+  'ended': 'the session had ended',
 };
 
 String _outcomeWords(ActionOutcome o) {
@@ -830,4 +834,42 @@ class _Failed extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The chat's pieces for the player's coach sheet, which shows this
+/// session's part of the same conversation.
+class CoachThreadBubble extends StatelessWidget {
+  const CoachThreadBubble({
+    super.key,
+    required this.message,
+    this.joined = false,
+  });
+
+  final CoachMessage message;
+  final bool joined;
+
+  @override
+  Widget build(BuildContext context) =>
+      _Bubble(message: message, joined: joined);
+}
+
+class CoachThreadWriting extends StatelessWidget {
+  const CoachThreadWriting({super.key});
+
+  @override
+  Widget build(BuildContext context) => const _Writing();
+}
+
+class CoachThreadFailed extends StatelessWidget {
+  const CoachThreadFailed({
+    super.key,
+    required this.words,
+    required this.onRetry,
+  });
+
+  final String words;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => _Failed(words: words, onRetry: onRetry);
 }

@@ -2,14 +2,22 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/player/live_coach.dart';
+import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/player/player_effects.dart';
 import 'package:tracker/train/player/session_run.dart';
+import 'package:tracker/train/train_actions.dart' show servedInPlayer;
 import 'package:tracker/train/widgets/train_words.dart';
 import 'package:tracker/widgets/circle_button.dart';
 
@@ -24,9 +32,14 @@ class SessionPlayerPage extends StatefulWidget {
     this.hrMax,
     this.now,
     this.effects = const PlayerEffects(),
+    this.coach = false,
   });
 
   final SessionPlan plan;
+
+  /// Whether the coach can be asked from inside the session: its button
+  /// shows where the coach can answer. Needs a ProviderScope.
+  final bool coach;
 
   /// For heart-rate targets in beats per minute.
   final int? hrMax;
@@ -47,6 +60,8 @@ class SessionPlayerPage extends StatefulWidget {
   static const String getReady = 'Get ready';
   static const String pausedLabel = 'Paused';
   static const String finishedTitle = 'Session done';
+  static const String endedTitle = 'Ended early';
+  static const String coachTooltip = 'Talk to your coach';
   static const String closeTooltip = 'Close';
   static const String pauseTooltip = 'Pause';
   static const String resumeTooltip = 'Resume';
@@ -65,7 +80,7 @@ class SessionPlayerPage extends StatefulWidget {
     MaterialPageRoute<SessionOutcome>(
       fullscreenDialog: true,
       builder: (BuildContext context) =>
-          SessionPlayerPage(plan: plan, hrMax: hrMax),
+          SessionPlayerPage(plan: plan, hrMax: hrMax, coach: true),
     ),
   );
 
@@ -82,7 +97,8 @@ typedef _Shown = ({
 });
 
 class _SessionPlayerPageState extends State<SessionPlayerPage>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver
+    implements LiveTurn {
   late final SessionRun _run = SessionRun(
     playerSteps(widget.plan),
     now: widget.now ?? clock.now,
@@ -91,9 +107,15 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
   late _Shown _shown;
   bool _howToOpen = true;
 
+  /// The session as served now: the plan, or the coach's change to it.
+  late SessionPlan _served = widget.plan;
+  bool _endedEarly = false;
+  late final DateTime _openedAt = (widget.now ?? clock.now)();
+
   @override
   void initState() {
     super.initState();
+    servedInPlayer[widget.plan] = null;
     _shown = _snapshot();
     WidgetsBinding.instance.addObserver(this);
     widget.effects.keepAwake(true);
@@ -164,7 +186,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       return;
     }
     if (_run.finished) {
-      Navigator.of(context).pop(SessionOutcome.done);
+      Navigator.of(context).pop(_finishedAs);
       return;
     }
     final SessionOutcome? choice = await showDialog<SessionOutcome?>(
@@ -197,6 +219,55 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     _run.finish();
     Navigator.of(context).pop(SessionOutcome.partial);
   }
+
+  SessionOutcome get _finishedAs =>
+      _endedEarly ? SessionOutcome.partial : SessionOutcome.done;
+
+  @override
+  SessionPlan get plan => _served;
+
+  @override
+  Map<String, Object?>? toJson(String ref) =>
+      mounted ? liveJson(ref: ref, plan: _served, run: _run) : null;
+
+  @override
+  ActionOutcome apply(CoachAction action, CoachMenu menu) {
+    ActionOutcome refused(String reason) =>
+        ActionOutcome(type: action.type, applied: false, reason: reason);
+    if (!mounted || _run.finished) return refused('ended');
+    final String? stateless = checkAction(action, menu, clock.now());
+    if (stateless != null) return refused(stateless);
+    if (action is EndSession) {
+      _endedEarly = true;
+      _act(_run.finish);
+      return ActionOutcome(
+        type: action.type,
+        applied: true,
+        summary: 'Ended the session early',
+      );
+    }
+    final LiveEdit edit = editLive(
+      plan: _served,
+      action: action,
+      menu: menu,
+      ahead: <int>{
+        for (final PlayerStep s in _run.steps.skip(_run.index)) s.slot,
+      },
+    );
+    final SessionPlan? next = edit.plan;
+    if (next == null) return refused(edit.reason ?? 'shape');
+    _served = next;
+    servedInPlayer[widget.plan] = next;
+    _act(() => _run.revise(playerSteps(next)));
+    return ActionOutcome(
+      type: action.type,
+      applied: true,
+      summary: edit.summary,
+    );
+  }
+
+  Future<void> _openCoach() =>
+      PlayerCoachSheet.show(context, live: this, since: _openedAt);
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +316,20 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
                 ],
               ),
             ),
+            if (widget.coach && !_run.finished)
+              Consumer(
+                builder: (BuildContext context, WidgetRef ref, _) =>
+                    ref.watch(coachCallProvider) == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(right: DialSpace.xxs),
+                        child: CircleButton(
+                          icon: DialGlyph.mic,
+                          tooltip: SessionPlayerPage.coachTooltip,
+                          onPressed: _openCoach,
+                        ),
+                      ),
+              ),
             // Timed steps pause from the main button; a set or rest keeps
             // its own buttons there.
             if (_run.started &&
@@ -374,11 +459,16 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         children: <Widget>[
           Semantics(
             header: true,
-            child: Text(SessionPlayerPage.finishedTitle, style: type.displayL),
+            child: Text(
+              _endedEarly
+                  ? SessionPlayerPage.endedTitle
+                  : SessionPlayerPage.finishedTitle,
+              style: type.displayL,
+            ),
           ),
           const SizedBox(height: DialSpace.xs),
           Text(
-            '${widget.plan.title} · ${_clock(_run.elapsed)}',
+            '${_served.title} · ${_clock(_run.elapsed)}',
             style: theme.textTheme.bodyLarge!.copyWith(color: colors.muted),
           ),
         ],
@@ -451,7 +541,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       );
     } else if (_run.finished) {
       primary = FilledButton(
-        onPressed: () => Navigator.of(context).pop(SessionOutcome.done),
+        onPressed: () => Navigator.of(context).pop(_finishedAs),
         child: const Text(SessionPlayerPage.logLabel),
       );
     } else if (_run.paused) {

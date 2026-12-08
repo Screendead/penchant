@@ -65,7 +65,10 @@ int stepOrder(PlayerStep a, PlayerStep b) {
     (a.slot, b.slot),
     (a.set ?? 1, b.set ?? 1),
     (a.side ?? 1, b.side ?? 1),
-    (a.kind == PlayerStepKind.rest ? 1 : 0, b.kind == PlayerStepKind.rest ? 1 : 0),
+    (
+      a.kind == PlayerStepKind.rest ? 1 : 0,
+      b.kind == PlayerStepKind.rest ? 1 : 0,
+    ),
   ]) {
     if (x != y) return x.compareTo(y);
   }
@@ -338,9 +341,7 @@ class SessionRun {
   void revise(List<PlayerStep> next) {
     if (finished) return;
     final PlayerStep here = step;
-    final int from = next.indexWhere(
-      (PlayerStep s) => stepOrder(s, here) >= 0,
-    );
+    final int from = next.indexWhere((PlayerStep s) => stepOrder(s, here) >= 0);
     if (from < 0) {
       steps.removeRange(_index + 1, steps.length);
       if (!started) return;

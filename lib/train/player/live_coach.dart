@@ -13,14 +13,6 @@ import 'package:tracker/train/programme.dart' show blockForStep, snapshotOf;
 /// or why not.
 typedef LiveEdit = ({SessionPlan? plan, String? reason, String? summary});
 
-/// Every block of [plan] in [SessionSpec.steps] order: the slots
-/// `adjust_dose` counts.
-List<Block> planBlocks(SessionPlan plan) => <Block>[
-  ...plan.warmup,
-  for (final BlockGroup g in plan.groups) ...g.blocks,
-  ...plan.cooldown,
-];
-
 /// The session under way as the request's `live` carries it: the session as
 /// served now, where the person is, and the sets done of each step.
 Map<String, Object?>? liveJson({
@@ -32,7 +24,9 @@ Map<String, Object?>? liveJson({
   if (spec == null || run.steps.isEmpty) return null;
   final PlayerStep here = run.step;
   final Map<int, Set<(int, int)>> done = <int, Set<(int, int)>>{};
-  for (final PlayerStep s in run.steps.take(run.finished ? run.steps.length : run.index)) {
+  for (final PlayerStep s in run.steps.take(
+    run.finished ? run.steps.length : run.index,
+  )) {
     if (s.kind == PlayerStepKind.rest) continue;
     (done[s.slot] ??= <(int, int)>{}).add((s.round, s.set ?? 1));
   }
@@ -75,7 +69,6 @@ LiveEdit editLive({
   final SessionSpec? spec = snapshotOf(plan)?.spec;
   if (spec == null) return (plan: null, reason: 'no_session', summary: null);
   final List<StepSpec> steps = spec.steps;
-  final List<Block> blocks = planBlocks(plan);
   final Map<int, Block> changed = <int, Block>{};
   final Map<int, int> rounds = <int, int>{};
   String name(String variant, int slot) =>
@@ -112,7 +105,8 @@ LiveEdit editLive({
       return (
         plan: _rebuilt(plan, changed, rounds),
         reason: null,
-        summary: 'Swapped ${name(from, left.first)} for ${name(to, left.first)}',
+        summary:
+            'Swapped ${name(from, left.first)} for ${name(to, left.first)}',
       );
 
     case AdjustDose(:final int step):

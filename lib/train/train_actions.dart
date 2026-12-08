@@ -10,6 +10,11 @@ import 'package:tracker/train/readiness.dart';
 /// The log for [session] from the after-session sheet. The key is the plan
 /// as served (readiness's mark included), which the engine's week rule
 /// reads.
+/// The session the player served in place of the plan it opened with, after
+/// the coach changed it mid-session, keyed by that plan object: the page logs
+/// the session it opened, so the log's snapshot reads what was served here.
+final Expando<SessionPlan> servedInPlayer = Expando<SessionPlan>('served');
+
 SessionLog loggedSession({
   required String id,
   required ScheduledSession session,
@@ -28,7 +33,7 @@ SessionLog loggedSession({
     loggedAt: now,
     effort: happened ? effort : null,
     feltAfter: happened ? felt : null,
-    served: snapshotOf(session.plan),
+    served: snapshotOf(servedInPlayer[session.plan] ?? session.plan),
     ref: session.ref,
     makesUp: makesUp,
   );

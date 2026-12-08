@@ -102,7 +102,7 @@ String liveRef(LiveTurn live, List<ScheduledSession> plan, DateTime now) {
       return s.ref!;
     }
   }
-  return '${dayKey(today)}/99';
+  return '${SessionRef(today, 99)}';
 }
 
 /// Whether [a] is for the session under way, ref [ref], not the plan.
@@ -225,7 +225,7 @@ class CoachTalk {
     );
 
     final LiveTurn? live = ask.live;
-    final String? ref = live == null ? null : liveRef(live, plan, now);
+    final String? liveAt = live == null ? null : liveRef(live, plan, now);
 
     final Map<String, Object?> request = coachTurnRequest(
       triggers: retryOf == null
@@ -263,7 +263,7 @@ class CoachTalk {
       },
       health: health,
       habits: habits,
-      live: live?.toJson(ref!),
+      live: live?.toJson(liveAt!),
     );
 
     final Object? answer;
@@ -286,7 +286,7 @@ class CoachTalk {
     // The session under way takes its own changes; the store, the rest.
     final List<CoachAction> forPlan = <CoachAction>[
       for (final CoachAction a in reply.actions)
-        if (ref == null || !isLiveAction(a, ref)) a,
+        if (liveAt == null || !isLiveAction(a, liveAt)) a,
     ];
     Applied? applied;
     try {
@@ -329,7 +329,7 @@ class CoachTalk {
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
     final List<ActionOutcome> outcomes = <ActionOutcome>[
       for (final CoachAction a in reply.actions)
-        if (ref != null && isLiveAction(a, ref))
+        if (liveAt != null && isLiveAction(a, liveAt))
           live!.apply(a, menu)
         else if (planned.moveNext())
           planned.current,
