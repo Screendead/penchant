@@ -761,7 +761,7 @@ class CoachReply {
     ],
   };
 
-  /// Null when the message does not read; actions past
+  /// Null when the message does not read or holds a link; actions past
   /// [maxActionsPerReply] are refused as `too_many`.
   static CoachReply? fromJson(Object? json) {
     final Map<String, Object?> m = mapIn(json);
@@ -772,6 +772,7 @@ class CoachReply {
     );
     final Object raw = m['actions'] ?? const <Object?>[];
     if (message == null || raw is! List) return null;
+    if (SuggestPurchase._link.hasMatch(message)) return null;
     final List<CoachAction> actions = <CoachAction>[
       for (final (int i, Object? a) in raw.indexed)
         i < maxActionsPerReply

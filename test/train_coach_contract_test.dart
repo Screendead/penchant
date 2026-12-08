@@ -233,6 +233,14 @@ void main() {
           (s['groups']! as List<Object?>)[0]! as Map<String, Object?>;
       (group['steps']! as List<Object?>).clear();
       expect(SessionSpec.fromJson(s), isNull);
+      expect(
+        StepSpec.fromJson(<String, Object?>{'variant': 'walk', 'restSec': 900}),
+        isNull,
+      );
+      expect(
+        CoachReply.fromJson(<String, Object?>{'message': 'See www.x.com'}),
+        isNull,
+      );
       expect(repsInBounds('8–12'), isTrue);
       expect(repsInBounds('20–40 s'), isTrue);
       expect(repsInBounds('0'), isFalse);
@@ -459,6 +467,7 @@ void main() {
         ),
       ],
       lastContactAt: now,
+      takenOverAt: now,
     );
     final Map<String, Object?> json = roundTrip(state.toJson());
     expect(roundTrip(CoachState.fromJson(json).toJson()), json);

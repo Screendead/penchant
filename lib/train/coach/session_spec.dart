@@ -105,8 +105,8 @@ class StepSpec {
     'cue': ?cue,
   };
 
-  /// Null when the variant id does not read. Out-of-range doses read as
-  /// absent, which [checkStep] then refuses where they are needed.
+  /// Null when the variant id does not read or a dose given is out of
+  /// bounds; [checkStep] then refuses a step missing a dose it needs.
   static StepSpec? fromJson(Object? json) {
     final Map<String, Object?> m = mapIn(json);
     final Object? v = m['variant'];
@@ -116,7 +116,7 @@ class StepSpec {
       return null;
     }
     final Object? reps = m['reps'];
-    return StepSpec(
+    final StepSpec step = StepSpec(
       variant: v,
       name: textIn(m['name'], 60),
       sets: intIn(m['sets'], 1, 6),
@@ -126,6 +126,18 @@ class StepSpec {
       zone: Zone.fromJson(m['zone']),
       cue: textIn(m['cue'], 120),
     );
+    for (final (String k, Object? read) in <(String, Object?)>[
+      ('name', step.name),
+      ('sets', step.sets),
+      ('reps', step.reps),
+      ('restSec', step.restSec),
+      ('seconds', step.seconds),
+      ('zone', step.zone),
+      ('cue', step.cue),
+    ]) {
+      if (m[k] != null && read == null) return null;
+    }
+    return step;
   }
 }
 

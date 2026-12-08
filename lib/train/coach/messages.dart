@@ -29,6 +29,9 @@ enum CoachTrigger {
   quiet,
   checkIn,
   intakeDone,
+
+  /// The person tapped Retry on a failed turn.
+  retry,
 }
 
 /// What the device did with one action.

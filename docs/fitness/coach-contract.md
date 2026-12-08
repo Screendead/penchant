@@ -45,6 +45,10 @@ verdict due, quiet, check-in, intake done)
 - **The server refuses** a guest or an unverified email (`verifiedCaller`), as every Claude callable does. It logs
   only `trigger`, a reason code, the action types and counts, and whether `health` and `habits` were present. Never
   text.
+- **Unverified.** The structured-output limits above, `max_tokens` 6000 and the 50/60/65 s timeouts are Claude's
+  estimates, not measured. PR 1 runs `functions/tools/coach-talk-trial.js` against the real API before merging. If
+  the API rejects the `anyOf` schema, the fallback is plain JSON output (`{message, actions}` asked for in the prompt)
+  validated in code exactly as above.
 - **Failure is never silent.** If the call fails, the reply is refused, or the device times out, the person's message
   stays in the chat. Under it goes "Your coach didn't answer: <short reason>" with a **Retry** button, which re-sends
   the same request with trigger `retry` and the original trigger in `retryOf`. A proactive turn that fails shows the
@@ -65,7 +69,8 @@ The coach chooses steps only from the menu. A menu entry is `MenuItem` (`lib/tra
   `figure` and `howTo`). A test pins every id, so a rename fails. The current names collide (two "Goblet squat", two
   "Calf raise"), so names are never keys.
 - **The device builds Blocks from a spec.** For each step, the variant's figure, how-to, cue and `needs` come from the
-  programme by id, and the doses come from the spec. A step's `cue` from the coach replaces the variant's cue for that
+  programme by id, and the doses come from the spec. A dose given out of bounds refuses the step, and with it the session and the action (`StepSpec.fromJson`
+returns null), exactly as `adjust_dose` refuses one; nothing is clamped. A step's `cue` from the coach replaces the variant's cue for that
   session only. `name` is `strengthBlockName(name, sets, reps)` for strength, and the variant name plus its zone for
   timed steps.
 - **The menu goes with every request** as `menu: [MenuItem.toJson()]`. Only what the kit allows is listed.
@@ -93,6 +98,17 @@ the snapshot still reads if a variant is ever withdrawn. How-to text and figures
 id when drawn. Keys: the table's as today (`n-w03-int`, `~easy`/`~rest` when readiness eased it), and the coach's
 `c-<yyyyMMdd>-<ordinal>`. `sessionKeyWeek` returns null for `c-` keys (as for the old `p-` keys), so coach sessions
 never move the table's replay.
+
+**Table sessions in the new shapes (PR 1).** `Block` gains `variant` (a menu id; programme.dart sets it on every block
+it builds). `snapshotOf(SessionPlan plan, CoachMenu menu) -> SessionSnapshot` turns any served plan, table or coach,
+into a snapshot: every new log's `served` and every ledger entry's snapshot come from it. Table weeks are not copied
+into `coachState` ahead of time. The first action on a session of a table week (move, skip, swap, adjust) first
+copies that whole week into `coachState.weeks` as an authored week (`materialiseWeek`, keeping the table's keys and
+the refs `upcoming` gave), then applies the action. A moved session keeps its key and takes a new ref.
+
+**Days close and standing run whenever a `coachState` exists**, whether or not `runsPlan` is on: the ledger records
+the table's sessions as well as the coach's, so what was scheduled is never lost. Before the first coach use there is
+no `coachState` and nothing closes; the first close starts at the day the state was created.
 
 **Readiness still only eases.** `applyReadiness` runs over a coach session as over a table one. PR 1 makes it map a
 coach session's cardio zones down the way it maps the table's.
@@ -203,6 +219,8 @@ never go into a notification or a log line.
 fixture. Each case gives a reply and a menu with today's date, and the expected outcome: `ok` or a reason for the
 whole reply, and one reason (or `null`) per action.
 
+- **Names**: the Dart side is `CoachReply.fromJson` (shape, length, control characters, links) and `checkAction`; PR 1
+  adds `checkTurnReply` in JS to mirror them and a Dart test that runs the fixture through both.
 - **Whole reply**: a JSON object; `message` 1 to 1500 chars, no control or format characters other than newlines, no
   link; `actions` an array. Anything else gets `shape`, and the device shows the error with Retry.
 - **Per action**: the stateless checks above. A failed action is marked and the reply is kept.
@@ -277,7 +295,8 @@ Evidence
 - It drops everything from `## 1. Safety gate` up to `### 1.4`.
 - Within §1.4 it keeps the check-ins, drop-back, advancing and soreness rules, and drops the `**STOP and see a
   doctor:**` and `**Move to PACING` bullets with their sub-bullets.
-- It keeps §2 to §9 and drops References.
+- It keeps §2 to §8, and drops §9 (what could not be sourced, which names the removed screen's PAR-Q+) and the
+  References.
 
 `functions/coach_talk.test.js` checks two things. First, the committed bundle equals the tool's output from the
 committed `evidence.md`. A change to `evidence.md` alone runs no CI, but the next `functions/` PR fails until the
@@ -298,7 +317,8 @@ state it does not know. So the state goes in its own document, under its own lar
   sealed with **`Sealer.sealFile`'s padding**, a length prefix padded to a power of two from 4096. The document path
   is the associated data, as for the field envelope. The field sealer cannot go past 4096.
 - **Rules** (PR 1, beside `trainingProfiles`):
-  - Read and delete need `ownsExisting()`.
+  - Read is `signedIn() && request.auth.uid == uid`, as `keys/{uid}`, so a transaction's get of a missing document
+    is allowed; delete needs `ownsExisting()`.
   - Create needs `createsOwn()`, `uid == request.auth.uid`, the keys to be exactly `sealed, ownerID, createdAt, rev`,
     `createdAt is timestamp`, `rev == 1`, and `validSealedLarge(sealed)`.
   - Update may change only `sealed` and `rev`, and needs `request.resource.data.rev == resource.data.rev + 1` and
@@ -327,13 +347,18 @@ state it does not know. So the state goes in its own document, under its own lar
   - When the encoded state passes 200 KB, the oldest ledger entries without a snapshot fold into a `ledgerSummary`
     (counts per ISO week). PR 3 adds it in a later version, and the stats engine reads it.
   - The verdict paragraphs and commendation words never live here. They live in `coachMessages`.
+  - **When it still will not fit** (the code caps, 2000 ledger entries for one, allow more than 256 KiB): before each
+    write the applier encodes the state; over 240 KB it folds the oldest snapshot-free ledger entries into
+    `ledgerSummary` (PR 1 ships the fold, so it is not deferred), then drops the oldest snapshots of entries that are
+    written off. If it still does not fit, the write is refused with `state_full`, the turn's outcomes say so, and
+    nothing is lost.
 
 ### `coachMessages`: append-only sealed messages, like `checkIns` (`CoachMessage`, `lib/train/coach/messages.dart`)
 
 - **Plaintext fields**: `ownerID` and `createdAt` (the device clock). **Sealed**: `CoachMessage.toJson` in the
   ordinary field envelope. Its content must encode to 4000 bytes or less (`maxMessageBytes`). The device enforces this
-  by cutting the coach's text, which the 1500-character limit keeps well inside it, then the summaries of the
-  outcomes.
+  by cutting the outcomes' summaries first (to nothing if need be), then the chat text. A verdict paragraph is never
+  cut: at 1500 characters it fits on its own message.
 - **Rules**: read and delete need `ownsExisting()`. Create needs `createsOwn()`, the keys to be exactly
   `sealed, ownerID, createdAt`, `createdAt is timestamp`, and `validSealed`. **No update**: a verdict, a commendation
   or a medal event, once written, stays.
@@ -353,16 +378,22 @@ state it does not know. So the state goes in its own document, under its own lar
 - `results`: optional, `[{step, reps?, kg?, seconds?}]` for each strength set the player or the check-in recorded.
   This is what personal bests read.
 
-All of these are optional, so existing documents read unchanged. The log's content must stay at or under 4000 bytes.
-The snapshot drops its `cue`s first, then the note is cut. `SessionLog` carries the new fields so that
+All of these are optional, so existing documents read unchanged. **Budget:** the log's content must encode to at most
+4000 bytes, or the rules refuse it and the log is lost. `results` is capped at 24 sets. When over, the device drops,
+in order: the snapshot's `cue`s, its step `name`s (the ids remain), `why`, then cuts the note. PR 1 adds a test that
+encodes a log at every bound (20 steps with names and cues, 24 results, a 500-character note of 4-byte characters)
+and asserts it fits after the drops; if it does not, PR 1 tightens the bounds here before merging. `SessionLog` carries the new fields so that
 `updateSessionLog` (the next-day check) rewrites them rather than dropping them.
 
 ### Everything a new collection needs (PR 1)
 
 - `Account.ownedCollections` and `OWNED_COLLECTIONS` in `functions/cleanup.js` both gain `coachState` and
   `coachMessages`; `test/restore_test.dart` and `functions/cleanup.test.js` cover it.
-- **Export** comes from `ownedCollections`, so it needs no extra code, and the backup file holds both collections
-  sealed.
+- **Export** reads `ownedCollections` (`Account.exportData`), and the backup file holds both collections sealed.
+  `lib/account/account.dart` also has per-collection fields (`trainingProfiles` at line 20); PR 1 adds the two new
+  ones there. **PR 1 confirms every generic reader of `sealed`** and lists them in its description: export, restore
+  (`_content`), the first-launch migrator, the re-key or "start a new journal" path, and `dailyOrphanCleanup`. Each
+  must either skip `coachState` or handle the file envelope.
 - **Restore**: `restorableCollections` gains `coachState` (after `trainingSessions`) and `coachMessages`.
   `_structuralFields` gets `coachState: [createdAt, rev]` (restore writes `rev: 1`) and
   `coachMessages: [createdAt]`. `_batchSize` is 400 for both. `restoredID` for `coachState` is the destination uid,
@@ -487,7 +518,7 @@ Relentless 800 and Unbreakable 950. Train shows the level, a bar to the next one
 | `sessions-10`, `sessions-50`, `sessions-100` | done logs (partial counts as none) |
 | `hours-10`, `hours-25`, `hours-50`, `hours-100` | the sum of done logs' snapshot minutes, plus half of partial ones |
 | `km-50`, `km-100`, `km-250`, `km-500` | distance of finished workouts, read on the device from Health (below) |
-| `block-<n>` | the n-th 4-week block since the coach took over (`runsPlan` first on) with at least 75 % of its entries kept or partial |
+| `block-<n>` | the n-th 4-week block since `takenOverAt` (stamped when `runsPlan` is first turned on) with at least 75 % of its entries kept or partial |
 | `pb-<variantId>` | the first time a strength variant's best set (most reps at the same or higher kg, or the longest hold) beats an earlier best, after at least two sessions of it. One medal per variant; later bests are an `event` line with no new medal |
 | `made-good` | 5 owed sessions made up |
 

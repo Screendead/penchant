@@ -272,6 +272,7 @@ class CoachState {
     this.checkIns = const <PendingCheckIn>[],
     this.moves = const <MoveRecord>[],
     this.lastContactAt,
+    this.takenOverAt,
   });
 
   /// The content version it was written by.
@@ -311,6 +312,9 @@ class CoachState {
   /// The last time the person opened Train or the coach spoke.
   final DateTime? lastContactAt;
 
+  /// When [runsPlan] was first turned on: blocks count from here.
+  final DateTime? takenOverAt;
+
   /// Whether this build may write it back.
   bool get writable => version <= coachStateVersion;
 
@@ -340,6 +344,7 @@ class CoachState {
     'checkIns': <Object?>[for (final PendingCheckIn c in checkIns) c.toJson()],
     'moves': <Object?>[for (final MoveRecord m in moves) m.toJson()],
     if (lastContactAt != null) 'lastContactAt': instantOut(lastContactAt!),
+    if (takenOverAt != null) 'takenOverAt': instantOut(takenOverAt!),
   };
 
   /// Never throws; whatever will not read reads as empty.
@@ -399,6 +404,7 @@ class CoachState {
       ),
       moves: listOf<MoveRecord>(m['moves'], MoveRecord.fromJson, max: maxMoves),
       lastContactAt: instantIn(m['lastContactAt']),
+      takenOverAt: instantIn(m['takenOverAt']),
     );
   }
 }
