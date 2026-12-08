@@ -372,5 +372,62 @@ void main() {
       ]);
       expect(a.state.verdicts.single.grade, Grade.d);
     });
+
+    test('a block numbers its re-tests; a new block keeps every result', () {
+      Map<String, Object?> block(String title) => <String, Object?>{
+        'type': 'set_block',
+        'start': '2026-12-14',
+        'weeks': 8,
+        'goal': 'Run 5 km in under 30 minutes.',
+        'phases': <Object?>[
+          <String, Object?>{'weeks': 8, 'name': 'Build', 'focus': 'Run.'},
+        ],
+        'retests': <Object?>[
+          <String, Object?>{
+            'day': '2026-12-14',
+            'title': title,
+            'measure': 'minutes',
+          },
+        ],
+        'why': 'Eight weeks.',
+      };
+      final Applied first = _apply(<Map<String, Object?>>[
+        block('Timed 5 km'),
+        <String, Object?>{
+          'type': 'record_retest',
+          'retest': 't1',
+          'day': '2026-12-09',
+          'value': 34.5,
+        },
+        <String, Object?>{
+          'type': 'record_retest',
+          'retest': 't1',
+          'day': '2026-12-09',
+          'value': 33,
+        },
+        <String, Object?>{
+          'type': 'record_retest',
+          'retest': 't9',
+          'day': '2026-12-09',
+          'value': 33,
+        },
+      ]);
+      expect(_reasons(first), <String?>[
+        null,
+        null,
+        'already_given',
+        'no_retest',
+      ]);
+      expect(first.outcomes[1].summary, 'Recorded: Timed 5 km, 34:30');
+      final Applied second = _apply(<Map<String, Object?>>[
+        block('Timed 5 km again'),
+      ], state: first.state);
+      expect(second.state.block!.retests.single.id, 't2');
+      expect(second.state.retestResults.single.value, 34.5);
+      final CoachState back = CoachState.fromJson(second.state.toJson());
+      expect(back.block!.retests.single.title, 'Timed 5 km again');
+      expect(back.retestResults.single.title, 'Timed 5 km');
+      expect(back.nextRetest, 3);
+    });
   });
 }

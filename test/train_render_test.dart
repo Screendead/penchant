@@ -31,6 +31,9 @@ import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/heart.dart';
+import 'package:tracker/insights/after_event.dart';
+import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -898,7 +901,12 @@ final Map<String, _Page> _pages = <String, _Page>{
   // Health shared under the old words, so the row asks again.
   'page-settings-coach': _page(
     profile: _week10Profile.copyWith(coachSeesHealth: true),
-    coach: const CoachState(runsPlan: true, seesHabits: true),
+    coach: const CoachState(
+      runsPlan: true,
+      seesHabits: true,
+      habitsWords: coachHabitsWords,
+      seesCalendar: true,
+    ),
     page: const TrainSettingsPage(),
     act: (WidgetTester tester) async {
       await tester.scrollUntilVisible(
@@ -926,6 +934,22 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-settings-habits-ask': _page(
     profile: _week10Profile,
     coach: const CoachState(),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.habitsLabel));
+    },
+  ),
+  'page-settings-calendar-ask': _page(
+    profile: _week10Profile,
+    coach: const CoachState(),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.calendarLabel));
+    },
+  ),
+  'page-settings-habits-again': _page(
+    profile: _week10Profile,
+    coach: const CoachState(seesHabits: true),
     page: const TrainSettingsPage(),
     act: (WidgetTester tester) async {
       await _tap(tester, find.text(TrainSettingsPage.habitsLabel));
@@ -1086,6 +1110,7 @@ void main() {
                 readinessProvider.overrideWithValue(page.readiness),
                 claudeAllowedProvider.overrideWithValue(true),
                 coachNoteFileProvider.overrideWithValue(null),
+                calendarSourceProvider.overrideWithValue(_FakeCalendar()),
                 watchWorkoutsProvider.overrideWithValue(
                   page.watch ? _FakeWatch(page.watchDone) : null,
                 ),
@@ -1256,3 +1281,15 @@ final Map<String, _Player> _players = <String, _Player>{
     size: Size(1100, 760),
   ),
 };
+
+class _FakeCalendar implements CalendarSource {
+  @override
+  Future<CalendarAccess> access() async => CalendarAccess.full;
+
+  @override
+  Future<bool> requestAccess() async => true;
+
+  @override
+  Future<List<CalendarEvent>> events(DateTime start, DateTime end) async =>
+      const <CalendarEvent>[];
+}
