@@ -156,6 +156,21 @@ the composer says listening, answering or speaking, with a glyph that moves only
 without an on-device model for the language, Talk reads replies aloud and the person types. Whether the phone's voice
 processing keeps the loudspeaker out of the microphone needs a run on a device; the echo check is the fallback.
 
+**Coach in the player** (`lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
+`test/train_player_coach_test.dart`; Jack, 2026-12-08). Where the coach can answer, the player's header has a
+microphone that opens a sheet over the session: this session's part of the chat, Talk on at once where the device can
+listen, quick replies ("Too heavy", "Too easy", "Add a set", "Something hurts") and a composer. The timers run on
+under it. Each turn's `TurnAsk.live` is the player itself (`LiveTurn`): the request carries `live` (the session as
+served, the step, set and sets done; `docs/fitness/coach-contract.md`, "What is sent"), and `swap_exercise` or
+`adjust_dose` naming its ref, or `end_session`, go to the run instead of `coachState`. A change touches only the
+steps ahead: `editLive` rebuilds the changed blocks with `blockForStep`, and `SessionRun.revise` keeps the steps done
+and maps the person's place by part, round, slot, set and side; the step under way keeps its clock unless it changed.
+`end_session` finishes the run as "Ended early" and Log it pops partial. The log's snapshot is the session as it
+ended: `servedInPlayer` (an `Expando` keyed by the plan the page opened) is read by `loggedSession`, so a swap mid-
+block logs the new variant for all of that step's sets. The ref is today's session with the served key, or
+`<today>/99` when readiness changed it since. Renders: `flutter test test/train_player_coach_test.dart
+--dart-define=RENDER_DIR=<dir>`.
+
 **Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`,
 `test/train_intake_render_test.dart`). About 100 questions in 15 sections, one section to a full-screen page, every
 question skippable, each answer saved as given into `coachState`'s `intake` through `IntakeStore` (wired by the

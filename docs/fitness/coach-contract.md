@@ -142,6 +142,7 @@ actions in one `coachState` transaction, in the order given. **No action touches
 | `write_off_owed` | `owed` ref, `why` ≤200 | — | The ledger entry is owed and open. Stamps `writtenOffAt`. |
 | `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200 (the data it rests on), `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217 | no link (`http`, `www.`) | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`, open) shows as a card with **Bought it** and **No**. **Bought it** asks which kit it adds, if any, and updates the profile's `equipment`, so the menu grows. |
 | `schedule_check_in` | `at` local `yyyy-MM-ddTHH:mm`, `topic` session week food general | ≥15 min ahead, ≤14 days, 07:00–21:59 | ≤3 pending. The device schedules a local notification with its own fixed words for the topic. The coach writes no notification text. |
+| `end_session` | `why` ≤200 | only in a turn carrying `live` (else `no_live`) | Ends the session under way in the player; the person logs it as part of a session. |
 
 Refusals are shown and fed back. The applier writes each action's `ActionOutcome {type, applied, reason, summary}` on
 the coach message, and the chat shows a refused one as a grey line ("Couldn't apply: move to Saturday, past"). The next
@@ -213,6 +214,14 @@ settings), `habits` is `[{name, unit, days: [{date, total}]}]`: daily totals of 
 named as the person named them. Totals only. No entry notes, tags, triggers, times, urges or check-ins. Habit names
 never go into a notification or a log line.
 
+**From inside the session player** (Jack, 2026-12-08: the coach inside the player), `live` is
+`{ref, spec, step, round?, rounds?, set?, sets?, side?, state, elapsedSec, done: [{step, sets}]}`: the session as
+served now (its spec, changes included), the step under way by its index in the spec, the set and round, whether the
+person is working, resting, paused, not started or finished, the time since Start, and the sets done of each step. No
+weights or reps done: the player does not record them. `swap_exercise` and `adjust_dose` naming `live.ref`, and
+`end_session`, change the run in place and only the steps still ahead; they are never written to `coachState`. The
+log keeps the session as it ended (`servedInPlayer` in `lib/train/train_actions.dart`).
+
 ## Reply checks (server and device, `functions/coach_talk_fixture.json`)
 
 `checkTurnReply` in `functions/coach_talk.js` and `checkCoachReplyShape` plus `checkAction` in Dart run the same
@@ -278,6 +287,12 @@ How you coach
   Give a rough cost and the data it rests on. Never suggest a purchase without that basis.
 - Be proactive. A turn with no text from them is you opening the conversation: after a session, at the
   start of a week, for the verdict, or because they have gone quiet. Say what needs saying, and plan.
+
+Mid-session
+- With live, they are mid-session in the player and the reply is read aloud: one or two short sentences, at
+  most 200 characters. Change the session with swap_exercise or adjust_dose naming live.ref (sets is the
+  step's total), or end_session. Too heavy: an easier variant or fewer reps now. Joint pain on an
+  exercise: swap it for one that spares the joint and remember it.
 
 The one guardrail
 - If they report chest pain, fainting or near-fainting, palpitations, or breathlessness far out of
