@@ -1,0 +1,125 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const fixture = require('./coach_talk_fixture.json');
+const talk = require('./coach_talk.js');
+const { buildEvidence } = require('./tools/coach-evidence.js');
+
+const request = () => JSON.parse(JSON.stringify({
+  v: 1,
+  triggers: ['message'],
+  text: 'Skipping today, wiped out.',
+  now: fixture.now,
+  profile: { age: 40, bodyKg: 82, weekdays: ['Monday', 'Wednesday', 'Friday'], time: '18:00', kit: ['dumbbells'] },
+  intake: { answers: [{ id: 'push.overall', section: 'push', q: 'How hard should I push you?', a: '9' }] },
+  memory: [{ id: 'm1', topic: 'injury', note: 'Left knee clicks.', at: '2026-12-01' }],
+  plan: {
+    readiness: 'go',
+    authored: { thisWeek: false, nextWeek: false },
+    days: [{ date: '2026-12-09', weekday: 'Wednesday', sessions: [{ ref: '2026-12-09/1', title: 'Strength A', kind: 'strength', minutes: 40 }] }],
+  },
+  logs: [],
+  ledger: [],
+  stats: null,
+  records: { verdicts: [], commendations: [], purchases: [], checkIns: [] },
+  meals: { recent: [], guide: ['Protein 104-143 g.'] },
+  chat: [{ role: 'person', at: '2026-12-08 19:00', text: 'Done.' }],
+  refused: [],
+  menu: fixture.menu,
+}));
+
+test('the committed evidence bundle is the tool\'s output from evidence.md', () => {
+  const committed = fs.readFileSync(path.join(__dirname, 'coach_evidence.md'), 'utf8');
+  assert.equal(committed, buildEvidence());
+});
+
+test('the evidence bundle and the prompt hold none of the removed screen\'s words', () => {
+  for (const banned of ['DSQ', 'Safety gate', 'PAR-Q', 'PACING', 'post-exertional', 'see a doctor', 'GP visit']) {
+    assert.ok(!talk.SYSTEM.includes(banned), banned);
+  }
+});
+
+test('validInput takes a request in the contract\'s shape', () => {
+  assert.deepEqual(talk.validInput(request()), request());
+});
+
+test('validInput refuses any key the contract does not list, at any level', () => {
+  const extras = [
+    (r) => { r.uid = 'someone'; },
+    (r) => { r.email = 'a@b.c'; },
+    (r) => { r.profile.birthYear = 1985; },
+    (r) => { r.plan.days[0].sessions[0].id = 'abc'; },
+    (r) => { r.memory[0].docId = 'x'; },
+    (r) => { r.now.zone = 'Europe/London'; },
+    (r) => { r.readinessReasons = ['Low HRV']; },
+    (r) => { r.urges = []; },
+  ];
+  for (const add of extras) {
+    const r = request();
+    add(r);
+    assert.equal(talk.validInput(r), null);
+  }
+});
+
+test('validInput refuses values out of bounds and incoherent turns', () => {
+  const bad = [
+    (r) => { r.text = 'x'.repeat(1001); },
+    (r) => { r.triggers = []; },
+    (r) => { r.triggers = ['retry']; },
+    (r) => { delete r.text; },
+    (r) => { r.chat = Array(21).fill(r.chat[0]); },
+    (r) => { r.menu[0].id = 'Goblet Squat'; },
+    (r) => { r.now.date = '9 Dec'; },
+    (r) => { r.text = 'hi\u0000'; },
+  ];
+  for (const change of bad) {
+    const r = request();
+    change(r);
+    assert.equal(talk.validInput(r), null);
+  }
+  const retry = request();
+  retry.triggers = ['retry'];
+  retry.retryOf = 'message';
+  assert.notEqual(talk.validInput(retry), null);
+});
+
+test('checkTurnReply gives the fixture\'s outcome for every case', () => {
+  for (const c of fixture.cases) {
+    const got = talk.checkTurnReply(c.reply, fixture.menu, fixture.now);
+    assert.equal(got.reason, c.expect, c.name);
+    if (c.expect === 'ok') assert.deepEqual(got.actions, c.actions, c.name);
+  }
+});
+
+test('the reply schema is a union of one closed object per action', () => {
+  const union = talk.REPLY_SCHEMA.properties.actions.items.anyOf;
+  assert.deepEqual(
+    union.map((a) => a.properties.type.const),
+    [
+      'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'remember', 'forget',
+      'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in',
+    ],
+  );
+  for (const a of union) assert.equal(a.additionalProperties, false);
+});
+
+test('coachTalk returns the reply and counts what the checks refused', async () => {
+  const reply = { message: 'Owed, not excused.', actions: [{ type: 'skip_session', session: '2026-12-09/1', owed: true, why: 'Tired is not ill.' }, { type: 'dance' }] };
+  const client = { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(reply) }] }) } };
+  const turn = await talk.coachTalk(client, request());
+  assert.equal(turn.reason, 'ok');
+  assert.deepEqual(turn.reply, reply);
+  assert.deepEqual(turn.types, ['skip_session', 'dance']);
+  assert.equal(turn.refused, 1);
+});
+
+test('coachTalk never throws', async () => {
+  const failing = { messages: { create: async () => { throw new Error('down'); } } };
+  assert.deepEqual(await talk.coachTalk(failing, request()), { reason: 'api_error' });
+  const bad = { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{' }] }) } };
+  assert.deepEqual(await talk.coachTalk(bad, request()), { reason: 'bad_json' });
+});

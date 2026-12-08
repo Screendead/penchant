@@ -21,6 +21,8 @@ const OWNED_COLLECTIONS = [
   'checkIns',
   'trainingProfiles',
   'trainingSessions',
+  'coachState',
+  'coachMessages',
 ];
 
 function validUid(uid) {

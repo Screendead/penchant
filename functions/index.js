@@ -21,6 +21,7 @@ const { verifiedCaller } = require('./caller.js');
 const letter = require('./letter.js');
 const analyst = require('./analyst.js');
 const coach = require('./coach.js');
+const coachTalk = require('./coach_talk.js');
 
 initializeApp();
 
@@ -292,6 +293,10 @@ const COACH_SDK_TIMEOUT_MS = 15000;
 // Both modes share it.
 const coachCap = new DailyCap(coach.DAILY_CAP);
 const tidyCap = new DailyCap(tagTidy.DAILY_CAP);
+// A turn of the coach's conversation: the person's messages and the device's
+// proactive turns share it. Inside the callable's 60 s and the app's 65 s.
+const coachTalkCap = new DailyCap(coachTalk.DAILY_CAP);
+const COACH_TALK_SDK_TIMEOUT_MS = 50000;
 // An investigation counts once, at its first step; later steps carry the
 // transcript from the device, which proves nothing, so steps are capped too.
 const investigationCap = new DailyCap(5);
@@ -403,6 +408,29 @@ exports.coachTrain = onCall({ ...CALLABLE, timeoutSeconds: 20 }, async (request)
   const answer = await coach.coach(client, input);
   logger.info('coachTrain', { mode: input.mode, reason: answer.reason.split(':')[0], health: input.health != null });
   return answer;
+});
+
+// Train's coach in conversation: one turn over what the device sends
+// (coach_talk.js says what that may hold). Logs the triggers, the reason
+// code, the action types and how many the checks refused, and whether Health
+// and habits were present: never the uid, the request or the reply.
+exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 60 }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to talk to your coach.');
+  requireVerified('coachTalk', request.auth);
+  const input = coachTalk.validInput(request.data);
+  if (input == null) throw new HttpsError('invalid-argument', 'The request is not in the expected form.');
+  const client = configuredClient('coachTalk', COACH_TALK_SDK_TIMEOUT_MS);
+  takeCap('coachTalk', coachTalkCap, request.auth.uid);
+  const turn = await coachTalk.coachTalk(client, input);
+  logger.info('coachTalk', {
+    triggers: input.triggers,
+    reason: turn.reason,
+    types: turn.types || [],
+    refused: turn.refused || 0,
+    health: input.health != null,
+    habits: input.habits != null,
+  });
+  return turn.reason === 'ok' ? { reason: 'ok', reply: turn.reply } : { reason: turn.reason };
 });
 
 // A question about the journal turned into SQL the device runs. Logs the

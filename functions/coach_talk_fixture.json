@@ -1,0 +1,1053 @@
+{
+  "now": {
+    "date": "2026-12-09",
+    "weekday": "Wednesday",
+    "time": "18:00"
+  },
+  "menu": [
+    {
+      "id": "goblet-squat-db",
+      "name": "Goblet squat",
+      "class": "strength",
+      "needs": [
+        "dumbbells"
+      ]
+    },
+    {
+      "id": "split-squat",
+      "name": "Split squat",
+      "class": "strength",
+      "perSide": true
+    },
+    {
+      "id": "push-up",
+      "name": "Push-up",
+      "class": "strength"
+    },
+    {
+      "id": "walk",
+      "name": "Walk",
+      "class": "cardio"
+    },
+    {
+      "id": "brisk-walk",
+      "name": "Brisk walk",
+      "class": "cardio"
+    },
+    {
+      "id": "mobility",
+      "name": "Mobility",
+      "class": "mobility"
+    },
+    {
+      "id": "warm-up",
+      "name": "Warm-up",
+      "class": "mobility"
+    }
+  ],
+  "cases": [
+    {
+      "name": "a message alone",
+      "reply": {
+        "message": "You skipped twice. Not again.",
+        "actions": []
+      },
+      "expect": "ok",
+      "actions": []
+    },
+    {
+      "name": "actions may be left out",
+      "reply": {
+        "message": "Noted."
+      },
+      "expect": "ok",
+      "actions": []
+    },
+    {
+      "name": "a link in the message",
+      "reply": {
+        "message": "Buy it at www.example.com",
+        "actions": []
+      },
+      "expect": "shape",
+      "actions": []
+    },
+    {
+      "name": "an empty message",
+      "reply": {
+        "message": "  ",
+        "actions": []
+      },
+      "expect": "shape",
+      "actions": []
+    },
+    {
+      "name": "actions not a list",
+      "reply": {
+        "message": "Hi",
+        "actions": {}
+      },
+      "expect": "shape",
+      "actions": []
+    },
+    {
+      "name": "moves and skips",
+      "reply": {
+        "message": "Moved.",
+        "actions": [
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-12"
+          },
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-08"
+          },
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-10"
+          },
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-30"
+          },
+          {
+            "type": "dance",
+            "session": "2026-12-10/1"
+          },
+          {
+            "type": "skip_session",
+            "session": "2026-12-09/1",
+            "owed": true
+          },
+          {
+            "type": "skip_session",
+            "session": "2026-12-09/1",
+            "owed": true,
+            "why": "Said he was too tired."
+          },
+          {
+            "type": "skip_session",
+            "session": "2026-12-08/1",
+            "owed": false,
+            "why": "Ill."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "past",
+        "same_day",
+        "too_far",
+        "unknown_type",
+        "shape",
+        null,
+        "past"
+      ]
+    },
+    {
+      "name": "weeks",
+      "reply": {
+        "message": "Your week.",
+        "actions": [
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "day": "2026-12-16",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-07",
+            "sessions": [
+              {
+                "day": "2026-12-10",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-07",
+            "sessions": [
+              {
+                "day": "2026-12-08",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-15",
+            "sessions": [
+              {
+                "day": "2026-12-15",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-21",
+            "sessions": [
+              {
+                "day": "2026-12-21",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-21",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "barbell-squat",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "walk",
+                          "seconds": 1200
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 2,
+                          "reps": "10"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "easy",
+                  "title": "Long one",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "walk",
+                          "seconds": 7200
+                        },
+                        {
+                          "variant": "walk",
+                          "seconds": 3600
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "past",
+        "week_start",
+        "week_start",
+        "day",
+        "off_menu",
+        "dose",
+        "kind",
+        "per_day",
+        "minutes"
+      ]
+    },
+    {
+      "name": "swaps and doses",
+      "reply": {
+        "message": "Changed.",
+        "actions": [
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "goblet-squat-db",
+            "to": "split-squat"
+          },
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "push-up",
+            "to": "walk"
+          },
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "push-up",
+            "to": "bench-press"
+          },
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "push-up",
+            "to": "push-up"
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-10/1",
+            "step": 1,
+            "sets": 4,
+            "reps": "10-15"
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-10/1",
+            "step": 1,
+            "sets": 9
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-10/1",
+            "step": 1
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-01/1",
+            "step": 0,
+            "rounds": 2
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "kind",
+        "off_menu",
+        "same",
+        null,
+        "shape",
+        "shape",
+        "past"
+      ]
+    },
+    {
+      "name": "meals and verdicts",
+      "reply": {
+        "message": "Logged.",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "time": "19:30",
+            "text": "Chicken curry and two pints",
+            "proteinG": 45,
+            "kcal": 1600
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-10",
+            "text": "Tomorrow's lunch"
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-01",
+            "text": "Old"
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Huge",
+            "kcal": 9000
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-11-30",
+            "grade": "C",
+            "text": "Two of four done."
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-12-07",
+            "grade": "B",
+            "text": "Too early."
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-11-16",
+            "grade": "B",
+            "text": "Too late."
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-11-30",
+            "grade": "E",
+            "text": "No E."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "future",
+        "too_old",
+        "shape",
+        null,
+        "early",
+        "late",
+        "shape"
+      ]
+    },
+    {
+      "name": "check-ins, purchases, memory",
+      "reply": {
+        "message": "Set.",
+        "actions": [
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-10T08:00",
+            "topic": "session"
+          },
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-09T18:10",
+            "topic": "general"
+          },
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-10T23:00",
+            "topic": "food"
+          },
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-30T08:00",
+            "topic": "week"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "A 16 kg kettlebell",
+            "why": "Your goblet squats have outgrown the dumbbells.",
+            "basis": "12 reps at RIR 0 for three weeks.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Kettlebell",
+            "why": "See https://shop.example",
+            "basis": "Reps.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Kettlebell",
+            "why": "Load.",
+            "basis": "Reps.",
+            "costLow": 70,
+            "costHigh": 40,
+            "currency": "GBP"
+          },
+          {
+            "type": "remember",
+            "note": "Left knee clicks on lunges.",
+            "topic": "injury"
+          },
+          {
+            "type": "remember",
+            "note": "Something",
+            "topic": "gossip"
+          },
+          {
+            "type": "forget",
+            "memory": "m3"
+          },
+          {
+            "type": "forget",
+            "memory": "note-3"
+          },
+          {
+            "type": "commend",
+            "title": "Ran the hill",
+            "text": "You did all six reps."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "past",
+        "hour",
+        "too_far",
+        null,
+        "shape",
+        "shape",
+        null,
+        "shape",
+        null,
+        "shape",
+        null
+      ]
+    },
+    {
+      "name": "intake questions and write-offs",
+      "reply": {
+        "message": "Answer these.",
+        "actions": [
+          {
+            "type": "ask_intake",
+            "section": "diet",
+            "kind": "number",
+            "text": "How many pints in a normal week?",
+            "low": 0,
+            "high": 60,
+            "unit": "pints"
+          },
+          {
+            "type": "ask_intake",
+            "section": "diet",
+            "kind": "choice",
+            "text": "Pick one",
+            "choices": [
+              "Only"
+            ]
+          },
+          {
+            "type": "ask_intake",
+            "section": "now",
+            "kind": "scale",
+            "text": "How flat?",
+            "low": 1,
+            "high": 20
+          },
+          {
+            "type": "write_off_owed",
+            "owed": "2026-11-20/1",
+            "why": "Too old to be worth it."
+          },
+          {
+            "type": "write_off_owed",
+            "owed": "last tuesday",
+            "why": "x"
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "shape",
+        "shape",
+        null,
+        "shape"
+      ]
+    },
+    {
+      "name": "past twelve actions",
+      "reply": {
+        "message": "Lots.",
+        "actions": [
+          {
+            "type": "remember",
+            "note": "n0",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n1",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n2",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n3",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n4",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n5",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n6",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n7",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n8",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n9",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n10",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n11",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n12",
+            "topic": "other"
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "too_many"
+      ]
+    }
+  ]
+}
