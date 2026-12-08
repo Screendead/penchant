@@ -113,3 +113,12 @@ coach's store), and a last page listing every answer with the "Let the coach run
 `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask) and `/train/answers`. Ids are stable:
 answers and their history are keyed by them. Weight, resting heart rate, kit, days and time also update the profile.
 `docs/fitness/coach-contract.md`, "Intake", has the rules.
+
+**Rewards and standing** (`lib/train/rewards/`, `test/train_ledger_test.dart`, `test/train_rewards_render_test.dart`;
+the rules are in `docs/fitness/coach-contract.md`). `ledger_engine.dart` is pure: it closes days into the coach's
+ledger, reads each entry's status from the logs (never the current plan), and derives owed sessions, streaks,
+standing (replayed in day order, clamped 0 to 1000) and the medals due. Medals, commendations, verdicts and the two
+high-water marks are never taken away. Distance medals read workout distance from Health on the device
+(`workoutDistance` in `HealthChannel.swift`), never sent. The UI draws medals in `medal_glyph.dart` from theme colours,
+tiers told apart by rim shape; the award moment fades in still under reduce motion. Render with
+`flutter test test/train_rewards_render_test.dart --dart-define=RENDER_DIR=<dir>` and look after changing a glyph.
