@@ -20,6 +20,10 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach.dart';
+import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/talk.dart' show coachCallProvider;
+import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/rewards/rewards_strip.dart';
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
@@ -104,6 +108,8 @@ class TrainPage extends ConsumerStatefulWidget {
   static const String coachSentHealth =
       'Sent: your plan, the last two weeks’ logs, the meal guide and '
       'Health’s weekly figures';
+  static const String talkToCoach = 'Talk to your coach';
+  static const String tellCoach = 'Tell your coach about you';
   static const String coachFailed =
       'Your coach couldn’t write a note just now. Try again later.';
   static const String deleteTitle = 'Delete this log?';
@@ -657,12 +663,23 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const CardFoot(TrainPage.watchRefused),
       const SizedBox(height: DialSpace.m),
       progress,
+      const RewardsStrip(),
       if (state.week < programmeWeeks())
         TextButton(
           onPressed: _saving ? null : () => _moveTo(profile, state.week + 1),
           child: const ButtonWords(TrainPage.moveUpLabel),
         ),
       ?_coach(profile, state, upcoming, logs, today),
+      if (ref.watch(coachCallProvider) != null) ...<Widget>[
+        FilledButton.tonal(
+          onPressed: () => Navigator.of(context).pushNamed(CoachChatPage.route),
+          child: const ButtonWords(TrainPage.talkToCoach),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pushNamed(IntakePage.route),
+          child: const ButtonWords(TrainPage.tellCoach),
+        ),
+      ],
       ...recent,
       const SizedBox(height: DialSpace.m),
       MealCard(

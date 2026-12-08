@@ -60,8 +60,12 @@ abstract interface class CoachStore {
   /// The newest [limit] messages, newest first.
   Stream<List<StoredMessage>> watchMessages(String uid, {int limit});
 
-  /// Writes [message] and returns its id.
-  Future<String> addMessage(String uid, CoachMessage message);
+  /// A fresh message id, for a record that must name its message before it
+  /// is written.
+  String newMessageId();
+
+  /// Writes [message] under [id] (or a fresh one) and returns the id.
+  Future<String> addMessage(String uid, CoachMessage message, {String? id});
 }
 
 /// The state's bytes before sealing, refused past [maxStateBytes].
@@ -187,12 +191,20 @@ class FirestoreCoachStore implements CoachStore {
   }
 
   @override
-  Future<String> addMessage(String uid, CoachMessage message) async {
+  String newMessageId() =>
+      _firestore.collection(coachMessagesCollection).doc().id;
+
+  @override
+  Future<String> addMessage(
+    String uid,
+    CoachMessage message, {
+    String? id,
+  }) async {
     final FieldSealer? sealer = _sealer;
     if (sealer == null) throw const CoachStateRefused('no_key');
     final DocumentReference<Map<String, dynamic>> doc = _firestore
         .collection(coachMessagesCollection)
-        .doc();
+        .doc(id);
     final Uint8List envelope = await sealer.seal(
       fitMessage(message).toJson(),
       context: sealContext(coachMessagesCollection, doc.id),

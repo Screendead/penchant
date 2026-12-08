@@ -1,0 +1,288 @@
+// One coach turn end to end (docs/fitness/coach-contract.md, "Architecture"):
+// the person's words are written first, so they stay in the chat whatever
+// happens; then the request goes to `coachTalk`, the reply is read and
+// checked again, its actions are applied in one transaction, and the
+// coach's message is written with what became of each.
+
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/firebase_init.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/coach.dart' show CoachHealth, coachHealthProvider;
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/apply.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/coach/turn.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/nutrition.dart';
+import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/programme.dart';
+
+/// The device waits this long; the callable gives up at 60 s.
+const Duration coachTalkTimeout = Duration(seconds: 65);
+
+/// What a turn that failed shows under the person's words, with Retry.
+enum TalkFailure {
+  enough('That’s enough for today'),
+  offline('You’re offline'),
+  noKey('This device has no journal key'),
+  busy('The plan changed on another device; try again'),
+  full('Your coach’s notes are full'),
+  other('Something went wrong');
+
+  const TalkFailure(this.words);
+  final String words;
+}
+
+class TalkResult {
+  const TalkResult.ok() : failure = null;
+  const TalkResult.failed(TalkFailure this.failure);
+
+  final TalkFailure? failure;
+  bool get ok => failure == null;
+}
+
+/// A turn as asked for, kept so Retry can send it again.
+class TurnAsk {
+  const TurnAsk({required this.triggers, this.text, this.checkInTopic});
+
+  final List<CoachTrigger> triggers;
+  final String? text;
+  final CheckInTopic? checkInTopic;
+}
+
+typedef CoachCall =
+    Future<Object?> Function(Map<String, Object?> data, Duration timeout);
+
+final Provider<CoachCall?> coachCallProvider = Provider<CoachCall?>((ref) {
+  if (useFirebaseEmulators) return null;
+  if (ref.watch(userProvider).value == null) return null;
+  if (!ref.watch(claudeAllowedProvider)) return null;
+  return (Map<String, Object?> data, Duration timeout) =>
+      callClaude('coachTalk', timeout, data);
+});
+
+class CoachTalk {
+  CoachTalk(this.ref);
+
+  final Ref ref;
+
+  /// Runs one turn. [retryOf] is set when the person tapped Retry: the
+  /// person's words are already in the chat and are not written again.
+  Future<TalkResult> turn(TurnAsk ask, {CoachTrigger? retryOf}) async {
+    final CoachCall? call = ref.read(coachCallProvider);
+    final User? user = ref.read(userProvider).value;
+    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    final List<SessionLog>? logs = ref.read(sessionLogsProvider).value;
+    if (call == null || user == null || profile == null || logs == null) {
+      return const TalkResult.failed(TalkFailure.other);
+    }
+    final CoachStore store = ref.read(coachStoreProvider);
+    final DateTime now = clock.now();
+    final String? text = ask.text;
+    try {
+      if (text != null && retryOf == null) {
+        await store.addMessage(
+          user.uid,
+          CoachMessage(role: MessageRole.person, at: now, text: text),
+        );
+      }
+    } on CoachStateRefused {
+      return const TalkResult.failed(TalkFailure.noKey);
+    }
+
+    final CoachState state =
+        ref.read(coachStateProvider).value ?? const CoachState();
+    final Readiness readiness = ref.read(readinessProvider);
+    final CoachMenu menu = coachMenu(profile.equipment, cardio: profile.cardio);
+    final List<ScheduledSession> table = upcoming(
+      profile: profile,
+      logs: logs,
+      readiness: readiness,
+      now: now,
+      days: planAheadDays + 1,
+    );
+    final List<ScheduledSession> plan = upcoming(
+      profile: profile,
+      logs: logs,
+      readiness: readiness,
+      now: now,
+      days: planAheadDays + 1,
+      authored: state.weeks,
+      menu: menu,
+    );
+    final List<CoachMessage> chat = <CoachMessage>[
+      for (final StoredMessage m
+          in (ref.read(coachMessagesProvider).value ?? const <StoredMessage>[])
+              .reversed)
+        m.message,
+      if (text != null && retryOf == null)
+        CoachMessage(role: MessageRole.person, at: now, text: text),
+    ];
+    final List<ActionOutcome> refused =
+        chat.reversed
+            .where((CoachMessage m) => m.role == MessageRole.coach)
+            .firstOrNull
+            ?.outcomes ??
+        const <ActionOutcome>[];
+    final TrainState? train = ref.read(trainStateProvider).value;
+    final CoachHealth? health = profile.coachSeesHealth
+        ? await _health()
+        : null;
+
+    final Map<String, Object?> request = coachTurnRequest(
+      triggers: retryOf == null
+          ? ask.triggers
+          : <CoachTrigger>[CoachTrigger.retry],
+      retryOf: retryOf,
+      text: text,
+      checkInTopic: ask.checkInTopic,
+      now: now,
+      profile: profile,
+      state: state,
+      upcoming: plan,
+      readiness: readiness,
+      logs: logs,
+      chat: chat
+          .where((CoachMessage m) => m.role != MessageRole.event)
+          .toList(),
+      refused: refused,
+      menu: menu,
+      mealGuide: nutritionFor(
+        profile,
+        strengthDay: plan.any(
+          (ScheduledSession s) =>
+              s.plan.kind == SessionKind.strength &&
+              s.at.day == now.day &&
+              s.at.month == now.month,
+        ),
+      ).lines,
+      week: train?.week,
+      weeks: programmeWeeks(),
+      lighterWeek: train?.lighterWeek ?? false,
+      health: health == null
+          ? null
+          : CoachHealthShare(
+              hrvMs: health.hrvMs,
+              hrvMsLastWeek: health.hrvMsLastWeek,
+              restingHr: health.restingHr,
+              restingHrLastWeek: health.restingHrLastWeek,
+              sleepHours: health.sleepHours,
+              sleepHoursLastWeek: health.sleepHoursLastWeek,
+              vo2Max: health.vo2Max,
+              vo2MaxBefore: health.vo2MaxBefore,
+            ),
+    );
+
+    final Object? answer;
+    try {
+      answer = await call(request, coachTalkTimeout).timeout(coachTalkTimeout);
+    } on FirebaseFunctionsException catch (e) {
+      return TalkResult.failed(switch (e.code) {
+        'resource-exhausted' => TalkFailure.enough,
+        'unavailable' => TalkFailure.offline,
+        _ => TalkFailure.other,
+      });
+    } catch (_) {
+      return const TalkResult.failed(TalkFailure.other);
+    }
+    final CoachReply? reply = answer is Map && answer['reason'] == 'ok'
+        ? CoachReply.fromJson(answer['reply'])
+        : null;
+    if (reply == null) return const TalkResult.failed(TalkFailure.other);
+
+    Applied? applied;
+    try {
+      await store.update(user.uid, (CoachState current) {
+        final Applied a = applyActions(
+          state: current,
+          actions: reply.actions,
+          menu: menu,
+          now: now,
+          table: table,
+          logs: logs,
+          newMessageId: store.newMessageId,
+        );
+        applied = a;
+        return a.state.copyWith(lastContactAt: now);
+      });
+    } on CoachStateRefused catch (e) {
+      return TalkResult.failed(switch (e.reason) {
+        'state_full' => TalkFailure.full,
+        'no_key' => TalkFailure.noKey,
+        _ => TalkFailure.other,
+      });
+    } on FirebaseException catch (e) {
+      return TalkResult.failed(
+        e.code == 'unavailable' ? TalkFailure.offline : TalkFailure.busy,
+      );
+    }
+
+    final Applied done = applied!;
+    final DateTime at = clock.now();
+    await store.addMessage(
+      user.uid,
+      CoachMessage(
+        role: MessageRole.coach,
+        at: at,
+        text: reply.message,
+        trigger: retryOf ?? ask.triggers.first,
+        outcomes: done.outcomes,
+      ),
+    );
+    for (final (int i, ExtraMessage m) in done.extra.indexed) {
+      final CoachMessage x = m.message;
+      await store.addMessage(
+        user.uid,
+        CoachMessage(
+          role: x.role,
+          at: at.add(Duration(milliseconds: i + 1)),
+          text: x.text,
+          verdictWeek: x.verdictWeek,
+          verdictGrade: x.verdictGrade,
+          commendation: x.commendation,
+        ),
+        id: m.id,
+      );
+    }
+    return const TalkResult.ok();
+  }
+
+  Future<CoachHealth?> _health() async {
+    try {
+      return await ref.read(coachHealthProvider.future);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// "Let the coach run my plan" and "Share my habits with the coach".
+  Future<void> setSwitches({bool? runsPlan, bool? seesHabits}) async {
+    final User? user = ref.read(userProvider).value;
+    if (user == null) return;
+    final DateTime now = clock.now();
+    await ref
+        .read(coachStoreProvider)
+        .update(
+          user.uid,
+          (CoachState s) => s.copyWith(
+            runsPlan: runsPlan,
+            seesHabits: seesHabits,
+            takenOverAt: runsPlan == true && s.takenOverAt == null ? now : null,
+          ),
+        );
+  }
+}
+
+final Provider<CoachTalk> coachTalkProvider = Provider<CoachTalk>(
+  CoachTalk.new,
+);
