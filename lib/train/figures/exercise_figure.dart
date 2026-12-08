@@ -1,0 +1,338 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import 'figures.dart';
+import 'pose.dart';
+
+/// Ids every figure has a drawing for.
+const List<String> figureIds = <String>[
+  'squat',
+  'splitSquat',
+  'reverseLunge',
+  'stepUp',
+  'romanianDeadlift',
+  'oneLegDeadlift',
+  'hipThrust',
+  'calfRaise',
+  'legCurl',
+  'pushUp',
+  'pikePushUp',
+  'floorPress',
+  'overheadPress',
+  'row',
+  'pullUp',
+  'hollowHold',
+  'sidePlank',
+  'plank',
+  'swing',
+  'walk',
+  'briskWalk',
+  'run',
+  'cycle',
+  'rowErg',
+  'elliptical',
+  'stairs',
+  'breathe',
+  'stretch',
+  'generic',
+];
+
+FigureDef _def(String id) => figureDefs[id] ?? figureDefs['generic']!;
+
+/// An animated side-view drawing of how an exercise moves, looping at the movement's own tempo.
+class ExerciseFigure extends StatefulWidget {
+  const ExerciseFigure({
+    super.key,
+    required this.figure,
+    this.size = 220,
+    this.animate = true,
+  });
+
+  /// One of [figureIds]; an unknown id draws 'generic'.
+  final String figure;
+
+  /// The width and height of the square it paints in.
+  final double size;
+
+  /// False, or with animations disabled, it shows the key pose still.
+  final bool animate;
+
+  @override
+  State<ExerciseFigure> createState() => _ExerciseFigureState();
+}
+
+class _ExerciseFigureState extends State<ExerciseFigure>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _loop = AnimationController(
+    vsync: this,
+    duration: _period(widget.figure),
+  );
+
+  static Duration _period(String id) =>
+      Duration(milliseconds: (_def(id).seconds * 1000).round());
+
+  @override
+  void didUpdateWidget(ExerciseFigure old) {
+    super.didUpdateWidget(old);
+    if (old.figure != widget.figure) {
+      _loop.duration = _period(widget.figure);
+      if (_loop.isAnimating) _loop.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool moving =
+        widget.animate && !MediaQuery.disableAnimationsOf(context);
+    if (moving && !_loop.isAnimating) {
+      _loop.repeat();
+    } else if (!moving && _loop.isAnimating) {
+      _loop.stop();
+    }
+    if (!moving) {
+      return ExerciseFigureFrame(figure: widget.figure, size: widget.size);
+    }
+    return AnimatedBuilder(
+      animation: _loop,
+      builder: (BuildContext context, Widget? _) => ExerciseFigureFrame(
+        figure: widget.figure,
+        size: widget.size,
+        t: _loop.value,
+      ),
+    );
+  }
+}
+
+/// One frame of a figure's loop: [t] from 0 to 1, or its still pose when null.
+class ExerciseFigureFrame extends StatelessWidget {
+  const ExerciseFigureFrame({
+    super.key,
+    required this.figure,
+    this.size = 220,
+    this.t,
+  });
+
+  final String figure;
+  final double size;
+  final double? t;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final FigureDef def = _def(figure);
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _FigurePainter(
+        figure: figure,
+        def: def,
+        t: t ?? def.still,
+        body: scheme.onSurface,
+        accent: scheme.primary,
+        prop: scheme.outline,
+        ground: scheme.surface,
+      ),
+    );
+  }
+}
+
+final Map<String, Rect> _bounds = <String, Rect>{};
+
+Rect _boundsOf(String id, FigureDef def) => _bounds.putIfAbsent(id, () {
+  double l = double.infinity, b = double.infinity;
+  double r = -double.infinity, top = -double.infinity;
+  for (int i = 0; i < 24; i++) {
+    for (final Offset p in def.rig(i / 24).points) {
+      l = math.min(l, p.dx);
+      r = math.max(r, p.dx);
+      b = math.min(b, p.dy);
+      top = math.max(top, p.dy);
+    }
+  }
+  if (def.floor) b = math.min(b, 0);
+  final Rect body = Rect.fromLTRB(l, b, r, top + Bones.headRadius);
+  return def.extent == null ? body : body.expandToInclude(def.extent!);
+});
+
+class _FigurePainter extends CustomPainter {
+  _FigurePainter({
+    required this.figure,
+    required this.def,
+    required this.t,
+    required this.body,
+    required this.accent,
+    required this.prop,
+    required this.ground,
+  });
+
+  final String figure;
+  final FigureDef def;
+  final double t;
+  final Color body, accent, prop, ground;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect world = _boundsOf(figure, def);
+    final double span = math.max(2.2, math.max(world.width, world.height) + 0.35);
+    final double scale = size.width / span;
+    final Offset centre = world.center;
+    Offset map(Offset p) => Offset(
+      size.width / 2 + (p.dx - centre.dx) * scale,
+      size.height / 2 - (p.dy - centre.dy) * scale,
+    );
+
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    final double stroke = size.width * 0.034;
+    final Rig r = def.rig(t);
+    final _Props props = _Props(canvas, map, scale, prop, stroke * 0.55);
+
+    if (def.floor) {
+      final Paint floor = Paint()
+        ..color = prop
+        ..strokeWidth = stroke * 0.4
+        ..strokeCap = StrokeCap.round;
+      final double y = map(Offset.zero).dy + stroke * 0.5;
+      canvas.drawLine(Offset(stroke, y), Offset(size.width - stroke, y), floor);
+      if (def.scroll > 0) {
+        final Paint mark = floor..color = prop.withValues(alpha: 0.5);
+        final double step = 0.5 * scale;
+        final double shift = (t * def.scroll * scale) % step;
+        for (double x = -shift; x < size.width + step; x += step) {
+          canvas.drawLine(
+            Offset(x, y + stroke * 0.8),
+            Offset(x + step * 0.3, y + stroke * 0.8),
+            mark,
+          );
+        }
+      }
+    }
+    def.back?.call(props, r, t);
+
+    if (def.trace != null) {
+      final Path path = Path();
+      for (int i = 0; i <= 48; i++) {
+        final Offset p = map(def.rig(i / 48)[def.trace!]);
+        i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = accent.withValues(alpha: 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke * 0.3
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+
+    void seg(String name, String a, String b, {bool far = false}) {
+      final bool hot = def.highlight.contains(name);
+      final double alpha = switch ((hot, far)) {
+        (true, false) => 1,
+        (false, false) => 0.62,
+        (true, true) => 0.42,
+        (false, true) => 0.26,
+      };
+      canvas.drawLine(
+        map(r[a]),
+        map(r[b]),
+        Paint()
+          ..color = Color.alphaBlend(
+            (hot ? accent : body).withValues(alpha: alpha),
+            ground,
+          )
+          ..strokeWidth = stroke
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    void leg(String s, {bool far = false}) {
+      seg('thigh$s', 'hip', 'knee$s', far: far);
+      seg('shin$s', 'knee$s', 'ankle$s', far: far);
+      seg('foot$s', 'heel$s', 'toe$s', far: far);
+    }
+
+    void arm(String s, {bool far = false}) {
+      seg('upper$s', 'shoulder', 'elbow$s', far: far);
+      seg('fore$s', 'elbow$s', 'wrist$s', far: far);
+    }
+
+    arm('2', far: true);
+    leg('2', far: true);
+    leg('');
+    seg('torso', 'hip', 'shoulder');
+    seg('neck', 'shoulder', 'neck');
+    canvas.drawCircle(
+      map(r['head']),
+      (Bones.headRadius + 0.02) * scale,
+      Paint()..color = Color.alphaBlend(body.withValues(alpha: 0.62), ground),
+    );
+    arm('');
+    def.front?.call(props, r, t);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_FigurePainter old) =>
+      old.t != t ||
+      old.figure != figure ||
+      old.body != body ||
+      old.accent != accent ||
+      old.prop != prop ||
+      old.ground != ground;
+}
+
+class _Props implements PropCanvas {
+  _Props(this.canvas, this.map, this.scale, this.color, this.stroke);
+
+  final Canvas canvas;
+  final Offset Function(Offset) map;
+  final double scale, stroke;
+  final Color color;
+
+  Paint _line(double weight, bool faint) => Paint()
+    ..color = faint ? color.withValues(alpha: 0.45) : color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = stroke * weight
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+
+  @override
+  void line(Offset a, Offset b, {double weight = 1, bool faint = false}) =>
+      canvas.drawLine(map(a), map(b), _line(weight, faint));
+
+  @override
+  void circle(Offset c, double r, {bool fill = true}) {
+    if (fill) canvas.drawCircle(map(c), r * scale, Paint()..color = color);
+    canvas.drawCircle(map(c), r * scale, _line(1, false));
+  }
+
+  @override
+  void box(Rect r, {double radius = 0.03}) {
+    final Rect rect = Rect.fromPoints(map(r.topLeft), map(r.bottomRight));
+    final RRect rr = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(radius * scale),
+    );
+    canvas.drawRRect(rr, Paint()..color = color.withValues(alpha: 0.18));
+    canvas.drawRRect(rr, _line(1, false));
+  }
+
+  @override
+  void path(List<Offset> points, {bool faint = false, bool close = false}) {
+    final Path p = Path();
+    for (int i = 0; i < points.length; i++) {
+      final Offset o = map(points[i]);
+      i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+    }
+    if (close) p.close();
+    canvas.drawPath(p, _line(1, faint));
+  }
+}
