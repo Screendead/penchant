@@ -609,9 +609,19 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   ownerID query that backup and delete use is allowed.
 - The file envelope's overhead is 29 bytes (12 nonce, 16 tag, 1 version), not 33; `validSealedLarge` uses 29.
 - `CoachStore` writes outside `TrackerWrites`; the turn controller is `lib/train/coach/talk.dart`.
-- Not yet built: proactive turns and notifications 6050 to 6053, the ledger closing days, the Health,
-  Habits and "run my plan" switches in Settings, `results` in the request, restore and export of the two
-  collections (so `Account.ownedCollections` does not list them yet), and Dart tests of the applier.
+- Wired after the merge of the intake and rewards: `intakeCoachStateProvider` and `intakeStoreProvider`
+  (`CoachIntakeStore`, which holds edits made offline and retries every 30 s, and starts an `intakeDone`
+  turn only while the coach runs the plan); `rewardsInputsProvider` from the coach state, every log
+  (`everySessionLogProvider`, the 120-day query with no window) and Health's workout distance;
+  `coachMessageTextProvider` through `CoachStore.readMessage`; `RewardsStrip` on Train, opening
+  `RewardsPage` at `/train/record`. A log's `LogFact.sets` is empty (no `results` yet), so no personal
+  best is found. The home kit question leaves `Equipment.gym` to `kit.gym`.
+- Not yet built: proactive turns and notifications 6050 to 6053, the ledger closing days (`closeDays`
+  is never called, so the ledger stays empty outside tests), storing `newMedals`, `longestStreak` and
+  `bestLevel`, the award moment, `OwedCard` and "Make it up" on Train, `IntakeCard` on Train,
+  `stats: coachStats(...)` in `turn.dart`, the Health, Habits and "run my plan" switches in Settings,
+  `results` in the request, restore and export of the two collections (so `Account.ownedCollections`
+  does not list them yet), and Dart tests of the applier.
 
 ## The three PRs
 

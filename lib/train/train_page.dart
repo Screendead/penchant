@@ -665,7 +665,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const CardFoot(TrainPage.watchRefused),
       const SizedBox(height: DialSpace.m),
       progress,
-      ...?_rewards(),
+      ?_rewards(),
       if (state.week < programmeWeeks())
         TextButton(
           onPressed: _saving ? null : () => _moveTo(profile, state.week + 1),
@@ -698,17 +698,14 @@ class _TrainPageState extends ConsumerState<TrainPage> {
 
   // The coach's card; none where it cannot work (an emulator build).
   /// The standing strip, once the coach has a state.
-  List<Widget>? _rewards() {
+  Widget? _rewards() {
     final RewardsView? view = ref.watch(rewardsViewProvider).value;
     if (view == null) return null;
-    return <Widget>[
-      const SizedBox(height: DialSpace.m),
-      RewardsStrip(
-        stats: view.stats,
-        latest: view.latest,
-        onTap: () => Navigator.of(context).pushNamed(RewardsPage.route),
-      ),
-    ];
+    return RewardsStrip(
+      stats: view.stats,
+      latest: view.latest,
+      onTap: () => Navigator.of(context).pushNamed(RewardsPage.route),
+    );
   }
 
   Widget? _coach(

@@ -700,6 +700,7 @@ typedef _Page = ({
   TrainingProfile? profile,
   List<SessionLog> logs,
   CoachState? coach,
+  double width,
   Readiness readiness,
   bool watch,
   bool watchAsked,
@@ -713,6 +714,7 @@ _Page _page({
   TrainingProfile? profile,
   List<SessionLog> logs = const <SessionLog>[],
   CoachState? coach,
+  double width = 390,
   Readiness readiness = const Readiness.unknown(),
   bool watch = false,
   bool watchAsked = true,
@@ -724,6 +726,7 @@ _Page _page({
   profile: profile,
   logs: logs,
   coach: coach,
+  width: width,
   readiness: readiness,
   watch: watch,
   watchAsked: watchAsked,
@@ -825,6 +828,12 @@ final Map<String, _Page> _pages = <String, _Page>{
     profile: _week10Profile,
     logs: _week10Logs(_week10Profile, today: false),
     coach: _coachWithRecord(_week10Profile),
+  ),
+  'page-day-record-wide': _page(
+    profile: _week10Profile,
+    logs: _week10Logs(_week10Profile, today: false),
+    coach: _coachWithRecord(_week10Profile),
+    width: 1100,
   ),
   'page-day-watch': _page(
     profile: _intervalsProfile,
@@ -990,14 +999,14 @@ void main() {
       testWidgets('renders Train, ${scene.key}, $look', (
         WidgetTester tester,
       ) async {
+        final _Page page = scene.value;
         tester.view.devicePixelRatio = 2;
-        tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+        tester.view.physicalSize = Size(page.width * 2, 844 * 2);
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         tester.platformDispatcher.textScaleFactorTestValue = textScale;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final _Page page = scene.value;
         SharedPreferences.setMockInitialValues(<String, Object>{
           'trainWatchAsked': page.watchAsked,
         });
@@ -1064,7 +1073,7 @@ void main() {
           if (extra > 0 &&
               page.check == null &&
               scene.key != 'page-log-sheet') {
-            tester.view.physicalSize = Size(390 * 2, (844 + extra) * 2);
+            tester.view.physicalSize = Size(page.width * 2, (844 + extra) * 2);
             await tester.pumpAndSettle();
           }
         });

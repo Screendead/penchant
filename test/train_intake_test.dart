@@ -186,8 +186,10 @@ void main() {
       }
       final List<String> kit = intakeQuestion('kit.have')!.choices;
       for (final Equipment e in Equipment.values) {
+        if (e == Equipment.gym) continue;
         expect(kit, contains(equipmentWord(e)));
       }
+      expect(intakeQuestion('kit.gym')!.kind, IntakeKind.yesNo);
       expect(intakeQuestion('schedule.days')!.choices, weekdayChoices);
     });
   });
@@ -367,6 +369,26 @@ void main() {
       )!;
       expect(none.equipment, isEmpty);
       expect(none.trainAtMinute, 7 * 60);
+    });
+
+    test('the home kit answer keeps a gym; the gym question sets it', () {
+      final TrainingProfile p = _profile();
+      final TrainingProfile gym = profileFromIntake(p, <String, IntakeAnswer>{
+        'kit.gym': IntakeAnswer(at: _now, yes: true),
+      })!;
+      expect(gym.equipment, <Equipment>{...p.equipment, Equipment.gym});
+      final TrainingProfile home = profileFromIntake(
+        gym,
+        <String, IntakeAnswer>{
+          'kit.have': _choices(<String>[kitBand]),
+        },
+      )!;
+      expect(home.equipment, <Equipment>{Equipment.band, Equipment.gym});
+      final TrainingProfile noGym = profileFromIntake(
+        home,
+        <String, IntakeAnswer>{'kit.gym': IntakeAnswer(at: _now, yes: false)},
+      )!;
+      expect(noGym.equipment, <Equipment>{Equipment.band});
     });
 
     test('the card asks to start, resume, then re-ask when due', () {

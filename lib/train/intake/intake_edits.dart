@@ -174,11 +174,17 @@ TrainingProfile? profileFromIntake(
 
   final double? bodyKg = weight?.number?.toDouble();
   final int? restingHr = hr?.number?.round();
-  final Set<Equipment>? equipment = kit?.choices == null
+  final bool? gym = given(answers['kit.gym']) ? answers['kit.gym']!.yes : null;
+  final Set<Equipment>? equipment = kit?.choices == null && gym == null
       ? null
       : <Equipment>{
-          for (final String c in kit!.choices!)
-            if (_kit[c] case final Equipment e) e,
+          if (kit?.choices == null)
+            ...p.equipment.where((Equipment e) => e != Equipment.gym)
+          else
+            for (final String c in kit!.choices!)
+              if (_kit[c] case final Equipment e) e,
+          // "What kit do you have at home?" leaves the gym to its own question.
+          if (gym ?? p.equipment.contains(Equipment.gym)) Equipment.gym,
         };
   final Set<int>? weekdays = days?.choices == null
       ? null
