@@ -621,7 +621,18 @@ commendations, verdicts, `longestStreak` and `bestLevel` stay. There are no mone
   `bestLevel`, the award moment, `OwedCard` and "Make it up" on Train, `IntakeCard` on Train,
   `stats: coachStats(...)` in `turn.dart`, the Health, Habits and "run my plan" switches in Settings,
   `results` in the request, restore and export of the two collections (so `Account.ownedCollections`
-  does not list them yet), and Dart tests of the applier.
+  does not list them yet).
+- The request's `plan` carries `weekStarts`, this week's and next week's Mondays, because in trials
+  the model sent `set_week` for the week after next (the plan's 14 days reach into it).
+- The prompt has the model `remember` (topic health) the one guardrail line when it gives it, and
+  treats the matter as closed in later turns; nothing on the device or server checks the prose for
+  it. Nor does anything refuse a reply whose words claim a change it sent no action for: "you still
+  owe Wednesday" needs no action, so a word match would refuse good replies. Both rest on the prompt
+  and `functions/tools/coach-talk-trial.js`, which applies each reply to a simulated state
+  (`coach-talk-sim.js`, the device's applier and refusals in JavaScript) and flags likely
+  unbacked claims for a reader.
+- `test/train_coach_apply_test.dart` runs `coach_talk_fixture.json` through `CoachReply.fromJson`
+  and `checkAction`, and covers the applier's changes and refusals.
 
 ## The three PRs
 

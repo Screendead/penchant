@@ -106,6 +106,14 @@ joint. Colours come from the theme: the working segments in `primary` at full st
 `test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
 (light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.
 
+**Coach chat** (`lib/train/coach/chat_page.dart`, `/train/coach`; `functions/coach_talk.js`): bubbles newest at the
+bottom, the person's in ink, each coach reply's actions as one compact card of lines (refusals in words, not codes),
+verdicts and commendations as cards of their own, day labels, a still "writing" bubble (a live region, no animation),
+an error row with Retry, an empty state that invites the first message, and quick replies ("Skipping today", "Too
+easy", "Too hard" send; "Log a meal" fills the composer). The column stops at 720 pt on a Mac. Renders:
+`test/coach_chat_render_test.dart`. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s
+transcript; the contract's "Where PR 1 departs" says what the prompt carries that no check does.
+
 **Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`,
 `test/train_intake_render_test.dart`). About 100 questions in 15 sections, one section to a full-screen page, every
 question skippable, each answer saved as given into `coachState`'s `intake` through `IntakeStore` (wired by the
