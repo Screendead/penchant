@@ -32,6 +32,8 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/player/player_effects.dart';
+import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_page.dart';
@@ -1034,5 +1036,122 @@ void main() {
         });
       }, skip: _dir.isEmpty);
     }
+
+    for (final MapEntry<String, _Player> scene in _players.entries) {
+      testWidgets('renders Train, ${scene.key}, $look', (
+        WidgetTester tester,
+      ) async {
+        final Size size = scene.value.size;
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = size * 2;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        final GlobalKey frame = GlobalKey();
+        DateTime t = _now;
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: frame,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: appTheme(Brightness.light),
+              darkTheme: appTheme(Brightness.dark),
+              home: SessionPlayerPage(
+                plan: scene.value.plan,
+                hrMax: _hrMax,
+                now: () => t,
+                effects: PlayerEffects.none,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        for (final (String? tap, Duration wait) in scene.value.script) {
+          if (tap != null) {
+            final Finder text = find.text(tap);
+            await tester.tap(
+              text.evaluate().isEmpty ? find.byTooltip(tap) : text,
+            );
+          }
+          t = t.add(wait);
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+
+        await tester.runAsync(() async {
+          final ui.Image image =
+              await (frame.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary)
+                  .toImage(pixelRatio: 2);
+          final ByteData? png = await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          await File(
+            '$_dir/train-${scene.key}-$look.png',
+          ).writeAsBytes(png!.buffer.asUint8List());
+        });
+        await tester.pumpWidget(const SizedBox.shrink());
+      }, skip: _dir.isEmpty);
+    }
   }
 }
+
+// The session player at a moment: a plan, then taps (or none) each followed
+// by a jump of the clock.
+class _Player {
+  const _Player(this.plan, this.script, {this.size = const Size(390, 844)});
+
+  final SessionPlan plan;
+  final List<(String?, Duration)> script;
+  final Size size;
+}
+
+SessionPlan _playerPlan(SessionKind kind, int week) => weekSessions(
+  week,
+  equipment: const <Equipment>{Equipment.dumbbells},
+  cardio: CardioActivity.running,
+).firstWhere((SessionPlan p) => p.kind == kind);
+
+final Map<String, _Player> _players = <String, _Player>{
+  'player-ready': _Player(
+    _playerPlan(SessionKind.strength, 9),
+    const <(String?, Duration)>[],
+  ),
+  'player-set': _Player(
+    _playerPlan(SessionKind.strength, 9),
+    const <(String?, Duration)>[
+      (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
+    ],
+  ),
+  'player-rest':
+      _Player(_playerPlan(SessionKind.strength, 9), const <(String?, Duration)>[
+        (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
+        (SessionPlayerPage.doneLabel, Duration(seconds: 47)),
+      ]),
+  'player-rest-paused':
+      _Player(_playerPlan(SessionKind.strength, 9), const <(String?, Duration)>[
+        (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
+        (SessionPlayerPage.doneLabel, Duration(seconds: 20)),
+        (SessionPlayerPage.pauseTooltip, Duration(minutes: 2)),
+      ]),
+  'player-cardio': _Player(
+    _playerPlan(SessionKind.intervals, 10),
+    const <(String?, Duration)>[
+      (SessionPlayerPage.startLabel, Duration(minutes: 11, seconds: 72)),
+    ],
+  ),
+  'player-wide': _Player(
+    _playerPlan(SessionKind.strength, 9),
+    const <(String?, Duration)>[
+      (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
+    ],
+    size: Size(1100, 760),
+  ),
+};
