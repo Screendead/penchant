@@ -435,9 +435,10 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     );
     final OpenEdit preview = edit(read);
     List<MedalAward> fresh = const <MedalAward>[];
+    CoachState? written;
     if (read.runsPlan || !_sameRecord(read, preview.state)) {
       try {
-        await store.update(uid, (CoachState current) {
+        written = await store.update(uid, (CoachState current) {
           final OpenEdit e = edit(current);
           fresh = e.newMedals;
           return e.state;
@@ -467,7 +468,13 @@ class ProactiveCoach extends Notifier<ProactiveView> {
 
     if (turn == null || !ref.mounted) return;
     state = const ProactiveView(running: true);
-    final TalkResult result = await talk.turn(turn.ask);
+    TalkResult result;
+    try {
+      result = await talk.turn(turn.ask, written: written);
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while the coach opened a turn');
+      result = const TalkResult.failed(TalkFailure.other);
+    }
     if (!ref.mounted) return;
     if (result.ok) {
       state = const ProactiveView();

@@ -97,16 +97,25 @@ class CoachTalk {
 
   /// Runs one turn. [retryOf] is set when the person tapped Retry: the
   /// person's words are already in the chat and are not written again.
-  Future<TalkResult> turn(TurnAsk ask, {CoachTrigger? retryOf}) async {
+  /// [written] is a state just written here, newer than the stream may be.
+  Future<TalkResult> turn(
+    TurnAsk ask, {
+    CoachTrigger? retryOf,
+    CoachState? written,
+  }) async {
     _running++;
     try {
-      return await _turn(ask, retryOf);
+      return await _turn(ask, retryOf, written);
     } finally {
       _running--;
     }
   }
 
-  Future<TalkResult> _turn(TurnAsk ask, CoachTrigger? retryOf) async {
+  Future<TalkResult> _turn(
+    TurnAsk ask,
+    CoachTrigger? retryOf,
+    CoachState? written,
+  ) async {
     final CoachCall? call = ref.read(coachCallProvider);
     final User? user = ref.read(userProvider).value;
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
@@ -129,7 +138,7 @@ class CoachTalk {
     }
 
     final CoachState state =
-        ref.read(coachStateProvider).value ?? const CoachState();
+        written ?? ref.read(coachStateProvider).value ?? const CoachState();
     final Readiness readiness = ref.read(readinessProvider);
     final CoachMenu menu = coachMenu(profile.equipment, cardio: profile.cardio);
     final List<ScheduledSession> table = upcoming(
