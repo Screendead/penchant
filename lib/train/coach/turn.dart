@@ -9,6 +9,7 @@ import 'package:tracker/data/usage_series.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
@@ -81,6 +82,7 @@ class CoachHealthShare {
     this.vo2MaxBefore,
     this.steps = const <DateTime, double>{},
     this.workoutMinutes = const <DateTime, double>{},
+    this.bodyKg = const <DateTime, double>{},
   });
 
   final double? hrvMs;
@@ -93,6 +95,10 @@ class CoachHealthShare {
   final double? vo2MaxBefore;
   final Map<DateTime, double> steps;
   final Map<DateTime, double> workoutMinutes;
+
+  /// Each week's mean body mass, by its Monday: [bodyKgWeeks] weeks to this
+  /// one, a week with no weighing left out.
+  final Map<DateTime, double> bodyKg;
 
   static double? _n(double? v, {int places = 0}) {
     if (v == null || !v.isFinite || v < 0 || v > 100000) return null;
@@ -110,9 +116,11 @@ class CoachHealthShare {
     ];
   }
 
-  /// [series] is false until the person has agreed to the words that name
-  /// steps and workout minutes.
-  Map<String, Object?> toJson({bool series = true}) => <String, Object?>{
+  /// [words] is the Health wording the person last agreed to: the daily
+  /// series go from [coachHealthSeriesWords], the weight trend from
+  /// [coachHealthWords].
+  Map<String, Object?> toJson({int words = coachHealthWords}) =>
+      <String, Object?>{
     'hrvMs': <String, Object?>{
       'thisWeek': _n(hrvMs),
       'lastWeek': _n(hrvMsLastWeek),
@@ -129,10 +137,194 @@ class CoachHealthShare {
       'last4Weeks': _n(vo2Max, places: 1),
       'previous4Weeks': _n(vo2MaxBefore, places: 1),
     },
-    if (series) ...<String, Object?>{
+    if (words >= coachHealthSeriesWords) ...<String, Object?>{
       'steps': _series(steps),
       'workoutMinutes': _series(workoutMinutes),
     },
+    if (words >= coachHealthWords)
+      'bodyKg': <Map<String, Object?>>[
+        for (final DateTime w in (bodyKg.keys.toList()..sort()).reversed
+            .take(bodyKgWeeks)
+            .toList()
+            .reversed)
+          if (bodyKg[w] case final double kg when kg >= 20 && kg <= 400)
+            <String, Object?>{
+              'weekStart': dayKey(w),
+              'meanKg': double.parse(kg.toStringAsFixed(1)),
+            },
+      ],
+  };
+}
+
+/// The weeks of body mass the coach is shown.
+const int bodyKgWeeks = 12;
+
+/// The days ahead whose busy times the coach is shown.
+const int busyDays = 14;
+const int maxBusySpans = 150;
+
+typedef BusySpan = ({DateTime start, DateTime end});
+
+/// [events]' times from [now] to [busyDays] days ahead as busy spans: clipped
+/// to that window, overlapping or touching ones joined, nothing else of an
+/// event kept.
+List<BusySpan> busySpans(Iterable<BusySpan> events, DateTime now) {
+  final DateTime end = addDays(startOfDay(now), busyDays + 1);
+  final List<BusySpan> clipped = <BusySpan>[
+    for (final BusySpan e in events)
+      if (e.end.isAfter(now) && e.start.isBefore(end) && e.end.isAfter(e.start))
+        (
+          start: e.start.isBefore(now) ? now : e.start,
+          end: e.end.isAfter(end) ? end : e.end,
+        ),
+  ]..sort((BusySpan a, BusySpan b) => a.start.compareTo(b.start));
+  final List<BusySpan> joined = <BusySpan>[];
+  for (final BusySpan e in clipped) {
+    if (joined.isNotEmpty && !e.start.isAfter(joined.last.end)) {
+      final BusySpan last = joined.removeLast();
+      joined.add((
+        start: last.start,
+        end: e.end.isAfter(last.end) ? e.end : last.end,
+      ));
+    } else {
+      joined.add(e);
+    }
+  }
+  return joined.take(maxBusySpans).toList();
+}
+
+String _stamp(DateTime t) => '${dayKey(t)}T${_hhmm(t)}';
+
+/// The Insights outcomes the coach may hear of: sleep, heart and training.
+/// Every one but `trainMissed` is read from Health.
+const List<String> coachFindingOutcomes = <String>[
+  'sleepAsleep',
+  'sleepInBed',
+  'sleepAwake',
+  'sleepCore',
+  'sleepDeep',
+  'sleepREM',
+  'heartRateVariabilitySDNN',
+  'restingHeartRate',
+  'sleepingHeartRate',
+  'workoutMinutes',
+  'trainMissed',
+];
+
+/// One Insights finding as the coach reads it: what the page says, with its
+/// size and how sure it is. Never an entry, a day or an id.
+class CoachFinding {
+  const CoachFinding({
+    required this.habit,
+    required this.outcome,
+    required this.kind,
+    required this.lagDays,
+    required this.effect,
+    required this.low,
+    required this.high,
+    required this.unit,
+    required this.days,
+    required this.pValue,
+    required this.statement,
+  });
+
+  final String habit;
+
+  /// One of [coachFindingOutcomes].
+  final String outcome;
+  final String kind;
+  final int lagDays;
+
+  /// In [unit], with its 95% interval [low] to [high].
+  final double effect;
+  final double low;
+  final double high;
+  final String unit;
+  final int days;
+  final double pValue;
+
+  /// Insights' own sentence for it.
+  final String statement;
+
+  /// Whether it rests on Health, so goes only while Health is shared too.
+  bool get fromHealth => outcome != 'trainMissed';
+
+  static num _r(double v) {
+    final double c = v.clamp(-100000, 100000).toDouble();
+    final double r = (c * 100).round() / 100;
+    return r == r.roundToDouble() ? r.round() : r;
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'habit': coachText(habit, 60),
+    'outcome': outcome,
+    'kind': kind,
+    'lagDays': lagDays.clamp(0, 7),
+    'effect': _r(effect),
+    'low': _r(low),
+    'high': _r(high),
+    'unit': coachText(unit, 30),
+    'days': days.clamp(0, 100000),
+    'pValue': double.parse(pValue.clamp(0, 1).toStringAsPrecision(2)),
+    'statement': coachText(statement, 300),
+  };
+}
+
+/// The block and every re-test result, as the coach reads them. A re-test is
+/// placed when a session titled as it sits on its day in [upcoming].
+Map<String, Object?> coachBlockJson(
+  CoachState state,
+  List<ScheduledSession> upcoming,
+  DateTime today,
+) {
+  final TrainingBlock? b = state.block;
+  return <String, Object?>{
+    if (b != null) ...<String, Object?>{
+      'start': dayKey(b.start),
+      'weeks': b.weeks,
+      'week': b.weekOf(today),
+      'goal': coachText(b.goal, 200),
+      'phases': <Map<String, Object?>>[
+        for (final BlockPhase p in b.phases)
+          <String, Object?>{
+            'weeks': p.weeks,
+            'name': coachText(p.name, 40),
+            'focus': coachText(p.focus, 200),
+          },
+      ],
+      'retests': <Map<String, Object?>>[
+        for (final Retest t in b.retests)
+          <String, Object?>{
+            'id': t.id,
+            'day': dayKey(t.day),
+            'title': coachText(t.title, 40),
+            'measure': t.measure.name,
+            'placed': upcoming.any(
+              (ScheduledSession s) =>
+                  startOfDay(s.at) == t.day &&
+                  s.plan.title.trim().toLowerCase() ==
+                      t.title.trim().toLowerCase(),
+            ),
+            if (state.retestResults
+                    .where((RetestResult r) => r.retest == t.id)
+                    .firstOrNull
+                case final RetestResult r)
+              'result': r.value,
+          },
+      ],
+    },
+    'results': <Map<String, Object?>>[
+      for (final RetestResult r in state.retestResults.reversed
+          .take(30)
+          .toList()
+          .reversed)
+        <String, Object?>{
+          'title': coachText(r.title, 40),
+          'measure': r.measure.name,
+          'day': dayKey(r.day),
+          'value': r.value,
+        },
+    ],
   };
 }
 
@@ -246,6 +438,8 @@ Map<String, Object?> coachTurnRequest({
   CheckInTopic? checkInTopic,
   CoachHealthShare? health,
   List<CoachHabitShare>? habits,
+  List<CoachFinding>? findings,
+  List<BusySpan>? busy,
   CoachStats? stats,
   Map<SessionRef, EntryStatus>? statuses,
 }) {
@@ -463,13 +657,34 @@ Map<String, Object?> coachTurnRequest({
     ],
     'menu': menu.toJson(),
     if (profile.coachSeesHealth && health != null)
-      'health': health.toJson(
-        series: profile.coachHealthSeen >= coachHealthWords,
-      ),
+      'health': health.toJson(words: profile.coachHealthSeen),
     if (state.seesHabits && habits != null)
       'habits': <Map<String, Object?>>[
         for (final CoachHabitShare h in habits.take(20)) h.toJson(),
       ],
+    if (state.seesHabits &&
+        state.habitsWords >= coachHabitsWords &&
+        findings != null)
+      'findings': <Map<String, Object?>>[
+        for (final CoachFinding f
+            in findings
+                .where(
+                  (CoachFinding f) =>
+                      coachFindingOutcomes.contains(f.outcome) &&
+                      (!f.fromHealth || profile.coachSeesHealth),
+                )
+                .take(12))
+          f.toJson(),
+      ],
+    if (state.seesCalendar && busy != null)
+      'calendar': <String, Object?>{
+        'busy': <Map<String, Object?>>[
+          for (final BusySpan b in busySpans(busy, now))
+            <String, Object?>{'start': _stamp(b.start), 'end': _stamp(b.end)},
+        ],
+      },
+    if (state.block != null || state.retestResults.isNotEmpty)
+      'block': coachBlockJson(state, upcoming, today),
   };
 }
 

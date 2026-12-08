@@ -612,7 +612,8 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     kind: IntakeKind.yesNo,
     text:
         'Let the coach see your habits? It gets each habit’s name and daily '
-        'totals for 28 days. Never notes, tags, times or urges.',
+        'totals for 28 days, and what Insights found about how they go with '
+        'your sleep, heart and sessions. Never notes, tags, times or urges.',
   ),
   IntakeQuestion(
     id: 'habits.worst',

@@ -129,8 +129,11 @@ enum Equipment {
 }
 
 /// The Health switch's words: 1 named the weekly summary, 2 adds daily steps
-/// and workout minutes.
-const int coachHealthWords = 2;
+/// and workout minutes, 3 the weekly body weight trend.
+const int coachHealthWords = 3;
+
+/// The words from which the daily steps and workout minutes go.
+const int coachHealthSeriesWords = 2;
 
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {

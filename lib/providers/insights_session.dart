@@ -97,6 +97,7 @@ class EngineInputs {
     required this.archived,
     required this.events,
     this.reminders = const <DailyOutcome>[],
+    this.training = const <DailyOutcome>[],
     this.stays = const <PlaceStay>[],
     this.location,
     this.dayTags = const <DayTags>[],
@@ -112,6 +113,9 @@ class EngineInputs {
 
   /// [reminderOutcomes]; empty without Reminders access.
   final List<DailyOutcome> reminders;
+
+  /// [trainingOutcomes] of Train's logged sessions.
+  final List<DailyOutcome> training;
 
   /// [PlaceStore.stays]; empty without location access.
   final List<PlaceStay> stays;
@@ -135,6 +139,7 @@ class EngineInputs {
       _sameSamples(other.samples, samples) &&
       _sameEvents(other.events, events) &&
       listEquals(other.reminders, reminders) &&
+      listEquals(other.training, training) &&
       listEquals(other.stays, stays) &&
       other.location == location &&
       _sameDayTags(other.dayTags, dayTags) &&
@@ -149,6 +154,7 @@ class EngineInputs {
     samples.length,
     events.length,
     reminders.length,
+    training.length,
     stays.length,
     location,
     dayTags.length,

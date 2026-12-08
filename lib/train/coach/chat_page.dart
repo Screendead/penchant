@@ -637,6 +637,8 @@ const Map<String, String> _actionWords = <String, String>{
   'write_off_owed': 'Write off a session',
   'suggest_purchase': 'Suggest a purchase',
   'schedule_check_in': 'Set a check-in',
+  'set_block': 'Set a training block',
+  'record_retest': 'Record a re-test',
 };
 
 const Map<String, String> _reasonWords = <String, String>{
@@ -673,6 +675,9 @@ const Map<String, String> _reasonWords = <String, String>{
   'hour': 'outside 7:00 to 22:00',
   'too_many': 'too many changes at once',
   'same': 'nothing would change',
+  'phases': 'its phases don’t add up to the block',
+  'no_retest': 'no such re-test in this block',
+  'state_full': 'the record is full',
 };
 
 String _outcomeWords(ActionOutcome o) {

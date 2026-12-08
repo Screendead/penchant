@@ -6,6 +6,7 @@
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
@@ -536,6 +537,67 @@ String _day(DateTime d) => weekdayName(d);
           checkIns: <PendingCheckIn>[...pending, PendingCheckIn(at, topic)],
         ),
         'Check-in set for ${_day(at)} at ${_two(at.hour)}:${_two(at.minute)}',
+        null,
+      );
+
+    case SetBlock(
+      :final DateTime start,
+      :final int weeks,
+      :final String goal,
+      :final List<BlockPhase> phases,
+      :final List<Retest> retests,
+    ):
+      final List<Retest> numbered = <Retest>[
+        for (final (int i, Retest t) in retests.indexed)
+          Retest(
+            id: 't${s.nextRetest + i}',
+            day: t.day,
+            title: t.title,
+            measure: t.measure,
+          ),
+      ];
+      return (
+        s.copyWith(
+          block: TrainingBlock(
+            start: start,
+            weeks: weeks,
+            goal: goal,
+            phases: phases,
+            retests: numbered,
+            setAt: now,
+          ),
+          nextRetest: s.nextRetest + numbered.length,
+        ),
+        'Block set: $weeks weeks from ${_day(start)} ${_dateWord(start)}',
+        null,
+      );
+
+    case RecordRetest(:final String retest, :final DateTime day):
+      final Retest? test = s.block?.retests
+          .where((Retest t) => t.id == retest)
+          .firstOrNull;
+      if (test == null) throw const _Refused('no_retest');
+      if (s.retestResults.any((RetestResult r) => r.retest == retest)) {
+        throw const _Refused('already_given');
+      }
+      if (s.retestResults.length >= maxRetestResults) {
+        throw const _Refused('state_full');
+      }
+      return (
+        s.copyWith(
+          retestResults: <RetestResult>[
+            ...s.retestResults,
+            RetestResult(
+              retest: retest,
+              title: test.title,
+              measure: test.measure,
+              day: day,
+              value: a.value,
+              at: now,
+            ),
+          ],
+        ),
+        'Recorded: ${test.title}, ${retestValueWords(a.value, test.measure)}',
         null,
       );
 

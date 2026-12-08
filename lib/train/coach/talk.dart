@@ -178,6 +178,13 @@ class CoachTalk {
     final List<CoachHabitShare>? habits = state.seesHabits
         ? await _share(() => ref.read(coachHabitsProvider.future))
         : null;
+    final List<CoachFinding>? findings =
+        state.seesHabits && state.habitsWords >= coachHabitsWords
+        ? await _share(() => ref.read(coachFindingsProvider.future))
+        : null;
+    final List<BusySpan>? busy = state.seesCalendar
+        ? await _share(() => ref.read(coachBusyProvider.future))
+        : null;
     final List<SessionLog> every =
         await settledValue(ref, everySessionLogProvider) ?? logs;
     final RewardsReport record = rewardsReport(
@@ -222,6 +229,8 @@ class CoachTalk {
       },
       health: health,
       habits: habits,
+      findings: findings,
+      busy: busy,
     );
 
     final Object? answer;
@@ -322,8 +331,13 @@ class CoachTalk {
     }
   }
 
-  /// "Let the coach run my plan" and "Share my habits with the coach".
-  Future<void> setSwitches({bool? runsPlan, bool? seesHabits}) async {
+  /// "Let the coach run my plan", "Share my habits with the coach" and
+  /// "Share calendar busy times with your coach".
+  Future<void> setSwitches({
+    bool? runsPlan,
+    bool? seesHabits,
+    bool? seesCalendar,
+  }) async {
     final User? user = ref.read(userProvider).value;
     if (user == null) return;
     final DateTime now = clock.now();
@@ -334,6 +348,7 @@ class CoachTalk {
           (CoachState s) => s.copyWith(
             runsPlan: runsPlan,
             seesHabits: seesHabits,
+            seesCalendar: seesCalendar,
             takenOverAt: runsPlan == true && s.takenOverAt == null ? now : null,
           ),
         );

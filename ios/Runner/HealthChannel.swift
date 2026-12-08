@@ -54,6 +54,10 @@ enum HealthChannel {
       let mlPerKgMinute = HKUnit.literUnit(with: .milli).unitDivided(
         by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
       return Statistic(type: HKQuantityType(.vo2Max), unit: mlPerKgMinute, options: average)
+    case "bodyMass":
+      // Train's coach alone reads it, as a weekly trend, while the person
+      // shares Health with the coach.
+      return Statistic(type: HKQuantityType(.bodyMass), unit: .gramUnit(with: .kilo), options: average)
     default:
       return nil
     }
@@ -61,7 +65,7 @@ enum HealthChannel {
 
   private static let quantityMetrics = [
     "heartRateVariabilitySDNN", "restingHeartRate", "respiratoryRate", "oxygenSaturation",
-    "appleSleepingWristTemperature", "stepCount", "activeEnergyBurned", "vo2Max",
+    "appleSleepingWristTemperature", "stepCount", "activeEnergyBurned", "vo2Max", "bodyMass",
   ]
 
   // Session types, read as minutes a day (HealthDays.sessionMinuteRows): only

@@ -7,14 +7,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/insights/after_event.dart';
+import 'package:tracker/insights/calendar_source.dart';
 import 'package:tracker/insights/health_source.dart';
+import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/last_report_file.dart';
+import 'package:tracker/insights/what_follows.dart';
+import 'package:tracker/providers/calendar_provider.dart';
+import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
+import 'package:tracker/providers/insights_session.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/coach.dart' show CoachHealth, coachHealthProvider;
+import 'package:tracker/train/coach/actions.dart' show mondayOf;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/turn.dart';
@@ -31,12 +40,12 @@ final coachHealthShareProvider = FutureProvider.autoDispose<CoachHealthShare?>((
 ) async {
   final CoachHealth? h = await ref.watch(coachHealthProvider.future);
   if (h == null) return null;
-  final bool series = ref.watch(
+  final int words = ref.watch(
     trainingProfileProvider.select(
-      (AsyncValue<TrainingProfile?> p) =>
-          (p.value?.coachHealthSeen ?? 0) >= coachHealthWords,
+      (AsyncValue<TrainingProfile?> p) => p.value?.coachHealthSeen ?? 0,
     ),
   );
+  final bool series = words >= coachHealthSeriesWords;
   final Map<HealthMetric, Map<DateTime, double>> daily =
       <HealthMetric, Map<DateTime, double>>{};
   if (series && defaultTargetPlatform != TargetPlatform.macOS) {
@@ -63,6 +72,22 @@ final coachHealthShareProvider = FutureProvider.autoDispose<CoachHealthShare?>((
       }
     }
   }
+  Map<DateTime, double> weight = const <DateTime, double>{};
+  if (words >= coachHealthWords &&
+      defaultTargetPlatform != TargetPlatform.macOS) {
+    final DateTime today = ref.watch(todayProvider);
+    final HealthSource source = ref.watch(healthSourceProvider);
+    try {
+      final HealthRead read = await source.dailyValues(
+        <HealthMetric>{HealthMetric.bodyMass},
+        mondayOf(addDays(today, -7 * (bodyKgWeeks - 1))),
+        addDays(today, 1),
+      );
+      if (read is HealthValues) weight = weeklyMeans(read.values);
+    } catch (_) {
+      // The trend goes empty.
+    }
+  }
   return CoachHealthShare(
     hrvMs: h.hrvMs,
     hrvMsLastWeek: h.hrvMsLastWeek,
@@ -75,7 +100,106 @@ final coachHealthShareProvider = FutureProvider.autoDispose<CoachHealthShare?>((
     steps: daily[HealthMetric.stepCount] ?? const <DateTime, double>{},
     workoutMinutes:
         daily[HealthMetric.workoutMinutes] ?? const <DateTime, double>{},
+    bodyKg: weight,
   );
+});
+
+/// [values]' mean by the Monday of each value's week.
+Map<DateTime, double> weeklyMeans(Iterable<DailyOutcome> values) {
+  final Map<DateTime, List<double>> weeks = <DateTime, List<double>>{};
+  for (final DailyOutcome v in values) {
+    if (!v.value.isFinite) continue;
+    (weeks[mondayOf(v.date)] ??= <double>[]).add(v.value);
+  }
+  return <DateTime, double>{
+    for (final MapEntry<DateTime, List<double>> w in weeks.entries)
+      w.key: w.value.reduce((double a, double b) => a + b) / w.value.length,
+  };
+}
+
+/// Insights' findings on the outcomes the coach hears of, from the report
+/// this session last showed or the one kept on the device. Never runs the
+/// engine: that reads the whole journal. Null while habits are not shared
+/// under the words naming findings.
+final coachFindingsProvider = FutureProvider.autoDispose<List<CoachFinding>?>((
+  ref,
+) async {
+  final bool shares = ref.watch(
+    coachStateProvider.select(
+      (AsyncValue<CoachState?> s) =>
+          (s.value?.seesHabits ?? false) &&
+          (s.value?.habitsWords ?? 0) >= coachHabitsWords,
+    ),
+  );
+  final String? uid = ref.watch(userProvider).value?.uid;
+  if (!shares || uid == null) return null;
+  InsightsView? view = ref.watch(insightsSessionProvider)?.lastView;
+  if (view == null) {
+    final LastReportFile? file = ref.watch(lastReportFileProvider);
+    if (file != null && file.uid == uid) view = await file.load();
+  }
+  if (view?.result case InsightsComputed(:final InsightsReport report)) {
+    final List<Vice> habits = await ref.watch(
+      viceListForUserProvider(uid).future,
+    );
+    return coachFindings(report.findings, habits);
+  }
+  return const <CoachFinding>[];
+});
+
+/// [findings] on [coachFindingOutcomes] for unarchived habits this device
+/// can read, strongest first, in Insights' own words.
+List<CoachFinding> coachFindings(
+  List<HabitFinding> findings,
+  List<Vice> habits,
+) {
+  final Map<String, Vice> byId = <String, Vice>{
+    for (final Vice v in habits)
+      if (!v.archived && !v.locked) v.id: v,
+  };
+  return <CoachFinding>[
+    for (final HabitFinding f in findings)
+      if (byId[f.habitId] case final Vice v
+          when coachFindingOutcomes.contains(f.metricId))
+        if (metricCopy(f.metricId) case final MetricCopy copy)
+          CoachFinding(
+            habit: v.name,
+            outcome: f.metricId,
+            kind: f.kind.name,
+            lagDays: f.lagDays,
+            effect: f.effect * copy.scale,
+            low: f.interval.low * copy.scale,
+            high: f.interval.high * copy.scale,
+            unit: copy.unit,
+            days: f.usableDays,
+            pValue: f.pValue,
+            statement: findingSentence(f, v.name, 'en', unit: v.unit),
+          ),
+  ];
+}
+
+/// The next [busyDays] days' timed events as busy spans, read on the device
+/// with nothing of an event but its start and end. Null while the person
+/// does not share busy times, or without calendar access.
+final coachBusyProvider = FutureProvider.autoDispose<List<BusySpan>?>((
+  ref,
+) async {
+  final bool shares = ref.watch(
+    coachStateProvider.select(
+      (AsyncValue<CoachState?> s) => s.value?.seesCalendar ?? false,
+    ),
+  );
+  final CalendarSource? source = ref.watch(calendarSourceProvider);
+  if (!shares || source == null) return null;
+  if (await source.access() != CalendarAccess.full) return null;
+  final DateTime today = ref.watch(todayProvider);
+  final List<CalendarEvent> events = await source.events(
+    today,
+    addDays(today, busyDays + 1),
+  );
+  return <BusySpan>[
+    for (final CalendarEvent e in events) (start: e.start, end: e.end),
+  ];
 });
 
 /// Each habit's daily totals for the last 28 days, through the same query

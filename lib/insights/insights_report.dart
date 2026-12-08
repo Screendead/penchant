@@ -24,6 +24,7 @@ import 'package:tracker/insights/places.dart';
 import 'package:tracker/insights/recovery.dart';
 import 'package:tracker/insights/replacement.dart';
 import 'package:tracker/insights/stats.dart';
+import 'package:tracker/insights/training_outcomes.dart';
 import 'package:tracker/insights/trigger_amounts.dart';
 import 'package:tracker/insights/what_follows.dart';
 
@@ -112,6 +113,7 @@ class InsightsInput {
     Set<String> archived = const <String>{},
     List<CalendarEvent> events = const <CalendarEvent>[],
     Iterable<hs.DailyOutcome> reminders = const <hs.DailyOutcome>[],
+    Iterable<hs.DailyOutcome> training = const <hs.DailyOutcome>[],
     List<PlaceStay> stays = const <PlaceStay>[],
     RoughLocation? location,
     List<DayTags> dayTags = const <DayTags>[],
@@ -127,11 +129,12 @@ class InsightsInput {
     }
     return InsightsInput(
       uses: uses,
-      outcomes: withEnoughMood(
+      outcomes: withEnough(
         withSessionZeros(<DailyOutcome>[
           for (final hs.DailyOutcome o in <hs.DailyOutcome>[
             ...health,
             ...reminders,
+            ...training,
           ])
             // Today's day totals and averages cover only part of it; the night
             // that ended today is whole.
@@ -265,20 +268,34 @@ const int minMoodDays = 14;
 /// [minMoodDays] days or every day's value is the same, so it has no spread
 /// to set its floor ([FloorRule.ownSpread]) and nothing could differ. Reads
 /// the person's days alone, never which followed a habit.
-List<DailyOutcome> withEnoughMood(List<DailyOutcome> outcomes) {
-  final String mood = hs.HealthMetric.moodValence.id;
+List<DailyOutcome> withEnoughMood(List<DailyOutcome> outcomes) =>
+    _withEnough(outcomes, hs.HealthMetric.moodValence.id, minMoodDays);
+
+/// [withEnoughMood], and likewise without [trainMissedId] under
+/// [minTrainingDays] days or with every day's share the same.
+List<DailyOutcome> withEnough(List<DailyOutcome> outcomes) => _withEnough(
+  withEnoughMood(outcomes),
+  trainMissedId,
+  minTrainingDays,
+);
+
+List<DailyOutcome> _withEnough(
+  List<DailyOutcome> outcomes,
+  String metricId,
+  int minDays,
+) {
   final List<double> days = <double>[
     for (final DailyOutcome o in outcomes)
-      if (o.metricId == mood) o.value,
+      if (o.metricId == metricId) o.value,
   ];
   if (days.isEmpty) return outcomes;
   final bool judged =
-      days.length >= minMoodDays && days.any((v) => v != days.first);
+      days.length >= minDays && days.any((v) => v != days.first);
   return judged
       ? outcomes
       : <DailyOutcome>[
           for (final DailyOutcome o in outcomes)
-            if (o.metricId != mood) o,
+            if (o.metricId != metricId) o,
         ];
 }
 
@@ -908,7 +925,8 @@ enum MetricFamily {
   activity('activity'),
   mindfulness('mindfulness'),
   reminders('reminders'),
-  mood('mood');
+  mood('mood'),
+  training('training');
 
   const MetricFamily(this.label);
 
@@ -1038,6 +1056,13 @@ metricFloors = <String, ({double floor, MetricFamily family, FloorRule rule})>{
     floor: 2,
     family: MetricFamily.mood,
     rule: FloorRule.ownSpread,
+  ),
+  // Kept: no source sizes a change in sessions missed; one session in four,
+  // a session a week on a four-day plan.
+  'trainMissed': (
+    floor: 0.25,
+    family: MetricFamily.training,
+    rule: FloorRule.fixed,
   ),
 };
 
@@ -1326,6 +1351,12 @@ MetricCopy? metricCopy(String metricId) => switch (metricId) {
     'mood',
     night: false,
     words: DirectionWords.pleasantness,
+  ),
+  'trainMissed' => const MetricCopy(
+    'share of Train sessions skipped or cut short',
+    night: false,
+    unit: 'percentage points',
+    scale: 100,
   ),
   _ => null,
 };

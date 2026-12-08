@@ -4,6 +4,7 @@
 // cap; the reader never throws and drops what it cannot read.
 
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
@@ -23,6 +24,10 @@ const int maxMeals = 60;
 const int maxPurchases = 30;
 const int maxCheckIns = 3;
 const int maxMoves = 60;
+
+/// The habits wording the person last agreed to: 2 names Insights'
+/// findings, which go only from there.
+const int coachHabitsWords = 2;
 
 /// One session the coach placed, with the handle the request names it by.
 class PlannedSession {
@@ -255,6 +260,8 @@ class CoachState {
     this.rev = 0,
     this.runsPlan = false,
     this.seesHabits = false,
+    this.habitsWords = 0,
+    this.seesCalendar = false,
     this.weeks = const <AuthoredWeek>[],
     this.memory = const <MemoryNote>[],
     this.nextMemory = 1,
@@ -273,6 +280,9 @@ class CoachState {
     this.moves = const <MoveRecord>[],
     this.lastContactAt,
     this.takenOverAt,
+    this.block,
+    this.retestResults = const <RetestResult>[],
+    this.nextRetest = 1,
   });
 
   /// The content version it was written by.
@@ -288,6 +298,12 @@ class CoachState {
 
   /// "Share my habits with the coach". Off until turned on.
   final bool seesHabits;
+
+  /// The habits wording last agreed to; findings go from [coachHabitsWords].
+  final int habitsWords;
+
+  /// "Share calendar busy times with your coach". Off until turned on.
+  final bool seesCalendar;
   final List<AuthoredWeek> weeks;
   final List<MemoryNote> memory;
   final int nextMemory;
@@ -315,11 +331,20 @@ class CoachState {
   /// When [runsPlan] was first turned on: blocks count from here.
   final DateTime? takenOverAt;
 
+  /// The coach's current block, replaced whole by the next set_block.
+  final TrainingBlock? block;
+
+  /// Append-only: every re-test result, whatever block set it.
+  final List<RetestResult> retestResults;
+  final int nextRetest;
+
   CoachState copyWith({
     int? version,
     int? rev,
     bool? runsPlan,
     bool? seesHabits,
+    int? habitsWords,
+    bool? seesCalendar,
     List<AuthoredWeek>? weeks,
     List<MemoryNote>? memory,
     int? nextMemory,
@@ -338,11 +363,16 @@ class CoachState {
     List<MoveRecord>? moves,
     DateTime? lastContactAt,
     DateTime? takenOverAt,
+    TrainingBlock? block,
+    List<RetestResult>? retestResults,
+    int? nextRetest,
   }) => CoachState(
     version: version ?? this.version,
     rev: rev ?? this.rev,
     runsPlan: runsPlan ?? this.runsPlan,
     seesHabits: seesHabits ?? this.seesHabits,
+    habitsWords: habitsWords ?? this.habitsWords,
+    seesCalendar: seesCalendar ?? this.seesCalendar,
     weeks: weeks ?? this.weeks,
     memory: memory ?? this.memory,
     nextMemory: nextMemory ?? this.nextMemory,
@@ -361,6 +391,9 @@ class CoachState {
     moves: moves ?? this.moves,
     lastContactAt: lastContactAt ?? this.lastContactAt,
     takenOverAt: takenOverAt ?? this.takenOverAt,
+    block: block ?? this.block,
+    retestResults: retestResults ?? this.retestResults,
+    nextRetest: nextRetest ?? this.nextRetest,
   );
 
   /// Whether this build may write it back.
@@ -371,6 +404,8 @@ class CoachState {
     'rev': rev,
     'runsPlan': runsPlan,
     'seesHabits': seesHabits,
+    if (habitsWords > 0) 'habitsWords': habitsWords,
+    if (seesCalendar) 'seesCalendar': true,
     'weeks': <Object?>[for (final AuthoredWeek w in weeks) w.toJson()],
     'memory': <Object?>[for (final MemoryNote n in memory) n.toJson()],
     'nextMemory': nextMemory,
@@ -393,6 +428,12 @@ class CoachState {
     'moves': <Object?>[for (final MoveRecord m in moves) m.toJson()],
     if (lastContactAt != null) 'lastContactAt': instantOut(lastContactAt!),
     if (takenOverAt != null) 'takenOverAt': instantOut(takenOverAt!),
+    if (block != null) 'block': block!.toJson(),
+    if (retestResults.isNotEmpty)
+      'retestResults': <Object?>[
+        for (final RetestResult r in retestResults) r.toJson(),
+      ],
+    if (nextRetest > 1) 'nextRetest': nextRetest,
   };
 
   /// Never throws; whatever will not read reads as empty.
@@ -403,6 +444,8 @@ class CoachState {
       rev: intIn(m['rev'], 0, 1 << 40) ?? 0,
       runsPlan: m['runsPlan'] == true,
       seesHabits: m['seesHabits'] == true,
+      habitsWords: intIn(m['habitsWords'], 0, 1000) ?? 0,
+      seesCalendar: m['seesCalendar'] == true,
       weeks: listOf<AuthoredWeek>(
         m['weeks'],
         AuthoredWeek.fromJson,
@@ -453,6 +496,13 @@ class CoachState {
       moves: listOf<MoveRecord>(m['moves'], MoveRecord.fromJson, max: maxMoves),
       lastContactAt: instantIn(m['lastContactAt']),
       takenOverAt: instantIn(m['takenOverAt']),
+      block: TrainingBlock.fromJson(m['block']),
+      retestResults: listOf<RetestResult>(
+        m['retestResults'],
+        RetestResult.fromJson,
+        max: maxRetestResults,
+      ),
+      nextRetest: intIn(m['nextRetest'], 1, 999999) ?? 1,
     );
   }
 }

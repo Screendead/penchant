@@ -116,7 +116,12 @@ enum HealthMetric {
   /// The day's average of the Watch's cardio fitness estimates, in mL/kg·min;
   /// most days have none. Read for Train's coach only (a trend, and only while
   /// the person shares Health with it), never an Insights outcome.
-  vo2Max('vo2Max');
+  vo2Max('vo2Max'),
+
+  /// The day's average body mass, in kilograms; most days have none. Read for
+  /// Train's coach only (a weekly trend, while the person shares Health with
+  /// it), never an Insights outcome.
+  bodyMass('bodyMass');
 
   const HealthMetric(this.id);
 

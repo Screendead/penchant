@@ -107,6 +107,8 @@ CoachState withIntake(
     ...state.toJson(),
     'intake': intake.toJson(),
     'seesHabits': ?seesHabits,
+    // The question's words and the switch's both name the findings.
+    if (seesHabits ?? false) 'habitsWords': coachHabitsWords,
     'runsPlan': ?runsPlan,
     if (takingOver && now != null) 'takenOverAt': now.millisecondsSinceEpoch,
   });

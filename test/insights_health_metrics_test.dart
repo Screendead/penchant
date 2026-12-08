@@ -29,7 +29,10 @@ void main() {
     );
     expect(health.lastMetrics, {
       for (final m in HealthMetric.values)
-        if (m != HealthMetric.sleepingHeartRate && m != HealthMetric.vo2Max) m,
+        if (m != HealthMetric.sleepingHeartRate &&
+            m != HealthMetric.vo2Max &&
+            m != HealthMetric.bodyMass)
+          m,
     });
   });
 }

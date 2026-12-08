@@ -5,6 +5,7 @@
 // the checks against the stored plan, memory and ledger are the applier's.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/read.dart';
@@ -68,6 +69,8 @@ sealed class CoachAction {
     'write_off_owed',
     'suggest_purchase',
     'schedule_check_in',
+    'set_block',
+    'record_retest',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -92,6 +95,8 @@ sealed class CoachAction {
       'write_off_owed' => WriteOffOwed._read(m),
       'suggest_purchase' => SuggestPurchase._read(m),
       'schedule_check_in' => ScheduleCheckIn._read(m),
+      'set_block' => SetBlock._read(m),
+      'record_retest' => RecordRetest._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -669,6 +674,124 @@ final class ScheduleCheckIn extends CoachAction {
   }
 }
 
+/// The coach's 8 to 12 week outline from this Monday or next, replacing any
+/// block before it; the results already recorded stay.
+final class SetBlock extends CoachAction {
+  const SetBlock({
+    required this.start,
+    required this.weeks,
+    required this.goal,
+    required this.phases,
+    required this.retests,
+    required this.why,
+  });
+
+  final DateTime start;
+  final int weeks;
+  final String goal;
+  final List<BlockPhase> phases;
+  final List<Retest> retests;
+  final String why;
+
+  @override
+  String get type => 'set_block';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'start': dayKey(start),
+    'weeks': weeks,
+    'goal': goal,
+    'phases': <Map<String, Object?>>[
+      for (final BlockPhase p in phases) p.toJson(),
+    ],
+    'retests': <Map<String, Object?>>[
+      for (final Retest r in retests) r.toJson(),
+    ],
+    'why': why,
+  };
+
+  static SetBlock? _read(Map<String, Object?> m) {
+    final DateTime? start = dayIn(m['start']);
+    final int? weeks = intIn(m['weeks'], minBlockWeeks, maxBlockWeeks);
+    final String? goal = textIn(m['goal'], 200);
+    final String? why = textIn(m['why'], 300);
+    final Object? rawPhases = m['phases'];
+    final Object rawRetests = m['retests'] ?? const <Object?>[];
+    if (start == null ||
+        weeks == null ||
+        goal == null ||
+        why == null ||
+        rawPhases is! List ||
+        rawPhases.isEmpty ||
+        rawPhases.length > maxPhases ||
+        rawRetests is! List ||
+        rawRetests.length > maxRetests) {
+      return null;
+    }
+    final List<BlockPhase> phases = <BlockPhase>[];
+    for (final Object? p in rawPhases) {
+      final BlockPhase? phase = BlockPhase.fromJson(p);
+      if (phase == null) return null;
+      phases.add(phase);
+    }
+    final List<Retest> retests = <Retest>[];
+    for (final Object? r in rawRetests) {
+      final Retest? retest = Retest.fromJson(r);
+      if (retest == null || retest.id.isNotEmpty) return null;
+      retests.add(retest);
+    }
+    return SetBlock(
+      start: start,
+      weeks: weeks,
+      goal: goal,
+      phases: phases,
+      retests: retests,
+      why: why,
+    );
+  }
+}
+
+/// A re-test's result as the person reported it or the log shows it.
+final class RecordRetest extends CoachAction {
+  const RecordRetest({
+    required this.retest,
+    required this.day,
+    required this.value,
+  });
+
+  final String retest;
+  final DateTime day;
+  final double value;
+
+  @override
+  String get type => 'record_retest';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'retest': retest,
+    'day': dayKey(day),
+    'value': value,
+  };
+
+  static RecordRetest? _read(Map<String, Object?> m) {
+    final Object? id = m['retest'];
+    final DateTime? day = dayIn(m['day']);
+    final Object? value = m['value'];
+    if (id is! String ||
+        !Retest.idPattern.hasMatch(id) ||
+        day == null ||
+        value is! num ||
+        !value.isFinite ||
+        value <= 0 ||
+        value > 100000) {
+      return null;
+    }
+    return RecordRetest(retest: id, day: day, value: value.toDouble());
+  }
+}
+
 /// The Monday of [day]'s week.
 DateTime mondayOf(DateTime day) =>
     addDays(startOfDay(day), -(day.weekday - DateTime.monday));
@@ -732,6 +855,26 @@ String? checkAction(CoachAction action, CoachMenu menu, DateTime now) {
       if (daysBetween(week, today) > 13) return 'late';
     case WriteOffOwed():
       break;
+    case SetBlock(
+      :final DateTime start,
+      :final int weeks,
+      :final List<BlockPhase> phases,
+      :final List<Retest> retests,
+    ):
+      if (start.weekday != DateTime.monday) return 'week_start';
+      final int ahead = daysBetween(mondayOf(today), start);
+      if (ahead != 0 && ahead != 7) return 'week_start';
+      if (phases.fold<int>(0, (int n, BlockPhase p) => n + p.weeks) != weeks) {
+        return 'phases';
+      }
+      for (final Retest r in retests) {
+        final int offset = daysBetween(start, r.day);
+        if (offset < 0 || offset >= weeks * 7) return 'day';
+        if (past(r.day)) return 'past';
+      }
+    case RecordRetest(:final DateTime day):
+      if (daysBetween(today, day) > 0) return 'future';
+      if (daysBetween(day, today) > planAheadDays) return 'too_old';
     case ScheduleCheckIn(:final DateTime at):
       final Duration until = at.difference(now);
       if (until < const Duration(minutes: 15)) return 'past';
