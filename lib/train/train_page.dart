@@ -231,7 +231,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     }
     if (!mounted) return;
     setState(() => _pickedId = null);
-    await _say(messenger, checkInVerdict(log));
+    _sayIfEased(messenger, log);
   }
 
   Future<void> _askNextDay(SessionLog log) async {
@@ -254,15 +254,36 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       return;
     }
     ref.read(pendingTrainCheckProvider.notifier).markAnswered(log.id);
-    if (mounted) await _say(messenger, checkInVerdict(updated));
+    if (mounted) _sayIfEased(messenger, updated, was: log);
   }
 
-  // What a check-in changed, said once; the page shows the rest.
-  Future<void> _say(
+  // Said once when a check-in moves the plan back a week; the engine holds
+  // the week instead at the start week, in a lighter week or within a week
+  // of the last drop, and then nothing is said.
+  void _sayIfEased(
     ScaffoldMessengerState messenger,
-    CheckInVerdict verdict,
-  ) async {
-    if (verdict == CheckInVerdict.dropBack) {
+    SessionLog log, {
+    SessionLog? was,
+  }) {
+    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    final List<SessionLog>? logs = ref.read(sessionLogsProvider).value;
+    if (profile == null || logs == null) return;
+    final DateTime now = clock.now();
+    final List<SessionLog> others = <SessionLog>[
+      for (final SessionLog l in logs)
+        if (l.id != log.id) l,
+    ];
+    final int before = trainState(
+      profile: profile,
+      logs: <SessionLog>[...others, ?was],
+      now: now,
+    ).week;
+    final int after = trainState(
+      profile: profile,
+      logs: <SessionLog>[...others, log],
+      now: now,
+    ).week;
+    if (after < before) {
       messenger.showSnackBar(
         const SnackBar(content: Text(TrainPage.droppedBack)),
       );
