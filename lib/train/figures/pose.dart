@@ -149,7 +149,13 @@ class Rig {
   });
 }
 
-(Offset, Offset) _ik(Offset root, Offset target, double a, double b, double bend) {
+(Offset, Offset) _ik(
+  Offset root,
+  Offset target,
+  double a,
+  double b,
+  double bend,
+) {
   final Offset v = target - root;
   final double d = v.distance.clamp((a - b).abs() + 1e-4, a + b - 1e-4);
   final double base = math.atan2(v.dy, v.dx);
@@ -196,13 +202,25 @@ Rig resolve(Pose p) {
   }
 
   void plantArm(String s, Offset target) {
-    final (Offset e, Offset w) = _ik(j['shoulder']!, target, Bones.upper, Bones.fore, p.armBend);
+    final (Offset e, Offset w) = _ik(
+      j['shoulder']!,
+      target,
+      Bones.upper,
+      Bones.fore,
+      p.armBend,
+    );
     j['elbow$s'] = e;
     j['wrist$s'] = w;
   }
 
   void plantLeg(String s, Offset target, double foot) {
-    final (Offset k, Offset a) = _ik(j['hip']!, target, Bones.thigh, Bones.shin, p.legBend);
+    final (Offset k, Offset a) = _ik(
+      j['hip']!,
+      target,
+      Bones.thigh,
+      Bones.shin,
+      p.legBend,
+    );
     j['knee$s'] = k;
     j['ankle$s'] = a;
     j['toe$s'] = a + dir(foot) * Bones.toe;
@@ -229,7 +247,9 @@ Pose keyframes(List<Key> keys, double t) {
     at -= hold;
     if (at < move) {
       final double x = at / move;
-      final double eased = x < 0.5 ? 4 * x * x * x : 1 - math.pow(-2 * x + 2, 3) / 2;
+      final double eased = x < 0.5
+          ? 4 * x * x * x
+          : 1 - math.pow(-2 * x + 2, 3) / 2;
       return Pose.lerp(pose, keys[(i + 1) % keys.length].$1, eased);
     }
     at -= move;

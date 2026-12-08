@@ -49,7 +49,10 @@ class FigureDef {
   final Rect? extent;
 }
 
-Set<String> _both(List<String> s) => <String>{...s, for (final String x in s) '${x}2'};
+Set<String> _both(List<String> s) => <String>{
+  ...s,
+  for (final String x in s) '${x}2',
+};
 
 FigureDef _keys(
   List<Key> keys, {
@@ -111,7 +114,8 @@ Rig _gait(
         swing * _bump(p, 1.4 * math.pi, 0.38 * math.pi) +
         load * _bump(p, 0.2 * math.pi, 0.2 * math.pi);
     final double shin = hip - flex;
-    final double foot = shin + 90 - 25 * _bump(p, 0.95 * math.pi, 0.18 * math.pi);
+    final double foot =
+        shin + 90 - 25 * _bump(p, 0.95 * math.pi, 0.18 * math.pi);
     return (hip, shin, foot);
   }
 
@@ -145,7 +149,11 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   'squat': _keys(
     const <Key>[
       (Pose(upper: 12, fore: 20), 0.6, 1.5),
-      (Pose(torso: 145, head: 18, thigh: 88, shin: -32, upper: 82, fore: 86), 0.3, 1.3),
+      (
+        Pose(torso: 145, head: 18, thigh: 88, shin: -32, upper: 82, fore: 86),
+        0.3,
+        1.3,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['thigh', 'shin']),
@@ -155,9 +163,39 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   'reverseLunge': _keys(
     const <Key>[
       (Pose(ankle2: Offset.zero), 0.4, 0.6),
-      (Pose(torso: 178, thigh: 30, shin: -8, ankle2: Offset(-0.4, 0.15), foot2: 70), 0, 0.9),
-      (Pose(torso: 176, thigh: 85, shin: -12, ankle2: Offset(-0.8, 0.13), foot2: 38), 0.3, 0.9),
-      (Pose(torso: 178, thigh: 30, shin: -8, ankle2: Offset(-0.4, 0.15), foot2: 70), 0, 0.6),
+      (
+        Pose(
+          torso: 178,
+          thigh: 30,
+          shin: -8,
+          ankle2: Offset(-0.4, 0.15),
+          foot2: 70,
+        ),
+        0,
+        0.9,
+      ),
+      (
+        Pose(
+          torso: 176,
+          thigh: 85,
+          shin: -12,
+          ankle2: Offset(-0.8, 0.13),
+          foot2: 38,
+        ),
+        0.3,
+        0.9,
+      ),
+      (
+        Pose(
+          torso: 178,
+          thigh: 30,
+          shin: -8,
+          ankle2: Offset(-0.4, 0.15),
+          foot2: 70,
+        ),
+        0,
+        0.6,
+      ),
     ],
     still: 2,
     highlight: <String>{'thigh', 'shin'},
@@ -165,21 +203,61 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   ),
   'stepUp': _keys(
     const <Key>[
-      (Pose(torso: 165, head: 10, thigh: 80, shin: -15, at: Offset(0.15, 0.35), ankle2: Offset(-0.3, 0)), 0.3, 0.6),
-      (Pose(torso: 172, head: 5, thigh: 40, shin: -10, at: Offset(0.15, 0.35), ankle2: Offset(-0.25, 0.47), foot2: 60), 0, 0.6),
+      (
+        Pose(
+          torso: 165,
+          head: 10,
+          thigh: 80,
+          shin: -15,
+          at: Offset(0.15, 0.35),
+          ankle2: Offset(-0.3, 0),
+        ),
+        0.3,
+        0.6,
+      ),
+      (
+        Pose(
+          torso: 172,
+          head: 5,
+          thigh: 40,
+          shin: -10,
+          at: Offset(0.15, 0.35),
+          ankle2: Offset(-0.25, 0.47),
+          foot2: 60,
+        ),
+        0,
+        0.6,
+      ),
       (Pose(at: Offset(0.15, 0.35), ankle2: Offset(0.05, 0.37)), 0.4, 0.7),
-      (Pose(torso: 172, head: 5, thigh: 40, shin: -10, at: Offset(0.15, 0.35), ankle2: Offset(-0.25, 0.47), foot2: 60), 0, 0.8),
+      (
+        Pose(
+          torso: 172,
+          head: 5,
+          thigh: 40,
+          shin: -10,
+          at: Offset(0.15, 0.35),
+          ankle2: Offset(-0.25, 0.47),
+          foot2: 60,
+        ),
+        0,
+        0.8,
+      ),
     ],
     still: 0,
     highlight: <String>{'thigh', 'shin'},
     trace: 'hip',
-    back: (PropCanvas c, Rig r, double t) => c.box(const Rect.fromLTRB(-0.05, 0, 0.6, 0.35)),
+    back: (PropCanvas c, Rig r, double t) =>
+        c.box(const Rect.fromLTRB(-0.05, 0, 0.6, 0.35)),
     extent: const Rect.fromLTRB(-0.05, 0, 0.6, 0.35),
   ),
   'romanianDeadlift': _keys(
     const <Key>[
       (Pose(upper: 4, fore: 4), 0.4, 1.8),
-      (Pose(torso: 115, head: 12, thigh: 35, shin: -3, upper: -8, fore: -8), 0.3, 1.3),
+      (
+        Pose(torso: 115, head: 12, thigh: 35, shin: -3, upper: -8, fore: -8),
+        0.3,
+        1.3,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['thigh']),
@@ -189,7 +267,21 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   'oneLegDeadlift': _keys(
     const <Key>[
       (Pose(upper: 2, fore: 2, thigh2: 8, shin2: -40, foot2: 50), 0.4, 1.6),
-      (Pose(torso: 100, head: 10, thigh: 25, shin: -6, thigh2: -80, shin2: -80, foot2: 2, upper: 0, fore: 0), 0.4, 1.4),
+      (
+        Pose(
+          torso: 100,
+          head: 10,
+          thigh: 25,
+          shin: -6,
+          thigh2: -80,
+          shin2: -80,
+          foot2: 2,
+          upper: 0,
+          fore: 0,
+        ),
+        0.4,
+        1.4,
+      ),
     ],
     still: 1,
     highlight: <String>{'thigh', 'shin'},
@@ -197,8 +289,34 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   ),
   'hipThrust': _keys(
     const <Key>[
-      (Pose(torso: -125, head: -25, upper: -95, fore: -86, anchor: 'shoulder', at: Offset(0, 0.44), ankle: Offset(0.95, 0), ankle2: Offset(0.95, 0)), 0.3, 1.0),
-      (Pose(torso: -90, head: -45, upper: -97, fore: -86, anchor: 'shoulder', at: Offset(0, 0.44), ankle: Offset(0.95, 0), ankle2: Offset(0.95, 0)), 0.8, 1.3),
+      (
+        Pose(
+          torso: -125,
+          head: -25,
+          upper: -95,
+          fore: -86,
+          anchor: 'shoulder',
+          at: Offset(0, 0.44),
+          ankle: Offset(0.95, 0),
+          ankle2: Offset(0.95, 0),
+        ),
+        0.3,
+        1.0,
+      ),
+      (
+        Pose(
+          torso: -90,
+          head: -45,
+          upper: -97,
+          fore: -86,
+          anchor: 'shoulder',
+          at: Offset(0, 0.44),
+          ankle: Offset(0.95, 0),
+          ankle2: Offset(0.95, 0),
+        ),
+        0.8,
+        1.3,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['thigh']),
@@ -217,21 +335,85 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   ),
   'legCurl': _keys(
     const <Key>[
-      (Pose(torso: -80, head: -10, upper: 92, fore: 90, foot: 150, anchor: 'shoulder', at: Offset(0, 0.07), ankle: Offset(1.25, 0.07), ankle2: Offset(1.25, 0.07)), 0.3, 1.0),
-      (Pose(torso: -60, head: -30, upper: 92, fore: 90, foot: 150, anchor: 'shoulder', at: Offset(0, 0.07), ankle: Offset(0.8, 0.07), ankle2: Offset(0.8, 0.07)), 0.3, 1.6),
+      (
+        Pose(
+          torso: -80,
+          head: -10,
+          upper: 92,
+          fore: 90,
+          foot: 150,
+          anchor: 'shoulder',
+          at: Offset(0, 0.07),
+          ankle: Offset(1.25, 0.07),
+          ankle2: Offset(1.25, 0.07),
+        ),
+        0.3,
+        1.0,
+      ),
+      (
+        Pose(
+          torso: -60,
+          head: -30,
+          upper: 92,
+          fore: 90,
+          foot: 150,
+          anchor: 'shoulder',
+          at: Offset(0, 0.07),
+          ankle: Offset(0.8, 0.07),
+          ankle2: Offset(0.8, 0.07),
+        ),
+        0.3,
+        1.6,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['thigh']),
     trace: 'heel',
-    back: (PropCanvas c, Rig r, double t) =>
-        c.box(Rect.fromCenter(center: Offset(r['heel'].dx, 0.015), width: 0.16, height: 0.03), radius: 0.015),
+    back: (PropCanvas c, Rig r, double t) => c.box(
+      Rect.fromCenter(
+        center: Offset(r['heel'].dx, 0.015),
+        width: 0.16,
+        height: 0.03,
+      ),
+      radius: 0.015,
+    ),
   ),
   'pushUp': _pushUp(),
   'pikePushUp': _pikePushUp(),
   'floorPress': _keys(
     const <Key>[
-      (Pose(torso: 90, head: 0, upper: 180, fore: 180, legBend: -1, anchor: 'hip', at: Offset(0, 0.1), ankle: Offset(-0.48, 0), ankle2: Offset(-0.48, 0), foot: -90), 0.3, 1.6),
-      (Pose(torso: 90, head: 0, upper: -75, fore: 176, legBend: -1, anchor: 'hip', at: Offset(0, 0.1), ankle: Offset(-0.48, 0), ankle2: Offset(-0.48, 0), foot: -90), 0.4, 1.0),
+      (
+        Pose(
+          torso: 90,
+          head: 0,
+          upper: 180,
+          fore: 180,
+          legBend: -1,
+          anchor: 'hip',
+          at: Offset(0, 0.1),
+          ankle: Offset(-0.48, 0),
+          ankle2: Offset(-0.48, 0),
+          foot: -90,
+        ),
+        0.3,
+        1.6,
+      ),
+      (
+        Pose(
+          torso: 90,
+          head: 0,
+          upper: -75,
+          fore: 176,
+          legBend: -1,
+          anchor: 'hip',
+          at: Offset(0, 0.1),
+          ankle: Offset(-0.48, 0),
+          ankle2: Offset(-0.48, 0),
+          foot: -90,
+        ),
+        0.4,
+        1.0,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['upper', 'fore']),
@@ -250,8 +432,16 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   ),
   'row': _keys(
     const <Key>[
-      (Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: 0, fore: 0), 0.3, 0.9),
-      (Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: -75, fore: -8), 0.4, 1.4),
+      (
+        Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: 0, fore: 0),
+        0.3,
+        0.9,
+      ),
+      (
+        Pose(torso: 115, head: 25, thigh: 30, shin: -8, upper: -75, fore: -8),
+        0.4,
+        1.4,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['upper', 'fore']),
@@ -267,28 +457,97 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
     floor: false,
     extent: const Rect.fromLTRB(-0.5, -0.05, 0.5, 0.05),
     back: (PropCanvas c, Rig r, double t) {
-      c.line(const Offset(-0.5, 0), const Offset(0.5, 0), weight: 0.6, faint: true);
+      c.line(
+        const Offset(-0.5, 0),
+        const Offset(0.5, 0),
+        weight: 0.6,
+        faint: true,
+      );
       c.circle(Offset.zero, 0.035);
     },
   ),
   'hollowHold': _hold(
-    const Pose(torso: -100, head: -18, upper: -112, fore: -110, thigh: 100, shin: 100, foot: 112, anchor: 'hip', at: Offset(0, 0.06)),
-    const Pose(torso: -102, head: -18, upper: -114, fore: -112, thigh: 101.5, shin: 101.5, foot: 113, anchor: 'hip', at: Offset(0, 0.06)),
+    const Pose(
+      torso: -100,
+      head: -18,
+      upper: -112,
+      fore: -110,
+      thigh: 100,
+      shin: 100,
+      foot: 112,
+      anchor: 'hip',
+      at: Offset(0, 0.06),
+    ),
+    const Pose(
+      torso: -102,
+      head: -18,
+      upper: -114,
+      fore: -112,
+      thigh: 101.5,
+      shin: 101.5,
+      foot: 113,
+      anchor: 'hip',
+      at: Offset(0, 0.06),
+    ),
     highlight: <String>{'torso', 'thigh', 'thigh2'},
   ),
   'sidePlank': _hold(
-    const Pose(torso: 102, thigh: -78, shin: -78, foot: -90, upper: 0, fore: 90, upper2: 180, fore2: 180, anchor: 'elbow', at: Offset.zero),
-    const Pose(torso: 102.8, thigh: -77.2, shin: -77.2, foot: -90, upper: 0, fore: 90, upper2: 180, fore2: 180, anchor: 'elbow', at: Offset.zero),
+    const Pose(
+      torso: 102,
+      thigh: -78,
+      shin: -78,
+      foot: -90,
+      upper: 0,
+      fore: 90,
+      upper2: 180,
+      fore2: 180,
+      anchor: 'elbow',
+      at: Offset.zero,
+    ),
+    const Pose(
+      torso: 102.8,
+      thigh: -77.2,
+      shin: -77.2,
+      foot: -90,
+      upper: 0,
+      fore: 90,
+      upper2: 180,
+      fore2: 180,
+      anchor: 'elbow',
+      at: Offset.zero,
+    ),
     highlight: <String>{'torso'},
   ),
   'plank': _hold(
-    const Pose(torso: 96, thigh: -84, shin: -84, foot: 10, upper: 0, fore: 90, anchor: 'elbow', at: Offset.zero),
-    const Pose(torso: 96.6, thigh: -83.4, shin: -83.4, foot: 10.6, upper: 0, fore: 90, anchor: 'elbow', at: Offset.zero),
+    const Pose(
+      torso: 96,
+      thigh: -84,
+      shin: -84,
+      foot: 10,
+      upper: 0,
+      fore: 90,
+      anchor: 'elbow',
+      at: Offset.zero,
+    ),
+    const Pose(
+      torso: 96.6,
+      thigh: -83.4,
+      shin: -83.4,
+      foot: 10.6,
+      upper: 0,
+      fore: 90,
+      anchor: 'elbow',
+      at: Offset.zero,
+    ),
     highlight: <String>{'torso'},
   ),
   'swing': _keys(
     const <Key>[
-      (Pose(torso: 112, head: 25, thigh: 32, shin: -8, upper: -20, fore: -22), 0.1, 0.55),
+      (
+        Pose(torso: 112, head: 25, thigh: 32, shin: -8, upper: -20, fore: -22),
+        0.1,
+        0.55,
+      ),
       (Pose(torso: 182, upper: 92, fore: 92), 0.15, 0.6),
     ],
     still: 1,
@@ -303,21 +562,48 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   ),
   'walk': FigureDef(
     seconds: 1.1,
-    rig: (double t) => _gait(t, hipAmp: 20, hipMid: 3, swing: 58, load: 12, armAmp: 16, elbow: 14, lean: 2),
+    rig: (double t) => _gait(
+      t,
+      hipAmp: 20,
+      hipMid: 3,
+      swing: 58,
+      load: 12,
+      armAmp: 16,
+      elbow: 14,
+      lean: 2,
+    ),
     still: 0,
     highlight: _both(<String>['thigh', 'shin']),
     scroll: 1.4,
   ),
   'briskWalk': FigureDef(
     seconds: 0.95,
-    rig: (double t) => _gait(t, hipAmp: 24, hipMid: 4, swing: 64, load: 15, armAmp: 34, elbow: 80, lean: 5),
+    rig: (double t) => _gait(
+      t,
+      hipAmp: 24,
+      hipMid: 4,
+      swing: 64,
+      load: 15,
+      armAmp: 34,
+      elbow: 80,
+      lean: 5,
+    ),
     still: 0,
     highlight: _both(<String>['thigh', 'shin']),
     scroll: 1.6,
   ),
   'run': FigureDef(
     seconds: 0.72,
-    rig: (double t) => _gait(t, hipAmp: 30, hipMid: 12, swing: 105, load: 25, armAmp: 38, elbow: 95, lean: 9),
+    rig: (double t) => _gait(
+      t,
+      hipAmp: 30,
+      hipMid: 12,
+      swing: 105,
+      load: 25,
+      armAmp: 38,
+      elbow: 95,
+      lean: 9,
+    ),
     still: 0.1,
     highlight: _both(<String>['thigh', 'shin']),
     scroll: 2.4,
@@ -346,7 +632,11 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
       c.line(const Offset(0.7, 0.06), const Offset(0.7, 0.4));
       c.path(<Offset>[
         for (int i = 0; i <= 32; i++)
-          _ellipseCentre + Offset(0.23 * math.cos(i * math.pi / 16), 0.07 * math.sin(i * math.pi / 16)),
+          _ellipseCentre +
+              Offset(
+                0.23 * math.cos(i * math.pi / 16),
+                0.07 * math.sin(i * math.pi / 16),
+              ),
       ], faint: true);
       c.line(const Offset(0.7, 0.4), r['wrist2'], weight: 0.7, faint: true);
     },
@@ -385,7 +675,11 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
     const <Key>[
       (Pose(upper: 4, fore: 8), 0.5, 2.5),
       (Pose(torso: 182, head: 6, upper: 176, fore: 178), 1.5, 3),
-      (Pose(torso: 72, head: 8, thigh: 22, shin: -4, upper: 12, fore: 8), 2.5, 3),
+      (
+        Pose(torso: 72, head: 8, thigh: 22, shin: -4, upper: 12, fore: 8),
+        2.5,
+        3,
+      ),
     ],
     still: 2,
     highlight: _both(<String>['thigh']),
@@ -394,9 +688,37 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   'generic': _keys(
     const <Key>[
       (Pose(anchor: 'hip', at: Offset(0, 1)), 0, 0.4),
-      (Pose(anchor: 'hip', at: Offset(0, 1), thigh: 75, shin: 2, foot: 80, upper: -22, fore: -10, upper2: 25, fore2: 60), 0.1, 0.4),
+      (
+        Pose(
+          anchor: 'hip',
+          at: Offset(0, 1),
+          thigh: 75,
+          shin: 2,
+          foot: 80,
+          upper: -22,
+          fore: -10,
+          upper2: 25,
+          fore2: 60,
+        ),
+        0.1,
+        0.4,
+      ),
       (Pose(anchor: 'hip', at: Offset(0, 1)), 0, 0.4),
-      (Pose(anchor: 'hip', at: Offset(0, 1), thigh2: 75, shin2: 2, foot2: 80, upper2: -22, fore2: -10, upper: 25, fore: 60), 0.1, 0.4),
+      (
+        Pose(
+          anchor: 'hip',
+          at: Offset(0, 1),
+          thigh2: 75,
+          shin2: 2,
+          foot2: 80,
+          upper2: -22,
+          fore2: -10,
+          upper: 25,
+          fore: 60,
+        ),
+        0.1,
+        0.4,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['thigh']),
@@ -414,8 +736,32 @@ FigureDef _splitSquat() {
   const Offset rear = Offset(-0.78, 0.47);
   return _keys(
     const <Key>[
-      (Pose(torso: 172, thigh: 15, shin: -5, foot2: -92, ankle2: rear, upper: 0, fore: 0), 0.4, 1.6),
-      (Pose(torso: 164, thigh: 86, shin: -14, foot2: -92, ankle2: rear, upper: 0, fore: 0), 0.3, 1.2),
+      (
+        Pose(
+          torso: 172,
+          thigh: 15,
+          shin: -5,
+          foot2: -92,
+          ankle2: rear,
+          upper: 0,
+          fore: 0,
+        ),
+        0.4,
+        1.6,
+      ),
+      (
+        Pose(
+          torso: 164,
+          thigh: 86,
+          shin: -14,
+          foot2: -92,
+          ankle2: rear,
+          upper: 0,
+          fore: 0,
+        ),
+        0.3,
+        1.2,
+      ),
     ],
     still: 1,
     highlight: <String>{'thigh', 'shin'},
@@ -427,8 +773,20 @@ FigureDef _splitSquat() {
 }
 
 FigureDef _pushUp() {
-  const Pose up = Pose(torso: 108, thigh: -72, shin: -72, foot: 18, anchor: 'toe');
-  const Pose down = Pose(torso: 96, thigh: -84, shin: -84, foot: 6, anchor: 'toe');
+  const Pose up = Pose(
+    torso: 108,
+    thigh: -72,
+    shin: -72,
+    foot: 18,
+    anchor: 'toe',
+  );
+  const Pose down = Pose(
+    torso: 96,
+    thigh: -84,
+    shin: -84,
+    foot: 6,
+    anchor: 'toe',
+  );
   final Offset hand = Offset(resolve(down)['shoulder'].dx - 0.02, 0);
   return _keys(
     <Key>[
@@ -445,8 +803,33 @@ FigureDef _pikePushUp() {
   const Offset hand = Offset(0.9, 0);
   return _keys(
     const <Key>[
-      (Pose(torso: 50, thigh: -30, shin: -30, foot: 40, anchor: 'toe', hand: hand, hand2: hand), 0.3, 1.4),
-      (Pose(torso: 35, head: -5, thigh: -40, shin: -40, foot: 50, anchor: 'toe', hand: hand, hand2: hand), 0.25, 1.0),
+      (
+        Pose(
+          torso: 50,
+          thigh: -30,
+          shin: -30,
+          foot: 40,
+          anchor: 'toe',
+          hand: hand,
+          hand2: hand,
+        ),
+        0.3,
+        1.4,
+      ),
+      (
+        Pose(
+          torso: 35,
+          head: -5,
+          thigh: -40,
+          shin: -40,
+          foot: 50,
+          anchor: 'toe',
+          hand: hand,
+          hand2: hand,
+        ),
+        0.25,
+        1.0,
+      ),
     ],
     still: 1,
     highlight: _both(<String>['upper', 'fore']),
@@ -455,15 +838,37 @@ FigureDef _pikePushUp() {
 }
 
 const List<Key> _pullUpKeys = <Key>[
-  (Pose(torso: 180, upper: 176, fore: 178, thigh: 8, shin: -6, foot: 40, anchor: 'wrist'), 0.4, 1.1),
-  (Pose(torso: 178, head: 6, upper: 22, fore: 174, thigh: 14, shin: -10, foot: 40, anchor: 'wrist'), 0.4, 1.6),
+  (
+    Pose(
+      torso: 180,
+      upper: 176,
+      fore: 178,
+      thigh: 8,
+      shin: -6,
+      foot: 40,
+      anchor: 'wrist',
+    ),
+    0.4,
+    1.1,
+  ),
+  (
+    Pose(
+      torso: 178,
+      head: 6,
+      upper: 22,
+      fore: 174,
+      thigh: 14,
+      shin: -10,
+      foot: 40,
+      anchor: 'wrist',
+    ),
+    0.4,
+    1.6,
+  ),
 ];
 
-FigureDef _hold(Pose a, Pose b, {required Set<String> highlight}) => _keys(
-  <Key>[(a, 0.2, 1.8), (b, 0.2, 2.2)],
-  still: 0,
-  highlight: highlight,
-);
+FigureDef _hold(Pose a, Pose b, {required Set<String> highlight}) =>
+    _keys(<Key>[(a, 0.2, 1.8), (b, 0.2, 2.2)], still: 0, highlight: highlight);
 
 const Offset _crank = Offset(0.12, 0.29);
 
@@ -537,10 +942,21 @@ FigureDef _rowErg() {
       c.line(const Offset(1.2, 0.3), const Offset(1.2, 0));
       c.circle(fly, 0.2, fill: false);
       c.line(const Offset(0.6, 0.1), const Offset(0.82, 0.36), weight: 1.2);
-      c.box(Rect.fromCenter(center: r['hip'] - const Offset(0, 0.07), width: 0.26, height: 0.05), radius: 0.02);
+      c.box(
+        Rect.fromCenter(
+          center: r['hip'] - const Offset(0, 0.07),
+          width: 0.26,
+          height: 0.05,
+        ),
+        radius: 0.02,
+      );
       c.line(fly, r['wrist'], weight: 0.5, faint: true);
     },
-    front: (PropCanvas c, Rig r, double t) => c.line(r['wrist'] + const Offset(0, 0.05), r['wrist'] - const Offset(0, 0.05), weight: 1.4),
+    front: (PropCanvas c, Rig r, double t) => c.line(
+      r['wrist'] + const Offset(0, 0.05),
+      r['wrist'] - const Offset(0, 0.05),
+      weight: 1.4,
+    ),
   );
 }
 
@@ -548,8 +964,10 @@ const Offset _ellipseCentre = Offset(0.05, 0.3);
 
 Rig _elliptical(double t) {
   final double a = -2 * math.pi * t;
-  Offset pedal(double x) => _ellipseCentre + Offset(0.23 * math.cos(x), 0.07 * math.sin(x));
-  Offset handle(double x) => Offset(0.48 - 0.13 * math.cos(x), 1.12 + 0.03 * math.sin(x));
+  Offset pedal(double x) =>
+      _ellipseCentre + Offset(0.23 * math.cos(x), 0.07 * math.sin(x));
+  Offset handle(double x) =>
+      Offset(0.48 - 0.13 * math.cos(x), 1.12 + 0.03 * math.sin(x));
   return resolve(
     Pose(
       torso: 178,
@@ -570,9 +988,15 @@ Rig _stairs(double t) {
   final bool second = (2 * t) % 2 >= 1;
   const Offset rise = Offset(0.28, 0.18);
   Offset bez(double u) {
-    const Offset p0 = Offset(0.08, 0), p1 = Offset(0.08, 0.42), p2 = Offset(0.5, 0.52), p3 = Offset(0.64, 0.36);
+    const Offset p0 = Offset(0.08, 0),
+        p1 = Offset(0.08, 0.42),
+        p2 = Offset(0.5, 0.52),
+        p3 = Offset(0.64, 0.36);
     final double v = 1 - u;
-    return p0 * (v * v * v) + p1 * (3 * v * v * u) + p2 * (3 * v * u * u) + p3 * (u * u * u);
+    return p0 * (v * v * v) +
+        p1 * (3 * v * v * u) +
+        p2 * (3 * v * u * u) +
+        p3 * (u * u * u);
   }
 
   final Offset stance = const Offset(0.36, 0.18) - rise * s;

@@ -179,7 +179,10 @@ class _FigurePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect world = _boundsOf(figure, def);
-    final double span = math.max(2.2, math.max(world.width, world.height) + 0.35);
+    final double span = math.max(
+      2.2,
+      math.max(world.width, world.height) + 0.35,
+    );
     final double scale = size.width / span;
     final Offset centre = world.center;
     Offset map(Offset p) => Offset(
