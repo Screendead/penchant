@@ -6,8 +6,8 @@ clean week, and the hand-off to the Apple Watch. There is no safety screen, doct
 `docs/fitness/evidence.md` (cited by section in the code); `docs/fitness/contract.md` is the interface the parts were
 built to. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's View menu.
 
-**What leaves the device.** Nothing read from Health or the journal, except through the coach's switches in Train
-settings, each off by default (Jack, 2026-12-08; Coach switches, below): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
+**What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its
+sealed log (below) and what goes through the coach's switches in Train settings, each off by default (Jack, 2026-12-08; Coach switches, below): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
 device, and only its plain sentences are shown; the coach is sent its level alone. The two
 Firestore collections below hold the profile and the session logs, sealed; a log carries its workout's heart-rate
 summary (below). Notifications carry a session's title and
@@ -184,14 +184,17 @@ Notices 6050 (quiet) and 6051 to 6053 (check-ins) carry fixed words and no figur
 the turn. Details in `docs/fitness/coach-contract.md`, "Where PR 1 departs".
 
 **Heart rate against target** (`lib/train/session_heart.dart`, `lib/train/widgets/session_heart_line.dart`,
-`test/train_session_heart_test.dart`; Jack, 2026-12-08). For a session that happened, the device finds the Health
-workout that started on its planned day nearest the plan's length (`workouts` in `HealthChannel.swift`, which also
+`test/train_session_heart_test.dart`; Jack's call 2026-12-08, the matching rule, the words version and storage are
+Claude's). For a session that happened, other than a snack, the device finds the Health workout that started on its
+planned day, no later than 30 minutes after the log was saved, nearest the plan's length (`workouts` in `HealthChannel.swift`, which also
 finds the Watch's WorkoutKit workouts), reads its heart rate minute by minute (`heartRateByMinute`, at most 600
 minutes) and counts each minute's mean against the target of the step its middle falls in, timing the plan from the
 workout's start up to its first untimed step. `SessionHeart` (minutes, mean and peak bpm, minutes below, in and above)
-is stored on the sealed log under `hr` with one-letter keys, about 50 bytes of the field's 4 KiB. `SessionHeartFill`
-(kept alive by MyApp, iOS only) fills logs of the last 2 days that have none, retrying after 10 minutes when the logs
-or the Watch's finished set change. The after-session sheet shows it before logging when given `session`
+is stored on the sealed log under `hr` with one-letter keys, about 50 bytes of the field's 4 KiB (`fitsSealedLog`
+skips one that would not fit; a test checks every programme session with a 500-character note fits). `SessionHeartFill`
+(kept alive by MyApp, iOS only, only while the journal key exists) fills logs of the last 2 days that have none,
+retrying after 10 minutes when the logs, the profile or the Watch's finished set change. Two logs on one day may both
+take the same workout. The after-session sheet shows it before logging when given `session`
 (`PendingSessionHeart`); a log row shows `SessionHeartText(log.heart!)`. Heart rate was already in `readTypes`, so
 `healthReadTypesVersion` is unchanged. A build from before this field rewrites a log without it when it saves the
 next-day answer.

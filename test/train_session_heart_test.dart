@@ -19,6 +19,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/session_check_in_sheet.dart';
@@ -131,6 +132,41 @@ void main() {
       expect(heartLine(heart), '31 min · avg 110 bpm');
     });
 
+    test('a workout ending mid-minute keeps its summary', () async {
+      final DateTime start = DateTime(2026, 12, 8, 18);
+      final WorkoutSpan span = (
+        start: start,
+        end: start.add(const Duration(minutes: 30, seconds: 40)),
+      );
+      final SessionHeart heart = (await readSessionHeart(
+        _FakeHeart(
+          <WorkoutSpan>[span],
+          <HeartMinute>[for (int i = 0; i < 31; i++) _m(120)],
+        ),
+        _log(),
+        TrainingProfile(weekSetAt: _day, startedOn: _day, birthYear: 1996),
+        plan: const SessionPlan(
+          key: 'z',
+          kind: SessionKind.easy,
+          title: 'Easy 45',
+          minutes: 45,
+          groups: <BlockGroup>[
+            BlockGroup(
+              blocks: <Block>[
+                Block(
+                  name: 'Steady',
+                  duration: Duration(minutes: 45),
+                  target: _z2,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ))!;
+      expect(heart.minutes, 31);
+      expect(heart.within, 31);
+    });
+
     test('no reading at all is no summary', () {
       expect(
         sessionHeartFrom(
@@ -157,6 +193,8 @@ void main() {
       span(8, 18, 20),
     ];
     expect(matchWorkout(all, _log(), 16), span(8, 18, 20));
+    // Started well after the log was saved at 19:00: another workout.
+    expect(matchWorkout(<WorkoutSpan>[span(8, 20, 16)], _log(), 16), isNull);
     expect(matchWorkout(<WorkoutSpan>[span(8, 7, 3)], _log(), 16), isNull);
   });
 
@@ -204,6 +242,47 @@ void main() {
       final SessionLog read = SessionLogContent.read('log-1', content)!.log;
       expect(read.heart, heart);
       expect(read.withNextDay(Felt.fine).heart, heart);
+    });
+
+    test('the largest programme session, a long note and its heart rate '
+        'fit the sealed field', () {
+      int largest = 0;
+      for (int week = 1; week <= programmeWeeks(); week++) {
+        for (final CardioActivity cardio in CardioActivity.values) {
+          for (final Set<Equipment> kit in <Set<Equipment>>[
+            const <Equipment>{},
+            Equipment.values.toSet(),
+          ]) {
+            for (final SessionPlan plan in weekSessions(
+              week,
+              equipment: kit,
+              cardio: cardio,
+            )) {
+              final SessionLog log = SessionLog(
+                id: 'log-1',
+                sessionKey: '${plan.key}~easy',
+                plannedFor: _day,
+                outcome: SessionOutcome.done,
+                loggedAt: _day,
+                effort: 20,
+                feltAfter: Felt.drained,
+                feltNextDay: Felt.drained,
+                note: 'x' * 500,
+                served: snapshotOf(plan),
+                ref: '2026-12-08/1',
+                makesUp: '2026-12-07/1',
+                heart: heart,
+              );
+              expect(fitsSealedLog(log), isTrue, reason: plan.key);
+              final int size = jsonEncode(
+                SessionLogContent(log).toMap(),
+              ).length;
+              if (size > largest) largest = size;
+            }
+          }
+        }
+      }
+      expect(largest, greaterThan(1000));
     });
 
     test('a bad stored value reads as none', () {

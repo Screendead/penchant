@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/training.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -90,9 +93,13 @@ final workoutHeartSourceProvider = Provider<WorkoutHeartSource>(
   (Ref ref) => const ChannelWorkoutHeartSource(),
 );
 
-/// The workout that is [log]'s session: one that started on its planned day,
-/// at least 5 minutes long, nearest the plan's length; the later of two as
-/// near. Null when none qualifies.
+/// How long after a log is saved its workout may still have started.
+const Duration loggedSlack = Duration(minutes: 30);
+
+/// The workout that is [log]'s session: one that started on its planned day
+/// and by [loggedSlack] after the log was saved, at least 5 minutes long,
+/// nearest the plan's length; the later of two as near. Null when none
+/// qualifies.
 WorkoutSpan? matchWorkout(
   List<WorkoutSpan> workouts,
   SessionLog log,
@@ -103,6 +110,10 @@ WorkoutSpan? matchWorkout(
   int? bestGap;
   for (final WorkoutSpan w in workouts) {
     if (startOfDay(w.start) != day) continue;
+    if (log.loggedAt case final DateTime at
+        when w.start.isAfter(at.add(loggedSlack))) {
+      continue;
+    }
     final int minutes = w.end.difference(w.start).inMinutes;
     if (minutes < 5) continue;
     final int gap = (minutes - plannedMinutes).abs();
@@ -218,6 +229,11 @@ SessionPlan? planOfLog(SessionLog log, TrainingProfile profile) =>
         coachMenu(profile.equipment, cardio: profile.cardio),
       );
 
+/// [span]'s length in whole minutes, a part minute counted, as the channel
+/// counts its minutes.
+int spanMinutes(WorkoutSpan span) =>
+    (span.end.difference(span.start).inSeconds / 60).ceil();
+
 /// Reads [log]'s heart rate from Health, or null when no workout matches or
 /// Health cannot say.
 Future<SessionHeart?> readSessionHeart(
@@ -227,7 +243,7 @@ Future<SessionHeart?> readSessionHeart(
   SessionPlan? plan,
 }) async {
   final SessionPlan? served = plan ?? planOfLog(log, profile);
-  if (served == null) return null;
+  if (served == null || served.kind == SessionKind.snack) return null;
   final DateTime day = startOfDay(log.plannedFor);
   final List<WorkoutSpan>? workouts = await source.workouts(
     day,
@@ -242,7 +258,7 @@ Future<SessionHeart?> readSessionHeart(
     minutes: minutes,
     plan: served,
     hrMax: hrMax(profile.birthYear, log.plannedFor),
-    workoutMinutes: span.end.difference(span.start).inMinutes,
+    workoutMinutes: spanMinutes(span),
   );
 }
 
@@ -264,6 +280,7 @@ final pendingSessionHeartProvider = FutureProvider.autoDispose
             sessionKey: s.plan.key,
             plannedFor: startOfDay(s.at),
             outcome: SessionOutcome.done,
+            loggedAt: clock.now(),
           ),
           profile,
           plan: s.plan,
@@ -298,9 +315,11 @@ class SessionHeartFill extends Notifier<int> {
       (_, AsyncValue<List<SessionLog>> next) => unawaited(_fill(next.value)),
       fireImmediately: true,
     );
-    ref.listen<TrainWatchState>(
-      trainWatchProvider,
-      (_, _) => unawaited(_fill(ref.read(sessionLogsProvider).value)),
+    void again() => unawaited(_fill(ref.read(sessionLogsProvider).value));
+    ref.listen<TrainWatchState>(trainWatchProvider, (_, _) => again());
+    ref.listen<AsyncValue<TrainingProfile?>>(
+      trainingProfileProvider,
+      (_, _) => again(),
     );
     return 0;
   }
@@ -308,6 +327,8 @@ class SessionHeartFill extends Notifier<int> {
   Future<void> _fill(List<SessionLog>? logs) async {
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
     if (logs == null || profile == null || _running) return;
+    // Without the journal key nothing can be sealed.
+    if (!ref.read(trackerWritesProvider).canCreate) return;
     final DateTime now = clock.now();
     final DateTime since = startOfDay(now.subtract(window));
     final List<SessionLog> due = <SessionLog>[
@@ -332,9 +353,14 @@ class SessionHeartFill extends Notifier<int> {
           profile,
         );
         if (heart == null || !ref.mounted) continue;
+        final SessionLog updated = log.withHeart(heart);
+        if (!fitsSealedLog(updated)) {
+          _tried[log.id] = DateTime(9999);
+          continue;
+        }
         final SentWrite sent = await ref
             .read(trackerWritesProvider)
-            .updateSessionLog(log.withHeart(heart));
+            .updateSessionLog(updated);
         if (!ref.mounted) return;
         await ref
             .read(rejectedWritesProvider.notifier)
@@ -348,3 +374,12 @@ class SessionHeartFill extends Notifier<int> {
     }
   }
 }
+
+// Room the stored time zone and next-day time may take beside the log.
+const int _sealedSlack = 120;
+
+/// Whether [log]'s sealed content stays inside the sealed field's largest
+/// bucket (Sealer.buckets) with room for what the store adds.
+bool fitsSealedLog(SessionLog log) =>
+    utf8.encode(jsonEncode(SessionLogContent(log).toMap())).length + 2 <=
+    Sealer.buckets.last - _sealedSlack;
