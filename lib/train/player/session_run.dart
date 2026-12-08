@@ -1,0 +1,321 @@
+// The session player's steps and its timekeeping, pure Dart. Every timer is
+// an end time on the wall clock, so a step is right after the screen locks or
+// the app sleeps: the next tick catches up through whatever ended meanwhile.
+
+import 'package:tracker/train/model.dart';
+
+enum PlayerStepKind {
+  /// Runs for [PlayerStep.duration] after a lead-in.
+  timed,
+
+  /// A strength set: ends when the person says it is done.
+  set,
+
+  /// Starts on its own after a set and runs for [PlayerStep.duration].
+  rest,
+}
+
+class PlayerStep {
+  const PlayerStep({
+    required this.kind,
+    required this.block,
+    required this.section,
+    this.duration,
+    this.set,
+    this.sets,
+    this.side,
+  });
+
+  final PlayerStepKind kind;
+
+  /// The block this step does; for a rest, the one done just before it.
+  final Block block;
+
+  /// "Warm-up", "Round 2 of 4", "Cool-down"; empty for the main part.
+  final String section;
+  final Duration? duration;
+
+  /// 1-based set of [sets], for strength blocks.
+  final int? set;
+  final int? sets;
+
+  /// 1 or 2 for a hold done on each side in turn.
+  final int? side;
+}
+
+final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
+
+/// The plan as the steps the player walks through: warm-up, each group as
+/// many times as it repeats, each strength block as its sets with a rest
+/// after each but the session's last, then the cool-down. A hold ("20–40 s")
+/// is timed at the top of its range, each side in turn where it is per side.
+List<PlayerStep> playerSteps(SessionPlan plan) {
+  final List<PlayerStep> steps = <PlayerStep>[];
+
+  void add(Block b, String section) {
+    if (b.duration case final Duration d) {
+      steps.add(
+        PlayerStep(
+          kind: PlayerStepKind.timed,
+          block: b,
+          section: section,
+          duration: d,
+        ),
+      );
+      return;
+    }
+    final int sets = b.sets ?? 1;
+    final String reps = b.reps ?? '';
+    final RegExpMatch? hold = _hold.firstMatch(reps);
+    final bool perSide = reps.contains('each side');
+    for (int set = 1; set <= sets; set++) {
+      if (hold != null) {
+        final Duration d = Duration(
+          seconds: int.parse(hold.group(2) ?? hold.group(1)!),
+        );
+        for (int side = 1; side <= (perSide ? 2 : 1); side++) {
+          steps.add(
+            PlayerStep(
+              kind: PlayerStepKind.timed,
+              block: b,
+              section: section,
+              duration: d,
+              set: set,
+              sets: sets,
+              side: perSide ? side : null,
+            ),
+          );
+        }
+      } else {
+        steps.add(
+          PlayerStep(
+            kind: PlayerStepKind.set,
+            block: b,
+            section: section,
+            set: set,
+            sets: sets,
+          ),
+        );
+      }
+      if (b.restSeconds case final int rest) {
+        steps.add(
+          PlayerStep(
+            kind: PlayerStepKind.rest,
+            block: b,
+            section: section,
+            duration: Duration(seconds: rest),
+            set: set,
+            sets: sets,
+          ),
+        );
+      }
+    }
+  }
+
+  for (final Block b in plan.warmup) {
+    add(b, 'Warm-up');
+  }
+  for (final BlockGroup g in plan.groups) {
+    for (int round = 1; round <= g.iterations; round++) {
+      for (final Block b in g.blocks) {
+        add(b, g.iterations > 1 ? 'Round $round of ${g.iterations}' : '');
+      }
+    }
+  }
+  // A rest is only ever between sets: none after the session's last.
+  if (steps.isNotEmpty && steps.last.kind == PlayerStepKind.rest) {
+    steps.removeLast();
+  }
+  for (final Block b in plan.cooldown) {
+    add(b, 'Cool-down');
+  }
+  return steps;
+}
+
+enum PlayerPhase {
+  /// Not begun: the first step waits for Start.
+  ready,
+
+  /// The 3-2-1 before a timed step.
+  leadIn,
+
+  /// A timed step or a rest counting down.
+  running,
+
+  /// A set, waiting for Done.
+  waiting,
+  finished,
+}
+
+/// Where the player is. Changes only through its methods, each of which reads
+/// the injected clock.
+class SessionRun {
+  SessionRun(this.steps, {required DateTime Function() now}) : _now = now;
+
+  static const Duration leadIn = Duration(seconds: 3);
+  static const Duration moreRest = Duration(seconds: 15);
+
+  final List<PlayerStep> steps;
+  final DateTime Function() _now;
+
+  int _index = 0;
+  PlayerPhase _phase = PlayerPhase.ready;
+  DateTime? _endsAt;
+  Duration? _leftWhenPaused;
+  DateTime? _startedAt;
+  DateTime? _pausedAt;
+  DateTime? _finishedAt;
+  Duration _pausedFor = Duration.zero;
+
+  int get index => _index;
+  PlayerPhase get phase => _phase;
+  PlayerStep get step => steps[_index];
+  PlayerStep? get nextStep =>
+      _index + 1 < steps.length ? steps[_index + 1] : null;
+  bool get started => _startedAt != null;
+  bool get paused => _pausedAt != null;
+  bool get finished => _phase == PlayerPhase.finished;
+
+  /// Time left on the lead-in, step or rest; null for a set or when not
+  /// counting.
+  Duration? get remaining {
+    if (_leftWhenPaused case final Duration left) return left;
+    final DateTime? end = _endsAt;
+    if (end == null) return null;
+    final Duration left = end.difference(_now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// The share of the current timed step or rest gone, 0 to 1; 0 in the
+  /// lead-in.
+  double get stepDone {
+    final Duration? d = step.duration;
+    final Duration? left = remaining;
+    if (_phase != PlayerPhase.running || d == null || left == null) return 0;
+    if (d == Duration.zero) return 1;
+    return (1 - left.inMilliseconds / d.inMilliseconds).clamp(0, 1);
+  }
+
+  /// Steps done out of all of them.
+  double get progress =>
+      finished ? 1 : (steps.isEmpty ? 1 : _index / steps.length);
+
+  /// Since Start, less the time paused.
+  Duration get elapsed {
+    final DateTime? start = _startedAt;
+    if (start == null) return Duration.zero;
+    final DateTime end = _finishedAt ?? _pausedAt ?? _now();
+    return end.difference(start) - _pausedFor;
+  }
+
+  void start() {
+    if (started || steps.isEmpty) return;
+    _startedAt = _now();
+    _enter(0, _now());
+  }
+
+  /// Catches up with the clock: ends every lead-in, step and rest whose end
+  /// has passed, stopping at a set (which waits for Done) or the end.
+  void tick() {
+    if (paused) return;
+    while (true) {
+      final DateTime? end = _endsAt;
+      if (end == null || _now().isBefore(end)) return;
+      if (_phase == PlayerPhase.leadIn) {
+        _phase = PlayerPhase.running;
+        _endsAt = end.add(step.duration!);
+      } else {
+        _advance(end);
+      }
+    }
+  }
+
+  /// A set is done: on to its rest, which starts at once.
+  void done() {
+    if (_phase != PlayerPhase.waiting || paused) return;
+    _advance(_now());
+  }
+
+  void next() {
+    if (!started || finished) return;
+    _resume();
+    _advance(_now());
+  }
+
+  /// Back one step, past any rest, to its start.
+  void previous() {
+    if (!started || finished) return;
+    _resume();
+    int i = _index - 1;
+    while (i > 0 && steps[i].kind == PlayerStepKind.rest) {
+      i--;
+    }
+    _enter(i < 0 ? 0 : i, _now());
+  }
+
+  void pause() {
+    if (!started || finished || paused) return;
+    tick();
+    _leftWhenPaused = remaining;
+    _pausedAt = _now();
+  }
+
+  void resume() => _resume();
+
+  /// Fifteen more seconds of rest.
+  void addRest() {
+    if (step.kind != PlayerStepKind.rest || _phase != PlayerPhase.running) {
+      return;
+    }
+    if (_leftWhenPaused case final Duration left) {
+      _leftWhenPaused = left + moreRest;
+    } else {
+      _endsAt = _endsAt?.add(moreRest);
+    }
+  }
+
+  /// Stops the clock where it is, as ending early does.
+  void finish() {
+    if (!started || finished) return;
+    _resume();
+    _phase = PlayerPhase.finished;
+    _endsAt = null;
+    _finishedAt = _now();
+  }
+
+  void _resume() {
+    final DateTime? at = _pausedAt;
+    if (at == null) return;
+    _pausedFor += _now().difference(at);
+    if (_leftWhenPaused case final Duration left when _endsAt != null) {
+      _endsAt = _now().add(left);
+    }
+    _pausedAt = null;
+    _leftWhenPaused = null;
+  }
+
+  void _advance(DateTime at) {
+    if (_index + 1 >= steps.length) {
+      _phase = PlayerPhase.finished;
+      _endsAt = null;
+      _finishedAt = at;
+      return;
+    }
+    _enter(_index + 1, at);
+  }
+
+  void _enter(int i, DateTime at) {
+    _index = i;
+    switch (steps[i].kind) {
+      case PlayerStepKind.set:
+        _phase = PlayerPhase.waiting;
+        _endsAt = null;
+      case PlayerStepKind.rest:
+        _phase = PlayerPhase.running;
+        _endsAt = at.add(steps[i].duration!);
+      case PlayerStepKind.timed:
+        _phase = PlayerPhase.leadIn;
+        _endsAt = at.add(leadIn);
+    }
+  }
+}

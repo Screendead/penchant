@@ -1,3 +1,4 @@
+import AudioToolbox
 import CryptoKit
 import Flutter
 import Foundation
@@ -19,6 +20,26 @@ enum WorkoutChannel {
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
+      // The session player's (lib/train/player/player_effects.dart), on every
+      // iOS the app supports, so ahead of WorkoutKit's availability check.
+      switch call.method {
+      case "keepAwake":
+        let args = call.arguments as? [String: Any]
+        UIApplication.shared.isIdleTimerDisabled = args?["on"] as? Bool ?? false
+        result(nil)
+        return
+      case "chime":
+        let args = call.arguments as? [String: Any]
+        let id = SystemSoundID((args?["id"] as? NSNumber)?.uint32Value ?? 1057)
+        AudioServicesPlaySystemSound(id)
+        if args?["twice"] as? Bool == true {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { AudioServicesPlaySystemSound(id) }
+        }
+        result(nil)
+        return
+      default:
+        break
+      }
       #if canImport(WorkoutKit)
         if #available(iOS 17.0, *) {
           WorkoutBridge.handle(call, result: result)
