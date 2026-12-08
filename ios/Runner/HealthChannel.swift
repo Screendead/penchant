@@ -117,6 +117,7 @@ enum HealthChannel {
       if let type = sessionType(metric) { types.insert(type) }
     }
     types.insert(HKCategoryType(.menstrualFlow))
+    for type in distanceTypes { types.insert(type) }
     if let type = stateOfMindType { types.insert(type) }
     return types
   }
@@ -319,10 +320,61 @@ enum HealthChannel {
         } else {
           bedSpans(from: from, to: to, completion: reply)
         }
+      case "workoutDistance":
+        guard let args = call.arguments as? [String: Any],
+          let from = (args["start"] as? NSNumber)?.int64Value, let to = (args["end"] as? NSNumber)?.int64Value,
+          from < to
+        else {
+          result(FlutterError(code: "bad-arguments", message: "workoutDistance takes start and end", details: nil))
+          return
+        }
+        workoutDistance(from: from, to: to) { outcome in
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let metres): result(metres)
+            case .failure(let error): result(flutterError(error))
+            }
+          }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  // Train's distance medals: the walking, running and cycling distance of the
+  // workouts that ended in the range, in metres. Read on the device only.
+  private static let distanceTypes = [
+    HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
+  ]
+
+  private static func workoutDistance(
+    from: Int64, to: Int64, completion: @escaping (Result<Double, Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictEndDate)
+    let query = HKSampleQuery(
+      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: HKObjectQueryNoLimit,
+      sortDescriptors: nil
+    ) { _, samples, error in
+      if let error {
+        if isNoData(error) { completion(.success(0)) } else { completion(.failure(error)) }
+        return
+      }
+      var metres = 0.0
+      for case let workout as HKWorkout in samples ?? [] {
+        if #available(iOS 16.0, *) {
+          for type in distanceTypes {
+            metres += workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+          }
+        } else {
+          metres += workout.totalDistance?.doubleValue(for: .meter()) ?? 0
+        }
+      }
+      completion(.success(metres))
+    }
+    store.execute(query)
   }
 
   // HealthKit refuses reads while the device is locked, since Health data is
