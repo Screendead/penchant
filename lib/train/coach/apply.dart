@@ -549,7 +549,9 @@ String _day(DateTime d) => weekdayName(d);
       if (i < 0) throw const _Refused('no_workout');
       final WorkoutRecord w = s.workouts[i];
       if (w.credit != null) throw const _Refused('already_credited');
-      if (plannedWorkout(w, logTimes(logs))) throw const _Refused('logged_session');
+      if (plannedWorkout(w, logTimes(logs))) {
+        throw const _Refused('logged_session');
+      }
       final String what = '${w.activity}, ${w.minutes} min';
       if (session == null) {
         return (
@@ -629,11 +631,7 @@ String _day(DateTime d) => weekdayName(d);
 }
 
 // Whether [ref] is in today's plan: the authored week's, or the table's.
-bool _inPlan(
-  CoachState s,
-  List<ScheduledSession> table,
-  SessionRef ref,
-) {
+bool _inPlan(CoachState s, List<ScheduledSession> table, SessionRef ref) {
   if (authoredWeekFor(s.weeks, ref.day) case final AuthoredWeek w) {
     return w.sessions.any((PlannedSession p) => p.ref == ref);
   }

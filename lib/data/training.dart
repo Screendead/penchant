@@ -199,10 +199,10 @@ class SessionLogContent {
     return m;
   }
 
-  static int _bytes(Map<String, Object?> m) => utf8.encode(jsonEncode(m)).length;
+  static int _bytes(Map<String, Object?> m) =>
+      utf8.encode(jsonEncode(m)).length;
 
-  static bool _fits(Map<String, Object?> m) =>
-      _bytes(m) <= maxLogContentBytes;
+  static bool _fits(Map<String, Object?> m) => _bytes(m) <= maxLogContentBytes;
 
   static void _dropStepKey(Map<String, Object?> served, String key) {
     final Object? spec = served['spec'];

@@ -264,7 +264,11 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       if (_run.steps[j].stepIndex == step.stepIndex && _confirmed.contains(j)) {
         final SetLog before = _sets[j]!;
         if (before.reps != null) {
-          return SetLog(step: step.stepIndex!, reps: before.reps, kg: before.kg);
+          return SetLog(
+            step: step.stepIndex!,
+            reps: before.reps,
+            kg: before.kg,
+          );
         }
       }
     }
@@ -284,9 +288,11 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
 
   void _pop(SessionOutcome? outcome) {
     if (outcome != null) {
-      widget.onResults?.call(<SetLog>[
-        for (final int i in _confirmed.toList()..sort()) _sets[i]!,
-      ].take(maxSetResults).toList());
+      widget.onResults?.call(
+        <SetLog>[
+          for (final int i in _confirmed.toList()..sort()) _sets[i]!,
+        ].take(maxSetResults).toList(),
+      );
     }
     Navigator.of(context).pop(outcome);
   }
@@ -589,9 +595,8 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     final bool pounds = widget.inPounds;
     final String unit = pounds ? 'lb' : 'kg';
     final double stepBy = pounds ? 5 : 2.5;
-    double? shown(double? kg) => kg == null
-        ? null
-        : ((pounds ? kg / kgPerPound : kg) * 2).round() / 2;
+    double? shown(double? kg) =>
+        kg == null ? null : ((pounds ? kg / kgPerPound : kg) * 2).round() / 2;
     double stored(double v) => pounds ? v * kgPerPound : v;
     final double? load = shown(set.kg);
     return Padding(

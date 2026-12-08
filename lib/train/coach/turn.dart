@@ -504,9 +504,9 @@ Map<String, Object?> coachTurnRequest({
     'menu': menu.toJson(),
     if (profile.coachSeesHealth && health != null)
       'health': health.toJson(
-        series: profile.coachHealthSeen >= coachHealthWords,
+        series: profile.coachHealthSeen >= coachHealthSeriesWords,
       ),
-    if (profile.coachSeesHealth)
+    if (profile.coachSeesHealth && profile.coachHealthSeen >= coachHealthWords)
       'workouts': _workouts(state, logs, today),
     if (state.seesHabits && habits != null)
       'habits': <Map<String, Object?>>[
@@ -525,9 +525,10 @@ List<Map<String, Object?>> _workouts(
   final DateTime from = addDays(today, -workoutDays);
   final List<LogFact> times = logTimes(logs);
   return <Map<String, Object?>>[
-    for (final WorkoutRecord w in state.workouts.reversed
-        .where((WorkoutRecord w) => !w.start.isBefore(from))
-        .take(40))
+    for (final WorkoutRecord w
+        in state.workouts.reversed
+            .where((WorkoutRecord w) => !w.start.isBefore(from))
+            .take(40))
       <String, Object?>{
         'id': w.id,
         'date': dayKey(w.start),

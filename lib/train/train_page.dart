@@ -25,7 +25,13 @@ import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/store.dart' show coachStateProvider;
 import 'package:tracker/train/coach/talk.dart' show coachCallProvider;
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
+import 'package:tracker/train/intake/intake_card.dart';
+import 'package:tracker/train/intake/intake_edits.dart' show IntakeMode;
 import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/rewards/ledger_engine.dart'
+    show CommitmentView, OwedSession;
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
@@ -41,6 +47,7 @@ import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
+import 'package:tracker/train/widgets/commitments_card.dart';
 import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/train/widgets/meal_card.dart';
 import 'package:tracker/train/widgets/placement.dart';
@@ -262,6 +269,8 @@ class _TrainPageState extends ConsumerState<TrainPage> {
   Future<void> _log(
     ScheduledSession session, {
     SessionOutcome? initialOutcome,
+    List<SetLog> results = const <SetLog>[],
+    String? makesUp,
   }) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     if (_sheetOpen || !_canWrite(messenger)) return;
@@ -280,6 +289,8 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       effort: answer.effort,
       felt: answer.feltAfter,
       now: clock.now(),
+      results: results,
+      makesUp: makesUp,
     );
     if (!await _send(
       messenger,
@@ -381,14 +392,51 @@ class _TrainPageState extends ConsumerState<TrainPage> {
 
   // The player hands back how far the session went; logging it is the same
   // sheet and write as "Log it".
-  Future<void> _start(ScheduledSession session, int hrMax) async {
-    final SessionOutcome? outcome = await SessionPlayerPage.open(
+  Future<void> _start(
+    ScheduledSession session,
+    int hrMax, {
+    String? makesUp,
+  }) async {
+    final PlayerResult? result = await SessionPlayerPage.open(
       context,
       plan: session.plan,
       hrMax: hrMax,
+      lastSets: lastSetsOf(
+        ref.read(sessionLogsProvider).value ?? const <SessionLog>[],
+      ),
+      inPounds: ref.read(trainingProfileProvider).value?.liftsInPounds ?? false,
     );
-    if (outcome == null || !mounted) return;
-    await _log(session, initialOutcome: outcome);
+    if (result == null || !mounted) return;
+    await _log(
+      session,
+      initialOutcome: result.outcome,
+      results: result.results,
+      makesUp: makesUp,
+    );
+  }
+
+  // An owed session in the player, as it was served; its log is planned for
+  // the day it was owed from and makes that entry up.
+  Future<void> _makeUp(
+    OwedSession owed,
+    TrainingProfile profile,
+    int hrMax,
+  ) async {
+    final SessionSnapshot? snapshot = owed.entry.snapshot;
+    if (snapshot == null) return;
+    final DateTime day = owed.ref.day;
+    final int minute = profile.trainAtMinute.clamp(0, 24 * 60 - 1);
+    await _start(
+      ScheduledSession(
+        plan: planFromSnapshot(
+          snapshot,
+          coachMenu(profile.equipment, cardio: profile.cardio),
+        ),
+        at: DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60),
+      ),
+      hrMax,
+      makesUp: '${owed.ref}',
+    );
   }
 
   Future<void> _preview(ScheduledSession session) async {
@@ -614,6 +662,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         ),
         const SizedBox(height: DialSpace.m),
       ],
+      ?_intakeCard(),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, DialSpace.xs, 4, 0),
         child: SessionHero(
@@ -666,6 +715,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const SizedBox(height: DialSpace.xl),
         SessionBlocks(plan: shown.plan, hrMax: max),
       ],
+      ..._owedAndPromised(profile, today, max),
       for (final ScheduledSession other in todays)
         if (heroToday && other.id != shown?.id)
           DialCard(
@@ -744,6 +794,56 @@ class _TrainPageState extends ConsumerState<TrainPage> {
           ].any((ScheduledSession s) => s.plan.kind == SessionKind.strength),
         ),
       ),
+    ];
+  }
+
+  /// The intake's card: to start it, finish it, or answer the eight-weekly
+  /// questions; only where the coach can work.
+  Widget? _intakeCard() {
+    if (ref.watch(coachCallProvider) == null) return null;
+    final CoachState? coach = ref.watch(coachStateProvider).value;
+    final IntakeCardState? card = intakeCardState(
+      coach?.intake ?? const CoachState().intake,
+      clock.now(),
+    );
+    if (card == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DialSpace.m),
+      child: IntakeCard(
+        state: card,
+        intake: coach?.intake ?? const CoachState().intake,
+        onOpen: (IntakeMode mode) => Navigator.of(context).pushNamed(
+          mode == IntakeMode.reask ? IntakePage.reaskRoute : IntakePage.route,
+        ),
+      ),
+    );
+  }
+
+  /// Owed sessions, each with "Make it up", and the commitments still open.
+  List<Widget> _owedAndPromised(
+    TrainingProfile profile,
+    DateTime today,
+    int hrMax,
+  ) {
+    final RewardsView? view = ref.watch(rewardsViewProvider).value;
+    if (view == null) return const <Widget>[];
+    final List<CommitmentView> open = <CommitmentView>[
+      for (final CommitmentView c in view.report.commitments)
+        if (c.status == CommitStatus.open) c,
+    ];
+    return <Widget>[
+      if (view.owed.isNotEmpty) ...<Widget>[
+        const SizedBox(height: DialSpace.m),
+        OwedCard(
+          owed: view.owed,
+          today: today,
+          onMakeUp: (OwedSession o) => _makeUp(o, profile, hrMax),
+        ),
+      ],
+      if (open.isNotEmpty) ...<Widget>[
+        const SizedBox(height: DialSpace.m),
+        CommitmentsCard(open: open, today: today),
+      ],
     ];
   }
 

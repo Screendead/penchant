@@ -676,11 +676,7 @@ final class ScheduleCheckIn extends CoachAction {
 /// Credits a workout Health recorded outside the plan: as [session] done
 /// (a planned session it replaced), or with [bonus] as training on top.
 final class CreditWorkout extends CoachAction {
-  const CreditWorkout({
-    required this.workout,
-    required this.why,
-    this.session,
-  });
+  const CreditWorkout({required this.workout, required this.why, this.session});
 
   /// `w<n>`, from the request's workouts.
   final String workout;
@@ -711,7 +707,8 @@ final class CreditWorkout extends CoachAction {
     if (workout is! String || !workoutPattern.hasMatch(workout)) return null;
     if (why == null) return null;
     // One or the other: a session it counts as, or a bonus.
-    if (bonus == (rawSession != null) || (rawSession != null && session == null)) {
+    if (bonus == (rawSession != null) ||
+        (rawSession != null && session == null)) {
       return null;
     }
     return CreditWorkout(workout: workout, why: why, session: session);

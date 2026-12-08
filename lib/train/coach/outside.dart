@@ -65,14 +65,13 @@ CoachState recordWorkouts(
     for (final WorkoutRecord w in state.workouts)
       w.start.millisecondsSinceEpoch,
   };
-  final List<HealthWorkout> fresh =
-      <HealthWorkout>[
-        for (final HealthWorkout h in found)
-          if (!h.start.isBefore(since) &&
-              h.end.isAfter(h.start) &&
-              known.add(h.start.millisecondsSinceEpoch))
-            h,
-      ]..sort((HealthWorkout a, HealthWorkout b) => a.start.compareTo(b.start));
+  final List<HealthWorkout> fresh = <HealthWorkout>[
+    for (final HealthWorkout h in found)
+      if (!h.start.isBefore(since) &&
+          h.end.isAfter(h.start) &&
+          known.add(h.start.millisecondsSinceEpoch))
+        h,
+  ]..sort((HealthWorkout a, HealthWorkout b) => a.start.compareTo(b.start));
   if (fresh.isEmpty) return state;
   int next = state.nextWorkout;
   final List<WorkoutRecord> all = <WorkoutRecord>[
@@ -154,14 +153,13 @@ int commitmentProgress(
             0,
             (int sum, LogFact l) =>
                 sum +
-                (l.outcome == SessionOutcome.done
-                    ? l.minutes
-                    : l.minutes ~/ 2),
+                (l.outcome == SessionOutcome.done ? l.minutes : l.minutes ~/ 2),
           ) +
           extra.fold<int>(0, (int sum, WorkoutRecord w) => sum + w.minutes),
-    CommitMeasure.km => extra
-        .fold<double>(0, (double sum, WorkoutRecord w) => sum + (w.km ?? 0))
-        .floor(),
+    CommitMeasure.km =>
+      extra
+          .fold<double>(0, (double sum, WorkoutRecord w) => sum + (w.km ?? 0))
+          .floor(),
   };
 }
 
@@ -230,4 +228,3 @@ CoachState settleCommitments(
   }
   return state.copyWith(commitments: out);
 }
-

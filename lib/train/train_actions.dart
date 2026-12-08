@@ -33,9 +33,7 @@ SessionLog loggedSession({
     served: snapshotOf(session.plan),
     ref: makesUp == null ? session.ref : null,
     makesUp: makesUp,
-    results: happened
-        ? results.take(maxSetResults).toList()
-        : const <SetLog>[],
+    results: happened ? results.take(maxSetResults).toList() : const <SetLog>[],
   );
 }
 
@@ -46,9 +44,8 @@ Map<String, ({int? reps, double? kg})> lastSetsOf(List<SessionLog> logs) {
       <String, ({int? reps, double? kg})>{};
   final List<SessionLog> newestFirst = <SessionLog>[...logs]
     ..sort(
-      (SessionLog a, SessionLog b) => (b.loggedAt ?? b.plannedFor).compareTo(
-        a.loggedAt ?? a.plannedFor,
-      ),
+      (SessionLog a, SessionLog b) =>
+          (b.loggedAt ?? b.plannedFor).compareTo(a.loggedAt ?? a.plannedFor),
     );
   for (final SessionLog l in newestFirst) {
     final List<StepSpec> steps = l.served?.spec.steps ?? const <StepSpec>[];

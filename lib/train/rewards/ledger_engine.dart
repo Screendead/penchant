@@ -373,7 +373,11 @@ class RewardsReport {
 }
 
 /// A commitment with its status and progress at the report's time.
-typedef CommitmentView = ({Commitment commitment, CommitStatus status, int have});
+typedef CommitmentView = ({
+  Commitment commitment,
+  CommitStatus status,
+  int have,
+});
 
 enum _Week { kept, broken, neutral }
 

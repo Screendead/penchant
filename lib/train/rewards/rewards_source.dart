@@ -235,13 +235,11 @@ class ChannelHealthWorkoutSource implements HealthWorkoutSource {
   Future<List<HealthWorkout>?> workouts(DateTime since) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
     try {
-      final List<Object?>? rows = await _channel.invokeListMethod<Object?>(
-        'workouts',
-        <String, Object?>{
-          'start': since.millisecondsSinceEpoch,
-          'end': DateTime.now().millisecondsSinceEpoch,
-        },
-      );
+      final List<Object?>? rows = await _channel
+          .invokeListMethod<Object?>('workouts', <String, Object?>{
+            'start': since.millisecondsSinceEpoch,
+            'end': DateTime.now().millisecondsSinceEpoch,
+          });
       return rows == null ? null : healthWorkoutsFrom(rows);
     } on PlatformException {
       return null;

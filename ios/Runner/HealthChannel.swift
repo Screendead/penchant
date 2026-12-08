@@ -336,9 +336,104 @@ enum HealthChannel {
             }
           }
         }
+      case "workouts":
+        guard let args = call.arguments as? [String: Any],
+          let from = (args["start"] as? NSNumber)?.int64Value, let to = (args["end"] as? NSNumber)?.int64Value,
+          from < to
+        else {
+          result(FlutterError(code: "bad-arguments", message: "workouts takes start and end", details: nil))
+          return
+        }
+        workouts(from: from, to: to) { outcome in
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let rows): result(rows)
+            case .failure(let error): result(flutterError(error))
+            }
+          }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  // Train's ledger of training outside the plan: each workout that started
+  // in the range, as ["start": ms, "end": ms, "activity": word, "metres"?,
+  // "avgHr"?]. Read on the device; the coach sees it only while Health is
+  // shared with it. Every type read here is already in readTypes.
+  private static func workouts(
+    from: Int64, to: Int64, completion: @escaping (Result<[[String: Any]], Error>) -> Void
+  ) {
+    let start = Date(timeIntervalSince1970: Double(from) / 1000)
+    let end = Date(timeIntervalSince1970: Double(to) / 1000)
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    let query = HKSampleQuery(
+      sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 200,
+      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+    ) { _, samples, error in
+      if let error {
+        if isNoData(error) { completion(.success([])) } else { completion(.failure(error)) }
+        return
+      }
+      var rows: [[String: Any]] = []
+      for case let workout as HKWorkout in samples ?? [] {
+        var row: [String: Any] = [
+          "start": Int64(workout.startDate.timeIntervalSince1970 * 1000),
+          "end": Int64(workout.endDate.timeIntervalSince1970 * 1000),
+          "activity": activityWord(workout.workoutActivityType),
+        ]
+        if #available(iOS 16.0, *) {
+          var metres = 0.0
+          for type in distanceTypes {
+            metres += workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+          }
+          if metres > 0 { row["metres"] = metres }
+          let bpm = HKUnit.count().unitDivided(by: .minute())
+          if let hr = workout.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: bpm) {
+            row["avgHr"] = hr
+          }
+        } else if let metres = workout.totalDistance?.doubleValue(for: .meter()), metres > 0 {
+          row["metres"] = metres
+        }
+        rows.append(row)
+      }
+      completion(.success(rows))
+    }
+    store.execute(query)
+  }
+
+  private static func activityWord(_ type: HKWorkoutActivityType) -> String {
+    switch type {
+    case .running: return "running"
+    case .walking: return "walking"
+    case .hiking: return "hiking"
+    case .cycling: return "cycling"
+    case .swimming: return "swimming"
+    case .rowing: return "rowing"
+    case .elliptical: return "elliptical"
+    case .stairClimbing, .stairs: return "stairs"
+    case .traditionalStrengthTraining: return "strength training"
+    case .functionalStrengthTraining: return "functional strength"
+    case .highIntensityIntervalTraining: return "HIIT"
+    case .crossTraining: return "cross training"
+    case .coreTraining: return "core training"
+    case .yoga: return "yoga"
+    case .pilates: return "pilates"
+    case .dance, .socialDance, .cardioDance: return "dance"
+    case .boxing, .kickboxing: return "boxing"
+    case .martialArts: return "martial arts"
+    case .climbing: return "climbing"
+    case .soccer: return "football"
+    case .basketball: return "basketball"
+    case .tennis: return "tennis"
+    case .badminton: return "badminton"
+    case .squash: return "squash"
+    case .golf: return "golf"
+    case .mixedCardio: return "mixed cardio"
+    case .flexibility: return "flexibility"
+    case .cooldown: return "cooldown"
+    default: return "workout"
     }
   }
 

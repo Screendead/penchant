@@ -117,6 +117,7 @@ class TrainSettings {
     notify: notify,
     coachSeesHealth: base.coachSeesHealth,
     coachHealthSeen: base.coachHealthSeen,
+    liftsInPounds: base.liftsInPounds,
   );
 }
 
@@ -528,13 +529,17 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
       'weeks’ sessions with your notes, your meals for the last week and your '
       'last 20 messages, and Health and habits if they are on below. Off, '
       'nothing goes until you message it.';
+  static const String poundsLabel = 'Weights in pounds';
+  static const String poundsSubtitle =
+      'The session player asks for each set’s load in lb instead of kg.';
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =
-      'Heart, sleep and VO2max trends, and 14 days of steps and workout '
-      'minutes.';
+      'Heart, sleep and VO2max trends, 14 days of steps and workout minutes, '
+      'and each workout.';
   static const String healthAgainSubtitle =
-      'Your coach can also see daily steps and workout minutes. Tap to '
-      'choose; until then it gets the weekly trends alone.';
+      'Your coach can also see daily steps and workout minutes, and each '
+      'workout’s type, length, distance and heart rate. Tap to choose; until '
+      'then it gets what you agreed to before.';
   static const String healthTitle = 'Share Health with your coach?';
   static const String healthAgainTitle = 'Share steps and workouts too?';
   static const String healthDisclosure =
@@ -542,9 +547,11 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
       'Penchant’s server and on to Anthropic’s Claude: your average heart '
       'rate variability, resting heart rate and sleep for the last week and '
       'the week before; your VO2max over the last four weeks and the four '
-      'before; and your steps and workout minutes for each of the last 14 '
-      'days. Workout distance stays on this device, for your medals. Nothing '
-      'else from Health is sent. Anthropic does not use it for training and '
+      'before; your steps and workout minutes for each of the last 14 days; '
+      'and each workout of the last 14 days: its type, when it started, how '
+      'long it took, its distance and your average heart rate. Your total '
+      'distance for medals is worked out on this device. Nothing else from '
+      'Health is sent. Anthropic does not use it for training and '
       'deletes it within 30 days. Switch this off to stop sending.';
   static const String habitsLabel = 'Share habits with your coach';
   static const String habitsSubtitle =
@@ -751,6 +758,20 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
             ),
             const CardFoot(TrainSettingsPage.weekFoot),
           ],
+          DialCard(
+            children: <Widget>[
+              _switchRow(
+                label: TrainSettingsPage.poundsLabel,
+                subtitle: TrainSettingsPage.poundsSubtitle,
+                value: profile.liftsInPounds,
+                onChanged: (bool on) => saveTrainingProfile(
+                  ref,
+                  ScaffoldMessenger.of(context),
+                  profile.copyWith(liftsInPounds: on),
+                ),
+              ),
+            ],
+          ),
           const CardSectionLabel(TrainSettingsPage.coachLabel),
           DialCard(
             top: 0,

@@ -5,11 +5,13 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/rewards/rewards_widgets.dart';
+import 'package:tracker/train/widgets/commitments_card.dart';
 import 'package:tracker/widgets/dial_page.dart' show DialPage;
 import 'package:tracker/widgets/settings_card.dart';
 
@@ -95,6 +97,10 @@ class RewardsBody extends StatelessWidget {
         <CommendationRecord>[...view.commendations]..sort(
           (CommendationRecord a, CommendationRecord b) => b.at.compareTo(a.at),
         );
+    final List<CommitmentView> settled = <CommitmentView>[
+      for (final CommitmentView c in view.report.commitments.reversed)
+        if (c.status != CommitStatus.open) c,
+    ];
 
     return Center(
       child: ConstrainedBox(
@@ -297,6 +303,43 @@ class RewardsBody extends StatelessWidget {
                 ],
               ],
             ),
+            if (settled.isNotEmpty) ...<Widget>[
+              const CardSectionLabel('What you said you would do'),
+              DialCard(
+                top: 0,
+                children: <Widget>[
+                  for (final (int i, CommitmentView c)
+                      in settled.indexed) ...<Widget>[
+                    if (i > 0)
+                      Divider(height: 1, indent: 18, color: colors.line),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            c.commitment.what,
+                            style: theme.textTheme.bodyLarge!.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${c.status == CommitStatus.kept ? 'Kept' : 'Broken'}'
+                            ' · ${commitmentProgressWords(c.commitment, c.have)}'
+                            ' · by ${formatShortDay(c.commitment.by)}',
+                            style: c.status == CommitStatus.kept
+                                ? quiet
+                                : quiet.copyWith(
+                                    color: theme.colorScheme.error,
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
         ),
       ),

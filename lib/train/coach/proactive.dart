@@ -279,7 +279,9 @@ DateTime workoutsSince(CoachState s, DateTime now) {
 bool _sameRecord(CoachState a, CoachState b) =>
     a.closedThrough == b.closedThrough &&
     a.workouts.length == b.workouts.length &&
-    a.commitments.where((Commitment c) => c.status == CommitStatus.open).length ==
+    a.commitments
+            .where((Commitment c) => c.status == CommitStatus.open)
+            .length ==
         b.commitments
             .where((Commitment c) => c.status == CommitStatus.open)
             .length &&
