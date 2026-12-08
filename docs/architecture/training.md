@@ -89,3 +89,16 @@ outcome). The engine stays the authority: the coach changes nothing and nothing 
 every reply alike (`functions/coach_fixture.json`): numbers and
 number words must come from the request, no diagnosis, medication or promised results, and no exercise outside the
 menu; a failed check is no answer. `functions/tools/coach-trial.js` runs 14 cases against the real API.
+
+**Exercise figures** (`lib/train/figures/`). `ExerciseFigure(figure:)` draws a stick figure looping through
+an exercise at its own tempo, for each id in `figureIds` (an unknown id draws `generic`). A pose is a set of absolute
+segment angles held at one anchor joint, with planted hands or feet solved by two-bone IK (`pose.dart`). Most ids are
+side views; a move whose arms work out to the sides (overhead press, breathe, stretch) is a front view
+(`resolveFront`, `FigureDef.frontView`), both sides at full strength. Each id in
+`figures.dart` is two to four eased keyframes or, for gait, cycling, stairs and the elliptical, a function of the loop
+position, plus props (floor, bench, box, bar, bike, rower, dumbbells, kettlebell) and an optional faint path of one
+joint. Colours come from the theme: the working segments in `primary` at full strength, the rest of the body in
+`onSurface` blended toward the surface, far limbs fainter, props in `outline`. With animations disabled or
+`animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.
+`test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
+(light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.

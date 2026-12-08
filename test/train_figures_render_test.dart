@@ -1,0 +1,162 @@
+// Train's exercise figures (lib/train/figures/). Every id is pumped at several points of its loop and must paint
+// without an exception. With a directory, it also writes a contact sheet of every still pose, light and dark, and a
+// strip of four frames across each loop:
+//   flutter test test/train_figures_render_test.dart --dart-define=RENDER_DIR=<dir>
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/train/figures/exercise_figure.dart';
+
+import 'render_fonts.dart';
+
+const String _dir = String.fromEnvironment('RENDER_DIR');
+
+Widget _app(Brightness brightness, Widget child, {bool still = false}) =>
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: appTheme(brightness),
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: still),
+        child: Scaffold(body: child),
+      ),
+    );
+
+Future<void> _shoot(
+  WidgetTester tester,
+  GlobalKey key,
+  String name,
+) => tester.runAsync(() async {
+  final ui.Image image =
+      await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary)
+          .toImage(pixelRatio: 2);
+  final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
+  await File('$_dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
+});
+
+void main() {
+  testWidgets('every figure animates and paints at points across its loop', (
+    WidgetTester tester,
+  ) async {
+    for (final String id in <String>[...figureIds, 'unknown']) {
+      await tester.pumpWidget(
+        _app(Brightness.light, Center(child: ExerciseFigure(figure: id))),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 370));
+        expect(tester.takeException(), isNull, reason: id);
+      }
+    }
+    for (final String id in figureIds) {
+      for (final double t in <double>[0, 0.2, 0.45, 0.7, 0.95]) {
+        await tester.pumpWidget(
+          _app(Brightness.dark, ExerciseFigureFrame(figure: id, t: t)),
+        );
+        expect(tester.takeException(), isNull, reason: '$id at $t');
+      }
+    }
+  });
+
+  testWidgets('holds still without animations', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      _app(
+        Brightness.light,
+        const ExerciseFigure(figure: 'squat'),
+        still: true,
+      ),
+    );
+    expect(
+      tester.widget<ExerciseFigureFrame>(find.byType(ExerciseFigureFrame)).t,
+      isNull,
+    );
+    await tester.pumpWidget(
+      _app(
+        Brightness.light,
+        const ExerciseFigure(figure: 'run', animate: false),
+      ),
+    );
+    expect(
+      tester.widget<ExerciseFigureFrame>(find.byType(ExerciseFigureFrame)).t,
+      isNull,
+    );
+  });
+
+  group('renders', () {
+    setUpAll(loadRenderFonts);
+
+    for (final Brightness brightness in Brightness.values) {
+      testWidgets('the contact sheet, ${brightness.name}', (
+        WidgetTester tester,
+      ) async {
+        const double cell = 170;
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = const Size(cell * 6 * 2, 205 * 5 * 2);
+        addTearDown(tester.view.reset);
+        final GlobalKey key = GlobalKey();
+        await tester.pumpWidget(
+          _app(
+            brightness,
+            RepaintBoundary(
+              key: key,
+              child: Builder(
+                builder: (BuildContext context) => ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Wrap(
+                    children: <Widget>[
+                      for (final String id in figureIds)
+                        SizedBox(
+                          width: cell,
+                          height: 205,
+                          child: Column(
+                            children: <Widget>[
+                              ExerciseFigureFrame(figure: id, size: cell),
+                              Text(id),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await _shoot(tester, key, 'figures-${brightness.name}');
+      }, skip: _dir.isEmpty);
+    }
+
+    for (final String id in figureIds) {
+      testWidgets('frames of $id', (WidgetTester tester) async {
+        const double cell = 200;
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = const Size(cell * 4 * 2, cell * 2);
+        addTearDown(tester.view.reset);
+        final GlobalKey key = GlobalKey();
+        await tester.pumpWidget(
+          _app(
+            Brightness.light,
+            RepaintBoundary(
+              key: key,
+              child: Builder(
+                builder: (BuildContext context) => ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Row(
+                    children: <Widget>[
+                      for (final double t in <double>[0, 0.25, 0.5, 0.75])
+                        ExerciseFigureFrame(figure: id, size: cell, t: t),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await _shoot(tester, key, 'frames-$id');
+      }, skip: _dir.isEmpty);
+    }
+  });
+}
