@@ -1,0 +1,786 @@
+// What the coach's reply asks the device to do (docs/fitness/coach-contract.md,
+// "Actions"). The server cannot read or write the journal, so every change to
+// the plan, memory, intake or rewards is an action the device checks and
+// applies. This file reads each one and runs the checks that need no state;
+// the checks against the stored plan, memory and ledger are the applier's.
+
+import 'package:tracker/data/day.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/read.dart';
+import 'package:tracker/train/coach/session_spec.dart';
+
+/// The most actions one reply may carry; the rest are refused.
+const int maxActionsPerReply = 12;
+const int maxReplyMessage = 1500;
+
+/// Days ahead the coach may place or move a session to.
+const int planAheadDays = 13;
+
+enum MemoryTopic {
+  health,
+  injury,
+  body,
+  food,
+  schedule,
+  preference,
+  life,
+  goal,
+  other,
+}
+
+enum CheckInTopic { session, week, food, general }
+
+/// A week's letter grade; no E.
+enum Grade {
+  a,
+  b,
+  c,
+  d,
+  f;
+
+  String get letter => name.toUpperCase();
+
+  static Grade? read(Object? value) =>
+      values.where((Grade g) => g.letter == value).firstOrNull;
+}
+
+sealed class CoachAction {
+  const CoachAction();
+
+  String get type;
+
+  Map<String, Object?> toJson();
+
+  /// Every action type, as the reply names it.
+  static const List<String> types = <String>[
+    'set_week',
+    'move_session',
+    'skip_session',
+    'swap_exercise',
+    'adjust_dose',
+    'log_meal',
+    'remember',
+    'forget',
+    'ask_intake',
+    'commend',
+    'weekly_verdict',
+    'write_off_owed',
+    'suggest_purchase',
+    'schedule_check_in',
+  ];
+
+  /// The action [json] describes, or a [RefusedAction] saying why not.
+  /// Never throws. An unknown type is refused as `unknown_type`, never fatal
+  /// to the rest of the reply.
+  static CoachAction read(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final Object? type = m['type'];
+    if (type is! String) return const RefusedAction('?', 'shape');
+    final CoachAction? action = switch (type) {
+      'set_week' => SetWeek._read(m),
+      'move_session' => MoveSession._read(m),
+      'skip_session' => SkipSession._read(m),
+      'swap_exercise' => SwapExercise._read(m),
+      'adjust_dose' => AdjustDose._read(m),
+      'log_meal' => LogMeal._read(m),
+      'remember' => Remember._read(m),
+      'forget' => Forget._read(m),
+      'ask_intake' => AskIntake._read(m),
+      'commend' => Commend._read(m),
+      'weekly_verdict' => WeeklyVerdict._read(m),
+      'write_off_owed' => WriteOffOwed._read(m),
+      'suggest_purchase' => SuggestPurchase._read(m),
+      'schedule_check_in' => ScheduleCheckIn._read(m),
+      _ => const RefusedAction('?', 'unknown_type'),
+    };
+    return action ?? RefusedAction(type, 'shape');
+  }
+}
+
+/// An action that did not read: its type as given and a reason code.
+final class RefusedAction extends CoachAction {
+  const RefusedAction(this.type, this.reason);
+
+  @override
+  final String type;
+  final String reason;
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'refused': reason,
+  };
+}
+
+/// One session placed by `set_week`.
+class PlacedSession {
+  const PlacedSession(this.day, this.session);
+
+  final DateTime day;
+  final SessionSpec session;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'day': dayKey(day),
+    'session': session.toJson(),
+  };
+
+  static PlacedSession? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final DateTime? day = dayIn(m['day']);
+    final SessionSpec? s = SessionSpec.fromJson(m['session']);
+    return day == null || s == null ? null : PlacedSession(day, s);
+  }
+}
+
+/// The coach's plan for one Monday-to-Sunday week from today on: it
+/// replaces every session of that week on today or later, and leaves past
+/// days alone.
+final class SetWeek extends CoachAction {
+  const SetWeek({
+    required this.weekStart,
+    required this.sessions,
+    required this.why,
+  });
+
+  final DateTime weekStart;
+  final List<PlacedSession> sessions;
+  final String why;
+
+  @override
+  String get type => 'set_week';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'weekStart': dayKey(weekStart),
+    'sessions': <Map<String, Object?>>[
+      for (final PlacedSession s in sessions) s.toJson(),
+    ],
+    'why': why,
+  };
+
+  static SetWeek? _read(Map<String, Object?> m) {
+    final DateTime? start = dayIn(m['weekStart']);
+    final String? why = textIn(m['why'], 400);
+    final Object? raw = m['sessions'];
+    if (start == null || why == null || raw is! List || raw.length > 14) {
+      return null;
+    }
+    final List<PlacedSession> sessions = <PlacedSession>[];
+    for (final Object? s in raw) {
+      final PlacedSession? p = PlacedSession.fromJson(s);
+      if (p == null) return null;
+      sessions.add(p);
+    }
+    return SetWeek(weekStart: start, sessions: sessions, why: why);
+  }
+}
+
+final class MoveSession extends CoachAction {
+  const MoveSession({required this.session, required this.to});
+
+  final SessionRef session;
+  final DateTime to;
+
+  @override
+  String get type => 'move_session';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'session': '$session',
+    'to': dayKey(to),
+  };
+
+  static MoveSession? _read(Map<String, Object?> m) {
+    final SessionRef? s = SessionRef.parse(m['session']);
+    final DateTime? to = dayIn(m['to']);
+    return s == null || to == null ? null : MoveSession(session: s, to: to);
+  }
+}
+
+/// Takes a session off the plan. `owed` true leaves it owed until made up
+/// or written off; false excuses it (ill, travelling), costing no standing.
+final class SkipSession extends CoachAction {
+  const SkipSession({
+    required this.session,
+    required this.owed,
+    required this.why,
+  });
+
+  final SessionRef session;
+  final bool owed;
+  final String why;
+
+  @override
+  String get type => 'skip_session';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'session': '$session',
+    'owed': owed,
+    'why': why,
+  };
+
+  static SkipSession? _read(Map<String, Object?> m) {
+    final SessionRef? s = SessionRef.parse(m['session']);
+    final Object? owed = m['owed'];
+    final String? why = textIn(m['why'], 200);
+    if (s == null || owed is! bool || why == null) return null;
+    return SkipSession(session: s, owed: owed, why: why);
+  }
+}
+
+final class SwapExercise extends CoachAction {
+  const SwapExercise({
+    required this.session,
+    required this.from,
+    required this.to,
+  });
+
+  final SessionRef session;
+  final String from;
+  final String to;
+
+  @override
+  String get type => 'swap_exercise';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'session': '$session',
+    'from': from,
+    'to': to,
+  };
+
+  static SwapExercise? _read(Map<String, Object?> m) {
+    final SessionRef? s = SessionRef.parse(m['session']);
+    final Object? from = m['from'];
+    final Object? to = m['to'];
+    if (s == null || from is! String || to is! String) return null;
+    if (!variantIdPattern.hasMatch(from) || !variantIdPattern.hasMatch(to)) {
+      return null;
+    }
+    return SwapExercise(session: s, from: from, to: to);
+  }
+}
+
+/// New doses for one step of one session, by its index in
+/// [SessionSpec.steps]; `rounds` applies to the step's group.
+final class AdjustDose extends CoachAction {
+  const AdjustDose({
+    required this.session,
+    required this.step,
+    this.sets,
+    this.reps,
+    this.restSec,
+    this.seconds,
+    this.zone,
+    this.rounds,
+  });
+
+  final SessionRef session;
+  final int step;
+  final int? sets;
+  final String? reps;
+  final int? restSec;
+  final int? seconds;
+  final Zone? zone;
+  final int? rounds;
+
+  @override
+  String get type => 'adjust_dose';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'session': '$session',
+    'step': step,
+    'sets': ?sets,
+    'reps': ?reps,
+    'restSec': ?restSec,
+    'seconds': ?seconds,
+    'zone': ?zone?.toJson(),
+    'rounds': ?rounds,
+  };
+
+  static AdjustDose? _read(Map<String, Object?> m) {
+    final SessionRef? s = SessionRef.parse(m['session']);
+    final int? step = intIn(m['step'], 0, maxSessionSteps - 1);
+    if (s == null || step == null) return null;
+    final Object? reps = m['reps'];
+    final AdjustDose a = AdjustDose(
+      session: s,
+      step: step,
+      sets: intIn(m['sets'], 1, 6),
+      reps: reps is String && repsInBounds(reps) ? reps : null,
+      restSec: intIn(m['restSec'], 0, 600),
+      seconds: intIn(m['seconds'], 10, 7200),
+      zone: Zone.fromJson(m['zone']),
+      rounds: intIn(m['rounds'], 1, 12),
+    );
+    // A field given but out of bounds refuses the whole action, as does an
+    // action that changes nothing.
+    for (final (String k, Object? v) in <(String, Object?)>[
+      ('sets', a.sets),
+      ('reps', a.reps),
+      ('restSec', a.restSec),
+      ('seconds', a.seconds),
+      ('zone', a.zone),
+      ('rounds', a.rounds),
+    ]) {
+      if (m[k] != null && v == null) return null;
+    }
+    final bool any = <Object?>[
+      a.sets,
+      a.reps,
+      a.restSec,
+      a.seconds,
+      a.zone,
+      a.rounds,
+    ].any((Object? v) => v != null);
+    return any ? a : null;
+  }
+}
+
+final class LogMeal extends CoachAction {
+  const LogMeal({
+    required this.day,
+    required this.text,
+    this.time,
+    this.proteinG,
+    this.kcal,
+  });
+
+  final DateTime day;
+
+  /// "HH:mm", local.
+  final String? time;
+  final String text;
+  final int? proteinG;
+  final int? kcal;
+
+  @override
+  String get type => 'log_meal';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'day': dayKey(day),
+    'time': ?time,
+    'text': text,
+    'proteinG': ?proteinG,
+    'kcal': ?kcal,
+  };
+
+  static final RegExp timePattern = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
+
+  static LogMeal? _read(Map<String, Object?> m) {
+    final DateTime? day = dayIn(m['day']);
+    final String? text = textIn(m['text'], 300);
+    final Object? time = m['time'];
+    if (day == null || text == null) return null;
+    if (time != null && (time is! String || !timePattern.hasMatch(time))) {
+      return null;
+    }
+    final int? protein = intIn(m['proteinG'], 0, 400);
+    final int? kcal = intIn(m['kcal'], 0, 8000);
+    if ((m['proteinG'] != null && protein == null) ||
+        (m['kcal'] != null && kcal == null)) {
+      return null;
+    }
+    return LogMeal(
+      day: day,
+      time: time as String?,
+      text: text,
+      proteinG: protein,
+      kcal: kcal,
+    );
+  }
+}
+
+final class Remember extends CoachAction {
+  const Remember({required this.note, required this.topic});
+
+  final String note;
+  final MemoryTopic topic;
+
+  @override
+  String get type => 'remember';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'note': note,
+    'topic': topic.name,
+  };
+
+  static Remember? _read(Map<String, Object?> m) {
+    final String? note = textIn(m['note'], 200);
+    final MemoryTopic? topic = byName(MemoryTopic.values, m['topic']);
+    return note == null || topic == null
+        ? null
+        : Remember(note: note, topic: topic);
+  }
+}
+
+/// `m12`: a memory note's handle as the request numbered it.
+final RegExp memoryIdPattern = RegExp(r'^m\d{1,6}$');
+
+final class Forget extends CoachAction {
+  const Forget(this.memoryId);
+
+  final String memoryId;
+
+  @override
+  String get type => 'forget';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'memory': memoryId,
+  };
+
+  static Forget? _read(Map<String, Object?> m) {
+    final Object? id = m['memory'];
+    return id is String && memoryIdPattern.hasMatch(id) ? Forget(id) : null;
+  }
+}
+
+/// A follow-up question for the intake, asked in the chat and kept in the
+/// intake under [IntakeSection].
+final class AskIntake extends CoachAction {
+  const AskIntake({required this.question, this.why});
+
+  final IntakeQuestion question;
+  final String? why;
+
+  @override
+  String get type => 'ask_intake';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    ...question.toJson(withId: false),
+    'why': ?why,
+  };
+
+  static AskIntake? _read(Map<String, Object?> m) {
+    final IntakeQuestion? q = IntakeQuestion.fromJson(<String, Object?>{
+      ...m,
+      'id': 'c0',
+    }, coachAdded: true);
+    if (q == null) return null;
+    final Object? why = m['why'];
+    return AskIntake(question: q, why: why == null ? null : textIn(why, 200));
+  }
+}
+
+/// At most one a week (the applier's check).
+final class Commend extends CoachAction {
+  const Commend({required this.title, required this.text});
+
+  final String title;
+  final String text;
+
+  @override
+  String get type => 'commend';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'title': title,
+    'text': text,
+  };
+
+  static Commend? _read(Map<String, Object?> m) {
+    final String? title = textIn(m['title'], 60);
+    final String? text = textIn(m['text'], 400, allowNewlines: true);
+    return title == null || text == null
+        ? null
+        : Commend(title: title, text: text);
+  }
+}
+
+/// The grade for the Monday-to-Sunday week starting [week]; once a week,
+/// kept for good.
+final class WeeklyVerdict extends CoachAction {
+  const WeeklyVerdict({
+    required this.week,
+    required this.grade,
+    required this.text,
+  });
+
+  final DateTime week;
+  final Grade grade;
+  final String text;
+
+  @override
+  String get type => 'weekly_verdict';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'week': dayKey(week),
+    'grade': grade.letter,
+    'text': text,
+  };
+
+  static WeeklyVerdict? _read(Map<String, Object?> m) {
+    final DateTime? week = dayIn(m['week']);
+    final Grade? grade = Grade.read(m['grade']);
+    final String? text = textIn(m['text'], 1500, allowNewlines: true);
+    if (week == null || grade == null || text == null) return null;
+    return WeeklyVerdict(week: week, grade: grade, text: text);
+  }
+}
+
+final class WriteOffOwed extends CoachAction {
+  const WriteOffOwed({required this.owed, required this.why});
+
+  /// The ledger entry's ref: the day it was scheduled and its ordinal.
+  final SessionRef owed;
+  final String why;
+
+  @override
+  String get type => 'write_off_owed';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'owed': '$owed',
+    'why': why,
+  };
+
+  static WriteOffOwed? _read(Map<String, Object?> m) {
+    final SessionRef? owed = SessionRef.parse(m['owed']);
+    final String? why = textIn(m['why'], 200);
+    return owed == null || why == null
+        ? null
+        : WriteOffOwed(owed: owed, why: why);
+  }
+}
+
+final class SuggestPurchase extends CoachAction {
+  const SuggestPurchase({
+    required this.item,
+    required this.why,
+    required this.basis,
+    required this.costLow,
+    required this.costHigh,
+    required this.currency,
+  });
+
+  final String item;
+  final String why;
+
+  /// What in the person's data it rests on, in a sentence.
+  final String basis;
+  final int costLow;
+  final int costHigh;
+
+  /// ISO 4217, "GBP".
+  final String currency;
+
+  @override
+  String get type => 'suggest_purchase';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'item': item,
+    'why': why,
+    'basis': basis,
+    'costLow': costLow,
+    'costHigh': costHigh,
+    'currency': currency,
+  };
+
+  static final RegExp currencyPattern = RegExp(r'^[A-Z]{3}$');
+  static final RegExp _link = RegExp(r'https?://|www\.', caseSensitive: false);
+
+  static SuggestPurchase? _read(Map<String, Object?> m) {
+    final String? item = textIn(m['item'], 80);
+    final String? why = textIn(m['why'], 400);
+    final String? basis = textIn(m['basis'], 200);
+    final int? low = intIn(m['costLow'], 0, 100000);
+    final int? high = intIn(m['costHigh'], 0, 100000);
+    final Object? currency = m['currency'];
+    if (item == null || why == null || basis == null) return null;
+    if (low == null || high == null || low > high) return null;
+    if (currency is! String || !currencyPattern.hasMatch(currency)) {
+      return null;
+    }
+    if (<String>[item, why, basis].any(_link.hasMatch)) return null;
+    return SuggestPurchase(
+      item: item,
+      why: why,
+      basis: basis,
+      costLow: low,
+      costHigh: high,
+      currency: currency,
+    );
+  }
+}
+
+/// A local notification at [at] with the device's own words for [topic].
+final class ScheduleCheckIn extends CoachAction {
+  const ScheduleCheckIn({required this.at, required this.topic});
+
+  /// Local wall-clock time.
+  final DateTime at;
+  final CheckInTopic topic;
+
+  @override
+  String get type => 'schedule_check_in';
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'at': '${dayKey(at)}T${_two(at.hour)}:${_two(at.minute)}',
+    'topic': topic.name,
+  };
+
+  static final RegExp atPattern = RegExp(
+    r'^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$',
+  );
+
+  static ScheduleCheckIn? _read(Map<String, Object?> m) {
+    final Object? at = m['at'];
+    final CheckInTopic? topic = byName(CheckInTopic.values, m['topic']);
+    if (at is! String || topic == null) return null;
+    final RegExpMatch? match = atPattern.firstMatch(at);
+    final DateTime? day = match == null ? null : parseDayKey(match[1]!);
+    if (day == null) return null;
+    return ScheduleCheckIn(
+      at: DateTime(
+        day.year,
+        day.month,
+        day.day,
+        int.parse(match![2]!),
+        int.parse(match[3]!),
+      ),
+      topic: topic,
+    );
+  }
+}
+
+/// The Monday of [day]'s week.
+DateTime mondayOf(DateTime day) =>
+    addDays(startOfDay(day), -(day.weekday - DateTime.monday));
+
+/// Why [action] cannot be applied whatever the stored state, or null: the
+/// checks of docs/fitness/coach-contract.md that need only the menu and the
+/// clock. Past days are never touched.
+String? checkAction(CoachAction action, CoachMenu menu, DateTime now) {
+  final DateTime today = startOfDay(now);
+  bool past(DateTime day) => daysBetween(today, day) < 0;
+  bool tooFar(DateTime day) => daysBetween(today, day) > planAheadDays;
+  switch (action) {
+    case RefusedAction(:final String reason):
+      return reason;
+    case SetWeek(
+      :final DateTime weekStart,
+      :final List<PlacedSession> sessions,
+    ):
+      if (weekStart.weekday != DateTime.monday) return 'week_start';
+      final int ahead = daysBetween(mondayOf(today), weekStart);
+      if (ahead != 0 && ahead != 7) return 'week_start';
+      final Map<DateTime, int> perDay = <DateTime, int>{};
+      for (final PlacedSession p in sessions) {
+        final int offset = daysBetween(weekStart, p.day);
+        if (offset < 0 || offset > 6) return 'day';
+        if (past(p.day)) return 'past';
+        perDay[p.day] = (perDay[p.day] ?? 0) + 1;
+        if (perDay[p.day]! > 2) return 'per_day';
+        final String? why = checkSession(p.session, menu);
+        if (why != null) return why;
+      }
+    case MoveSession(:final SessionRef session, :final DateTime to):
+      if (past(session.day) || past(to)) return 'past';
+      if (tooFar(to)) return 'too_far';
+      if (session.day == to) return 'same_day';
+    case SkipSession(:final SessionRef session):
+      if (past(session.day)) return 'past';
+      if (tooFar(session.day)) return 'too_far';
+    case SwapExercise(
+      :final SessionRef session,
+      :final String from,
+      :final String to,
+    ):
+      if (past(session.day)) return 'past';
+      final MenuItem? item = menu[to];
+      if (item == null) return 'off_menu';
+      final MenuItem? was = menu[from];
+      if (was != null && was.variantClass != item.variantClass) {
+        return 'kind';
+      }
+      if (from == to) return 'same';
+    case AdjustDose(:final SessionRef session):
+      if (past(session.day)) return 'past';
+    case LogMeal(:final DateTime day):
+      if (daysBetween(day, today) > 6) return 'too_old';
+      if (daysBetween(today, day) > 0) return 'future';
+    case WeeklyVerdict(:final DateTime week):
+      if (week.weekday != DateTime.monday) return 'week_start';
+      // The week must have ended, or be ending: today is its Sunday.
+      if (daysBetween(week, today) < 6) return 'early';
+      if (daysBetween(week, today) > 13) return 'late';
+    case WriteOffOwed():
+      break;
+    case ScheduleCheckIn(:final DateTime at):
+      final Duration until = at.difference(now);
+      if (until < const Duration(minutes: 15)) return 'past';
+      if (until > const Duration(days: 14)) return 'too_far';
+      if (at.hour < 7 || at.hour >= 22) return 'hour';
+    case Remember() ||
+        Forget() ||
+        AskIntake() ||
+        Commend() ||
+        SuggestPurchase():
+      break;
+  }
+  return null;
+}
+
+/// The reply as the model returns it: a message and its actions.
+class CoachReply {
+  const CoachReply({required this.message, required this.actions});
+
+  final String message;
+  final List<CoachAction> actions;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'message': message,
+    'actions': <Map<String, Object?>>[
+      for (final CoachAction a in actions) a.toJson(),
+    ],
+  };
+
+  /// Null when the message does not read; actions past
+  /// [maxActionsPerReply] are refused as `too_many`.
+  static CoachReply? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final String? message = textIn(
+      m['message'],
+      maxReplyMessage,
+      allowNewlines: true,
+    );
+    final Object? raw = m['actions'] ?? const <Object?>[];
+    if (message == null || raw is! List) return null;
+    final List<CoachAction> actions = <CoachAction>[
+      for (final (int i, Object? a) in raw.indexed)
+        i < maxActionsPerReply
+            ? CoachAction.read(a)
+            : RefusedAction(
+                mapIn(a)['type'] is String ? mapIn(a)['type']! as String : '?',
+                'too_many',
+              ),
+    ];
+    return CoachReply(message: message, actions: actions);
+  }
+}

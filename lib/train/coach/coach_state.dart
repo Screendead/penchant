@@ -1,0 +1,404 @@
+// The coach's sealed state document, coachState/{uid}
+// (docs/fitness/coach-contract.md, "Storage"): the plan it authored, what it
+// remembers, the intake, the ledger and the reward records. Every list has a
+// cap; the reader never throws and drops what it cannot read.
+
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/read.dart';
+import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart';
+
+/// The content version this build writes. A build that reads a higher one
+/// shows the state but never writes it.
+const int coachStateVersion = 1;
+
+const int maxAuthoredWeeks = 3;
+const int maxMemory = 80;
+const int maxLedger = 2000;
+const int maxMedals = 500;
+const int maxVerdicts = 520;
+const int maxCommendations = 520;
+const int maxMeals = 60;
+const int maxPurchases = 30;
+const int maxCheckIns = 3;
+const int maxMoves = 60;
+
+/// One session the coach placed, with the handle the request names it by.
+class PlannedSession {
+  const PlannedSession(this.ref, this.snapshot);
+
+  final SessionRef ref;
+  final SessionSnapshot snapshot;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'ref': '$ref',
+    'snapshot': snapshot.toJson(),
+  };
+
+  static PlannedSession? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final SessionRef? ref = SessionRef.parse(m['ref']);
+    final SessionSnapshot? s = SessionSnapshot.fromJson(m['snapshot']);
+    return ref == null || s == null ? null : PlannedSession(ref, s);
+  }
+}
+
+class AuthoredWeek {
+  const AuthoredWeek({
+    required this.weekStart,
+    required this.sessions,
+    required this.setAt,
+    this.why,
+  });
+
+  /// A Monday.
+  final DateTime weekStart;
+  final List<PlannedSession> sessions;
+  final DateTime setAt;
+  final String? why;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'weekStart': dayOut(weekStart),
+    'sessions': <Object?>[for (final PlannedSession s in sessions) s.toJson()],
+    'setAt': instantOut(setAt),
+    'why': ?why,
+  };
+
+  static AuthoredWeek? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final DateTime? start = dayIn(m['weekStart']);
+    final DateTime? setAt = instantIn(m['setAt']);
+    if (start == null || setAt == null) return null;
+    return AuthoredWeek(
+      weekStart: start,
+      sessions: listOf<PlannedSession>(
+        m['sessions'],
+        PlannedSession.fromJson,
+        max: 14,
+      ),
+      setAt: setAt,
+      why: textIn(m['why'], 400),
+    );
+  }
+}
+
+class MemoryNote {
+  const MemoryNote({
+    required this.id,
+    required this.note,
+    required this.topic,
+    required this.at,
+  });
+
+  /// `m<n>`, never reused.
+  final String id;
+  final String note;
+  final MemoryTopic topic;
+  final DateTime at;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'note': note,
+    'topic': topic.name,
+    'at': instantOut(at),
+  };
+
+  static MemoryNote? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final Object? id = m['id'];
+    final String? note = textIn(m['note'], 200);
+    final MemoryTopic? topic = byName(MemoryTopic.values, m['topic']);
+    final DateTime? at = instantIn(m['at']);
+    if (id is! String || !memoryIdPattern.hasMatch(id)) return null;
+    if (note == null || topic == null || at == null) return null;
+    return MemoryNote(id: id, note: note, topic: topic, at: at);
+  }
+}
+
+class MealRecord {
+  const MealRecord({
+    required this.day,
+    required this.text,
+    required this.at,
+    this.time,
+    this.proteinG,
+    this.kcal,
+  });
+
+  final DateTime day;
+  final String? time;
+  final String text;
+  final int? proteinG;
+  final int? kcal;
+
+  /// When it was logged.
+  final DateTime at;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'day': dayOut(day),
+    'time': ?time,
+    'text': text,
+    'proteinG': ?proteinG,
+    'kcal': ?kcal,
+    'at': instantOut(at),
+  };
+
+  static MealRecord? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final DateTime? day = dayIn(m['day']);
+    final String? text = textIn(m['text'], 300);
+    final DateTime? at = instantIn(m['at']);
+    if (day == null || text == null || at == null) return null;
+    final Object? time = m['time'];
+    return MealRecord(
+      day: day,
+      time: time is String && LogMeal.timePattern.hasMatch(time) ? time : null,
+      text: text,
+      proteinG: intIn(m['proteinG'], 0, 400),
+      kcal: intIn(m['kcal'], 0, 8000),
+      at: at,
+    );
+  }
+}
+
+enum PurchaseStatus { open, bought, declined }
+
+class PurchaseRecord {
+  const PurchaseRecord({
+    required this.id,
+    required this.suggestion,
+    required this.at,
+    this.status = PurchaseStatus.open,
+  });
+
+  /// `p<n>`.
+  final String id;
+  final SuggestPurchase suggestion;
+  final DateTime at;
+  final PurchaseStatus status;
+
+  static final RegExp idPattern = RegExp(r'^p\d{1,6}$');
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    ...suggestion.toJson()..remove('type'),
+    'id': id,
+    'at': instantOut(at),
+    'status': status.name,
+  };
+
+  static PurchaseRecord? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final Object? id = m['id'];
+    final DateTime? at = instantIn(m['at']);
+    final CoachAction s = CoachAction.read(<String, Object?>{
+      ...m,
+      'type': 'suggest_purchase',
+    });
+    if (id is! String || !idPattern.hasMatch(id) || at == null) return null;
+    if (s is! SuggestPurchase) return null;
+    return PurchaseRecord(
+      id: id,
+      suggestion: s,
+      at: at,
+      status: byName(PurchaseStatus.values, m['status']) ?? PurchaseStatus.open,
+    );
+  }
+}
+
+class PendingCheckIn {
+  const PendingCheckIn(this.at, this.topic);
+
+  final DateTime at;
+  final CheckInTopic topic;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'at': instantOut(at),
+    'topic': topic.name,
+  };
+
+  static PendingCheckIn? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final DateTime? at = instantIn(m['at']);
+    final CheckInTopic? topic = byName(CheckInTopic.values, m['topic']);
+    return at == null || topic == null ? null : PendingCheckIn(at, topic);
+  }
+}
+
+class MoveRecord {
+  const MoveRecord(this.from, this.to, this.at);
+
+  final SessionRef from;
+  final SessionRef to;
+  final DateTime at;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'from': '$from',
+    'to': '$to',
+    'at': instantOut(at),
+  };
+
+  static MoveRecord? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final SessionRef? from = SessionRef.parse(m['from']);
+    final SessionRef? to = SessionRef.parse(m['to']);
+    final DateTime? at = instantIn(m['at']);
+    return from == null || to == null || at == null
+        ? null
+        : MoveRecord(from, to, at);
+  }
+}
+
+class CoachState {
+  const CoachState({
+    this.version = coachStateVersion,
+    this.rev = 0,
+    this.runsPlan = false,
+    this.seesHabits = false,
+    this.weeks = const <AuthoredWeek>[],
+    this.memory = const <MemoryNote>[],
+    this.nextMemory = 1,
+    this.intake = const IntakeState(),
+    this.ledger = const <LedgerEntry>[],
+    this.closedThrough,
+    this.medals = const <MedalAward>[],
+    this.verdicts = const <VerdictRecord>[],
+    this.commendations = const <CommendationRecord>[],
+    this.longestStreak = 0,
+    this.bestLevel = 0,
+    this.meals = const <MealRecord>[],
+    this.purchases = const <PurchaseRecord>[],
+    this.nextPurchase = 1,
+    this.checkIns = const <PendingCheckIn>[],
+    this.moves = const <MoveRecord>[],
+    this.lastContactAt,
+  });
+
+  /// The content version it was written by.
+  final int version;
+
+  /// Raised by one on every write; the rules hold the plaintext copy to the
+  /// stored one plus one.
+  final int rev;
+
+  /// "Let the coach run my plan": proactive turns and authored weeks. Off
+  /// until the person turns it on.
+  final bool runsPlan;
+
+  /// "Share my habits with the coach". Off until turned on.
+  final bool seesHabits;
+  final List<AuthoredWeek> weeks;
+  final List<MemoryNote> memory;
+  final int nextMemory;
+  final IntakeState intake;
+  final List<LedgerEntry> ledger;
+
+  /// The last day the ledger closed.
+  final DateTime? closedThrough;
+  final List<MedalAward> medals;
+  final List<VerdictRecord> verdicts;
+  final List<CommendationRecord> commendations;
+
+  /// High-water marks: kept even if the logs behind them are deleted.
+  final int longestStreak;
+  final int bestLevel;
+  final List<MealRecord> meals;
+  final List<PurchaseRecord> purchases;
+  final int nextPurchase;
+  final List<PendingCheckIn> checkIns;
+  final List<MoveRecord> moves;
+
+  /// The last time the person opened Train or the coach spoke.
+  final DateTime? lastContactAt;
+
+  /// Whether this build may write it back.
+  bool get writable => version <= coachStateVersion;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'v': version,
+    'rev': rev,
+    'runsPlan': runsPlan,
+    'seesHabits': seesHabits,
+    'weeks': <Object?>[for (final AuthoredWeek w in weeks) w.toJson()],
+    'memory': <Object?>[for (final MemoryNote n in memory) n.toJson()],
+    'nextMemory': nextMemory,
+    'intake': intake.toJson(),
+    'ledger': <Object?>[for (final LedgerEntry e in ledger) e.toJson()],
+    if (closedThrough != null) 'closedThrough': dayOut(closedThrough!),
+    'medals': <Object?>[for (final MedalAward a in medals) a.toJson()],
+    'verdicts': <Object?>[for (final VerdictRecord v in verdicts) v.toJson()],
+    'commendations': <Object?>[
+      for (final CommendationRecord c in commendations) c.toJson(),
+    ],
+    'longestStreak': longestStreak,
+    'bestLevel': bestLevel,
+    'meals': <Object?>[for (final MealRecord m in meals) m.toJson()],
+    'purchases': <Object?>[
+      for (final PurchaseRecord p in purchases) p.toJson(),
+    ],
+    'nextPurchase': nextPurchase,
+    'checkIns': <Object?>[for (final PendingCheckIn c in checkIns) c.toJson()],
+    'moves': <Object?>[for (final MoveRecord m in moves) m.toJson()],
+    if (lastContactAt != null) 'lastContactAt': instantOut(lastContactAt!),
+  };
+
+  /// Never throws; whatever will not read reads as empty.
+  static CoachState fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    return CoachState(
+      version: intIn(m['v'], 1, 1 << 20) ?? coachStateVersion,
+      rev: intIn(m['rev'], 0, 1 << 40) ?? 0,
+      runsPlan: m['runsPlan'] == true,
+      seesHabits: m['seesHabits'] == true,
+      weeks: listOf<AuthoredWeek>(
+        m['weeks'],
+        AuthoredWeek.fromJson,
+        max: maxAuthoredWeeks,
+      ),
+      memory: listOf<MemoryNote>(
+        m['memory'],
+        MemoryNote.fromJson,
+        max: maxMemory,
+      ),
+      nextMemory: intIn(m['nextMemory'], 1, 999999) ?? 1,
+      intake: IntakeState.fromJson(m['intake']),
+      ledger: listOf<LedgerEntry>(
+        m['ledger'],
+        LedgerEntry.fromJson,
+        max: maxLedger,
+      ),
+      closedThrough: dayIn(m['closedThrough']),
+      medals: listOf<MedalAward>(
+        m['medals'],
+        MedalAward.fromJson,
+        max: maxMedals,
+      ),
+      verdicts: listOf<VerdictRecord>(
+        m['verdicts'],
+        VerdictRecord.fromJson,
+        max: maxVerdicts,
+      ),
+      commendations: listOf<CommendationRecord>(
+        m['commendations'],
+        CommendationRecord.fromJson,
+        max: maxCommendations,
+      ),
+      longestStreak: intIn(m['longestStreak'], 0, 10000) ?? 0,
+      bestLevel: intIn(m['bestLevel'], 0, standingLevels.length - 1) ?? 0,
+      meals: listOf<MealRecord>(m['meals'], MealRecord.fromJson, max: maxMeals),
+      purchases: listOf<PurchaseRecord>(
+        m['purchases'],
+        PurchaseRecord.fromJson,
+        max: maxPurchases,
+      ),
+      nextPurchase: intIn(m['nextPurchase'], 1, 999999) ?? 1,
+      checkIns: listOf<PendingCheckIn>(
+        m['checkIns'],
+        PendingCheckIn.fromJson,
+        max: maxCheckIns,
+      ),
+      moves: listOf<MoveRecord>(m['moves'], MoveRecord.fromJson, max: maxMoves),
+      lastContactAt: instantIn(m['lastContactAt']),
+    );
+  }
+}
