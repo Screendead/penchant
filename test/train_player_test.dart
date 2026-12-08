@@ -96,6 +96,37 @@ void main() {
     expect(run.finished, isTrue);
   });
 
+  test('a rest and a set pause: the rest holds, the clock stops', () {
+    DateTime t = DateTime(2026, 12, 8, 18);
+    final SessionRun run = SessionRun(playerSteps(_strength), now: () => t);
+    run.start();
+    t = t.add(const Duration(seconds: 40));
+    run.pause();
+    t = t.add(const Duration(minutes: 3));
+    run.tick();
+    expect(run.phase, PlayerPhase.waiting);
+    expect(run.elapsed, const Duration(seconds: 40));
+    run.done();
+    expect(run.index, 0);
+    run.resume();
+    run.done();
+    expect(run.step.kind, PlayerStepKind.rest);
+
+    t = t.add(const Duration(seconds: 20));
+    run.tick();
+    run.pause();
+    run.addRest();
+    t = t.add(const Duration(minutes: 5));
+    run.tick();
+    expect(run.step.kind, PlayerStepKind.rest);
+    expect(run.remaining, const Duration(seconds: 55));
+    run.resume();
+    t = t.add(const Duration(seconds: 55));
+    run.tick();
+    expect(run.index, 2);
+    expect(run.phase, PlayerPhase.waiting);
+  });
+
   Future<Future<SessionOutcome?> Function()> pumpPlayer(
     WidgetTester tester,
     SessionPlan plan,
@@ -177,6 +208,13 @@ void main() {
     expect(find.text(SessionPlayerPage.doneLabel), findsOneWidget);
 
     await tap(tester, SessionPlayerPage.doneLabel);
+    await tester.tap(find.byTooltip(SessionPlayerPage.pauseTooltip));
+    await step(tester);
+    t = t.add(const Duration(minutes: 2));
+    await step(tester);
+    expect(find.text('1:00'), findsOneWidget);
+    expect(find.text(SessionPlayerPage.skipRestLabel), findsNothing);
+    await tap(tester, SessionPlayerPage.resumeTooltip);
     await tap(tester, SessionPlayerPage.addRestLabel);
     expect(find.text('1:15'), findsOneWidget);
     await tap(tester, SessionPlayerPage.skipRestLabel);

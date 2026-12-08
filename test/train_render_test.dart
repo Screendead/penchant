@@ -1075,7 +1075,10 @@ void main() {
         await tester.pump();
         for (final (String? tap, Duration wait) in scene.value.script) {
           if (tap != null) {
-            await tester.tap(find.text(tap));
+            final Finder text = find.text(tap);
+            await tester.tap(
+              text.evaluate().isEmpty ? find.byTooltip(tap) : text,
+            );
           }
           t = t.add(wait);
           await tester.pump(const Duration(milliseconds: 300));
@@ -1131,6 +1134,12 @@ final Map<String, _Player> _players = <String, _Player>{
       _Player(_playerPlan(SessionKind.strength, 9), const <(String?, Duration)>[
         (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
         (SessionPlayerPage.doneLabel, Duration(seconds: 47)),
+      ]),
+  'player-rest-paused':
+      _Player(_playerPlan(SessionKind.strength, 9), const <(String?, Duration)>[
+        (SessionPlayerPage.startLabel, Duration(minutes: 5, seconds: 3)),
+        (SessionPlayerPage.doneLabel, Duration(seconds: 20)),
+        (SessionPlayerPage.pauseTooltip, Duration(minutes: 2)),
       ]),
   'player-cardio': _Player(
     _playerPlan(SessionKind.intervals, 10),

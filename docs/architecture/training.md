@@ -52,7 +52,8 @@ them. `test/train_render_test.dart` renders the pieces and the page's states.
 `SessionPlayerPage`: `playerSteps` flattens the plan (warm-up, each group's rounds, each strength block as its sets with
 a rest after each but the session's last, cool-down; a hold such as "20–40 s" is timed at the top of its range, each
 side in turn); `SessionRun` keeps every countdown as a wall-clock end time from an injected clock, so a tick after the
-screen locks catches up through whatever ended. Each step shows its figure (`Block.figure`, drawn by
+screen locks catches up through whatever ended. Every step pauses (a timed step from its main button, a set or rest
+from a pause button beside End early); while paused the countdown and the session clock hold and the main button is Resume. Each step shows its figure (`Block.figure`, drawn by
 `lib/train/figures/exercise_figure.dart`), dose, cue and `Block.howTo` steps. A tap and a chime mark each change of
 step and a countdown's last three seconds; on iOS the `keepAwake` and `chime` methods of the Watch channel
 (`WorkoutChannel.swift`, answered before its iOS 17 check) hold the screen on while the player is open. It pops done

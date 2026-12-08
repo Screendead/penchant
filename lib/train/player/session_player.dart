@@ -245,6 +245,19 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
                 ],
               ),
             ),
+            // Timed steps pause from the main button; a set or rest keeps
+            // its own buttons there.
+            if (_run.started &&
+                !_run.finished &&
+                !_run.paused &&
+                _run.step.kind != PlayerStepKind.timed) ...<Widget>[
+              CircleButton(
+                icon: DialGlyph.pause,
+                tooltip: SessionPlayerPage.pauseTooltip,
+                onPressed: () => _act(_run.pause),
+              ),
+              const SizedBox(width: DialSpace.xxs),
+            ],
             if (_run.started && !_run.finished)
               TextButton(
                 onPressed: _endEarly,
@@ -441,6 +454,12 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         onPressed: () => Navigator.of(context).pop(SessionOutcome.done),
         child: const Text(SessionPlayerPage.logLabel),
       );
+    } else if (_run.paused) {
+      // Done and the countdowns wait while paused, so Resume is the way on.
+      primary = FilledButton(
+        onPressed: () => _act(_run.resume),
+        child: const Text(SessionPlayerPage.resumeTooltip),
+      );
     } else if (_run.phase == PlayerPhase.waiting) {
       primary = FilledButton(
         onPressed: () => _act(_run.done),
@@ -465,14 +484,9 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         ],
       );
     } else {
-      final bool paused = _run.paused;
       primary = FilledButton(
-        onPressed: () => _act(paused ? _run.resume : _run.pause),
-        child: Text(
-          paused
-              ? SessionPlayerPage.resumeTooltip
-              : SessionPlayerPage.pauseTooltip,
-        ),
+        onPressed: () => _act(_run.pause),
+        child: const Text(SessionPlayerPage.pauseTooltip),
       );
     }
     final bool stepping = _run.started && !_run.finished;

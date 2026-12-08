@@ -87,7 +87,8 @@ enum DialGlyph {
     'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z',
     'M5.5 11.5a6.5 6.5 0 0 0 13 0',
     'M12 18v3',
-  ]);
+  ]),
+  pause(<String>['M9 6v12M15 6v12']);
 
   const DialGlyph(this.paths);
 
