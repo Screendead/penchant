@@ -21,12 +21,12 @@ const NO_KIT = [
 const CARDIO = ['Walking', 'Running', 'Cycling', 'Elliptical', 'Rowing', 'Stairs'];
 
 const MEAL = [
-  'Your meal: at least 120 g of protein, aiming for 140–160 g.',
+  'Your meal: at least 104 g of protein, aiming for 120–140 g.',
   'Use two or more sources, such as meat or fish, eggs, and skyr, Greek yoghurt or milk. Add it up from the labels.',
   'Let fat (38–113 g) and carbohydrate make the meal about a tenth more than you burn.',
   'Creatine: 3–5 g a day, with the meal.',
-  'If you like, 30–41 g of protein, such as whey, within 2 hours after lifting. It probably helps a little; it is not essential.',
-  'Weigh yourself weekly under the same conditions: aim to gain 0.19–0.38 kg a week.',
+  'If you like, 26–36 g of protein, such as whey, within 2 hours after lifting. It probably helps a little; it is not essential.',
+  'Weigh yourself weekly under the same conditions: aim to gain 0.16–0.33 kg a week.',
 ];
 
 const strengthA = {
