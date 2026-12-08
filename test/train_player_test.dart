@@ -164,7 +164,7 @@ void main() {
     expect(find.text('Goblet squat'), findsOneWidget);
     expect(find.text('Sit down between your heels.'), findsOneWidget);
     await tap(tester, SessionPlayerPage.startLabel);
-    expect(find.text('Set 1 of 2'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
     expect(find.text('8–12 reps'), findsOneWidget);
 
     await tap(tester, SessionPlayerPage.doneLabel);
@@ -173,7 +173,7 @@ void main() {
 
     t = t.add(const Duration(seconds: 61));
     await step(tester);
-    expect(find.text('Set 2 of 2'), findsOneWidget);
+    expect(find.text('2/2'), findsOneWidget);
     expect(find.text(SessionPlayerPage.doneLabel), findsOneWidget);
 
     await tap(tester, SessionPlayerPage.doneLabel);

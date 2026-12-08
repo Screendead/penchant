@@ -52,6 +52,16 @@ next-morning check, a workout the Watch finished), today's session with its step
 (tap to delete) and the meal guide. A day's logged sessions are rebuilt from their keys (`planForKey`) since `upcoming`
 drops them. `test/train_render_test.dart` renders the pieces and the page's states.
 
+**Session player** (`lib/train/player/`, `test/train_player_test.dart`). "Start session" on today's card opens
+`SessionPlayerPage`: `playerSteps` flattens the plan (warm-up, each group's rounds, each strength block as its sets with
+a rest after each but the session's last, cool-down; a hold such as "20–40 s" is timed at the top of its range, each
+side in turn); `SessionRun` keeps every countdown as a wall-clock end time from an injected clock, so a tick after the
+screen locks catches up through whatever ended. Each step shows its figure (`Block.figure`, drawn by
+`lib/train/figures/exercise_figure.dart`), dose, cue and `Block.howTo` steps. A tap and a chime mark each change of
+step and a countdown's last three seconds; on iOS the `keepAwake` and `chime` methods of the Watch channel
+(`WorkoutChannel.swift`, answered before its iOS 17 check) hold the screen on while the player is open. It pops done
+or partial, and the page logs that through the same check-in sheet and `loggedSession` as "Log it".
+
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the
 profile's time and one 09:00 check the morning after a done session. A tap opens `/train`; a check's tap also sets
 `pendingTrainCheckProvider`, which the page answers with the sheet once the logs and the journal key are there. Setup

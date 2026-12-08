@@ -115,10 +115,18 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
   for (final Block b in plan.warmup) {
     add(b, 'Warm-up');
   }
+  // A cardio plan's last work rep is a group of its own (no recovery after
+  // it), so rounds count across the groups.
+  final int rounds = plan.groups.fold(
+    0,
+    (int sum, BlockGroup g) => sum + g.iterations,
+  );
+  int round = 0;
   for (final BlockGroup g in plan.groups) {
-    for (int round = 1; round <= g.iterations; round++) {
+    for (int i = 0; i < g.iterations; i++) {
+      round++;
       for (final Block b in g.blocks) {
-        add(b, g.iterations > 1 ? 'Round $round of ${g.iterations}' : '');
+        add(b, rounds > 1 ? 'Round $round of $rounds' : '');
       }
     }
   }

@@ -43,6 +43,7 @@ class SessionPlayerPage extends StatefulWidget {
   static const String logLabel = 'Log it';
   static const String howToLabel = 'How to do it';
   static const String restTitle = 'Rest';
+  static const String upNext = 'Up next';
   static const String getReady = 'Get ready';
   static const String pausedLabel = 'Paused';
   static const String finishedTitle = 'Session done';
@@ -210,44 +211,47 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       );
     }
 
-    final Widget top = Padding(
-      padding: const EdgeInsets.fromLTRB(
-        DialSpace.xs,
-        DialSpace.xs,
-        DialSpace.xs,
-        DialSpace.xs,
-      ),
-      child: Row(
-        children: <Widget>[
-          CircleButton(
-            icon: DialGlyph.close,
-            tooltip: SessionPlayerPage.closeTooltip,
-            onPressed: _close,
-          ),
-          const SizedBox(width: DialSpace.xs),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  widget.plan.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
-                ),
-                Text(
-                  _clock(_run.elapsed),
-                  style: type.monoS.copyWith(color: colors.muted),
-                ),
-              ],
+    final Widget top = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.4,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          DialSpace.xs,
+          DialSpace.xs,
+          DialSpace.xs,
+          DialSpace.xs,
+        ),
+        child: Row(
+          children: <Widget>[
+            CircleButton(
+              icon: DialGlyph.close,
+              tooltip: SessionPlayerPage.closeTooltip,
+              onPressed: _close,
             ),
-          ),
-          if (_run.started && !_run.finished)
-            TextButton(
-              onPressed: _endEarly,
-              child: const Text(SessionPlayerPage.endEarlyLabel),
+            const SizedBox(width: DialSpace.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    widget.plan.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  Text(
+                    _clock(_run.elapsed),
+                    style: type.monoS.copyWith(color: colors.muted),
+                  ),
+                ],
+              ),
             ),
-        ],
+            if (_run.started && !_run.finished)
+              TextButton(
+                onPressed: _endEarly,
+                child: const Text(SessionPlayerPage.endEarlyLabel),
+              ),
+          ],
+        ),
       ),
     );
 
@@ -279,8 +283,8 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
                   final bool wide = box.maxWidth >= 700;
                   if (wide) {
                     final double ring = math.min(
-                      box.maxWidth * 0.42,
-                      box.maxHeight - DialSpace.xxl * 2,
+                      math.min(box.maxWidth * 0.38, 420),
+                      box.maxHeight - 160,
                     );
                     return Row(
                       children: <Widget>[
@@ -303,7 +307,12 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
                       ],
                     );
                   }
-                  final double ring = math.min(box.maxWidth * 0.72, 300);
+                  final bool bigText =
+                      MediaQuery.textScalerOf(context).scale(10) > 13;
+                  final double ring = math.min(
+                    box.maxWidth * (bigText ? 0.56 : 0.72),
+                    300,
+                  );
                   return SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(
                       DialSpace.gutter,
@@ -372,17 +381,18 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         Text(
           <String>[
             if (_run.paused) SessionPlayerPage.pausedLabel,
-            if (rest) SessionPlayerPage.restTitle else ?_stepLabel(step),
+            if (rest)
+              SessionPlayerPage.upNext
+            else if (_stepLabel(step, withSet: step.kind != PlayerStepKind.set)
+                case final String label when label != _name(block))
+              label,
           ].join(' · '),
           style: eyebrow,
         ),
         const SizedBox(height: DialSpace.xxs),
         Semantics(
           header: true,
-          child: Text(
-            rest ? 'Next: ${_name(block)}' : _name(block),
-            style: type.displayL,
-          ),
+          child: Text(_name(block), style: type.displayL),
         ),
         if (rest && next != null)
           if (_stepLabel(next) case final String label)
@@ -456,10 +466,9 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       );
     } else {
       final bool paused = _run.paused;
-      primary = FilledButton.icon(
+      primary = FilledButton(
         onPressed: () => _act(paused ? _run.resume : _run.pause),
-        icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-        label: Text(
+        child: Text(
           paused
               ? SessionPlayerPage.resumeTooltip
               : SessionPlayerPage.pauseTooltip,
@@ -560,10 +569,10 @@ String _reps(String? reps) {
   return '$reps reps';
 }
 
-String? _stepLabel(PlayerStep step) {
+String? _stepLabel(PlayerStep step, {bool withSet = true}) {
   final List<String> parts = <String>[
     if (step.section.isNotEmpty) step.section,
-    if (step.set case final int set) 'Set $set of ${step.sets}',
+    if (step.set case final int set when withSet) 'Set $set of ${step.sets}',
     if (step.side case final int side) 'Side $side of 2',
   ];
   return parts.isEmpty ? null : parts.join(' · ');
