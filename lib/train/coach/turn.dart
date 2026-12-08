@@ -12,10 +12,8 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
-import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
-import 'package:tracker/train/readiness.dart';
 import 'package:tracker/train/train_actions.dart' show planForKey;
 
 const int requestVersion = 1;
@@ -77,11 +75,11 @@ class CoachHealthShare {
   static List<Map<String, Object?>> _series(Map<DateTime, double> s) {
     final List<DateTime> days = s.keys.toList()..sort();
     return <Map<String, Object?>>[
-      for (final DateTime d in days.skip(days.length > 14 ? days.length - 14 : 0))
-        if (_n(s[d]) case final double v) <String, Object?>{
-          'date': dayKey(d),
-          'value': v,
-        },
+      for (final DateTime d in days.skip(
+        days.length > 14 ? days.length - 14 : 0,
+      ))
+        if (_n(s[d]) case final double v)
+          <String, Object?>{'date': dayKey(d), 'value': v},
     ];
   }
 
@@ -198,8 +196,7 @@ Map<String, Object?> coachTurnRequest({
       if (profile.restingHr case final int hr when hr >= 20 && hr <= 150)
         'restingHr': hr,
       'weekdays': <String>[
-        for (final int d in profile.weekdays.toList()..sort())
-          _weekdays[d - 1],
+        for (final int d in profile.weekdays.toList()..sort()) _weekdays[d - 1],
       ],
       'time':
           '${_two(profile.trainAtMinute ~/ 60)}:${_two(profile.trainAtMinute % 60)}',
@@ -278,9 +275,10 @@ Map<String, Object?> coachTurnRequest({
       ],
     },
     'logs': <Map<String, Object?>>[
-      for (final SessionLog l in logs.where(
-        (SessionLog l) => !l.plannedFor.isBefore(logsFrom),
-      ).take(60))
+      for (final SessionLog l
+          in logs
+              .where((SessionLog l) => !l.plannedFor.isBefore(logsFrom))
+              .take(60))
         <String, Object?>{
           'ref': ?l.ref,
           'day': dayKey(l.plannedFor),
@@ -302,11 +300,14 @@ Map<String, Object?> coachTurnRequest({
         },
     ],
     'ledger': <Map<String, Object?>>[
-      for (final LedgerEntry e in state.ledger.where(
-        (LedgerEntry e) =>
-            !e.ref.day.isBefore(logsFrom) ||
-            (e.skip == SkipKind.owed && e.writtenOffAt == null),
-      ).take(200))
+      for (final LedgerEntry e
+          in state.ledger
+              .where(
+                (LedgerEntry e) =>
+                    !e.ref.day.isBefore(logsFrom) ||
+                    (e.skip == SkipKind.owed && e.writtenOffAt == null),
+              )
+              .take(200))
         <String, Object?>{
           'ref': '${e.ref}',
           'title': ?_cut(e.snapshot?.spec.title, 60),
@@ -355,16 +356,19 @@ Map<String, Object?> coachTurnRequest({
             'kcal': ?m.kcal,
           },
       ],
-      'guide': <String>[for (final String l in mealGuide.take(10)) ?_cut(l, 300)],
+      'guide': <String>[
+        for (final String l in mealGuide.take(10)) ?_cut(l, 300),
+      ],
     },
     'chat': <Map<String, Object?>>[
-      for (final CoachMessage m in chat
-          .where((CoachMessage m) => m.text != null)
-          .toList()
-          .reversed
-          .take(chatTurns)
-          .toList()
-          .reversed)
+      for (final CoachMessage m
+          in chat
+              .where((CoachMessage m) => m.text != null)
+              .toList()
+              .reversed
+              .take(chatTurns)
+              .toList()
+              .reversed)
         <String, Object?>{
           'role': m.role.name,
           'at': '${dayKey(m.at)} ${_hhmm(m.at)}',
@@ -372,9 +376,10 @@ Map<String, Object?> coachTurnRequest({
         },
     ],
     'refused': <Map<String, Object?>>[
-      for (final ActionOutcome o in refused.where(
-        (ActionOutcome o) => !o.applied,
-      ).take(maxActionsPerReply))
+      for (final ActionOutcome o
+          in refused
+              .where((ActionOutcome o) => !o.applied)
+              .take(maxActionsPerReply))
         <String, Object?>{'type': o.type, 'reason': o.reason ?? 'refused'},
     ],
     'menu': menu.toJson(),
@@ -404,8 +409,7 @@ String _status(LedgerEntry e, List<SessionLog> logs) {
     }
   }
   if (logs.any(
-    (SessionLog l) =>
-        l.makesUp == ref && l.outcome != SessionOutcome.skipped,
+    (SessionLog l) => l.makesUp == ref && l.outcome != SessionOutcome.skipped,
   )) {
     return 'madeUp';
   }

@@ -1650,7 +1650,12 @@ _timedVariants = <({String id, String name, VariantClass cls, String figure})>[
   ),
   (id: 'run', name: 'Run', cls: VariantClass.cardio, figure: 'run'),
   (id: 'cycle', name: 'Cycle', cls: VariantClass.cardio, figure: 'cycle'),
-  (id: 'row-erg', name: 'Rowing machine', cls: VariantClass.cardio, figure: 'rowErg'),
+  (
+    id: 'row-erg',
+    name: 'Rowing machine',
+    cls: VariantClass.cardio,
+    figure: 'rowErg',
+  ),
   (
     id: 'elliptical',
     name: 'Elliptical',
@@ -1658,14 +1663,24 @@ _timedVariants = <({String id, String name, VariantClass cls, String figure})>[
     figure: 'elliptical',
   ),
   (id: 'stairs', name: 'Stairs', cls: VariantClass.cardio, figure: 'stairs'),
-  (id: 'breathe', name: 'Breathe', cls: VariantClass.mobility, figure: 'breathe'),
+  (
+    id: 'breathe',
+    name: 'Breathe',
+    cls: VariantClass.mobility,
+    figure: 'breathe',
+  ),
   (
     id: 'mobility',
     name: 'Mobility',
     cls: VariantClass.mobility,
     figure: 'stretch',
   ),
-  (id: 'stretch', name: 'Stretch', cls: VariantClass.mobility, figure: 'stretch'),
+  (
+    id: 'stretch',
+    name: 'Stretch',
+    cls: VariantClass.mobility,
+    figure: 'stretch',
+  ),
   (id: 'warm-up', name: 'Warm-up', cls: VariantClass.mobility, figure: 'squat'),
 ];
 
@@ -1780,9 +1795,7 @@ String _zoneWord(Zone? z) => switch (z?.type) {
 Block blockForStep(StepSpec step, CoachMenu menu) {
   final MenuItem? item = menu[step.variant];
   final (_Variant, _Exercise)? strength = _strengthById[step.variant];
-  final timed = _timedVariants
-      .where((t) => t.id == step.variant)
-      .firstOrNull;
+  final timed = _timedVariants.where((t) => t.id == step.variant).firstOrNull;
   final String name = item?.name ?? step.name ?? strength?.$1.name ?? 'Step';
   final int? seconds = step.seconds;
   if (seconds != null) {
@@ -1821,11 +1834,15 @@ SessionPlan planFromSnapshot(SessionSnapshot snapshot, CoachMenu menu) {
     kind: spec.kind,
     title: spec.title,
     minutes: snapshot.minutes,
-    warmup: <Block>[for (final StepSpec s in spec.warmup) blockForStep(s, menu)],
+    warmup: <Block>[
+      for (final StepSpec s in spec.warmup) blockForStep(s, menu),
+    ],
     groups: <BlockGroup>[
       for (final GroupSpec g in spec.groups)
         BlockGroup(
-          blocks: <Block>[for (final StepSpec s in g.steps) blockForStep(s, menu)],
+          blocks: <Block>[
+            for (final StepSpec s in g.steps) blockForStep(s, menu),
+          ],
           iterations: g.rounds,
         ),
     ],
@@ -1887,7 +1904,9 @@ SessionSnapshot? snapshotOf(SessionPlan plan) {
         for (final BlockGroup g in plan.groups.take(8))
           GroupSpec(
             rounds: g.iterations.clamp(1, 12),
-            steps: <StepSpec>[for (final Block b in g.blocks.take(8)) _stepOf(b)],
+            steps: <StepSpec>[
+              for (final Block b in g.blocks.take(8)) _stepOf(b),
+            ],
           ),
       ],
       cooldown: <StepSpec>[

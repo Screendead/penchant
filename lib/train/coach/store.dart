@@ -117,9 +117,8 @@ class FirestoreCoachStore implements CoachStore {
   }
 
   @override
-  Stream<CoachState?> watchState(String uid) => _stateDoc(uid)
-      .snapshots()
-      .asyncMap(
+  Stream<CoachState?> watchState(String uid) =>
+      _stateDoc(uid).snapshots().asyncMap(
         (DocumentSnapshot<Map<String, dynamic>> snap) =>
             _open(uid, snap.data()),
       );
@@ -253,8 +252,10 @@ CoachMessage fitMessage(CoachMessage message) {
 }
 
 final Provider<CoachStore> coachStoreProvider = Provider<CoachStore>(
-  (Ref ref) =>
-      FirestoreCoachStore(FirebaseFirestore.instance, ref.watch(sealerProvider)),
+  (Ref ref) => FirestoreCoachStore(
+    FirebaseFirestore.instance,
+    ref.watch(sealerProvider),
+  ),
 );
 
 final coachStateForUserProvider = StreamProvider.autoDispose
@@ -282,6 +283,7 @@ final Provider<AsyncValue<List<StoredMessage>>> coachMessagesProvider =
     Provider.autoDispose<AsyncValue<List<StoredMessage>>>(
       (ref) => watchForSignedInUser(
         ref,
-        (String uid) => coachMessagesForUserProvider((uid: uid, limit: chatPage)),
+        (String uid) =>
+            coachMessagesForUserProvider((uid: uid, limit: chatPage)),
       ),
     );
