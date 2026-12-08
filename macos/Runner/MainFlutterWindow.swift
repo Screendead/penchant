@@ -40,6 +40,7 @@ class MainFlutterWindow: NSWindow {
     EntryPrompt.register(with: flutterViewController.registrar(forPlugin: "EntryPrompt"))
     CalendarChannel.register(with: flutterViewController.registrar(forPlugin: "CalendarChannel"))
     SentenceEmbeddingChannel.register(with: flutterViewController.registrar(forPlugin: "SentenceEmbeddingChannel"))
+    SpeechChannel.register(with: flutterViewController.registrar(forPlugin: "SpeechChannel"))
     BackupFiles.register(with: flutterViewController.registrar(forPlugin: "BackupFiles").messenger)
     super.awakeFromNib()
   }
