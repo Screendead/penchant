@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
@@ -40,5 +42,46 @@ void main() {
       }
     }
     expect(blocks, greaterThan(1000));
+  });
+
+  test('every gym variant has a lasting id, a figure and how-to steps', () {
+    expect(gymVariants.map((GymVariant v) => v.id).toSet(), hasLength(17));
+    for (final GymVariant v in gymVariants) {
+      expect(variantIdPattern.hasMatch(v.id), isTrue, reason: v.id);
+      expect(v.id.length, lessThanOrEqualTo(variantIdMax), reason: v.id);
+      expect(figureIds, contains(v.figure), reason: v.id);
+      expect(repsInBounds(v.reps), isTrue, reason: v.id);
+      expect(v.howTo.length, inInclusiveRange(2, 4), reason: v.id);
+      for (final String line in v.howTo) {
+        expect(line.trim(), isNotEmpty, reason: v.id);
+      }
+      expect(v.cue.trim(), isNotEmpty, reason: v.id);
+      expect(v.menuItem.needs, <Equipment>{Equipment.gym}, reason: v.id);
+      expect(gymVariant(v.id), same(v));
+    }
+    expect(gymVariantsFor(<Equipment>{Equipment.dumbbells}), isEmpty);
+    expect(gymVariantsFor(<Equipment>{Equipment.gym}), gymVariants);
+  });
+
+  test('the gym ids never change once shipped', () {
+    expect(gymVariants.map((GymVariant v) => v.id), <String>[
+      'back-squat-bb',
+      'front-squat-bb',
+      'deadlift-bb',
+      'romanian-deadlift-bb',
+      'bench-press-bb',
+      'incline-press-db',
+      'overhead-press-bb',
+      'row-bb',
+      'lat-pulldown',
+      'cable-row',
+      'leg-press',
+      'leg-curl-machine',
+      'leg-extension',
+      'face-pull',
+      'hip-thrust-bb',
+      'bulgarian-split-squat-db',
+      'pull-up-assisted',
+    ]);
   });
 }

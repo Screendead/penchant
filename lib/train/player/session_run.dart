@@ -3,6 +3,7 @@
 // the app sleeps: the next tick catches up through whatever ended meanwhile.
 
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/widgets/train_words.dart';
 
 enum PlayerStepKind {
   /// Runs for [PlayerStep.duration] after a lead-in.
@@ -24,6 +25,10 @@ class PlayerStep {
     this.set,
     this.sets,
     this.side,
+    this.stepIndex,
+    this.slot = 0,
+    this.part = 0,
+    this.round = 1,
   });
 
   final PlayerStepKind kind;
@@ -41,6 +46,46 @@ class PlayerStep {
 
   /// 1 or 2 for a hold done on each side in turn.
   final int? side;
+
+  /// The block's index among the served snapshot's steps (warm-up, each
+  /// group's steps once, cool-down), which a set's result names; null past
+  /// what a snapshot keeps.
+  final int? stepIndex;
+
+  /// A strength set or a timed hold: what a set result records.
+  bool get recordable =>
+      stepIndex != null &&
+      (kind == PlayerStepKind.set ||
+          (kind == PlayerStepKind.timed && set != null));
+
+  /// The block's place in [SessionSpec.steps]: the index the coach's
+  /// `adjust_dose` names.
+  final int slot;
+
+  /// 0 for the warm-up, 1 onwards for each group, then the cool-down.
+  final int part;
+
+  /// The group's round, 1-based.
+  final int round;
+}
+
+/// Whether [a] comes before (negative), at (0) or after [b] in a session,
+/// whichever plan each was made from.
+int stepOrder(PlayerStep a, PlayerStep b) {
+  for (final (int x, int y) in <(int, int)>[
+    (a.part, b.part),
+    (a.round, b.round),
+    (a.slot, b.slot),
+    (a.set ?? 1, b.set ?? 1),
+    (a.side ?? 1, b.side ?? 1),
+    (
+      a.kind == PlayerStepKind.rest ? 1 : 0,
+      b.kind == PlayerStepKind.rest ? 1 : 0,
+    ),
+  ]) {
+    if (x != y) return x.compareTo(y);
+  }
+  return 0;
 }
 
 final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
@@ -52,7 +97,7 @@ final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
 List<PlayerStep> playerSteps(SessionPlan plan) {
   final List<PlayerStep> steps = <PlayerStep>[];
 
-  void add(Block b, String section) {
+  void add(Block b, String section, int? index, int slot, int part, int round) {
     if (b.duration case final Duration d) {
       steps.add(
         PlayerStep(
@@ -60,6 +105,10 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
           block: b,
           section: section,
           duration: d,
+          stepIndex: index,
+          slot: slot,
+          part: part,
+          round: round,
         ),
       );
       return;
@@ -83,6 +132,10 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
               set: set,
               sets: sets,
               side: perSide ? side : null,
+              stepIndex: index,
+              slot: slot,
+              part: part,
+              round: round,
             ),
           );
         }
@@ -94,6 +147,10 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             section: section,
             set: set,
             sets: sets,
+            stepIndex: index,
+            slot: slot,
+            part: part,
+            round: round,
           ),
         );
       }
@@ -106,15 +163,31 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             duration: Duration(seconds: rest),
             set: set,
             sets: sets,
+            stepIndex: index,
+            slot: slot,
+            part: part,
+            round: round,
           ),
         );
       }
     }
   }
 
-  for (final Block b in plan.warmup) {
-    add(b, 'Warm-up');
+  // Indexes as snapshotOf (programme.dart) keeps them: at most 4 warm-up
+  // steps, 8 groups of 8, 4 cool-down.
+  int next = 0;
+  int? indexOf(int i, int keep) => i < keep ? next++ : null;
+  int slot = 0;
+  for (final (int i, Block b) in plan.warmup.indexed) {
+    add(b, 'Warm-up', indexOf(i, 4), slot++, 0, 1);
   }
+  final List<List<int?>> groupIndex = <List<int?>>[
+    for (final (int gi, BlockGroup g) in plan.groups.indexed)
+      <int?>[
+        for (final (int i, Block _) in g.blocks.indexed)
+          gi < 8 ? indexOf(i, 8) : null,
+      ],
+  ];
   // A cardio plan's last work rep is a group of its own (no recovery after
   // it), so rounds count across the groups.
   final int rounds = plan.groups.fold(
@@ -122,20 +195,28 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
     (int sum, BlockGroup g) => sum + g.iterations,
   );
   int round = 0;
-  for (final BlockGroup g in plan.groups) {
+  for (final (int gi, BlockGroup g) in plan.groups.indexed) {
     for (int i = 0; i < g.iterations; i++) {
       round++;
-      for (final Block b in g.blocks) {
-        add(b, rounds > 1 ? 'Round $round of $rounds' : '');
+      for (final (int bi, Block b) in g.blocks.indexed) {
+        add(
+          b,
+          rounds > 1 ? 'Round $round of $rounds' : '',
+          groupIndex[gi][bi],
+          slot + bi,
+          gi + 1,
+          i + 1,
+        );
       }
     }
+    slot += g.blocks.length;
   }
   // A rest is only ever between sets: none after the session's last.
   if (steps.isNotEmpty && steps.last.kind == PlayerStepKind.rest) {
     steps.removeLast();
   }
-  for (final Block b in plan.cooldown) {
-    add(b, 'Cool-down');
+  for (final (int i, Block b) in plan.cooldown.indexed) {
+    add(b, 'Cool-down', indexOf(i, 4), slot++, plan.groups.length + 1, 1);
   }
   return steps;
 }
@@ -192,6 +273,39 @@ class SessionRun {
     if (end == null) return null;
     final Duration left = end.difference(_now());
     return left.isNegative ? Duration.zero : left;
+  }
+
+  /// When the lead-in, timed step or rest now counting ends; null for a set,
+  /// while paused and when not counting.
+  DateTime? get endsAt => paused || finished ? null : _endsAt;
+
+  /// When the clock alone will move the player on, as long as nobody touches
+  /// it: each step's start (`step` its index; `steps.length` for the end of
+  /// the session), up to [within] from now and at most [max] of them. Stops
+  /// at a set, which waits for Done; empty while paused or at a set.
+  List<({DateTime at, int step})> changesAhead(
+    Duration within, {
+    int max = 12,
+  }) {
+    final List<({DateTime at, int step})> out = <({DateTime at, int step})>[];
+    final DateTime? end = endsAt;
+    if (end == null) return out;
+    final DateTime limit = _now().add(within);
+    DateTime at = _phase == PlayerPhase.leadIn ? end.add(step.duration!) : end;
+    for (int i = _index + 1; out.length < max && !at.isAfter(limit); i++) {
+      out.add((at: at, step: i));
+      if (i >= steps.length) break;
+      final PlayerStep s = steps[i];
+      switch (s.kind) {
+        case PlayerStepKind.set:
+          return out;
+        case PlayerStepKind.rest:
+          at = at.add(s.duration!);
+        case PlayerStepKind.timed:
+          at = at.add(leadIn + s.duration!);
+      }
+    }
+    return out;
   }
 
   /// The share of the current timed step or rest gone, 0 to 1; 0 in the
@@ -282,6 +396,35 @@ class SessionRun {
     }
   }
 
+  /// The plan changed under the person: the steps done stay as they were
+  /// and the rest come from [next], from the first at or after where they
+  /// are. The step under way keeps its clock unless it changed; a changed
+  /// one starts again, held if paused. Nothing left ends the session.
+  void revise(List<PlayerStep> next) {
+    if (finished) return;
+    final PlayerStep here = step;
+    final int from = next.indexWhere((PlayerStep s) => stepOrder(s, here) >= 0);
+    if (from < 0) {
+      steps.removeRange(_index + 1, steps.length);
+      if (!started) return;
+      finish();
+      return;
+    }
+    steps.replaceRange(_index, steps.length, next.sublist(from));
+    final PlayerStep now = step;
+    // A rest is the same rest whatever its block became: its clock runs on.
+    final bool same =
+        now.kind == here.kind &&
+        now.duration == here.duration &&
+        stepOrder(now, here) == 0 &&
+        (now.kind == PlayerStepKind.rest || identical(now.block, here.block));
+    if (!started || same) return;
+    _enter(_index, _now());
+    if (paused) {
+      _leftWhenPaused = _endsAt?.difference(_now());
+    }
+  }
+
   /// Stops the clock where it is, as ending early does.
   void finish() {
     if (!started || finished) return;
@@ -326,4 +469,30 @@ class SessionRun {
         _endsAt = at.add(leadIn);
     }
   }
+}
+
+final RegExp _setsSuffix = RegExp(r'\s+\d+×.*$');
+
+/// A block's name without its "2×8–12".
+String stepName(Block b) =>
+    b.sets == null ? b.name : b.name.replaceFirst(_setsSuffix, '');
+
+/// "Round 2 of 4 · Set 1 of 3 · Side 2 of 2", or null when none applies.
+String? stepLabel(PlayerStep step, {bool withSet = true}) {
+  final List<String> parts = <String>[
+    if (step.section.isNotEmpty) step.section,
+    if (step.set case final int set when withSet) 'Set $set of ${step.sets}',
+    if (step.side case final int side) 'Side $side of 2',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+/// What comes after: "Then: Squat, set 2 of 3", "Then: rest 1 min".
+String nextLine(PlayerStep? next) {
+  if (next == null) return 'Last step';
+  if (next.kind == PlayerStepKind.rest) {
+    return 'Then: rest ${durationWords(next.duration!)}';
+  }
+  final String? label = stepLabel(next);
+  return 'Then: ${stepName(next.block)}${label == null ? '' : ', ${label.toLowerCase()}'}';
 }

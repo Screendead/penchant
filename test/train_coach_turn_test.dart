@@ -1,0 +1,742 @@
+// What leaves the device for a coach turn (lib/train/coach/turn.dart), switch
+// by switch: Health and habits go only while their switches are on, the
+// day-by-day Health series only once the person agreed to the words naming
+// them, and "Let the coach run my plan" changes when a turn goes, never what
+// it holds. The all-on request is functions/coach_talk_fixture.json's
+// `request`, which functions/coach_talk.test.js feeds the server's
+// allowlist. UPDATE_COACH_REQUEST=1 writes it after a deliberate change.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/data/unit.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/block.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/turn.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/plan.dart';
+
+const String _fixturePath = 'functions/coach_talk_fixture.json';
+
+// A Tuesday evening.
+final DateTime now = DateTime(2026, 12, 8, 18, 30);
+
+final CoachMenu menu = CoachMenu(const <MenuItem>[
+  MenuItem(
+    id: 'goblet-squat-db',
+    name: 'Goblet squat',
+    variantClass: VariantClass.strength,
+    needs: <Equipment>{Equipment.dumbbells},
+  ),
+  MenuItem(id: 'walk', name: 'Walk', variantClass: VariantClass.cardio),
+]);
+
+TrainingProfile profile({bool health = false, int seen = 0}) => TrainingProfile(
+  weekSetAt: DateTime(2026, 11, 2),
+  startedOn: DateTime(2026, 11, 2),
+  birthYear: 1987,
+  startWeek: 2,
+  restingHr: 57,
+  bodyKg: 81.5,
+  equipment: const <Equipment>{Equipment.dumbbells},
+  coachSeesHealth: health,
+  coachHealthSeen: seen,
+);
+
+CoachState state({
+  bool habits = false,
+  int habitsWords = coachHabitsWords,
+  bool runsPlan = false,
+  bool calendar = false,
+  bool block = false,
+}) => CoachState(
+  runsPlan: runsPlan,
+  seesHabits: habits,
+  habitsWords: habits ? habitsWords : 0,
+  seesCalendar: calendar,
+  block: block ? trainingBlock : null,
+  retestResults: block
+      ? <RetestResult>[
+          RetestResult(
+            retest: 't1',
+            title: 'Timed 5 km walk-run',
+            measure: RetestMeasure.minutes,
+            day: DateTime(2026, 12, 8),
+            value: 34.5,
+            at: DateTime(2026, 12, 8, 19),
+          ),
+        ]
+      : const <RetestResult>[],
+  intake: IntakeState(
+    answers: <String, IntakeAnswer>{
+      'push.overall': IntakeAnswer(at: DateTime(2026, 12, 1), number: 9),
+    },
+  ),
+  memory: <MemoryNote>[
+    MemoryNote(
+      id: 'm1',
+      note: 'Left knee clicks.',
+      topic: MemoryTopic.injury,
+      at: DateTime(2026, 12, 1),
+    ),
+  ],
+  workouts: <WorkoutRecord>[
+    WorkoutRecord(
+      id: 'w1',
+      start: DateTime(2026, 12, 6, 9, 15),
+      minutes: 48,
+      activity: 'Cycling',
+      km: 18.44,
+      avgHr: 131,
+      credit: WorkoutCredit.bonus,
+    ),
+  ],
+  commitments: <Commitment>[
+    Commitment(
+      id: 'k1',
+      what: 'Two runs before Sunday.',
+      made: DateTime(2026, 12, 7),
+      by: DateTime(2026, 12, 13),
+      measure: CommitMeasure.workouts,
+      target: 2,
+    ),
+  ],
+);
+
+final List<SessionLog> logs = <SessionLog>[
+  SessionLog(
+    id: 'log-secret-id',
+    sessionKey: 'n-w02-str-a',
+    plannedFor: DateTime(2026, 12, 7),
+    outcome: SessionOutcome.done,
+    loggedAt: DateTime(2026, 12, 7, 19),
+    effort: 14,
+    feltAfter: Felt.good,
+    note: 'Squats felt heavy.',
+    results: <SetLog>[
+      SetLog(step: 4, reps: 10, kg: 16),
+      SetLog(step: 4, reps: 9, kg: 16),
+      SetLog(step: 7, seconds: 35),
+    ],
+    heart: SessionHeart(
+      minutes: 31,
+      avgBpm: 138,
+      maxBpm: 171,
+      below: 4,
+      within: 16,
+      above: 11,
+    ),
+  ),
+];
+
+const Readiness readiness = Readiness(ReadinessLevel.easy, <String>[
+  'You slept less than six hours.',
+]);
+
+final TrainingBlock trainingBlock = TrainingBlock(
+  start: DateTime(2026, 12, 7),
+  weeks: 10,
+  goal: 'Run 5 km in under 30 minutes.',
+  phases: const <BlockPhase>[
+    BlockPhase(weeks: 4, name: 'Base', focus: 'Easy miles, form.'),
+    BlockPhase(weeks: 4, name: 'Build', focus: 'Intervals, heavier legs.'),
+    BlockPhase(weeks: 2, name: 'Peak', focus: 'Race pace.'),
+  ],
+  retests: <Retest>[
+    Retest(
+      id: 't1',
+      day: DateTime(2026, 12, 8),
+      title: 'Timed 5 km walk-run',
+      measure: RetestMeasure.minutes,
+    ),
+    Retest(
+      id: 't2',
+      day: DateTime(2027, 2, 12),
+      title: 'Timed 5 km walk-run',
+      measure: RetestMeasure.minutes,
+    ),
+  ],
+  setAt: DateTime(2026, 12, 7, 9),
+);
+
+const List<CoachFinding> findings = <CoachFinding>[
+  CoachFinding(
+    habit: 'Beer',
+    outcome: 'heartRateVariabilitySDNN',
+    kind: 'use',
+    lagDays: 1,
+    effect: -6.25,
+    low: -9.1,
+    high: -3.4,
+    unit: 'ms',
+    days: 88,
+    pValue: 0.00123,
+    statement:
+        'On days after Beer, your heart rate variability averages 6 ms lower.',
+  ),
+  CoachFinding(
+    habit: 'Beer',
+    outcome: 'trainMissed',
+    kind: 'use',
+    lagDays: 1,
+    effect: 31,
+    low: 12,
+    high: 50,
+    unit: 'percentage points',
+    days: 30,
+    pValue: 0.004,
+    statement:
+        'On days after Beer, your share of Train sessions skipped or cut '
+        'short averages 31 percentage points higher.',
+  ),
+  CoachFinding(
+    habit: 'Beer',
+    outcome: 'respiratoryRate',
+    kind: 'use',
+    lagDays: 1,
+    effect: 0.4,
+    low: 0.2,
+    high: 0.6,
+    unit: 'breaths a minute',
+    days: 88,
+    pValue: 0.01,
+    statement: 'Not one the coach hears of.',
+  ),
+];
+
+final List<BusySpan> busy = <BusySpan>[
+  (start: DateTime(2026, 12, 9, 9), end: DateTime(2026, 12, 9, 10)),
+  (start: DateTime(2026, 12, 9, 9, 30), end: DateTime(2026, 12, 9, 12)),
+  (start: DateTime(2026, 12, 8, 17), end: DateTime(2026, 12, 8, 19)),
+  (start: DateTime(2026, 12, 30, 9), end: DateTime(2026, 12, 30, 10)),
+];
+
+final CoachHealthShare health = CoachHealthShare(
+  hrvMs: 47,
+  hrvMsLastWeek: 52,
+  restingHr: 63,
+  restingHrLastWeek: 61,
+  sleepHours: 5.5,
+  sleepHoursLastWeek: 6.75,
+  vo2Max: 33.4,
+  vo2MaxBefore: 33.1,
+  steps: <DateTime, double>{
+    DateTime(2026, 12, 7): 12345,
+    DateTime(2026, 12, 8): 4021,
+  },
+  workoutMinutes: <DateTime, double>{DateTime(2026, 12, 7): 42},
+  bodyKg: <DateTime, double>{
+    DateTime(2026, 11, 30): 82.04,
+    DateTime(2026, 12, 7): 81.66,
+  },
+);
+
+Timestamp _at(DateTime d) => Timestamp.fromDate(d);
+
+final List<Vice> vices = <Vice>[
+  // Newest first, as the query returns them.
+  Vice(
+    id: 'v-archived',
+    name: 'Old habit',
+    unit: Unit.item,
+    ownerID: 'u',
+    createdAt: _at(DateTime(2026, 10, 1)),
+    archived: true,
+  ),
+  Vice(
+    id: 'v-coffee',
+    name: 'Coffee \u200D☕',
+    unit: Unit.drink,
+    unitLabel: 'cups',
+    ownerID: 'u',
+    createdAt: _at(DateTime(2026, 12, 6, 8)),
+    archived: false,
+  ),
+  Vice(
+    id: 'v-locked',
+    name: '',
+    unit: Unit.item,
+    ownerID: 'u',
+    createdAt: _at(DateTime(2026, 9, 1)),
+    archived: false,
+    locked: true,
+  ),
+  Vice(
+    id: 'v-beer',
+    name: 'Beer',
+    unit: Unit.drink,
+    ownerID: 'u',
+    createdAt: _at(DateTime(2026, 9, 1)),
+    archived: false,
+  ),
+];
+
+final List<ViceActivity> activities = <ViceActivity>[
+  for (final (String vice, DateTime at, int q, double? amount)
+      in <(String, DateTime, int, double?)>[
+        ('v-beer', DateTime(2026, 12, 6, 21), 2, null),
+        ('v-beer', DateTime(2026, 12, 6, 23), 1, null),
+        ('v-beer', DateTime(2026, 11, 1, 20), 5, null),
+        ('v-coffee', DateTime(2026, 12, 8, 7), 2, 1.5),
+        ('v-archived', DateTime(2026, 12, 8, 7), 1, null),
+      ])
+    ViceActivity(
+      id: 'a-${at.millisecondsSinceEpoch}',
+      viceID: vice,
+      quantity: q,
+      amount: amount,
+      ownerID: 'u',
+      createdAt: _at(at),
+      note: 'secret note',
+      triggers: const <String>['stress'],
+      urge: 7,
+    ),
+];
+
+final List<CoachHabitShare> habits = coachHabitShares(
+  habits: vices,
+  activities: activities,
+  today: now,
+);
+
+Map<String, Object?> request({
+  bool shareHealth = false,
+  int seen = 0,
+  bool shareHabits = false,
+  int habitsWords = coachHabitsWords,
+  bool runsPlan = false,
+  bool shareCalendar = false,
+  bool block = false,
+}) {
+  final TrainingProfile p = profile(health: shareHealth, seen: seen);
+  final Map<String, Object?> r = coachTurnRequest(
+    triggers: const <CoachTrigger>[CoachTrigger.message],
+    text: 'Skipping today, wiped out.',
+    now: now,
+    profile: p,
+    state: state(
+      habits: shareHabits,
+      habitsWords: habitsWords,
+      runsPlan: runsPlan,
+      calendar: shareCalendar,
+      block: block,
+    ),
+    upcoming: upcoming(
+      profile: p,
+      logs: logs,
+      readiness: readiness,
+      now: now,
+      days: planAheadDays + 1,
+    ),
+    readiness: readiness,
+    logs: logs,
+    chat: <CoachMessage>[
+      CoachMessage(
+        role: MessageRole.person,
+        at: DateTime(2026, 12, 7, 19),
+        text: 'Done.',
+      ),
+    ],
+    outcomes: const <ActionOutcome>[
+      ActionOutcome(
+        type: 'move_session',
+        applied: true,
+        summary: 'Moved Strength A to Thursday’s slot…',
+      ),
+      ActionOutcome(type: 'swap_exercise', applied: false, reason: 'off_menu'),
+    ],
+    menu: menu,
+    mealGuide: const <String>['Protein 104-143 g.'],
+    week: 6,
+    weeks: 12,
+    // Always given: the request alone decides from the switches.
+    health: health,
+    habits: habits,
+    findings: findings,
+    busy: busy,
+  );
+  return jsonDecode(jsonEncode(r)) as Map<String, Object?>;
+}
+
+Map<String, Object?> without(Map<String, Object?> m, String key) =>
+    <String, Object?>{...m}..remove(key);
+
+Set<String> keys(Object? m) => (m! as Map<String, Object?>).keys.toSet();
+
+void main() {
+  const Set<String> always = <String>{
+    'v',
+    'triggers',
+    'text',
+    'now',
+    'profile',
+    'intake',
+    'memory',
+    'plan',
+    'logs',
+    'ledger',
+    'stats',
+    'records',
+    'meals',
+    'chat',
+    'refused',
+    'applied',
+    'commitments',
+    'menu',
+  };
+
+  test('with every switch off: no Health, no habits', () {
+    final Map<String, Object?> off = request();
+    expect(off.keys.toSet(), always);
+    final String sent = jsonEncode(off);
+    for (final String leak in <String>[
+      'You slept',
+      '1987',
+      'log-secret-id',
+      'Beer',
+      'Coffee',
+      'secret note',
+      'stress',
+      '12345',
+      '33.4',
+    ]) {
+      expect(sent, isNot(contains(leak)), reason: leak);
+    }
+    expect(sent, isNot(contains('"ownerID"')));
+    expect((off['plan']! as Map<String, Object?>)['readiness'], 'easy');
+  });
+
+  test('Health on under the old words: the weekly summary alone', () {
+    final Map<String, Object?> on = request(shareHealth: true);
+    expect(keys(on['health']), <String>{
+      'hrvMs',
+      'restingHr',
+      'sleepHours',
+      'vo2Max',
+    });
+    expect(without(on, 'health'), request());
+  });
+
+  test('Health on after agreeing to the series words: adds the two series', () {
+    final Map<String, Object?> on = request(
+      shareHealth: true,
+      seen: coachHealthSeriesWords,
+    );
+    final Map<String, Object?> h = on['health']! as Map<String, Object?>;
+    expect(h.keys.toSet(), <String>{
+      'hrvMs',
+      'restingHr',
+      'sleepHours',
+      'vo2Max',
+      'steps',
+      'workoutMinutes',
+    });
+    expect(h['steps'], <Object?>[
+      <String, Object?>{'date': '2026-12-07', 'value': 12345},
+      <String, Object?>{'date': '2026-12-08', 'value': 4021},
+    ]);
+    expect(h['workoutMinutes'], <Object?>[
+      <String, Object?>{'date': '2026-12-07', 'value': 42},
+    ]);
+    expect(without(on, 'health'), request());
+    expect(jsonEncode(on), isNot(contains('istance')));
+  });
+
+  test('Health on under the newest words: adds the weekly weight trend', () {
+    final Map<String, Object?> on = request(
+      shareHealth: true,
+      seen: coachHealthWords,
+    );
+    final Map<String, Object?> h = on['health']! as Map<String, Object?>;
+    expect(h['bodyKg'], <Object?>[
+      <String, Object?>{'weekStart': '2026-11-30', 'meanKg': 82.0},
+      <String, Object?>{'weekStart': '2026-12-07', 'meanKg': 81.7},
+    ]);
+    final Map<String, Object?> older = request(
+      shareHealth: true,
+      seen: coachHealthSeriesWords,
+    );
+    expect(
+      without(h, 'bodyKg'),
+      older['health'],
+      reason: 'the weight trend is the only addition',
+    );
+  });
+
+  test('findings go under the habits words that name them, Health-derived '
+      'ones only with Health shared too', () {
+    expect(
+      request(shareHabits: true, habitsWords: 0).containsKey('findings'),
+      isFalse,
+    );
+    final List<Object?> habitsAlone =
+        request(shareHabits: true)['findings']! as List<Object?>;
+    expect(
+      <Object?>[
+        for (final Object? f in habitsAlone)
+          (f! as Map<String, Object?>)['outcome'],
+      ],
+      <String>['trainMissed'],
+    );
+    final List<Object?> both =
+        request(shareHabits: true, shareHealth: true)['findings']!
+            as List<Object?>;
+    expect(
+      <Object?>[
+        for (final Object? f in both) (f! as Map<String, Object?>)['outcome'],
+      ],
+      <String>['heartRateVariabilitySDNN', 'trainMissed'],
+    );
+    expect(keys(both.first), <String>{
+      'habit',
+      'outcome',
+      'kind',
+      'lagDays',
+      'effect',
+      'low',
+      'high',
+      'unit',
+      'days',
+      'pValue',
+      'statement',
+    });
+    expect((both.first! as Map<String, Object?>)['pValue'], 0.0012);
+    expect(request().containsKey('findings'), isFalse);
+  });
+
+  test('calendar on: busy spans alone, joined and within two weeks', () {
+    expect(request().containsKey('calendar'), isFalse);
+    final Map<String, Object?> on = request(shareCalendar: true);
+    expect(without(on, 'calendar'), request());
+    expect(on['calendar'], <String, Object?>{
+      'busy': <Object?>[
+        <String, Object?>{
+          'start': '2026-12-08T18:30',
+          'end': '2026-12-08T19:00',
+        },
+        <String, Object?>{
+          'start': '2026-12-09T09:00',
+          'end': '2026-12-09T12:00',
+        },
+      ],
+    });
+  });
+
+  test('the block and its results go with the plan', () {
+    expect(request().containsKey('block'), isFalse);
+    final Map<String, Object?> b =
+        request(block: true)['block']! as Map<String, Object?>;
+    expect(b['week'], 1);
+    expect((b['retests']! as List<Object?>).first, <String, Object?>{
+      'id': 't1',
+      'day': '2026-12-08',
+      'title': 'Timed 5 km walk-run',
+      'measure': 'minutes',
+      'placed': false,
+      'result': 34.5,
+    });
+    expect(b['results'], hasLength(1));
+  });
+
+  test('Health on under the newest words: each log adds its heart rate', () {
+    final Map<String, Object?> on = request(
+      shareHealth: true,
+      seen: coachHealthWords,
+    );
+    final Map<String, Object?> series = request(
+      shareHealth: true,
+      seen: coachHealthSeriesWords,
+    );
+    Map<String, Object?> rest(Map<String, Object?> r) =>
+        without(without(without(r, 'logs'), 'health'), 'workouts');
+    expect(rest(on), rest(series));
+    final List<Object?> sent = on['logs']! as List<Object?>;
+    expect((sent.single! as Map<String, Object?>)['heart'], <String, Object?>{
+      'minutes': 31,
+      'avgBpm': 138,
+      'maxBpm': 171,
+      'belowMin': 4,
+      'inMin': 16,
+      'aboveMin': 11,
+    });
+    for (final Map<String, Object?> r in <Map<String, Object?>>[
+      request(),
+      request(seen: coachHealthWords),
+      series,
+    ]) {
+      expect(jsonEncode(r['logs']), isNot(contains('heart')));
+    }
+  });
+
+  test('habits on: daily totals by habit, and nothing else of an entry', () {
+    final Map<String, Object?> on = request(shareHabits: true, habitsWords: 0);
+    expect(without(on, 'habits'), request());
+    final List<Object?> sent = on['habits']! as List<Object?>;
+    expect(jsonEncode(request(shareHabits: true)), isNot(contains('v-')));
+    for (final Object? h in sent) {
+      expect(keys(h), <String>{'name', 'unit', 'days'});
+      for (final Object? d in (h! as Map<String, Object?>)['days']! as List) {
+        expect(keys(d), <String>{'date', 'total'});
+      }
+    }
+    final String json = jsonEncode(sent);
+    for (final String leak in <String>[
+      'secret note',
+      'stress',
+      'Old habit',
+      'v-',
+      'urge',
+    ]) {
+      expect(json, isNot(contains(leak)), reason: leak);
+    }
+    expect(json, isNot(contains('\u200D')));
+  });
+
+  test('Health on after agreeing to the workout words: adds the workouts', () {
+    final Map<String, Object?> on = request(
+      shareHealth: true,
+      seen: coachHealthWords,
+    );
+    // Each log's heart and the weight trend come under the same words.
+    Map<String, Object?> rest(Map<String, Object?> r) =>
+        without(without(without(r, 'workouts'), 'logs'), 'health');
+    expect(
+      rest(on),
+      rest(request(shareHealth: true, seen: coachHealthSeriesWords)),
+    );
+    expect(on['workouts'], <Object?>[
+      <String, Object?>{
+        'id': 'w1',
+        'date': '2026-12-06',
+        'time': '09:15',
+        'activity': 'Cycling',
+        'minutes': 48,
+        'km': 18.4,
+        'avgHr': 131,
+        'planned': false,
+        'credit': 'bonus',
+      },
+    ]);
+    expect(request(seen: coachHealthWords), request());
+  });
+
+  test('running the plan changes when a turn goes, and says so', () {
+    Map<String, Object?> plain(Map<String, Object?> r) => <String, Object?>{
+      ...r,
+      'plan': without(r['plan']! as Map<String, Object?>, 'runsPlan'),
+    };
+    expect(plain(request(runsPlan: true)), plain(request()));
+    expect(
+      (request(runsPlan: true)['plan']! as Map<String, Object?>)['runsPlan'],
+      isTrue,
+    );
+    expect(
+      plain(
+        request(
+          runsPlan: true,
+          shareHealth: true,
+          seen: coachHealthWords,
+          shareHabits: true,
+        ),
+      ),
+      plain(
+        request(shareHealth: true, seen: coachHealthWords, shareHabits: true),
+      ),
+    );
+  });
+
+  test('every switch on is the request the server’s allowlist takes', () {
+    final Map<String, Object?> all = request(
+      runsPlan: true,
+      shareHealth: true,
+      seen: coachHealthWords,
+      shareHabits: true,
+      shareCalendar: true,
+      block: true,
+    );
+    final File file = File(_fixturePath);
+    final Map<String, Object?> fixture =
+        jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    if (Platform.environment['UPDATE_COACH_REQUEST'] == '1') {
+      fixture['request'] = all;
+      file.writeAsStringSync(
+        '${const JsonEncoder.withIndent('  ').convert(fixture)}\n',
+      );
+    }
+    expect(all, fixture['request']);
+  });
+
+  group('coachText', () {
+    // functions/coach_talk.js refuses the whole request over one of these.
+    final RegExp control = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);
+
+    test('drops control and format characters, keeps line breaks', () {
+      const String typed =
+          'Knee\u200B sore\u202E\r\nskip\tlegs\u0007\rok \u{1F468}\u200D\u{1F469}';
+      final String out = coachText(typed, 1000, lines: true)!;
+      expect(out, 'Knee sore\nskiplegs\nok \u{1F468}\u{1F469}');
+      expect(control.hasMatch(out.replaceAll('\n', '')), isFalse);
+    });
+
+    test('a one-line field turns breaks into spaces', () {
+      expect(coachText('Bad knee\nleft side\u00AD', 200), 'Bad knee left side');
+    });
+
+    test('cuts after cleaning, never inside a surrogate pair', () {
+      expect(coachText('\u200Babc', 3), 'abc');
+      expect(coachText('ab\u{1F4AA}', 3), 'ab');
+      expect(coachText(null, 3), isNull);
+    });
+  });
+
+  group('coachHabitShares', () {
+    test('unarchived habits this device can read, oldest first', () {
+      expect(
+        <String>[for (final CoachHabitShare h in habits) h.name],
+        <String>['Beer', 'Coffee \u200D☕'],
+      );
+      expect(habits.first.unit, 'drinks');
+      expect(habits.last.unit, 'cups');
+    });
+
+    test(
+      '28 days to today, 0 on a day with none, from the day it was made',
+      () {
+        final CoachHabitShare beer = habits.first;
+        expect(beer.days.length, habitDays);
+        expect(beer.days.keys.first, DateTime(2026, 11, 11));
+        expect(beer.days.keys.last, DateTime(2026, 12, 8));
+        expect(beer.days[DateTime(2026, 12, 6)], 3);
+        expect(beer.days[DateTime(2026, 12, 7)], 0);
+        final CoachHabitShare coffee = habits.last;
+        expect(coffee.days.keys.first, DateTime(2026, 12, 6));
+        expect(coffee.days[DateTime(2026, 12, 8)], 1.5);
+      },
+    );
+
+    test('totals are bounded and names carry no format characters', () {
+      final Map<String, Object?> j = CoachHabitShare(
+        name: 'Wine\u200B\u0007${'x' * 80}',
+        unit: 'glasses',
+        days: <DateTime, double>{
+          DateTime(2026, 12, 7): 2e9,
+          DateTime(2026, 12, 8): double.nan,
+        },
+      ).toJson();
+      expect((j['name']! as String).length, 60);
+      expect(j['name'], startsWith('Winexxx'));
+      expect(j['days'], <Object?>[
+        <String, Object?>{'date': '2026-12-07', 'total': 1000000},
+        <String, Object?>{'date': '2026-12-08', 'total': 0},
+      ]);
+    });
+  });
+}

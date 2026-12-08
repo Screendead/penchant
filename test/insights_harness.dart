@@ -244,6 +244,7 @@ List<Override> insightsOverrides({
   allDayNotesProvider.overrideWithValue(AsyncData<List<DayNote>>(dayNotes)),
   // No uid keeps nothing between opens; insights_session_test.dart signs in.
   insightsUidProvider.overrideWith(uid ?? (Ref ref) => null),
+  insightsTrainingProvider.overrideWithValue(const <DailyOutcome>[]),
   // Its own reads are tested in last_night_test.dart; here they would join
   // the counts of the engine's.
   lastNightProvider.overrideWith((Ref ref) async => lastNight),

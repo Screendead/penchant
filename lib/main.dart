@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/ask/ask_from_siri.dart';
+import 'package:tracker/train/coach/siri.dart';
+import 'package:tracker/train/rewards/standing_widget.dart';
 import 'package:tracker/notes/note_search_page.dart';
 import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/ask/ask_page.dart';
@@ -57,7 +59,12 @@ import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/design/motion_binding.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
+import 'package:tracker/train/session_heart.dart';
+import 'package:tracker/train/intake/intake_edits.dart';
+import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/train_nudges.dart';
+import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/app_lock/app_lock.dart';
@@ -191,6 +198,17 @@ class _MyAppState extends ConsumerState<MyApp> {
     });
   }
 
+  // Words for the coach from Siri: its chat, which sends them.
+  void _openCoach() {
+    if (ref.read(coachWordsReadyProvider) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final NavigatorState? navigator = navigatorKey.currentState;
+      final CoachWords? words = ref.read(coachWordsReadyProvider);
+      if (!mounted || navigator == null || words == null) return;
+      openCoachWords(navigator, messengerKey.currentState, ref, words);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<User?> userValue = ref.watch(userProvider);
@@ -222,9 +240,13 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(widgetLogFlushProvider, (_, _) {});
     ref.listen(entryPromptListenerProvider, (_, _) {});
     ref.listen(askQuestionListenerProvider, (_, _) {});
+    ref.listen(coachWordsListenerProvider, (_, _) {});
+    ref.listen<CoachWords?>(coachWordsReadyProvider, (_, _) => _openCoach());
+    ref.listen(standingWidgetSyncProvider, (_, _) {});
     ref.listen(dailyNudgeStartupProvider, (_, _) {});
     ref.listen(trainNudgesProvider, (_, _) {});
     ref.listen(trainWatchProvider, (_, _) {});
+    ref.listen(sessionHeartFillProvider, (_, _) {});
     ref.listen<bool>(pendingTrainOpenProvider, (_, _) => _openPendingTrain());
     ref.listen(quitWhenSyncedProvider, (_, _) {});
 
@@ -305,7 +327,8 @@ Route<void> generateRoute(RouteSettings settings) {
   }
   // Forms that save or discard open as modals; pages to browse push.
   return DialPageRoute<void>(
-    fullscreenDialog: page is ViceForm || page is EditVice,
+    fullscreenDialog:
+        page is ViceForm || page is EditVice || page is IntakePage,
     settings: settings,
     builder: (_) => page,
   );
@@ -332,6 +355,16 @@ Widget routePage(String? name, {DateTime? now}) {
       return const NoteSearchPage();
     case ['train']:
       return const TrainPage();
+    case ['train', 'coach']:
+      return const CoachChatPage();
+    case ['train', 'intake']:
+      return const IntakePage();
+    case ['train', 'intake', 'now']:
+      return const IntakePage(mode: IntakeMode.reask);
+    case ['train', 'answers']:
+      return const IntakePage(mode: IntakeMode.review);
+    case ['train', 'record']:
+      return RewardsPage(today: startOfDay(now ?? DateTime.now()));
     case ['ask']:
       return const AskPage();
     case ['letter']:

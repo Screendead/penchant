@@ -3,6 +3,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/widgets/choices.dart';
+import 'package:tracker/train/widgets/session_heart_line.dart';
 import 'package:tracker/train/widgets/train_words.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 
@@ -74,9 +75,14 @@ class SessionCheckInSheet extends StatefulWidget {
     required this.onSubmit,
     required this.onClose,
     this.initialOutcome,
+    this.session,
   });
 
   final SessionPlan plan;
+
+  /// The scheduled session, when known: its heart rate from Health shows
+  /// under the title once a matching workout exists.
+  final ScheduledSession? session;
 
   /// Already picked on opening, as for a session the Watch says is finished.
   final SessionOutcome? initialOutcome;
@@ -108,6 +114,7 @@ class SessionCheckInSheet extends StatefulWidget {
     BuildContext context, {
     required SessionPlan plan,
     SessionOutcome? initialOutcome,
+    ScheduledSession? session,
   }) => showModalBottomSheet<SessionCheckInAnswer>(
     context: context,
     isScrollControlled: true,
@@ -115,6 +122,7 @@ class SessionCheckInSheet extends StatefulWidget {
     builder: (BuildContext context) => SessionCheckInSheet(
       plan: plan,
       initialOutcome: initialOutcome,
+      session: session,
       onSubmit: (SessionCheckInAnswer a) => Navigator.of(context).pop(a),
       onClose: () => Navigator.of(context).pop(),
     ),
@@ -159,6 +167,8 @@ class _SessionCheckInSheetState extends State<SessionCheckInSheet> {
             subtitle: '${widget.plan.title} · ${widget.plan.minutes} min',
             onClose: widget.onClose,
           ),
+          if (widget.session case final ScheduledSession session)
+            PendingSessionHeart(session),
           const QuestionLabel(SessionCheckInSheet.outcomeLabel),
           ChoiceBar<SessionOutcome>(
             choices: SessionCheckInSheet.outcomes,

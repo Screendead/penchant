@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cryptography/cryptography.dart';
@@ -7,6 +8,7 @@ import 'package:cryptography/dart.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/backup/backup_file.dart';
 import 'package:tracker/crypto/journal_field_sealer.dart';
+import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/category.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/updated_at.dart';
@@ -22,6 +24,8 @@ const List<String> restorableCollections = <String>[
   'checkIns',
   'trainingProfiles',
   'trainingSessions',
+  'coachState',
+  'coachMessages',
 ];
 
 // The create rules each collection's plaintext fields must pass, beside
@@ -34,6 +38,8 @@ const Map<String, List<String>> _structuralFields = <String, List<String>>{
   'checkIns': <String>['createdAt'],
   'trainingProfiles': <String>['createdAt'],
   'trainingSessions': <String>['createdAt'],
+  'coachState': <String>['createdAt', 'rev'],
+  'coachMessages': <String>['createdAt'],
 };
 
 // Rules allow at most 20 document access calls in a batched write
@@ -48,6 +54,8 @@ const Map<String, int> _batchSize = <String, int>{
   'checkIns': 400,
   'trainingProfiles': 400,
   'trainingSessions': 400,
+  'coachState': 400,
+  'coachMessages': 400,
 };
 
 enum SkipReason {
@@ -136,7 +144,8 @@ class AccountNotEmpty extends RestoreRefusal {
 
 /// Firestore document ids for the restored documents: the same for every run
 /// of one backup into one account, so a second run finds what the first
-/// wrote. A day note's and a training profile's ids are fixed by the rules.
+/// wrote. A day note's, a training profile's and the coach state's ids are
+/// fixed by the rules.
 String restoredID(
   String collection,
   StoredDocument doc, {
@@ -146,7 +155,8 @@ String restoredID(
   if (collection == 'dayNotes') {
     return '${destinationUid}_${doc.data['day']}';
   }
-  if (collection == 'trainingProfiles') {
+  if (collection == 'trainingProfiles' ||
+      collection == coachStateFileCollection) {
     return destinationUid;
   }
   final List<int> digest = const DartSha256()
@@ -217,16 +227,20 @@ Future<RestorePlan> planRestore(
           doc.data,
           viceIDs,
         );
-        final Map<String, Object?> content = await _content(
-          collection,
-          doc,
-          source,
-        );
-        final Blob sealed = await _seal(
-          destination,
-          content,
-          sealContext(collection, id),
-        );
+        final Blob sealed = collection == coachStateFileCollection
+            ? await _resealState(
+                doc,
+                source,
+                destination,
+                id: id,
+                sourceUid: sourceUid,
+                destinationUid: destinationUid,
+              )
+            : await _seal(
+                destination,
+                await _content(collection, doc, source),
+                sealContext(collection, id),
+              );
         final Set<String> known = <String>{
           'ownerID',
           sealedField,
@@ -303,8 +317,14 @@ Map<String, Object> _structural(
         'viceID': _vice(data, viceIDs),
         'createdAt': createdAt,
       };
-    case 'checkIns' || 'trainingProfiles' || 'trainingSessions':
+    case 'checkIns' ||
+        'trainingProfiles' ||
+        'trainingSessions' ||
+        'coachMessages':
       return <String, Object>{'createdAt': createdAt};
+    case 'coachState':
+      // The rules create a state only at rev 1.
+      return <String, Object>{'createdAt': createdAt, 'rev': 1};
   }
   throw UnknownCollection(collection);
 }
@@ -340,6 +360,83 @@ Future<Map<String, Object?>> _content(
         name is String)
       'category': guessCategory(name).name,
   };
+}
+
+// The coach state's file envelope, opened at its old path and sealed again for
+// the new one. Its verdicts and commendations name their messages by id, so
+// each id becomes the restored message's. Bytes that are not a JSON map pass
+// on unchanged.
+Future<Blob> _resealState(
+  StoredDocument doc,
+  JournalFieldSealer source,
+  FieldSealer destination, {
+  required String id,
+  required String sourceUid,
+  required String destinationUid,
+}) async {
+  final Object? envelope = doc.data[sealedField];
+  if (envelope is! Blob) {
+    throw const _Skip(SkipReason.earlierKey);
+  }
+  final Uint8List bytes;
+  try {
+    bytes = await source.openFile(
+      envelope.bytes,
+      context: sealContext(coachStateFileCollection, doc.id),
+    );
+  } on Object {
+    throw const _Skip(SkipReason.earlierKey);
+  }
+  if (destination is! FileSealer) {
+    throw StateError('The destination key cannot seal the coach state');
+  }
+  return Blob(
+    await (destination as FileSealer).sealFile(
+      restoredStateBytes(
+        bytes,
+        sourceUid: sourceUid,
+        destinationUid: destinationUid,
+      ),
+      context: sealContext(coachStateFileCollection, id),
+    ),
+  );
+}
+
+/// The coach state's JSON [bytes] with each verdict's and commendation's
+/// `messageId` renamed as [restoredID] renames the message, and `rev` 1.
+List<int> restoredStateBytes(
+  List<int> bytes, {
+  required String sourceUid,
+  required String destinationUid,
+}) {
+  final Object? json;
+  try {
+    json = jsonDecode(utf8.decode(bytes));
+  } on FormatException {
+    return bytes;
+  }
+  if (json is! Map<String, dynamic>) {
+    return bytes;
+  }
+  for (final String records in <String>['verdicts', 'commendations']) {
+    final Object? list = json[records];
+    if (list is! List<dynamic>) continue;
+    for (final Object? record in list) {
+      if (record is! Map<String, dynamic>) continue;
+      final Object? messageId = record['messageId'];
+      if (messageId is! String) continue;
+      record['messageId'] = restoredID(
+        'coachMessages',
+        (id: messageId, data: const <String, dynamic>{}),
+        sourceUid: sourceUid,
+        destinationUid: destinationUid,
+      );
+    }
+  }
+  if (json.containsKey('rev')) {
+    json['rev'] = 1;
+  }
+  return utf8.encode(jsonEncode(json));
 }
 
 Future<Blob> _seal(

@@ -188,6 +188,9 @@ Block _lighter(Block b) {
         : t,
     needs: b.needs,
     cue: b.cue,
+    figure: b.figure,
+    howTo: b.howTo,
+    variant: b.variant,
   );
 }
 

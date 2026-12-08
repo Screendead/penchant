@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -11,6 +13,7 @@ import 'package:tracker/crypto/journal_field_sealer.dart';
 import 'package:tracker/crypto/journal_key.dart';
 import 'package:tracker/crypto/key_service.dart';
 import 'package:tracker/crypto/recovery_key.dart';
+import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/data/sealed.dart';
 
 import 'fake_sealer.dart';
@@ -527,5 +530,231 @@ void main() {
       expect(target.stored['activities'], hasLength(50));
       expect(target.stored['vices'], hasLength(2));
     });
+  });
+
+  group("the coach's state and messages", () {
+    final JournalFieldSealer destination = JournalFieldSealer(
+      Sealer(aes: _aes256, key: List<int>.filled(32, 9)),
+    );
+
+    Future<Blob> stateEnvelope(
+      Map<String, Object?> state, {
+      JournalFieldSealer? with_,
+    }) async => Blob(
+      await (with_ ?? _source).sealFile(
+        utf8.encode(jsonEncode(state)),
+        context: sealContext('coachState', _from),
+      ),
+    );
+
+    final Map<String, Object?> state = <String, Object?>{
+      'v': 99,
+      'rev': 7,
+      'runsPlan': true,
+      'futureField': <String, Object?>{'kept': true},
+      'verdicts': <Object?>[
+        <String, Object?>{
+          'week': '2026-11-02',
+          'grade': 'B',
+          'at': '2026-11-08T20:00:00.000Z',
+          'messageId': 'm-verdict',
+        },
+        <String, Object?>{
+          'week': '2026-11-09',
+          'grade': 'A',
+          'at': '2026-11-15T20:00:00.000Z',
+        },
+      ],
+      'commendations': <Object?>[
+        <String, Object?>{
+          'week': '2026-11-02',
+          'title': 'Showed up',
+          'at': '2026-11-08T20:00:00.000Z',
+          'messageId': 'm-commend',
+        },
+      ],
+    };
+
+    Future<Map<String, List<StoredDocument>>> journal({
+      JournalFieldSealer? stateKey,
+    }) async => <String, List<StoredDocument>>{
+      'coachState': <StoredDocument>[
+        (
+          id: _from,
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'rev': 7,
+            'sealed': await stateEnvelope(state, with_: stateKey),
+          },
+        ),
+      ],
+      'coachMessages': <StoredDocument>[
+        for (final String id in <String>['m-verdict', 'm-commend', 'm-chat'])
+          (
+            id: id,
+            data: <String, dynamic>{
+              'ownerID': _from,
+              'createdAt': _at,
+              'sealed': await _sealed('coachMessages', id, <String, Object?>{
+                'role': 'coach',
+                'text': 'Words of $id',
+              }),
+            },
+          ),
+      ],
+    };
+
+    String newMessageId(String old) => restoredID(
+      'coachMessages',
+      (id: old, data: const <String, dynamic>{}),
+      sourceUid: _from,
+      destinationUid: _to,
+    );
+
+    test('the state is sealed again for its new path, and names its messages '
+        'by their new ids', () async {
+      final RestorePlan plan = await planRestore(
+        await _backup(await journal()),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      expect(plan.skipped, isEmpty);
+      expect(plan.trimmed, 0);
+
+      final RestoreWrite write = plan.writes['coachState']!.single;
+      expect(write.id, _to);
+      expect(write.data.keys, <String>{
+        'createdAt',
+        'rev',
+        'ownerID',
+        'sealed',
+      });
+      expect(write.data['rev'], 1);
+      expect(write.data['ownerID'], _to);
+      expect(write.data['createdAt'], _at);
+
+      final Uint8List envelope = (write.data['sealed']! as Blob).bytes;
+      final Map<String, dynamic> opened =
+          await openStateFile(
+                destination,
+                envelope,
+                context: sealContext('coachState', _to),
+              )
+              as Map<String, dynamic>;
+      expect(opened['v'], 99);
+      expect(opened['rev'], 1);
+      expect(opened['runsPlan'], isTrue);
+      expect(opened['futureField'], <String, Object?>{'kept': true});
+      final List<dynamic> verdicts = opened['verdicts'] as List<dynamic>;
+      expect(verdicts[0]['messageId'], newMessageId('m-verdict'));
+      expect(verdicts[0]['grade'], 'B');
+      expect((verdicts[1] as Map).containsKey('messageId'), isFalse);
+      expect(
+        (opened['commendations'] as List<dynamic>).single['messageId'],
+        newMessageId('m-commend'),
+      );
+      expect(
+        plan.ids('coachMessages'),
+        containsAll(<String>[
+          newMessageId('m-verdict'),
+          newMessageId('m-commend'),
+        ]),
+      );
+
+      // Neither the backup's key nor the old path opens it.
+      await expectLater(
+        _source.openFile(envelope, context: sealContext('coachState', _to)),
+        throwsA(anything),
+      );
+      await expectLater(
+        destination.openFile(
+          envelope,
+          context: sealContext('coachState', _from),
+        ),
+        throwsA(anything),
+      );
+
+      final RestoreWrite message = plan.writes['coachMessages']!.singleWhere(
+        (RestoreWrite w) => w.id == newMessageId('m-verdict'),
+      );
+      expect(message.data.keys, <String>{'createdAt', 'ownerID', 'sealed'});
+      expect(
+        await destination.open(
+          (message.data['sealed']! as Blob).bytes,
+          context: sealContext('coachMessages', message.id),
+        ),
+        <String, Object?>{'role': 'coach', 'text': 'Words of m-verdict'},
+      );
+    });
+
+    test('a state sealed under an earlier key is skipped', () async {
+      final RestorePlan plan = await planRestore(
+        await _backup(await journal(stateKey: _earlier)),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      expect(plan.count('coachState'), 0);
+      expect(plan.count('coachMessages'), 3);
+      expect(plan.skipped, <SkipReason, int>{SkipReason.earlierKey: 1});
+    });
+
+    test('a key that cannot seal a file refuses rather than skip', () async {
+      await expectLater(
+        planRestore(
+          await _backup(await journal()),
+          destinationUid: _to,
+          destination: _destination,
+          aes256: _aes256,
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('restored state bytes that are not a JSON map pass on unchanged', () {
+      final List<int> bytes = utf8.encode('[1, 2]');
+      expect(
+        restoredStateBytes(bytes, sourceUid: _from, destinationUid: _to),
+        bytes,
+      );
+      final List<int> garbage = <int>[0xff, 0xfe];
+      expect(
+        restoredStateBytes(garbage, sourceUid: _from, destinationUid: _to),
+        garbage,
+      );
+    });
+
+    test(
+      'they are written, the state at rev 1, in their own batches',
+      () async {
+        final RestorePlan plan = await planRestore(
+          await _backup(await journal()),
+          destinationUid: _to,
+          destination: destination,
+          aes256: _aes256,
+        );
+        final _Target target = _Target();
+        final RestoreResult result = await runRestore(plan, target);
+        expect(result.stoppedBy, isNull);
+        expect(result.written, <String, int>{
+          'coachState': 1,
+          'coachMessages': 3,
+        });
+        expect(target.stored['coachState']![_to]!['rev'], 1);
+      },
+    );
+  });
+
+  test("the account's owned collections match the server's sweep", () {
+    final String cleanup = File('functions/cleanup.js').readAsStringSync();
+    final String list = RegExp(
+      r'const OWNED_COLLECTIONS = \[([^\]]*)\]',
+    ).firstMatch(cleanup)!.group(1)!;
+    expect(
+      RegExp(r"'([A-Za-z]+)'").allMatches(list).map((Match m) => m.group(1)),
+      unorderedEquals(Account.ownedCollections),
+    );
   });
 }

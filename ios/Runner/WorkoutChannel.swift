@@ -5,6 +5,7 @@ import Foundation
 import HealthKit
 import SwiftUI
 import UIKit
+import UserNotifications
 
 #if canImport(WorkoutKit)
   @preconcurrency import WorkoutKit
@@ -36,6 +37,9 @@ enum WorkoutChannel {
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { AudioServicesPlaySystemSound(id) }
         }
         result(nil)
+        return
+      case "sessionCue", "sessionEnd", "stepAlerts", "standing":
+        PlayerCues.handle(call, result: result)
         return
       default:
         break
@@ -328,3 +332,78 @@ enum WorkoutChannel {
     }
   }
 #endif
+
+// The session player's cues outside the app (lib/train/player/player_cues.dart)
+// and the standing widget's snapshot (lib/train/rewards/standing_widget.dart).
+enum PlayerCues {
+  // Step alerts keep 7000 to 7099, clear of the Dart notifications' ranges
+  // (1 to 3, 1000s, 3000s, 5000s, Train's 6000s); scheduled here, not through
+  // flutter_local_notifications, whose taps ignore them and so just open the app.
+  static let alertBase = 7000
+  static let alertCount = 12
+  private static var alertIDs: [String] { (0..<alertCount).map { String(alertBase + $0) } }
+
+  static func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "sessionCue":
+      guard #available(iOS 17.0, *) else { return result(nil) }
+      guard let title = args["title"] as? String, let step = args["step"] as? String else {
+        return result(FlutterError(code: "bad-arguments", message: "sessionCue takes title and step", details: nil))
+      }
+      let state = TrainSessionAttributes.ContentState(
+        step: step, detail: args["detail"] as? String, next: args["next"] as? String,
+        from: date(args["from"]), ends: date(args["ends"]), left: (args["left"] as? NSNumber)?.intValue,
+        over: args["over"] as? String, done: args["done"] as? Bool ?? false)
+      Task { @MainActor in
+        do {
+          try await TrainSessionActivity.show(title: title, state: state)
+          result(nil)
+        } catch {
+          // ActivityKit's refusal: Live Activities off, or too many.
+          result(FlutterError(code: "refused", message: "\(error)", details: nil))
+        }
+      }
+    case "sessionEnd":
+      cancelAlerts()
+      guard #available(iOS 17.0, *) else { return result(nil) }
+      Task { @MainActor in
+        await TrainSessionActivity.end()
+        result(nil)
+      }
+    case "stepAlerts":
+      cancelAlerts()
+      let alerts = (args["alerts"] as? [[String: Any]] ?? []).prefix(alertCount)
+      let now = Date()
+      for (i, alert) in alerts.enumerated() {
+        guard let at = date(alert["at"]), at > now, let title = alert["title"] as? String else { continue }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        if let body = alert["body"] as? String { content.body = body }
+        content.sound = .default
+        content.threadIdentifier = "train-player"
+        content.interruptionLevel = .active
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSince(now), repeats: false)
+        UNUserNotificationCenter.current().add(
+          UNNotificationRequest(identifier: alertIDs[i], content: content, trigger: trigger))
+      }
+      result(nil)
+    case "standing":
+      TrainStanding.save(args["json"] as? String)
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  // Also at launch: a killed app leaves none behind for a session not running.
+  static func cancelAlerts() {
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers: alertIDs)
+    center.removeDeliveredNotifications(withIdentifiers: alertIDs)
+  }
+
+  private static func date(_ value: Any?) -> Date? {
+    (value as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+  }
+}

@@ -2,21 +2,39 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/reminder/daily_nudge.dart' show nudgeSchedulerProvider;
+import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/player/live_coach.dart';
+import 'package:tracker/train/player/player_coach_sheet.dart';
+import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/player_effects.dart';
 import 'package:tracker/train/player/session_run.dart';
+import 'package:tracker/train/train_actions.dart' show servedInPlayer;
 import 'package:tracker/train/widgets/train_words.dart';
 import 'package:tracker/widgets/circle_button.dart';
 
+/// The last reps and load done of a variant, to fill a set in with.
+typedef LastSet = ({int? reps, double? kg});
+
+/// What the player hands back: how far the session went and its sets.
+typedef PlayerResult = ({SessionOutcome outcome, List<SetLog> results});
+
 /// Today's session, one step at a time: the figure doing it, how to do it, a
-/// countdown for timed steps and rests, Done for strength sets. Pops
-/// [SessionOutcome.done] at the end, [SessionOutcome.partial] when ended early,
-/// and null when left without logging.
+/// countdown for timed steps and rests, Done for strength sets, each set's
+/// reps and load filled in from last time. Pops [SessionOutcome.done] at the
+/// end, [SessionOutcome.partial] when ended early, and null when left without
+/// logging; [onResults] gets the sets first.
 class SessionPlayerPage extends StatefulWidget {
   const SessionPlayerPage({
     super.key,
@@ -24,9 +42,19 @@ class SessionPlayerPage extends StatefulWidget {
     this.hrMax,
     this.now,
     this.effects = const PlayerEffects(),
+    this.lastSets = const <String, LastSet>{},
+    this.inPounds = false,
+    this.onResults,
+    this.coach = false,
+    this.cues = const PlayerCues(),
+    this.onStart,
   });
 
   final SessionPlan plan;
+
+  /// Whether the coach can be asked from inside the session: its button
+  /// shows where the coach can answer. Needs a ProviderScope.
+  final bool coach;
 
   /// For heart-rate targets in beats per minute.
   final int? hrMax;
@@ -34,6 +62,28 @@ class SessionPlayerPage extends StatefulWidget {
   /// The clock every timer reads; [clock.now] when null.
   final DateTime Function()? now;
   final PlayerEffects effects;
+  final PlayerCues cues;
+
+  /// Called when Start is tapped: asks for notification permission, without
+  /// which the step alerts set while the app is in the background never show.
+  final VoidCallback? onStart;
+
+  /// By variant id: what was done last time, which fills each set in.
+  final Map<String, LastSet> lastSets;
+
+  /// Loads shown in pounds; results are kilograms either way.
+  final bool inPounds;
+
+  /// The sets confirmed with Done and the holds timed, in order, at most
+  /// [maxSetResults]; called before the page pops an outcome.
+  final ValueChanged<List<SetLog>>? onResults;
+
+  static const String repsLabel = 'Reps';
+  static String setDoneLine(int set) => 'Set $set: as done';
+  static const String fewerReps = 'One rep fewer';
+  static const String moreReps = 'One rep more';
+  static const String lighter = 'Lighter';
+  static const String heavier = 'Heavier';
 
   static const String startLabel = 'Start';
   static const String doneLabel = 'Done';
@@ -47,6 +97,8 @@ class SessionPlayerPage extends StatefulWidget {
   static const String getReady = 'Get ready';
   static const String pausedLabel = 'Paused';
   static const String finishedTitle = 'Session done';
+  static const String endedTitle = 'Ended early';
+  static const String coachTooltip = 'Talk to your coach';
   static const String closeTooltip = 'Close';
   static const String pauseTooltip = 'Pause';
   static const String resumeTooltip = 'Resume';
@@ -57,17 +109,42 @@ class SessionPlayerPage extends StatefulWidget {
   static const String leaveDiscard = 'Leave without logging';
   static const String leaveStay = 'Keep going';
 
-  static Future<SessionOutcome?> open(
+  static Future<PlayerResult?> open(
     BuildContext context, {
     required SessionPlan plan,
     int? hrMax,
-  }) => Navigator.of(context).push<SessionOutcome>(
-    MaterialPageRoute<SessionOutcome>(
-      fullscreenDialog: true,
-      builder: (BuildContext context) =>
-          SessionPlayerPage(plan: plan, hrMax: hrMax),
-    ),
-  );
+    Map<String, LastSet> lastSets = const <String, LastSet>{},
+    bool inPounds = false,
+  }) async {
+    List<SetLog> results = const <SetLog>[];
+    final SessionOutcome? outcome = await Navigator.of(context)
+        .push<SessionOutcome>(
+          MaterialPageRoute<SessionOutcome>(
+            fullscreenDialog: true,
+            builder: (BuildContext context) => SessionPlayerPage(
+              plan: plan,
+              hrMax: hrMax,
+              coach: true,
+              lastSets: lastSets,
+              inPounds: inPounds,
+              onResults: (List<SetLog> r) => results = r,
+              onStart: () => unawaited(_askToNotify(context)),
+            ),
+          ),
+        );
+    return outcome == null ? null : (outcome: outcome, results: results);
+  }
+
+  static Future<void> _askToNotify(BuildContext context) async {
+    try {
+      await ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(nudgeSchedulerProvider).requestPermission();
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while asking to notify for the player');
+    }
+  }
 
   @override
   State<SessionPlayerPage> createState() => _SessionPlayerPageState();
@@ -82,7 +159,8 @@ typedef _Shown = ({
 });
 
 class _SessionPlayerPageState extends State<SessionPlayerPage>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver
+    implements LiveTurn {
   late final SessionRun _run = SessionRun(
     playerSteps(widget.plan),
     now: widget.now ?? clock.now,
@@ -90,10 +168,23 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
   Timer? _timer;
   late _Shown _shown;
   bool _howToOpen = true;
+  SessionCue? _cue;
+
+  // By player step index: each set as filled in, and those confirmed.
+  final Map<int, SetLog> _sets = <int, SetLog>{};
+  final Set<int> _confirmed = <int>{};
+  final Set<int> _passed = <int>{};
+
+  /// The session as served now: the plan, or the coach's change to it.
+  late SessionPlan _served = widget.plan;
+  bool _endedEarly = false;
+  late final DateTime _openedAt;
 
   @override
   void initState() {
     super.initState();
+    _openedAt = (widget.now ?? clock.now)();
+    servedInPlayer[widget.plan] = null;
     _shown = _snapshot();
     WidgetsBinding.instance.addObserver(this);
     widget.effects.keepAwake(true);
@@ -104,12 +195,19 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.effects.keepAwake(false);
+    if (_cue != null) widget.cues.end();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      if (_cue != null) widget.cues.alerts(const <StepAlert>[]);
+      _refresh();
+    } else if (state == AppLifecycleState.paused && _cue != null) {
+      _run.tick();
+      widget.cues.alerts(stepAlerts(_run, _served.title));
+    }
   }
 
   _Shown _snapshot() {
@@ -127,9 +225,16 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
   // changes, so a stopped clock schedules no frames.
   void _refresh() {
     _run.tick();
+    final SessionCue? cue = sessionCue(_run, _served.title);
+    if (cue != null && cue != _cue) widget.cues.show(cue);
+    _cue = cue ?? _cue;
     final _Shown before = _shown;
     final _Shown now = _snapshot();
     if (now == before) return;
+    final int reached = _run.finished ? _run.steps.length : now.index;
+    for (int i = before.index; i < reached; i++) {
+      if (!_passed.contains(i)) _holdDone(i, _run.steps[i].duration);
+    }
     final bool moved = now.index != before.index || now.phase != before.phase;
     if (moved) {
       widget.effects.transition();
@@ -158,13 +263,126 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     _refresh();
   }
 
+  // A hold timed to [held]; none for a lead-in skipped through.
+  void _holdDone(int i, Duration? held) {
+    final PlayerStep step = _run.steps[i];
+    if (!step.recordable || step.kind != PlayerStepKind.timed) return;
+    if (_confirmed.contains(i) || held == null || held.inSeconds < 1) return;
+    _sets[i] = SetLog(step: step.stepIndex!, seconds: held.inSeconds);
+    _confirmed.add(i);
+  }
+
+  // Next during a hold keeps the seconds held so far; in its lead-in, none.
+  void _next() {
+    final PlayerStep step = _run.step;
+    if (_run.phase == PlayerPhase.running && step.duration != null) {
+      final Duration left = _run.remaining ?? Duration.zero;
+      _holdDone(_run.index, step.duration! - left);
+    }
+    _passed.add(_run.index);
+    _run.next();
+  }
+
+  // Back to a hold times it afresh.
+  void _previous() {
+    _run.previous();
+    for (int i = _run.index; i < _run.steps.length; i++) {
+      if (_run.steps[i].kind != PlayerStepKind.timed) continue;
+      _passed.remove(i);
+      if (_confirmed.remove(i)) _sets.remove(i);
+    }
+  }
+
+  void _setDone() {
+    final int i = _run.index;
+    if (_run.step.recordable) {
+      _sets[i] = _draft(i);
+      _confirmed.add(i);
+    }
+    _run.done();
+  }
+
+  bool _weighted(Block b) => b.needs.any(
+    (Equipment e) =>
+        e == Equipment.dumbbells ||
+        e == Equipment.kettlebell ||
+        e == Equipment.gym,
+  );
+
+  static final RegExp _firstNumber = RegExp(r'\d+');
+
+  // A set as filled in: its own entry, else this block's last set today,
+  // else the variant's last time, else the bottom of its rep range.
+  SetLog _draft(int i) {
+    final SetLog? had = _sets[i];
+    if (had != null) return had;
+    final PlayerStep step = _run.steps[i];
+    for (int j = i - 1; j >= 0; j--) {
+      if (_run.steps[j].stepIndex == step.stepIndex && _confirmed.contains(j)) {
+        final SetLog before = _sets[j]!;
+        if (before.reps != null) {
+          return SetLog(
+            step: step.stepIndex!,
+            reps: before.reps,
+            kg: before.kg,
+          );
+        }
+      }
+    }
+    final LastSet? last = widget.lastSets[step.block.variant];
+    final int reps =
+        last?.reps ??
+        int.tryParse(_firstNumber.stringMatch(step.block.reps ?? '') ?? '') ??
+        10;
+    return SetLog(
+      step: step.stepIndex!,
+      reps: reps,
+      kg: _weighted(step.block) ? last?.kg : null,
+    );
+  }
+
+  // A load as shown: pounds or kilograms, to the half.
+  double? _shownLoad(double? kg) => kg == null
+      ? null
+      : ((widget.inPounds ? kg / kgPerPound : kg) * 2).round() / 2;
+
+  // One step of reps, or of load (2.5 kg or 5 lb), from the set as it is
+  // now: two taps inside one frame both count.
+  void _bump(int i, {int reps = 0, int load = 0}) {
+    final SetLog set = _draft(i);
+    final double? shown = _shownLoad(set.kg);
+    double? kg = set.kg;
+    if (load != 0) {
+      final double next = (shown ?? 0) + load * (widget.inPounds ? 5 : 2.5);
+      kg = next <= 0 ? null : (widget.inPounds ? next * kgPerPound : next);
+    }
+    setState(
+      () => _sets[i] = SetLog(
+        step: set.step,
+        reps: ((set.reps ?? 0) + reps).clamp(0, 500),
+        kg: kg,
+      ),
+    );
+  }
+
+  void _pop(SessionOutcome? outcome) {
+    if (outcome != null) {
+      widget.onResults?.call(
+        <SetLog>[
+          for (final int i in _confirmed.toList()..sort()) _sets[i]!,
+        ].take(maxSetResults).toList(),
+      );
+    }
+    Navigator.of(context).pop(outcome);
+  }
+
   Future<void> _close() async {
     if (!_run.started) {
       Navigator.of(context).pop();
       return;
     }
     if (_run.finished) {
-      Navigator.of(context).pop(SessionOutcome.done);
+      _pop(_finishedAs);
       return;
     }
     final SessionOutcome? choice = await showDialog<SessionOutcome?>(
@@ -188,15 +406,84 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       ),
     );
     if (!mounted || choice == null) return;
-    Navigator.of(
-      context,
-    ).pop(choice == SessionOutcome.skipped ? null : SessionOutcome.partial);
+    _pop(choice == SessionOutcome.skipped ? null : SessionOutcome.partial);
   }
 
   void _endEarly() {
     _run.finish();
-    Navigator.of(context).pop(SessionOutcome.partial);
+    _pop(SessionOutcome.partial);
   }
+
+  SessionOutcome get _finishedAs =>
+      _endedEarly ? SessionOutcome.partial : SessionOutcome.done;
+
+  @override
+  SessionPlan get plan => _served;
+
+  @override
+  Map<String, Object?>? toJson(String ref) =>
+      mounted ? liveJson(ref: ref, plan: _served, run: _run) : null;
+
+  @override
+  ActionOutcome apply(CoachAction action, CoachMenu menu) {
+    ActionOutcome refused(String reason) =>
+        ActionOutcome(type: action.type, applied: false, reason: reason);
+    if (!mounted || _run.finished) return refused('ended');
+    final String? stateless = checkAction(action, menu, clock.now());
+    if (stateless != null) return refused(stateless);
+    if (action is EndSession) {
+      if (!_run.started) return refused('not_started');
+      _endedEarly = true;
+      _act(_run.finish);
+      return ActionOutcome(
+        type: action.type,
+        applied: true,
+        summary: 'Ended the session early',
+      );
+    }
+    final LiveEdit edit = editLive(
+      plan: _served,
+      action: action,
+      menu: menu,
+      ahead: <int>{
+        for (final PlayerStep s in _run.steps.skip(_run.index))
+          if (s.kind != PlayerStepKind.rest) s.slot,
+      },
+    );
+    final SessionPlan? next = edit.plan;
+    if (next == null) return refused(edit.reason ?? 'shape');
+    _served = next;
+    servedInPlayer[widget.plan] = next;
+    final List<PlayerStep> revised = playerSteps(next);
+    // A set logged names its step, which now reads as the new exercise: sets
+    // done before a swap would count towards its bests.
+    final Map<int, String?> was = <int, String?>{
+      for (final PlayerStep s in _run.steps)
+        if (s.stepIndex case final int k) k: s.block.variant,
+    };
+    final Set<int> swapped = <int>{
+      for (final PlayerStep s in revised)
+        if (s.stepIndex case final int k
+            when was.containsKey(k) && was[k] != s.block.variant)
+          k,
+    };
+    // Drafts from here on were filled in for the steps being replaced.
+    _sets.removeWhere(
+      (int i, SetLog set) =>
+          (i >= _run.index && !_confirmed.contains(i)) ||
+          swapped.contains(set.step),
+    );
+    _confirmed.retainWhere(_sets.containsKey);
+    _act(() => _run.revise(revised));
+    return ActionOutcome(
+      type: action.type,
+      applied: true,
+      summary: edit.summary,
+    );
+  }
+
+  Future<void> _openCoach() =>
+      PlayerCoachSheet.show(context, live: this, since: _openedAt);
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +532,20 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
                 ],
               ),
             ),
+            if (widget.coach && !_run.finished)
+              Consumer(
+                builder: (BuildContext context, WidgetRef ref, _) =>
+                    ref.watch(coachCallProvider) == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(right: DialSpace.xxs),
+                        child: CircleButton(
+                          icon: DialGlyph.mic,
+                          tooltip: SessionPlayerPage.coachTooltip,
+                          onPressed: _openCoach,
+                        ),
+                      ),
+              ),
             // Timed steps pause from the main button; a set or rest keeps
             // its own buttons there.
             if (_run.started &&
@@ -374,11 +675,16 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         children: <Widget>[
           Semantics(
             header: true,
-            child: Text(SessionPlayerPage.finishedTitle, style: type.displayL),
+            child: Text(
+              _endedEarly
+                  ? SessionPlayerPage.endedTitle
+                  : SessionPlayerPage.finishedTitle,
+              style: type.displayL,
+            ),
           ),
           const SizedBox(height: DialSpace.xs),
           Text(
-            '${widget.plan.title} · ${_clock(_run.elapsed)}',
+            '${_served.title} · ${_clock(_run.elapsed)}',
             style: theme.textTheme.bodyLarge!.copyWith(color: colors.muted),
           ),
         ],
@@ -386,7 +692,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     }
 
     final String? dose = rest ? null : _dose(step);
-    final String? upNext = _nextLine(rest ? _after(next) : next);
+    final String upNext = nextLine(rest ? _after(next) : next);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,8 +702,8 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
             if (_run.paused) SessionPlayerPage.pausedLabel,
             if (rest)
               SessionPlayerPage.upNext
-            else if (_stepLabel(step, withSet: step.kind != PlayerStepKind.set)
-                case final String label when label != _name(block))
+            else if (stepLabel(step, withSet: step.kind != PlayerStepKind.set)
+                case final String label when label != stepName(block))
               label,
           ].join(' · '),
           style: eyebrow,
@@ -405,10 +711,10 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         const SizedBox(height: DialSpace.xxs),
         Semantics(
           header: true,
-          child: Text(_name(block), style: type.displayL),
+          child: Text(stepName(block), style: type.displayL),
         ),
         if (rest && next != null)
-          if (_stepLabel(next) case final String label)
+          if (stepLabel(next) case final String label)
             Text(
               label,
               style: theme.textTheme.bodyLarge!.copyWith(color: colors.muted),
@@ -417,6 +723,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
           const SizedBox(height: DialSpace.xs),
           Text(dose, style: theme.textTheme.bodyLarge),
         ],
+        ?_entry(context),
         if (block.cue case final String cue) ...<Widget>[
           const SizedBox(height: DialSpace.xs),
           Text(
@@ -432,11 +739,70 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
             onToggle: () => setState(() => _howToOpen = !_howToOpen),
           ),
         ],
-        if (upNext != null) ...<Widget>[
-          const SizedBox(height: DialSpace.m),
-          Text(upNext, style: eyebrow),
-        ],
+        const SizedBox(height: DialSpace.m),
+        Text(upNext, style: eyebrow),
       ],
+    );
+  }
+
+  // The set being done, or during its rest the set just done: reps and
+  // load to confirm or correct.
+  Widget? _entry(BuildContext context) {
+    if (_run.finished || !_run.started) return null;
+    final int i = _run.step.kind == PlayerStepKind.rest
+        ? _run.index - 1
+        : _run.index;
+    if (i < 0) return null;
+    final PlayerStep step = _run.steps[i];
+    if (!step.recordable || step.kind != PlayerStepKind.set) return null;
+    if (_run.step.kind == PlayerStepKind.rest && !_confirmed.contains(i)) {
+      return null;
+    }
+    final SetLog set = _draft(i);
+    final bool pounds = widget.inPounds;
+    final double? load = _shownLoad(set.kg);
+    return Padding(
+      padding: const EdgeInsets.only(top: DialSpace.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (_run.step.kind == PlayerStepKind.rest)
+            Padding(
+              padding: const EdgeInsets.only(bottom: DialSpace.xs),
+              child: Text(
+                SessionPlayerPage.setDoneLine(step.set ?? 1),
+                style: Theme.of(context).textTheme.labelMedium!.copyWith(
+                  color: DialColors.of(context).muted,
+                ),
+              ),
+            ),
+          Wrap(
+            spacing: DialSpace.l,
+            runSpacing: DialSpace.s,
+            children: <Widget>[
+              _Stepper(
+                label: SessionPlayerPage.repsLabel,
+                lessTip: SessionPlayerPage.fewerReps,
+                moreTip: SessionPlayerPage.moreReps,
+                value: '${set.reps ?? 0}',
+                onLess: (set.reps ?? 0) <= 0 ? null : () => _bump(i, reps: -1),
+                onMore: (set.reps ?? 0) >= 500 ? null : () => _bump(i, reps: 1),
+              ),
+              if (_weighted(step.block))
+                _Stepper(
+                  label: pounds ? 'lb' : 'kg',
+                  lessTip: SessionPlayerPage.lighter,
+                  moreTip: SessionPlayerPage.heavier,
+                  value: load == null ? '–' : _weight(load),
+                  onLess: load == null || load <= 0
+                      ? null
+                      : () => _bump(i, load: -1),
+                  onMore: () => _bump(i, load: 1),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -446,12 +812,15 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     final Widget primary;
     if (!_run.started) {
       primary = FilledButton(
-        onPressed: () => _act(_run.start),
+        onPressed: () {
+          widget.onStart?.call();
+          _act(_run.start);
+        },
         child: const Text(SessionPlayerPage.startLabel),
       );
     } else if (_run.finished) {
       primary = FilledButton(
-        onPressed: () => Navigator.of(context).pop(SessionOutcome.done),
+        onPressed: () => _pop(_finishedAs),
         child: const Text(SessionPlayerPage.logLabel),
       );
     } else if (_run.paused) {
@@ -462,7 +831,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       );
     } else if (_run.phase == PlayerPhase.waiting) {
       primary = FilledButton(
-        onPressed: () => _act(_run.done),
+        onPressed: () => _act(_setDone),
         child: const Text(SessionPlayerPage.doneLabel),
       );
     } else if (step.kind == PlayerStepKind.rest) {
@@ -482,7 +851,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
           Expanded(
             flex: 3,
             child: FilledButton(
-              onPressed: () => _act(_run.next),
+              onPressed: () => _act(_next),
               child: const FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(SessionPlayerPage.skipRestLabel, maxLines: 1),
@@ -515,7 +884,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
               CircleButton(
                 icon: DialGlyph.left,
                 tooltip: SessionPlayerPage.previousTooltip,
-                onPressed: _run.index == 0 ? null : () => _act(_run.previous),
+                onPressed: _run.index == 0 ? null : () => _act(_previous),
               ),
             if (stepping) const SizedBox(width: DialSpace.s),
             Expanded(child: primary),
@@ -524,7 +893,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
               CircleButton(
                 icon: DialGlyph.right,
                 tooltip: SessionPlayerPage.nextTooltip,
-                onPressed: () => _act(_run.next),
+                onPressed: () => _act(_next),
               ),
           ],
         ),
@@ -557,15 +926,6 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     final int i = _run.steps.indexOf(step);
     return i >= 0 && i + 1 < _run.steps.length ? _run.steps[i + 1] : null;
   }
-
-  String? _nextLine(PlayerStep? next) {
-    if (next == null) return 'Last step';
-    if (next.kind == PlayerStepKind.rest) {
-      return 'Then: rest ${durationWords(next.duration!)}';
-    }
-    final String? label = _stepLabel(next);
-    return 'Then: ${_name(next.block)}${label == null ? '' : ', ${label.toLowerCase()}'}';
-  }
 }
 
 String _clock(Duration d) {
@@ -578,26 +938,12 @@ String _clock(Duration d) {
   return '${s ~/ 60}:$ss';
 }
 
-final RegExp _setsSuffix = RegExp(r'\s+\d+×.*$');
-
-String _name(Block b) =>
-    b.sets == null ? b.name : b.name.replaceFirst(_setsSuffix, '');
-
 String _reps(String? reps) {
   if (reps == null || reps.isEmpty) return '';
   if (reps.endsWith(' each side')) {
     return '${reps.replaceFirst(' each side', '')} reps each side';
   }
   return '$reps reps';
-}
-
-String? _stepLabel(PlayerStep step, {bool withSet = true}) {
-  final List<String> parts = <String>[
-    if (step.section.isNotEmpty) step.section,
-    if (step.set case final int set when withSet) 'Set $set of ${step.sets}',
-    if (step.side case final int side) 'Side $side of 2',
-  ];
-  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 // The figure inside a ring: a countdown's time gone, or a strength block's
@@ -882,6 +1228,79 @@ class _HowTo extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+String _weight(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+/// A count with a button either side, for a set's reps or load.
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.label,
+    required this.lessTip,
+    required this.moreTip,
+    required this.value,
+    required this.onLess,
+    required this.onMore,
+  });
+
+  final String label;
+  final String lessTip;
+  final String moreTip;
+  final String value;
+  final VoidCallback? onLess;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final DialType type = DialType.of(context);
+    return Semantics(
+      label: label,
+      value: value,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium!.copyWith(
+                color: DialColors.of(context).muted,
+              ),
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              CircleButton(
+                icon: DialGlyph.minus,
+                tooltip: lessTip,
+                onPressed: onLess,
+              ),
+              Container(
+                constraints: const BoxConstraints(minWidth: 56),
+                padding: const EdgeInsets.symmetric(horizontal: DialSpace.xs),
+                child: ExcludeSemantics(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.center,
+                    style: type.monoS.copyWith(
+                      fontSize: 24,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+              CircleButton(
+                icon: DialGlyph.plus,
+                tooltip: moreTip,
+                onPressed: onMore,
+              ),
+            ],
+          ),
         ],
       ),
     );

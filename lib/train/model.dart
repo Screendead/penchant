@@ -3,6 +3,9 @@
 // session shape mirrors WorkoutKit's CustomWorkout (warm-up, repeated
 // groups, cool-down) so the Watch hand-off is a direct translation.
 
+import 'package:tracker/train/coach/read.dart' show intIn, mapIn;
+import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
+
 /// What a session trains. `snack` is a few minutes of movement in the day,
 /// never sent to the Watch.
 enum SessionKind { walk, easy, intervals, strength, snack }
@@ -46,6 +49,7 @@ class Block {
     this.cue,
     this.figure,
     this.howTo = const <String>[],
+    this.variant,
   });
 
   /// Shown on the Watch as the step's name, so short: "Easy pace",
@@ -71,6 +75,10 @@ class Block {
 
   /// Two to four short steps on how to do it, for the session player.
   final List<String> howTo;
+
+  /// The coach's menu id (lib/train/coach/menu.dart); null on a block built
+  /// before ids, which snapshotOf reads from its figure.
+  final String? variant;
 }
 
 /// Blocks repeated `iterations` times, as WorkoutKit's IntervalBlock.
@@ -108,7 +116,27 @@ class SessionPlan {
   final String? why;
 }
 
-enum Equipment { pullUpBar, dumbbells, kettlebell, band, bench }
+enum Equipment {
+  pullUpBar,
+  dumbbells,
+  kettlebell,
+  band,
+  bench,
+
+  /// A gym: barbells and a rack, cable stations and machines, as well as
+  /// dumbbells and benches. Only the coach's gym menu (gym_menu.dart) needs
+  /// it; the table programme serves home exercises.
+  gym,
+}
+
+/// The Health switch's words: 1 named the weekly summary, 2 adds daily steps
+/// and workout minutes, 3 each workout (type, time, minutes, distance and
+/// average heart rate), each session's heart rate against its target and
+/// the weekly body weight trend.
+const int coachHealthWords = 3;
+
+/// The words version that daily steps and workout minutes need.
+const int coachHealthSeriesWords = 2;
 
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
@@ -125,6 +153,8 @@ class TrainingProfile {
     this.cardio = CardioActivity.walking,
     this.notify = true,
     this.coachSeesHealth = false,
+    this.coachHealthSeen = 0,
+    this.liftsInPounds = false,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -159,6 +189,13 @@ class TrainingProfile {
   /// summary of Health's figures. Off unless the person turns it on.
   final bool coachSeesHealth;
 
+  /// The version of the Health switch's words the person last agreed to:
+  /// below [coachHealthWords], the coach gets the weekly summary alone.
+  final int coachHealthSeen;
+
+  /// Weights in the session player in pounds; stored in kilograms either way.
+  final bool liftsInPounds;
+
   TrainingProfile copyWith({
     DateTime? weekSetAt,
     DateTime? startedOn,
@@ -172,6 +209,8 @@ class TrainingProfile {
     CardioActivity? cardio,
     bool? notify,
     bool? coachSeesHealth,
+    int? coachHealthSeen,
+    bool? liftsInPounds,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -185,10 +224,132 @@ class TrainingProfile {
     cardio: cardio ?? this.cardio,
     notify: notify ?? this.notify,
     coachSeesHealth: coachSeesHealth ?? this.coachSeesHealth,
+    coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
+    liftsInPounds: liftsInPounds ?? this.liftsInPounds,
   );
 }
 
+/// Kilograms in a pound.
+const double kgPerPound = 0.45359237;
+
+/// Most set results one log keeps (docs/fitness/coach-contract.md).
+const int maxSetResults = 24;
+
+/// One set as done: a strength set's reps and load, or a hold's seconds.
+/// [step] indexes the served snapshot's steps (warm-up, each group's steps
+/// once, cool-down).
+class SetLog {
+  const SetLog({required this.step, this.reps, this.kg, this.seconds});
+
+  final int step;
+  final int? reps;
+
+  /// Always kilograms; a profile in pounds converts at the edges.
+  final double? kg;
+  final int? seconds;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'step': step,
+    'reps': ?reps,
+    if (kg case final double k) 'kg': (k * 100).round() / 100,
+    'seconds': ?seconds,
+  };
+
+  /// Null when the step will not read or the set holds nothing.
+  static SetLog? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final Object? step = json['step'];
+    final Object? reps = json['reps'];
+    final Object? kg = json['kg'];
+    final Object? seconds = json['seconds'];
+    if (step is! int || step < 0 || step > 19) return null;
+    final SetLog s = SetLog(
+      step: step,
+      reps: reps is int && reps >= 0 && reps <= 500 ? reps : null,
+      kg: kg is num && kg.isFinite && kg >= 0 && kg <= 1000
+          ? kg.toDouble()
+          : null,
+      seconds: seconds is int && seconds > 0 && seconds <= 3600
+          ? seconds
+          : null,
+    );
+    return s.reps == null && s.seconds == null ? null : s;
+  }
+}
+
 enum SessionOutcome { done, partial, skipped }
+
+/// A session's heart rate from its Health workout, read on the device:
+/// minutes against each step's heart-rate target, and the beats per minute.
+class SessionHeart {
+  const SessionHeart({
+    required this.minutes,
+    required this.avgBpm,
+    required this.maxBpm,
+    this.below = 0,
+    this.within = 0,
+    this.above = 0,
+  });
+
+  /// The workout's length.
+  final int minutes;
+  final int avgBpm;
+  final int maxBpm;
+
+  /// Minutes of steps with a heart-rate target, by where the minute's mean
+  /// fell; zero all three when the session had no such step.
+  final int below;
+  final int within;
+  final int above;
+
+  int get targeted => below + within + above;
+
+  // Short keys: the log's whole envelope must stay inside the sealed field's
+  // 4 KiB.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'm': minutes,
+    'a': avgBpm,
+    'x': maxBpm,
+    if (targeted > 0) ...<String, Object?>{'b': below, 'i': within, 'o': above},
+  };
+
+  /// Never throws; null for anything out of range.
+  static SessionHeart? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final int? minutes = intIn(m['m'], 1, 600);
+    final int? avg = intIn(m['a'], 30, 250);
+    final int? max = intIn(m['x'], 30, 250);
+    if (minutes == null || avg == null || max == null || max < avg) {
+      return null;
+    }
+    final int below = intIn(m['b'], 0, 600) ?? 0;
+    final int within = intIn(m['i'], 0, 600) ?? 0;
+    final int above = intIn(m['o'], 0, 600) ?? 0;
+    if (below + within + above > minutes) return null;
+    return SessionHeart(
+      minutes: minutes,
+      avgBpm: avg,
+      maxBpm: max,
+      below: below,
+      within: within,
+      above: above,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SessionHeart &&
+      other.minutes == minutes &&
+      other.avgBpm == avgBpm &&
+      other.maxBpm == maxBpm &&
+      other.below == below &&
+      other.within == within &&
+      other.above == above;
+
+  @override
+  int get hashCode =>
+      Object.hash(minutes, avgBpm, maxBpm, below, within, above);
+}
 
 /// How the person felt: straight after, and the next morning.
 enum Felt { good, fine, drained, worse }
@@ -205,6 +366,11 @@ class SessionLog {
     this.feltAfter,
     this.feltNextDay,
     this.note,
+    this.served,
+    this.ref,
+    this.makesUp,
+    this.results = const <SetLog>[],
+    this.heart,
   });
 
   final String id;
@@ -220,6 +386,43 @@ class SessionLog {
   final Felt? feltAfter;
   final Felt? feltNextDay;
   final String? note;
+
+  /// The session as it was served; absent on logs from before snapshots,
+  /// which rebuild from [sessionKey].
+  final SessionSnapshot? served;
+
+  /// The coach's handle for the scheduled session, `2026-12-10/1`.
+  final String? ref;
+
+  /// The ref of the owed session this one makes up.
+  final String? makesUp;
+
+  /// The sets as done, at most [maxSetResults]; personal bests read these.
+  final List<SetLog> results;
+
+  /// Heart rate from the matching Health workout, once one was found.
+  final SessionHeart? heart;
+
+  SessionLog withNextDay(Felt felt) => _with(feltNextDay: felt);
+
+  SessionLog withHeart(SessionHeart heart) => _with(heart: heart);
+
+  SessionLog _with({Felt? feltNextDay, SessionHeart? heart}) => SessionLog(
+    id: id,
+    sessionKey: sessionKey,
+    plannedFor: plannedFor,
+    outcome: outcome,
+    loggedAt: loggedAt,
+    effort: effort,
+    feltAfter: feltAfter,
+    feltNextDay: feltNextDay ?? this.feltNextDay,
+    note: note,
+    served: served,
+    ref: ref,
+    makesUp: makesUp,
+    results: results,
+    heart: heart ?? this.heart,
+  );
 }
 
 /// Today's call from the night's recovery signals.
@@ -243,10 +446,15 @@ class ScheduledSession {
     required this.plan,
     required this.at,
     this.swappedFrom,
+    this.ref,
   });
 
   final SessionPlan plan;
   final DateTime at;
+
+  /// The coach's handle for it, `2026-12-10/1`: the authored week's, or
+  /// the table's day and its place in the day.
+  final String? ref;
 
   /// The session readiness replaced, when it did.
   final SessionPlan? swappedFrom;

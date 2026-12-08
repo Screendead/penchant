@@ -19,6 +19,8 @@ class AccountData {
     this.checkIns = const <StoredDocument>[],
     this.trainingProfiles = const <StoredDocument>[],
     this.trainingSessions = const <StoredDocument>[],
+    this.coachState = const <StoredDocument>[],
+    this.coachMessages = const <StoredDocument>[],
   });
 
   final List<StoredDocument> vices;
@@ -28,6 +30,8 @@ class AccountData {
   final List<StoredDocument> checkIns;
   final List<StoredDocument> trainingProfiles;
   final List<StoredDocument> trainingSessions;
+  final List<StoredDocument> coachState;
+  final List<StoredDocument> coachMessages;
 }
 
 // Thrown by signOut and deleteAccount when entries recorded on this device
@@ -80,6 +84,8 @@ class Account {
     'checkIns',
     'trainingProfiles',
     'trainingSessions',
+    'coachState',
+    'coachMessages',
   ];
 
   User _signedInUser() {
@@ -202,6 +208,8 @@ class Account {
       checkIns: await _readOwned('checkIns', uid),
       trainingProfiles: await _readOwned('trainingProfiles', uid),
       trainingSessions: await _readOwned('trainingSessions', uid),
+      coachState: await _readOwned('coachState', uid),
+      coachMessages: await _readOwned('coachMessages', uid),
     );
   }
 

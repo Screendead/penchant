@@ -50,17 +50,17 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Penchant reads when your calendar events start and end and how many people each lists, to see which habits tend to follow them or come with busy days, and to suggest Meeting when you log just after one. It never reads or keeps their titles or who is invited, never writes to your calendar, and nothing leaves this device.</string>
+	<string>Penchant reads when your calendar events start and end and how many people each lists, to see which habits tend to follow them or come with busy days, and to suggest Meeting when you log just after one. It never reads or keeps their titles or who is invited and never writes to your calendar. Only if you share busy times with Train's coach do the start and end of your next two weeks' events leave this device.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Penchant reads when your calendar events start and end and how many people each lists, to see which habits tend to follow them or come with busy days, and to suggest Meeting when you log just after one. It never reads or keeps their titles or who is invited, never writes to your calendar, and nothing leaves this device.</string>
+	<string>Penchant reads when your calendar events start and end and how many people each lists, to see which habits tend to follow them or come with busy days, and to suggest Meeting when you log just after one. It never reads or keeps their titles or who is invited and never writes to your calendar. Only if you share busy times with Train's coach do the start and end of your next two weeks' events leave this device.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Penchant reads when your reminders are due and when you complete them, to compare the reminders you complete and miss with your habits. It never reads or keeps their titles, never changes your reminders, and nothing leaves this device.</string>
 	<key>NSRemindersUsageDescription</key>
 	<string>Penchant reads when your reminders are due and when you complete them, to compare the reminders you complete and miss with your habits. It never reads or keeps their titles, never changes your reminders, and nothing leaves this device.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Penchant listens only while you have the microphone on in Say it to log, to turn what you say into words on this device. The recording is never kept or sent anywhere.</string>
+	<string>Penchant listens only while you have the microphone on, in Say it to log or when you talk to your coach, to turn what you say into words on this device. The recording is never kept or sent anywhere.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Penchant turns what you say in Say it to log into words on this device only. The recording never leaves it; you see the words before you choose to send them to be read into entries.</string>
+	<string>Penchant turns what you say into words on this device only, in Say it to log or when you talk to your coach. The recording never leaves it; only the words are sent, as a typed message would be.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Penchant reads the strength and volume printed on a drink's label, on this device, to fill in a habit's strength. The photo is not kept and is sent nowhere.</string>
 	<key>NSFaceIDUsageDescription</key>
@@ -74,7 +74,7 @@
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Penchant reads sleep, heart, activity, workout, mindfulness and mood data from Health to compare with your journal, and your period days to compare like with like. It stays on this device.</string>
+	<string>Penchant reads sleep, heart, activity, workout, mindfulness and mood data from Health to compare with your journal, your period days to compare like with like, your workouts' distance for Train's medals, and VO2max and weight for Train's coach. Nothing leaves this device unless you share Health with Train's coach.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>For a habit you choose, Penchant writes each entry to Health as alcoholic drinks or caffeine, at the entry’s time, and updates or removes it when you edit or delete the entry. It writes nothing else.</string>
 	<key>UIApplicationSceneManifest</key>

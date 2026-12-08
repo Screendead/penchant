@@ -18,8 +18,11 @@ import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/programme.dart' show coachMenu;
 import 'package:tracker/train/readiness.dart';
 
 /// How far back Train reads its logs.
@@ -310,6 +313,9 @@ final upcomingSessionsProvider =
       );
       final AsyncValue<List<SessionLog>> logs = ref.watch(sessionLogsProvider);
       final Readiness readiness = ref.watch(readinessProvider);
+      // The coach's weeks once its state has loaded; the table until then
+      // and where it wrote none.
+      final CoachState? coach = ref.watch(coachStateProvider).value;
       return _both(profile, logs, (TrainingProfile? p, List<SessionLog> l) {
         if (p == null) return const <ScheduledSession>[];
         return upcoming(
@@ -317,6 +323,9 @@ final upcomingSessionsProvider =
           logs: l,
           readiness: readiness,
           now: clock.now(),
+          authored: coach?.weeks ?? const <AuthoredWeek>[],
+          menu: coach == null ? null : coachMenu(p.equipment, cardio: p.cardio),
+          coachRuns: coach?.runsPlan ?? false,
         );
       });
     });

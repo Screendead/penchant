@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		551849FDB4912CF1E64C1B4B /* TrainCues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD6376E6F038D8234928452 /* TrainCues.swift */; };
+		5D232FE8DBC2DF6D7B9A8A51 /* TrainCues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD6376E6F038D8234928452 /* TrainCues.swift */; };
+		4D4020FC9FF9383A42A4030B /* TrainWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9EC4855C107D3A1EC84E19 /* TrainWidgets.swift */; };
 		088B9F94D6D69CBA0F521249 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A4C9459F8D54DA18A6252F28 /* Foundation.framework */; };
 		0B19C360282DF9C0B423E22A /* RedHatText-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 758424BFFC9EEF86F9B0229E /* RedHatText-Variable.ttf */; };
 		0B819AEA35B289AE8FDA77FA /* WatchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B385AF16AA957A503C8C0B06 /* WatchModel.swift */; };
@@ -146,6 +149,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4CD6376E6F038D8234928452 /* TrainCues.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainCues.swift; sourceTree = "<group>"; };
+		5C9EC4855C107D3A1EC84E19 /* TrainWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainWidgets.swift; sourceTree = "<group>"; };
 		033AD6AE558D469041736580 /* LogWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LogWidget.swift; sourceTree = "<group>"; };
 		061C71619560AF2B40C5B518 /* PenchantWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PenchantWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		070FE6C176AAF6D354EDC246 /* LogIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LogIntents.swift; sourceTree = "<group>"; };
@@ -267,6 +272,8 @@
 			children = (
 				FA644CE5264227A382ADF3B1 /* NightWidget.swift */,
 				8C86AA49C5C046545F825925 /* NightOut.swift */,
+				4CD6376E6F038D8234928452 /* TrainCues.swift */,
+				5C9EC4855C107D3A1EC84E19 /* TrainWidgets.swift */,
 				443C37B921E99EBB09AFD02C /* NightPlan.swift */,
 				44389FCCD11C4104FEF54E49 /* PenchantWidgets.swift */,
 				159B767A1C675D568D71AAF7 /* Snapshot.swift */,
@@ -688,6 +695,8 @@
 			files = (
 				1E9D963C064FF290F6918F4E /* NightWidget.swift in Sources */,
 				6B7E36CB40840262AFEBC1B4 /* NightOut.swift in Sources */,
+				551849FDB4912CF1E64C1B4B /* TrainCues.swift in Sources */,
+				4D4020FC9FF9383A42A4030B /* TrainWidgets.swift in Sources */,
 				E1DF6F12D1AB3BEA7706A3D1 /* NightPlan.swift in Sources */,
 				E79CFF4636BCA7CB66FC29C5 /* PenchantWidgets.swift in Sources */,
 				BF5576092445DE5D11E90DB1 /* Snapshot.swift in Sources */,
@@ -707,6 +716,7 @@
 			files = (
 				B1532FE5C4A6B7DD73859D49 /* NightChannel.swift in Sources */,
 				3B7DCDADF27E4AB767BD1B48 /* NightOut.swift in Sources */,
+				5D232FE8DBC2DF6D7B9A8A51 /* TrainCues.swift in Sources */,
 				DF65151EB368F217AB6B5087 /* NightPlan.swift in Sources */,
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,

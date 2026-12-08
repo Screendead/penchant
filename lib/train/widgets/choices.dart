@@ -47,6 +47,36 @@ class ChoiceRows<T> extends StatelessWidget {
   );
 }
 
+/// A set of choices, one to a row, of which any can be picked.
+class ChoiceChecks<T> extends StatelessWidget {
+  const ChoiceChecks({
+    super.key,
+    required this.choices,
+    required this.selected,
+    required this.onToggle,
+  });
+
+  final List<Choice<T>> choices;
+  final Set<T> selected;
+  final ValueChanged<T> onToggle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      for (int i = 0; i < choices.length; i++) ...<Widget>[
+        if (i > 0) const SizedBox(height: 6),
+        _ChoiceTile<T>(
+          choice: choices[i],
+          selected: selected.contains(choices[i].value),
+          onTap: () => onToggle(choices[i].value),
+          exclusive: false,
+        ),
+      ],
+    ],
+  );
+}
+
 /// Two or three short choices side by side (stacked when the text is large).
 class ChoiceBar<T> extends StatelessWidget {
   const ChoiceBar({
@@ -102,12 +132,14 @@ class _ChoiceTile<T> extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.centred = false,
+    this.exclusive = true,
   });
 
   final Choice<T> choice;
   final bool selected;
   final VoidCallback onTap;
   final bool centred;
+  final bool exclusive;
 
   @override
   Widget build(BuildContext context) {
@@ -143,8 +175,9 @@ class _ChoiceTile<T> extends StatelessWidget {
     );
 
     return Semantics(
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
+      selected: exclusive ? selected : null,
+      checked: exclusive ? null : selected,
+      inMutuallyExclusiveGroup: exclusive,
       button: true,
       child: Material(
         type: MaterialType.transparency,

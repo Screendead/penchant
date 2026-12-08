@@ -1,0 +1,2419 @@
+{
+  "now": {
+    "date": "2026-12-09",
+    "weekday": "Wednesday",
+    "time": "18:00"
+  },
+  "menu": [
+    {
+      "id": "goblet-squat-db",
+      "name": "Goblet squat",
+      "class": "strength",
+      "needs": [
+        "dumbbells"
+      ]
+    },
+    {
+      "id": "split-squat",
+      "name": "Split squat",
+      "class": "strength",
+      "perSide": true
+    },
+    {
+      "id": "push-up",
+      "name": "Push-up",
+      "class": "strength"
+    },
+    {
+      "id": "walk",
+      "name": "Walk",
+      "class": "cardio"
+    },
+    {
+      "id": "brisk-walk",
+      "name": "Brisk walk",
+      "class": "cardio"
+    },
+    {
+      "id": "mobility",
+      "name": "Mobility",
+      "class": "mobility"
+    },
+    {
+      "id": "warm-up",
+      "name": "Warm-up",
+      "class": "mobility"
+    }
+  ],
+  "habits": [
+    "Beer",
+    "Gin"
+  ],
+  "cases": [
+    {
+      "name": "a message alone",
+      "reply": {
+        "message": "You skipped twice. Not again.",
+        "actions": []
+      },
+      "expect": "ok",
+      "actions": []
+    },
+    {
+      "name": "actions may be left out",
+      "reply": {
+        "message": "Noted."
+      },
+      "expect": "ok",
+      "actions": []
+    },
+    {
+      "name": "a link in the message",
+      "reply": {
+        "message": "Buy it at www.example.com",
+        "actions": []
+      },
+      "expect": "shape",
+      "actions": []
+    },
+    {
+      "name": "an empty message",
+      "reply": {
+        "message": "  ",
+        "actions": []
+      },
+      "expect": "shape",
+      "actions": []
+    },
+    {
+      "name": "actions not a list",
+      "reply": {
+        "message": "Hi",
+        "actions": {}
+      },
+      "expect": "shape",
+      "actions": []
+    },
+    {
+      "name": "moves and skips",
+      "reply": {
+        "message": "Moved.",
+        "actions": [
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-12"
+          },
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-08"
+          },
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-10"
+          },
+          {
+            "type": "move_session",
+            "session": "2026-12-10/1",
+            "to": "2026-12-30"
+          },
+          {
+            "type": "dance",
+            "session": "2026-12-10/1"
+          },
+          {
+            "type": "skip_session",
+            "session": "2026-12-09/1",
+            "owed": true
+          },
+          {
+            "type": "skip_session",
+            "session": "2026-12-09/1",
+            "owed": true,
+            "why": "Said he was too tired."
+          },
+          {
+            "type": "skip_session",
+            "session": "2026-12-08/1",
+            "owed": false,
+            "why": "Ill."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "past",
+        "same_day",
+        "too_far",
+        "unknown_type",
+        "shape",
+        null,
+        "past"
+      ]
+    },
+    {
+      "name": "weeks",
+      "reply": {
+        "message": "Your week.",
+        "actions": [
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "day": "2026-12-16",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-07",
+            "sessions": [
+              {
+                "day": "2026-12-10",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-07",
+            "sessions": [
+              {
+                "day": "2026-12-08",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-15",
+            "sessions": [
+              {
+                "day": "2026-12-15",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-21",
+            "sessions": [
+              {
+                "day": "2026-12-21",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-21",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "barbell-squat",
+                          "sets": 3,
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "strength",
+                  "title": "Legs first",
+                  "warmup": [
+                    {
+                      "variant": "warm-up",
+                      "seconds": 300
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "goblet-squat-db",
+                          "reps": "8-12",
+                          "restSec": 90,
+                          "zone": {
+                            "type": "rir",
+                            "low": 1,
+                            "high": 2
+                          }
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 3,
+                          "reps": "AMRAP",
+                          "restSec": 90
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "walk",
+                          "seconds": 1200
+                        },
+                        {
+                          "variant": "push-up",
+                          "sets": 2,
+                          "reps": "10"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "walk",
+                  "title": "Brisk walk",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "brisk-walk",
+                          "seconds": 1800,
+                          "zone": {
+                            "type": "hr",
+                            "low": 60,
+                            "high": 70
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          },
+          {
+            "type": "set_week",
+            "weekStart": "2026-12-14",
+            "sessions": [
+              {
+                "day": "2026-12-14",
+                "session": {
+                  "kind": "easy",
+                  "title": "Long one",
+                  "groups": [
+                    {
+                      "rounds": 1,
+                      "steps": [
+                        {
+                          "variant": "walk",
+                          "seconds": 7200
+                        },
+                        {
+                          "variant": "walk",
+                          "seconds": 3600
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "why": "Legs need the volume."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "past",
+        "week_start",
+        "week_start",
+        "day",
+        "off_menu",
+        "dose",
+        "kind",
+        "per_day",
+        "minutes"
+      ]
+    },
+    {
+      "name": "swaps and doses",
+      "reply": {
+        "message": "Changed.",
+        "actions": [
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "goblet-squat-db",
+            "to": "split-squat"
+          },
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "push-up",
+            "to": "walk"
+          },
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "push-up",
+            "to": "bench-press"
+          },
+          {
+            "type": "swap_exercise",
+            "session": "2026-12-10/1",
+            "from": "push-up",
+            "to": "push-up"
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-10/1",
+            "step": 1,
+            "sets": 4,
+            "reps": "10-15"
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-10/1",
+            "step": 1,
+            "sets": 9
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-10/1",
+            "step": 1
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-01/1",
+            "step": 0,
+            "rounds": 2
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "kind",
+        "off_menu",
+        "same",
+        null,
+        "shape",
+        "shape",
+        "past"
+      ]
+    },
+    {
+      "name": "meals and verdicts",
+      "reply": {
+        "message": "Logged.",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "time": "19:30",
+            "text": "Chicken curry and two pints",
+            "proteinG": 45,
+            "kcal": 1600
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-10",
+            "text": "Tomorrow's lunch"
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-01",
+            "text": "Old"
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Huge",
+            "kcal": 9000
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-11-30",
+            "grade": "C",
+            "text": "Two of four done."
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-12-07",
+            "grade": "B",
+            "text": "Too early."
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-11-16",
+            "grade": "B",
+            "text": "Too late."
+          },
+          {
+            "type": "weekly_verdict",
+            "week": "2026-11-30",
+            "grade": "E",
+            "text": "No E."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "future",
+        "too_old",
+        "shape",
+        null,
+        "early",
+        "late",
+        "shape"
+      ]
+    },
+    {
+      "name": "check-ins, purchases, memory",
+      "reply": {
+        "message": "Set.",
+        "actions": [
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-10T08:00",
+            "topic": "session"
+          },
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-09T18:10",
+            "topic": "general"
+          },
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-10T23:00",
+            "topic": "food"
+          },
+          {
+            "type": "schedule_check_in",
+            "at": "2026-12-30T08:00",
+            "topic": "week"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "A 16 kg kettlebell",
+            "why": "Your goblet squats have outgrown the dumbbells.",
+            "basis": "12 reps at RIR 0 for three weeks.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Kettlebell",
+            "why": "See https://shop.example",
+            "basis": "Reps.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Kettlebell",
+            "why": "Load.",
+            "basis": "Reps.",
+            "costLow": 70,
+            "costHigh": 40,
+            "currency": "GBP"
+          },
+          {
+            "type": "remember",
+            "note": "Left knee clicks on lunges.",
+            "topic": "injury"
+          },
+          {
+            "type": "remember",
+            "note": "Something",
+            "topic": "gossip"
+          },
+          {
+            "type": "forget",
+            "memory": "m3"
+          },
+          {
+            "type": "forget",
+            "memory": "note-3"
+          },
+          {
+            "type": "commend",
+            "title": "Ran the hill",
+            "text": "You did all six reps."
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "past",
+        "hour",
+        "too_far",
+        null,
+        "shape",
+        "shape",
+        null,
+        "shape",
+        null,
+        "shape",
+        null
+      ]
+    },
+    {
+      "name": "intake questions and write-offs",
+      "reply": {
+        "message": "Answer these.",
+        "actions": [
+          {
+            "type": "ask_intake",
+            "section": "diet",
+            "kind": "number",
+            "text": "How many pints in a normal week?",
+            "low": 0,
+            "high": 60,
+            "unit": "pints"
+          },
+          {
+            "type": "ask_intake",
+            "section": "diet",
+            "kind": "choice",
+            "text": "Pick one",
+            "choices": [
+              "Only"
+            ]
+          },
+          {
+            "type": "ask_intake",
+            "section": "now",
+            "kind": "scale",
+            "text": "How flat?",
+            "low": 1,
+            "high": 20
+          },
+          {
+            "type": "write_off_owed",
+            "owed": "2026-11-20/1",
+            "why": "Too old to be worth it."
+          },
+          {
+            "type": "write_off_owed",
+            "owed": "last tuesday",
+            "why": "x"
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "shape",
+        "shape",
+        null,
+        "shape"
+      ]
+    },
+    {
+      "name": "blocks and re-tests",
+      "reply": {
+        "message": "Your block.",
+        "actions": [
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 10,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 4,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 4,
+                "name": "Phase 1",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 2,
+                "name": "Phase 2",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal.",
+            "retests": [
+              {
+                "day": "2026-12-14",
+                "title": "Timed 5 km walk-run",
+                "measure": "minutes"
+              },
+              {
+                "day": "2027-02-19",
+                "title": "Goblet squat 5-rep max",
+                "measure": "kg"
+              }
+            ]
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-21",
+            "weeks": 10,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 4,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 4,
+                "name": "Phase 1",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 2,
+                "name": "Phase 2",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal."
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 10,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 4,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 4,
+                "name": "Phase 1",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal."
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-07",
+            "weeks": 8,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 8,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal.",
+            "retests": [
+              {
+                "day": "2026-12-08",
+                "title": "Timed 5 km walk-run",
+                "measure": "minutes"
+              }
+            ]
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 8,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 8,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal.",
+            "retests": [
+              {
+                "day": "2027-02-08",
+                "title": "Timed 5 km walk-run",
+                "measure": "minutes"
+              }
+            ]
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 13,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 13,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal."
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-12-09",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-12-10",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-11-20",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "x1",
+            "day": "2026-12-09",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-12-09",
+            "value": 0
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "week_start",
+        "phases",
+        "past",
+        "day",
+        "shape",
+        null,
+        "future",
+        "too_old",
+        "shape",
+        "shape"
+      ]
+    },
+    {
+      "name": "past twelve actions",
+      "reply": {
+        "message": "Lots.",
+        "actions": [
+          {
+            "type": "remember",
+            "note": "n0",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n1",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n2",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n3",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n4",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n5",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n6",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n7",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n8",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n9",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n10",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n11",
+            "topic": "other"
+          },
+          {
+            "type": "remember",
+            "note": "n12",
+            "topic": "other"
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "too_many"
+      ]
+    },
+    {
+      "name": "notifications and purchase links",
+      "reply": {
+        "message": "Set.",
+        "actions": [
+          {
+            "type": "notify",
+            "at": "2026-12-10T08:00",
+            "text": "Strength A tonight. No excuses this time.",
+            "topic": "session"
+          },
+          {
+            "type": "notify",
+            "text": "Two days of silence. Your squat isn't getting heavier on its own."
+          },
+          {
+            "type": "notify",
+            "text": "You slept 5 hours. Train anyway."
+          },
+          {
+            "type": "notify",
+            "text": "Skip the beer tonight and train."
+          },
+          {
+            "type": "notify",
+            "text": "Beginning again: train tonight."
+          },
+          {
+            "type": "notify",
+            "text": "Train.\nNow."
+          },
+          {
+            "type": "notify",
+            "text": "See www.example.com"
+          },
+          {
+            "type": "notify",
+            "at": "2026-12-10T23:00",
+            "text": "Late one."
+          },
+          {
+            "type": "notify",
+            "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          {
+            "type": "notify",
+            "at": "2026-12-10T08:00",
+            "text": "Go.",
+            "topic": "gossip"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "A 16 kg kettlebell",
+            "why": "Your goblet squats have outgrown the dumbbells.",
+            "basis": "12 reps at RIR 0 for three weeks.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP",
+            "url": "https://shop.example.com/kettlebell-16kg",
+            "price": 54.99
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "A 20 kg kettlebell",
+            "why": "Load.",
+            "basis": "Reps.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP",
+            "url": "http://shop.example.com/kb",
+            "price": 60
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "notice_words",
+        "notice_habit",
+        null,
+        "shape",
+        "notice_words",
+        "hour",
+        "shape",
+        "shape",
+        null,
+        "shape"
+      ]
+    },
+    {
+      "name": "a purchase link out of bounds",
+      "reply": {
+        "message": "Buy it.",
+        "actions": [
+          {
+            "type": "suggest_purchase",
+            "item": "Bench",
+            "why": "Pressing.",
+            "basis": "Floor press capped.",
+            "costLow": 80,
+            "costHigh": 150,
+            "currency": "GBP",
+            "url": "https://shop.example.com/a bench",
+            "price": 99
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Bench",
+            "why": "Pressing.",
+            "basis": "Floor press capped.",
+            "costLow": 80,
+            "costHigh": 150,
+            "currency": "GBP",
+            "url": "https://shop.example.com/bench",
+            "price": -1
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Bench",
+            "why": "Pressing.",
+            "basis": "Floor press capped.",
+            "costLow": 80,
+            "costHigh": 150,
+            "currency": "GBP",
+            "url": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+            "price": 99
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "shape",
+        "shape",
+        "shape"
+      ]
+    },
+    {
+      "name": "outside workouts and commitments",
+      "reply": {
+        "message": "Counted and held.",
+        "actions": [
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-12-08/1",
+            "why": "Swam instead"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w4",
+            "bonus": true,
+            "why": "Hard extra ride"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-12-10/1",
+            "why": "Ahead"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-11-20/1",
+            "why": "Old"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "why": "Neither"
+          },
+          {
+            "type": "credit_workout",
+            "workout": "w3",
+            "session": "2026-12-08/1",
+            "bonus": true,
+            "why": "Both"
+          },
+          {
+            "type": "commit",
+            "what": "Three sessions by Sunday",
+            "by": "2026-12-13",
+            "measure": "sessions",
+            "target": 3
+          },
+          {
+            "type": "commit",
+            "what": "Yesterday",
+            "by": "2026-12-08",
+            "measure": "sessions",
+            "target": 1
+          },
+          {
+            "type": "commit",
+            "what": "Far off",
+            "by": "2027-01-20",
+            "measure": "km",
+            "target": 50
+          },
+          {
+            "type": "commit",
+            "what": "Too few minutes",
+            "by": "2026-12-13",
+            "measure": "minutes",
+            "target": 5
+          },
+          {
+            "type": "commit",
+            "what": "Unknown measure",
+            "by": "2026-12-13",
+            "measure": "reps",
+            "target": 5
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "future",
+        "too_old",
+        "shape",
+        "shape",
+        null,
+        "past",
+        "too_far",
+        "shape",
+        "shape"
+      ]
+    }
+  ],
+  "request": {
+    "v": 1,
+    "triggers": [
+      "message"
+    ],
+    "text": "Skipping today, wiped out.",
+    "now": {
+      "date": "2026-12-08",
+      "weekday": "Tuesday",
+      "time": "18:30"
+    },
+    "profile": {
+      "age": 39,
+      "bodyKg": 81.5,
+      "restingHr": 57,
+      "weekdays": [
+        "Monday",
+        "Wednesday",
+        "Friday"
+      ],
+      "time": "18:00",
+      "kit": [
+        "dumbbells"
+      ],
+      "cardio": "walking",
+      "week": 6,
+      "weeks": 12
+    },
+    "intake": {
+      "answers": [
+        {
+          "id": "push.overall",
+          "section": "push",
+          "a": "9"
+        }
+      ],
+      "coachQuestions": [],
+      "finished": false,
+      "reaskDue": false
+    },
+    "memory": [
+      {
+        "id": "m1",
+        "topic": "injury",
+        "note": "Left knee clicks.",
+        "at": "2026-12-01"
+      }
+    ],
+    "plan": {
+      "lighterWeek": false,
+      "runsPlan": true,
+      "readiness": "easy",
+      "weekStarts": [
+        "2026-12-07",
+        "2026-12-14"
+      ],
+      "authored": {
+        "thisWeek": false,
+        "nextWeek": false
+      },
+      "days": [
+        {
+          "date": "2026-12-08",
+          "weekday": "Tuesday",
+          "sessions": [
+            {
+              "ref": "2026-12-08/1",
+              "key": "n-w02-walk-2",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-09",
+          "weekday": "Wednesday",
+          "sessions": [
+            {
+              "ref": "2026-12-09/1",
+              "key": "n-w02-walk-3",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-10",
+          "weekday": "Thursday",
+          "sessions": [
+            {
+              "ref": "2026-12-10/1",
+              "key": "n-w02-walk-4",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-11",
+          "weekday": "Friday",
+          "sessions": [
+            {
+              "ref": "2026-12-11/1",
+              "key": "n-w02-walk-5",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-12",
+          "weekday": "Saturday",
+          "sessions": [
+            {
+              "ref": "2026-12-12/1",
+              "key": "n-w02-walk-6",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-13",
+          "weekday": "Sunday",
+          "sessions": [
+            {
+              "ref": "2026-12-13/1",
+              "key": "n-w02-walk-7",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 30,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1800,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-14",
+          "weekday": "Monday",
+          "sessions": [
+            {
+              "ref": "2026-12-14/1",
+              "key": "n-w02-walk-1",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-15",
+          "weekday": "Tuesday",
+          "sessions": [
+            {
+              "ref": "2026-12-15/1",
+              "key": "n-w02-walk-2",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-16",
+          "weekday": "Wednesday",
+          "sessions": [
+            {
+              "ref": "2026-12-16/1",
+              "key": "n-w02-walk-3",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-17",
+          "weekday": "Thursday",
+          "sessions": [
+            {
+              "ref": "2026-12-17/1",
+              "key": "n-w02-walk-4",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 20,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1200,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-18",
+          "weekday": "Friday",
+          "sessions": [
+            {
+              "ref": "2026-12-18/1",
+              "key": "n-w02-walk-5",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-19",
+          "weekday": "Saturday",
+          "sessions": [
+            {
+              "ref": "2026-12-19/1",
+              "key": "n-w02-walk-6",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 25,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1500,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-20",
+          "weekday": "Sunday",
+          "sessions": [
+            {
+              "ref": "2026-12-20/1",
+              "key": "n-w02-walk-7",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 30,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 1800,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-21",
+          "weekday": "Monday",
+          "sessions": [
+            {
+              "ref": "2026-12-21/1",
+              "key": "n-w02-walk-1",
+              "title": "Easy walk",
+              "kind": "walk",
+              "minutes": 15,
+              "spec": {
+                "kind": "walk",
+                "title": "Easy walk",
+                "groups": [
+                  {
+                    "rounds": 1,
+                    "steps": [
+                      {
+                        "variant": "walk",
+                        "name": "Easy walk",
+                        "seconds": 900,
+                        "zone": {
+                          "type": "rpe",
+                          "low": 6,
+                          "high": 11
+                        },
+                        "cue": "Easy enough to talk in full sentences."
+                      }
+                    ]
+                  }
+                ],
+                "why": "An easy walk, a little longer as the week goes on. You should be able to talk the whole way."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "logs": [
+      {
+        "day": "2026-12-07",
+        "title": "Session",
+        "outcome": "done",
+        "effort": 14,
+        "after": "good",
+        "note": "Squats felt heavy.",
+        "results": [
+          {
+            "step": 4,
+            "reps": 10,
+            "kg": 16.0
+          },
+          {
+            "step": 4,
+            "reps": 9,
+            "kg": 16.0
+          },
+          {
+            "step": 7,
+            "seconds": 35
+          }
+        ],
+        "heart": {
+          "minutes": 31,
+          "avgBpm": 138,
+          "maxBpm": 171,
+          "belowMin": 4,
+          "inMin": 16,
+          "aboveMin": 11
+        }
+      }
+    ],
+    "ledger": [],
+    "stats": null,
+    "records": {
+      "verdicts": [],
+      "commendations": [],
+      "purchases": [],
+      "checkIns": []
+    },
+    "meals": {
+      "recent": [],
+      "guide": [
+        "Protein 104-143 g."
+      ]
+    },
+    "chat": [
+      {
+        "role": "person",
+        "at": "2026-12-07 19:00",
+        "text": "Done."
+      }
+    ],
+    "refused": [
+      {
+        "type": "swap_exercise",
+        "reason": "off_menu"
+      }
+    ],
+    "applied": [
+      {
+        "type": "move_session",
+        "summary": "Moved Strength A to Thursday’s slot…"
+      }
+    ],
+    "commitments": [
+      {
+        "id": "k1",
+        "what": "Two runs before Sunday.",
+        "made": "2026-12-07",
+        "by": "2026-12-13",
+        "measure": "workouts",
+        "target": 2,
+        "have": 0,
+        "status": "open"
+      }
+    ],
+    "menu": [
+      {
+        "id": "goblet-squat-db",
+        "name": "Goblet squat",
+        "class": "strength",
+        "needs": [
+          "dumbbells"
+        ]
+      },
+      {
+        "id": "walk",
+        "name": "Walk",
+        "class": "cardio"
+      }
+    ],
+    "health": {
+      "hrvMs": {
+        "thisWeek": 47.0,
+        "lastWeek": 52.0
+      },
+      "restingHr": {
+        "thisWeek": 63.0,
+        "lastWeek": 61.0
+      },
+      "sleepHours": {
+        "thisWeek": 5.5,
+        "lastWeek": 6.8
+      },
+      "vo2Max": {
+        "last4Weeks": 33.4,
+        "previous4Weeks": 33.1
+      },
+      "steps": [
+        {
+          "date": "2026-12-07",
+          "value": 12345.0
+        },
+        {
+          "date": "2026-12-08",
+          "value": 4021.0
+        }
+      ],
+      "workoutMinutes": [
+        {
+          "date": "2026-12-07",
+          "value": 42.0
+        }
+      ],
+      "bodyKg": [
+        {
+          "weekStart": "2026-11-30",
+          "meanKg": 82.0
+        },
+        {
+          "weekStart": "2026-12-07",
+          "meanKg": 81.7
+        }
+      ]
+    },
+    "workouts": [
+      {
+        "id": "w1",
+        "date": "2026-12-06",
+        "time": "09:15",
+        "activity": "Cycling",
+        "minutes": 48,
+        "km": 18.4,
+        "avgHr": 131,
+        "planned": false,
+        "credit": "bonus"
+      }
+    ],
+    "habits": [
+      {
+        "name": "Beer",
+        "unit": "drinks",
+        "days": [
+          {
+            "date": "2026-11-11",
+            "total": 0
+          },
+          {
+            "date": "2026-11-12",
+            "total": 0
+          },
+          {
+            "date": "2026-11-13",
+            "total": 0
+          },
+          {
+            "date": "2026-11-14",
+            "total": 0
+          },
+          {
+            "date": "2026-11-15",
+            "total": 0
+          },
+          {
+            "date": "2026-11-16",
+            "total": 0
+          },
+          {
+            "date": "2026-11-17",
+            "total": 0
+          },
+          {
+            "date": "2026-11-18",
+            "total": 0
+          },
+          {
+            "date": "2026-11-19",
+            "total": 0
+          },
+          {
+            "date": "2026-11-20",
+            "total": 0
+          },
+          {
+            "date": "2026-11-21",
+            "total": 0
+          },
+          {
+            "date": "2026-11-22",
+            "total": 0
+          },
+          {
+            "date": "2026-11-23",
+            "total": 0
+          },
+          {
+            "date": "2026-11-24",
+            "total": 0
+          },
+          {
+            "date": "2026-11-25",
+            "total": 0
+          },
+          {
+            "date": "2026-11-26",
+            "total": 0
+          },
+          {
+            "date": "2026-11-27",
+            "total": 0
+          },
+          {
+            "date": "2026-11-28",
+            "total": 0
+          },
+          {
+            "date": "2026-11-29",
+            "total": 0
+          },
+          {
+            "date": "2026-11-30",
+            "total": 0
+          },
+          {
+            "date": "2026-12-01",
+            "total": 0
+          },
+          {
+            "date": "2026-12-02",
+            "total": 0
+          },
+          {
+            "date": "2026-12-03",
+            "total": 0
+          },
+          {
+            "date": "2026-12-04",
+            "total": 0
+          },
+          {
+            "date": "2026-12-05",
+            "total": 0
+          },
+          {
+            "date": "2026-12-06",
+            "total": 3
+          },
+          {
+            "date": "2026-12-07",
+            "total": 0
+          },
+          {
+            "date": "2026-12-08",
+            "total": 0
+          }
+        ]
+      },
+      {
+        "name": "Coffee ☕",
+        "unit": "cups",
+        "days": [
+          {
+            "date": "2026-12-06",
+            "total": 0
+          },
+          {
+            "date": "2026-12-07",
+            "total": 0
+          },
+          {
+            "date": "2026-12-08",
+            "total": 1.5
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "habit": "Beer",
+        "outcome": "heartRateVariabilitySDNN",
+        "kind": "use",
+        "lagDays": 1,
+        "effect": -6.25,
+        "low": -9.1,
+        "high": -3.4,
+        "unit": "ms",
+        "days": 88,
+        "pValue": 0.0012,
+        "statement": "On days after Beer, your heart rate variability averages 6 ms lower."
+      },
+      {
+        "habit": "Beer",
+        "outcome": "trainMissed",
+        "kind": "use",
+        "lagDays": 1,
+        "effect": 31,
+        "low": 12,
+        "high": 50,
+        "unit": "percentage points",
+        "days": 30,
+        "pValue": 0.004,
+        "statement": "On days after Beer, your share of Train sessions skipped or cut short averages 31 percentage points higher."
+      }
+    ],
+    "calendar": {
+      "busy": [
+        {
+          "start": "2026-12-08T18:30",
+          "end": "2026-12-08T19:00"
+        },
+        {
+          "start": "2026-12-09T09:00",
+          "end": "2026-12-09T12:00"
+        }
+      ]
+    },
+    "block": {
+      "start": "2026-12-07",
+      "weeks": 10,
+      "week": 1,
+      "goal": "Run 5 km in under 30 minutes.",
+      "phases": [
+        {
+          "weeks": 4,
+          "name": "Base",
+          "focus": "Easy miles, form."
+        },
+        {
+          "weeks": 4,
+          "name": "Build",
+          "focus": "Intervals, heavier legs."
+        },
+        {
+          "weeks": 2,
+          "name": "Peak",
+          "focus": "Race pace."
+        }
+      ],
+      "retests": [
+        {
+          "id": "t1",
+          "day": "2026-12-08",
+          "title": "Timed 5 km walk-run",
+          "measure": "minutes",
+          "placed": false,
+          "result": 34.5
+        },
+        {
+          "id": "t2",
+          "day": "2027-02-12",
+          "title": "Timed 5 km walk-run",
+          "measure": "minutes",
+          "placed": false
+        }
+      ],
+      "results": [
+        {
+          "title": "Timed 5 km walk-run",
+          "measure": "minutes",
+          "day": "2026-12-08",
+          "value": 34.5
+        }
+      ]
+    }
+  }
+}
