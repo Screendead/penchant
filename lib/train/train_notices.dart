@@ -38,8 +38,8 @@ class TrainCopy {
   // Names no habit and no figure read from Health.
   static const String checkBody = 'How do you feel after yesterday’s session?';
 
-  // Fixed words: never the coach's text, a habit, an amount or a Health
-  // figure.
+  // The device's own words, used unless the coach set its own; neither ever
+  // names a habit, an amount or a Health figure (noticeRefusal).
   static const String coachQuietBody =
       'Your coach is waiting to hear from you.';
   static String coachCheckInBody(CheckInTopic topic) => switch (topic) {
@@ -142,7 +142,7 @@ List<TrainNotice> coachNotices({
         TrainNotice(
           id: coachQuietNoticeId,
           at: at,
-          body: TrainCopy.coachQuietBody,
+          body: coach.quietNotice ?? TrainCopy.coachQuietBody,
           payload: coachPayload(CoachTrigger.quiet),
         ),
       );
@@ -158,7 +158,7 @@ List<TrainNotice> coachNotices({
       TrainNotice(
         id: coachCheckInNoticeBase + i,
         at: c.at,
-        body: TrainCopy.coachCheckInBody(c.topic),
+        body: c.text ?? TrainCopy.coachCheckInBody(c.topic),
         payload: coachPayload(CoachTrigger.checkIn),
       ),
     );

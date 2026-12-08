@@ -24,6 +24,8 @@ const PLAN_MAX_TOKENS = 16000;
 const MAX_ROUNDS = 5;
 const MAX_SEARCHES = 3;
 const MAX_NOTICE = 120;
+// Every call of one turn, inside the callable's timeout (index.js).
+const TURN_BUDGET_MS = 110000;
 const MAX_REQUEST_CHARS = 200000;
 
 const EVIDENCE = fs.readFileSync(path.join(__dirname, 'coach_evidence.md'), 'utf8');
@@ -39,9 +41,10 @@ How you work
   scheduled and what happened, their stats, recent meals, the last messages between you, and the menu
   of exercise variants their kit allows. Health and habit figures come only when they have switched
   sharing on. The evidence below is your reference for training, recovery and food.
-- Carry out every change with its tool: one call per action. Each result says whether the device's
-  checks took it or refused it and why; fix a refused call and call again, or leave it unsaid. Then
-  write your message to them as your final text, after the results. Nothing changes unless a call was
+- Carry out every change with its tool: one call per action. Make the calls first and write nothing
+  beside them. Each result says whether the device's checks took it or refused it and why; fix a
+  refused call and call again, or leave it unsaid. Then write your whole message to them once, after
+  the results: every word you write in the turn reaches them. Nothing changes unless a call was
   taken. If an action of yours was refused last turn, the request says why. Fix it or tell them.
 - A chat event "Undid: ..." means they reversed that change of yours themselves. Don't make it again
   unless they ask; say what it costs them if it matters.
@@ -144,7 +147,8 @@ Writing the reply
   (each strength set counts 40 s, doubled per side, plus rest). notify's at is 07:00 to 21:59,
   15 minutes to 14 days ahead. weekly_verdict names the Monday of a week that has ended or ends today.
   At most 12 actions a turn.
-- Your final text is the message, nothing else: no JSON, no list of what you called.
+- Your final text is the message, nothing else: no JSON, no list of what you called, no notes to
+  yourself. If no tool can do what they asked, say so instead of guessing.
 
 Evidence
 ${EVIDENCE}`;
@@ -1016,8 +1020,15 @@ function checkTurnAction(a, menu, now, context = {}) {
     }
     case 'schedule_check_in':
       return checkInTime(a.at, now, today);
-    case 'notify':
-      return noticeRefusal(a.text, context.habits) ?? (a.at == null ? null : checkInTime(a.at, now, today));
+    case 'notify': {
+      const words = noticeRefusal(a.text, context.habits);
+      if (words != null || a.at == null) return words;
+      const when = checkInTime(a.at, now, today);
+      if (when != null) return when;
+      const pending = context.pending;
+      if (pending != null && !pending.includes(a.at) && pending.length >= 3) return 'three_pending';
+      return null;
+    }
     case 'suggest_purchase': {
       if (context.urls == null) return null;
       if (a.url == null || a.price == null) return 'no_link';
@@ -1051,18 +1062,18 @@ function modelFor(input) {
   return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
 }
 
-// One model call of a turn. Sonnet 5.5 thinks only between tool calls
-// ('between_tools') at effort medium; Opus 5.5 cannot turn thinking off, so
-// it runs adaptive at effort medium with room for it in max_tokens. The tools
-// and system prompt cache; so does the request, which every later call of
-// the turn repeats.
+// One model call of a turn, thinking adaptive: with it off ('between_tools')
+// Sonnet 5.5 once wrote its plan as the message and made no call (trial,
+// 2026-12-08). Sonnet at effort low for chat; Opus 5.5 at medium for the
+// plan, with room for thinking in max_tokens. The tools and system prompt
+// cache; so does the request, which every later call of the turn repeats.
 function messageRequest(input, messages, model = modelFor(input)) {
   const opus = model === PLAN_MODEL;
   return {
     model,
     max_tokens: opus ? PLAN_MAX_TOKENS : MAX_TOKENS,
-    ...(opus ? {} : { thinking: { type: 'between_tools' } }),
-    output_config: { effort: 'medium' },
+    thinking: { type: 'adaptive' },
+    output_config: { effort: opus ? 'medium' : 'low' },
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     tools: TOOLS,
     messages: messages ?? [firstMessage(input)],
@@ -1083,6 +1094,7 @@ const HINTS = {
   notice_words: 'one line, no digits, no links',
   notice_habit: 'it names a habit; leave habits out of notifications',
   too_many: 'twelve actions a turn at most',
+  three_pending: 'three check-ins are already set; use one of their times to change its words',
   off_menu: 'use a variant id from the menu',
   week_start: 'weekStart must be one of plan.weekStarts and a day in that week',
 };
@@ -1098,13 +1110,16 @@ function searchUrls(content) {
 
 // One turn for [input] (validInput's output). Never throws. Returns
 // {reason, reply?, types?, refused?, model, rounds, searches, usage}: the
-// reply is the message and the calls the checks took (the device reads and
+// reply is the turn's words (every round's, in order) and the calls the checks took (the device reads and
 // checks them again); refused counts the calls they did not.
-async function coachTalk(client, input, { model = modelFor(input) } = {}) {
+async function coachTalk(client, input, { model = modelFor(input), budgetMs = TURN_BUDGET_MS } = {}) {
+  const deadline = Date.now() + budgetMs;
   const menu = new Map((input.menu || []).map((i) => [i.id, i]));
+  const stamp = `${input.now.date}T${input.now.time}`;
   const context = {
     habits: (input.habits || []).map((h) => h.name),
     urls: [],
+    pending: (input.records?.checkIns || []).map((c) => c.at).filter((at) => at > stamp),
   };
   const messages = [firstMessage(input)];
   const actions = [];
@@ -1116,9 +1131,11 @@ async function coachTalk(client, input, { model = modelFor(input) } = {}) {
   const out = (reason, extra = {}) => ({ reason, model, rounds, searches, usage, ...extra });
   while (rounds < MAX_ROUNDS) {
     rounds++;
+    const left = deadline - Date.now();
+    if (left < 5000) return out('timeout');
     let message;
     try {
-      message = await client.messages.create(messageRequest(input, messages, model));
+      message = await client.messages.create(messageRequest(input, messages, model), { timeout: left });
     } catch {
       return out('api_error');
     }
@@ -1134,7 +1151,7 @@ async function coachTalk(client, input, { model = modelFor(input) } = {}) {
       .map((b) => b.text)
       .join('')
       .trim();
-    if (words !== '') said = words;
+    if (words !== '') said = said === '' ? words : `${said}\n\n${words}`;
     if (message.stop_reason === 'pause_turn') {
       messages.push({ role: 'assistant', content });
       continue;
@@ -1147,8 +1164,12 @@ async function coachTalk(client, input, { model = modelFor(input) } = {}) {
       content: calls.map((call) => {
         const a = { ...(isObject(call.input) ? call.input : {}), type: call.name };
         const why = actions.length >= 12 ? 'too_many' : checkTurnAction(a, menu, input.now, context);
-        if (why == null) actions.push(a);
-        else refused++;
+        if (why == null) {
+          actions.push(a);
+          if (a.type === 'notify' && a.at != null && !context.pending.includes(a.at)) context.pending.push(a.at);
+        } else {
+          refused++;
+        }
         return {
           type: 'tool_result',
           tool_use_id: call.id,
@@ -1157,7 +1178,6 @@ async function coachTalk(client, input, { model = modelFor(input) } = {}) {
         };
       }),
     });
-    said = '';
   }
   if (said === '') return out('empty', { refused });
   const message = text(said, 1500, { lines: true });
@@ -1175,6 +1195,7 @@ module.exports = {
   PLAN_MODEL,
   REPLY_SCHEMA,
   SYSTEM,
+  TURN_BUDGET_MS,
   TOOLS,
   checkTurnAction,
   checkTurnReply,

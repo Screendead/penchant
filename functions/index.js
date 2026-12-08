@@ -294,9 +294,11 @@ const COACH_SDK_TIMEOUT_MS = 15000;
 const coachCap = new DailyCap(coach.DAILY_CAP);
 const tidyCap = new DailyCap(tagTidy.DAILY_CAP);
 // A turn of the coach's conversation: the person's messages and the device's
-// proactive turns share it. Inside the callable's 60 s and the app's 65 s.
+// proactive turns share it. A turn is several model calls inside
+// coachTalk.TURN_BUDGET_MS, itself inside the callable's 120 s and the app's
+// 125 s; each call is cut to what is left.
 const coachTalkCap = new DailyCap(coachTalk.DAILY_CAP);
-const COACH_TALK_SDK_TIMEOUT_MS = 50000;
+const COACH_TALK_SDK_TIMEOUT_MS = coachTalk.TURN_BUDGET_MS;
 // An investigation counts once, at its first step; later steps carry the
 // transcript from the device, which proves nothing, so steps are capped too.
 const investigationCap = new DailyCap(5);
@@ -412,9 +414,10 @@ exports.coachTrain = onCall({ ...CALLABLE, timeoutSeconds: 20 }, async (request)
 
 // Train's coach in conversation: one turn over what the device sends
 // (coach_talk.js says what that may hold). Logs the triggers, the reason
-// code, the action types and how many the checks refused, and whether Health
-// and habits were present: never the uid, the request or the reply.
-exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 60 }, async (request) => {
+// code, the model, the model calls and searches, the action types and how
+// many the checks refused, and whether Health and habits were present: never
+// the uid, the request, the reply or the search queries.
+exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 120 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to talk to your coach.');
   requireVerified('coachTalk', request.auth);
   const input = coachTalk.validInput(request.data);
@@ -425,6 +428,9 @@ exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 60 }, async (request) 
   logger.info('coachTalk', {
     triggers: input.triggers,
     reason: turn.reason,
+    model: turn.model,
+    calls: turn.rounds,
+    searches: turn.searches,
     types: turn.types || [],
     refused: turn.refused || 0,
     health: input.health != null,

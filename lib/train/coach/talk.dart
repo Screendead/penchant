@@ -11,9 +11,11 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -33,8 +35,8 @@ import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 
-/// The device waits this long; the callable gives up at 60 s.
-const Duration coachTalkTimeout = Duration(seconds: 65);
+/// The device waits this long; the callable gives up at 120 s.
+const Duration coachTalkTimeout = Duration(seconds: 125);
 
 /// What a turn that failed shows under the person's words, with Retry.
 enum TalkFailure {
@@ -200,7 +202,9 @@ class CoachTalk {
       readiness: readiness,
       logs: logs,
       chat: chat
-          .where((CoachMessage m) => m.role != MessageRole.event)
+          .where(
+            (CoachMessage m) => m.role != MessageRole.event || m.undid != null,
+          )
           .toList(),
       refused: refused,
       menu: menu,
@@ -252,6 +256,13 @@ class CoachTalk {
           table: table,
           logs: logs,
           newMessageId: store.newMessageId,
+          habits: <String>[
+            for (final Vice v
+                in ref.read(viceListProvider).value ?? const <Vice>[])
+              v.name,
+            for (final CoachHabitShare h in habits ?? const <CoachHabitShare>[])
+              h.name,
+          ],
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -311,6 +322,40 @@ class CoachTalk {
           AwardMomentData.commendation(title, m.message.text),
     ]);
     return const TalkResult.ok();
+  }
+
+  /// Takes back the applied action behind undo record [id] and tells the
+  /// chat, which the coach reads on its next turn. Null when done, else why
+  /// not: `gone`, `changed`, or a store refusal's reason.
+  Future<String?> undo(String id) async {
+    final User? user = ref.read(userProvider).value;
+    if (user == null) return 'gone';
+    final CoachStore store = ref.read(coachStoreProvider);
+    final DateTime now = clock.now();
+    String? summary;
+    try {
+      await store.update(user.uid, (CoachState current) {
+        final (CoachState next, String said) = undoAction(current, id, now);
+        summary = said;
+        return next;
+      });
+    } on UndoRefused catch (e) {
+      return e.reason;
+    } on CoachStateRefused catch (e) {
+      return e.reason;
+    } on FirebaseException {
+      return 'offline';
+    }
+    await store.addMessage(
+      user.uid,
+      CoachMessage(
+        role: MessageRole.event,
+        at: clock.now(),
+        text: 'Undid: ${summary!}',
+        undid: id,
+      ),
+    );
+    return null;
   }
 
   // A share that fails to read is left out; the turn still goes.

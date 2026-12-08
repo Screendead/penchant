@@ -117,7 +117,7 @@ test('validInput refuses values out of bounds and incoherent turns', () => {
 
 test('checkTurnReply gives the fixture\'s outcome for every case', () => {
   for (const c of fixture.cases) {
-    const got = talk.checkTurnReply(c.reply, fixture.menu, fixture.now);
+    const got = talk.checkTurnReply(c.reply, fixture.menu, fixture.now, { habits: fixture.habits });
     assert.equal(got.reason, c.expect, c.name);
     if (c.expect === 'ok') assert.deepEqual(got.actions, c.actions, c.name);
   }
@@ -129,25 +129,146 @@ test('the reply schema is a union of one closed object per action', () => {
     union.map((a) => a.properties.type.const),
     [
       'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'remember', 'forget',
-      'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in',
+      'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in', 'notify',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);
 });
 
-test('coachTalk returns the reply and counts what the checks refused', async () => {
-  const reply = { message: 'Owed, not excused.', actions: [{ type: 'skip_session', session: '2026-12-09/1', owed: true, why: 'Tired is not ill.' }, { type: 'dance' }] };
-  const client = { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(reply) }] }) } };
+test('the tools are one per action the model may take, standing alone, and web search', () => {
+  const names = talk.TOOLS.map((t) => t.name);
+  assert.ok(!names.includes('schedule_check_in'));
+  assert.equal(names.at(-1), 'web_search');
+  for (const t of talk.TOOLS.slice(0, -1)) {
+    assert.equal(t.input_schema.additionalProperties, false, t.name);
+    assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
+    assert.ok(!('type' in t.input_schema.properties), t.name);
+  }
+});
+
+test('the week\'s plan and the verdict go to Opus, the rest to Sonnet', () => {
+  const r = request();
+  assert.equal(talk.modelFor(r), talk.MODEL);
+  for (const trigger of ['weekStart', 'verdictDue', 'intakeDone']) {
+    assert.equal(talk.modelFor({ ...r, triggers: [trigger] }), talk.PLAN_MODEL, trigger);
+  }
+  assert.equal(talk.modelFor({ ...r, triggers: ['retry'], retryOf: 'verdictDue' }), talk.PLAN_MODEL);
+  assert.equal(talk.messageRequest({ ...r, triggers: ['weekStart'] }).output_config.effort, 'medium');
+  assert.equal(talk.messageRequest(r).output_config.effort, 'low');
+});
+
+// A client that answers each call with the next of [replies], keeping what
+// it was sent.
+function scripted(replies) {
+  const sent = [];
+  return {
+    sent,
+    messages: {
+      create: async (body) => {
+        sent.push(JSON.parse(JSON.stringify(body)));
+        const next = replies.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    },
+  };
+}
+
+const use = (id, name, input) => ({ type: 'tool_use', id, name, input });
+const usage = { input_tokens: 1, output_tokens: 1 };
+
+test('coachTalk takes the calls, tells the model which the checks refused, and keeps its last words', async () => {
+  const client = scripted([
+    {
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        use('a', 'skip_session', { session: '2026-12-09/1', owed: true, why: 'Tired is not ill.' }),
+        use('b', 'move_session', { session: '2026-12-09/1', to: '2026-12-01' }),
+      ],
+    },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Owed, not excused.' }] },
+  ]);
   const turn = await talk.coachTalk(client, request());
   assert.equal(turn.reason, 'ok');
-  assert.deepEqual(turn.reply, reply);
-  assert.deepEqual(turn.types, ['skip_session', 'dance']);
+  assert.deepEqual(turn.reply, {
+    message: 'Owed, not excused.',
+    actions: [{ session: '2026-12-09/1', owed: true, why: 'Tired is not ill.', type: 'skip_session' }],
+  });
+  assert.deepEqual(turn.types, ['skip_session']);
   assert.equal(turn.refused, 1);
+  assert.equal(turn.rounds, 2);
+  const results = client.sent[1].messages.at(-1).content;
+  assert.equal(results[0].content, 'Accepted.');
+  assert.match(results[1].content, /^Refused: past/);
+  assert.equal(results[1].is_error, true);
+});
+
+test('a purchase must link a page this turn\'s search returned', async () => {
+  const kettlebell = {
+    item: 'A 16 kg kettlebell', why: 'Outgrown the dumbbells.', basis: 'RIR 0 at 12 kg.', costLow: 40, costHigh: 70,
+    currency: 'GBP', price: 54.99,
+  };
+  const client = scripted([
+    {
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        { type: 'server_tool_use', id: 's', name: 'web_search', input: { query: '16 kg kettlebell' } },
+        {
+          type: 'web_search_tool_result',
+          tool_use_id: 's',
+          content: [{ type: 'web_search_result', url: 'https://shop.example.com/kb-16', title: 'KB' }],
+        },
+        use('a', 'suggest_purchase', { ...kettlebell, url: 'https://shop.example.com/made-up' }),
+        use('b', 'suggest_purchase', { ...kettlebell, url: 'https://shop.example.com/kb-16/' }),
+        use('c', 'suggest_purchase', { ...kettlebell }),
+      ],
+    },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Buy it.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, request());
+  assert.equal(turn.reason, 'ok');
+  assert.equal(turn.searches, 1);
+  assert.deepEqual(turn.reply.actions.map((a) => a.url), ['https://shop.example.com/kb-16/']);
+  const results = client.sent[1].messages.at(-1).content.map((r) => r.content);
+  assert.match(results[0], /link_unseen/);
+  assert.match(results[2], /no_link/);
+});
+
+test('coachTalk goes on after a paused search and refuses a link in the message', async () => {
+  const paused = await talk.coachTalk(
+    scripted([
+      { stop_reason: 'pause_turn', usage, content: [{ type: 'server_tool_use', id: 's', name: 'web_search', input: {} }] },
+      { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Nothing worth buying.' }] },
+    ]),
+    request(),
+  );
+  assert.equal(paused.reason, 'ok');
+  assert.equal(paused.rounds, 2);
+  const linked = await talk.coachTalk(
+    scripted([{ stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'See www.example.com' }] }]),
+    request(),
+  );
+  assert.equal(linked.reason, 'shape');
+});
+
+test('a notification never names a habit the request carries', async () => {
+  const r = JSON.parse(JSON.stringify(fixture.request));
+  const name = r.habits[0].name;
+  const client = scripted([
+    { stop_reason: 'tool_use', usage, content: [use('a', 'notify', { text: `No ${name} tonight. Train.` })] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Set.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, r);
+  assert.equal(turn.refused, 1);
+  assert.deepEqual(turn.reply.actions, []);
 });
 
 test('coachTalk never throws', async () => {
-  const failing = { messages: { create: async () => { throw new Error('down'); } } };
-  assert.deepEqual(await talk.coachTalk(failing, request()), { reason: 'api_error' });
-  const bad = { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{' }] }) } };
-  assert.deepEqual(await talk.coachTalk(bad, request()), { reason: 'bad_json' });
+  assert.equal((await talk.coachTalk(scripted([new Error('down')]), request())).reason, 'api_error');
+  assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'end_turn', usage, content: [] }]), request())).reason, 'empty');
+  assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'refusal', content: [] }]), request())).reason, 'refusal');
+  assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'max_tokens', usage, content: [] }]), request())).reason, 'max_tokens');
+  assert.equal((await talk.coachTalk(scripted([null]), request())).reason, 'refusal');
 });

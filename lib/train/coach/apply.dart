@@ -4,12 +4,15 @@
 // it inside its transaction, so it may run more than once. A refused action
 // changes nothing and says why; the rest of the reply still applies.
 
+import 'dart:convert';
+
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
@@ -50,7 +53,8 @@ class _Refused implements Exception {
 /// for today and the 13 days after (refs set, no authored week applied),
 /// which a week is copied from the first time an action changes one of its
 /// sessions. [newMessageId] names the messages a verdict or commendation
-/// writes.
+/// writes. A notification may name none of [habits]. Each applied action
+/// leaves an [UndoRecord].
 Applied applyActions({
   required CoachState state,
   required List<CoachAction> actions,
@@ -59,12 +63,13 @@ Applied applyActions({
   required List<ScheduledSession> table,
   required List<SessionLog> logs,
   required String Function() newMessageId,
+  Iterable<String> habits = const <String>[],
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   final List<ExtraMessage> extra = <ExtraMessage>[];
   for (final CoachAction a in actions) {
-    final String? stateless = checkAction(a, menu, now);
+    final String? stateless = checkAction(a, menu, now, habits: habits);
     if (stateless != null) {
       outcomes.add(
         ActionOutcome(type: a.type, applied: false, reason: stateless),
@@ -72,7 +77,7 @@ Applied applyActions({
       continue;
     }
     try {
-      final (CoachState next, String summary, ExtraMessage? message) = _apply(
+      var (CoachState next, String summary, ExtraMessage? message) = _apply(
         s,
         a,
         menu,
@@ -81,10 +86,37 @@ Applied applyActions({
         logs,
         newMessageId,
       );
+      final Map<String, Object?> changes = _changes(s, next);
+      String? undo;
+      if (changes.isNotEmpty) {
+        undo = 'u${next.nextUndo}';
+        final bool plan = _planFields.any(changes.containsKey);
+        next = next.copyWith(
+          nextUndo: next.nextUndo + 1,
+          undos: <UndoRecord>[
+            ...next.undos,
+            UndoRecord(
+              id: undo,
+              at: now,
+              until: plan
+                  ? addDays(startOfDay(now), 1)
+                  : now.add(const Duration(days: undoDays)),
+              summary: summary,
+              changes: changes,
+            ),
+          ],
+        );
+      }
       s = next;
       if (message != null) extra.add(message);
       outcomes.add(
-        ActionOutcome(type: a.type, applied: true, summary: summary),
+        ActionOutcome(
+          type: a.type,
+          applied: true,
+          summary: summary,
+          undo: undo,
+          link: a is SuggestPurchase ? a.url : null,
+        ),
       );
     } on _Refused catch (r) {
       outcomes.add(
@@ -111,7 +143,135 @@ CoachState _pruned(CoachState s, DateTime now) {
       for (final AuthoredWeek w in s.weeks)
         if (!w.weekStart.isBefore(lastMonday)) w,
     ],
+    undos: _live(s.undos, now),
   );
+}
+
+/// Days a change outside the plan can be undone. A change to the plan can
+/// be undone until midnight: after that a day it touched may have passed or
+/// been logged.
+const int undoDays = 7;
+
+/// The fields a change to the plan touches.
+const Set<String> _planFields = <String>{'weeks', 'ledger', 'moves'};
+
+/// Fields an undo never restores: counters, bookkeeping and rewards the
+/// device keeps on its own.
+const Set<String> _notUndone = <String>{
+  'v',
+  'rev',
+  'nextMemory',
+  'nextPurchase',
+  'nextUndo',
+  'undos',
+  'lastContactAt',
+  'closedThrough',
+  'longestStreak',
+  'bestLevel',
+  'medals',
+};
+
+List<UndoRecord> _live(List<UndoRecord> undos, DateTime now) {
+  final List<UndoRecord> live = <UndoRecord>[
+    for (final UndoRecord u in undos)
+      if (u.until.isAfter(now)) u,
+  ];
+  return live.length <= maxUndos ? live : live.sublist(live.length - maxUndos);
+}
+
+String _key(Object? json) => jsonEncode(json);
+
+/// What turning [before] into [after] changed, as an [UndoRecord] holds it.
+Map<String, Object?> _changes(CoachState before, CoachState after) {
+  final Map<String, Object?> was = before.toJson();
+  final Map<String, Object?> now = after.toJson();
+  final Map<String, Object?> changes = <String, Object?>{};
+  for (final String field in <String>{...was.keys, ...now.keys}) {
+    if (_notUndone.contains(field)) continue;
+    final Object? a = was[field];
+    final Object? b = now[field];
+    if (_key(a) == _key(b)) continue;
+    if ((a == null || a is List) && (b == null || b is List)) {
+      final List<Object?> from = (a as List<Object?>?) ?? const <Object?>[];
+      final List<Object?> to = (b as List<Object?>?) ?? const <Object?>[];
+      final Set<String> fromKeys = <String>{
+        for (final Object? x in from) _key(x),
+      };
+      final Set<String> toKeys = <String>{for (final Object? x in to) _key(x)};
+      changes[field] = <String, Object?>{
+        'add': <Object?>[
+          for (final Object? x in to)
+            if (!fromKeys.contains(_key(x))) x,
+        ],
+        'drop': <Object?>[
+          for (final (int i, Object? x) in from.indexed)
+            if (!toKeys.contains(_key(x))) <String, Object?>{'i': i, 'v': x},
+        ],
+      };
+    } else {
+      changes[field] = <String, Object?>{'was': a, 'now': b};
+    }
+  }
+  return changes;
+}
+
+/// [state] with the action behind undo record [id] taken back, and the
+/// record's summary; throws [UndoRefused] when the record is gone or has
+/// expired, or when anything it made has changed since.
+(CoachState, String) undoAction(CoachState state, String id, DateTime now) {
+  final UndoRecord? u = state.undos
+      .where((UndoRecord u) => u.id == id)
+      .firstOrNull;
+  if (u == null || !u.until.isAfter(now)) throw const UndoRefused('gone');
+  final Map<String, Object?> json = state.toJson();
+  for (final MapEntry<String, Object?> e in u.changes.entries) {
+    final Map<String, Object?> c = mapIn(e.value);
+    final Object? current = json[e.key];
+    if (c.containsKey('was')) {
+      if (_key(current) != _key(c['now'])) throw const UndoRefused('changed');
+      if (c['was'] == null) {
+        json.remove(e.key);
+      } else {
+        json[e.key] = c['was'];
+      }
+      continue;
+    }
+    final List<Object?> list = <Object?>[
+      ...((current is List) ? current : const <Object?>[]),
+    ];
+    for (final Object? added in (c['add'] as List<Object?>?) ?? <Object?>[]) {
+      final int at = list.indexWhere((Object? x) => _key(x) == _key(added));
+      if (at < 0) throw const UndoRefused('changed');
+      list.removeAt(at);
+    }
+    for (final Object? dropped
+        in (c['drop'] as List<Object?>?) ?? <Object?>[]) {
+      final Map<String, Object?> d = mapIn(dropped);
+      final int i = intIn(d['i'], 0, 1 << 20) ?? list.length;
+      list.insert(i > list.length ? list.length : i, d['v']);
+    }
+    json[e.key] = list;
+  }
+  final CoachState undone = CoachState.fromJson(json);
+  return (
+    undone.copyWith(
+      undos: <UndoRecord>[
+        for (final UndoRecord x in state.undos)
+          if (x.id != id) x,
+      ],
+    ),
+    u.summary,
+  );
+}
+
+/// Why an undo was not made: `gone` (expired or already undone) or
+/// `changed` (something since has changed what it made).
+class UndoRefused implements Exception {
+  const UndoRefused(this.reason);
+  final String reason;
+
+  @override
+  String toString() => 'UndoRefused($reason)';
 }
 
 String _day(DateTime d) => weekdayName(d);
@@ -500,7 +660,12 @@ String _day(DateTime d) => weekdayName(d);
         null,
       );
 
-    case SuggestPurchase(:final String item):
+    case SuggestPurchase(
+      :final String item,
+      :final double? price,
+      :final String currency,
+      :final String? url,
+    ):
       final DateTime week = mondayOf(today);
       final int thisWeek = s.purchases
           .where((PurchaseRecord p) => !p.at.isBefore(week))
@@ -521,14 +686,42 @@ String _day(DateTime d) => weekdayName(d);
           ],
           nextPurchase: s.nextPurchase + 1,
         ),
-        'Suggested: $item',
+        [
+          'Suggested: $item',
+          if (price != null) _price(price, currency),
+          if (url != null) 'at ${Uri.tryParse(url)?.host ?? url}',
+        ].join(', ').replaceFirst(', at', ' at'),
+        null,
+      );
+
+    case Notify(
+      :final String text,
+      :final DateTime? at,
+      :final CheckInTopic topic,
+    ):
+      if (at == null) {
+        return (s.copyWith(quietNotice: text), 'Quiet notice: $text', null);
+      }
+      final List<PendingCheckIn> pending = <PendingCheckIn>[
+        for (final PendingCheckIn c in s.checkIns)
+          if (c.at.isAfter(now) && c.at != at) c,
+      ];
+      if (pending.length >= maxCheckIns) throw const _Refused('three_pending');
+      return (
+        s.copyWith(
+          checkIns: <PendingCheckIn>[
+            ...pending,
+            PendingCheckIn(at, topic, text: text),
+          ],
+        ),
+        'Check-in set for ${_day(at)} at ${_two(at.hour)}:${_two(at.minute)}',
         null,
       );
 
     case ScheduleCheckIn(:final DateTime at, :final CheckInTopic topic):
       final List<PendingCheckIn> pending = <PendingCheckIn>[
         for (final PendingCheckIn c in s.checkIns)
-          if (c.at.isAfter(now)) c,
+          if (c.at.isAfter(now) && c.at != at) c,
       ];
       if (pending.length >= maxCheckIns) throw const _Refused('three_pending');
       return (
@@ -545,6 +738,18 @@ String _day(DateTime d) => weekdayName(d);
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+String _price(double price, String currency) {
+  final String amount = price == price.roundToDouble()
+      ? price.toStringAsFixed(0)
+      : price.toStringAsFixed(2);
+  final String? sign = const <String, String>{
+    'GBP': '£',
+    'USD': r'$',
+    'EUR': '€',
+  }[currency];
+  return sign == null ? '$amount $currency' : '$sign$amount';
+}
 
 const List<String> _months = <String>[
   'January',

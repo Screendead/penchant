@@ -24,6 +24,9 @@ const int maxPurchases = 30;
 const int maxCheckIns = 3;
 const int maxMoves = 60;
 
+/// Undo records kept, newest last: each may hold two copies of a week.
+const int maxUndos = 24;
+
 /// One session the coach placed, with the handle the request names it by.
 class PlannedSession {
   const PlannedSession(this.ref, this.snapshot);
@@ -207,21 +210,83 @@ class PurchaseRecord {
 }
 
 class PendingCheckIn {
-  const PendingCheckIn(this.at, this.topic);
+  const PendingCheckIn(this.at, this.topic, {this.text});
 
   final DateTime at;
   final CheckInTopic topic;
 
+  /// The coach's words for the notification; the device's own when null.
+  final String? text;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'at': instantOut(at),
     'topic': topic.name,
+    'text': ?text,
   };
 
   static PendingCheckIn? fromJson(Object? json) {
     final Map<String, Object?> m = mapIn(json);
     final DateTime? at = instantIn(m['at']);
     final CheckInTopic? topic = byName(CheckInTopic.values, m['topic']);
-    return at == null || topic == null ? null : PendingCheckIn(at, topic);
+    return at == null || topic == null
+        ? null
+        : PendingCheckIn(at, topic, text: textIn(m['text'], maxNotice));
+  }
+}
+
+/// How to take back one applied action: what it added to and dropped from
+/// each list in the state, and each other field's value before and after,
+/// as JSON. Undone only while the state still holds what it made.
+class UndoRecord {
+  const UndoRecord({
+    required this.id,
+    required this.at,
+    required this.until,
+    required this.summary,
+    required this.changes,
+  });
+
+  /// `u12`: the id an [ActionOutcome] points at.
+  final String id;
+  final DateTime at;
+
+  /// After this it can no longer be undone.
+  final DateTime until;
+
+  /// The outcome's line: "Moved Strength A to Thursday".
+  final String summary;
+
+  /// Field name to `{add: [...], drop: [{i, v}]}` for a list, or
+  /// `{was, now}` for any other value (null when absent).
+  final Map<String, Object?> changes;
+
+  static final RegExp idPattern = RegExp(r'^u\d{1,6}$');
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'at': instantOut(at),
+    'until': instantOut(until),
+    'summary': summary,
+    'changes': changes,
+  };
+
+  static UndoRecord? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final Object? id = m['id'];
+    final DateTime? at = instantIn(m['at']);
+    final DateTime? until = instantIn(m['until']);
+    final String? summary = textIn(m['summary'], 160);
+    final Object? changes = m['changes'];
+    if (id is! String || !idPattern.hasMatch(id)) return null;
+    if (at == null || until == null || summary == null) return null;
+    if (changes is! Map<String, Object?> || changes.isEmpty) return null;
+    return UndoRecord(
+      id: id,
+      at: at,
+      until: until,
+      summary: summary,
+      changes: changes,
+    );
   }
 }
 
@@ -273,6 +338,9 @@ class CoachState {
     this.moves = const <MoveRecord>[],
     this.lastContactAt,
     this.takenOverAt,
+    this.quietNotice,
+    this.undos = const <UndoRecord>[],
+    this.nextUndo = 1,
   });
 
   /// The content version it was written by.
@@ -315,6 +383,14 @@ class CoachState {
   /// When [runsPlan] was first turned on: blocks count from here.
   final DateTime? takenOverAt;
 
+  /// The coach's words for the notice when the person goes quiet; the
+  /// device's own when null.
+  final String? quietNotice;
+
+  /// The applied actions that can still be undone, oldest first.
+  final List<UndoRecord> undos;
+  final int nextUndo;
+
   CoachState copyWith({
     int? version,
     int? rev,
@@ -338,6 +414,9 @@ class CoachState {
     List<MoveRecord>? moves,
     DateTime? lastContactAt,
     DateTime? takenOverAt,
+    String? quietNotice,
+    List<UndoRecord>? undos,
+    int? nextUndo,
   }) => CoachState(
     version: version ?? this.version,
     rev: rev ?? this.rev,
@@ -361,6 +440,9 @@ class CoachState {
     moves: moves ?? this.moves,
     lastContactAt: lastContactAt ?? this.lastContactAt,
     takenOverAt: takenOverAt ?? this.takenOverAt,
+    quietNotice: quietNotice ?? this.quietNotice,
+    undos: undos ?? this.undos,
+    nextUndo: nextUndo ?? this.nextUndo,
   );
 
   /// Whether this build may write it back.
@@ -393,6 +475,10 @@ class CoachState {
     'moves': <Object?>[for (final MoveRecord m in moves) m.toJson()],
     if (lastContactAt != null) 'lastContactAt': instantOut(lastContactAt!),
     if (takenOverAt != null) 'takenOverAt': instantOut(takenOverAt!),
+    'quietNotice': ?quietNotice,
+    if (undos.isNotEmpty)
+      'undos': <Object?>[for (final UndoRecord u in undos) u.toJson()],
+    'nextUndo': nextUndo,
   };
 
   /// Never throws; whatever will not read reads as empty.
@@ -453,6 +539,9 @@ class CoachState {
       moves: listOf<MoveRecord>(m['moves'], MoveRecord.fromJson, max: maxMoves),
       lastContactAt: instantIn(m['lastContactAt']),
       takenOverAt: instantIn(m['takenOverAt']),
+      quietNotice: textIn(m['quietNotice'], maxNotice),
+      undos: listOf<UndoRecord>(m['undos'], UndoRecord.fromJson, max: maxUndos),
+      nextUndo: intIn(m['nextUndo'], 1, 999999) ?? 1,
     );
   }
 }

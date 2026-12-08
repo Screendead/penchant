@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -637,6 +639,12 @@ const Map<String, String> _actionWords = <String, String>{
   'write_off_owed': 'Write off a session',
   'suggest_purchase': 'Suggest a purchase',
   'schedule_check_in': 'Set a check-in',
+  'notify': 'Set a notification',
+};
+
+const Map<String, String> _undoWords = <String, String>{
+  'gone': 'It can no longer be undone.',
+  'changed': 'Something since has changed it, so it can’t be undone.',
 };
 
 const Map<String, String> _reasonWords = <String, String>{
@@ -673,6 +681,8 @@ const Map<String, String> _reasonWords = <String, String>{
   'hour': 'outside 7:00 to 22:00',
   'too_many': 'too many changes at once',
   'same': 'nothing would change',
+  'notice_words': 'a notification can’t hold figures or links',
+  'notice_habit': 'a notification can’t name a habit',
 };
 
 String _outcomeWords(ActionOutcome o) {
@@ -684,16 +694,60 @@ String _outcomeWords(ActionOutcome o) {
   return why == null ? '$what: not done' : '$what: not done, $why';
 }
 
-/// What the coach's actions did, a line each, in one compact card.
-class _Outcomes extends StatelessWidget {
+/// What the coach's actions did, a line each, in one compact card. An
+/// applied action the state can still take back has Undo; a purchase has
+/// its product page to copy.
+class _Outcomes extends ConsumerStatefulWidget {
   const _Outcomes({required this.outcomes});
 
   final List<ActionOutcome> outcomes;
 
   @override
+  ConsumerState<_Outcomes> createState() => _OutcomesState();
+}
+
+class _OutcomesState extends ConsumerState<_Outcomes> {
+  String? _undoing;
+
+  Future<void> _undo(String id) async {
+    setState(() => _undoing = id);
+    final String? refused = await ref.read(coachTalkProvider).undo(id);
+    if (!mounted) return;
+    setState(() => _undoing = null);
+    if (refused != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _undoWords[refused] ?? 'That couldn’t be undone. Try again.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _copy(String link) async {
+    await Clipboard.setData(ClipboardData(text: link));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Link copied')));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme type = Theme.of(context).textTheme;
+    final DateTime now = clock.now();
+    final Set<String> undoable = <String>{
+      for (final UndoRecord u
+          in ref.watch(coachStateProvider).value?.undos ?? const <UndoRecord>[])
+        if (u.until.isAfter(now)) u.id,
+    };
+    final ButtonStyle small = TextButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: DialSpace.xs),
+      textStyle: type.labelMedium,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(color: scheme.outlineVariant),
@@ -705,20 +759,17 @@ class _Outcomes extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            for (final (int i, ActionOutcome o) in outcomes.indexed)
+            for (final (int i, ActionOutcome o) in widget.outcomes.indexed)
               Padding(
                 padding: EdgeInsets.only(top: i == 0 ? 0 : DialSpace.xxs),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: StrokeIcon(
-                        o.applied ? DialGlyph.check : DialGlyph.alert,
-                        size: MediaQuery.textScalerOf(context).scale(16),
-                        color: o.applied ? scheme.primary : scheme.error,
-                      ),
+                    StrokeIcon(
+                      o.applied ? DialGlyph.check : DialGlyph.alert,
+                      size: MediaQuery.textScalerOf(context).scale(16),
+                      color: o.applied ? scheme.primary : scheme.error,
                     ),
                     const SizedBox(width: DialSpace.xs),
                     Flexible(
@@ -733,6 +784,19 @@ class _Outcomes extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (o.applied && o.link != null)
+                      TextButton(
+                        style: small,
+                        onPressed: () => _copy(o.link!),
+                        child: const Text('Copy link'),
+                      ),
+                    if (o.undo case final String id
+                        when o.applied && undoable.contains(id))
+                      TextButton(
+                        style: small,
+                        onPressed: _undoing == null ? () => _undo(id) : null,
+                        child: const Text('Undo'),
+                      ),
                   ],
                 ),
               ),

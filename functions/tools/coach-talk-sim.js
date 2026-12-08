@@ -283,7 +283,7 @@ class CoachSim {
           this.quietWords = a.text;
           return `Quiet notice: ${a.text}`;
         }
-        this.checkIns = this.checkIns.filter((c) => c.at.replace('T', ' ') > at);
+        this.checkIns = this.checkIns.filter((c) => c.at.replace('T', ' ') > at && c.at !== a.at);
         if (this.checkIns.length >= MAX_CHECK_INS) throw new Refused('three_pending');
         this.checkIns.push({ at: a.at, topic: a.topic ?? 'general' });
         return `Notice ${weekday(a.at.slice(0, 10))} ${a.at.slice(11)}: ${a.text}`;

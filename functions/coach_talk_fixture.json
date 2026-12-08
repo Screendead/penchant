@@ -45,6 +45,10 @@
       "class": "mobility"
     }
   ],
+  "habits": [
+    "Beer",
+    "Gin"
+  ],
   "cases": [
     {
       "name": "a message alone",
@@ -1047,6 +1051,143 @@
         null,
         null,
         "too_many"
+      ]
+    },
+    {
+      "name": "notifications and purchase links",
+      "reply": {
+        "message": "Set.",
+        "actions": [
+          {
+            "type": "notify",
+            "at": "2026-12-10T08:00",
+            "text": "Strength A tonight. No excuses this time.",
+            "topic": "session"
+          },
+          {
+            "type": "notify",
+            "text": "Two days of silence. Your squat isn't getting heavier on its own."
+          },
+          {
+            "type": "notify",
+            "text": "You slept 5 hours. Train anyway."
+          },
+          {
+            "type": "notify",
+            "text": "Skip the beer tonight and train."
+          },
+          {
+            "type": "notify",
+            "text": "Beginning again: train tonight."
+          },
+          {
+            "type": "notify",
+            "text": "Train.\nNow."
+          },
+          {
+            "type": "notify",
+            "text": "See www.example.com"
+          },
+          {
+            "type": "notify",
+            "at": "2026-12-10T23:00",
+            "text": "Late one."
+          },
+          {
+            "type": "notify",
+            "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          {
+            "type": "notify",
+            "at": "2026-12-10T08:00",
+            "text": "Go.",
+            "topic": "gossip"
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "A 16 kg kettlebell",
+            "why": "Your goblet squats have outgrown the dumbbells.",
+            "basis": "12 reps at RIR 0 for three weeks.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP",
+            "url": "https://shop.example.com/kettlebell-16kg",
+            "price": 54.99
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "A 20 kg kettlebell",
+            "why": "Load.",
+            "basis": "Reps.",
+            "costLow": 40,
+            "costHigh": 70,
+            "currency": "GBP",
+            "url": "http://shop.example.com/kb",
+            "price": 60
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "notice_words",
+        "notice_habit",
+        null,
+        "shape",
+        "notice_words",
+        "hour",
+        "shape",
+        "shape",
+        null,
+        "shape"
+      ]
+    },
+    {
+      "name": "a purchase link out of bounds",
+      "reply": {
+        "message": "Buy it.",
+        "actions": [
+          {
+            "type": "suggest_purchase",
+            "item": "Bench",
+            "why": "Pressing.",
+            "basis": "Floor press capped.",
+            "costLow": 80,
+            "costHigh": 150,
+            "currency": "GBP",
+            "url": "https://shop.example.com/a bench",
+            "price": 99
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Bench",
+            "why": "Pressing.",
+            "basis": "Floor press capped.",
+            "costLow": 80,
+            "costHigh": 150,
+            "currency": "GBP",
+            "url": "https://shop.example.com/bench",
+            "price": -1
+          },
+          {
+            "type": "suggest_purchase",
+            "item": "Bench",
+            "why": "Pressing.",
+            "basis": "Floor press capped.",
+            "costLow": 80,
+            "costHigh": 150,
+            "currency": "GBP",
+            "url": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+            "price": 99
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "shape",
+        "shape",
+        "shape"
       ]
     }
   ],

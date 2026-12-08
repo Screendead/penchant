@@ -218,7 +218,7 @@ const CLAIMS = [
   [/\b(i'?ve (raised|bumped|added|upped|cut|dropped|shortened|lengthened|increased|reduced|changed|split|made)|i'?m (adding|cutting|dropping|raising)|goes up|goes down|becomes|drops to|is now \d)\b/i, ['adjust_dose', 'set_week', 'swap_exercise']],
   [/\b(i'?ve logged|logged:|logged (it|your|that|the))\b/i, ['log_meal']],
   [/\b(noted|i'?ll remember)\b/i, ['remember']],
-  [/\b(reminder|i'?ll (ping|message|check in)|check-?in (is )?(booked|set))\b/i, ['schedule_check_in']],
+  [/\b(reminder|i'?ll (ping|message|check in)|check-?in (is )?(booked|set))\b/i, ['schedule_check_in', 'notify']],
   [/\b(week is set|i'?ve set|set (up )?(your|next) week|is set:)\b/i, ['set_week']],
 ];
 

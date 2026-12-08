@@ -41,6 +41,8 @@ class ActionOutcome {
     required this.applied,
     this.reason,
     this.summary,
+    this.undo,
+    this.link,
   });
 
   final String type;
@@ -52,11 +54,19 @@ class ActionOutcome {
   /// A line for the chat: "Moved Strength A to Thursday".
   final String? summary;
 
+  /// The [UndoRecord] that takes it back, while the state holds one.
+  final String? undo;
+
+  /// A suggested purchase's product page.
+  final String? link;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'type': type,
     'applied': applied,
     'reason': ?reason,
     'summary': ?summary,
+    'undo': ?undo,
+    'link': ?link,
   };
 
   static ActionOutcome? fromJson(Object? json) {
@@ -69,6 +79,8 @@ class ActionOutcome {
       applied: applied,
       reason: textIn(m['reason'], 40),
       summary: textIn(m['summary'], 160),
+      undo: textIn(m['undo'], 8),
+      link: textIn(m['link'], 500),
     );
   }
 }
@@ -84,6 +96,7 @@ class CoachMessage {
     this.verdictGrade,
     this.commendation,
     this.medal,
+    this.undid,
   });
 
   final MessageRole role;
@@ -106,6 +119,9 @@ class CoachMessage {
   /// A medal awarded, on an event.
   final String? medal;
 
+  /// The undo record the person used, on the event that says so.
+  final String? undid;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'v': 1,
     'role': role.name,
@@ -118,6 +134,7 @@ class CoachMessage {
     'verdictGrade': ?verdictGrade?.letter,
     'commendation': ?commendation,
     'medal': ?medal,
+    'undid': ?undid,
   };
 
   /// Null unless role and time read, and a person's or coach's message has
@@ -148,6 +165,7 @@ class CoachMessage {
       verdictGrade: Grade.read(m['verdictGrade']),
       commendation: textIn(m['commendation'], 60),
       medal: medal is String && knownMedal(medal) ? medal : null,
+      undid: textIn(m['undid'], 8),
     );
   }
 }

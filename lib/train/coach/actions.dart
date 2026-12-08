@@ -68,6 +68,7 @@ sealed class CoachAction {
     'write_off_owed',
     'suggest_purchase',
     'schedule_check_in',
+    'notify',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -92,6 +93,7 @@ sealed class CoachAction {
       'write_off_owed' => WriteOffOwed._read(m),
       'suggest_purchase' => SuggestPurchase._read(m),
       'schedule_check_in' => ScheduleCheckIn._read(m),
+      'notify' => Notify._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -571,6 +573,8 @@ final class SuggestPurchase extends CoachAction {
     required this.costLow,
     required this.costHigh,
     required this.currency,
+    this.url,
+    this.price,
   });
 
   final String item;
@@ -584,6 +588,11 @@ final class SuggestPurchase extends CoachAction {
   /// ISO 4217, "GBP".
   final String currency;
 
+  /// A product page the coach's web search returned, and its price there
+  /// in [currency]. Older suggestions have neither.
+  final String? url;
+  final double? price;
+
   @override
   String get type => 'suggest_purchase';
 
@@ -596,9 +605,20 @@ final class SuggestPurchase extends CoachAction {
     'costLow': costLow,
     'costHigh': costHigh,
     'currency': currency,
+    'url': ?url,
+    'price': ?price,
   };
 
   static final RegExp currencyPattern = RegExp(r'^[A-Z]{3}$');
+
+  /// https, no spaces or controls, a sane length; the server's productLink.
+  static final RegExp linkPattern = RegExp(r'^https://[^\s/]+\.\S*$');
+
+  static bool linkReads(Object? url) =>
+      url is String &&
+      url.length <= 500 &&
+      linkPattern.hasMatch(url) &&
+      !RegExp(r'[\p{Cc}\p{Cf}]', unicode: true).hasMatch(url);
   static final RegExp _link = RegExp(r'https?://|www\.', caseSensitive: false);
 
   static SuggestPurchase? _read(Map<String, Object?> m) {
@@ -614,6 +634,13 @@ final class SuggestPurchase extends CoachAction {
       return null;
     }
     if (<String>[item, why, basis].any(_link.hasMatch)) return null;
+    final Object? url = m['url'];
+    final Object? price = m['price'];
+    if (url != null && !linkReads(url)) return null;
+    if (price != null &&
+        (price is! num || !price.isFinite || price < 0 || price > 100000)) {
+      return null;
+    }
     return SuggestPurchase(
       item: item,
       why: why,
@@ -621,6 +648,8 @@ final class SuggestPurchase extends CoachAction {
       costLow: low,
       costHigh: high,
       currency: currency,
+      url: url as String?,
+      price: (price as num?)?.toDouble(),
     );
   }
 }
@@ -669,14 +698,94 @@ final class ScheduleCheckIn extends CoachAction {
   }
 }
 
+/// A notification in the coach's words: a check-in at [at], or without
+/// [at] the notice for when the person goes quiet. The words show on a lock
+/// screen, so [noticeRefusal] holds them to one line with no figure, link or
+/// habit's name.
+final class Notify extends CoachAction {
+  const Notify({
+    required this.text,
+    this.at,
+    this.topic = CheckInTopic.general,
+  });
+
+  final String text;
+
+  /// Local wall-clock time; null for the quiet notice.
+  final DateTime? at;
+  final CheckInTopic topic;
+
+  @override
+  String get type => 'notify';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    if (at case final DateTime t)
+      'at':
+          '${dayKey(t)}T${ScheduleCheckIn._two(t.hour)}:'
+          '${ScheduleCheckIn._two(t.minute)}',
+    'text': text,
+    'topic': topic.name,
+  };
+
+  static Notify? _read(Map<String, Object?> m) {
+    final String? text = textIn(m['text'], maxNotice);
+    final Object? topicRaw = m['topic'];
+    final CheckInTopic? topic = topicRaw == null
+        ? CheckInTopic.general
+        : byName(CheckInTopic.values, topicRaw);
+    if (text == null || topic == null) return null;
+    if (m['at'] == null) return Notify(text: text, topic: topic);
+    final ScheduleCheckIn? when = ScheduleCheckIn._read(<String, Object?>{
+      'at': m['at'],
+      'topic': topic.name,
+    });
+    return when == null ? null : Notify(text: text, at: when.at, topic: topic);
+  }
+}
+
+/// The most a notification's words may be.
+const int maxNotice = 120;
+
+final RegExp _digit = RegExp(r'\p{Nd}', unicode: true);
+
+/// Why [words] may not show on a lock screen, or null: one line, no figure
+/// (no digit at all), no link, and no name in [habits] as a word. The
+/// server's noticeRefusal.
+String? noticeRefusal(String words, Iterable<String> habits) {
+  final String t = words.trim();
+  if (t.contains('\n') || t.contains('\r')) return 'notice_words';
+  if (_digit.hasMatch(t) || SuggestPurchase._link.hasMatch(t)) {
+    return 'notice_words';
+  }
+  for (final String name in habits) {
+    final String n = name.trim();
+    if (n.length < 2) continue;
+    final RegExp word = RegExp(
+      '(?<![\\p{L}\\p{N}])${RegExp.escape(n)}(?![\\p{L}\\p{N}])',
+      caseSensitive: false,
+      unicode: true,
+    );
+    if (word.hasMatch(t)) return 'notice_habit';
+  }
+  return null;
+}
+
 /// The Monday of [day]'s week.
 DateTime mondayOf(DateTime day) =>
     addDays(startOfDay(day), -(day.weekday - DateTime.monday));
 
 /// Why [action] cannot be applied whatever the stored state, or null: the
 /// checks of docs/fitness/coach-contract.md that need only the menu and the
-/// clock. Past days are never touched.
-String? checkAction(CoachAction action, CoachMenu menu, DateTime now) {
+/// clock. Past days are never touched. A notification may name none of
+/// [habits].
+String? checkAction(
+  CoachAction action,
+  CoachMenu menu,
+  DateTime now, {
+  Iterable<String> habits = const <String>[],
+}) {
   final DateTime today = startOfDay(now);
   bool past(DateTime day) => daysBetween(today, day) < 0;
   bool tooFar(DateTime day) => daysBetween(today, day) > planAheadDays;
@@ -737,6 +846,15 @@ String? checkAction(CoachAction action, CoachMenu menu, DateTime now) {
       if (until < const Duration(minutes: 15)) return 'past';
       if (until > const Duration(days: 14)) return 'too_far';
       if (at.hour < 7 || at.hour >= 22) return 'hour';
+    case Notify(:final String text, :final DateTime? at):
+      final String? words = noticeRefusal(text, habits);
+      if (words != null) return words;
+      if (at != null) {
+        final Duration until = at.difference(now);
+        if (until < const Duration(minutes: 15)) return 'past';
+        if (until > const Duration(days: 14)) return 'too_far';
+        if (at.hour < 7 || at.hour >= 22) return 'hour';
+      }
     case Remember() ||
         Forget() ||
         AskIntake() ||
