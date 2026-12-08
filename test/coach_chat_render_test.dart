@@ -22,6 +22,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/train/coach/actions.dart' show Grade;
 import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
@@ -37,8 +38,11 @@ class _Talk extends CoachTalk {
   final TalkResult? result;
 
   @override
-  Future<TalkResult> turn(TurnAsk ask, {CoachTrigger? retryOf}) =>
-      result == null ? Completer<TalkResult>().future : Future.value(result);
+  Future<TalkResult> turn(
+    TurnAsk ask, {
+    CoachTrigger? retryOf,
+    CoachState? written,
+  }) => result == null ? Completer<TalkResult>().future : Future.value(result);
 }
 
 CoachMessage _person(DateTime at, String text) =>

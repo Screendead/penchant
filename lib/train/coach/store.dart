@@ -108,19 +108,24 @@ class FirestoreCoachStore implements CoachStore {
 
   Future<CoachState?> _open(String uid, Map<String, dynamic>? data) async {
     if (data == null) return null;
+    final Object? rev = data['rev'];
+    // A state this key cannot open keeps the stored rev, or the rules refuse
+    // every later write.
+    final CoachState blank = rev is int
+        ? const CoachState().copyWith(rev: rev)
+        : const CoachState();
     final Object? envelope = data[sealedField];
-    if (envelope is! Blob) return const CoachState();
+    if (envelope is! Blob) return blank;
     try {
       final Uint8List bytes = await _fileSealer.openFile(
         envelope.bytes,
         context: sealContext(coachStateCollection, uid),
       );
-      final Object? rev = data['rev'];
       final CoachState state = decodeState(bytes);
       return rev is int ? state.copyWith(rev: rev) : state;
     } catch (e, stack) {
       reportError(e, stack, context: 'while opening the coach state');
-      return const CoachState();
+      return blank;
     }
   }
 
