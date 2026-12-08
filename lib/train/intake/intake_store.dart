@@ -34,16 +34,13 @@ abstract interface class IntakeStore {
 
 /// The person's coach state: loading, then the stored state or
 /// `const CoachState()` when there is none.
-final intakeCoachStateProvider =
-    Provider.autoDispose<AsyncValue<CoachState>>(
-      (ref) => throw UnimplementedError(
-        'intakeCoachStateProvider: wire to the coach store',
-      ),
-    );
+final intakeCoachStateProvider = Provider.autoDispose<AsyncValue<CoachState>>(
+  (ref) => throw UnimplementedError(
+    'intakeCoachStateProvider: wire to the coach store',
+  ),
+);
 
-final intakeStoreProvider =
-    Provider.autoDispose<IntakeStore>(
-      (ref) => throw UnimplementedError(
-        'intakeStoreProvider: wire to the coach store',
-      ),
-    );
+final intakeStoreProvider = Provider.autoDispose<IntakeStore>(
+  (ref) =>
+      throw UnimplementedError('intakeStoreProvider: wire to the coach store'),
+);

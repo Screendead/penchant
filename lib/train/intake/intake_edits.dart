@@ -115,8 +115,7 @@ CoachEdit answerEdit(String id, IntakeAnswer? answer, {DateTime? roundStart}) =>
     );
 
 CoachEdit finishEdit(DateTime now, {required bool reask}) =>
-    (CoachState c) =>
-        withIntake(c, finished(c.intake, now, reask: reask));
+    (CoachState c) => withIntake(c, finished(c.intake, now, reask: reask));
 
 CoachEdit runsPlanEdit(bool on, DateTime now) =>
     (CoachState c) => withIntake(c, c.intake, runsPlan: on, now: now);
@@ -124,11 +123,12 @@ CoachEdit runsPlanEdit(bool on, DateTime now) =>
 const String habitsShareId = 'habits.share';
 
 /// Questions asked in [mode], in order.
-List<IntakeQuestion> askedIn(IntakeMode mode, IntakeState state) => <IntakeQuestion>[
-  for (final IntakeQuestion q in intakeBank)
-    if (mode != IntakeMode.reask || q.reask) q,
-  if (mode != IntakeMode.reask) ...state.coachQuestions,
-];
+List<IntakeQuestion> askedIn(IntakeMode mode, IntakeState state) =>
+    <IntakeQuestion>[
+      for (final IntakeQuestion q in intakeBank)
+        if (mode != IntakeMode.reask || q.reask) q,
+      if (mode != IntakeMode.reask) ...state.coachQuestions,
+    ];
 
 /// Whether [a] holds an answer, as opposed to a skip.
 bool given(IntakeAnswer? a) => a != null && !a.skipped;
@@ -184,7 +184,9 @@ TrainingProfile? profileFromIntake(
       (bodyKg != null && bodyKg != p.bodyKg) ||
       (restingHr != null && restingHr != p.restingHr) ||
       (equipment != null && !_same(equipment, p.equipment)) ||
-      (weekdays != null && weekdays.isNotEmpty && !_same(weekdays, p.weekdays)) ||
+      (weekdays != null &&
+          weekdays.isNotEmpty &&
+          !_same(weekdays, p.weekdays)) ||
       (trainAt != null && trainAt != p.trainAtMinute);
   if (!changed) return null;
   return p.copyWith(

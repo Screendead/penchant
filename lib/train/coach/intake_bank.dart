@@ -193,7 +193,8 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     id: 'health.restingHr',
     section: IntakeSection.health,
     kind: IntakeKind.number,
-    text: 'Your resting heart rate, if you know it: first thing, before you get up.',
+    text:
+        'Your resting heart rate, if you know it: first thing, before you get up.',
     low: 30,
     high: 120,
     unit: 'bpm',
@@ -995,12 +996,7 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     section: IntakeSection.motivation,
     kind: IntakeKind.choice,
     text: 'Who knows you are doing this?',
-    choices: <String>[
-      'Nobody',
-      'A partner or family',
-      'Friends',
-      'Everyone',
-    ],
+    choices: <String>['Nobody', 'A partner or family', 'Friends', 'Everyone'],
   ),
 
   // now
@@ -1128,7 +1124,8 @@ String intakeSectionLead(IntakeSection s) => switch (s) {
   IntakeSection.activity => 'How much you move outside training.',
   IntakeSection.strength =>
     'Do the tests if you can, today. Guesses make a worse plan.',
-  IntakeSection.diet => 'Food, honestly. The coach can’t fix what it can’t see.',
+  IntakeSection.diet =>
+    'Food, honestly. The coach can’t fix what it can’t see.',
   IntakeSection.sleep => 'Recovery starts here.',
   IntakeSection.habits => 'What else is pulling on you.',
   IntakeSection.schedule => 'Real time, not hopeful time.',

@@ -57,6 +57,8 @@ import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/design/motion_binding.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
+import 'package:tracker/train/intake/intake_edits.dart';
+import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/train_nudges.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_watch.dart';
@@ -305,7 +307,8 @@ Route<void> generateRoute(RouteSettings settings) {
   }
   // Forms that save or discard open as modals; pages to browse push.
   return DialPageRoute<void>(
-    fullscreenDialog: page is ViceForm || page is EditVice,
+    fullscreenDialog:
+        page is ViceForm || page is EditVice || page is IntakePage,
     settings: settings,
     builder: (_) => page,
   );
@@ -332,6 +335,12 @@ Widget routePage(String? name, {DateTime? now}) {
       return const NoteSearchPage();
     case ['train']:
       return const TrainPage();
+    case ['train', 'intake']:
+      return const IntakePage();
+    case ['train', 'intake', 'now']:
+      return const IntakePage(mode: IntakeMode.reask);
+    case ['train', 'answers']:
+      return const IntakePage(mode: IntakeMode.review);
     case ['ask']:
       return const AskPage();
     case ['letter']:
