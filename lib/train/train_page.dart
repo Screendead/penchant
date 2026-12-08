@@ -111,8 +111,7 @@ class TrainPage extends ConsumerStatefulWidget {
       'again without it.';
   static const String loadFailed = 'Train could not load';
 
-  static const String setupLine =
-      'A few details, and your plan starts today.';
+  static const String setupLine = 'A few details, and your plan starts today.';
 
   @override
   ConsumerState<TrainPage> createState() => _TrainPageState();

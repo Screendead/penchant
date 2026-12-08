@@ -19,11 +19,7 @@ const List<Choice<int>> placementChoices = <Choice<int>>[
     'I’m active',
     detail: 'Long or brisk walks, sport or the gym now and then',
   ),
-  Choice<int>(
-    7,
-    'I train most weeks',
-    detail: 'Running, cycling or the gym',
-  ),
+  Choice<int>(7, 'I train most weeks', detail: 'Running, cycling or the gym'),
 ];
 
 const String placementQuestion = 'Where are you starting from?';

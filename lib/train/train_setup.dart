@@ -607,11 +607,7 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
       );
       if (agreed != true || !mounted) return;
     }
-    await saveTrainingProfile(
-      ref,
-      messenger,
-      p.copyWith(coachSeesHealth: on),
-    );
+    await saveTrainingProfile(ref, messenger, p.copyWith(coachSeesHealth: on));
   }
 
   @override

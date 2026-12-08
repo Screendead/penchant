@@ -3,13 +3,14 @@ import 'package:tracker/account/account.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/programme.dart';
 
 void main() {
   final TrainingProfile profile = TrainingProfile(
-    gate: GateOutcome.pacing,
-    screenedAt: DateTime.utc(2026, 12, 1, 9, 30),
+    weekSetAt: DateTime.utc(2026, 12, 1, 9, 30),
     startedOn: DateTime(2026, 12, 7),
     birthYear: 1990,
+    startWeek: 5,
     restingHr: 58,
     bodyKg: 72.5,
     trainAtMinute: 7 * 60 + 15,
@@ -18,8 +19,6 @@ void main() {
     cardio: CardioActivity.cycling,
     notify: false,
     coachSeesHealth: true,
-    pacingFromMinutes: 30,
-    pacingSeen: true,
   );
 
   group('TrainingProfile', () {
@@ -27,8 +26,8 @@ void main() {
       final TrainingProfile read = readTrainingProfile(
         trainingProfileContent(profile),
       )!;
-      expect(read.gate, profile.gate);
-      expect(read.screenedAt.isAtSameMomentAs(profile.screenedAt), isTrue);
+      expect(read.weekSetAt.isAtSameMomentAs(profile.weekSetAt), isTrue);
+      expect(read.startWeek, 5);
       expect(read.startedOn, profile.startedOn);
       expect(read.startedOn.hour, 0);
       expect(read.birthYear, 1990);
@@ -40,9 +39,6 @@ void main() {
       expect(read.cardio, CardioActivity.cycling);
       expect(read.notify, isFalse);
       expect(read.coachSeesHealth, isTrue);
-      expect(read.pacingFromMinutes, 30);
-      expect(read.pacingSeen, isTrue);
-      expect(read.track, Track.pacing);
     });
 
     test('reads a profile saved before the coach as not sharing Health', () {
@@ -60,21 +56,38 @@ void main() {
       );
     });
 
-    test('reads a profile saved before the pacing walk as having none', () {
-      expect(
-        readTrainingProfile(
-          <String, Object?>{...trainingProfileContent(profile)}
-            ..remove(pacingFromField),
-        )!.pacingFromMinutes,
-        isNull,
-      );
-      expect(
-        readTrainingProfile(<String, Object?>{
-          ...trainingProfileContent(profile),
-          pacingFromField: -5,
-        })!.pacingFromMinutes,
-        isNull,
-      );
+    test('reads a profile from before placement, whatever the screen said', () {
+      final Map<String, Object?> old = <String, Object?>{
+        ...trainingProfileContent(profile),
+        gateField: 'seeDoctor',
+        'pacingFrom': 20,
+        'pacingSeen': true,
+      }..remove(startWeekField);
+      final TrainingProfile read = readTrainingProfile(old)!;
+      expect(read.startWeek, isNull);
+      expect(read.birthYear, 1990);
+      for (final String gate in <String>['pacing', 'normal', 'unknown']) {
+        expect(
+          readTrainingProfile(<String, Object?>{...old, gateField: gate}),
+          isNotNull,
+        );
+      }
+      final TrainingProfile noTime = readTrainingProfile(
+        <String, Object?>{...old}
+          ..remove(gateField)
+          ..remove(weekSetAtField),
+      )!;
+      expect(noTime.weekSetAt, profile.startedOn);
+    });
+
+    test('clamps the start week to the programme', () {
+      Object? week(Object? stored) => readTrainingProfile(<String, Object?>{
+        ...trainingProfileContent(profile),
+        startWeekField: stored,
+      })!.startWeek;
+      expect(week(0), 1);
+      expect(week(99), programmeWeeks());
+      expect(week('5'), isNull);
     });
 
     test('seals only the fields sealed.dart lists', () {
@@ -84,24 +97,15 @@ void main() {
       );
     });
 
-    test('is null without the screen, its time, the start or birth year', () {
+    test('is null without the start or birth year', () {
       final Map<String, Object?> good = trainingProfileContent(profile);
-      for (final String key in <String>[
-        gateField,
-        screenedAtField,
-        startedOnField,
-        birthYearField,
-      ]) {
+      for (final String key in <String>[startedOnField, birthYearField]) {
         expect(
           readTrainingProfile(<String, Object?>{...good}..remove(key)),
           isNull,
           reason: key,
         );
       }
-      expect(
-        readTrainingProfile(<String, Object?>{...good, gateField: 'unknown'}),
-        isNull,
-      );
       expect(
         readTrainingProfile(<String, Object?>{
           ...good,
@@ -168,23 +172,6 @@ void main() {
       expect(
         read.feltNextDayAt!.isAtSameMomentAs(DateTime.utc(2026, 12, 9, 8)),
         isTrue,
-      );
-    });
-
-    test('reads a profile saved before the pacing walk as having none', () {
-      expect(
-        readTrainingProfile(
-          <String, Object?>{...trainingProfileContent(profile)}
-            ..remove(pacingFromField),
-        )!.pacingFromMinutes,
-        isNull,
-      );
-      expect(
-        readTrainingProfile(<String, Object?>{
-          ...trainingProfileContent(profile),
-          pacingFromField: -5,
-        })!.pacingFromMinutes,
-        isNull,
       );
     });
 

@@ -494,7 +494,6 @@ String? _cleanNote(String? note) {
   return t.length <= _noteMax ? t : t.substring(0, _noteMax).trimRight();
 }
 
-
 /// The one request the coach is sent. What it holds is all that leaves the
 /// device: the plan as served (week, lighter week, readiness as a
 /// word, the coming sessions' titles, minutes and steps), the last 14 days'

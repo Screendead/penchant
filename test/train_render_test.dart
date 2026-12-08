@@ -24,7 +24,6 @@ import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/train/coach.dart';
-import 'package:tracker/train/gate.dart';
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -39,7 +38,6 @@ import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
-import 'package:tracker/train/widgets/gate_cards.dart';
 import 'package:tracker/train/widgets/meal_card.dart';
 import 'package:tracker/train/widgets/progress_card.dart';
 import 'package:tracker/train/widgets/session_blocks.dart';
@@ -260,7 +258,6 @@ const SessionPlan _snack = SessionPlan(
 List<SessionPlan> _week10() {
   final List<SessionPlan> all = weekSessions(
     10,
-    Track.normal,
     equipment: const <Equipment>{Equipment.dumbbells, Equipment.pullUpBar},
     cardio: CardioActivity.walking,
   );
@@ -312,10 +309,10 @@ final List<SessionLog> _logs = <SessionLog>[
 ];
 
 final TrainingProfile _profile = TrainingProfile(
-  gate: GateOutcome.normal,
-  screenedAt: DateTime(2026, 9, 28),
+  weekSetAt: DateTime(2026, 9, 28),
   startedOn: DateTime(2026, 9, 28),
   birthYear: 1996,
+  startWeek: 1,
   bodyKg: 65,
 );
 
@@ -444,121 +441,9 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       _gap(),
       const ProgressCard(week: 1, weeks: 16, sessionsDone: 1),
       _gap(),
-      const ProgressCard(week: 6, weeks: null, sessionsDone: 19),
-      _gap(),
-      const ProgressCard(
-        week: 9,
-        weeks: 16,
-        sessionsDone: 37,
-        pausedWhy:
-            'Paused since Monday’s check-in. See a doctor, then go through '
-            'the safety questions again.',
-      ),
+      const ProgressCard(week: 9, weeks: 16, sessionsDone: 37),
       _gap(),
       MealCard(guide: nutritionFor(_profile, strengthDay: true)),
-    ],
-    act: null,
-    sheet: false,
-  ),
-  'gate-yes-no': (
-    build: () => <Widget>[
-      GateQuestionCard(
-        question: gateQuestions.firstWhere(
-          (GateQuestion q) => q.kind == GateAnswerKind.yesNo,
-        ),
-        answer: false,
-        onAnswer: (Object _) {},
-        number: 1,
-        of: gateQuestions.length,
-      ),
-      _gap(),
-      GateQuestionCard(
-        question: gateQuestions.firstWhere(
-          (GateQuestion q) => q.detail != null,
-        ),
-        answer: null,
-        onAnswer: (Object _) {},
-        number: 7,
-        of: gateQuestions.length,
-      ),
-    ],
-    act: null,
-    sheet: false,
-  ),
-  'gate-scale': (
-    build: () => <Widget>[
-      GateQuestionCard(
-        question: gateQuestions.firstWhere(
-          (GateQuestion q) => q.kind == GateAnswerKind.frequencySeverity,
-        ),
-        answer: (frequency: 1, severity: 0),
-        onAnswer: (Object _) {},
-        number: 9,
-        of: gateQuestions.length,
-      ),
-    ],
-    act: null,
-    sheet: false,
-  ),
-  'gate-choice': (
-    build: () => <Widget>[
-      GateQuestionCard(
-        question: gateWorseFor,
-        answer: 2,
-        onAnswer: (Object _) {},
-        number: 14,
-        of: 17,
-      ),
-      const SizedBox(height: 16),
-      GateQuestionCard(
-        question: gatePacingFrom,
-        answer: null,
-        onAnswer: (Object _) {},
-        number: 17,
-        of: 17,
-      ),
-    ],
-    act: null,
-    sheet: false,
-  ),
-  'result-doctor': (
-    build: () => <Widget>[
-      GateResultCard(
-        result: const GateResult(
-          GateOutcome.seeDoctor,
-          reasons: <String>[
-            'Chest pain or tightness since your illness.',
-            'Breathless out of proportion to what you were doing.',
-          ],
-        ),
-        action: OutlinedButton(
-          onPressed: () {},
-          child: const Text('A doctor has cleared me'),
-        ),
-      ),
-    ],
-    act: null,
-    sheet: false,
-  ),
-  'result-others': (
-    build: () => <Widget>[
-      GateResultCard(
-        result: const GateResult(
-          GateOutcome.pacing,
-          reasons: <String>[
-            'Next-day soreness or fatigue after everyday activities, about '
-                'half the time or more.',
-          ],
-        ),
-        action: _action('Start pacing'),
-      ),
-      _gap(),
-      const GateResultCard(result: GateResult(GateOutcome.normal, waitDays: 5)),
-      _gap(),
-      GateResultCard(
-        result: const GateResult(GateOutcome.normal),
-        action: _action('Set up Train'),
-      ),
     ],
     act: null,
     sheet: false,
@@ -577,7 +462,6 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Slider), const Offset(60, 0));
       await _tap(tester, find.text('Fine'));
-      await _tap(tester, find.text('No'));
     },
     sheet: true,
   ),
@@ -611,24 +495,18 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     build: () => <Widget>[
       NextDayCheckSheet(
         sessionTitle: _intervals.title,
-        onSubmit: (NextDayAnswer _) {},
+        onSubmit: (Felt _) {},
         onClose: () {},
       ),
     ],
     act: (WidgetTester tester) async {
       await _tap(tester, find.text('Drained'));
-      await _tap(tester, find.text('Yes'));
     },
     sheet: true,
   ),
   'coach-empty': (build: () => <Widget>[_coachCard()], act: null, sheet: false),
   'coach-note': (
     build: () => <Widget>[_coachCard(note: _coachNote)],
-    act: null,
-    sheet: false,
-  ),
-  'coach-stopped': (
-    build: () => <Widget>[_coachCard(note: _coachNote, stopped: true)],
     act: null,
     sheet: false,
   ),
@@ -645,7 +523,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'coach-ask': (
     build: () => <Widget>[
       CoachAskSheet(
-        onAsk: (String _) async => const CoachStop(),
+        onAsk: (String _) async => const CoachFailed(CoachFailure.other),
         onClose: () {},
       ),
     ],
@@ -655,7 +533,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'coach-ask-answer': (
     build: () => <Widget>[
       CoachAskSheet(
-        onAsk: (String _) async => const CoachStop(),
+        onAsk: (String _) async => const CoachFailed(CoachFailure.other),
         onClose: () {},
         question: 'Can I swap today’s walk for a bike ride?',
         answer: const CoachAskAnswer(
@@ -669,22 +547,10 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     act: null,
     sheet: true,
   ),
-  'coach-ask-stop': (
-    build: () => <Widget>[
-      CoachAskSheet(
-        onAsk: (String _) async => const CoachStop(),
-        onClose: () {},
-        question: 'My chest felt tight on the hill yesterday',
-        answer: const CoachStop(),
-      ),
-    ],
-    act: null,
-    sheet: true,
-  ),
   'coach-ask-enough': (
     build: () => <Widget>[
       CoachAskSheet(
-        onAsk: (String _) async => const CoachStop(),
+        onAsk: (String _) async => const CoachFailed(CoachFailure.other),
         onClose: () {},
         question: 'I missed Tuesday',
         answer: const CoachFailed(CoachFailure.enough),
@@ -710,19 +576,15 @@ final CoachNote _coachNote = CoachNote(
   sawHealth: true,
 );
 
-Widget _coachCard({
-  CoachReach reach = CoachReach.ready,
-  CoachNote? note,
-  bool stopped = false,
-}) => CoachCard(
-  reach: reach,
-  today: _now,
-  note: note,
-  stopped: stopped,
-  onReview: (BuildContext _) {},
-  onAsk: (BuildContext _) {},
-  onAccount: () {},
-);
+Widget _coachCard({CoachReach reach = CoachReach.ready, CoachNote? note}) =>
+    CoachCard(
+      reach: reach,
+      today: _now,
+      note: note,
+      onReview: (BuildContext _) {},
+      onAsk: (BuildContext _) {},
+      onAccount: () {},
+    );
 
 // ---------------------------------------------------------------------------
 // The whole page, against the real engine.
@@ -753,14 +615,14 @@ class _FakeWatch implements WatchWorkouts {
 }
 
 TrainingProfile _pageProfile({
-  GateOutcome gate = GateOutcome.normal,
-  DateTime? startedOn,
+  DateTime? weekSetAt,
+  int? startWeek = 1,
   Set<int> weekdays = const <int>{2, 4, 6},
 }) => TrainingProfile(
-  gate: gate,
-  screenedAt: DateTime(2026, 9, 29, 8),
-  startedOn: startedOn ?? DateTime(2026, 9, 29),
+  weekSetAt: weekSetAt ?? DateTime(2026, 9, 29, 8),
+  startedOn: DateTime(2026, 9, 29),
   birthYear: 1996,
+  startWeek: startWeek,
   bodyKg: 65,
   weekdays: weekdays,
   equipment: const <Equipment>{Equipment.dumbbells, Equipment.pullUpBar},
@@ -799,7 +661,6 @@ final TrainingProfile _week10Profile = _pageProfile();
 List<SessionLog> _week10Logs(TrainingProfile p, {required bool today}) {
   final List<SessionPlan> week = weekSessions(
     10,
-    Track.normal,
     equipment: p.equipment,
     cardio: p.cardio,
   );
@@ -861,18 +722,6 @@ _Page _page({
   act: act,
 );
 
-Future<void> _answer(WidgetTester tester, int count) async {
-  for (int i = 0; i < count; i++) {
-    if (find.text(gateFrequencyLabels.first).evaluate().isNotEmpty) {
-      await _tap(tester, find.text(gateFrequencyLabels.first));
-      await _tap(tester, find.text(gateSeverityLabels.first));
-    } else {
-      await _tap(tester, find.text('No'));
-    }
-    await _tap(tester, find.text('Next'));
-  }
-}
-
 // Yesterday evening's session, done, its next-day check still open.
 List<SessionLog> _awaiting(TrainingProfile p) {
   final List<SessionLog> logs = _week10Logs(p, today: false);
@@ -910,39 +759,25 @@ List<SessionLog> _flagged(TrainingProfile p, {Felt? after, Felt? nextDay}) {
 }
 
 final Map<String, _Page> _pages = <String, _Page>{
-  'page-gate-intro': _page(),
-  'page-gate-question': _page(
-    act: (WidgetTester tester) async {
-      await _tap(tester, find.text('Begin'));
-      await _answer(tester, 6);
-      await _tap(tester, find.text('No'));
-    },
-  ),
-  'page-gate-scale': _page(
-    act: (WidgetTester tester) async {
-      await _tap(tester, find.text('Begin'));
-      await _answer(tester, 8);
-      await _tap(tester, find.text(gateFrequencyLabels[1]));
-    },
-  ),
-  'page-gate-result': _page(
-    act: (WidgetTester tester) async {
-      await _tap(tester, find.text('Begin'));
-      await _answer(tester, gateQuestions.length);
-    },
-  ),
   'page-setup': _page(
     act: (WidgetTester tester) async {
-      await _tap(tester, find.text('Begin'));
-      await _answer(tester, gateQuestions.length);
-      await _tap(tester, find.text('Set up your plan'));
+      await _tap(tester, find.text('I’m active'));
       await tester.enterText(find.byType(TextField).first, '1996');
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
     },
   ),
-  'page-week-1': _page(profile: _pageProfile(startedOn: DateTime(2026, 12, 8))),
+  'page-week-1': _page(
+    profile: _pageProfile(weekSetAt: DateTime(2026, 12, 8, 8)),
+  ),
+  'page-week-5': _page(
+    profile: _pageProfile(weekSetAt: DateTime(2026, 12, 8, 8), startWeek: 5),
+  ),
+  'page-placement': _page(
+    profile: _pageProfile(startWeek: null),
+    logs: _week10Logs(_week10Profile, today: false),
+  ),
   'page-day': _page(
     profile: _week10Profile,
     logs: _week10Logs(_week10Profile, today: false),
@@ -971,11 +806,7 @@ final Map<String, _Page> _pages = <String, _Page>{
       ).first.id,
     },
   ),
-  'page-stopped': _page(
-    profile: _week10Profile,
-    logs: _flagged(_week10Profile, after: Felt.worse),
-  ),
-  'page-moved-to-pacing': _page(
+  'page-dropped-back': _page(
     profile: _week10Profile,
     logs: _flagged(_week10Profile, nextDay: Felt.worse),
   ),
@@ -1006,11 +837,6 @@ final Map<String, _Page> _pages = <String, _Page>{
     act: (WidgetTester tester) async {
       await _tap(tester, find.text(TrainPage.logLabel));
     },
-  ),
-  'page-pacing': _page(profile: _pageProfile(gate: GateOutcome.pacing)),
-  'page-see-doctor': _page(profile: _pageProfile(gate: GateOutcome.seeDoctor)),
-  'page-not-started': _page(
-    profile: _pageProfile(startedOn: DateTime(2026, 12, 13)),
   ),
   'page-settings': _page(
     profile: _week10Profile,
