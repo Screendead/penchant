@@ -961,6 +961,193 @@
       ]
     },
     {
+      "name": "blocks and re-tests",
+      "reply": {
+        "message": "Your block.",
+        "actions": [
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 10,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 4,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 4,
+                "name": "Phase 1",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 2,
+                "name": "Phase 2",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal.",
+            "retests": [
+              {
+                "day": "2026-12-14",
+                "title": "Timed 5 km walk-run",
+                "measure": "minutes"
+              },
+              {
+                "day": "2027-02-19",
+                "title": "Goblet squat 5-rep max",
+                "measure": "kg"
+              }
+            ]
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-21",
+            "weeks": 10,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 4,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 4,
+                "name": "Phase 1",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 2,
+                "name": "Phase 2",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal."
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 10,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 4,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              },
+              {
+                "weeks": 4,
+                "name": "Phase 1",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal."
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-07",
+            "weeks": 8,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 8,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal.",
+            "retests": [
+              {
+                "day": "2026-12-08",
+                "title": "Timed 5 km walk-run",
+                "measure": "minutes"
+              }
+            ]
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 8,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 8,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal.",
+            "retests": [
+              {
+                "day": "2027-02-08",
+                "title": "Timed 5 km walk-run",
+                "measure": "minutes"
+              }
+            ]
+          },
+          {
+            "type": "set_block",
+            "start": "2026-12-14",
+            "weeks": 13,
+            "goal": "Run 5 km in under 30 minutes.",
+            "phases": [
+              {
+                "weeks": 13,
+                "name": "Phase 0",
+                "focus": "Build the base."
+              }
+            ],
+            "why": "Ten weeks to the 5 km goal."
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-12-09",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-12-10",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-11-20",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "x1",
+            "day": "2026-12-09",
+            "value": 31.5
+          },
+          {
+            "type": "record_retest",
+            "retest": "t1",
+            "day": "2026-12-09",
+            "value": 0
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "week_start",
+        "phases",
+        "past",
+        "day",
+        "shape",
+        null,
+        "future",
+        "too_old",
+        "shape",
+        "shape"
+      ]
+    },
+    {
       "name": "past twelve actions",
       "reply": {
         "message": "Lots.",
@@ -1695,6 +1882,16 @@
           "date": "2026-12-07",
           "value": 42.0
         }
+      ],
+      "bodyKg": [
+        {
+          "weekStart": "2026-11-30",
+          "meanKg": 82.0
+        },
+        {
+          "weekStart": "2026-12-07",
+          "meanKg": 81.7
+        }
       ]
     },
     "habits": [
@@ -1834,6 +2031,94 @@
           }
         ]
       }
-    ]
+    ],
+    "findings": [
+      {
+        "habit": "Beer",
+        "outcome": "heartRateVariabilitySDNN",
+        "kind": "use",
+        "lagDays": 1,
+        "effect": -6.25,
+        "low": -9.1,
+        "high": -3.4,
+        "unit": "ms",
+        "days": 88,
+        "pValue": 0.0012,
+        "statement": "On days after Beer, your heart rate variability averages 6 ms lower."
+      },
+      {
+        "habit": "Beer",
+        "outcome": "trainMissed",
+        "kind": "use",
+        "lagDays": 1,
+        "effect": 31,
+        "low": 12,
+        "high": 50,
+        "unit": "percentage points",
+        "days": 30,
+        "pValue": 0.004,
+        "statement": "On days after Beer, your share of Train sessions skipped or cut short averages 31 percentage points higher."
+      }
+    ],
+    "calendar": {
+      "busy": [
+        {
+          "start": "2026-12-08T18:30",
+          "end": "2026-12-08T19:00"
+        },
+        {
+          "start": "2026-12-09T09:00",
+          "end": "2026-12-09T12:00"
+        }
+      ]
+    },
+    "block": {
+      "start": "2026-12-07",
+      "weeks": 10,
+      "week": 1,
+      "goal": "Run 5 km in under 30 minutes.",
+      "phases": [
+        {
+          "weeks": 4,
+          "name": "Base",
+          "focus": "Easy miles, form."
+        },
+        {
+          "weeks": 4,
+          "name": "Build",
+          "focus": "Intervals, heavier legs."
+        },
+        {
+          "weeks": 2,
+          "name": "Peak",
+          "focus": "Race pace."
+        }
+      ],
+      "retests": [
+        {
+          "id": "t1",
+          "day": "2026-12-08",
+          "title": "Timed 5 km walk-run",
+          "measure": "minutes",
+          "placed": false,
+          "result": 34.5
+        },
+        {
+          "id": "t2",
+          "day": "2027-02-12",
+          "title": "Timed 5 km walk-run",
+          "measure": "minutes",
+          "placed": false
+        }
+      ],
+      "results": [
+        {
+          "title": "Timed 5 km walk-run",
+          "measure": "minutes",
+          "day": "2026-12-08",
+          "value": 34.5
+        }
+      ]
+    }
   }
 }

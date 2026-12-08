@@ -145,6 +145,30 @@ void main() {
         'at': '2026-12-09T08:00',
         'topic': 'session',
       },
+      <String, Object?>{
+        'type': 'set_block',
+        'start': '2026-12-14',
+        'weeks': 10,
+        'goal': 'Run 5 km in under 30 minutes.',
+        'phases': <Object?>[
+          <String, Object?>{'weeks': 4, 'name': 'Base', 'focus': 'Easy miles.'},
+          <String, Object?>{'weeks': 6, 'name': 'Build', 'focus': 'Intervals.'},
+        ],
+        'retests': <Object?>[
+          <String, Object?>{
+            'day': '2027-02-19',
+            'title': 'Timed 5 km walk-run',
+            'measure': 'minutes',
+          },
+        ],
+        'why': 'Ten weeks to the goal.',
+      },
+      <String, Object?>{
+        'type': 'record_retest',
+        'retest': 't1',
+        'day': '2026-12-08',
+        'value': 34.5,
+      },
     ];
 
     test('every type has a sample', () {

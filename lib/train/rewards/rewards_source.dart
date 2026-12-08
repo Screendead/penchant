@@ -9,6 +9,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
@@ -115,6 +116,8 @@ class RewardsView {
     required this.medals,
     required this.verdicts,
     required this.commendations,
+    this.block,
+    this.retestResults = const <RetestResult>[],
   });
 
   factory RewardsView.of(RewardsInputs inputs) {
@@ -130,6 +133,8 @@ class RewardsView {
       medals: <MedalAward>[...inputs.state.medals, ...report.newMedals],
       verdicts: inputs.state.verdicts,
       commendations: inputs.state.commendations,
+      block: inputs.state.block,
+      retestResults: inputs.state.retestResults,
     );
   }
 
@@ -139,6 +144,8 @@ class RewardsView {
   final List<MedalAward> medals;
   final List<VerdictRecord> verdicts;
   final List<CommendationRecord> commendations;
+  final TrainingBlock? block;
+  final List<RetestResult> retestResults;
 
   CoachStats get stats => report.stats;
   List<OwedSession> get owed => report.owed;

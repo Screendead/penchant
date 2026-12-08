@@ -273,11 +273,8 @@ List<DailyOutcome> withEnoughMood(List<DailyOutcome> outcomes) =>
 
 /// [withEnoughMood], and likewise without [trainMissedId] under
 /// [minTrainingDays] days or with every day's share the same.
-List<DailyOutcome> withEnough(List<DailyOutcome> outcomes) => _withEnough(
-  withEnoughMood(outcomes),
-  trainMissedId,
-  minTrainingDays,
-);
+List<DailyOutcome> withEnough(List<DailyOutcome> outcomes) =>
+    _withEnough(withEnoughMood(outcomes), trainMissedId, minTrainingDays);
 
 List<DailyOutcome> _withEnough(
   List<DailyOutcome> outcomes,

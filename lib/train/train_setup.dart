@@ -12,6 +12,8 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
@@ -526,37 +528,67 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
       'Claude your age, weight, training days and kit, your intake answers, '
       'its notes on you, your plan for the next two weeks, the last four '
       'weeks’ sessions with your notes, your meals for the last week and your '
-      'last 20 messages, and Health and habits if they are on below. Off, '
-      'nothing goes until you message it.';
+      'last 20 messages, and Health, habits and calendar busy times if they '
+      'are on below. Off, nothing goes until you message it.';
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =
-      'Heart, sleep and VO2max trends, and 14 days of steps and workout '
-      'minutes.';
+      'Heart, sleep, VO2max and weight trends, and 14 days of steps and '
+      'workout minutes.';
   static const String healthAgainSubtitle =
-      'Your coach can also see daily steps and workout minutes. Tap to '
-      'choose; until then it gets the weekly trends alone.';
+      'Your coach can now also see daily steps, workout minutes and your '
+      'weekly weight. Tap to choose; until then it gets what you agreed to '
+      'before.';
   static const String healthTitle = 'Share Health with your coach?';
-  static const String healthAgainTitle = 'Share steps and workouts too?';
+  static const String healthAgainTitle = 'Share steps, workouts and weight?';
   static const String healthDisclosure =
       'Each time you ask your coach, or it acts on its own, these go to '
       'Penchant’s server and on to Anthropic’s Claude: your average heart '
       'rate variability, resting heart rate and sleep for the last week and '
       'the week before; your VO2max over the last four weeks and the four '
-      'before; and your steps and workout minutes for each of the last 14 '
-      'days. Workout distance stays on this device, for your medals. Nothing '
-      'else from Health is sent. Anthropic does not use it for training and '
+      'before; your steps and workout minutes for each of the last 14 days; '
+      'and your average weight for each of the last 12 weeks. While you also '
+      'share habits, what Insights found about how they go with your sleep '
+      'and heart goes too. Workout distance stays on this device, for your '
+      'medals. Nothing else from Health is sent. Anthropic does not use it for training and '
       'deletes it within 30 days. Switch this off to stop sending.';
   static const String habitsLabel = 'Share habits with your coach';
   static const String habitsSubtitle =
-      'Each habit’s daily totals for the last 28 days.';
+      'Each habit’s daily totals for the last 28 days, and what Insights '
+      'found about them.';
+  static const String habitsAgainSubtitle =
+      'Your coach can now also see what Insights found about your habits. '
+      'Tap to choose; until then it gets the daily totals alone.';
   static const String habitsTitle = 'Share habits with your coach?';
+  static const String habitsAgainTitle = 'Share what Insights found too?';
   static const String habitsDisclosure =
       'Each time you message your coach, or it acts on its own, this goes to '
       'Penchant’s server and on to Anthropic’s Claude: the name and unit of '
-      'each habit you track, and its total for each of the last 28 days. No '
-      'times, notes, tags, triggers, urges or check-ins, and never in a '
-      'notification. Anthropic does not use it for training and deletes it '
+      'each habit you track, and its total for each of the last 28 days; and '
+      'what Insights last found on this device about how each habit goes '
+      'with your sleep, heart rate variability, resting heart rate and '
+      'skipped or cut-short Train sessions: the size of the effect, how sure '
+      'it is, and Insights’ sentence for it. Findings on sleep and heart go '
+      'only while you share Health too. No times, notes, tags, triggers, '
+      'urges or check-ins, and never in a notification. Anthropic does not use it for training and deletes it '
       'within 30 days. Switch this off to stop sending.';
+  static const String calendarLabel =
+      'Share calendar busy times with your coach';
+  static const String calendarSubtitle =
+      'When you’re busy over the next two weeks, so sessions go around it.';
+  static const String calendarMacSubtitle =
+      'Turn it on on your iPhone, where Penchant can read your calendar.';
+  static const String calendarTitle = 'Share calendar busy times?';
+  static const String calendarDisclosure =
+      'Each time you message your coach, or it acts on its own, this goes to '
+      'Penchant’s server and on to Anthropic’s Claude: the start and end of '
+      'each busy stretch in your calendars over the next 14 days, with '
+      'overlapping events joined into one. Never a title, place, note, '
+      'attendee or which calendar it is in, and never in a notification. '
+      'Anthropic does not use it for training and deletes it within 30 days. '
+      'Switch this off to stop sending.';
+  static const String calendarDenied =
+      'Penchant can’t read your calendar. Allow it in Settings, Privacy & '
+      'Security, Calendars.';
   static const String turnOn = 'Turn on';
   static const String notNow = 'Not now';
   static const String coachFoot =
@@ -680,10 +712,12 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
   Future<void> _runsPlan(bool on) => _coachEdit(runsPlanEdit(on, clock.now()));
 
   // The intake's habits question and this switch are one answer.
-  Future<void> _shareHabits(bool on) async {
+  Future<void> _shareHabits(bool on, {bool again = false}) async {
     if (on &&
         !await _agree(
-          TrainSettingsPage.habitsTitle,
+          again
+              ? TrainSettingsPage.habitsAgainTitle
+              : TrainSettingsPage.habitsTitle,
           TrainSettingsPage.habitsDisclosure,
         )) {
       return;
@@ -692,6 +726,36 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
     await _coachEdit(
       answerEdit(habitsShareId, IntakeAnswer(at: clock.now(), yes: on)),
     );
+  }
+
+  // Turning it on asks for calendar access where it was never answered.
+  Future<void> _shareCalendar(CalendarSource? source, bool on) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    if (on) {
+      if (source == null) return;
+      if (!await _agree(
+        TrainSettingsPage.calendarTitle,
+        TrainSettingsPage.calendarDisclosure,
+      )) {
+        return;
+      }
+      bool allowed;
+      try {
+        allowed =
+            await source.access() == CalendarAccess.full ||
+            await source.requestAccess();
+      } catch (_) {
+        allowed = false;
+      }
+      if (!allowed) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text(TrainSettingsPage.calendarDenied)),
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
+    await _coachEdit((CoachState c) => c.copyWith(seesCalendar: on));
   }
 
   Widget _switchRow({
@@ -726,6 +790,11 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
         profile != null &&
         profile.coachSeesHealth &&
         profile.coachHealthSeen < coachHealthWords;
+    final bool habitsAgain =
+        coach != null &&
+        coach.seesHabits &&
+        coach.habitsWords < coachHabitsWords;
+    final CalendarSource? calendar = ref.watch(calendarSourceProvider);
     return DialPage(
       title: TrainSettingsPage.title,
       children: <Widget>[
@@ -774,6 +843,9 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
               if (!claude) ...<Widget>[
                 const ClaudeNeedsEmailRow(label: TrainSettingsPage.healthLabel),
                 const ClaudeNeedsEmailRow(label: TrainSettingsPage.habitsLabel),
+                const ClaudeNeedsEmailRow(
+                  label: TrainSettingsPage.calendarLabel,
+                ),
               ] else ...<Widget>[
                 _switchRow(
                   label: TrainSettingsPage.healthLabel,
@@ -786,9 +858,27 @@ class _TrainSettingsPageState extends ConsumerState<TrainSettingsPage> {
                 ),
                 _switchRow(
                   label: TrainSettingsPage.habitsLabel,
-                  subtitle: TrainSettingsPage.habitsSubtitle,
+                  subtitle: habitsAgain
+                      ? TrainSettingsPage.habitsAgainSubtitle
+                      : TrainSettingsPage.habitsSubtitle,
                   value: coach?.seesHabits ?? false,
                   onChanged: coachWritable ? _shareHabits : null,
+                  onTap: habitsAgain && coachWritable
+                      ? () => _shareHabits(true, again: true)
+                      : null,
+                ),
+                _switchRow(
+                  label: TrainSettingsPage.calendarLabel,
+                  subtitle: calendar == null
+                      ? TrainSettingsPage.calendarMacSubtitle
+                      : TrainSettingsPage.calendarSubtitle,
+                  value: coach?.seesCalendar ?? false,
+                  // Off works anywhere; on only where a calendar can be read.
+                  onChanged:
+                      coachWritable &&
+                          (calendar != null || (coach?.seesCalendar ?? false))
+                      ? (bool on) => _shareCalendar(calendar, on)
+                      : null,
                 ),
               ],
             ],

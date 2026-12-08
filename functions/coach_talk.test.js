@@ -85,6 +85,18 @@ test('validInput holds Health and habits to their allowlist', () => {
     (r) => { r.habits[0].days[0].total = 2e6; },
     (r) => { r.habits[0].name = 'Coffee\u200D'; },
     (r) => { r.habits = Array(21).fill(r.habits[0]); },
+    (r) => { r.health.bodyKg[0].day = 'Monday'; },
+    (r) => { r.health.bodyKg = Array(13).fill(r.health.bodyKg[0]); },
+    (r) => { r.findings[0].habitId = 'v-beer'; },
+    (r) => { r.findings[0].outcome = 'respiratoryRate'; },
+    (r) => { r.findings[0].days = [{ date: '2026-12-01' }]; },
+    (r) => { r.findings = Array(13).fill(r.findings[0]); },
+    (r) => { r.calendar.busy[0].title = 'Dentist'; },
+    (r) => { r.calendar.busy[0].attendees = 3; },
+    (r) => { r.calendar.busy[0].start = '2026-12-09 09:00'; },
+    (r) => { r.calendar.location = 'Office'; },
+    (r) => { r.block.retests[0].result = -1; },
+    (r) => { r.block.weeks = 20; },
   ];
   for (const change of bad) {
     const r = all();
@@ -130,6 +142,7 @@ test('the reply schema is a union of one closed object per action', () => {
     [
       'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'remember', 'forget',
       'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in',
+      'set_block', 'record_retest',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);

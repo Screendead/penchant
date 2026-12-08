@@ -5,6 +5,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
@@ -202,6 +203,12 @@ class RewardsBody extends StatelessWidget {
             ),
             if (view.owed.isNotEmpty)
               OwedCard(owed: view.owed, today: today, onMakeUp: onMakeUp),
+            if (view.block != null || view.retestResults.isNotEmpty)
+              BlockCard(
+                block: view.block,
+                results: view.retestResults,
+                today: today,
+              ),
             CardSectionLabel('Medals · $earned of ${tiles.length}'),
             DialCard(
               top: 0,
@@ -447,5 +454,108 @@ class _Words extends ConsumerWidget {
         ),
       ),
     };
+  }
+}
+
+/// The coach's current block and every re-test result: what each re-test
+/// measured against the last time the same test was done.
+class BlockCard extends StatelessWidget {
+  const BlockCard({
+    super.key,
+    required this.block,
+    required this.results,
+    required this.today,
+  });
+
+  final TrainingBlock? block;
+  final List<RetestResult> results;
+  final DateTime today;
+
+  static String weekWords(TrainingBlock b, int week) => week < 1
+      ? 'Starts ${formatDate(b.start)}'
+      : week > b.weeks
+      ? 'Ended ${formatDate(addDays(b.end, -1))}'
+      : 'Week $week of ${b.weeks}';
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors colors = DialColors.of(context);
+    final TextStyle quiet = theme.textTheme.bodySmall!.copyWith(
+      color: colors.muted,
+    );
+    final TrainingBlock? b = block;
+    final int week = b?.weekOf(today) ?? 0;
+    final BlockPhase? phase = b?.phaseOf(week);
+    final Set<String> current = <String>{
+      for (final Retest t in b?.retests ?? const <Retest>[]) t.id,
+    };
+    final List<RetestResult> earlier = <RetestResult>[
+      for (final RetestResult r in results.reversed)
+        if (!current.contains(r.retest)) r,
+    ];
+    RetestResult? resultOf(String id) =>
+        results.where((RetestResult r) => r.retest == id).firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        CardSectionLabel(b == null ? 'Block' : 'Block · ${weekWords(b, week)}'),
+        DialCard(
+          top: 0,
+          children: <Widget>[
+            if (b != null)
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(b.goal, style: theme.textTheme.bodyLarge),
+                    if (phase != null) ...<Widget>[
+                      const SizedBox(height: DialSpace.xs),
+                      Text(
+                        '${phase.name}: ${phase.focus}',
+                        style: quiet.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: DialSpace.xs),
+                    Text(
+                      <String>[
+                        for (final BlockPhase p in b.phases)
+                          '${p.name} ${p.weeks} wk',
+                      ].join(' · '),
+                      style: quiet,
+                    ),
+                  ],
+                ),
+              ),
+            for (final (int i, Retest t)
+                in (b?.retests ?? const <Retest>[]).indexed) ...<Widget>[
+              if (i > 0 || b != null)
+                Divider(height: 1, indent: 18, color: colors.line),
+              CardRow(
+                label: t.title,
+                subtitle: formatDate(t.day),
+                value: Text(switch (resultOf(t.id)) {
+                  final RetestResult r => retestValueWords(r.value, r.measure),
+                  null when daysBetween(t.day, today) > 0 => 'Not done',
+                  null => 'Due',
+                }),
+              ),
+            ],
+            for (final (int i, RetestResult r) in earlier.indexed) ...<Widget>[
+              if (i > 0 || b != null)
+                Divider(height: 1, indent: 18, color: colors.line),
+              CardRow(
+                label: r.title,
+                subtitle: formatDate(r.day),
+                value: Text(retestValueWords(r.value, r.measure)),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
   }
 }

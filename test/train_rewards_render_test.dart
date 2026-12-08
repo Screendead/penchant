@@ -20,6 +20,7 @@ import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/train/coach/actions.dart' show Grade;
+import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
@@ -241,6 +242,64 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       ],
     );
   }),
+  'block': _Scene(
+    () => BlockCard(
+      today: _today,
+      block: TrainingBlock(
+        start: DateTime(2026, 11, 23),
+        weeks: 10,
+        goal: 'Run 5 km in under 30 minutes and squat 40 kg for 5.',
+        phases: const <BlockPhase>[
+          BlockPhase(weeks: 4, name: 'Base', focus: 'Easy miles, clean reps.'),
+          BlockPhase(
+            weeks: 4,
+            name: 'Build',
+            focus: 'Intervals twice a week; add 2.5 kg when every set hits 8.',
+          ),
+          BlockPhase(weeks: 2, name: 'Peak', focus: 'Race pace, then test.'),
+        ],
+        retests: <Retest>[
+          Retest(
+            id: 't4',
+            day: DateTime(2026, 11, 24),
+            title: 'Timed 5 km walk-run',
+            measure: RetestMeasure.minutes,
+          ),
+          Retest(
+            id: 't5',
+            day: DateTime(2026, 11, 26),
+            title: 'Goblet squat 5-rep max',
+            measure: RetestMeasure.kg,
+          ),
+          Retest(
+            id: 't6',
+            day: DateTime(2027, 1, 29),
+            title: 'Timed 5 km walk-run',
+            measure: RetestMeasure.minutes,
+          ),
+        ],
+        setAt: DateTime(2026, 11, 22),
+      ),
+      results: <RetestResult>[
+        RetestResult(
+          retest: 't1',
+          title: 'Timed 5 km walk-run',
+          measure: RetestMeasure.minutes,
+          day: DateTime(2026, 9, 29),
+          value: 38.25,
+          at: DateTime(2026, 9, 29),
+        ),
+        RetestResult(
+          retest: 't4',
+          title: 'Timed 5 km walk-run',
+          measure: RetestMeasure.minutes,
+          day: DateTime(2026, 11, 24),
+          value: 34.5,
+          at: DateTime(2026, 11, 24),
+        ),
+      ],
+    ),
+  ),
   'medals': _Scene(
     () => Builder(
       builder: (BuildContext context) => Wrap(

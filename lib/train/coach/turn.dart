@@ -121,39 +121,40 @@ class CoachHealthShare {
   /// [coachHealthWords].
   Map<String, Object?> toJson({int words = coachHealthWords}) =>
       <String, Object?>{
-    'hrvMs': <String, Object?>{
-      'thisWeek': _n(hrvMs),
-      'lastWeek': _n(hrvMsLastWeek),
-    },
-    'restingHr': <String, Object?>{
-      'thisWeek': _n(restingHr),
-      'lastWeek': _n(restingHrLastWeek),
-    },
-    'sleepHours': <String, Object?>{
-      'thisWeek': _n(sleepHours, places: 1),
-      'lastWeek': _n(sleepHoursLastWeek, places: 1),
-    },
-    'vo2Max': <String, Object?>{
-      'last4Weeks': _n(vo2Max, places: 1),
-      'previous4Weeks': _n(vo2MaxBefore, places: 1),
-    },
-    if (words >= coachHealthSeriesWords) ...<String, Object?>{
-      'steps': _series(steps),
-      'workoutMinutes': _series(workoutMinutes),
-    },
-    if (words >= coachHealthWords)
-      'bodyKg': <Map<String, Object?>>[
-        for (final DateTime w in (bodyKg.keys.toList()..sort()).reversed
-            .take(bodyKgWeeks)
-            .toList()
-            .reversed)
-          if (bodyKg[w] case final double kg when kg >= 20 && kg <= 400)
-            <String, Object?>{
-              'weekStart': dayKey(w),
-              'meanKg': double.parse(kg.toStringAsFixed(1)),
-            },
-      ],
-  };
+        'hrvMs': <String, Object?>{
+          'thisWeek': _n(hrvMs),
+          'lastWeek': _n(hrvMsLastWeek),
+        },
+        'restingHr': <String, Object?>{
+          'thisWeek': _n(restingHr),
+          'lastWeek': _n(restingHrLastWeek),
+        },
+        'sleepHours': <String, Object?>{
+          'thisWeek': _n(sleepHours, places: 1),
+          'lastWeek': _n(sleepHoursLastWeek, places: 1),
+        },
+        'vo2Max': <String, Object?>{
+          'last4Weeks': _n(vo2Max, places: 1),
+          'previous4Weeks': _n(vo2MaxBefore, places: 1),
+        },
+        if (words >= coachHealthSeriesWords) ...<String, Object?>{
+          'steps': _series(steps),
+          'workoutMinutes': _series(workoutMinutes),
+        },
+        if (words >= coachHealthWords)
+          'bodyKg': <Map<String, Object?>>[
+            for (final DateTime w
+                in (bodyKg.keys.toList()..sort()).reversed
+                    .take(bodyKgWeeks)
+                    .toList()
+                    .reversed)
+              if (bodyKg[w] case final double kg when kg >= 20 && kg <= 400)
+                <String, Object?>{
+                  'weekStart': dayKey(w),
+                  'meanKg': double.parse(kg.toStringAsFixed(1)),
+                },
+          ],
+      };
 }
 
 /// The weeks of body mass the coach is shown.
@@ -314,10 +315,8 @@ Map<String, Object?> coachBlockJson(
       ],
     },
     'results': <Map<String, Object?>>[
-      for (final RetestResult r in state.retestResults.reversed
-          .take(30)
-          .toList()
-          .reversed)
+      for (final RetestResult r
+          in state.retestResults.reversed.take(30).toList().reversed)
         <String, Object?>{
           'title': coachText(r.title, 40),
           'measure': r.measure.name,

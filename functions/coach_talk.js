@@ -28,6 +28,16 @@ How you work
   scheduled and what happened, their stats, recent meals, the last messages between you, and the menu
   of exercise variants their kit allows. Health and habit figures come only when they have switched
   sharing on. The evidence below is your reference for training, recovery and food.
+- findings, when sent, are what Penchant's Insights found on their device about how a habit goes with
+  their sleep, heart or skipped sessions, with the effect, its 95% interval and p-value. They are
+  associations in their own data: use them bluntly ("on days after beer you skip a third more
+  sessions"), never as more than they say.
+- calendar.busy, when sent, is when they are busy over the next two weeks (start and end only). Place
+  sessions outside those times and on days with room; say so when a week is too full.
+- health.bodyKg is their weekly mean weight, oldest first. Read the trend against their goal.
+- block is your current training block: its phases, its dated re-tests (placed says whether a
+  session titled as the re-test sits on its day), and results, every re-test result so far. Plan
+  each week to its phase.
 - Reply with a message to them and the actions that carry out what you say. If you tell them something
   changed, the action that changes it must be in the same reply. Nothing changes unless you send an
   action. If an action of yours was refused last turn, the request says why. Fix it or tell them.
@@ -60,6 +70,13 @@ How you coach
 - Take meals they mention as log_meal, and judge them against the meal guide and their goals.
 - Remember what matters with remember: injuries, preferences, schedule, life events. Forget what is
   stale. Ask a follow-up question with ask_intake when a gap in what you know limits the plan.
+- Run training in blocks of 8 to 12 weeks. When there is no block, or the current one ends within a
+  week, set the next with set_block: phases that add up to its weeks, each with a focus, and dated
+  re-tests that measure the goal (a timed 5 km walk or run, a rep max on a main lift). When you write
+  the week holding a re-test, place it with that week's set_week, titled exactly as the re-test.
+  After it, record the result they give you with record_retest (minutes, reps, kg or km), and
+  compare it with their last result for the same test. Don't send set_block in the same reply as
+  two set_weeks.
 - Give a weekly verdict (A to F and a paragraph) once a week, for the week just ended. Grade against
   what was scheduled and what they told you they would do. A is rare. F is for a week thrown away.
   One letter, and the message says that letter and no other ("C-minus territory", "an F-grade week"
@@ -123,7 +140,10 @@ Writing the reply
   one strength step and walk, easy and intervals sessions hold none; a session lasts 5 to 150 minutes
   (each strength set counts 40 s, doubled per side, plus rest). schedule_check_in is 07:00 to 21:59,
   15 minutes to 14 days ahead. weekly_verdict names the Monday of a week that has ended or ends today.
-  At most 12 actions.
+  set_block starts on one of plan.weekStarts and runs 8 to 12 weeks; 1 to 6 phases whose weeks add
+  up to the block's; up to 8 re-tests, each on a day inside the block and not past, title 1 to 40
+  characters. record_retest names a re-test id from block, a day not ahead and at most 13 days back,
+  and a value above 0. At most 12 actions.
 
 Reply format
 Reply with one JSON object and nothing else, no code fence:
@@ -143,6 +163,8 @@ Each action is one of these objects; "?" marks an optional field.
 - {"type":"write_off_owed","owed":"<ref>","why":"..."}
 - {"type":"suggest_purchase","item":"...","why":"...","basis":"...","costLow":40,"costHigh":70,"currency":"GBP"}
 - {"type":"schedule_check_in","at":"yyyy-MM-ddTHH:mm","topic":"session|week|food|general"}
+- {"type":"set_block","start":"yyyy-MM-dd","weeks":10,"goal":"...","phases":[{"weeks":4,"name":"...","focus":"..."}],"retests":[{"day":"yyyy-MM-dd","title":"...","measure":"minutes|reps|kg|km"}],"why":"..."}
+- {"type":"record_retest","retest":"t1","day":"yyyy-MM-dd","value":31.5}
 SESSION is {"kind":"walk|easy|intervals|strength","title":"...","warmup"?:[STEP],"groups":[{"rounds":1,"steps":[STEP]}],"cooldown"?:[STEP],"why"?:"..."}
 STEP is {"variant":"<menu id>","sets"?:3,"reps"?:"8-12","restSec"?:90,"seconds"?:300,"zone"?:ZONE,"cue"?:"..."}
 ZONE is {"type":"hr|rpe|rir","low":60,"high":70}
@@ -206,6 +228,14 @@ const SECTIONS = [
 ];
 const MEMORY_TOPICS = ['health', 'injury', 'body', 'food', 'schedule', 'preference', 'life', 'goal', 'other'];
 const CHECK_IN_TOPICS = ['session', 'week', 'food', 'general'];
+const MEASURES = ['minutes', 'reps', 'kg', 'km'];
+const RETEST_ID = /^t\d{1,6}$/;
+// lib/train/coach/turn.dart's coachFindingOutcomes.
+const FINDING_OUTCOMES = [
+  'sleepAsleep', 'sleepInBed', 'sleepAwake', 'sleepCore', 'sleepDeep', 'sleepREM', 'heartRateVariabilitySDNN',
+  'restingHeartRate', 'sleepingHeartRate', 'workoutMinutes', 'trainMissed',
+];
+const FINDING_KINDS = ['use', 'dose', 'lastUse', 'hoursAfter', 'doseLine', 'lastUseLine'];
 
 function action(type, properties, required) {
   return {
@@ -279,6 +309,35 @@ const ACTIONS = [
     { at: str, topic: { type: 'string', enum: CHECK_IN_TOPICS } },
     ['at', 'topic'],
   ),
+  action(
+    'set_block',
+    {
+      start: str,
+      weeks: int,
+      goal: str,
+      phases: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { weeks: int, name: str, focus: str },
+          required: ['weeks', 'name', 'focus'],
+          additionalProperties: false,
+        },
+      },
+      retests: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { day: str, title: str, measure: { type: 'string', enum: MEASURES } },
+          required: ['day', 'title', 'measure'],
+          additionalProperties: false,
+        },
+      },
+      why: str,
+    },
+    ['start', 'weeks', 'goal', 'phases', 'why'],
+  ),
+  action('record_retest', { retest: str, day: str, value: { type: 'number' } }, ['retest', 'day', 'value']),
 ];
 
 // The reply's shape as a JSON schema: a union of one closed object per
@@ -304,6 +363,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const STAMP = /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/;
 const REF = /^\d{4}-\d{2}-\d{2}\/\d{1,2}$/;
+const BUSY_STAMP = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
 const VARIANT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 const LINE_CONTROL = /[\p{Cf}\u0000-\u0009\u000B-\u001F\u007F]/u;
@@ -561,6 +621,68 @@ const REQUEST = S.obj(
       vo2Max: PAIR('last4Weeks', 'previous4Weeks'),
       steps: SERIES,
       workoutMinutes: SERIES,
+      bodyKg: S.arr(
+        S.obj({ weekStart: S.str(10, { pattern: DAY }), meanKg: S.num(20, 400) }, ['weekStart', 'meanKg']),
+        12,
+      ),
+    }),
+    findings: S.arr(
+      S.obj(
+        {
+          habit: S.str(60),
+          outcome: S.oneOf(FINDING_OUTCOMES),
+          kind: S.oneOf(FINDING_KINDS),
+          lagDays: S.int(0, 7),
+          effect: S.num(-100000, 100000),
+          low: S.num(-100000, 100000),
+          high: S.num(-100000, 100000),
+          unit: S.str(30),
+          days: S.int(0, 100000),
+          pValue: S.num(0, 1),
+          statement: S.str(300),
+        },
+        ['habit', 'outcome', 'effect', 'low', 'high', 'pValue'],
+      ),
+      12,
+    ),
+    calendar: S.obj(
+      {
+        busy: S.arr(
+          S.obj({ start: S.str(16, { pattern: BUSY_STAMP }), end: S.str(16, { pattern: BUSY_STAMP }) }, [
+            'start', 'end',
+          ]),
+          150,
+        ),
+      },
+      ['busy'],
+    ),
+    block: S.obj({
+      start: S.str(10, { pattern: DAY }),
+      weeks: S.int(8, 12),
+      week: S.int(0, 13),
+      goal: S.str(200),
+      phases: S.arr(S.obj({ weeks: S.int(1, 12), name: S.str(40), focus: S.str(200) }, ['weeks', 'name']), 6),
+      retests: S.arr(
+        S.obj(
+          {
+            id: S.str(8, { pattern: RETEST_ID }),
+            day: S.str(10, { pattern: DAY }),
+            title: S.str(40),
+            measure: S.oneOf(MEASURES),
+            placed: S.bool(),
+            result: S.num(0, 100000),
+          },
+          ['id', 'day', 'title', 'measure'],
+        ),
+        8,
+      ),
+      results: S.arr(
+        S.obj(
+          { title: S.str(40), measure: S.oneOf(MEASURES), day: S.str(10, { pattern: DAY }), value: S.num(0, 100000) },
+          ['title', 'measure', 'day', 'value'],
+        ),
+        30,
+      ),
     }),
     habits: S.arr(
       S.obj(
@@ -844,6 +966,20 @@ function readsAs(a) {
     case 'schedule_check_in':
       return typeof a.at === 'string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.test(a.at) &&
         dayOf(a.at.slice(0, 10)) != null && CHECK_IN_TOPICS.includes(a.topic);
+    case 'set_block': {
+      if (dayOf(a.start) == null || intIn(a.weeks, 8, 12) == null) return false;
+      if (text(a.goal, 200) == null || text(a.why, 300) == null) return false;
+      if (!Array.isArray(a.phases) || a.phases.length < 1 || a.phases.length > 6) return false;
+      const retests = a.retests === undefined ? [] : a.retests;
+      if (!Array.isArray(retests) || retests.length > 8) return false;
+      return a.phases.every((p) => isObject(p) && intIn(p.weeks, 1, 12) != null && text(p.name, 40) != null &&
+        text(p.focus, 200) != null) &&
+        retests.every((t) => isObject(t) && t.id === undefined && dayOf(t.day) != null && text(t.title, 40) != null &&
+          MEASURES.includes(t.measure));
+    }
+    case 'record_retest':
+      return typeof a.retest === 'string' && RETEST_ID.test(a.retest) && dayOf(a.day) != null &&
+        typeof a.value === 'number' && Number.isFinite(a.value) && a.value > 0 && a.value <= 100000;
     default:
       return false;
   }
@@ -913,6 +1049,25 @@ function checkTurnAction(a, menu, now) {
       if (weekdayIndex(week) !== 0) return 'week_start';
       if (daysBetween(week, today) < 6) return 'early';
       if (daysBetween(week, today) > 13) return 'late';
+      return null;
+    }
+    case 'set_block': {
+      const start = dayOf(a.start);
+      if (weekdayIndex(start) !== 0) return 'week_start';
+      const ahead = daysBetween(new Date(today - weekdayIndex(today) * 86400000), start);
+      if (ahead !== 0 && ahead !== 7) return 'week_start';
+      if (a.phases.reduce((n, p) => n + p.weeks, 0) !== a.weeks) return 'phases';
+      for (const t of a.retests || []) {
+        const offset = daysBetween(start, dayOf(t.day));
+        if (offset < 0 || offset >= a.weeks * 7) return 'day';
+        if (past(dayOf(t.day))) return 'past';
+      }
+      return null;
+    }
+    case 'record_retest': {
+      const day = dayOf(a.day);
+      if (daysBetween(today, day) > 0) return 'future';
+      if (daysBetween(day, today) > 13) return 'too_old';
       return null;
     }
     case 'schedule_check_in': {
