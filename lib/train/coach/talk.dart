@@ -20,12 +20,18 @@ import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/proactive.dart';
+import 'package:tracker/train/coach/rewards.dart' show LedgerEntry;
+import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/turn.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/rewards/award_moment.dart';
+import 'package:tracker/train/rewards/ledger_engine.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
 
 /// The device waits this long; the callable gives up at 60 s.
 const Duration coachTalkTimeout = Duration(seconds: 65);
@@ -53,11 +59,20 @@ class TalkResult {
 
 /// A turn as asked for, kept so Retry can send it again.
 class TurnAsk {
-  const TurnAsk({required this.triggers, this.text, this.checkInTopic});
+  const TurnAsk({
+    required this.triggers,
+    this.text,
+    this.checkInTopic,
+    this.clears = const <PendingCheckIn>[],
+  });
 
   final List<CoachTrigger> triggers;
   final String? text;
   final CheckInTopic? checkInTopic;
+
+  /// Check-ins this turn answers: cleared with the reply, so a failed turn
+  /// leaves them due.
+  final List<PendingCheckIn> clears;
 }
 
 typedef CoachCall =
@@ -75,10 +90,23 @@ class CoachTalk {
   CoachTalk(this.ref);
 
   final Ref ref;
+  int _running = 0;
+
+  /// A turn is in flight: a proactive one waits for the next open.
+  bool get busy => _running > 0;
 
   /// Runs one turn. [retryOf] is set when the person tapped Retry: the
   /// person's words are already in the chat and are not written again.
   Future<TalkResult> turn(TurnAsk ask, {CoachTrigger? retryOf}) async {
+    _running++;
+    try {
+      return await _turn(ask, retryOf);
+    } finally {
+      _running--;
+    }
+  }
+
+  Future<TalkResult> _turn(TurnAsk ask, CoachTrigger? retryOf) async {
     final CoachCall? call = ref.read(coachCallProvider);
     final User? user = ref.read(userProvider).value;
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
@@ -138,6 +166,13 @@ class CoachTalk {
     final CoachHealth? health = profile.coachSeesHealth
         ? await _health()
         : null;
+    final List<SessionLog> every =
+        await settledValue(ref, everySessionLogProvider) ?? logs;
+    final RewardsReport record = rewardsReport(
+      state: state,
+      logs: <LogFact>[for (final SessionLog l in every) logFact(l)],
+      now: now,
+    );
 
     final Map<String, Object?> request = coachTurnRequest(
       triggers: retryOf == null
@@ -169,6 +204,10 @@ class CoachTalk {
       week: train?.week,
       weeks: programmeWeeks(),
       lighterWeek: train?.lighterWeek ?? false,
+      stats: record.stats,
+      statuses: <SessionRef, EntryStatus>{
+        for (final (LedgerEntry e, EntryStatus s) in record.statuses) e.ref: s,
+      },
       health: health == null
           ? null
           : CoachHealthShare(
@@ -213,7 +252,17 @@ class CoachTalk {
           newMessageId: store.newMessageId,
         );
         applied = a;
-        return a.state.copyWith(lastContactAt: now);
+        final CoachState next = a.state.copyWith(lastContactAt: now);
+        if (ask.clears.isEmpty) return next;
+        return next.copyWith(
+          checkIns: <PendingCheckIn>[
+            for (final PendingCheckIn c in next.checkIns)
+              if (!ask.clears.any(
+                (PendingCheckIn x) => x.at == c.at && x.topic == c.topic,
+              ))
+                c,
+          ],
+        );
       });
     } on CoachStateRefused catch (e) {
       return TalkResult.failed(switch (e.reason) {
@@ -254,6 +303,11 @@ class CoachTalk {
         id: m.id,
       );
     }
+    ref.read(awardQueueProvider.notifier).add(<AwardMomentData>[
+      for (final ExtraMessage m in done.extra)
+        if (m.message.commendation case final String title)
+          AwardMomentData.commendation(title, m.message.text),
+    ]);
     return const TalkResult.ok();
   }
 

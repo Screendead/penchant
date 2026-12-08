@@ -21,8 +21,11 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
+import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/talk.dart' show coachCallProvider;
 import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/rewards/rewards_widgets.dart';
@@ -149,8 +152,54 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(ref.read(trainWatchProvider.notifier).refreshCompleted());
+        unawaited(ref.read(proactiveCoachProvider.notifier).open());
       }
     });
+    ref.listenManual<CoachTrigger?>(
+      pendingCoachOpenProvider,
+      (_, _) => _openPendingCoach(),
+      fireImmediately: true,
+    );
+    ref.listenManual(
+      awardQueueProvider,
+      (_, _) => WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_showAwards()),
+      ),
+      fireImmediately: true,
+    );
+  }
+
+  // A tap on a coach notice: the chat, and the turn it asks for.
+  void _openPendingCoach() {
+    if (ref.read(pendingCoachOpenProvider) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final CoachTrigger? trigger = ref.read(pendingCoachOpenProvider);
+      if (!mounted || trigger == null) return;
+      ref.read(pendingCoachOpenProvider.notifier).clear();
+      unawaited(Navigator.of(context).pushNamed(CoachChatPage.route));
+      unawaited(
+        ref.read(proactiveCoachProvider.notifier).open(tapped: trigger),
+      );
+    });
+  }
+
+  bool _awarding = false;
+
+  // One at a time, over whichever page is on top.
+  Future<void> _showAwards() async {
+    if (_awarding) return;
+    _awarding = true;
+    try {
+      while (mounted) {
+        final AwardMomentData? next = ref
+            .read(awardQueueProvider.notifier)
+            .take();
+        if (next == null) break;
+        await showAwardMoment(context, next);
+      }
+    } finally {
+      _awarding = false;
+    }
   }
 
   // A tap on the next-morning notification. After the frame, as it may fire

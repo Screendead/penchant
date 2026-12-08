@@ -12,6 +12,8 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
+import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/train_actions.dart' show planForKey;
@@ -170,6 +172,8 @@ Map<String, Object?> coachTurnRequest({
   CheckInTopic? checkInTopic,
   CoachHealthShare? health,
   List<CoachHabitShare>? habits,
+  CoachStats? stats,
+  Map<SessionRef, EntryStatus>? statuses,
 }) {
   final DateTime today = startOfDay(now);
   final DateTime monday = mondayOf(today);
@@ -311,11 +315,11 @@ Map<String, Object?> coachTurnRequest({
         <String, Object?>{
           'ref': '${e.ref}',
           'title': ?_cut(e.snapshot?.spec.title, 60),
-          'status': _status(e, logs),
+          'status': statuses?[e.ref]?.name ?? _status(e, logs),
           'why': ?e.skipWhy,
         },
     ],
-    'stats': null,
+    'stats': stats == null ? null : coachStatsJson(stats),
     'records': <String, Object?>{
       'verdicts': <Map<String, Object?>>[
         for (final v in state.verdicts.reversed.take(8))
@@ -391,14 +395,51 @@ Map<String, Object?> coachTurnRequest({
   };
 }
 
+int _within(int v, int low, int high) => v.clamp(low, high);
+
+/// [stats] in the shape `coach_talk.js` accepts: flat, each figure in its
+/// range, the share left out when there is none.
+Map<String, Object?> coachStatsJson(CoachStats stats) => <String, Object?>{
+  'points': _within(stats.points, 0, 1000),
+  'level': _cut(stats.levelName, 40),
+  'changeThisWeek': _within(stats.changeThisWeek, -1000, 1000),
+  'streak': _within(stats.streak, 0, 10000),
+  'longestStreak': _within(stats.longestStreak, 0, 10000),
+  'sessionsThisWeek': _within(stats.sessionsThisWeek, 0, 100),
+  'sessionsLastWeek': _within(stats.sessionsLastWeek, 0, 100),
+  'minutesThisWeek': _within(stats.minutesThisWeek, 0, 10000),
+  'minutesLastWeek': _within(stats.minutesLastWeek, 0, 10000),
+  if (stats.doneShare4Weeks case final double share when share.isFinite)
+    'doneShare4Weeks': (share.clamp(0, 1) * 100).round() / 100,
+  'owed': _within(stats.owed, 0, 1000),
+  'moves14Days': _within(stats.moves14Days, 0, 1000),
+  'medals14Days': <String>[
+    for (final String m in stats.medals14Days.take(20)) ?_cut(m, 60),
+  ],
+  'nextMedals': <Map<String, Object?>>[
+    for (final MedalProgress m in stats.nextMedals.take(2))
+      <String, Object?>{
+        'id': _cut(m.rule.id, 60),
+        'title': _cut(m.rule.title, 60),
+        'progress': _cut(_progressWords(m), 60),
+      },
+  ],
+};
+
+String _progressWords(MedalProgress m) {
+  String n(num v) => v is int || v == v.roundToDouble()
+      ? '${v.round()}'
+      : v.toStringAsFixed(1);
+  return '${n(m.have)} of ${n(m.need)} ${m.unit}'.trim();
+}
+
 IntakeSection _sectionOf(String id) =>
     IntakeSection.values
         .where((IntakeSection s) => id.startsWith('${s.name}.'))
         .firstOrNull ??
     IntakeSection.now;
 
-/// A ledger entry's status as the coach sees it; PR 3's engine replaces this
-/// with its own reading of the logs.
+/// A ledger entry's status when the engine's reading is not to hand.
 String _status(LedgerEntry e, List<SessionLog> logs) {
   if (e.skip == SkipKind.excused) return 'excused';
   final String ref = '${e.ref}';
