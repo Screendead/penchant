@@ -8,8 +8,7 @@ import 'package:tracker/widgets/settings_card.dart';
 
 /// Where he is in the programme: the week of 16 as a quiet arc of ticks
 /// (lighter weeks as open dots), sessions done, and a line when this week is
-/// a lighter one or the plan is paused. With no [weeks], or 0 (the pacing track,
-/// which has no calendar) the arc is left out.
+/// a lighter one. With no [weeks], or 0, the arc is left out.
 class ProgressCard extends StatelessWidget {
   const ProgressCard({
     super.key,
@@ -18,7 +17,6 @@ class ProgressCard extends StatelessWidget {
     required this.sessionsDone,
     this.lighterWeek = false,
     this.lighterWeeks = const <int>{8, 12, 16},
-    this.pausedWhy,
   });
 
   /// 1-based.
@@ -30,16 +28,9 @@ class ProgressCard extends StatelessWidget {
   /// The programme's lighter weeks, marked on the arc.
   final Set<int> lighterWeeks;
 
-  /// Set while the plan is paused; shown in place of the lighter-week line.
-  final String? pausedWhy;
-
   static const String lighterLine =
       'A lighter week, on purpose: less work, and a look at how the last '
       'few went.';
-  static const String pacingTitle = 'Pacing';
-  static const String pacingLine =
-      'No calendar here. You move on by how you feel the day after, not by '
-      'the week.';
 
   static String sessionsLine(int n) =>
       '${pluralWord(n, one: 'session', other: 'sessions')} done';
@@ -55,20 +46,14 @@ class ProgressCard extends StatelessWidget {
     final TextStyle quiet = theme.textTheme.bodySmall!.copyWith(
       color: colors.muted,
     );
-    final String? note =
-        pausedWhy ??
-        (weeks == null
-            ? pacingLine
-            : lighterWeek
-            ? lighterLine
-            : null);
+    final String? note = lighterWeek ? lighterLine : null;
 
     final Widget words = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          weeks == null ? pacingTitle : 'Week $week of $weeks',
+          weeks == null ? 'Week $week' : 'Week $week of $weeks',
           style: type.displayM.copyWith(fontSize: 20, height: 1.2),
         ),
         const SizedBox(height: DialSpace.xxs),

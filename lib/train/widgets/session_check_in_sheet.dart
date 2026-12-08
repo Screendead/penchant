@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/model.dart';
@@ -8,85 +7,17 @@ import 'package:tracker/train/widgets/train_words.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 
 /// What the after-session sheet collected. [effort] and [feltAfter] are
-/// null for a skipped session; [redFlag] is the heart-and-breathing
-/// question's answer (false when skipped, where it is not asked).
+/// null for a skipped session.
 class SessionCheckInAnswer {
   const SessionCheckInAnswer({
     required this.outcome,
     this.effort,
     this.feltAfter,
-    this.redFlag = false,
   });
 
   final SessionOutcome outcome;
   final int? effort;
   final Felt? feltAfter;
-  final bool redFlag;
-}
-
-/// The warning shown the moment a red-flag question is answered yes, before
-/// anything is saved.
-class RedFlagNotice extends StatelessWidget {
-  const RedFlagNotice({super.key});
-
-  static const String title = 'Stop training and see a doctor';
-  static const String body =
-      'Those symptoms need a doctor’s assessment before any more exercise. '
-      'Once you are symptom-free, go through Train’s safety questions again '
-      'before the next session.';
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(DialRadius.tile),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 16, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: StrokeIcon(
-                  DialGlyph.alert,
-                  size: 20,
-                  color: scheme.onErrorContainer,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      style: theme.textTheme.labelLarge!.copyWith(
-                        color: scheme.onErrorContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      body,
-                      style: theme.textTheme.bodySmall!.copyWith(
-                        color: scheme.onErrorContainer,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _SheetTitle extends StatelessWidget {
@@ -134,14 +65,8 @@ class _SheetTitle extends StatelessWidget {
   }
 }
 
-const List<Choice<bool>> _noYes = <Choice<bool>>[
-  Choice<bool>(false, 'No'),
-  Choice<bool>(true, 'Yes'),
-];
-
-/// After a session: did it happen, how hard was it on Borg's 6 to 20, how
-/// he feels now, and the heart-and-breathing question. Writes nothing; the
-/// answer goes to [onSubmit].
+/// After a session: did it happen, how hard was it on Borg's 6 to 20, and
+/// how he feels now. Writes nothing; the answer goes to [onSubmit].
 class SessionCheckInSheet extends StatefulWidget {
   const SessionCheckInSheet({
     super.key,
@@ -163,9 +88,6 @@ class SessionCheckInSheet extends StatefulWidget {
   static const String effortLabel = 'How hard was it?';
   static const String effortHint = 'Slide to rate the whole session';
   static const String feltLabel = 'How do you feel now?';
-  static const String redFlagQuestion =
-      'During or after it, did you have chest pain, palpitations, fainting or '
-      'near-fainting, or breathlessness out of proportion to the effort?';
   static const String saveLabel = 'Save';
 
   static const List<Choice<SessionOutcome>> outcomes = <Choice<SessionOutcome>>[
@@ -206,14 +128,13 @@ class _SessionCheckInSheetState extends State<SessionCheckInSheet> {
   late SessionOutcome? _outcome = widget.initialOutcome;
   int? _effort;
   Felt? _felt;
-  bool? _redFlag;
 
   bool get _happened =>
       _outcome == SessionOutcome.done || _outcome == SessionOutcome.partial;
 
   bool get _complete =>
       _outcome == SessionOutcome.skipped ||
-      (_happened && _effort != null && _felt != null && _redFlag != null);
+      (_happened && _effort != null && _felt != null);
 
   void _submit() => widget.onSubmit(
     _happened
@@ -221,7 +142,6 @@ class _SessionCheckInSheetState extends State<SessionCheckInSheet> {
             outcome: _outcome!,
             effort: _effort,
             feltAfter: _felt,
-            redFlag: _redFlag!,
           )
         : SessionCheckInAnswer(outcome: _outcome!),
   );
@@ -266,20 +186,6 @@ class _SessionCheckInSheetState extends State<SessionCheckInSheet> {
                         selected: _felt,
                         onChanged: (Felt f) => setState(() => _felt = f),
                       ),
-                      const SizedBox(height: DialSpace.l),
-                      const QuestionLabel(
-                        SessionCheckInSheet.redFlagQuestion,
-                        strong: true,
-                      ),
-                      ChoiceBar<bool>(
-                        choices: _noYes,
-                        selected: _redFlag,
-                        onChanged: (bool v) => setState(() => _redFlag = v),
-                      ),
-                      if (_redFlag ?? false) ...<Widget>[
-                        const SizedBox(height: DialSpace.s),
-                        const RedFlagNotice(),
-                      ],
                     ],
                   ),
           ),
@@ -380,12 +286,8 @@ class BorgSlider extends StatelessWidget {
   }
 }
 
-/// What the next-day sheet collected.
-typedef NextDayAnswer = ({Felt felt, bool redFlag});
-
-/// The morning after a session: how he feels against before it, and the
-/// heart-and-breathing question. Writes nothing; the answer goes to
-/// [onSubmit].
+/// The morning after a session: how he feels against before it. Writes
+/// nothing; the answer goes to [onSubmit].
 class NextDayCheckSheet extends StatefulWidget {
   const NextDayCheckSheet({
     super.key,
@@ -396,15 +298,12 @@ class NextDayCheckSheet extends StatefulWidget {
 
   /// Yesterday's session, as its plan names it.
   final String sessionTitle;
-  final ValueChanged<NextDayAnswer> onSubmit;
+  final ValueChanged<Felt> onSubmit;
   final VoidCallback onClose;
 
   static const String title = 'How do you feel today?';
   static String subtitle(String sessionTitle) =>
       'Compared with before $sessionTitle.';
-  static const String redFlagQuestion =
-      'Since the session, any chest pain, palpitations, fainting or '
-      'near-fainting, or unusual breathlessness?';
   static const String sorenessNote =
       'Soreness only in the muscles you trained is normal, and counts as '
       'fine.';
@@ -426,16 +325,16 @@ class NextDayCheckSheet extends StatefulWidget {
   ];
 
   /// Shows the sheet and completes with the answer, or null if closed.
-  static Future<NextDayAnswer?> show(
+  static Future<Felt?> show(
     BuildContext context, {
     required String sessionTitle,
-  }) => showModalBottomSheet<NextDayAnswer>(
+  }) => showModalBottomSheet<Felt>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (BuildContext context) => NextDayCheckSheet(
       sessionTitle: sessionTitle,
-      onSubmit: (NextDayAnswer a) => Navigator.of(context).pop(a),
+      onSubmit: (Felt f) => Navigator.of(context).pop(f),
       onClose: () => Navigator.of(context).pop(),
     ),
   );
@@ -446,7 +345,6 @@ class NextDayCheckSheet extends StatefulWidget {
 
 class _NextDayCheckSheetState extends State<NextDayCheckSheet> {
   Felt? _felt;
-  bool? _redFlag;
 
   @override
   Widget build(BuildContext context) {
@@ -475,22 +373,9 @@ class _NextDayCheckSheetState extends State<NextDayCheckSheet> {
               ),
             ),
           ),
-          const SizedBox(height: DialSpace.l),
-          const QuestionLabel(NextDayCheckSheet.redFlagQuestion, strong: true),
-          ChoiceBar<bool>(
-            choices: _noYes,
-            selected: _redFlag,
-            onChanged: (bool v) => setState(() => _redFlag = v),
-          ),
-          if (_redFlag ?? false) ...<Widget>[
-            const SizedBox(height: DialSpace.s),
-            const RedFlagNotice(),
-          ],
           const SizedBox(height: DialSpace.xl),
           FilledButton(
-            onPressed: _felt != null && _redFlag != null
-                ? () => widget.onSubmit((felt: _felt!, redFlag: _redFlag!))
-                : null,
+            onPressed: _felt != null ? () => widget.onSubmit(_felt!) : null,
             child: const Text(NextDayCheckSheet.saveLabel),
           ),
         ],

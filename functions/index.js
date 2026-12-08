@@ -391,19 +391,14 @@ exports.writeWeekly = onCall(CALLABLE, async (request) => {
 
 // Train's coach: a note on the last fortnight, or an answer to one question,
 // over the plan, the session logs and (while the person's switch is on) a
-// weekly Health summary. A warning sign in the question or the notes answers
-// `red_flag` without a model call or a use of the cap. Logs the mode and the
-// reason code up to any colon only: never the uid, the input or the reply.
+// weekly Health summary. Logs the mode and the reason code up to any colon
+// only: never the uid, the input or the reply.
 exports.coachTrain = onCall({ ...CALLABLE, timeoutSeconds: 20 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to ask your coach.');
   requireVerified('coachTrain', request.auth);
   const input = coach.validInput(request.data);
   if (input == null) throw new HttpsError('invalid-argument', 'The request is not in the expected form.');
   const client = configuredClient('coachTrain', COACH_SDK_TIMEOUT_MS);
-  if (coach.redFlagIn(input)) {
-    logger.info('coachTrain', { mode: input.mode, reason: 'red_flag' });
-    return { reason: 'red_flag' };
-  }
   takeCap('coachTrain', coachCap, request.auth.uid);
   const answer = await coach.coach(client, input);
   logger.info('coachTrain', { mode: input.mode, reason: answer.reason.split(':')[0], health: input.health != null });

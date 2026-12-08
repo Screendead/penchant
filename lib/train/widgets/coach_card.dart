@@ -9,10 +9,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach.dart';
-import 'package:tracker/train/train_gate.dart' show ButtonWords;
 import 'package:tracker/train/widgets/choices.dart';
-import 'package:tracker/train/widgets/session_check_in_sheet.dart'
-    show RedFlagNotice;
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
@@ -26,8 +23,7 @@ enum CoachReach {
 }
 
 /// "This week, from your coach": the last note, or what one would say, with
-/// the two ways to ask. Nothing is sent until a button is tapped. [stopped]
-/// shows the stop-and-see-a-doctor message in place of the note.
+/// the two ways to ask. Nothing is sent until a button is tapped.
 class CoachCard extends StatelessWidget {
   const CoachCard({
     super.key,
@@ -36,7 +32,6 @@ class CoachCard extends StatelessWidget {
     required this.onReview,
     required this.onAsk,
     this.note,
-    this.stopped = false,
     this.resultTag,
     this.onAccount,
   });
@@ -44,7 +39,6 @@ class CoachCard extends StatelessWidget {
   final CoachReach reach;
   final DateTime today;
   final CoachNote? note;
-  final bool stopped;
 
   /// Where the working screen resolves into the note.
   final Object? resultTag;
@@ -90,9 +84,7 @@ class CoachCard extends StatelessWidget {
       color: colors.muted,
     );
     final CoachNote? note = this.note;
-    final Widget body = stopped
-        ? const RedFlagNotice()
-        : note == null
+    final Widget body = note == null
         ? Text(empty, style: theme.textTheme.bodyMedium)
         : _NoteBody(note: note);
     final bool ready = reach == CoachReach.ready;
@@ -135,7 +127,7 @@ class CoachCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (note != null && !stopped)
+                  if (note != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(written(note.writtenAt, today), style: quiet),
@@ -177,7 +169,7 @@ class CoachCard extends StatelessWidget {
             ),
           ],
         ),
-        CardFoot(!stopped && (note?.sawHealth ?? false) ? footHealth : foot),
+        CardFoot((note?.sawHealth ?? false) ? footHealth : foot),
       ],
     );
   }
@@ -529,7 +521,6 @@ class _AnswerView extends StatelessWidget {
     final DialColors colors = DialColors.of(context);
     final ColorScheme scheme = theme.colorScheme;
     return switch (answer) {
-      CoachStop() => const RedFlagNotice(),
       CoachFailed(:final CoachFailure why) => Text(switch (why) {
         CoachFailure.enough => CoachAskSheet.enough,
         CoachFailure.offline => CoachAskSheet.offlineLine,

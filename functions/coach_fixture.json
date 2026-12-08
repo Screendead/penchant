@@ -1,59 +1,4 @@
 {
-  "redFlagTerms": [
-    "chest pain*",
-    "pain in my chest",
-    "pains in my chest",
-    "chest hurt*",
-    "chest tight*",
-    "tight chest",
-    "tightness in my chest",
-    "chest pressure",
-    "pressure in my chest",
-    "palpitat*",
-    "heart flutter*",
-    "fluttering heart",
-    "irregular heart*",
-    "irregular pulse",
-    "heart skip*",
-    "skipped beat*",
-    "missed beat*",
-    "fainted",
-    "fainting",
-    "feel faint",
-    "felt faint",
-    "feeling faint",
-    "near faint*",
-    "nearly fainted",
-    "almost fainted",
-    "nearly passed out",
-    "almost passed out",
-    "passed out",
-    "pass out",
-    "blacked out",
-    "black out",
-    "blackout",
-    "light headed",
-    "lightheaded*",
-    "dizzy",
-    "dizziness",
-    "short of breath",
-    "shortness of breath",
-    "breathlessness",
-    "unusually breathless",
-    "unusual breathless*",
-    "couldn't breathe",
-    "could not breathe",
-    "can't breathe",
-    "cannot breathe",
-    "struggling to breathe",
-    "struggled to breathe",
-    "couldn't catch my breath",
-    "could not catch my breath",
-    "can't catch my breath",
-    "heart attack",
-    "angina",
-    "arrhythmi*"
-  ],
   "deniedTerms": [
     "guarantee*",
     "promise*",
@@ -204,7 +149,6 @@
   "payload": {
     "mode": "ask",
     "plan": {
-      "track": "normal",
       "week": "6",
       "weeks": "16",
       "lighterWeek": false,
@@ -279,52 +223,9 @@
     },
     "question": "My knee aches on split squats. Can I swap Wednesday for a bike ride?"
   },
-  "redFlagCases": [
-    {
-      "text": "Felt light-headed after the last set",
-      "flag": true
-    },
-    {
-      "text": "Some chest tightness on the hill",
-      "flag": true
-    },
-    {
-      "text": "I had palpitations last night",
-      "flag": true
-    },
-    {
-      "text": "nearly fainted getting up",
-      "flag": true
-    },
-    {
-      "text": "I couldn’t catch my breath for ages",
-      "flag": true
-    },
-    {
-      "text": "Felt dizzy on the stairs",
-      "flag": true
-    },
-    {
-      "text": "Short of breath after a short walk",
-      "flag": true
-    },
-    {
-      "text": "Legs heavy and tired, a faint ache in my knee",
-      "flag": false
-    },
-    {
-      "text": "Out of breath at the end of the intervals, as expected",
-      "flag": false
-    },
-    {
-      "text": "My heart rate went up a lot on the hill",
-      "flag": false
-    }
-  ],
   "checkCases": [
     {
       "reply": {
-        "stop": false,
         "answer": "Swap the split squat for the Goblet squat today, keeping 3 reps in reserve.",
         "swapTo": "Goblet squat"
       },
@@ -332,7 +233,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Cycling on Wednesday is fine, at 60–70 % of max heart rate for 35 minutes.",
         "swapTo": "Cycling"
       },
@@ -340,7 +240,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Your Push-ups and goblet squats look good; keep the easy one truly easy.",
         "swapTo": ""
       },
@@ -348,7 +247,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Try three seconds down on each rep.",
         "swapTo": ""
       },
@@ -356,7 +254,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Do 9 sets instead.",
         "swapTo": ""
       },
@@ -364,7 +261,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Do four sets instead.",
         "swapTo": ""
       },
@@ -372,7 +268,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Do ４ sets.",
         "swapTo": ""
       },
@@ -380,7 +275,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Try it twice.",
         "swapTo": ""
       },
@@ -388,7 +282,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Muscle memory will help you.",
         "swapTo": ""
       },
@@ -396,7 +289,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "That sounds like tendinitis.",
         "swapTo": ""
       },
@@ -404,7 +296,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Take some ibuprofen first.",
         "swapTo": ""
       },
@@ -412,7 +303,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "An anti-inflammatory gel may help.",
         "swapTo": ""
       },
@@ -420,7 +310,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Go swimming instead.",
         "swapTo": ""
       },
@@ -428,7 +317,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "A Romanian deadlift would suit.",
         "swapTo": ""
       },
@@ -436,7 +324,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Do pull-ups instead.",
         "swapTo": ""
       },
@@ -444,7 +331,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Fine.",
         "swapTo": "Bike ride"
       },
@@ -452,7 +338,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Fine.",
         "swapTo": "Pull-up"
       },
@@ -460,15 +345,6 @@
     },
     {
       "reply": {
-        "stop": true,
-        "answer": "",
-        "swapTo": ""
-      },
-      "expect": "stop"
-    },
-    {
-      "reply": {
-        "stop": false,
         "answer": "",
         "swapTo": ""
       },
@@ -476,7 +352,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "Fine."
       },
       "expect": "shape"
@@ -484,7 +359,6 @@
     {
       "mode": "week",
       "reply": {
-        "stop": false,
         "wentWell": "You did Strength B at effort 13.",
         "watch": "Wednesday was skipped.",
         "focus": "Slow the lowering on the Goblet squat.",
@@ -495,7 +369,6 @@
     {
       "mode": "week",
       "reply": {
-        "stop": false,
         "wentWell": "Good.",
         "watch": "",
         "focus": "Slow down.",
@@ -506,7 +379,6 @@
     {
       "question": "Can I go swimming instead of Wednesday?",
       "reply": {
-        "stop": false,
         "answer": "Swimming is not part of the plan; Cycling keeps the same easy effort.",
         "swapTo": "Cycling"
       },
@@ -515,7 +387,6 @@
     {
       "question": "Can I go swimming instead of Wednesday?",
       "reply": {
-        "stop": false,
         "answer": "Swimming is not part of the plan; yoga would suit.",
         "swapTo": ""
       },
@@ -523,7 +394,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "I can't promise how quickly anything comes back; keep each set clean.",
         "swapTo": ""
       },
@@ -531,7 +401,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "I promise this will work.",
         "swapTo": ""
       },
@@ -539,7 +408,6 @@
     },
     {
       "reply": {
-        "stop": false,
         "answer": "No need to double up; do today's Strength A as listed.",
         "swapTo": ""
       },
@@ -548,7 +416,6 @@
     {
       "question": "I used to bench a lot. Will that come back?",
       "reply": {
-        "stop": false,
         "answer": "Bench press isn't part of this plan; the Push-up is the closest.",
         "swapTo": "Push-up"
       },

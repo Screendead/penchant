@@ -26,13 +26,13 @@ import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/train_actions.dart';
-import 'package:tracker/train/train_gate.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
-import 'package:tracker/train/widgets/gate_cards.dart';
+import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/train/widgets/meal_card.dart';
+import 'package:tracker/train/widgets/placement.dart';
 import 'package:tracker/train/widgets/progress_card.dart';
 import 'package:tracker/train/widgets/session_blocks.dart';
 import 'package:tracker/train/widgets/session_check_in_sheet.dart';
@@ -46,7 +46,7 @@ import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
-/// Train: the safety questions and setup before a plan exists; after, today's
+/// Train: setup before a plan exists; after, today's
 /// session, the week, how the last sessions felt and the meal guide.
 class TrainPage extends ConsumerStatefulWidget {
   const TrainPage({super.key});
@@ -80,22 +80,10 @@ class TrainPage extends ConsumerStatefulWidget {
   static const String checkAction = 'Answer';
   static const String yesterdaysSession = 'yesterday’s session';
 
-  static const String rescreenTitle = 'Four weeks on';
-  static const String pacingTitle = 'Moved to pacing';
-  static const String pausedTitle = 'Paused';
-  static const String startsTitle = 'Not started yet';
-  static const String clearedAction = 'A doctor has cleared me';
-  static const String retakeAction = 'Answer the safety questions';
-  static const String startsFoot =
-      'If symptoms come back before then, answer the safety questions '
-      'again: the 7 days start over.';
-  static const String stopPaused =
-      'Your plan is paused. It restarts when you answer the safety '
-      'questions again.';
   static const String droppedBack =
       'Noted. Your plan eases back from tomorrow.';
-  static const String movedToPacing =
-      'Noted. Your plan moves to gentle pacing.';
+  static const String moveUpLabel = 'Too easy? Move up a week';
+  static String movedUp(int week) => 'Moved to week $week.';
 
   static const String snacksTitle = 'Movement snacks';
   static String snacksLine(int n) =>
@@ -123,35 +111,20 @@ class TrainPage extends ConsumerStatefulWidget {
       'again without it.';
   static const String loadFailed = 'Train could not load';
 
-  static String setupLine(GateResult result, DateTime now) =>
-      switch (result.outcome) {
-        GateOutcome.seeDoctor =>
-          'Set your plan up now, and it will be waiting once a doctor has '
-              'cleared you.',
-        GateOutcome.pacing => 'A few details, and gentle pacing starts today.',
-        GateOutcome.normal when result.waitDays > 0 =>
-          'A few details. Your plan starts on '
-              '${formatDay(startAfter(result, result.outcome, now))}, after '
-              '${result.waitDays} days free of symptoms.',
-        GateOutcome.normal => 'A few details, and your plan starts today.',
-      };
+  static const String setupLine =
+      'A few details, and your plan starts today.';
 
   @override
   ConsumerState<TrainPage> createState() => _TrainPageState();
 }
 
 class _TrainPageState extends ConsumerState<TrainPage> {
-  // First run: the safety questions' result, once setup follows it.
-  GateResult? _gateResult;
   bool _begun = false;
   bool _saving = false;
 
   // A session picked from the week strip, shown in place of today's.
   String? _pickedId;
   bool _sheetOpen = false;
-
-  // The coach's review found a warning sign: its card says stop.
-  bool _coachStopped = false;
 
   @override
   void initState() {
@@ -248,7 +221,6 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       outcome: answer.outcome,
       effort: answer.effort,
       felt: answer.feltAfter,
-      warningSigns: answer.redFlag,
       now: clock.now(),
     );
     if (!await _send(
@@ -268,17 +240,13 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     if (_sheetOpen || !_canWrite(messenger)) return;
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
     _sheetOpen = true;
-    final NextDayAnswer? answer = await NextDayCheckSheet.show(
+    final Felt? answer = await NextDayCheckSheet.show(
       context,
       sessionTitle: _titleOf(log, profile) ?? TrainPage.yesterdaysSession,
     );
     _sheetOpen = false;
     if (answer == null || !mounted) return;
-    final SessionLog updated = withNextDay(
-      log,
-      answer.felt,
-      warningSigns: answer.redFlag,
-    );
+    final SessionLog updated = withNextDay(log, answer);
     if (!await _send(
       messenger,
       (TrackerWrites w) => w.updateSessionLog(updated),
@@ -295,33 +263,10 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     ScaffoldMessengerState messenger,
     CheckInVerdict verdict,
   ) async {
-    switch (verdict) {
-      case CheckInVerdict.carryOn:
-        return;
-      case CheckInVerdict.dropBack:
-        messenger.showSnackBar(
-          const SnackBar(content: Text(TrainPage.droppedBack)),
-        );
-      case CheckInVerdict.toPacing:
-        messenger.showSnackBar(
-          const SnackBar(content: Text(TrainPage.movedToPacing)),
-        );
-      case CheckInVerdict.stopSeeDoctor:
-        await showDialog<void>(
-          context: context,
-          builder: (BuildContext context) => AlertDialog(
-            title: const Text(RedFlagNotice.title),
-            content: const Text(
-              '${RedFlagNotice.body}\n\n${TrainPage.stopPaused}',
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
+    if (verdict == CheckInVerdict.dropBack) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text(TrainPage.droppedBack)),
+      );
     }
   }
 
@@ -364,22 +309,28 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     }
   }
 
-  Future<void> _saveFirst(GateResult result, TrainSettings settings) async {
+  Future<void> _saveFirst(TrainSettings settings) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final DateTime now = clock.now();
     setState(() => _saving = true);
     await askToNotify(ref, settings);
-    await saveTrainingProfile(
+    await saveTrainingProfile(ref, messenger, settings.first(clock.now()));
+    if (mounted) setState(() => _saving = false);
+  }
+
+  Future<void> _moveTo(TrainingProfile profile, int week) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    if (_saving) return;
+    setState(() => _saving = true);
+    final bool saved = await saveTrainingProfile(
       ref,
       messenger,
-      settings.profile(
-        gate: result.outcome,
-        screenedAt: now,
-        startedOn: startAfter(result, result.outcome, now),
-        pacingFromMinutes: result.pacingMinutes,
-      ),
+      movedToWeek(profile, week, clock.now()),
     );
-    if (mounted) setState(() => _saving = false);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (saved && profile.startWeek != null) {
+      messenger.showSnackBar(SnackBar(content: Text(TrainPage.movedUp(week))));
+    }
   }
 
   @override
@@ -397,9 +348,9 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         context,
         p,
       ),
-      // Without the journal key a profile that exists reads as none, so the
-      // questions wait for the key; once begun they stay through a reload,
-      // which would otherwise lose the answers.
+      // Without the journal key a profile that exists reads as none, so
+      // setup waits for the key; once begun it stays through a reload, which
+      // would otherwise lose the answers.
       AsyncData<TrainingProfile?>() when _begun || keyed => _firstRun(context),
       AsyncLoading<TrainingProfile?>() when _begun => _firstRun(context),
       _ => const DialPage(
@@ -411,47 +362,22 @@ class _TrainPageState extends ConsumerState<TrainPage> {
 
   Widget _firstRun(BuildContext context) {
     _begun = true;
-    final GateResult? result = _gateResult;
     return DialPage(
       title: TrainPage.title,
       children: <Widget>[
-        // Kept while setup shows, so going back finds the answers as left.
-        Visibility(
-          visible: result == null,
-          maintainState: true,
-          child: Padding(
-            padding: const EdgeInsets.only(top: DialSpace.xl),
-            child: TrainGate(
-              firstRun: true,
-              onDone: (GateResult r, {required bool returnConfirmed}) =>
-                  setState(() => _gateResult = r),
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, DialSpace.l, 4, 0),
+          child: Text(
+            TrainPage.setupLine,
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
         ),
-        if (result != null) ...<Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, DialSpace.s, 4, 0),
-            child: Text(
-              TrainPage.setupLine(result, clock.now()),
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-          ),
-          TrainSetupForm(
-            saveLabel: result.outcome == GateOutcome.seeDoctor
-                ? 'Save'
-                : 'Start',
-            saving: _saving,
-            onSave: (TrainSettings s) => _saveFirst(result, s),
-          ),
-          const SizedBox(height: DialSpace.xs),
-          TextButton(
-            onPressed: () => setState(() => _gateResult = null),
-            child: Text(
-              'Back to your answers',
-              style: TextStyle(color: DialColors.of(context).muted),
-            ),
-          ),
-        ],
+        TrainSetupForm(
+          saveLabel: 'Start',
+          saving: _saving,
+          askStart: true,
+          onSave: _saveFirst,
+        ),
       ],
     );
   }
@@ -514,43 +440,21 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         .length;
     final Widget progress = ProgressCard(
       week: state.week,
-      weeks: programmeWeeks(state.track),
+      weeks: programmeWeeks(),
       sessionsDone: doneCount,
       lighterWeek: state.lighterWeek,
     );
     final List<Widget> recent = _recent(context, profile, logs, today);
 
-    if (state.paused) {
-      final bool notStarted = today.isBefore(startOfDay(profile.startedOn));
-      final bool doctor = profile.gate == GateOutcome.seeDoctor;
+    // A plan saved before the starting point was asked: nothing is
+    // scheduled until it is answered.
+    if (profile.startWeek == null) {
       return <Widget>[
-        const SizedBox(height: DialSpace.xl),
-        _Notice(
-          glyph: notStarted ? DialGlyph.habits : DialGlyph.alert,
-          alert: !notStarted,
-          title: notStarted
-              ? TrainPage.startsTitle
-              : doctor
-              ? GateResultCard.doctorTitle
-              : TrainPage.pausedTitle,
-          body: state.pausedWhy ?? '',
-          foot: notStarted ? TrainPage.startsFoot : null,
-          action: notStarted
-              ? OutlinedButton(
-                  onPressed: () => TrainGatePage.open(context),
-                  child: const ButtonWords(TrainPage.retakeAction),
-                )
-              : FilledButton(
-                  onPressed: () => TrainGatePage.open(context, cleared: doctor),
-                  child: ButtonWords(
-                    doctor ? TrainPage.clearedAction : TrainPage.retakeAction,
-                  ),
-                ),
+        const SizedBox(height: DialSpace.l),
+        PlacementCard(
+          saving: _saving,
+          onChosen: (int week) => _moveTo(profile, week),
         ),
-        if (notStarted) ...<Widget>[
-          const SizedBox(height: DialSpace.m),
-          WeekStrip(sessions: upcoming, logs: logs, today: today),
-        ],
         ...recent,
         const SizedBox(height: DialSpace.m),
         MealCard(guide: nutritionFor(profile, strengthDay: false)),
@@ -586,29 +490,12 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       logs,
       now,
     );
-    final int snacks = snacksPerDay(state.week, state.track);
-    final ({int perDay, int daysPerWeek})? stairs = stairSnacks(
-      state.week,
-      state.track,
-    );
+    final int snacks = snacksPerDay(state.week);
+    final ({int perDay, int daysPerWeek})? stairs = stairSnacks(state.week);
 
     final ScheduledSession? shown = hero;
     return <Widget>[
       const SizedBox(height: DialSpace.l),
-      if (state.note case final String note) ...<Widget>[
-        _Notice(
-          glyph: DialGlyph.shield,
-          title: state.track == profile.track
-              ? TrainPage.rescreenTitle
-              : TrainPage.pacingTitle,
-          body: note,
-          action: OutlinedButton(
-            onPressed: () => TrainGatePage.open(context),
-            child: const ButtonWords(TrainPage.retakeAction),
-          ),
-        ),
-        const SizedBox(height: DialSpace.m),
-      ],
       if (awaiting != null) ...<Widget>[
         _Notice(
           glyph: DialGlyph.pencil,
@@ -734,6 +621,11 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         const CardFoot(TrainPage.watchRefused),
       const SizedBox(height: DialSpace.m),
       progress,
+      if (state.week < programmeWeeks())
+        TextButton(
+          onPressed: _saving ? null : () => _moveTo(profile, state.week + 1),
+          child: const ButtonWords(TrainPage.moveUpLabel),
+        ),
       ?_coach(profile, state, upcoming, logs, today),
       ...recent,
       const SizedBox(height: DialSpace.m),
@@ -786,7 +678,6 @@ class _TrainPageState extends ConsumerState<TrainPage> {
           : CoachReach.ready,
       today: today,
       note: ref.watch(coachNoteProvider).value,
-      stopped: _coachStopped,
       resultTag: TrainPage.coachTag,
       onAccount: () => Navigator.of(context).pushNamed('/settings/account'),
       onReview: (BuildContext from) => _review(
@@ -824,10 +715,6 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     if (uid == null) return;
     final Map<String, Object?> request = await build();
     if (!mounted || !from.mounted) return;
-    if (coachRedFlagIn(request)) {
-      setState(() => _coachStopped = true);
-      return;
-    }
     final ClaudeWork work = ClaudeWork(
       status: TrainPage.coachReading,
       detail: request.containsKey('health')
@@ -842,11 +729,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     }
     switch (answer) {
       case CoachWeekAnswer(:final CoachNote note):
-        setState(() => _coachStopped = false);
         await ref.read(coachNoteProvider.notifier).keep(note, uid: uid);
-        work.finish(ClaudeWorkEnd.answered);
-      case CoachStop():
-        setState(() => _coachStopped = true);
         work.finish(ClaudeWorkEnd.answered);
       case CoachFailed(:final CoachFailure why):
         work.finish(ClaudeWorkEnd.failed);
@@ -911,11 +794,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
                     ? dayWord(log.plannedFor, today)
                     : formatShortDay(log.plannedFor),
               ),
-              // A log that changed the plan stays: the way back from a pause
-              // or from pacing is the safety questions, not a deletion.
-              onTap: checkInVerdict(log) == CheckInVerdict.carryOn
-                  ? () => _delete(log)
-                  : null,
+              onTap: () => _delete(log),
             ),
         ],
       ),
@@ -935,10 +814,7 @@ String _logWords(SessionLog log) => <String>[
   },
   if (log.effort case final int effort) 'effort $effort',
   if (log.feltAfter case final Felt felt)
-    // Only a warning sign is stored as worse straight after.
-    felt == Felt.worse
-        ? 'a warning sign'
-        : '${feltWord(felt).toLowerCase()} after',
+    '${feltWord(felt).toLowerCase()} after',
   if (log.feltNextDay case final Felt felt)
     '${feltWord(felt).toLowerCase()} the next day',
 ].join(' · ');
