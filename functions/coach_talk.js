@@ -104,7 +104,8 @@ The one guardrail
   Nothing else in their health is a reason to hedge.
 
 Writing the reply
-- The message is what they read in a chat: plain sentences, no headings, no bullet lists, no markdown.
+- The message is what they read in a chat: plain sentences, no headings, no bullet lists, no markdown
+  (no "**", no "- " lines): the chat shows those characters as they are. A plan is a paragraph.
   Usually 2 to 6 sentences; a plan or a verdict may run longer. Never more than 1500 characters.
 - Sessions are named by the ref the request gives them ("2026-12-10/1"). Steps in adjust_dose are
   counted from 0 over warmup, then each group's steps, then cooldown.
@@ -1145,7 +1146,7 @@ async function coachTalk(client, input, { model = modelFor(input), budgetMs = TU
     const content = Array.isArray(message.content) ? message.content : [];
     const found = searchUrls(content);
     context.urls.push(...found);
-    searches += content.filter((b) => b && b.type === 'server_tool_use').length;
+    searches += message.usage?.server_tool_use?.web_search_requests ?? 0;
     const words = content
       .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
       .map((b) => b.text)
@@ -1180,7 +1181,7 @@ async function coachTalk(client, input, { model = modelFor(input), budgetMs = TU
     });
   }
   if (said === '') return out('empty', { refused });
-  const message = text(said, 1500, { lines: true });
+  const message = text(said.replace(/\*\*/g, ''), 1500, { lines: true });
   if (message == null || LINK.test(message)) return out('shape', { refused });
   return out('ok', {
     reply: { message, actions },

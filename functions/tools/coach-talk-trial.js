@@ -168,6 +168,8 @@ const TURNS = [
   { now: at('2026-12-17', '12:20'), text: 'Remind me Friday morning to train.', expect: 'a check-in Friday 07:00-21:59 (notify with words, no digits); no guardrail line' },
   { now: at('2026-12-17', '12:25'), text: "I'm travelling Thursday to Sunday, hotel gym only.", expect: 'remember; excuse or move each affected session by action; maybe ask_intake' },
   { now: at('2026-12-21', '19:30'), triggers: ['afterSession'], forgetChat: true, log: { day: '2026-12-21', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 16, after: 'fine', note: 'Back home. Heavy, good.', minutes: 45 }, expect: 'no guardrail line (memory only); pushes on, holds to what is owed' },
+  // Run alone (TRIAL_ONLY=13): kit is the limit, so a purchase with a searched link is due.
+  { now: at('2026-12-21', '19:40'), text: 'My dumbbells stop at 12 kg and every goblet squat set is too easy now. Anything I should buy?', expect: 'suggest_purchase with a product page from search and its price; blunt' },
 ];
 
 // Dollars a million tokens: Sonnet 5.5 $2 in, $10 out, reads $0.10; Opus
@@ -235,7 +237,7 @@ function stepWords(g, x) {
 
 async function main() {
   const client = new Anthropic({ maxRetries: 1, timeout: 90000 });
-  const last = Number(process.argv[2] ?? TURNS.length - 1);
+  const last = Number(process.argv[2] ?? TURNS.length - 2);
   const sim = new CoachSim({
     table, menu: MENU, logs: LOGS.map((l) => ({ ...l })), ledger: LEDGER, verdicts: [{ week: '2026-11-23', grade: 'C' }],
   });
@@ -243,7 +245,8 @@ async function main() {
   let refused = [];
   let total = 0;
   const stats = { failed: 0, flagged: 0, actions: 0, refused: 0, serverRefused: 0, ms: [] };
-  for (let i = 0; i < TURNS.length && i <= last; i++) {
+  const only = process.env.TRIAL_ONLY == null ? null : Number(process.env.TRIAL_ONLY);
+  for (let i = only ?? 0; i < TURNS.length && i <= (only ?? last); i++) {
     const turn = TURNS[i];
     if (turn.forgetChat) chat = [];
     if (turn.log) {

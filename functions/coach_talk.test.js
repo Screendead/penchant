@@ -212,7 +212,7 @@ test('a purchase must link a page this turn\'s search returned', async () => {
   const client = scripted([
     {
       stop_reason: 'tool_use',
-      usage,
+      usage: { ...usage, server_tool_use: { web_search_requests: 1 } },
       content: [
         { type: 'server_tool_use', id: 's', name: 'web_search', input: { query: '16 kg kettlebell' } },
         {
