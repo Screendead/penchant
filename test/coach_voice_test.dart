@@ -16,6 +16,7 @@ import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/say_it/speech.dart';
 import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
@@ -345,7 +346,11 @@ class _Talk extends CoachTalk {
   final _Page page;
 
   @override
-  Future<TalkResult> turn(TurnAsk ask, {CoachTrigger? retryOf}) async {
+  Future<TalkResult> turn(
+    TurnAsk ask, {
+    CoachTrigger? retryOf,
+    CoachState? written,
+  }) async {
     final _Thread thread = ref.read(_thread.notifier);
     page.asked.add(ask.text!);
     thread.add(_msg('p${page.asked.length}', MessageRole.person, ask.text!));

@@ -274,8 +274,7 @@ class FirestoreCoachStore implements CoachStore {
           .get();
       if (page.docs.isEmpty) return;
       final WriteBatch batch = _firestore.batch();
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in page.docs) {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in page.docs) {
         batch.delete(doc.reference);
       }
       await batch.commit();

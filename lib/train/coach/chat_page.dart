@@ -219,7 +219,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                       ],
                     ),
             ),
-            CoachVoiceStrip(voice: _voice),
+            _Centred(child: CoachVoiceStrip(voice: _voice)),
             _Centred(
               child: _Composer(
                 controller: _text,

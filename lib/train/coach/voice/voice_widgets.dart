@@ -160,12 +160,7 @@ class CoachVoiceStrip extends StatelessWidget {
         _ => null,
       };
       return Padding(
-        padding: const EdgeInsets.fromLTRB(
-          DialSpace.gutter,
-          DialSpace.s,
-          DialSpace.gutter,
-          0,
-        ),
+        padding: const EdgeInsets.only(top: DialSpace.s),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHigh,

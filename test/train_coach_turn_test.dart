@@ -115,7 +115,7 @@ final List<Vice> vices = <Vice>[
   ),
   Vice(
     id: 'v-coffee',
-    name: 'Coffee ‍☕',
+    name: 'Coffee \u200D☕',
     unit: Unit.drink,
     unitLabel: 'cups',
     ownerID: 'u',
@@ -312,7 +312,7 @@ void main() {
     ]) {
       expect(json, isNot(contains(leak)), reason: leak);
     }
-    expect(json, isNot(contains('‍')));
+    expect(json, isNot(contains('\u200D')));
   });
 
   test('running the plan changes when a turn goes, not what it holds', () {
@@ -353,18 +353,18 @@ void main() {
 
     test('drops control and format characters, keeps line breaks', () {
       const String typed =
-          'Knee​ sore‮\r\nskip\tlegs\u0007\rok \u{1F468}‍\u{1F469}';
+          'Knee\u200B sore\u202E\r\nskip\tlegs\u0007\rok \u{1F468}\u200D\u{1F469}';
       final String out = coachText(typed, 1000, lines: true)!;
       expect(out, 'Knee sore\nskiplegs\nok \u{1F468}\u{1F469}');
       expect(control.hasMatch(out.replaceAll('\n', '')), isFalse);
     });
 
     test('a one-line field turns breaks into spaces', () {
-      expect(coachText('Bad knee\nleft side­', 200), 'Bad knee left side');
+      expect(coachText('Bad knee\nleft side\u00AD', 200), 'Bad knee left side');
     });
 
     test('cuts after cleaning, never inside a surrogate pair', () {
-      expect(coachText('​abc', 3), 'abc');
+      expect(coachText('\u200Babc', 3), 'abc');
       expect(coachText('ab\u{1F4AA}', 3), 'ab');
       expect(coachText(null, 3), isNull);
     });
@@ -374,7 +374,7 @@ void main() {
     test('unarchived habits this device can read, oldest first', () {
       expect(
         <String>[for (final CoachHabitShare h in habits) h.name],
-        <String>['Beer', 'Coffee ‍☕'],
+        <String>['Beer', 'Coffee \u200D☕'],
       );
       expect(habits.first.unit, 'drinks');
       expect(habits.last.unit, 'cups');
@@ -397,7 +397,7 @@ void main() {
 
     test('totals are bounded and names carry no format characters', () {
       final Map<String, Object?> j = CoachHabitShare(
-        name: 'Wine​\u0007${'x' * 80}',
+        name: 'Wine\u200B\u0007${'x' * 80}',
         unit: 'glasses',
         days: <DateTime, double>{
           DateTime(2026, 12, 7): 2e9,
