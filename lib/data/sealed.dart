@@ -104,6 +104,9 @@ const List<String> trainingSessionContentFields = <String>[
   'feltNextDayAt',
   'note',
   'zone',
+  'served',
+  'ref',
+  'makesUp',
 ];
 
 const Map<String, List<String>> contentFields = <String, List<String>>{
@@ -116,6 +119,12 @@ const Map<String, List<String>> contentFields = <String, List<String>>{
   'trainingSessions': trainingSessionContentFields,
 };
 
+/// The coach's collections (lib/train/coach/store.dart): `coachState` holds
+/// one file envelope (Sealer.sealFile), not field content, so every generic
+/// reader of `sealed` skips it; `coachMessages` is born sealed with the field
+/// envelope.
+const String coachStateFileCollection = 'coachState';
+
 /// Collections whose documents were sealed from their first write, so the
 /// first-launch migrator has nothing to seal there and never reads them.
 const Set<String> bornSealedCollections = <String>{
@@ -124,6 +133,8 @@ const Set<String> bornSealedCollections = <String>{
   'checkIns',
   'trainingProfiles',
   'trainingSessions',
+  'coachState',
+  'coachMessages',
 };
 
 /// Shown for a vice whose sealed fields this device cannot open.

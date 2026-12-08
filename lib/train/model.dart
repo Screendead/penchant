@@ -3,6 +3,8 @@
 // session shape mirrors WorkoutKit's CustomWorkout (warm-up, repeated
 // groups, cool-down) so the Watch hand-off is a direct translation.
 
+import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
+
 /// What a session trains. `snack` is a few minutes of movement in the day,
 /// never sent to the Watch.
 enum SessionKind { walk, easy, intervals, strength, snack }
@@ -210,6 +212,9 @@ class SessionLog {
     this.feltAfter,
     this.feltNextDay,
     this.note,
+    this.served,
+    this.ref,
+    this.makesUp,
   });
 
   final String id;
@@ -225,6 +230,31 @@ class SessionLog {
   final Felt? feltAfter;
   final Felt? feltNextDay;
   final String? note;
+
+  /// The session as it was served; absent on logs from before snapshots,
+  /// which rebuild from [sessionKey].
+  final SessionSnapshot? served;
+
+  /// The coach's handle for the scheduled session, `2026-12-10/1`.
+  final String? ref;
+
+  /// The ref of the owed session this one makes up.
+  final String? makesUp;
+
+  SessionLog withNextDay(Felt? felt) => SessionLog(
+    id: id,
+    sessionKey: sessionKey,
+    plannedFor: plannedFor,
+    outcome: outcome,
+    loggedAt: loggedAt,
+    effort: effort,
+    feltAfter: feltAfter,
+    feltNextDay: felt,
+    note: note,
+    served: served,
+    ref: ref,
+    makesUp: makesUp,
+  );
 }
 
 /// Today's call from the night's recovery signals.

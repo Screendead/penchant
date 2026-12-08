@@ -1,5 +1,6 @@
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
+import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart' show programmeWeeks;
 
@@ -40,6 +41,9 @@ const String feltAfterField = 'feltAfter';
 const String feltNextDayField = 'feltNextDay';
 const String feltNextDayAtField = 'feltNextDayAt';
 const String sessionNoteField = 'note';
+const String servedField = 'served';
+const String sessionRefField = 'ref';
+const String makesUpField = 'makesUp';
 
 const int minBirthYear = 1900;
 const int maxBirthYear = 2100;
@@ -159,6 +163,9 @@ class SessionLogContent {
     feltNextDayAtField: ?feltNextDayAt?.toUtc().millisecondsSinceEpoch,
     sessionNoteField: ?log.note,
     zoneField: ?zone,
+    servedField: ?log.served?.toJson(),
+    sessionRefField: ?log.ref,
+    makesUpField: ?log.makesUp,
   };
 
   /// Never throws. Null when the session's key, day or outcome will not
@@ -184,9 +191,15 @@ class SessionLogContent {
         feltAfter: _byName(Felt.values, content[feltAfterField]),
         feltNextDay: _byName(Felt.values, content[feltNextDayField]),
         note: note is String && note.trim().isNotEmpty ? note : null,
+        served: SessionSnapshot.fromJson(content[servedField]),
+        ref: _ref(content[sessionRefField]),
+        makesUp: _ref(content[makesUpField]),
       ),
       zone: readZone(content[zoneField]),
       feltNextDayAt: readWrittenAt(content[feltNextDayAtField]),
     );
   }
 }
+
+String? _ref(Object? value) =>
+    SessionRef.parse(value) == null ? null : value! as String;

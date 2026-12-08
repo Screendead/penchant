@@ -350,7 +350,7 @@ const REQUEST = S.obj(
             a: S.str(1000, { lines: true }),
             skipped: S.bool(),
           },
-          ['id', 'section', 'q'],
+          ['id', 'section'],
         ),
         160,
       ),

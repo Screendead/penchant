@@ -17,6 +17,7 @@ SessionLog loggedSession({
   required DateTime now,
   int? effort,
   Felt? felt,
+  String? makesUp,
 }) {
   final bool happened = outcome != SessionOutcome.skipped;
   return SessionLog(
@@ -27,21 +28,14 @@ SessionLog loggedSession({
     loggedAt: now,
     effort: happened ? effort : null,
     feltAfter: happened ? felt : null,
+    served: snapshotOf(session.plan),
+    ref: session.ref,
+    makesUp: makesUp,
   );
 }
 
-/// [log] with the next morning's answer.
-SessionLog withNextDay(SessionLog log, Felt felt) => SessionLog(
-  id: log.id,
-  sessionKey: log.sessionKey,
-  plannedFor: log.plannedFor,
-  outcome: log.outcome,
-  loggedAt: log.loggedAt,
-  effort: log.effort,
-  feltAfter: log.feltAfter,
-  feltNextDay: felt,
-  note: log.note,
-);
+/// [log] with the next morning's answer; everything else it held stays.
+SessionLog withNextDay(SessionLog log, Felt felt) => log.withNextDay(felt);
 
 /// [profile] placed at [week] from [now]: the replay starts there, with the
 /// logs kept as history. A start day still ahead (from the removed wait)
