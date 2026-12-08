@@ -139,10 +139,18 @@ void main() {
         'costLow': 150,
         'costHigh': 300,
         'currency': 'GBP',
+        'url': 'https://shop.example.com/dumbbells-24',
+        'price': 199.0,
       },
       <String, Object?>{
         'type': 'schedule_check_in',
         'at': '2026-12-09T08:00',
+        'topic': 'session',
+      },
+      <String, Object?>{
+        'type': 'notify',
+        'at': '2026-12-09T08:00',
+        'text': 'Strength A tonight. Load the bar.',
         'topic': 'session',
       },
     ];

@@ -261,6 +261,27 @@ void main() {
       expect(coachTriggerOfPayload('coach:message'), isNull);
     });
 
+    test('the coach\'s own words when it set them', () {
+      final List<TrainNotice> n = coachNotices(
+        profile: _profile,
+        coach: runs.copyWith(
+          quietNotice: 'Two days of nothing. Move.',
+          checkIns: <PendingCheckIn>[
+            PendingCheckIn(
+              _at(1, 12),
+              CheckInTopic.session,
+              text: 'Strength A tonight.',
+            ),
+          ],
+        ),
+        now: _at(0, 21),
+      );
+      expect(n.map((TrainNotice x) => x.body), <String>[
+        'Two days of nothing. Move.',
+        'Strength A tonight.',
+      ]);
+    });
+
     test('none while the coach does not run the plan, or notices are off', () {
       expect(
         coachNotices(
