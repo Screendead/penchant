@@ -134,6 +134,15 @@ times, urges or check-ins, and never in a notification. `coachTurnRequest` gates
 The all-on request is `request` in `functions/coach_talk_fixture.json`, which `coach_talk.test.js` feeds `validInput`;
 `UPDATE_COACH_REQUEST=1` rewrites it from the Dart test after a deliberate change.
 
+**Coach inputs and blocks** (Jack, 2026-12-08; `docs/fitness/coach-contract.md`, "What is sent" and "Blocks"). Under
+the habits switch, at `habitsWords` 2, the coach gets Insights' findings on sleep, heart and skipped sessions
+(`coachFindingsProvider` reads the kept report, never runs the engine; Health-derived ones need Health too).
+`trainMissed` is an Insights outcome (`lib/insights/training_outcomes.dart`, `insightsTrainingProvider`): the share of
+a day's logged sessions skipped or cut short. "Share calendar busy times with your coach" (`seesCalendar`, iPhone only)
+sends 14 days of busy spans (`coachBusyProvider`, `busySpans`). The Health switch at words 3 adds 12 weekly means of
+body mass (`HealthMetric.bodyMass`, the coach's alone, never an Insights outcome). `set_block` and `record_retest` keep a
+block and append-only re-test results in `coachState`; `BlockCard` shows them on the record.
+
 **Coach chat** (`lib/train/coach/chat_page.dart`, `/train/coach`; `functions/coach_talk.js`): bubbles newest at the
 bottom, the person's in ink, each coach reply's actions as one compact card of lines (refusals in words, not codes),
 verdicts and commendations as cards of their own, day labels, a still "writing" bubble (a live region, no animation),

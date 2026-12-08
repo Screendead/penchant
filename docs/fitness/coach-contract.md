@@ -213,6 +213,38 @@ settings), `habits` is `[{name, unit, days: [{date, total}]}]`: daily totals of 
 named as the person named them. Totals only. No entry notes, tags, triggers, times, urges or check-ins. Habit names
 never go into a notification or a log line.
 
+**Findings** (Jack, 2026-12-08: Penchant's Insights findings to the coach). While habits are shared under the words
+that name findings (`coachState.habitsWords` ≥ `coachHabitsWords`, 2, set by the switch's dialog or the intake's
+`habits.share` question, both of which name them), `findings` is up to 12 of `[{habit, outcome, kind, lagDays, effect,
+low, high, unit, days, pValue, statement}]`: Insights' findings (at or over their floor) on sleep, HRV, resting and
+sleeping heart rate, workout minutes and `trainMissed` (the share of a day's logged Train sessions skipped or cut short,
+an Insights outcome since this change), read from the report this session last showed or the sealed `last-report`
+file, never by running the engine. `statement` is `findingSentence`; the interval is 95%. Health-derived outcomes go
+only while Health is shared too; `trainMissed` needs habits alone. Archived and locked habits never go, and no habit id.
+
+**Calendar busy times** (Jack, 2026-12-08). While "Share calendar busy times with your coach"
+(`coachState.seesCalendar`, off by default, iPhone only) is on, `calendar.busy` is up to 150
+`{start, end: "yyyy-MM-ddTHH:mm"}` spans from now to 14 days ahead: the timed events' starts and ends, clipped and
+overlaps joined (`busySpans`). Never a title, place, note, attendee count or calendar.
+
+**Weight** (Jack, 2026-12-08). Under the Health switch at words 3 (`coachHealthWords`), `health.bodyKg` is up to 12
+`{weekStart, meanKg}`: weekly means of `HealthMetric.bodyMass`, read for the coach alone (`bodyMass` joined
+`readTypes` under `healthReadTypesVersion` 7). The daily series stay at words 2 (`coachHealthSeriesWords`).
+
+**Always, once a block exists:** `block` is `{start, weeks, week, goal, phases[{weeks, name, focus}],
+retests[{id, day, title, measure, placed, result?}], results[{title, measure, day, value}]}`; `placed` is whether a
+session titled as the re-test sits on its day; `results` are the last 30 re-test results of any block.
+
+## Blocks (`lib/train/coach/block.dart`; Jack, 2026-12-08: multi-week blocks with re-tests)
+
+`set_block` replaces the current block whole: 8 to 12 weeks from this Monday or next, 1 to 6 phases whose weeks add up
+to the block's, up to 8 re-tests (`{day, title ≤40, measure: minutes|reps|kg|km}`) inside the block and not past; the
+device numbers them `t<n>` from `nextRetest`. Authored weeks reach only this week and next, so a re-test is a date until
+the coach places it in that week's `set_week`, titled as the re-test. `record_retest {retest, day, value}` appends a
+result (day not ahead, at most 13 back; one per re-test; `no_retest`, `already_given`). Results live in
+`coachState.retestResults`, outside the block, and are never removed; the record's Block section shows the block and
+every result.
+
 ## Reply checks (server and device, `functions/coach_talk_fixture.json`)
 
 `checkTurnReply` in `functions/coach_talk.js` and `checkCoachReplyShape` plus `checkAction` in Dart run the same

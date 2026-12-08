@@ -257,8 +257,8 @@ never name a habit or amount, and their actions are foreground (a background act
 count in totals, Insights, Ask or the letter.
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
-Train's coach's Health share (weekly trends, 14 days of steps and workout minutes) while its opt-in switch is on
-(Jack, 2026-12-08; `training.md`). The
+Train's coach's shares while their opt-in switches are on (Health trends, steps, workout minutes and weight; Insights
+findings; calendar busy times; Jack, 2026-12-08; `training.md`). The
 only Health writes are a strength habit's entries, on the person's say-so, and their types never join `readTypes`.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
 types. Comparisons share the page's false-discovery family.
