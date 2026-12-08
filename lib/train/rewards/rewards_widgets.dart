@@ -510,8 +510,6 @@ class MedalTile extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall!.copyWith(
                     fontWeight: FontWeight.w600,
                     color: award == null ? colors.muted : null,

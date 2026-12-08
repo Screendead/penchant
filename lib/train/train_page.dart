@@ -722,6 +722,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         ),
       ?_coach(profile, state, upcoming, logs, today),
       if (ref.watch(coachCallProvider) != null) ...<Widget>[
+        const SizedBox(height: DialSpace.m),
         FilledButton.tonal(
           onPressed: () => Navigator.of(context).pushNamed(CoachChatPage.route),
           child: const ButtonWords(TrainPage.talkToCoach),
@@ -745,7 +746,6 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     ];
   }
 
-  // The coach's card; none where it cannot work (an emulator build).
   /// The standing strip, once the coach has a state.
   Widget? _rewards() {
     final RewardsView? view = ref.watch(rewardsViewProvider).value;
@@ -757,6 +757,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     );
   }
 
+  // The coach's card; none where it cannot work (an emulator build).
   Widget? _coach(
     TrainingProfile profile,
     TrainState state,
