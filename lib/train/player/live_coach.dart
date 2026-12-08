@@ -33,14 +33,21 @@ Map<String, Object?>? liveJson({
   final int rounds = here.part >= 1 && here.part <= plan.groups.length
       ? plan.groups[here.part - 1].iterations
       : 1;
+  // Held to the bounds coach_talk.js takes, as the spec is by snapshotOf:
+  // one figure out of them would refuse the whole turn.
+  final int last = spec.steps.length - 1;
+  final int current = here.slot.clamp(0, last);
   return <String, Object?>{
     'ref': ref,
     'spec': spec.toJson(),
-    'step': here.slot,
-    if (here.slot < spec.steps.length) 'variant': spec.steps[here.slot].variant,
-    if (rounds > 1) ...<String, Object?>{'round': here.round, 'rounds': rounds},
-    'set': ?here.set,
-    'sets': ?here.sets,
+    'step': current,
+    'variant': spec.steps[current].variant,
+    if (rounds > 1) ...<String, Object?>{
+      'round': here.round.clamp(1, 12),
+      'rounds': rounds.clamp(1, 12),
+    },
+    'set': ?here.set?.clamp(1, 6),
+    'sets': ?here.sets?.clamp(1, 6),
     'side': ?here.side,
     'state': switch (run.phase) {
       _ when !run.started => 'ready',
@@ -52,7 +59,11 @@ Map<String, Object?>? liveJson({
     'elapsedSec': run.elapsed.inSeconds.clamp(0, 36000),
     'done': <Map<String, Object?>>[
       for (final int slot in done.keys.toList()..sort())
-        <String, Object?>{'step': slot, 'sets': done[slot]!.length},
+        if (slot <= last)
+          <String, Object?>{
+            'step': slot,
+            'sets': done[slot]!.length.clamp(0, 72),
+          },
     ],
   };
 }

@@ -677,6 +677,7 @@ const Map<String, String> _reasonWords = <String, String>{
   'no_live': 'only from inside a session',
   'done_already': 'that part is done',
   'ended': 'the session had ended',
+  'not_started': 'the session hasn’t started',
 };
 
 String _outcomeWords(ActionOutcome o) {

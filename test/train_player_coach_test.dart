@@ -39,6 +39,7 @@ import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/player/player_effects.dart';
 import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/player/session_run.dart';
+import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/train_actions.dart';
@@ -138,6 +139,73 @@ void main() {
       run.revise(playerSteps(edit.plan!));
       expect(run.step.kind, PlayerStepKind.rest);
       expect(run.remaining, const Duration(seconds: 60));
+      final LiveEdit more = editLive(
+        plan: edit.plan!,
+        action: _sets(4),
+        menu: _menu,
+        ahead: <int>{1, 2},
+      );
+      run.revise(playerSteps(more.plan!));
+      expect(run.step.kind, PlayerStepKind.rest);
+      expect(run.remaining, const Duration(seconds: 60));
+      expect(run.nextStep!.sets, 4);
+    });
+
+    test('every table session reads within the server’s bounds', () {
+      final TrainingProfile profile = TrainingProfile(
+        weekSetAt: DateTime(2026, 11, 30),
+        startedOn: DateTime(2026, 11, 30),
+        birthYear: 1990,
+        startWeek: 1,
+        weekdays: const <int>{1, 2, 3, 4, 5, 6, 7},
+        equipment: Equipment.values.toSet(),
+      );
+      int checked = 0;
+      for (final int week in <int>[1, 4, 8, 12]) {
+        for (final ScheduledSession s in upcoming(
+          profile: profile.copyWith(startWeek: week),
+          logs: const <SessionLog>[],
+          readiness: const Readiness.unknown(),
+          now: _now,
+          days: 7,
+        )) {
+          if (snapshotOf(s.plan) == null) continue;
+          final SessionRun run = SessionRun(
+            playerSteps(s.plan),
+            now: () => _now,
+          );
+          run.start();
+          while (true) {
+            final Map<String, Object?> j = liveJson(
+              ref: '2026-12-08/1',
+              plan: s.plan,
+              run: run,
+            )!;
+            checked++;
+            expect(j['step'], inInclusiveRange(0, 19));
+            expect(
+              SessionSpec.fromJson(j['spec']),
+              isNotNull,
+              reason: s.plan.key,
+            );
+            for (final String k in <String>['set', 'sets']) {
+              if (j[k] != null) expect(j[k], inInclusiveRange(1, 6));
+            }
+            for (final String k in <String>['round', 'rounds']) {
+              if (j[k] != null) expect(j[k], inInclusiveRange(1, 12));
+            }
+            for (final Object? d in j['done']! as List<Object?>) {
+              expect(
+                (d! as Map<String, Object?>)['step'],
+                inInclusiveRange(0, 19),
+              );
+            }
+            if (run.finished) break;
+            run.next();
+          }
+        }
+      }
+      expect(checked, greaterThan(50));
     });
 
     test('fewer sets than done moves on to the next exercise', () {
@@ -363,6 +431,70 @@ void main() {
     },
   );
 
+  test('a turn names today’s session by its own ref', () async {
+    final _Store store = _Store(const CoachState());
+    final TrainingProfile profile = TrainingProfile(
+      weekSetAt: DateTime(2026, 11, 30),
+      startedOn: DateTime(2026, 11, 30),
+      birthYear: 1990,
+      startWeek: 3,
+      weekdays: const <int>{1, 2, 3, 4, 5, 6, 7},
+      equipment: const <Equipment>{Equipment.dumbbells},
+    );
+    final ScheduledSession today = upcoming(
+      profile: profile,
+      logs: const <SessionLog>[],
+      readiness: const Readiness.unknown(),
+      now: _now,
+      days: 1,
+    ).firstWhere((ScheduledSession s) => s.ref != null);
+    final _Live live = _Live(today.plan);
+    final List<Map<String, Object?>> sent = <Map<String, Object?>>[];
+    final ProviderContainer c = ProviderContainer(
+      overrides: <Override>[
+        ..._turnOverrides(store, profile: profile),
+        coachCallProvider.overrideWithValue((
+          Map<String, Object?> data,
+          Duration _,
+        ) async {
+          sent.add(data);
+          return <String, Object?>{
+            'reason': 'ok',
+            'reply': <String, Object?>{
+              'message': 'One more set.',
+              'actions': <Object?>[
+                <String, Object?>{
+                  'type': 'adjust_dose',
+                  'session': today.ref,
+                  'step': 1,
+                  'sets': 4,
+                },
+              ],
+            },
+          };
+        }),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(userProvider, (_, _) {});
+    await c.read(userProvider.future);
+    await withClock(
+      Clock.fixed(_now),
+      () => c
+          .read(coachTalkProvider)
+          .turn(
+            TurnAsk(
+              triggers: const <CoachTrigger>[CoachTrigger.message],
+              text: 'Add a set.',
+              live: live,
+            ),
+          ),
+    );
+    expect((sent.single['live']! as Map<String, Object?>)['ref'], today.ref);
+    expect(live.applied.single.type, 'adjust_dose');
+    expect(store.state.weeks, isEmpty);
+  });
+
   group('the player', () {
     setUpAll(loadRenderFonts);
 
@@ -400,6 +532,13 @@ void main() {
       await tester.tap(find.byTooltip(PlayerCoachSheet.closeTooltip));
       await _settle(tester);
       expect(find.text('Split squat'), findsOneWidget);
+      final StepSpec served = snapshotOf(
+        servedInPlayer[rig.opened]!,
+      )!.spec.steps[1];
+      expect(
+        (served.variant, served.sets, served.reps),
+        ('split-squat', 4, '10'),
+      );
       expect(find.text('1/4'), findsOneWidget);
       expect(find.textContaining('10 reps'), findsOneWidget);
     });
@@ -428,13 +567,18 @@ void main() {
       expect(popped, SessionOutcome.partial);
     });
 
-    for (final Brightness b in Brightness.values) {
-      testWidgets('renders the sheet open (${b.name})', (
+    for (final (String name, Brightness b, bool wide)
+        in <(String, Brightness, bool)>[
+          ('light', Brightness.light, false),
+          ('dark', Brightness.dark, false),
+          ('wide', Brightness.light, true),
+        ]) {
+      testWidgets('renders the sheet open ($name)', (
         WidgetTester tester,
       ) async {
         final _Rig rig = _Rig();
         final GlobalKey frame = GlobalKey();
-        await rig.pump(tester, frame: frame, brightness: b);
+        await rig.pump(tester, frame: frame, brightness: b, wide: wide);
         await tester.tap(find.text(SessionPlayerPage.startLabel));
         await tester.pump(const Duration(seconds: 64));
         await tester.tap(find.byTooltip(SessionPlayerPage.coachTooltip));
@@ -452,7 +596,7 @@ void main() {
           findsOneWidget,
         );
         if (_dir.isNotEmpty) {
-          await _shoot(tester, frame, 'player-coach-${b.name}');
+          await _shoot(tester, frame, 'player-coach-$name');
         }
         expect(tester.takeException(), isNull);
       });
@@ -591,16 +735,18 @@ class _Rig {
   final List<String> asked = <String>[];
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   List<CoachAction>? script;
+  final SessionPlan opened = _plan();
 
   Future<void> pump(
     WidgetTester tester, {
     GlobalKey? frame,
     Brightness brightness = Brightness.light,
     void Function(SessionOutcome?)? onPop,
+    bool wide = false,
   }) async {
     tester.view
-      ..physicalSize = const Size(1170, 2532)
-      ..devicePixelRatio = 3;
+      ..physicalSize = wide ? const Size(2560, 1600) : const Size(1170, 2532)
+      ..devicePixelRatio = wide ? 2 : 3;
     addTearDown(tester.view.reset);
     tester.binding.platformDispatcher.platformBrightnessTestValue = brightness;
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -610,7 +756,7 @@ class _Rig {
       tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
     );
     final Widget player = SessionPlayerPage(
-      plan: _plan(),
+      plan: opened,
       effects: PlayerEffects.none,
       coach: true,
     );
@@ -655,7 +801,10 @@ class _Rig {
   }
 }
 
-List<Override> _turnOverrides(_Store store) => <Override>[
+List<Override> _turnOverrides(
+  _Store store, {
+  TrainingProfile? profile,
+}) => <Override>[
   userProvider.overrideWith((ref) => Stream<User?>.value(FakeUser('someone'))),
   coachStoreProvider.overrideWithValue(store),
   coachStateProvider.overrideWithValue(AsyncData<CoachState?>(store.state)),
@@ -664,13 +813,14 @@ List<Override> _turnOverrides(_Store store) => <Override>[
   ),
   trainingProfileProvider.overrideWithValue(
     AsyncData<TrainingProfile?>(
-      TrainingProfile(
-        weekSetAt: DateTime(2026, 11, 30),
-        startedOn: DateTime(2026, 11, 30),
-        birthYear: 1990,
-        startWeek: 1,
-        equipment: const <Equipment>{Equipment.dumbbells},
-      ),
+      profile ??
+          TrainingProfile(
+            weekSetAt: DateTime(2026, 11, 30),
+            startedOn: DateTime(2026, 11, 30),
+            birthYear: 1990,
+            startWeek: 1,
+            equipment: const <Equipment>{Equipment.dumbbells},
+          ),
     ),
   ),
   sessionLogsProvider.overrideWithValue(

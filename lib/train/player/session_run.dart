@@ -350,13 +350,13 @@ class SessionRun {
     }
     steps.replaceRange(_index, steps.length, next.sublist(from));
     final PlayerStep now = step;
-    if (!started ||
-        (identical(now.block, here.block) &&
-            now.kind == here.kind &&
-            now.duration == here.duration &&
-            stepOrder(now, here) == 0)) {
-      return;
-    }
+    // A rest is the same rest whatever its block became: its clock runs on.
+    final bool same =
+        now.kind == here.kind &&
+        now.duration == here.duration &&
+        stepOrder(now, here) == 0 &&
+        (now.kind == PlayerStepKind.rest || identical(now.block, here.block));
+    if (!started || same) return;
     _enter(_index, _now());
     if (paused) {
       _leftWhenPaused = _endsAt?.difference(_now());

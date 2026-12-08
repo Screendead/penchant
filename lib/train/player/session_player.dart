@@ -110,11 +110,12 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
   /// The session as served now: the plan, or the coach's change to it.
   late SessionPlan _served = widget.plan;
   bool _endedEarly = false;
-  late final DateTime _openedAt = (widget.now ?? clock.now)();
+  late final DateTime _openedAt;
 
   @override
   void initState() {
     super.initState();
+    _openedAt = (widget.now ?? clock.now)();
     servedInPlayer[widget.plan] = null;
     _shown = _snapshot();
     WidgetsBinding.instance.addObserver(this);
@@ -238,6 +239,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     final String? stateless = checkAction(action, menu, clock.now());
     if (stateless != null) return refused(stateless);
     if (action is EndSession) {
+      if (!_run.started) return refused('not_started');
       _endedEarly = true;
       _act(_run.finish);
       return ActionOutcome(
@@ -251,7 +253,8 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
       action: action,
       menu: menu,
       ahead: <int>{
-        for (final PlayerStep s in _run.steps.skip(_run.index)) s.slot,
+        for (final PlayerStep s in _run.steps.skip(_run.index))
+          if (s.kind != PlayerStepKind.rest) s.slot,
       },
     );
     final SessionPlan? next = edit.plan;
