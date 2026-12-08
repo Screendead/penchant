@@ -87,12 +87,13 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     now: widget.now ?? clock.now,
   );
   Timer? _timer;
-  late _Shown _shown = _snapshot();
+  late _Shown _shown;
   bool _howToOpen = true;
 
   @override
   void initState() {
     super.initState();
+    _shown = _snapshot();
     WidgetsBinding.instance.addObserver(this);
     widget.effects.keepAwake(true);
   }
@@ -258,8 +259,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
           value: _run.progress,
           minHeight: 4,
           backgroundColor: colors.line,
-          semanticsLabel: 'Session progress',
-          semanticsValue:
+          semanticsLabel:
               'Step ${math.min(_run.index + 1, _run.steps.length)} of '
               '${_run.steps.length}',
         ),
@@ -628,10 +628,7 @@ class _Dial extends StatelessWidget {
     final Color fill = rest
         ? theme.colorScheme.onSurfaceVariant
         : theme.colorScheme.primary;
-    final String label = <String>[
-      ?small,
-      if (big.isNotEmpty) big,
-    ].join(' ');
+    final String label = <String>[?small, if (big.isNotEmpty) big].join(' ');
 
     return Column(
       mainAxisSize: MainAxisSize.min,

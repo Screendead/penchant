@@ -21,12 +21,7 @@ void main() {
       for (int week = 1; week <= 20; week++)
         for (final Set<Equipment> kit in kits)
           for (final CardioActivity cardio in CardioActivity.values)
-            ...weekSessions(
-              week,
-              Track.normal,
-              equipment: kit,
-              cardio: cardio,
-            ),
+            ...weekSessions(week, Track.normal, equipment: kit, cardio: cardio),
     ];
     int blocks = 0;
     for (final SessionPlan plan in plans) {

@@ -17,6 +17,7 @@ class SessionHero extends StatelessWidget {
     required this.now,
     this.readiness = const Readiness.unknown(),
     this.action,
+    this.onStart,
   });
 
   final ScheduledSession? session;
@@ -25,8 +26,13 @@ class SessionHero extends StatelessWidget {
   /// Shown only when it changed the session (`swappedFrom`) or calls rest.
   final Readiness readiness;
 
-  /// The primary action: "Start on Watch", "How did it go?".
+  /// The other actions: "Log it", "Preview on Watch".
   final Widget? action;
+
+  /// Opens the session player; its button leads the actions when set.
+  final VoidCallback? onStart;
+
+  static const String startLabel = 'Start session';
 
   static const String restTitle = 'Rest day';
   static const String restLine =
@@ -135,8 +141,12 @@ class SessionHero extends StatelessWidget {
             swappedFrom: session.swappedFrom,
           ),
         ],
-        if (action != null) ...<Widget>[
+        if (onStart != null) ...<Widget>[
           const SizedBox(height: DialSpace.l),
+          FilledButton(onPressed: onStart, child: const Text(startLabel)),
+        ],
+        if (action != null) ...<Widget>[
+          SizedBox(height: onStart != null ? DialSpace.xs : DialSpace.l),
           action!,
         ],
       ],

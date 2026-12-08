@@ -24,6 +24,7 @@ import 'package:tracker/train/heart.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/train_actions.dart';
 import 'package:tracker/train/train_gate.dart';
@@ -355,6 +356,18 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     );
   }
 
+  // The player hands back how far the session went; logging it is the same
+  // sheet and write as "Log it".
+  Future<void> _start(ScheduledSession session, int hrMax) async {
+    final SessionOutcome? outcome = await SessionPlayerPage.open(
+      context,
+      plan: session.plan,
+      hrMax: hrMax,
+    );
+    if (outcome == null || !mounted) return;
+    await _log(session, initialOutcome: outcome);
+  }
+
   Future<void> _preview(ScheduledSession session) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     if (!await ref.read(trainWatchProvider.notifier).preview(session)) {
@@ -646,6 +659,9 @@ class _TrainPageState extends ConsumerState<TrainPage> {
           readiness: heroToday && heroLog == null
               ? ref.watch(readinessProvider)
               : const Readiness.unknown(),
+          onStart: shown != null && heroLog == null && heroToday
+              ? () => _start(shown, max)
+              : null,
           action: shown == null
               ? null
               : heroLog != null
@@ -658,7 +674,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    FilledButton(
+                    OutlinedButton(
                       onPressed: () => _log(shown),
                       child: const Text(TrainPage.logLabel),
                     ),
