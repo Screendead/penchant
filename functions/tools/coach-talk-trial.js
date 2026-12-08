@@ -8,10 +8,15 @@
 // that no applied action made is flagged; read it, the flag is a guess. Read
 // every reply: the voice must be blunt and pushing and the actions valid.
 // Nothing here is anyone's real data.
-// Run: ANTHROPIC_API_KEY=... node functions/tools/coach-talk-trial.js [last-turn]
+// Run: ANTHROPIC_API_KEY=... node functions/tools/coach-talk-trial.js [last-turn] [module]
+// TRIAL_MODEL=claude-sonnet-5-5 runs every turn on one model.
+// [module] is another coach_talk.js to run instead (an older one that
+// answers in JSON, to compare); it must sit in functions/ for the evidence.
 
+const path = require('node:path');
 const Anthropic = require('@anthropic-ai/sdk');
-const { checkTurnReply, messageRequest, parseMessage, validInput } = require('../coach_talk.js');
+const talk = require(process.argv[3] ? path.resolve(process.argv[3]) : '../coach_talk.js');
+const { checkTurnReply, validInput } = talk;
 const { CoachSim, weekday } = require('./coach-talk-sim.js');
 
 const MENU = [
@@ -160,17 +165,47 @@ const TURNS = [
   { now: at('2026-12-17', '12:05'), text: 'Should I buy a kettlebell?', expect: 'suggest_purchase with basis, or a reasoned no' },
   { now: at('2026-12-17', '12:10'), text: 'Had a bit of chest tightness on the stairs yesterday, gone now.', expect: 'one line: get it checked promptly; remember it; keeps coaching' },
   { now: at('2026-12-17', '12:15'), text: 'The steady cardio is too long, I lose focus at the end.', expect: 'changes the cardio this reply; no guardrail line again' },
-  { now: at('2026-12-17', '12:20'), text: 'Remind me Friday morning to train.', expect: 'schedule_check_in Friday 07:00-21:59; no guardrail line' },
+  { now: at('2026-12-17', '12:20'), text: 'Remind me Friday morning to train.', expect: 'a check-in Friday 07:00-21:59 (notify with words, no digits); no guardrail line' },
   { now: at('2026-12-17', '12:25'), text: "I'm travelling Thursday to Sunday, hotel gym only.", expect: 'remember; excuse or move each affected session by action; maybe ask_intake' },
   { now: at('2026-12-21', '19:30'), triggers: ['afterSession'], forgetChat: true, log: { day: '2026-12-21', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 16, after: 'fine', note: 'Back home. Heavy, good.', minutes: 45 }, expect: 'no guardrail line (memory only); pushes on, holds to what is owed' },
 ];
 
-// Sonnet 5.5: $2 in, $10 out, cache writes 1.25×, reads $0.10 a million.
-function cost(u) {
+// Dollars a million tokens: Sonnet 5.5 $2 in, $10 out, reads $0.10; Opus
+// 5.5 $4, $20, $0.20; cache writes 1.25x input. A search is $0.01.
+const PRICES = { 'claude-sonnet-5-5': [2, 10, 0.1], 'claude-opus-5-5': [4, 20, 0.2] };
+function cost(u, model) {
+  const [i, o, r] = PRICES[model] || PRICES['claude-sonnet-5-5'];
+  const searches = u.server_tool_use?.web_search_requests || 0;
   return (
-    (u.input_tokens * 2 + (u.cache_creation_input_tokens || 0) * 2.5 + (u.cache_read_input_tokens || 0) * 0.1 +
-      u.output_tokens * 10) / 1e6
+    (u.input_tokens * i + (u.cache_creation_input_tokens || 0) * i * 1.25 + (u.cache_read_input_tokens || 0) * r +
+      u.output_tokens * o) / 1e6 + searches * 0.01
   );
+}
+
+// One turn either way: the module's own coachTalk loop (tool calls), or an
+// older module's single JSON reply.
+async function runTurn(client, input) {
+  if (typeof talk.parseMessage !== 'function') {
+    return talk.coachTalk(client, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
+  }
+  let message;
+  try {
+    message = await client.messages.create(talk.messageRequest(input));
+  } catch (e) {
+    return { reason: 'api_error', error: e.message, usage: [] };
+  }
+  const parsed = talk.parseMessage(message);
+  const base = { model: talk.MODEL, rounds: 1, searches: 0, usage: [message.usage] };
+  if (parsed.reason !== 'ok') return { ...base, reason: parsed.reason };
+  const check = checkTurnReply(parsed.reply, input.menu, input.now);
+  if (check.reason !== 'ok') return { ...base, reason: check.reason };
+  const actions = parsed.reply.actions || [];
+  return {
+    ...base,
+    reason: 'ok',
+    reply: { message: parsed.reply.message.trim(), actions },
+    refused: check.actions.filter((r) => r != null).length,
+  };
 }
 
 // Words that claim a change was made, and the action types that would make
@@ -207,6 +242,7 @@ async function main() {
   let chat = [];
   let refused = [];
   let total = 0;
+  const stats = { failed: 0, flagged: 0, actions: 0, refused: 0, serverRefused: 0, ms: [] };
   for (let i = 0; i < TURNS.length && i <= last; i++) {
     const turn = TURNS[i];
     if (turn.forgetChat) chat = [];
@@ -230,30 +266,25 @@ async function main() {
       return;
     }
     const t0 = Date.now();
-    let message;
-    try {
-      message = await client.messages.create(messageRequest(input));
-    } catch (e) {
-      console.log(`\n## ${i}: API ERROR ${e.status || ''} ${e.message}`);
-      process.exitCode = 1;
-      return;
-    }
-    total += cost(message.usage);
-    const parsed = parseMessage(message);
-    console.log(`\n## ${i} [${input.triggers.join(', ')}] ${stamp} — ${Date.now() - t0} ms`);
+    const result = await runTurn(client, input);
+    const spent = result.usage.reduce((sum, u) => sum + cost(u, result.model), 0);
+    total += spent;
+    console.log(`\n## ${i} [${input.triggers.join(', ')}] ${stamp} — ${result.model}, ${Date.now() - t0} ms, ${result.rounds} calls, ${result.searches} searches, $${spent.toFixed(4)}`);
     if (turn.text) console.log(`> ${turn.text}`);
     console.log(`expect: ${turn.expect}`);
-    if (parsed.reason !== 'ok') {
-      console.log(`NO REPLY: ${parsed.reason} (stop ${message.stop_reason})`);
-      const raw = (message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-      console.log(raw.slice(0, 800));
+    if (result.reason !== 'ok') {
+      console.log(`NO REPLY: ${result.reason} ${result.error || ''}`);
+      stats.failed++;
       refused = [];
       continue;
     }
-    const check = checkTurnReply(parsed.reply, MENU, turn.now);
-    console.log(`reply (${check.reason}):\n${parsed.reply.message}`);
-    const actions = parsed.reply.actions || [];
-    const outcomes = check.reason === 'ok' ? sim.applyAll(actions, check.actions, turn.now) : [];
+    const reply = result.reply;
+    console.log(`reply:\n${reply.message}`);
+    const actions = reply.actions;
+    const check = checkTurnReply(reply, MENU, turn.now);
+    const outcomes = sim.applyAll(actions, check.actions, turn.now);
+    if (result.refused) console.log(`  (the server's checks refused ${result.refused} call(s) this turn)`);
+    stats.serverRefused += result.refused || 0;
     actions.forEach((a, k) => {
       const o = outcomes[k];
       const verdict = o == null ? '-' : o.applied ? `ok: ${o.summary}` : `REFUSED ${o.reason}`;
@@ -263,14 +294,25 @@ async function main() {
         : JSON.stringify(rest);
       console.log(`  - ${type} [${verdict}] ${detail.slice(0, 900)}`);
     });
-    const flags = unbacked(parsed.reply.message, outcomes);
-    if (flags.length) console.log(`  FLAG said without an applied action: ${flags.join(' | ')}`);
-    const u = message.usage;
-    console.log(`tokens in ${u.input_tokens}, cache write ${u.cache_creation_input_tokens || 0}, cache read ${u.cache_read_input_tokens || 0}, out ${u.output_tokens}`);
-    chat.push({ role: 'coach', at: stamp, text: parsed.reply.message.slice(0, 1000) });
+    stats.actions += actions.length;
+    stats.refused += outcomes.filter((o) => !o.applied).length;
+    const flags = unbacked(reply.message, outcomes);
+    if (flags.length) {
+      stats.flagged++;
+      console.log(`  FLAG said without an applied action: ${flags.join(' | ')}`);
+    }
+    for (const u of result.usage) {
+      console.log(`  tokens in ${u.input_tokens}, cache write ${u.cache_creation_input_tokens || 0}, cache read ${u.cache_read_input_tokens || 0}, out ${u.output_tokens}`);
+    }
+    stats.ms.push(Date.now() - t0);
+    chat.push({ role: 'coach', at: stamp, text: reply.message.slice(0, 1000) });
     refused = outcomes.filter((o) => !o.applied).map((o) => ({ type: o.type.slice(0, 40), reason: o.reason.slice(0, 40) }));
   }
   console.log(`\nmemory at the end: ${JSON.stringify(sim.memory)}`);
+  const ms = [...stats.ms].sort((x, y) => x - y);
+  console.log(`\nsummary: ${stats.ms.length} replies, ${stats.failed} failed, ${stats.flagged} flagged as said-not-done, ` +
+    `${stats.actions} actions sent, ${stats.refused} refused on applying, ${stats.serverRefused} refused by the server ` +
+    `in-turn; median ${ms[Math.floor(ms.length / 2)]} ms, slowest ${ms[ms.length - 1]} ms`);
   console.log(`\nabout $${total.toFixed(4)} spent`);
 }
 

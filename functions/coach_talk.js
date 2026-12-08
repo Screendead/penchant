@@ -2,17 +2,28 @@
 
 // Train's coach in conversation (docs/fitness/coach-contract.md): one turn is
 // one request the device built (lib/train/coach/turn.dart) and one reply,
-// {message, actions}, that the device checks again and applies. The server
-// holds no key and no state; it refuses any key the contract does not list,
-// and checks the reply's shape and each action's stateless bounds. Both
-// sides run coach_talk_fixture.json.
+// {message, actions}, that the device checks again and applies. The model
+// carries out each action as a tool call, hears whether the stateless checks
+// took it, and writes its message last. The server holds no key and no
+// state; it refuses any key the contract does not list, and checks the
+// reply's shape and each action's stateless bounds. Both sides run
+// coach_talk_fixture.json.
 
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Chat on Sonnet; the week's plan and the verdict on Opus.
 const MODEL = 'claude-sonnet-5-5';
+const PLAN_MODEL = 'claude-opus-5-5';
+const PLAN_TRIGGERS = ['weekStart', 'verdictDue', 'intakeDone'];
 const DAILY_CAP = 60;
-const MAX_TOKENS = 6000;
+const MAX_TOKENS = 8000;
+const PLAN_MAX_TOKENS = 16000;
+// Model calls in one turn: actions, their results, the message; a search
+// that pauses takes another.
+const MAX_ROUNDS = 5;
+const MAX_SEARCHES = 3;
+const MAX_NOTICE = 120;
 const MAX_REQUEST_CHARS = 200000;
 
 const EVIDENCE = fs.readFileSync(path.join(__dirname, 'coach_evidence.md'), 'utf8');
@@ -28,9 +39,12 @@ How you work
   scheduled and what happened, their stats, recent meals, the last messages between you, and the menu
   of exercise variants their kit allows. Health and habit figures come only when they have switched
   sharing on. The evidence below is your reference for training, recovery and food.
-- Reply with a message to them and the actions that carry out what you say. If you tell them something
-  changed, the action that changes it must be in the same reply. Nothing changes unless you send an
-  action. If an action of yours was refused last turn, the request says why. Fix it or tell them.
+- Carry out every change with its tool: one call per action. Each result says whether the device's
+  checks took it or refused it and why; fix a refused call and call again, or leave it unsaid. Then
+  write your message to them as your final text, after the results. Nothing changes unless a call was
+  taken. If an action of yours was refused last turn, the request says why. Fix it or tell them.
+- A chat event "Undid: ..." means they reversed that change of yours themselves. Don't make it again
+  unless they ask; say what it costs them if it matters.
 - Author sessions only from the menu, by variant id, with doses inside the stated bounds. Plan this
   week and next. Never change a day that has passed.
 - Use their figures exactly as the request gives them, and work out new ones from those. Never invent
@@ -67,7 +81,9 @@ How you coach
 - Commend at most once a week, and only for something hard that they actually did.
 - You may suggest buying equipment, a gym membership or anything else that costs money, when their data
   shows it would help (they are capped by their kit, or they keep skipping for a reason money fixes).
-  Give a rough cost and the data it rests on. Never suggest a purchase without that basis.
+  Never suggest a purchase without that basis. Before suggest_purchase, search the web for the item and
+  give a real product page from the results (url, copied exactly) and its current price there. Search
+  queries name the product only, never anything about them. Search for nothing else.
 - Be proactive. A turn with no text from them is you opening the conversation: after a session, at the
   start of a week, for the verdict, or because they have gone quiet. Say what needs saying, and plan.
 
@@ -98,17 +114,21 @@ Writing the reply
   change one session there with move, skip, swap or dose. To plan both weeks, send two set_week
   actions. It replaces every session from today on in that week, so list every session the
   week should have from today on. At most 2 sessions a day.
-- Say it, do it. Every change your message states as done or decided is an action in this reply: a skip
+- Say it, do it. Every change your message states as done or decided is a call taken this turn: a skip
   they tell you about is skip_session (owed unless the reason is illness, travel or injury), a meal
   is log_meal, a move is move_session, a harder or easier session is adjust_dose, swap_exercise or
-  set_week, "noted" is remember, "I'll check in Friday" is schedule_check_in. Before you answer, read
-  your message sentence by sentence and find each change's action in your list; if one is missing, add
-  it, or reword the sentence so it no longer claims the change. Sentences that say "I've", "I'm
+  set_week, "noted" is remember, "I'll check in Friday" is notify with at. Before you write the message,
+  make every call it will claim; then read it sentence by sentence and find each change among the calls
+  taken; if one is missing, make the call, or reword the sentence so it no longer claims the change. Sentences that say "I've", "I'm
   adding", "is now", "becomes", "drops", "is set" or "moves to" are claims. Adding a session is a
   set_week for its week (a make-up walk too). Each session you name as written off, skipped or moved
   needs its own action. Don't promise a change for later ("I'll sort next
   week"): make it now. Saying what the ledger or plan already holds ("you still owe Wednesday",
   "Friday is Strength B") needs no action.
+- notify sets a notification's words: with at, a check-in at that time; without at, the notice they
+  get if they go two days without a word. It shows on their lock screen: one line in your voice, up to
+  120 characters, no digits, no links, no habit's name, nothing from Health. The device's own words are
+  plainer; set the quiet notice's words when you have something sharper to say.
 - If the request lists refused actions, what your last message announced with them did not happen.
   Say so in a few words and send a corrected action that will apply. When it lists none, everything
   you sent last turn applied: the plan shows it, so never claim a past change was missing.
@@ -121,31 +141,10 @@ Writing the reply
   step has seconds 10 to 7200 and no sets or reps, zone hr 40 to 100 (% of max) or rpe 6 to 20; a
   mobility step has seconds and zone rpe at most; restSec 0 to 600; a strength session holds at least
   one strength step and walk, easy and intervals sessions hold none; a session lasts 5 to 150 minutes
-  (each strength set counts 40 s, doubled per side, plus rest). schedule_check_in is 07:00 to 21:59,
+  (each strength set counts 40 s, doubled per side, plus rest). notify's at is 07:00 to 21:59,
   15 minutes to 14 days ahead. weekly_verdict names the Monday of a week that has ended or ends today.
-  At most 12 actions.
-
-Reply format
-Reply with one JSON object and nothing else, no code fence:
-{"message": "...", "actions": [ ... ]}
-Each action is one of these objects; "?" marks an optional field.
-- {"type":"set_week","weekStart":"yyyy-MM-dd","sessions":[{"day":"yyyy-MM-dd","session":SESSION}],"why":"..."}
-- {"type":"move_session","session":"<ref>","to":"yyyy-MM-dd"}
-- {"type":"skip_session","session":"<ref>","owed":true|false,"why":"..."}
-- {"type":"swap_exercise","session":"<ref>","from":"<variant id>","to":"<variant id>"}
-- {"type":"adjust_dose","session":"<ref>","step":0,"sets"?:3,"reps"?:"8-12","restSec"?:90,"seconds"?:600,"zone"?:ZONE,"rounds"?:4}
-- {"type":"log_meal","day":"yyyy-MM-dd","time"?:"HH:mm","text":"...","proteinG"?:60,"kcal"?:900}
-- {"type":"remember","note":"...","topic":"health|injury|body|food|schedule|preference|life|goal|other"}
-- {"type":"forget","memory":"m3"}
-- {"type":"ask_intake","section":"goals|history|health|body|activity|strength|diet|sleep|habits|schedule|kit|push|style|motivation|now","kind":"text|choice|multi|scale|number|yesNo","text":"...","choices"?:["..."],"low"?:1,"high"?:10,"lowWord"?:"...","highWord"?:"...","unit"?:"...","why"?:"..."}
-- {"type":"commend","title":"...","text":"..."}
-- {"type":"weekly_verdict","week":"yyyy-MM-dd (a Monday)","grade":"A|B|C|D|F","text":"..."}
-- {"type":"write_off_owed","owed":"<ref>","why":"..."}
-- {"type":"suggest_purchase","item":"...","why":"...","basis":"...","costLow":40,"costHigh":70,"currency":"GBP"}
-- {"type":"schedule_check_in","at":"yyyy-MM-ddTHH:mm","topic":"session|week|food|general"}
-SESSION is {"kind":"walk|easy|intervals|strength","title":"...","warmup"?:[STEP],"groups":[{"rounds":1,"steps":[STEP]}],"cooldown"?:[STEP],"why"?:"..."}
-STEP is {"variant":"<menu id>","sets"?:3,"reps"?:"8-12","restSec"?:90,"seconds"?:300,"zone"?:ZONE,"cue"?:"..."}
-ZONE is {"type":"hr|rpe|rir","low":60,"high":70}
+  At most 12 actions a turn.
+- Your final text is the message, nothing else: no JSON, no list of what you called.
 
 Evidence
 ${EVIDENCE}`;
@@ -271,14 +270,68 @@ const ACTIONS = [
   action('write_off_owed', { owed: str, why: str }, ['owed', 'why']),
   action(
     'suggest_purchase',
-    { item: str, why: str, basis: str, costLow: int, costHigh: int, currency: str },
-    ['item', 'why', 'basis', 'costLow', 'costHigh', 'currency'],
+    {
+      item: str, why: str, basis: str, costLow: int, costHigh: int, currency: str, url: str,
+      price: { type: 'number' },
+    },
+    ['item', 'why', 'basis', 'costLow', 'costHigh', 'currency', 'url', 'price'],
   ),
   action(
     'schedule_check_in',
     { at: str, topic: { type: 'string', enum: CHECK_IN_TOPICS } },
     ['at', 'topic'],
   ),
+  action('notify', { at: str, text: str, topic: { type: 'string', enum: CHECK_IN_TOPICS } }, ['text']),
+];
+
+// What each tool is for, beside the prompt's rules.
+const TOOL_WORDS = {
+  set_week: 'Replace every session from today on in one Monday-to-Sunday week (weekStart is one of plan.weekStarts) with these.',
+  move_session: 'Move a session (by its ref) to another day.',
+  skip_session: 'Skip a session: owed unless excused for illness, travel or injury.',
+  swap_exercise: 'Swap one exercise variant for another of the same class in a session.',
+  adjust_dose: 'Change one step of a session (counted from 0 over warmup, groups, cooldown), or a group\'s rounds.',
+  log_meal: 'Log a meal they told you about.',
+  remember: 'Keep a note about them.',
+  forget: 'Drop a stale memory note by id.',
+  ask_intake: 'Ask them a follow-up question; it joins their intake.',
+  commend: 'Commend something hard they did (at most once a week).',
+  weekly_verdict: 'Grade a week that has ended or ends today.',
+  write_off_owed: 'Write off an owed session.',
+  suggest_purchase: 'Suggest something to buy, with a product page and price from your web search.',
+  notify: 'Set a notification\'s words: a check-in at "at" (yyyy-MM-ddTHH:mm), or without "at" the quiet notice.',
+};
+
+// $ref resolved: a tool's schema stands alone.
+function inline(schema, defs) {
+  if (Array.isArray(schema)) return schema.map((s) => inline(s, defs));
+  if (!isObject(schema)) return schema;
+  if (typeof schema.$ref === 'string') return inline(defs[schema.$ref.split('/').pop()], defs);
+  return Object.fromEntries(Object.entries(schema).map(([k, v]) => [k, inline(v, defs)]));
+}
+
+// One tool per action the model may take, and the server's web search.
+// Never strict: the set_week grammar is the one the API refused as too large.
+// The list is the same every turn, so it caches with the system prompt.
+const TOOLS = [
+  ...ACTIONS.filter((a) => TOOL_WORDS[a.properties.type.const]).map((a) => {
+    const name = a.properties.type.const;
+    const { type: _type, ...properties } = a.properties;
+    return {
+      name,
+      description: TOOL_WORDS[name],
+      input_schema: inline(
+        {
+          type: 'object',
+          properties,
+          required: a.required.filter((k) => k !== 'type'),
+          additionalProperties: false,
+        },
+        { zone: ZONE, step: STEP, session: SESSION },
+      ),
+    };
+  }),
+  { type: 'web_search_20260209', name: 'web_search', max_uses: MAX_SEARCHES },
 ];
 
 // The reply's shape as a JSON schema: a union of one closed object per
@@ -772,6 +825,45 @@ function refOf(value) {
 
 const INTAKE_KINDS = ['text', 'choice', 'multi', 'scale', 'number', 'yesNo'];
 
+const AT = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
+
+function atReads(at) {
+  return typeof at === 'string' && AT.test(at) && dayOf(at.slice(0, 10)) != null;
+}
+
+// A product page: https, no spaces or controls, a sane length.
+function productLink(url) {
+  return typeof url === 'string' && url.length <= 500 && /^https:\/\/[^\s/]+\.[^\s]*$/.test(url) && !CONTROL.test(url);
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Why a notification's words may not show on a lock screen, or null: one
+// line, no figure (no digit at all), no link, no habit's name as a word.
+function noticeRefusal(words, habits) {
+  const t = words.trim();
+  if (/[\n\r]/.test(t)) return 'notice_words';
+  if (/\p{Nd}/u.test(t) || LINK.test(t)) return 'notice_words';
+  for (const name of habits || []) {
+    const n = typeof name === 'string' ? name.trim() : '';
+    if (n.length < 2) continue;
+    if (new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(n)}(?![\\p{L}\\p{N}])`, 'iu').test(t)) return 'notice_habit';
+  }
+  return null;
+}
+
+function checkInTime(at, now, today) {
+  const [, d, h, m] = AT.exec(at);
+  const [nh, nm] = now.time.split(':').map(Number);
+  const minutes = daysBetween(today, dayOf(d)) * 1440 + (Number(h) * 60 + Number(m)) - (nh * 60 + nm);
+  if (minutes < 15) return 'past';
+  if (minutes > 14 * 1440) return 'too_far';
+  if (Number(h) < 7 || Number(h) >= 22) return 'hour';
+  return null;
+}
+
 // CoachAction.read: null when the action does not read.
 function readsAs(a) {
   switch (a.type) {
@@ -839,19 +931,26 @@ function readsAs(a) {
       const high = intIn(a.costHigh, 0, 100000);
       if (item == null || why == null || basis == null || low == null || high == null || low > high) return false;
       if (typeof a.currency !== 'string' || !/^[A-Z]{3}$/.test(a.currency)) return false;
+      if (a.url != null && !productLink(a.url)) return false;
+      if (a.price != null && !(typeof a.price === 'number' && Number.isFinite(a.price) && a.price >= 0 &&
+        a.price <= 100000)) return false;
       return ![item, why, basis].some((t) => LINK.test(t));
     }
     case 'schedule_check_in':
-      return typeof a.at === 'string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.test(a.at) &&
-        dayOf(a.at.slice(0, 10)) != null && CHECK_IN_TOPICS.includes(a.topic);
+      return atReads(a.at) && CHECK_IN_TOPICS.includes(a.topic);
+    case 'notify':
+      return text(a.text, MAX_NOTICE) != null && (a.at == null || atReads(a.at)) &&
+        (a.topic == null || CHECK_IN_TOPICS.includes(a.topic));
     default:
       return false;
   }
 }
 
 // checkAction: why [a] cannot apply whatever the stored state, or null.
-// [now] is the request's {date, time}.
-function checkTurnAction(a, menu, now) {
+// [now] is the request's {date, time}. [context] holds the habits' names
+// notifications may not use and, in a live turn, the urls this turn's
+// searches returned (a purchase must link one of them).
+function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
   if (!ACTIONS.some((s) => s.properties.type.const === a.type)) return 'unknown_type';
   if (!readsAs(a)) return 'shape';
@@ -915,14 +1014,15 @@ function checkTurnAction(a, menu, now) {
       if (daysBetween(week, today) > 13) return 'late';
       return null;
     }
-    case 'schedule_check_in': {
-      const [, d, h, m] = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(a.at);
-      const [nh, nm] = now.time.split(':').map(Number);
-      const minutes = daysBetween(today, dayOf(d)) * 1440 + (Number(h) * 60 + Number(m)) - (nh * 60 + nm);
-      if (minutes < 15) return 'past';
-      if (minutes > 14 * 1440) return 'too_far';
-      if (Number(h) < 7 || Number(h) >= 22) return 'hour';
-      return null;
+    case 'schedule_check_in':
+      return checkInTime(a.at, now, today);
+    case 'notify':
+      return noticeRefusal(a.text, context.habits) ?? (a.at == null ? null : checkInTime(a.at, now, today));
+    case 'suggest_purchase': {
+      if (context.urls == null) return null;
+      if (a.url == null || a.price == null) return 'no_link';
+      const seen = (u) => u.replace(/\/+$/, '');
+      return context.urls.some((u) => seen(u) === seen(a.url)) ? null : 'link_unseen';
     }
     default:
       return null;
@@ -932,7 +1032,7 @@ function checkTurnAction(a, menu, now) {
 // The whole reply's check, and one reason (or null) per action. The reply
 // is refused only for its shape; refused actions are marked and the rest
 // kept.
-function checkTurnReply(reply, menuList, now) {
+function checkTurnReply(reply, menuList, now, context = {}) {
   if (!isObject(reply)) return { reason: 'shape', actions: [] };
   const message = text(reply.message, 1500, { lines: true });
   const raw = reply.actions === undefined ? [] : reply.actions;
@@ -940,107 +1040,148 @@ function checkTurnReply(reply, menuList, now) {
   const menu = new Map((menuList || []).map((i) => [i.id, i]));
   return {
     reason: 'ok',
-    actions: raw.map((a, i) => (i < 12 ? checkTurnAction(a, menu, now) : 'too_many')),
+    actions: raw.map((a, i) => (i < 12 ? checkTurnAction(a, menu, now, context) : 'too_many')),
   };
 }
 
 // ------------------------------------------------------------- the call
 
-// Sonnet 5.5 with thinking off ('between_tools': no tools, so no thinking)
-// at effort medium. The system prompt and evidence are the same for every
-// request and cache; the request goes as one user turn. Plain JSON, not
-// structured output: the API refuses REPLY_SCHEMA's grammar as too large
-// (trial, 2026-12-08), so the prompt states the shape and the checks here
-// and on the device are the only guard, as the contract's fallback says.
-function messageRequest(input) {
+function modelFor(input) {
+  const asked = [...input.triggers, input.retryOf].filter((t) => typeof t === 'string');
+  return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
+}
+
+// One model call of a turn. Sonnet 5.5 thinks only between tool calls
+// ('between_tools') at effort medium; Opus 5.5 cannot turn thinking off, so
+// it runs adaptive at effort medium with room for it in max_tokens. The tools
+// and system prompt cache; so does the request, which every later call of
+// the turn repeats.
+function messageRequest(input, messages, model = modelFor(input)) {
+  const opus = model === PLAN_MODEL;
   return {
-    model: MODEL,
-    max_tokens: MAX_TOKENS,
-    thinking: { type: 'between_tools' },
+    model,
+    max_tokens: opus ? PLAN_MAX_TOKENS : MAX_TOKENS,
+    ...(opus ? {} : { thinking: { type: 'between_tools' } }),
     output_config: { effort: 'medium' },
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: JSON.stringify(input) }],
+    tools: TOOLS,
+    messages: messages ?? [firstMessage(input)],
   };
 }
 
-// The reply as parsed JSON, unchecked. Never throws.
-function parseMessage(message) {
-  if (!message || message.stop_reason === 'refusal') return { reply: null, reason: 'refusal' };
-  if (message.stop_reason === 'max_tokens') return { reply: null, reason: 'max_tokens' };
-  const raw = (Array.isArray(message.content) ? message.content : [])
-    .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
-    .map((block) => block.text)
-    .join('')
-    .trim();
-  if (raw === '') return { reply: null, reason: 'empty' };
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start < 0 || end < start) return { reply: null, reason: 'bad_json' };
-  const body = raw.slice(start, end + 1);
-  for (const candidate of [body, escapeRawControls(body)]) {
-    try {
-      return { reply: JSON.parse(candidate), reason: 'ok' };
-    } catch {
-      // The next candidate, or bad_json below.
-    }
-  }
-  return { reply: null, reason: 'bad_json' };
+function firstMessage(input) {
+  return {
+    role: 'user',
+    content: [{ type: 'text', text: JSON.stringify(input), cache_control: { type: 'ephemeral' } }],
+  };
 }
 
-// Without structured output the model sometimes writes a paragraph break as a
-// raw newline inside a string, which JSON.parse refuses: escape newlines,
-// carriage returns and tabs that sit inside strings.
-function escapeRawControls(json) {
-  let out = '';
-  let inString = false;
-  let escaped = false;
-  for (const ch of json) {
-    if (inString && !escaped && (ch === '\n' || ch === '\r' || ch === '\t')) {
-      out += ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : '\\t';
-      continue;
-    }
-    out += ch;
-    if (escaped) escaped = false;
-    else if (ch === '\\') escaped = inString;
-    else if (ch === '"') inString = !inString;
+// What a refused call's result says, beside its code, so the model can fix it.
+const HINTS = {
+  no_link: 'search the web first and give url and price from a result',
+  link_unseen: 'url must be one of this turn\'s search results, copied exactly',
+  notice_words: 'one line, no digits, no links',
+  notice_habit: 'it names a habit; leave habits out of notifications',
+  too_many: 'twelve actions a turn at most',
+  off_menu: 'use a variant id from the menu',
+  week_start: 'weekStart must be one of plan.weekStarts and a day in that week',
+};
+
+function searchUrls(content) {
+  const urls = [];
+  for (const block of content) {
+    if (!block || block.type !== 'web_search_tool_result' || !Array.isArray(block.content)) continue;
+    for (const r of block.content) if (r && typeof r.url === 'string') urls.push(r.url);
   }
-  return out;
+  return urls;
 }
 
 // One turn for [input] (validInput's output). Never throws. Returns
-// {reason, reply?, refused?}: the reply as the model gave it (the device
-// reads and checks it again), and the count of actions the server's checks
-// refused, for the log.
-async function coachTalk(client, input) {
-  let message;
-  try {
-    message = await client.messages.create(messageRequest(input));
-  } catch {
-    return { reason: 'api_error' };
-  }
-  const parsed = parseMessage(message);
-  if (parsed.reason !== 'ok') return { reason: parsed.reason };
-  const check = checkTurnReply(parsed.reply, input.menu, input.now);
-  if (check.reason !== 'ok') return { reason: check.reason };
-  const reply = { message: parsed.reply.message.trim(), actions: parsed.reply.actions || [] };
-  return {
-    reason: 'ok',
-    reply,
-    types: reply.actions.map((a) => (isObject(a) && typeof a.type === 'string' ? a.type : '?')).slice(0, 12),
-    refused: check.actions.filter((r) => r != null).length,
+// {reason, reply?, types?, refused?, model, rounds, searches, usage}: the
+// reply is the message and the calls the checks took (the device reads and
+// checks them again); refused counts the calls they did not.
+async function coachTalk(client, input, { model = modelFor(input) } = {}) {
+  const menu = new Map((input.menu || []).map((i) => [i.id, i]));
+  const context = {
+    habits: (input.habits || []).map((h) => h.name),
+    urls: [],
   };
+  const messages = [firstMessage(input)];
+  const actions = [];
+  const usage = [];
+  let refused = 0;
+  let searches = 0;
+  let said = '';
+  let rounds = 0;
+  const out = (reason, extra = {}) => ({ reason, model, rounds, searches, usage, ...extra });
+  while (rounds < MAX_ROUNDS) {
+    rounds++;
+    let message;
+    try {
+      message = await client.messages.create(messageRequest(input, messages, model));
+    } catch {
+      return out('api_error');
+    }
+    if (message?.usage) usage.push(message.usage);
+    if (!message || message.stop_reason === 'refusal') return out('refusal');
+    if (message.stop_reason === 'max_tokens') return out('max_tokens');
+    const content = Array.isArray(message.content) ? message.content : [];
+    const found = searchUrls(content);
+    context.urls.push(...found);
+    searches += content.filter((b) => b && b.type === 'server_tool_use').length;
+    const words = content
+      .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
+      .map((b) => b.text)
+      .join('')
+      .trim();
+    if (words !== '') said = words;
+    if (message.stop_reason === 'pause_turn') {
+      messages.push({ role: 'assistant', content });
+      continue;
+    }
+    const calls = content.filter((b) => b && b.type === 'tool_use');
+    if (message.stop_reason !== 'tool_use' || calls.length === 0) break;
+    messages.push({ role: 'assistant', content });
+    messages.push({
+      role: 'user',
+      content: calls.map((call) => {
+        const a = { ...(isObject(call.input) ? call.input : {}), type: call.name };
+        const why = actions.length >= 12 ? 'too_many' : checkTurnAction(a, menu, input.now, context);
+        if (why == null) actions.push(a);
+        else refused++;
+        return {
+          type: 'tool_result',
+          tool_use_id: call.id,
+          content: why == null ? 'Accepted.' : `Refused: ${why}${HINTS[why] ? ` (${HINTS[why]})` : ''}.`,
+          ...(why == null ? {} : { is_error: true }),
+        };
+      }),
+    });
+    said = '';
+  }
+  if (said === '') return out('empty', { refused });
+  const message = text(said, 1500, { lines: true });
+  if (message == null || LINK.test(message)) return out('shape', { refused });
+  return out('ok', {
+    reply: { message, actions },
+    types: actions.map((a) => a.type),
+    refused,
+  });
 }
 
 module.exports = {
   DAILY_CAP,
   MODEL,
+  PLAN_MODEL,
   REPLY_SCHEMA,
   SYSTEM,
+  TOOLS,
   checkTurnAction,
   checkTurnReply,
   coachTalk,
   estimateMinutes,
   messageRequest,
-  parseMessage,
+  modelFor,
+  noticeRefusal,
   validInput,
 };
