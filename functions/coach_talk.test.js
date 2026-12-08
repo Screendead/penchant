@@ -65,6 +65,34 @@ test('validInput refuses any key the contract does not list, at any level', () =
   }
 });
 
+test('validInput takes the device\'s request with every switch on', () => {
+  // test/train_coach_turn_test.dart builds this request from coachTurnRequest.
+  assert.deepEqual(talk.validInput(fixture.request), fixture.request);
+});
+
+test('validInput holds Health and habits to their allowlist', () => {
+  const all = () => JSON.parse(JSON.stringify(fixture.request));
+  const bad = [
+    (r) => { r.health.distanceKm = 5; },
+    (r) => { r.health.steps[0].source = 'Watch'; },
+    (r) => { r.health.steps = Array(15).fill(r.health.steps[0]); },
+    (r) => { r.health.workoutMinutes[0].value = -1; },
+    (r) => { r.habits[0].notes = ['x']; },
+    (r) => { r.habits[0].id = 'v1'; },
+    (r) => { r.habits[0].days[0].time = '21:00'; },
+    (r) => { r.habits[0].days[0].urges = 2; },
+    (r) => { r.habits[0].days = Array(29).fill(r.habits[0].days[0]); },
+    (r) => { r.habits[0].days[0].total = 2e6; },
+    (r) => { r.habits[0].name = 'Coffee\u200D'; },
+    (r) => { r.habits = Array(21).fill(r.habits[0]); },
+  ];
+  for (const change of bad) {
+    const r = all();
+    change(r);
+    assert.equal(talk.validInput(r), null, change.toString());
+  }
+});
+
 test('validInput refuses values out of bounds and incoherent turns', () => {
   const bad = [
     (r) => { r.text = 'x'.repeat(1001); },

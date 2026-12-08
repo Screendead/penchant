@@ -895,6 +895,50 @@ final Map<String, _Page> _pages = <String, _Page>{
     profile: _week10Profile,
     page: const TrainSettingsPage(),
   ),
+  // Health shared under the old words, so the row asks again.
+  'page-settings-coach': _page(
+    profile: _week10Profile.copyWith(coachSeesHealth: true),
+    coach: const CoachState(runsPlan: true, seesHabits: true),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text(TrainSettingsPage.coachFoot),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    },
+  ),
+  'page-settings-coach-wide': _page(
+    profile: _week10Profile.copyWith(coachSeesHealth: true),
+    coach: const CoachState(runsPlan: true, seesHabits: true),
+    page: const TrainSettingsPage(),
+    width: 1100,
+    act: (WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text(TrainSettingsPage.coachFoot),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    },
+  ),
+  'page-settings-habits-ask': _page(
+    profile: _week10Profile,
+    coach: const CoachState(),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.habitsLabel));
+    },
+  ),
+  'page-settings-health-again': _page(
+    profile: _week10Profile.copyWith(coachSeesHealth: true),
+    coach: const CoachState(),
+    page: const TrainSettingsPage(),
+    act: (WidgetTester tester) async {
+      await _tap(tester, find.text(TrainSettingsPage.healthLabel));
+    },
+  ),
 };
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {

@@ -61,6 +61,8 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
@@ -724,6 +726,9 @@ void main() {
                 const AsyncData<List<SessionLog>>(<SessionLog>[]),
               ),
               claudeAllowedProvider.overrideWithValue(true),
+              coachStateProvider.overrideWithValue(
+                const AsyncData<CoachState?>(null),
+              ),
             ], home: const TrainSettingsPage()),
           );
           await t.pump();
