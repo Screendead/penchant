@@ -5,6 +5,8 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/coach/voice/coach_voice.dart';
+import 'package:tracker/train/coach/voice/voice_widgets.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/sync_status.dart';
 
@@ -32,9 +34,28 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
   bool _busy = false;
   TurnAsk? _failedAsk;
   TalkFailure? _failure;
+  late final CoachVoice _voice = CoachVoice(
+    speech: ref.read(coachSpeechProvider),
+    text: _text,
+    send: () async {
+      await _send();
+      return _failure == null;
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(
+      coachMessagesProvider,
+      (_, AsyncValue<List<StoredMessage>> next) => _voice.messages(next.value),
+      fireImmediately: true,
+    );
+  }
 
   @override
   void dispose() {
+    _voice.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -55,11 +76,12 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
     });
   }
 
-  void _send() {
+  Future<void> _send() async {
     final String words = _text.text.trim();
     if (words.isEmpty || _busy) return;
+    _voice.sending();
     _text.clear();
-    _run(
+    await _run(
       TurnAsk(
         triggers: const <CoachTrigger>[CoachTrigger.message],
         text: words,
@@ -74,6 +96,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
         ref.watch(coachMessagesProvider).value ?? const <StoredMessage>[];
     final TurnAsk? failedAsk = _failedAsk;
     final TalkFailure? failure = _failure;
+    _voice.canListen = ref.watch(coachCanListenProvider).value ?? false;
 
     return Scaffold(
       body: SafeArea(
@@ -99,6 +122,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                       ),
                     ),
                   ),
+                  CoachTalkToggle(voice: _voice),
                 ],
               ),
             ),
@@ -145,6 +169,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                       ],
                     ),
             ),
+            CoachVoiceStrip(voice: _voice),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 DialSpace.gutter,
@@ -170,6 +195,7 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
                     ),
                   ),
                   const SizedBox(width: DialSpace.s),
+                  CoachMicButton(voice: _voice, enabled: !_busy),
                   FilledButton(
                     onPressed: _busy ? null : _send,
                     child: const Text(CoachChatPage.send),
