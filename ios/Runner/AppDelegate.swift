@@ -23,7 +23,10 @@ import UserNotifications
     // from the Lock Screen, another account signed in) ends at launch.
     if #available(iOS 17.0, *) {
       Task { await NightOut.tidy(uid: Snapshot.load()?.uid) }
+      // No session player runs at launch: a killed app's cues end here.
+      Task { await TrainSessionActivity.end() }
     }
+    PlayerCues.cancelAlerts()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -37,6 +40,9 @@ import UserNotifications
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AskQuestion") {
       AskQuestion.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CoachWords") {
+      CoachWords.register(with: registrar)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HealthChannel") {
       HealthChannel.register(with: registrar)

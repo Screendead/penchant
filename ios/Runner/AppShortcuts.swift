@@ -30,6 +30,14 @@ struct PenchantShortcuts: AppShortcutsProvider {
         ],
         shortTitle: "Ask your journal",
         systemImageName: "text.bubble")
+      AppShortcut(
+        intent: TellCoachIntent(),
+        phrases: [
+          "Tell my coach in \(.applicationName)",
+          "Tell my \(.applicationName) coach",
+        ],
+        shortTitle: "Tell your coach",
+        systemImageName: "figure.run")
     #endif
   }
 }
@@ -108,6 +116,80 @@ struct PenchantShortcuts: AppShortcutsProvider {
 
     static func received(_ question: String) {
       pending = question
+      channel?.invokeMethod("changed", arguments: nil)
+    }
+  }
+
+  // Opens the app on the coach's chat with the words sent there
+  // (lib/train/coach/siri.dart). In the foreground, as Ask's: the journal key
+  // that seals the message lives in the app.
+  @available(iOS 17.0, *)
+  struct TellCoachIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tell your coach"
+    static let description = IntentDescription(
+      "Opens Penchant's coach and sends what you say there.")
+
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
+
+    @Parameter(title: "Words", requestValueDialog: "What would you like to tell your coach?")
+    var words: String
+
+    init() {}
+
+    static var parameterSummary: some ParameterSummary {
+      Summary("Tell my coach \(\.$words)")
+    }
+
+    func perform() async throws -> some IntentResult {
+      let said = words.trimmingCharacters(in: .whitespacesAndNewlines)
+      if said.isEmpty { throw $words.needsValueError("What would you like to tell your coach?") }
+      guard said.utf16.count <= CoachWords.maxLength else { throw CoachWordsError.tooLong }
+      await CoachWords.received(said)
+      return .result()
+    }
+  }
+
+  @available(iOS 17.0, *)
+  @available(*, deprecated)
+  extension TellCoachIntent {
+    static var openAppWhenRun: Bool { true }
+  }
+
+  @available(iOS 17.0, *)
+  enum CoachWordsError: Error, CustomLocalizedStringResourceConvertible {
+    case tooLong
+
+    var localizedStringResource: LocalizedStringResource {
+      "That is too long. Your coach takes up to 1,000 characters at a time."
+    }
+  }
+
+  // As AskQuestion: in memory until Dart takes it, never written anywhere.
+  @MainActor
+  enum CoachWords {
+    static let channelName = "com.screendead.penchant/coach_words"
+    // maxPersonMessage in lib/train/coach/messages.dart, in UTF-16 units.
+    nonisolated static let maxLength = 1000
+    private static var channel: FlutterMethodChannel?
+    private static var pending: String?
+
+    static func register(with registrar: FlutterPluginRegistrar) {
+      let appChannel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
+      appChannel.setMethodCallHandler { call, result in
+        guard call.method == "take" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        let taken = pending
+        pending = nil
+        result(taken)
+      }
+      channel = appChannel
+    }
+
+    static func received(_ words: String) {
+      pending = words
       channel?.invokeMethod("changed", arguments: nil)
     }
   }

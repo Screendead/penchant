@@ -61,8 +61,24 @@ step and a countdown's last three seconds; on iOS the `keepAwake` and `chime` me
 (`WorkoutChannel.swift`, answered before its iOS 17 check) hold the screen on while the player is open. It pops done
 or partial, and the page logs that through the same check-in sheet and `loggedSession` as "Log it".
 
+**Player outside the app** (iPhone, iOS 17+ for the Live Activity; `lib/train/player/player_cues.dart`, `PlayerCues`
+in `WorkoutChannel.swift`, `ios/PenchantWidgets/TrainCues.swift` and `TrainWidgets.swift`; `test/train_cues_test.dart`).
+Once Start is tapped the player pushes a `SessionCue` (`sessionCue`, pure) whenever it changes: the step's name (or
+"Rest"), its label (round, set, side; "Get ready" in a lead-in, "Paused"), the next line, and the countdown as a
+wall-clock `from` and `ends` (a lead-in counts the step that follows it), or the seconds left while paused. The Live
+Activity draws it with the system's timer text, so it ticks with no update; its stale date is the step's end, after
+which it leads with the next line ("open Penchant"), because a suspended app cannot advance it (no push token). On
+going to the background (`paused`) it sets an alert with sound for each step change the clock alone will make in the
+next 15 minutes (`SessionRun.changesAhead`: each timed step's 3 s lead-in counted, stopping at a set, which waits for
+Done, and none while paused), at most 12, titled with the step that starts and its label; on `resumed` it cancels them.
+They are scheduled natively, not through flutter_local_notifications, under identifiers 7000 to 7011 (7000 to 7099
+kept for them), so a tap only opens the app. Closing the player ends the activity and cancels the alerts; a launch
+does both too, for an app killed mid-session. Exercise names and counts only. Notification permission is the app's
+existing one; the player asks for nothing.
+
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the
-profile's time and one 09:00 check the morning after a done session. A tap opens `/train`; a check's tap also sets
+profile's time and one 09:00 check the morning after a done session. The player's step alerts keep 7000 to 7099 (Player outside the
+app). A tap opens `/train`; a check's tap also sets
 `pendingTrainCheckProvider`, which the page answers with the sheet once the logs and the journal key are there. Setup
 asks for permission; sign-out cancels them.
 
@@ -122,3 +138,22 @@ high-water marks are never taken away. Distance medals read workout distance fro
 (`workoutDistance` in `HealthChannel.swift`), never sent. The UI draws medals in `medal_glyph.dart` from theme colours,
 tiers told apart by rim shape; the award moment fades in still under reduce motion. Render with
 `flutter test test/train_rewards_render_test.dart --dart-define=RENDER_DIR=<dir>` and look after changing a glyph.
+
+**Standing widget** (iPhone; `lib/train/rewards/standing_widget.dart`, `TrainStandingWidget` in
+`ios/PenchantWidgets/TrainWidgets.swift`, small, medium and Lock Screen rectangular). `standingWidgetSyncProvider`,
+kept alive by `MyApp`, rewrites the App Group key `train.standing` (`TrainStanding` in `TrainCues.swift`, through the
+Watch channel's `standing`) whenever `rewardsViewProvider` or `upcomingSessionsProvider` changes what it holds, and
+removes it when there is no coach state. The file is unsealed, so it holds only the level's name, the bar, the text to
+the next level, the week streak, the owed count and the next session's title, time and minutes: never a medal (the
+distance medals come from Health), a habit or a note. WidgetBridge's `clear` (sign-out) removes it too. The widget
+reloads at each midnight, so "Today" and "Tomorrow" stay true and a past session drops. Not yet seen rendered.
+
+**Tell my coach** (iPhone, iOS 17+; `lib/train/coach/siri.dart`, `TellCoachIntent` and `CoachWords` in
+`ios/Runner/AppShortcuts.swift`). As Ask from Siri (`ask-and-analyst.md`): "Tell my coach in Penchant" (a phrase
+cannot carry free text, so Siri then asks for the words), up to 1000 characters (`maxPersonMessage`), opens the app
+(`openAppWhenRun`; `.foreground(.immediate)` on iOS 26), since the journal key that seals the message is there. Native
+holds the words in memory until Dart takes them over `com.screendead.penchant/coach_words`;
+`pendingCoachWordsProvider` keeps them in memory, dropped on sign-out or a change of account. Once signed in, past
+the lock and the key, and with the profile read, `MyApp` brings `/train/coach` to the top or pushes it, and the chat
+page fills the composer and sends them as if typed (left in the composer if a turn is running). Without a verified
+email it opens Account Settings and says nothing was sent. The words are never logged.

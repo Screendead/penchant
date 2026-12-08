@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/siri.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/widgets/circle_button.dart';
@@ -32,6 +33,20 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
   bool _busy = false;
   TurnAsk? _failedAsk;
   TalkFailure? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    // Words from Siri: prefilled and sent; left in the composer if busy.
+    ref.listenManual<CoachWords?>(coachWordsReadyProvider, (_, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final String? words = mounted ? takeCoachWords(ref) : null;
+        if (words == null) return;
+        _text.text = words;
+        _send();
+      });
+    }, fireImmediately: true);
+  }
 
   @override
   void dispose() {

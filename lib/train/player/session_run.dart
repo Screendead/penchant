@@ -3,6 +3,7 @@
 // the app sleeps: the next tick catches up through whatever ended meanwhile.
 
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/widgets/train_words.dart';
 
 enum PlayerStepKind {
   /// Runs for [PlayerStep.duration] after a lead-in.
@@ -194,6 +195,39 @@ class SessionRun {
     return left.isNegative ? Duration.zero : left;
   }
 
+  /// When the lead-in, timed step or rest now counting ends; null for a set,
+  /// while paused and when not counting.
+  DateTime? get endsAt => paused || finished ? null : _endsAt;
+
+  /// When the clock alone will move the player on, as long as nobody touches
+  /// it: each step's start (`step` its index; `steps.length` for the end of
+  /// the session), up to [within] from now and at most [max] of them. Stops
+  /// at a set, which waits for Done; empty while paused or at a set.
+  List<({DateTime at, int step})> changesAhead(
+    Duration within, {
+    int max = 12,
+  }) {
+    final List<({DateTime at, int step})> out = <({DateTime at, int step})>[];
+    final DateTime? end = endsAt;
+    if (end == null) return out;
+    final DateTime limit = _now().add(within);
+    DateTime at = _phase == PlayerPhase.leadIn ? end.add(step.duration!) : end;
+    for (int i = _index + 1; out.length < max && !at.isAfter(limit); i++) {
+      out.add((at: at, step: i));
+      if (i >= steps.length) break;
+      final PlayerStep s = steps[i];
+      switch (s.kind) {
+        case PlayerStepKind.set:
+          return out;
+        case PlayerStepKind.rest:
+          at = at.add(s.duration!);
+        case PlayerStepKind.timed:
+          at = at.add(leadIn + s.duration!);
+      }
+    }
+    return out;
+  }
+
   /// The share of the current timed step or rest gone, 0 to 1; 0 in the
   /// lead-in.
   double get stepDone {
@@ -326,4 +360,30 @@ class SessionRun {
         _endsAt = at.add(leadIn);
     }
   }
+}
+
+final RegExp _setsSuffix = RegExp(r'\s+\d+×.*$');
+
+/// A block's name without its "2×8–12".
+String stepName(Block b) =>
+    b.sets == null ? b.name : b.name.replaceFirst(_setsSuffix, '');
+
+/// "Round 2 of 4 · Set 1 of 3 · Side 2 of 2", or null when none applies.
+String? stepLabel(PlayerStep step, {bool withSet = true}) {
+  final List<String> parts = <String>[
+    if (step.section.isNotEmpty) step.section,
+    if (step.set case final int set when withSet) 'Set $set of ${step.sets}',
+    if (step.side case final int side) 'Side $side of 2',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+/// What comes after: "Then: Squat, set 2 of 3", "Then: rest 1 min".
+String nextLine(PlayerStep? next) {
+  if (next == null) return 'Last step';
+  if (next.kind == PlayerStepKind.rest) {
+    return 'Then: rest ${durationWords(next.duration!)}';
+  }
+  final String? label = stepLabel(next);
+  return 'Then: ${stepName(next.block)}${label == null ? '' : ', ${label.toLowerCase()}'}';
 }

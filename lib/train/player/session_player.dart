@@ -8,6 +8,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/player_effects.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/widgets/train_words.dart';
@@ -24,6 +25,7 @@ class SessionPlayerPage extends StatefulWidget {
     this.hrMax,
     this.now,
     this.effects = const PlayerEffects(),
+    this.cues = const PlayerCues(),
   });
 
   final SessionPlan plan;
@@ -34,6 +36,7 @@ class SessionPlayerPage extends StatefulWidget {
   /// The clock every timer reads; [clock.now] when null.
   final DateTime Function()? now;
   final PlayerEffects effects;
+  final PlayerCues cues;
 
   static const String startLabel = 'Start';
   static const String doneLabel = 'Done';
@@ -90,6 +93,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
   Timer? _timer;
   late _Shown _shown;
   bool _howToOpen = true;
+  SessionCue? _cue;
 
   @override
   void initState() {
@@ -104,12 +108,19 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.effects.keepAwake(false);
+    if (_cue != null) widget.cues.end();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      if (_cue != null) widget.cues.alerts(const <StepAlert>[]);
+      _refresh();
+    } else if (state == AppLifecycleState.paused && _cue != null) {
+      _run.tick();
+      widget.cues.alerts(stepAlerts(_run, widget.plan.title));
+    }
   }
 
   _Shown _snapshot() {
@@ -127,6 +138,9 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
   // changes, so a stopped clock schedules no frames.
   void _refresh() {
     _run.tick();
+    final SessionCue? cue = sessionCue(_run, widget.plan.title);
+    if (cue != null && cue != _cue) widget.cues.show(cue);
+    _cue = cue ?? _cue;
     final _Shown before = _shown;
     final _Shown now = _snapshot();
     if (now == before) return;
@@ -386,7 +400,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     }
 
     final String? dose = rest ? null : _dose(step);
-    final String? upNext = _nextLine(rest ? _after(next) : next);
+    final String upNext = nextLine(rest ? _after(next) : next);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,8 +410,8 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
             if (_run.paused) SessionPlayerPage.pausedLabel,
             if (rest)
               SessionPlayerPage.upNext
-            else if (_stepLabel(step, withSet: step.kind != PlayerStepKind.set)
-                case final String label when label != _name(block))
+            else if (stepLabel(step, withSet: step.kind != PlayerStepKind.set)
+                case final String label when label != stepName(block))
               label,
           ].join(' · '),
           style: eyebrow,
@@ -405,10 +419,10 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         const SizedBox(height: DialSpace.xxs),
         Semantics(
           header: true,
-          child: Text(_name(block), style: type.displayL),
+          child: Text(stepName(block), style: type.displayL),
         ),
         if (rest && next != null)
-          if (_stepLabel(next) case final String label)
+          if (stepLabel(next) case final String label)
             Text(
               label,
               style: theme.textTheme.bodyLarge!.copyWith(color: colors.muted),
@@ -432,10 +446,8 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
             onToggle: () => setState(() => _howToOpen = !_howToOpen),
           ),
         ],
-        if (upNext != null) ...<Widget>[
-          const SizedBox(height: DialSpace.m),
-          Text(upNext, style: eyebrow),
-        ],
+        const SizedBox(height: DialSpace.m),
+        Text(upNext, style: eyebrow),
       ],
     );
   }
@@ -557,15 +569,6 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     final int i = _run.steps.indexOf(step);
     return i >= 0 && i + 1 < _run.steps.length ? _run.steps[i + 1] : null;
   }
-
-  String? _nextLine(PlayerStep? next) {
-    if (next == null) return 'Last step';
-    if (next.kind == PlayerStepKind.rest) {
-      return 'Then: rest ${durationWords(next.duration!)}';
-    }
-    final String? label = _stepLabel(next);
-    return 'Then: ${_name(next.block)}${label == null ? '' : ', ${label.toLowerCase()}'}';
-  }
 }
 
 String _clock(Duration d) {
@@ -578,26 +581,12 @@ String _clock(Duration d) {
   return '${s ~/ 60}:$ss';
 }
 
-final RegExp _setsSuffix = RegExp(r'\s+\d+×.*$');
-
-String _name(Block b) =>
-    b.sets == null ? b.name : b.name.replaceFirst(_setsSuffix, '');
-
 String _reps(String? reps) {
   if (reps == null || reps.isEmpty) return '';
   if (reps.endsWith(' each side')) {
     return '${reps.replaceFirst(' each side', '')} reps each side';
   }
   return '$reps reps';
-}
-
-String? _stepLabel(PlayerStep step, {bool withSet = true}) {
-  final List<String> parts = <String>[
-    if (step.section.isNotEmpty) step.section,
-    if (step.set case final int set when withSet) 'Set $set of ${step.sets}',
-    if (step.side case final int side) 'Side $side of 2',
-  ];
-  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 // The figure inside a ring: a countdown's time gone, or a strength block's

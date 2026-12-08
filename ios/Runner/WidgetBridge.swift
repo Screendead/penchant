@@ -50,6 +50,7 @@ enum WidgetBridge {
         defaults.removeObject(forKey: snapshotKey)
         LastLog.save(nil)
         #if os(iOS)
+          TrainStanding.save(nil)
           WatchLink.shared.cleared()
         #endif
       case "pendingLogs":

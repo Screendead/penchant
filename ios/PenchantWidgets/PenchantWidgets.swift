@@ -11,6 +11,8 @@ struct PenchantWidgetsBundle: WidgetBundle {
         LogControl()
       }
       NightWidget()
+      TrainSessionWidget()
+      TrainStandingWidget()
     #endif
   }
 }

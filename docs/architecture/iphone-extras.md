@@ -1,4 +1,4 @@
-# iPhone and Watch extras: Night out, Apple Watch, Read a label
+# iPhone and Watch extras: Night out, Apple Watch, Read a label, Train on the Lock Screen
 
 **Read a label** (iOS only; round 24, "Read a drink's label with the camera", on-device half). The habit form's
 Strength header has "Read a label" while `labelSourceProvider` (`lib/label/label_source.dart`) is non-null, which is
@@ -60,3 +60,10 @@ face is two taps. Flutter finds the companion by `WKCompanionAppBundleIdentifier
 (the folder must keep the target's name) and then leaves `-sdk` and `ARCHS` off xcodebuild.
 `tools/watch-model.test.sh` runs the model's tests on the Mac; `-penchantDemo list|logged|new-day|signed-out|empty`
 (debug builds) shows made-up habits with no session. Not yet run on a watch, or on a watch simulator.
+
+**Train on the Lock Screen** (iPhone, iOS 17+). The widget extension carries two more: `TrainSessionWidget`, the
+session player's Live Activity (Lock Screen and Dynamic Island, from `TrainSessionAttributes` in
+`ios/PenchantWidgets/TrainCues.swift`, compiled into the app too), and `TrainStandingWidget`, the coach's standing on
+the home and Lock Screens from the App Group key `train.standing`. Like Night out, the activity is local only: no
+entitlement beyond `NSSupportsLiveActivities`, no push token. Both, the step alerts (ids 7000 to 7099) and "Tell my
+coach" are described in `training.md`.
