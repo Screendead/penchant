@@ -1193,6 +1193,7 @@
     ],
     "plan": {
       "lighterWeek": false,
+      "runsPlan": true,
       "readiness": "easy",
       "weekStarts": [
         "2026-12-07",
@@ -1716,7 +1717,23 @@
         "outcome": "done",
         "effort": 14,
         "after": "good",
-        "note": "Squats felt heavy."
+        "note": "Squats felt heavy.",
+        "results": [
+          {
+            "step": 4,
+            "reps": 10,
+            "kg": 16.0
+          },
+          {
+            "step": 4,
+            "reps": 9,
+            "kg": 16.0
+          },
+          {
+            "step": 7,
+            "seconds": 35
+          }
+        ]
       }
     ],
     "ledger": [],
@@ -1741,6 +1758,19 @@
       }
     ],
     "refused": [],
+    "applied": [],
+    "commitments": [
+      {
+        "id": "k1",
+        "what": "Two runs before Sunday.",
+        "made": "2026-12-07",
+        "by": "2026-12-13",
+        "measure": "workouts",
+        "target": 2,
+        "have": 0,
+        "status": "open"
+      }
+    ],
     "menu": [
       {
         "id": "goblet-squat-db",
@@ -1790,6 +1820,19 @@
         }
       ]
     },
+    "workouts": [
+      {
+        "id": "w1",
+        "date": "2026-12-06",
+        "time": "09:15",
+        "activity": "Cycling",
+        "minutes": 48,
+        "km": 18.4,
+        "avgHr": 131,
+        "planned": false,
+        "credit": "bonus"
+      }
+    ],
     "habits": [
       {
         "name": "Beer",

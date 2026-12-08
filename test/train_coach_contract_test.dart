@@ -145,6 +145,19 @@ void main() {
         'at': '2026-12-09T08:00',
         'topic': 'session',
       },
+      <String, Object?>{
+        'type': 'credit_workout',
+        'workout': 'w3',
+        'bonus': true,
+        'why': 'A long ride on a rest day.',
+      },
+      <String, Object?>{
+        'type': 'commit',
+        'what': 'Two runs before Sunday.',
+        'by': '2026-12-13',
+        'measure': 'workouts',
+        'target': 2,
+      },
     ];
 
     test('every type has a sample', () {

@@ -761,6 +761,16 @@ CoachState _coachWithRecord(TrainingProfile p) {
         ),
     ],
     medals: <MedalAward>[MedalAward('first-session', _day(-5, 19))],
+    commitments: <Commitment>[
+      Commitment(
+        id: 'k1',
+        what: 'Two workouts before Sunday.',
+        made: startOfDay(_day(-2)),
+        by: startOfDay(_day(5)),
+        measure: CommitMeasure.workouts,
+        target: 2,
+      ),
+    ],
   );
 }
 

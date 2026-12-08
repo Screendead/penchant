@@ -284,7 +284,29 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     );
   }
 
-  void _edit(int i, SetLog to) => setState(() => _sets[i] = to);
+  // A load as shown: pounds or kilograms, to the half.
+  double? _shownLoad(double? kg) => kg == null
+      ? null
+      : ((widget.inPounds ? kg / kgPerPound : kg) * 2).round() / 2;
+
+  // One step of reps, or of load (2.5 kg or 5 lb), from the set as it is
+  // now: two taps inside one frame both count.
+  void _bump(int i, {int reps = 0, int load = 0}) {
+    final SetLog set = _draft(i);
+    final double? shown = _shownLoad(set.kg);
+    double? kg = set.kg;
+    if (load != 0) {
+      final double next = (shown ?? 0) + load * (widget.inPounds ? 5 : 2.5);
+      kg = next <= 0 ? null : (widget.inPounds ? next * kgPerPound : next);
+    }
+    setState(
+      () => _sets[i] = SetLog(
+        step: set.step,
+        reps: ((set.reps ?? 0) + reps).clamp(0, 500),
+        kg: kg,
+      ),
+    );
+  }
 
   void _pop(SessionOutcome? outcome) {
     if (outcome != null) {
@@ -593,12 +615,7 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
     }
     final SetLog set = _draft(i);
     final bool pounds = widget.inPounds;
-    final String unit = pounds ? 'lb' : 'kg';
-    final double stepBy = pounds ? 5 : 2.5;
-    double? shown(double? kg) =>
-        kg == null ? null : ((pounds ? kg / kgPerPound : kg) * 2).round() / 2;
-    double stored(double v) => pounds ? v * kgPerPound : v;
-    final double? load = shown(set.kg);
+    final double? load = _shownLoad(set.kg);
     return Padding(
       padding: const EdgeInsets.only(top: DialSpace.m),
       child: Column(
@@ -623,53 +640,19 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
                 lessTip: SessionPlayerPage.fewerReps,
                 moreTip: SessionPlayerPage.moreReps,
                 value: '${set.reps ?? 0}',
-                onLess: (set.reps ?? 0) <= 0
-                    ? null
-                    : () => _edit(
-                        i,
-                        SetLog(
-                          step: set.step,
-                          reps: (set.reps ?? 0) - 1,
-                          kg: set.kg,
-                        ),
-                      ),
-                onMore: (set.reps ?? 0) >= 500
-                    ? null
-                    : () => _edit(
-                        i,
-                        SetLog(
-                          step: set.step,
-                          reps: (set.reps ?? 0) + 1,
-                          kg: set.kg,
-                        ),
-                      ),
+                onLess: (set.reps ?? 0) <= 0 ? null : () => _bump(i, reps: -1),
+                onMore: (set.reps ?? 0) >= 500 ? null : () => _bump(i, reps: 1),
               ),
               if (_weighted(step.block))
                 _Stepper(
-                  label: unit,
+                  label: pounds ? 'lb' : 'kg',
                   lessTip: SessionPlayerPage.lighter,
                   moreTip: SessionPlayerPage.heavier,
                   value: load == null ? '–' : _weight(load),
                   onLess: load == null || load <= 0
                       ? null
-                      : () => _edit(
-                          i,
-                          SetLog(
-                            step: set.step,
-                            reps: set.reps,
-                            kg: load - stepBy <= 0
-                                ? null
-                                : stored(load - stepBy),
-                          ),
-                        ),
-                  onMore: () => _edit(
-                    i,
-                    SetLog(
-                      step: set.step,
-                      reps: set.reps,
-                      kg: stored((load ?? 0) + stepBy),
-                    ),
-                  ),
+                      : () => _bump(i, load: -1),
+                  onMore: () => _bump(i, load: 1),
                 ),
             ],
           ),

@@ -66,6 +66,28 @@ CoachState state({bool habits = false, bool runsPlan = false}) => CoachState(
       at: DateTime(2026, 12, 1),
     ),
   ],
+  workouts: <WorkoutRecord>[
+    WorkoutRecord(
+      id: 'w1',
+      start: DateTime(2026, 12, 6, 9, 15),
+      minutes: 48,
+      activity: 'Cycling',
+      km: 18.44,
+      avgHr: 131,
+      credit: WorkoutCredit.bonus,
+      creditWhy: 'Long ride on a rest day.',
+    ),
+  ],
+  commitments: <Commitment>[
+    Commitment(
+      id: 'k1',
+      what: 'Two runs before Sunday.',
+      made: DateTime(2026, 12, 7),
+      by: DateTime(2026, 12, 13),
+      measure: CommitMeasure.workouts,
+      target: 2,
+    ),
+  ],
 );
 
 final List<SessionLog> logs = <SessionLog>[
@@ -78,6 +100,11 @@ final List<SessionLog> logs = <SessionLog>[
     effort: 14,
     feltAfter: Felt.good,
     note: 'Squats felt heavy.',
+    results: <SetLog>[
+      SetLog(step: 4, reps: 10, kg: 16),
+      SetLog(step: 4, reps: 9, kg: 16),
+      SetLog(step: 7, seconds: 35),
+    ],
   ),
 ];
 
@@ -232,6 +259,8 @@ void main() {
     'meals',
     'chat',
     'refused',
+    'applied',
+    'commitments',
     'menu',
   };
 
@@ -270,7 +299,7 @@ void main() {
   test('Health on after agreeing to the new words: adds the two series', () {
     final Map<String, Object?> on = request(
       shareHealth: true,
-      seen: coachHealthWords,
+      seen: coachHealthSeriesWords,
     );
     final Map<String, Object?> h = on['health']! as Map<String, Object?>;
     expect(h.keys.toSet(), <String>{
@@ -315,16 +344,53 @@ void main() {
     expect(json, isNot(contains('\u200D')));
   });
 
-  test('running the plan changes when a turn goes, not what it holds', () {
-    expect(request(runsPlan: true), request());
+  test('Health on after agreeing to the workout words: adds the workouts', () {
+    final Map<String, Object?> on = request(
+      shareHealth: true,
+      seen: coachHealthWords,
+    );
     expect(
-      request(
-        runsPlan: true,
-        shareHealth: true,
-        seen: coachHealthWords,
-        shareHabits: true,
+      without(on, 'workouts'),
+      request(shareHealth: true, seen: coachHealthSeriesWords),
+    );
+    expect(on['workouts'], <Object?>[
+      <String, Object?>{
+        'id': 'w1',
+        'date': '2026-12-06',
+        'time': '09:15',
+        'activity': 'Cycling',
+        'minutes': 48,
+        'km': 18.4,
+        'avgHr': 131,
+        'planned': false,
+        'credit': 'bonus',
+      },
+    ]);
+    expect(request(seen: coachHealthWords), request());
+  });
+
+  test('running the plan changes when a turn goes, and says so', () {
+    Map<String, Object?> plain(Map<String, Object?> r) => <String, Object?>{
+      ...r,
+      'plan': without(r['plan']! as Map<String, Object?>, 'runsPlan'),
+    };
+    expect(plain(request(runsPlan: true)), plain(request()));
+    expect(
+      (request(runsPlan: true)['plan']! as Map<String, Object?>)['runsPlan'],
+      isTrue,
+    );
+    expect(
+      plain(
+        request(
+          runsPlan: true,
+          shareHealth: true,
+          seen: coachHealthWords,
+          shareHabits: true,
+        ),
       ),
-      request(shareHealth: true, seen: coachHealthWords, shareHabits: true),
+      plain(
+        request(shareHealth: true, seen: coachHealthWords, shareHabits: true),
+      ),
     );
   });
 

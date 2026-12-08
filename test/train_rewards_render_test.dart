@@ -104,6 +104,30 @@ RewardsInputs _rich() {
       closedThrough: addDays(_today, -1),
       takenOverAt: start,
       longestStreak: 5,
+      commitments: <Commitment>[
+        Commitment(
+          id: 'k1',
+          what: 'Three sessions in a row after the bad week.',
+          made: addDays(start, 43),
+          by: addDays(start, 48),
+          measure: CommitMeasure.sessions,
+          target: 3,
+          status: CommitStatus.kept,
+          have: 3,
+          settledOn: addDays(start, 46),
+        ),
+        Commitment(
+          id: 'k2',
+          what: 'An hour of easy cycling on top of the plan.',
+          made: addDays(start, 55),
+          by: addDays(start, 61),
+          measure: CommitMeasure.minutes,
+          target: 60,
+          status: CommitStatus.broken,
+          have: 25,
+          settledOn: addDays(start, 61),
+        ),
+      ],
       medals: <MedalAward>[
         MedalAward('first-session', start),
         MedalAward('first-full-week', addDays(start, 6)),
@@ -279,7 +303,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'page': _Scene(
     () => RewardsPage(today: _today, onMakeUp: (_) {}),
     page: true,
-    height: 3300,
+    height: 3500,
     act: (WidgetTester tester) async {
       await _tap(tester, find.text(weekWords(DateTime(2026, 11, 16))));
       await _tap(tester, find.text(weekWords(DateTime(2026, 11, 23))));
