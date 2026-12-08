@@ -59,7 +59,7 @@ class IntakeCard extends StatelessWidget {
     final int answered = <IntakeQuestion>[
       ...intakeBank,
       ...intake.coachQuestions,
-    ].where((IntakeQuestion q) => intake.answers[q.id] != null).length;
+    ].where((IntakeQuestion q) => given(intake.answers[q.id])).length;
     final (
       String title,
       String body,

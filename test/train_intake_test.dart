@@ -215,14 +215,45 @@ void main() {
       s = withAnswer(s, 'body.weight', _number(87, round), roundStart: round);
       expect(s.history['body.weight']!.last.number, 90);
 
-      // Skipping in a round keeps what was there.
+      // Skipping what was answered in the round puts back the earlier one.
       final IntakeState kept = withAnswer(
         s,
         'body.weight',
         IntakeAnswer.skipped(round),
         roundStart: round,
       );
-      expect(kept.answers['body.weight']!.number, 87);
+      expect(kept.answers['body.weight']!.number, 90);
+      expect(kept.history['body.weight']!.last.number, 95);
+
+      // Skipping an answer from before the round keeps it.
+      expect(
+        withAnswer(
+          IntakeState(
+            answers: <String, IntakeAnswer>{
+              'sleep.hours': _number(7, DateTime(2026, 12)),
+            },
+          ),
+          'sleep.hours',
+          IntakeAnswer.skipped(round),
+          roundStart: round,
+        ).answers['sleep.hours']!.number,
+        7,
+      );
+
+      // Skipping an answer given in the round puts back the one before it.
+      final IntakeState back = withAnswer(
+        IntakeState(
+          answers: <String, IntakeAnswer>{'body.waist': _number(95, round)},
+          history: <String, List<IntakeAnswer>>{
+            'body.waist': <IntakeAnswer>[_number(99, DateTime(2026, 12))],
+          },
+        ),
+        'body.waist',
+        IntakeAnswer.skipped(round),
+        roundStart: round,
+      );
+      expect(back.answers['body.waist']!.number, 99);
+      expect(back.history['body.waist'], isEmpty);
 
       // Outside a round an answer is just replaced, and null clears it.
       final IntakeState plain = withAnswer(
@@ -276,6 +307,9 @@ void main() {
       expect(c.seesHabits, isTrue);
       c = answerEdit(habitsShareId, IntakeAnswer.skipped(_now))(c);
       expect(c.seesHabits, isTrue);
+      c = answerEdit(habitsShareId, null)(c);
+      expect(c.seesHabits, isFalse);
+      c = answerEdit(habitsShareId, IntakeAnswer(at: _now, yes: true))(c);
       c = answerEdit(habitsShareId, IntakeAnswer(at: _now, yes: false))(c);
       expect(c.seesHabits, isFalse);
 
@@ -355,6 +389,22 @@ void main() {
     });
   });
 
+  test('typed text is kept only as it will read back', () {
+    final String emoji = '\u{1F3C3}\u200D\u2642\uFE0F';
+    for (final String typed in <String>[
+      'Knees\tand\r\nback',
+      'Run $emoji every day',
+      '${'a' * 999}$emoji',
+      'x' * 1200,
+      '\u202Eflipped\u0007',
+    ]) {
+      final String clean = intakeText(typed);
+      final IntakeAnswer a = IntakeAnswer(at: _now, text: clean);
+      expect(IntakeAnswer.fromJson(a.toJson())?.text, clean, reason: typed);
+    }
+    expect(intakeText('Knees\tand\r\nback'), 'Knees and\nback');
+  });
+
   group('the page', () {
     testWidgets('answers save as given, skips save, and the page moves on', (
       WidgetTester tester,
@@ -427,6 +477,36 @@ void main() {
       expect(store.state.intake.answers['body.weight']!.number, 82);
       expect(writes.trainingProfile?.bodyKg, 82);
       expect(find.byType(IntakePage), findsNothing);
+    });
+
+    testWidgets('closing pushes only this visit\'s answers to the profile', (
+      WidgetTester tester,
+    ) async {
+      _tall(tester);
+      final FakeIntakeStore store = FakeIntakeStore(
+        CoachState(
+          intake: IntakeState(
+            answers: <String, IntakeAnswer>{
+              'body.weight': _number(80, DateTime(2026, 11)),
+              'schedule.days': _choices(<String>['Sunday']),
+            },
+            finishedAt: DateTime(2026, 11),
+          ),
+        ),
+      );
+      final FakeTrackerWrites writes = FakeTrackerWrites();
+      await withClock(Clock.fixed(_now), () async {
+        await _open(
+          tester,
+          store,
+          mode: IntakeMode.review,
+          writes: writes,
+          profile: _profile(),
+        );
+        await tester.tap(find.text(IntakePage.done));
+        await tester.pumpAndSettle();
+      });
+      expect(writes.trainingProfile, isNull);
     });
 
     testWidgets('out-of-range numbers say so and save nothing', (
@@ -546,6 +626,13 @@ void main() {
         expect(find.text(intakeSectionTitle(IntakeSection.body)), findsOne);
         expect(find.text(intakeQuestion('body.height')!.text), findsNothing);
         expect(find.text('${IntakePage.lastTime}: 90 kg'), findsOne);
+        // A skip and its undo leave the stored answer alone.
+        await tester.tap(find.text(IntakePage.skip).first);
+        await tester.pump();
+        await tester.tap(find.text(IntakePage.undo));
+        await tester.pump();
+        expect(store.state.intake.answers['body.weight']!.number, 90);
+        expect(store.state.intake.history['body.weight'], isNull);
         await tester.enterText(find.byType(TextField).first, '86');
         await tester.pump(const Duration(seconds: 1));
         expect(store.state.intake.answers['body.weight']!.number, 86);

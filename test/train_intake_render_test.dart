@@ -24,6 +24,7 @@ import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_card.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
 
 import 'fake_intake_store.dart';
@@ -95,11 +96,19 @@ const List<IntakeQuestion> _coachAsks = <IntakeQuestion>[
 ];
 
 class _Scene {
-  const _Scene(this.mode, this.intake, {this.runsPlan = false});
+  const _Scene(
+    this.mode,
+    this.intake, {
+    this.runsPlan = false,
+    this.save = IntakeSave.saved,
+    this.act,
+  });
 
   final IntakeMode mode;
   final IntakeState intake;
   final bool runsPlan;
+  final IntakeSave save;
+  final Future<void> Function(WidgetTester tester)? act;
 }
 
 final Map<String, _Scene> _scenes = <String, _Scene>{
@@ -122,6 +131,26 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
         'strength.weak': _c(<String>['Pulling', 'Core', 'Stamina']),
       },
     ),
+  ),
+  'offline': _Scene(
+    IntakeMode.full,
+    IntakeState(
+      answers: <String, IntakeAnswer>{
+        ..._skipBefore(IntakeSection.strength),
+        'strength.pushUps': _n(14),
+      },
+    ),
+    save: IntakeSave.offline,
+    act: (WidgetTester tester) async {
+      await tester.enterText(find.byType(TextField).at(1), '900');
+      await tester.tap(find.text('Core'));
+      await tester.pumpAndSettle();
+    },
+  ),
+  'review': _Scene(
+    IntakeMode.review,
+    IntakeState(answers: _full, finishedAt: _then),
+    runsPlan: true,
   ),
   'push': _Scene(
     IntakeMode.full,
@@ -229,7 +258,7 @@ void main() {
             intake: scene.value.intake,
             runsPlan: scene.value.runsPlan,
           ),
-        );
+        )..answer = scene.value.save;
         await withClock(Clock.fixed(_now), () async {
           await tester.pumpWidget(
             ProviderScope(
@@ -250,6 +279,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          await scene.value.act?.call(tester);
           if (scene.key == 'reask') {
             await tester.tap(find.text(IntakePage.next));
             await tester.pumpAndSettle();

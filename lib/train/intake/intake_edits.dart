@@ -39,8 +39,8 @@ IntakeState _intake(
 /// [s] with [id]'s answer set to [answer], or cleared when null. In a re-ask
 /// round that began at [roundStart], an answer from before the round moves
 /// to the question's history (the last 6) rather than being overwritten, so
-/// a typo fixed within the round uses no slot; skipping it in the round
-/// keeps the earlier answer.
+/// a typo fixed within the round uses no slot; skipping in the round keeps,
+/// or puts back, the answer from before it.
 IntakeState withAnswer(
   IntakeState s,
   String id,
@@ -53,7 +53,16 @@ IntakeState withAnswer(
   Map<String, List<IntakeAnswer>>? history;
   final IntakeAnswer? before = answers[id];
   if (roundStart != null && answer != null && answer.skipped && given(before)) {
-    return s;
+    if (before!.at.isBefore(roundStart)) return s;
+    // Skipping an answer given in this round puts back the one before it.
+    final List<IntakeAnswer> earlier = <IntakeAnswer>[...?s.history[id]];
+    if (earlier.isNotEmpty && earlier.last.at.isBefore(roundStart)) {
+      return _intake(
+        s,
+        answers: <String, IntakeAnswer>{...answers, id: earlier.removeLast()},
+        history: <String, List<IntakeAnswer>>{...s.history, id: earlier},
+      );
+    }
   }
   if (roundStart != null &&
       before != null &&
@@ -109,9 +118,10 @@ CoachEdit answerEdit(String id, IntakeAnswer? answer, {DateTime? roundStart}) =>
     (CoachState c) => withIntake(
       c,
       withAnswer(c.intake, id, answer, roundStart: roundStart),
-      seesHabits: id == habitsShareId && answer != null && !answer.skipped
-          ? answer.yes
-          : null,
+      // A cleared answer turns sharing off; a skip leaves it as it was.
+      seesHabits: id != habitsShareId || (answer?.skipped ?? false)
+          ? null
+          : answer?.yes ?? false,
     );
 
 CoachEdit finishEdit(DateTime now, {required bool reask}) =>

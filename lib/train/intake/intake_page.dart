@@ -98,6 +98,8 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   final Map<String, Timer> _timers = <String, Timer>{};
   final Map<String, CoachEdit> _pending = <String, CoachEdit>{};
   final Set<String> _skippedInRound = <String>{};
+  final Set<String> _touched = <String>{};
+  final Map<String, GlobalKey> _questionKeys = <String, GlobalKey>{};
   final ScrollController _scroll = ScrollController();
 
   IntakeState? _draft;
@@ -182,6 +184,12 @@ class _IntakePageState extends ConsumerState<IntakePage> {
 
   void _set(IntakeQuestion q, IntakeAnswer? a) {
     if (!_writable) return;
+    // Undoing a re-ask skip only drops the mark: the skip stored nothing.
+    if (_reask && a == null && _skippedInRound.contains(q.id)) {
+      setState(() => _skippedInRound.remove(q.id));
+      return;
+    }
+    _touched.add(q.id);
     setState(() {
       _draft = withAnswer(_draft!, q.id, a, roundStart: _roundStart);
       if (a?.skipped ?? false) {
@@ -229,19 +237,28 @@ class _IntakePageState extends ConsumerState<IntakePage> {
     await _send(runsPlanEdit(on, clock.now()));
   }
 
-  void _go(int page) {
+  void _go(int page, {String? question}) {
     _flushAll();
     setState(() => _at = page.clamp(0, _pages.length - 1));
     if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (question == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? target = _questionKeys[question]?.currentContext;
+      if (target != null && target.mounted) {
+        Scrollable.ensureVisible(target, alignment: 0.1);
+      }
+    });
   }
 
   Future<void> _saveProfile(ScaffoldMessengerState? messenger) async {
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
     if (profile == null || messenger == null || _draft == null) return;
-    final TrainingProfile? changed = profileFromIntake(
-      profile,
-      _draft!.answers,
-    );
+    // Only what was answered here: settings may have changed since.
+    final TrainingProfile? changed =
+        profileFromIntake(profile, <String, IntakeAnswer>{
+          for (final String id in _touched)
+            if (_draft!.answers[id] case final IntakeAnswer a) id: a,
+        });
     if (changed != null) await saveTrainingProfile(ref, messenger, changed);
   }
 
@@ -310,7 +327,12 @@ class _IntakePageState extends ConsumerState<IntakePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _top(context, progress: (_at + 1) / _pages.length),
+            _top(
+              context,
+              progress: widget.mode == IntakeMode.review
+                  ? null
+                  : (_at + 1) / _pages.length,
+            ),
             Expanded(
               child: Scrollbar(
                 controller: _scroll,
@@ -457,7 +479,7 @@ class _IntakePageState extends ConsumerState<IntakePage> {
         ),
         for (int i = 0; i < qs.length; i++)
           _QuestionBlock(
-            key: ValueKey<String>(qs[i].id),
+            key: _questionKeys.putIfAbsent(qs[i].id, GlobalKey.new),
             number: i + 1,
             question: qs[i],
             sectionLabel: qs[i].coachAdded
@@ -552,7 +574,7 @@ class _IntakePageState extends ConsumerState<IntakePage> {
             _AnswerRow(
               question: q,
               answer: _draft!.answers[q.id],
-              onTap: () => _go(p),
+              onTap: () => _go(p, question: q.id),
             ),
         ],
       ),

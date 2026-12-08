@@ -7,6 +7,30 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/widgets/choices.dart';
 
+/// [typed] as `IntakeAnswer.fromJson` will read it back: no control or
+/// format characters but the newline, trimmed, and cut to
+/// [IntakeQuestion.maxText] UTF-16 units without splitting a pair.
+String intakeText(String typed) {
+  String t = typed
+      .replaceAll('\r\n', '\n')
+      .replaceAllMapped(
+        RegExp(r'[\p{Cc}\p{Cf}]', unicode: true),
+        (Match m) => switch (m[0]) {
+          '\n' => '\n',
+          '\t' || '\r' => ' ',
+          _ => '',
+        },
+      )
+      .trim();
+  if (t.length > IntakeQuestion.maxText) {
+    int end = IntakeQuestion.maxText;
+    final int unit = t.codeUnitAt(end - 1);
+    if (unit >= 0xD800 && unit <= 0xDBFF) end--;
+    t = t.substring(0, end).trim();
+  }
+  return t;
+}
+
 /// [a] in words, as the answers list shows it.
 String intakeAnswerWords(IntakeQuestion q, IntakeAnswer a) {
   if (a.text case final String t) return t;
@@ -250,8 +274,10 @@ class _IntakeAnswerFieldState extends State<IntakeAnswerField> {
       decoration: _box(
         context,
       ).copyWith(hintText: IntakeAnswerField.textHint, semanticCounterText: ''),
-      onChanged: (String s) =>
-          s.trim().isEmpty ? widget.onChanged(null) : _send(text: s.trim()),
+      onChanged: (String s) {
+        final String clean = intakeText(s);
+        clean.isEmpty ? widget.onChanged(null) : _send(text: clean);
+      },
     );
   }
 
