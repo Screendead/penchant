@@ -93,7 +93,22 @@ class _TrainGateState extends State<TrainGate> {
   bool? _returnPick;
   bool? _returnConfirmed;
 
+  final GlobalKey _top = GlobalKey();
+
   GateQuestion get _question => _questions[_index];
+
+  /// Each step replaces the last in place, so a page scrolled down to Next
+  /// would otherwise show the next question's empty scales with its title
+  /// above the fold, reading as the same question cleared.
+  void _toTop() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final BuildContext? top = _top.currentContext;
+    if (top != null && top.mounted) Scrollable.ensureVisible(top);
+  });
+
+  void _step(VoidCallback change) {
+    setState(change);
+    _toTop();
+  }
 
   void _next() {
     if (_question.id == gateDoctorClearance.id &&
@@ -102,18 +117,18 @@ class _TrainGateState extends State<TrainGate> {
       return;
     }
     if (_index < _questions.length - 1) {
-      setState(() => _index++);
+      _step(() => _index++);
       return;
     }
     final GateResult result = gateOutcome(_answers);
-    setState(() {
+    _step(() {
       _result = result;
       _askReturn = widget.pacingNow && result.outcome == GateOutcome.normal;
       _returnConfirmed = null;
     });
   }
 
-  void _back() => setState(() {
+  void _back() => _step(() {
     if (_result != null) {
       _result = null;
       _askReturn = false;
@@ -126,9 +141,12 @@ class _TrainGateState extends State<TrainGate> {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      KeyedSubtree(key: _top, child: _build(context));
+
+  Widget _build(BuildContext context) {
     if (_intro) {
-      return _Intro(onBegin: () => setState(() => _intro = false));
+      return _Intro(onBegin: () => _step(() => _intro = false));
     }
 
     final GateResult? result = _result;
@@ -173,7 +191,7 @@ class _TrainGateState extends State<TrainGate> {
           FilledButton(
             onPressed: _returnPick == null
                 ? null
-                : () => setState(() => _returnConfirmed = _returnPick),
+                : () => _step(() => _returnConfirmed = _returnPick),
             child: const Text(TrainGate.next),
           ),
           TextButton(onPressed: _back, child: const Text(TrainGate.back)),
