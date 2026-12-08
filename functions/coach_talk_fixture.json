@@ -1101,6 +1101,10 @@
     "plan": {
       "lighterWeek": false,
       "readiness": "easy",
+      "weekStarts": [
+        "2026-12-07",
+        "2026-12-14"
+      ],
       "authored": {
         "thisWeek": false,
         "nextWeek": false
