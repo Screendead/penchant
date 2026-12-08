@@ -84,9 +84,11 @@ own `stop` does the same. Server and device check every reply alike (`functions/
 number words must come from the request, no diagnosis, medication or promised results, and no exercise outside the
 menu; a failed check is no answer. `functions/tools/coach-trial.js` runs 15 cases against the real API.
 
-**Exercise figures** (`lib/train/figures/`). `ExerciseFigure(figure:)` draws a side-view stick figure looping through
+**Exercise figures** (`lib/train/figures/`). `ExerciseFigure(figure:)` draws a stick figure looping through
 an exercise at its own tempo, for each id in `figureIds` (an unknown id draws `generic`). A pose is a set of absolute
-segment angles held at one anchor joint, with planted hands or feet solved by two-bone IK (`pose.dart`); each id in
+segment angles held at one anchor joint, with planted hands or feet solved by two-bone IK (`pose.dart`). Most ids are
+side views; a move whose arms work out to the sides (overhead press, breathe, stretch) is a front view
+(`resolveFront`, `FigureDef.frontView`), both sides at full strength. Each id in
 `figures.dart` is two to four eased keyframes or, for gait, cycling, stairs and the elliptical, a function of the loop
 position, plus props (floor, bench, box, bar, bike, rower, dumbbells, kettlebell) and an optional faint path of one
 joint. Colours come from the theme: the working segments in `primary` at full strength, the rest of the body in

@@ -40,7 +40,7 @@ const List<String> figureIds = <String>[
 
 FigureDef _def(String id) => figureDefs[id] ?? figureDefs['generic']!;
 
-/// An animated side-view drawing of how an exercise moves, looping at the movement's own tempo.
+/// An animated drawing of how an exercise moves, looping at the movement's own tempo.
 class ExerciseFigure extends StatefulWidget {
   const ExerciseFigure({
     super.key,
@@ -224,6 +224,12 @@ class _FigurePainter extends CustomPainter {
         final Offset p = map(def.rig(i / 48)[def.trace!]);
         i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
       }
+      if (def.frontView) {
+        for (int i = 0; i <= 48; i++) {
+          final Offset p = map(def.rig(i / 48)['${def.trace!}2']);
+          i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+        }
+      }
       canvas.drawPath(
         path,
         Paint()
@@ -236,6 +242,7 @@ class _FigurePainter extends CustomPainter {
     }
 
     void seg(String name, String a, String b, {bool far = false}) {
+      far = far && !def.frontView;
       final bool hot = def.highlight.contains(name);
       final double alpha = switch ((hot, far)) {
         (true, false) => 1,
@@ -256,14 +263,17 @@ class _FigurePainter extends CustomPainter {
       );
     }
 
+    String root(String joint, String fallback) =>
+        r.j.containsKey(joint) ? joint : fallback;
+
     void leg(String s, {bool far = false}) {
-      seg('thigh$s', 'hip', 'knee$s', far: far);
+      seg('thigh$s', root('legRoot$s', 'hip'), 'knee$s', far: far);
       seg('shin$s', 'knee$s', 'ankle$s', far: far);
       seg('foot$s', 'heel$s', 'toe$s', far: far);
     }
 
     void arm(String s, {bool far = false}) {
-      seg('upper$s', 'shoulder', 'elbow$s', far: far);
+      seg('upper$s', root('armRoot$s', 'shoulder'), 'elbow$s', far: far);
       seg('fore$s', 'elbow$s', 'wrist$s', far: far);
     }
 
@@ -271,6 +281,10 @@ class _FigurePainter extends CustomPainter {
     leg('2', far: true);
     leg('');
     seg('torso', 'hip', 'shoulder');
+    if (def.frontView) {
+      seg('torso', 'legRoot2', 'legRoot');
+      seg('torso', 'armRoot2', 'armRoot');
+    }
     seg('neck', 'shoulder', 'neck');
     canvas.drawCircle(
       map(r['head']),

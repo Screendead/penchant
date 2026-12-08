@@ -268,3 +268,39 @@ double keyT(List<Key> keys, int index) {
   }
   return (at + keys[index].$2 / 2) / keysSeconds(keys);
 }
+
+/// A figure facing the viewer, in the same world as [resolve].
+///
+/// [Pose.torso] is the spine's direction from the pelvis (180 upright) and [Pose.head] the head's turn from it. Arm
+/// angles are measured from the spine's downward line: 0 hangs, 90 points out to the side, 180 points up past the
+/// ear. The first arm is on the right of the picture and the second mirrors it outwards. The legs stand straight.
+Rig resolveFront(Pose p) {
+  final Map<String, Offset> j = <String, Offset>{};
+  const Offset pelvis = Offset(0, 0.93);
+  j['hip'] = pelvis;
+  final Offset shoulder = pelvis + dir(p.torso) * Bones.torso;
+  j['shoulder'] = shoulder;
+  j['neck'] = shoulder + dir(p.torso + p.head) * Bones.neck;
+  j['head'] = j['neck']! + dir(p.torso + p.head) * Bones.headRadius;
+  final double down = p.torso - 180;
+  for (final (String s, double side, double upper, double fore)
+      in <(String, double, double, double)>[
+        ('', 1, p.upper, p.fore),
+        ('2', -1, p.upper2 ?? p.upper, p.fore2 ?? p.fore),
+      ]) {
+    final Offset root =
+        shoulder + dir(p.torso - 90 * side) * 0.18 - dir(p.torso) * 0.03;
+    j['armRoot$s'] = root;
+    final Offset elbow = root + dir(down + side * upper) * Bones.upper;
+    j['elbow$s'] = elbow;
+    j['wrist$s'] = elbow + dir(down + side * fore) * Bones.fore;
+    final Offset hip = pelvis + Offset(0.1 * side, 0);
+    final Offset ankle = Offset(0.13 * side, 0.07);
+    j['legRoot$s'] = hip;
+    j['knee$s'] = Offset.lerp(hip, ankle, 0.5)!;
+    j['ankle$s'] = ankle;
+    j['heel$s'] = Offset(0.11 * side, 0);
+    j['toe$s'] = Offset(0.21 * side, 0);
+  }
+  return Rig(j);
+}
