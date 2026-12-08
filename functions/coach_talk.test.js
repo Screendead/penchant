@@ -123,6 +123,7 @@ const live = () => ({
     groups: [{ rounds: 1, steps: [{ variant: 'goblet-squat-db', name: 'Goblet squat', sets: 3, reps: '8-12', restSec: 90 }] }],
   },
   step: 0,
+  variant: 'goblet-squat-db',
   set: 2,
   sets: 3,
   state: 'working',

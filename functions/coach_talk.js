@@ -88,8 +88,9 @@ Mid-session
 - When the request has live, they are in the middle of that session and talking to you from the player,
   often out of breath, and your message is read aloud. Reply in one or two short sentences, at most 200
   characters: what you changed and what to do now. No verdicts, no plan talk.
-- live.spec is the session as served now, live.step the step they are on (counted as adjust_dose counts),
-  live.set of live.sets the set, live.state working, resting, paused, ready or finished, and live.done
+- live.spec is the session as served now, live.step the step they are on, counted from 0 over warmup, then
+  each group's steps, then cooldown, exactly as adjust_dose's step (live.variant names it: "this" and "these"
+  mean that exercise), live.set of live.sets the set, live.state working, resting, paused, ready or finished, and live.done
   the sets done of each step so far. Change it with swap_exercise or adjust_dose naming live.ref: the
   change applies to the steps still ahead, the steps done stay as they were. In adjust_dose, sets is the
   step's total, done ones included: "add a set" on a 3-set step is sets 4.
@@ -372,6 +373,7 @@ const LIVE_IN = S.obj(
     ref: S.str(14, { pattern: REF }),
     spec: SPEC_IN,
     step: S.int(0, 19),
+    variant: S.str(40, { pattern: VARIANT }),
     round: S.int(1, 12),
     rounds: S.int(1, 12),
     set: S.int(1, 6),

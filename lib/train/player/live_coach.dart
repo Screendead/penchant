@@ -37,6 +37,7 @@ Map<String, Object?>? liveJson({
     'ref': ref,
     'spec': spec.toJson(),
     'step': here.slot,
+    if (here.slot < spec.steps.length) 'variant': spec.steps[here.slot].variant,
     if (rounds > 1) ...<String, Object?>{'round': here.round, 'rounds': rounds},
     'set': ?here.set,
     'sets': ?here.sets,
