@@ -66,6 +66,7 @@ class SessionCue {
     this.from,
     this.ends,
     this.left,
+    this.over,
     this.done = false,
   });
 
@@ -81,6 +82,10 @@ class SessionCue {
 
   /// Seconds left while paused.
   final int? left;
+
+  /// What is shown once the countdown has ended with no update (the app
+  /// suspended): "Now: Squat, set 2 of 3", "Session done".
+  final String? over;
   final bool done;
 
   Map<String, Object?> toMap() => <String, Object?>{
@@ -91,6 +96,7 @@ class SessionCue {
     'from': from?.millisecondsSinceEpoch,
     'ends': ends?.millisecondsSinceEpoch,
     'left': left,
+    'over': over,
     'done': done,
   };
 
@@ -104,11 +110,12 @@ class SessionCue {
       other.from == from &&
       other.ends == ends &&
       other.left == left &&
+      other.over == over &&
       other.done == done;
 
   @override
   int get hashCode =>
-      Object.hash(title, step, detail, next, from, ends, left, done);
+      Object.hash(title, step, detail, next, from, ends, left, over, done);
 
   @override
   String toString() => 'SessionCue(${toMap()})';
@@ -150,10 +157,6 @@ SessionCue? sessionCue(SessionRun run, String title) {
   final PlayerStep step = run.step;
   final bool rest = step.kind == PlayerStepKind.rest;
   final PlayerStep? next = run.nextStep;
-  final int i = run.index;
-  final PlayerStep? afterNext = i + 2 < run.steps.length
-      ? run.steps[i + 2]
-      : null;
   final DateTime? end = run.endsAt;
   final Duration? d = step.duration;
   final ({DateTime from, DateTime ends})? count = switch ((end, d)) {
@@ -169,14 +172,17 @@ SessionCue? sessionCue(SessionRun run, String title) {
     detail: run.paused
         ? 'Paused'
         : rest
-        ? (next == null ? null : nextLine(next).replaceFirst('Then', 'Up next'))
+        ? null
         : <String>[
             if (run.phase == PlayerPhase.leadIn) 'Get ready',
             if (stepLabel(step) case final String label
                 when label != stepName(step.block))
               label,
           ].join(' · ').emptyToNull,
-    next: nextLine(rest ? afterNext : next),
+    next: nextLine(next),
+    over: next == null
+        ? 'Session done'
+        : nextLine(next).replaceFirst('Then', 'Now'),
     from: count?.from,
     ends: count?.ends,
     left: left == null ? null : (left.inMilliseconds + 999) ~/ 1000,

@@ -10,9 +10,13 @@ import 'package:tracker/app_lock/app_lock.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/journal_key/recovery_key_state.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/chat_page.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/widgets/undo_bar.dart';
 
 // "Tell my coach in Penchant" (TellCoachIntent and CoachWords in
@@ -100,6 +104,12 @@ enum CoachWordsOutcome {
 
   /// Account Settings, to add and verify an email address.
   verifyEmail,
+
+  /// Train, which is not set up: there is no coach to tell.
+  setUp,
+
+  /// An emulator build, which has no service to ask.
+  noService,
 }
 
 typedef CoachWords = ({String words, CoachWordsOutcome outcome});
@@ -116,12 +126,23 @@ final coachWordsReadyProvider = Provider<CoachWords?>((Ref ref) {
     return null;
   }
   if (!ref.watch(userProfileProvider).hasValue) return null;
-  return (
-    words: words,
-    outcome: ref.watch(claudeAllowedProvider)
-        ? CoachWordsOutcome.send
-        : CoachWordsOutcome.verifyEmail,
+  CoachWords to(CoachWordsOutcome outcome) => (words: words, outcome: outcome);
+  if (!ref.watch(claudeAllowedProvider)) {
+    return to(CoachWordsOutcome.verifyEmail);
+  }
+  // What CoachTalk.turn reads, so the first turn after a cold launch does
+  // not fail for want of it.
+  final AsyncValue<TrainingProfile?> profile = ref.watch(
+    trainingProfileProvider,
   );
+  final AsyncValue<List<SessionLog>> logs = ref.watch(sessionLogsProvider);
+  if (!profile.hasValue || profile.isLoading) return null;
+  if (profile.value == null) return to(CoachWordsOutcome.setUp);
+  if (!logs.hasValue || logs.isLoading) return null;
+  if (ref.watch(coachCallProvider) == null) {
+    return to(CoachWordsOutcome.noService);
+  }
+  return to(CoachWordsOutcome.send);
 });
 
 /// Takes words the launch came with and hears later ones, for the life of
@@ -148,9 +169,13 @@ final coachWordsListenerProvider = Provider<void>((ref) {
 const String coachVerifyNotice =
     'To tell your coach from Siri, add and verify an email address first. '
     'Nothing was sent.';
+const String coachSetUpNotice =
+    'To tell your coach from Siri, set up Train first. Nothing was sent.';
+const String coachNoServiceNotice =
+    'This build has no coach to tell. Nothing was sent.';
 
 /// MyApp's handling of ready words: the coach's chat brought to the top or
-/// opened, where [takeCoachWords] sends them; or Account Settings, saying why
+/// opened, where [takeCoachWords] sends them; or the place that says why
 /// not, with the words dropped.
 void openCoachWords(
   NavigatorState navigator,
@@ -169,10 +194,21 @@ void openCoachWords(
   }
   ref.read(pendingCoachWordsProvider.notifier).clear();
   navigator.popUntil((Route<dynamic> r) => r.isFirst);
-  navigator.pushNamed('/settings/account');
-  if (messenger != null) {
-    showUndoBar(messenger, const TextSpan(text: coachVerifyNotice));
+  final String notice = switch (words.outcome) {
+    CoachWordsOutcome.verifyEmail => coachVerifyNotice,
+    CoachWordsOutcome.setUp => coachSetUpNotice,
+    _ => coachNoServiceNotice,
+  };
+  switch (words.outcome) {
+    case CoachWordsOutcome.verifyEmail:
+      navigator.pushNamed('/settings/account');
+    case CoachWordsOutcome.setUp:
+      navigator.pushNamed(trainRoute);
+    case CoachWordsOutcome.noService:
+    case CoachWordsOutcome.send:
+      break;
   }
+  if (messenger != null) showUndoBar(messenger, TextSpan(text: notice));
 }
 
 /// For the coach's chat: the words to send now, taken so they send once;

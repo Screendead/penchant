@@ -20,6 +20,9 @@
       var ends: Date?
       // Seconds left while paused, shown still.
       var left: Int?
+      // Shown once the countdown has ended with no update: "Now: Squat, set 2
+      // of 3", "Session done".
+      var over: String?
       var done: Bool
     }
 

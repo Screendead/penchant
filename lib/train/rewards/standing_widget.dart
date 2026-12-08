@@ -84,7 +84,11 @@ final standingWidgetSyncProvider = Provider<void>((ref) {
     final AsyncValue<List<ScheduledSession>> upcoming = ref.read(
       upcomingSessionsProvider,
     );
-    if (!view.hasValue || view.isLoading) return;
+    // A reload (a sign-in after sign-out's native clear) writes again.
+    if (!view.hasValue || view.isLoading) {
+      first = true;
+      return;
+    }
     final RewardsView? v = view.value;
     final String? json = v == null
         ? null

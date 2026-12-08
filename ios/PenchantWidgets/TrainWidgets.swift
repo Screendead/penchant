@@ -40,7 +40,7 @@ struct TrainSessionWidget: Widget {
 // ended, so the next one leads.
 @available(iOS 17.0, *)
 private func stepEnded(_ context: ActivityViewContext<TrainSessionAttributes>) -> Bool {
-  context.isStale && context.state.next != nil && !context.state.done
+  context.isStale && context.state.over != nil && !context.state.done
 }
 
 @available(iOS 17.0, *)
@@ -92,8 +92,10 @@ private struct TrainNextLine: View {
   let context: ActivityViewContext<TrainSessionAttributes>
 
   var body: some View {
-    if let next = context.state.next, !context.state.done {
-      Text(stepEnded(context) ? "\(next) · open Penchant" : next)
+    if let line = stepEnded(context) ? context.state.over.map({ "\($0) · open Penchant" }) : context.state.next,
+      !context.state.done
+    {
+      Text(line)
         .font(Typeface.text(13, stepEnded(context) ? .semibold : .regular))
         .foregroundStyle(stepEnded(context) ? Palette.text : Palette.muted)
         .lineLimit(2)

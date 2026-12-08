@@ -11,7 +11,13 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/app_lock/app_lock.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/providers/offline_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/siri.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/player_effects.dart';
@@ -60,6 +66,26 @@ const SessionPlan _intervals = SessionPlan(
   ],
 );
 
+final TrainingProfile _profile = TrainingProfile(
+  weekSetAt: DateTime(2026, 12),
+  startWeek: 1,
+  startedOn: DateTime(2026, 12),
+  birthYear: 1990,
+  bodyKg: 90,
+);
+
+class _FakeTalk extends CoachTalk {
+  _FakeTalk(super.ref, this.asks);
+
+  final List<TurnAsk> asks;
+
+  @override
+  Future<TalkResult> turn(TurnAsk ask, {CoachTrigger? retryOf}) async {
+    asks.add(ask);
+    return const TalkResult.ok();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final DateTime t0 = DateTime(2026, 12, 8, 7);
@@ -103,6 +129,7 @@ void main() {
           step: 'Goblet squat',
           detail: 'Set 1 of 2',
           next: 'Then: rest 1 min',
+          over: 'Now: rest 1 min',
         ),
       );
       expect(stepAlerts(run, 'Strength A'), isEmpty);
@@ -110,8 +137,9 @@ void main() {
       run.done();
       final SessionCue rest = sessionCue(run, 'Strength A')!;
       expect(rest.step, 'Rest');
-      expect(rest.detail, 'Up next: Goblet squat, set 2 of 2');
-      expect(rest.next, 'Last step');
+      expect(rest.detail, isNull);
+      expect(rest.next, 'Then: Goblet squat, set 2 of 2');
+      expect(rest.over, 'Now: Goblet squat, set 2 of 2');
       expect(rest.from, now);
       expect(rest.ends, now.add(const Duration(seconds: 60)));
       expect(stepAlerts(run, 'Strength A'), <StepAlert>[
@@ -207,7 +235,15 @@ void main() {
     List<Override> ready({
       bool allowed = true,
       bool keyLoaded = true,
+      AsyncValue<TrainingProfile?>? profile,
     }) => <Override>[
+      trainingProfileProvider.overrideWithValue(
+        profile ?? AsyncData<TrainingProfile?>(_profile),
+      ),
+      sessionLogsProvider.overrideWithValue(
+        const AsyncData<List<SessionLog>>(<SessionLog>[]),
+      ),
+      coachCallProvider.overrideWithValue((_, _) async => null),
       userProvider.overrideWith((ref) => Stream<User?>.value(FakeUser('a'))),
       userProfileProvider.overrideWith(
         (ref) => Stream<User?>.value(FakeUser('a')),
@@ -248,6 +284,54 @@ void main() {
         outcome: CoachWordsOutcome.send,
       ));
       expect(pending, isEmpty);
+    });
+
+    test('waits for the training profile; with none, sends nothing', () async {
+      final ProviderContainer loading = await containerWith(
+        ready(profile: const AsyncLoading<TrainingProfile?>()),
+      );
+      loading.read(pendingCoachWordsProvider.notifier).request('Hello');
+      expect(loading.read(coachWordsReadyProvider), isNull);
+
+      final ProviderContainer none = await containerWith(
+        ready(profile: const AsyncData<TrainingProfile?>(null)),
+      );
+      none.read(pendingCoachWordsProvider.notifier).request('Hello');
+      expect(
+        none.read(coachWordsReadyProvider)?.outcome,
+        CoachWordsOutcome.setUp,
+      );
+    });
+
+    testWidgets('the chat sends ready words once, as if typed', (
+      WidgetTester tester,
+    ) async {
+      final List<TurnAsk> asks = <TurnAsk>[];
+      final ProviderContainer c = ProviderContainer(
+        overrides: <Override>[
+          ...ready(),
+          coachTalkProvider.overrideWith((ref) => _FakeTalk(ref, asks)),
+          coachMessagesProvider.overrideWithValue(
+            const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
+          ),
+          offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(userProvider, (_, _) {});
+      c.listen(userProfileProvider, (_, _) {});
+      await tester.pump();
+      c.read(pendingCoachWordsProvider.notifier).request('Skipping Friday');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: const MaterialApp(home: CoachChatPage()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(asks.map((TurnAsk a) => a.text), <String>['Skipping Friday']);
+      expect(c.read(pendingCoachWordsProvider), isNull);
     });
 
     test('waits for the journal key; sends nothing unverified', () async {

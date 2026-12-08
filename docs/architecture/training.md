@@ -67,7 +67,8 @@ Once Start is tapped the player pushes a `SessionCue` (`sessionCue`, pure) whene
 "Rest"), its label (round, set, side; "Get ready" in a lead-in, "Paused"), the next line, and the countdown as a
 wall-clock `from` and `ends` (a lead-in counts the step that follows it), or the seconds left while paused. The Live
 Activity draws it with the system's timer text, so it ticks with no update; its stale date is the step's end, after
-which it leads with the next line ("open Penchant"), because a suspended app cannot advance it (no push token). On
+which it shows the cue's `over` line ("Now: Squat, set 2 of 3 · open Penchant", or "Session done"), because a
+suspended app cannot advance it (no push token). On
 going to the background (`paused`) it sets an alert with sound for each step change the clock alone will make in the
 next 15 minutes (`SessionRun.changesAhead`: each timed step's 3 s lead-in counted, stopping at a set, which waits for
 Done, and none while paused), at most 12, titled with the step that starts and its label; on `resumed` it cancels them.
@@ -155,5 +156,6 @@ cannot carry free text, so Siri then asks for the words), up to 1000 characters 
 holds the words in memory until Dart takes them over `com.screendead.penchant/coach_words`;
 `pendingCoachWordsProvider` keeps them in memory, dropped on sign-out or a change of account. Once signed in, past
 the lock and the key, and with the profile read, `MyApp` brings `/train/coach` to the top or pushes it, and the chat
-page fills the composer and sends them as if typed (left in the composer if a turn is running). Without a verified
-email it opens Account Settings and says nothing was sent. The words are never logged.
+page fills the composer and sends them as if typed (left in the composer if a turn is running). It waits for what the
+turn reads (the training profile and the session logs). Without a verified email it opens Account Settings, without
+Train set up it opens Train, and in an emulator build it stays put, each saying nothing was sent. The words are never logged.
