@@ -5,6 +5,9 @@
 // readiness reasons, urges, check-ins or day notes.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/usage_series.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
@@ -36,8 +39,15 @@ String _two(int n) => n.toString().padLeft(2, '0');
 
 String _hhmm(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
-String? _cut(String? s, int max) =>
-    s == null || s.length <= max ? s : s.substring(0, max);
+// The server counts UTF-16 units, so a cut never leaves half a pair.
+String? _cut(String? s, int max) {
+  if (s == null || s.length <= max) return s;
+  final int end = (s.codeUnitAt(max - 1) & 0xFC00) == 0xD800 ? max - 1 : max;
+  return s.substring(0, end);
+}
+
+// What functions/coach_talk.js refuses in a one-line string.
+final RegExp _control = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);
 
 /// One day's Health figures the coach is shown while the person shares
 /// Health: weekly means, VO2max medians, and 14 days of steps and workout
@@ -83,7 +93,9 @@ class CoachHealthShare {
     ];
   }
 
-  Map<String, Object?> toJson() => <String, Object?>{
+  /// [series] is false until the person has agreed to the words that name
+  /// steps and workout minutes.
+  Map<String, Object?> toJson({bool series = true}) => <String, Object?>{
     'hrvMs': <String, Object?>{
       'thisWeek': _n(hrvMs),
       'lastWeek': _n(hrvMsLastWeek),
@@ -100,10 +112,15 @@ class CoachHealthShare {
       'last4Weeks': _n(vo2Max, places: 1),
       'previous4Weeks': _n(vo2MaxBefore, places: 1),
     },
-    'steps': _series(steps),
-    'workoutMinutes': _series(workoutMinutes),
+    if (series) ...<String, Object?>{
+      'steps': _series(steps),
+      'workoutMinutes': _series(workoutMinutes),
+    },
   };
 }
+
+/// The days of habit totals the coach is shown.
+const int habitDays = 28;
 
 /// One unarchived habit's daily totals, as the person named it.
 class CoachHabitShare {
@@ -117,19 +134,59 @@ class CoachHabitShare {
   final String unit;
   final Map<DateTime, double> days;
 
+  static num _total(double v) {
+    if (!v.isFinite || v <= 0) return 0;
+    final double r = (v.clamp(0, 1000000) * 100).round() / 100;
+    return r == r.roundToDouble() ? r.round() : r;
+  }
+
   Map<String, Object?> toJson() {
     final List<DateTime> sorted = days.keys.toList()..sort();
     return <String, Object?>{
-      'name': _cut(name, 60),
-      'unit': _cut(unit, 20),
+      'name': _cut(name.replaceAll(_control, ''), 60),
+      'unit': _cut(unit.replaceAll(_control, ''), 20),
       'days': <Map<String, Object?>>[
         for (final DateTime d in sorted.skip(
-          sorted.length > 28 ? sorted.length - 28 : 0,
+          sorted.length > habitDays ? sorted.length - habitDays : 0,
         ))
-          <String, Object?>{'date': dayKey(d), 'total': days[d]},
+          <String, Object?>{'date': dayKey(d), 'total': _total(days[d]!)},
       ],
     };
   }
+}
+
+/// Each unarchived habit the device can read, oldest first, with its total
+/// on each of the [habitDays] days to [today] (0 on a day with none), from
+/// the day it was made. Totals count as Trends does; nothing else of an
+/// entry is read.
+List<CoachHabitShare> coachHabitShares({
+  required List<Vice> habits,
+  required List<ViceActivity> activities,
+  required DateTime today,
+}) {
+  final UsageRange range = usageRange(today, habitDays, 1);
+  final List<Vice> shown =
+      habits.where((Vice v) => !v.archived && !v.locked).toList()
+        ..sort((Vice a, Vice b) => a.createdAt.compareTo(b.createdAt));
+  return <CoachHabitShare>[
+    for (final Vice v in shown)
+      CoachHabitShare(
+        name: v.name,
+        unit: v.units.plural,
+        days: () {
+          final List<double> totals = bucketTotals(
+            range,
+            activities.where((ViceActivity a) => a.viceID == v.id),
+          );
+          final DateTime made = startOfDay(v.createdAt.toDate());
+          return <DateTime, double>{
+            for (int i = 0; i < totals.length; i++)
+              if (!range.bucketStart(i).isBefore(made))
+                range.bucketStart(i): totals[i],
+          };
+        }(),
+      ),
+  ];
 }
 
 String _answerText(IntakeAnswer a) {
@@ -148,7 +205,9 @@ Map<String, Object?>? _specJson(SessionPlan plan) =>
 /// Everything the coach is sent for one turn. [upcoming] is the plan for
 /// today and the 13 days after it, refs set; [chat] is oldest first.
 /// [questions] are the intake bank's and the coach's questions by id, for
-/// their wording.
+/// their wording. [health] goes only while the profile shares Health, and its
+/// day-by-day series only once the person agreed to words naming them;
+/// [habits] only while the coach state shares habits.
 Map<String, Object?> coachTurnRequest({
   required List<CoachTrigger> triggers,
   required DateTime now,
@@ -383,8 +442,11 @@ Map<String, Object?> coachTurnRequest({
         <String, Object?>{'type': o.type, 'reason': o.reason ?? 'refused'},
     ],
     'menu': menu.toJson(),
-    'health': ?health?.toJson(),
-    if (habits != null)
+    if (profile.coachSeesHealth && health != null)
+      'health': health.toJson(
+        series: profile.coachHealthSeen >= coachHealthWords,
+      ),
+    if (state.seesHabits && habits != null)
       'habits': <Map<String, Object?>>[
         for (final CoachHabitShare h in habits.take(20)) h.toJson(),
       ],

@@ -31,6 +31,7 @@ const String equipmentField = 'equipment';
 const String cardioField = 'cardio';
 const String notifyField = 'notify';
 const String coachSeesHealthField = 'coachSeesHealth';
+const String coachHealthSeenField = 'coachHealthSeen';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -92,6 +93,7 @@ Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
       cardioField: p.cardio.name,
       notifyField: p.notify,
       coachSeesHealthField: p.coachSeesHealth,
+      if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
     };
 
 /// Never throws. Null when the start day or the birth year will not read:
@@ -137,6 +139,7 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
     notify: notify is bool ? notify : defaults.notify,
     // Absent in profiles saved before the coach: off.
     coachSeesHealth: coachSeesHealth == true,
+    coachHealthSeen: _intIn(content[coachHealthSeenField], 0, 100) ?? 0,
   );
 }
 
