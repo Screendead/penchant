@@ -63,7 +63,10 @@ import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/train_nudges.dart';
-import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/debrief/debrief_page.dart';
+import 'package:tracker/train/progress/session_detail_page.dart';
+import 'package:tracker/train/settings/train_settings_page.dart';
+import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_watch.dart';
@@ -167,7 +170,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     if (navigator == null) return;
     bool showing = false;
     navigator.popUntil((Route<dynamic> top) {
-      showing = top.settings.name == TrainPage.route;
+      showing = TrainPage.isHome(top.settings.name);
       return true;
     });
     if (!showing) navigator.pushNamed(TrainPage.route);
@@ -191,7 +194,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       ref.read(pendingTrainOpenProvider.notifier).clear();
       bool showing = false;
       navigator.popUntil((Route<dynamic> top) {
-        showing = top.settings.name == trainRoute;
+        showing = TrainPage.isHome(top.settings.name);
         return true;
       });
       if (!showing) navigator.pushNamed(trainRoute);
@@ -355,8 +358,18 @@ Widget routePage(String? name, {DateTime? now}) {
       return const NoteSearchPage();
     case ['train']:
       return const TrainPage();
+    case ['train', 'plan']:
+      return const TrainPage(place: TrainPlace.plan);
+    case ['train', 'progress']:
+      return const TrainPage(place: TrainPlace.progress);
     case ['train', 'coach']:
-      return const CoachChatPage();
+      return const TrainPage(place: TrainPlace.coach);
+    case ['train', 'settings']:
+      return const TrainSettingsPage();
+    case ['train', 'session', final String logId]:
+      return SessionDetailPage(logId: logId);
+    case ['train', 'debrief', final String logId]:
+      return DebriefPage(logId: logId);
     case ['train', 'intake']:
       return const IntakePage();
     case ['train', 'intake', 'now']:

@@ -59,7 +59,6 @@ import 'package:tracker/widgets/note_panels.dart';
 import 'package:tracker/widgets/place_sheet.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/providers/train_provider.dart';
-import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/actions.dart';
@@ -76,7 +75,6 @@ import 'package:tracker/train/settings/more_pages.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/widgets/coach_card.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
@@ -824,25 +822,6 @@ void main() {
           _Field('short answer', _plain(find.byType(TextField).last)),
         ],
         action: find.widgetWithText(FilledButton, IntakePage.next),
-      ),
-    );
-  });
-
-  testWidgets('ask your coach', (WidgetTester tester) async {
-    _report(
-      await _audit(
-        tester,
-        surface: 'ask your coach',
-        open: (WidgetTester t) => _openRoute(
-          t,
-          <Override>[],
-          (BuildContext c) => CoachAskSheet.show(
-            c,
-            onAsk: (String _) async => const CoachFailed(CoachFailure.other),
-          ),
-        ),
-        fields: <_Field>[_Field('question', _plain(find.byType(TextField)))],
-        action: find.widgetWithText(FilledButton, CoachAskSheet.send),
       ),
     );
   });
