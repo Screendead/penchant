@@ -207,7 +207,7 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
       final bool waiting = !every.hasError && (!every.hasValue || !_waitedOut);
       return TrainRoute(
         close: true,
-        title: waiting ? 'Your session' : 'Not here',
+        title: waiting ? 'Your session' : 'Not found',
         children: <Widget>[
           if (waiting)
             Padding(

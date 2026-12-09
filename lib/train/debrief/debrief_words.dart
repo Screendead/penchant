@@ -10,6 +10,10 @@ const String enjoyLow = 'Not at all';
 const String enjoyHigh = 'Loved it';
 const String askEachExercise = 'Each exercise';
 const String eachExerciseHint = 'Tap how any of them felt. Skip the rest.';
+
+/// The same question of a session with one exercise (a walk).
+const String askOneExercise = 'The exercise';
+const String oneExerciseHint = 'Tap how it felt, or skip it.';
 const String askHurt = 'Did anything hurt?';
 const String hurtHint = 'Pain, not effort. Tap every place, or leave it blank.';
 const String askInTheWay = 'Did anything get in the way?';

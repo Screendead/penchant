@@ -201,8 +201,10 @@ class _DebriefFeedbackFormState extends State<DebriefFeedbackForm> {
         ),
         if (widget.exercises.isNotEmpty)
           _Question(
-            askEachExercise,
-            hint: eachExerciseHint,
+            widget.exercises.length == 1 ? askOneExercise : askEachExercise,
+            hint: widget.exercises.length == 1
+                ? oneExerciseHint
+                : eachExerciseHint,
             TrainCard(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: TrainRows(

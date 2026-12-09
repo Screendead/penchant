@@ -516,7 +516,7 @@ class _Answers extends StatelessWidget {
             children: <Widget>[
               if (!said)
                 Text(
-                  'Nothing yet. Six quick questions, every one a tap.',
+                  'Nothing yet. A few quick questions, every one a tap.',
                   style: DialTypeScale.body.copyWith(color: dial.muted),
                 ),
               if (answers.isNotEmpty)
