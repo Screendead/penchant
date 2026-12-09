@@ -757,7 +757,8 @@ class _Scene {
   final Widget Function() build;
   final List<Override> Function()? overrides;
 
-  /// Also at twice the text size, and in a wide Mac frame.
+  /// Also at twice the text size and under reduce motion, and in a wide Mac
+  /// frame.
   final bool large;
   final bool wide;
 
@@ -1020,6 +1021,8 @@ void main() {
           ('dark', Brightness.dark, 1, const Size(390, 844)),
           if (scene.value.large)
             ('large', Brightness.light, 2, const Size(390, 844)),
+          if (scene.value.large)
+            ('still', Brightness.light, 1, const Size(390, 844)),
           if (scene.value.wide)
             ('wide', Brightness.dark, 1, const Size(1280, 800)),
         ]) {
@@ -1032,6 +1035,14 @@ void main() {
         tester.view.physicalSize = size * 2;
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        final bool still = look == 'still';
+        if (still) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -1076,8 +1087,14 @@ void main() {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
-        await tester.pump(const Duration(seconds: 2));
-        await tester.pump(const Duration(seconds: 2));
+        // Under reduce motion everything is in place within the short fade.
+        if (still) {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
+        } else {
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pump(const Duration(seconds: 2));
+        }
         await s.act?.call(tester);
         expect(tester.takeException(), isNull);
         final bool whole = textScale == 1 && s.act == null;
@@ -1095,8 +1112,8 @@ void main() {
           // height stops at the first four.
           final double extra = scrolls.first.position.maxScrollExtent;
           tester.view.physicalSize = Size(size.width, size.height + extra) * 2;
-          await tester.pump(const Duration(milliseconds: 500));
-          await tester.pump(const Duration(seconds: 2));
+          await tester.pump(const Duration(milliseconds: 200));
+          if (!still) await tester.pump(const Duration(seconds: 2));
           await shoot(
             textScale == 1 ? '${scene.key}-$look-full' : '${scene.key}-$look',
           );

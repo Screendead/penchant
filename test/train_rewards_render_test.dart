@@ -213,7 +213,12 @@ const List<_Look> _looks = <_Look>[
   (name: 'large', brightness: Brightness.light, text: 2, size: Size(390, 844)),
   (name: 'narrow', brightness: Brightness.light, text: 1, size: Size(320, 640)),
   (name: 'wide', brightness: Brightness.dark, text: 1, size: Size(1100, 760)),
+  // Under reduce motion, shot within the short fade.
+  (name: 'still', brightness: Brightness.light, text: 1, size: Size(390, 844)),
 ];
+
+/// The scenes with motion of their own, also shot under reduce motion.
+const Set<String> _stillScenes = <String>{'page', 'sheet', 'award-moment'};
 
 class _Scene {
   const _Scene(this.build, {this.page = false, this.act, this.height});
@@ -362,6 +367,19 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       ),
       page: true,
     ),
+  // The moment as it runs, for its settled end and its still form.
+  'award-moment': _Scene(
+    () => AwardMoment(
+      data: AwardMomentData.medal(
+        MedalAward(
+          'pb-goblet-squat-db',
+          _now,
+          detail: 'Goblet squat, 12 reps at 16 kg',
+        ),
+      ),
+    ),
+    page: true,
+  ),
   'award-commendation': _Scene(
     () => AwardMomentFrame(
       data: AwardMomentData.commendation(
@@ -404,6 +422,7 @@ void main() {
 
   for (final _Look look in _looks) {
     for (final MapEntry<String, _Scene> scene in _scenes.entries) {
+      if (look.name == 'still' && !_stillScenes.contains(scene.key)) continue;
       testWidgets('renders rewards, ${scene.key}, ${look.name}', (
         WidgetTester tester,
       ) async {
@@ -417,6 +436,14 @@ void main() {
         tester.view.physicalSize = Size(look.size.width * 2, height * 2);
         tester.platformDispatcher.platformBrightnessTestValue = look.brightness;
         tester.platformDispatcher.textScaleFactorTestValue = look.text;
+        final bool still = look.name == 'still';
+        if (still) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -456,7 +483,12 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        if (still) {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
+        } else {
+          await tester.pumpAndSettle();
+        }
         await s.act?.call(tester);
         expect(tester.takeException(), isNull);
 

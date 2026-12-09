@@ -179,6 +179,27 @@ void main() {
       expect(minutes[1] + minutes[2] + minutes[4], 0);
     });
 
+    test('a screen reader hears the average, the peak and each zone', () {
+      expect(
+        heartSummary(
+          const <HeartReading>[
+            HeartReading(0, 100),
+            HeartReading(60, 100),
+            HeartReading(600, 150),
+            HeartReading(660, 150),
+          ],
+          180,
+          gap: 90,
+        ),
+        'Heart rate: average 125, peak 150 beats per minute. '
+        '1 minute in zone 1, 1 minute in zone 4',
+      );
+      expect(
+        heartSummary(const <HeartReading>[], 180),
+        'Heart rate: no readings',
+      );
+    });
+
     test('a broken bound is placed only where a reading agrees', () {
       final List<StepSpan> spans = spansFromTimeline(
         timeline: const <StepMark>[
