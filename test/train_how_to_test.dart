@@ -35,6 +35,7 @@ void main() {
       ]) {
         blocks++;
         expect(figureIds, contains(b.figure), reason: '${plan.key} ${b.name}');
+        expect(b.figure, isNot('generic'), reason: '${plan.key} ${b.name}');
         expect(b.howTo, isNotEmpty, reason: '${plan.key} ${b.name}');
         expect(b.howTo.length, lessThanOrEqualTo(4), reason: b.name);
         for (final String line in b.howTo) {
@@ -113,8 +114,6 @@ void main() {
   test('every weighted exercise says how it is loaded; bodyweight, bands '
       'and timed steps take no load', () {
     final CoachMenu menu = coachMenu(Equipment.values.toSet());
-    // functions/coach_talk.js takes a menu of at most 120.
-    expect(menu.items.length, lessThanOrEqualTo(120));
     for (final MenuItem item in menu.items.values) {
       final bool weighted = item.needs.any(
         (Equipment e) =>
@@ -132,60 +131,200 @@ void main() {
     }
   });
 
+  test('the fullest menu fits the server’s 120, and every item on it is '
+      'served with its own drawing, cue and steps', () {
+    for (final CardioActivity cardio in CardioActivity.values) {
+      final CoachMenu menu = coachMenu(
+        Equipment.values.toSet(),
+        cardio: cardio,
+      );
+      // functions/coach_talk.js takes a menu of at most 120.
+      expect(menu.items.length, lessThanOrEqualTo(120), reason: cardio.name);
+      for (final MenuItem item in menu.items.values) {
+        expect(variantIdPattern.hasMatch(item.id), isTrue, reason: item.id);
+        expect(item.id.length, lessThanOrEqualTo(variantIdMax));
+        expect(item.name.length, inInclusiveRange(1, 60), reason: item.id);
+        final Block b = blockForStep(
+          item.variantClass == VariantClass.strength
+              ? StepSpec(variant: item.id, sets: 2, reps: '8–12')
+              : StepSpec(variant: item.id, seconds: 20),
+          menu,
+        );
+        expect(figureIds, contains(b.figure), reason: item.id);
+        expect(b.figure, isNot('generic'), reason: item.id);
+        expect(b.cue?.trim(), isNotEmpty, reason: item.id);
+        expect(b.howTo.length, inInclusiveRange(2, 4), reason: item.id);
+        for (final String line in b.howTo) {
+          expect(line.trim(), isNotEmpty, reason: item.id);
+        }
+      }
+    }
+    for (final HomeVariant v in homeVariants) {
+      expect(repsInBounds(v.reps), isTrue, reason: v.id);
+    }
+  });
+
+  test('the home and timed ids never change once shipped', () {
+    expect(homeVariants.map((HomeVariant v) => v.id), <String>[
+      'glute-bridge',
+      'wall-sit',
+      'clamshell',
+      'side-leg-raise',
+      'band-walk',
+      'knee-push-up',
+      'incline-push-up',
+      'band-pull-apart',
+      'lateral-raise-db',
+      'biceps-curl-db',
+      'triceps-extension-db',
+      'plank',
+      'dead-bug',
+      'bird-dog',
+      'superman',
+      'russian-twist',
+      'bicycle-crunch',
+    ]);
+    expect(timedMoves.map((TimedMove m) => m.id), <String>[
+      'walk',
+      'brisk-walk',
+      'run',
+      'cycle',
+      'row-erg',
+      'elliptical',
+      'stairs',
+      'swim',
+      'skipping',
+      'jumping-jacks',
+      'high-knees',
+      'mountain-climbers',
+      'burpees',
+      'breathe',
+      'mobility',
+      'stretch',
+      'warm-up',
+      'march',
+      'arm-circles',
+      'shoulder-rolls',
+      'leg-swings',
+      'hip-circles',
+      'torso-twist',
+      'side-bend',
+      'ankle-bounces',
+      'inchworm',
+      'worlds-greatest-stretch',
+      'cat-cow',
+      'childs-pose',
+      'down-dog',
+      'hip-flexor-stretch',
+      'hamstring-stretch',
+      'open-book',
+    ]);
+    // No id is on two lists.
+    expect(allVariantIds().toSet(), hasLength(allVariantIds().length));
+  });
+
+  test('a coach’s warm-up, mobility or stretch step with no moves is shown '
+      'as moves that add up to it, each on the menu', () {
+    final CoachMenu bare = coachMenu(const <Equipment>{});
+    for (final String id in <String>['warm-up', 'mobility', 'stretch']) {
+      for (final int seconds in <int>[10, 59, 60, 300, 601, 4800, 4801]) {
+        final Block b = blockForStep(
+          StepSpec(variant: id, seconds: seconds),
+          bare,
+        );
+        if (b.moves.isEmpty) {
+          expect(
+            seconds < 60 || seconds > 4800,
+            isTrue,
+            reason: '$id $seconds',
+          );
+          continue;
+        }
+        expect(
+          b.moves.fold(0, (int sum, BlockMove m) => sum + m.duration.inSeconds),
+          seconds,
+          reason: '$id $seconds',
+        );
+        expect(
+          checkStep(
+            StepSpec(
+              variant: id,
+              seconds: seconds,
+              moves: <MoveSpec>[
+                for (final BlockMove m in b.moves)
+                  MoveSpec(id: m.variant, seconds: m.duration.inSeconds),
+              ],
+            ),
+            bare,
+          ),
+          isNull,
+          reason: '$id $seconds',
+        );
+      }
+    }
+  });
+
   test('the table’s warm-up and stretch are sequences of moves that add up '
       'to their step, each drawn and on every menu', () {
-    final CoachMenu bare = coachMenu(const <Equipment>{});
     int sequences = 0;
-    for (int week = 1; week <= 12; week++) {
-      for (final SessionPlan plan in weekSessions(
-        week,
-        equipment: const <Equipment>{},
-        cardio: CardioActivity.walking,
-      )) {
-        for (final Block b in <Block>[
-          ...plan.warmup,
-          for (final BlockGroup g in plan.groups) ...g.blocks,
-          ...plan.cooldown,
+    for (final (Set<Equipment> kit, CardioActivity cardio)
+        in <(Set<Equipment>, CardioActivity)>[
+          (const <Equipment>{}, CardioActivity.walking),
+          (const <Equipment>{Equipment.dumbbells}, CardioActivity.cycling),
+          (Equipment.values.toSet(), CardioActivity.rowing),
         ]) {
-          if (b.moves.isEmpty) continue;
-          sequences++;
-          expect(b.moves.length, inInclusiveRange(2, 8), reason: plan.key);
-          expect(
-            b.moves.fold(
-              Duration.zero,
-              (Duration d, BlockMove m) => d + m.duration,
-            ),
-            b.duration,
-            reason: plan.key,
-          );
-          for (final BlockMove m in b.moves) {
-            expect(bare[m.variant], isNotNull, reason: m.variant);
-            expect(figureIds, contains(m.figure), reason: m.variant);
-            expect(m.cue, isNotNull, reason: m.variant);
-            expect(m.duration.inSeconds, inInclusiveRange(10, 600));
+      final CoachMenu bare = coachMenu(kit, cardio: cardio);
+      for (int week = 1; week <= 16; week++) {
+        for (final SessionPlan plan in weekSessions(
+          week,
+          equipment: kit,
+          cardio: cardio,
+        )) {
+          for (final Block b in <Block>[
+            ...plan.warmup,
+            for (final BlockGroup g in plan.groups) ...g.blocks,
+            ...plan.cooldown,
+          ]) {
+            if (b.moves.isEmpty) continue;
+            sequences++;
+            expect(b.moves.length, inInclusiveRange(2, 8), reason: plan.key);
+            expect(
+              b.moves.fold(
+                Duration.zero,
+                (Duration d, BlockMove m) => d + m.duration,
+              ),
+              b.duration,
+              reason: plan.key,
+            );
+            for (final BlockMove m in b.moves) {
+              expect(bare[m.variant], isNotNull, reason: m.variant);
+              expect(figureIds, contains(m.figure), reason: m.variant);
+              expect(m.cue, isNotNull, reason: m.variant);
+              expect(m.duration.inSeconds, inInclusiveRange(10, 600));
+            }
           }
-        }
-        // And they survive the snapshot a log and the coach are given.
-        final SessionSnapshot? snap = snapshotOf(plan);
-        if (snap == null) continue;
-        expect(checkSession(snap.spec, bare), isNull, reason: plan.key);
-        final SessionPlan back = planFromSnapshot(snap, bare);
-        final List<Block> was = <Block>[
-          ...plan.warmup,
-          for (final BlockGroup g in plan.groups) ...g.blocks,
-          ...plan.cooldown,
-        ];
-        final List<Block> now = <Block>[
-          ...back.warmup,
-          for (final BlockGroup g in back.groups) ...g.blocks,
-          ...back.cooldown,
-        ];
-        for (int i = 0; i < was.length; i++) {
-          expect(
-            now[i].moves.map((BlockMove m) => (m.variant, m.duration)),
-            was[i].moves.map((BlockMove m) => (m.variant, m.duration)),
-            reason: plan.key,
-          );
+          // And they survive the snapshot a log and the coach are given.
+          final SessionSnapshot? snap = snapshotOf(plan);
+          if (snap == null) continue;
+          expect(checkSession(snap.spec, bare), isNull, reason: plan.key);
+          final SessionPlan back = planFromSnapshot(snap, bare);
+          final List<Block> was = <Block>[
+            ...plan.warmup,
+            for (final BlockGroup g in plan.groups) ...g.blocks,
+            ...plan.cooldown,
+          ];
+          final List<Block> now = <Block>[
+            ...back.warmup,
+            for (final BlockGroup g in back.groups) ...g.blocks,
+            ...back.cooldown,
+          ];
+          for (int i = 0; i < was.length; i++) {
+            expect(
+              now[i].moves.map((BlockMove m) => (m.variant, m.duration)),
+              was[i].moves.map((BlockMove m) => (m.variant, m.duration)),
+              reason: plan.key,
+            );
+          }
         }
       }
     }
