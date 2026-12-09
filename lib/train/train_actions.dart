@@ -56,6 +56,44 @@ SessionLog loggedSession({
   );
 }
 
+/// What a session in the player leaves for its log (`SessionEngine.log`):
+/// how far it went ([SessionOutcome.partial] when it was ended early or cut
+/// short to its cool-down), the sets as done, the bounds broken and what
+/// was decided, when Start was tapped, and where the session was when.
+typedef RunLog = ({
+  SessionOutcome outcome,
+  List<SetLog> results,
+  List<BreachRecord> breaches,
+  DateTime? startedAt,
+  List<StepMark> timeline,
+});
+
+/// [loggedSession] for a session that ran in the player, from what its run
+/// left.
+SessionLog loggedRun({
+  required String id,
+  required ScheduledSession session,
+  required RunLog run,
+  required DateTime now,
+  int? effort,
+  Felt? felt,
+  String? makesUp,
+  SessionFeedback? feedback,
+}) => loggedSession(
+  id: id,
+  session: session,
+  outcome: run.outcome,
+  now: now,
+  effort: effort,
+  felt: felt,
+  makesUp: makesUp,
+  results: run.results,
+  feedback: feedback,
+  breaches: run.breaches,
+  startedAt: run.startedAt,
+  timeline: run.timeline,
+);
+
 /// Each variant's last set as logged, newest log first in [logs]: what the
 /// player fills a set in with.
 Map<String, ({int? reps, double? kg})> lastSetsOf(List<SessionLog> logs) {
