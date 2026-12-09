@@ -112,7 +112,7 @@ class _Chip extends StatelessWidget {
               constraints: BoxConstraints(minHeight: dense ? 36 : 44),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: dense ? 10 : 16,
+                  horizontal: dense || fill ? 10 : 16,
                   vertical: 6,
                 ),
                 child: Row(

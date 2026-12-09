@@ -7,6 +7,7 @@ import 'package:tracker/train/ui/train_ui.dart';
 
 import 'mock_places.dart';
 import 'mock_player.dart';
+import 'mock_session.dart';
 
 // After a session (the celebration, the questions, the coach's debrief),
 // the loads editor, and Train's settings.
@@ -94,16 +95,15 @@ class MockDebriefDone extends StatelessWidget {
               children: <Widget>[
                 const TrainStat(label: 'Sets', value: 21, countFrom: 0, t: 1),
                 const TrainStat(
-                  label: 'Lifted',
+                  label: 'Kg lifted',
                   value: 2940,
-                  unit: 'kg',
                   countFrom: 0,
                   format: _thousands,
                   t: 1,
                 ),
                 TrainStat(
                   label: 'Average',
-                  value: 126,
+                  value: mockMean(mockStrengthTrace).toDouble(),
                   unit: 'bpm',
                   hue: train.zone(2),
                   countFrom: 60,
@@ -276,7 +276,7 @@ class _FeelRow extends StatelessWidget {
               (0, 'Easy'),
               (1, 'Right'),
               (2, 'Hard'),
-              (3, 'Too much'),
+              (3, 'Failed'),
             ],
             selected: <int>{feel},
             dense: true,
@@ -495,6 +495,7 @@ class MockDebriefCoach extends StatelessWidget {
             label: 'Undo these changes',
             kind: TrainButtonKind.quiet,
             expand: false,
+            flush: true,
             onPressed: () {},
           ),
         ),
@@ -661,6 +662,7 @@ class MockLoadsPlates extends StatelessWidget {
             label: 'Add a plate size',
             kind: TrainButtonKind.quiet,
             expand: false,
+            flush: true,
             icon: const StrokeIcon(DialGlyph.plus),
             onPressed: () {},
           ),
@@ -748,9 +750,7 @@ class MockLoadsList extends StatelessWidget {
             (8, '8'),
             (10, '10'),
             (12, '12'),
-            (14, '14'),
             (16, '16'),
-            (18, '18'),
             (20, '20'),
             (24, '24'),
             (28, '28'),
@@ -766,6 +766,7 @@ class MockLoadsList extends StatelessWidget {
             label: 'Another weight',
             kind: TrainButtonKind.quiet,
             expand: false,
+            flush: true,
             icon: const StrokeIcon(DialGlyph.plus),
             onPressed: () {},
           ),
@@ -899,7 +900,7 @@ class MockSettingsKit extends StatelessWidget {
                 icon: const TrainIcon(TrainGlyph.dumbbell),
                 hue: train.accent,
                 title: 'Dumbbells',
-                detail: 'A pair, 2 to 10.5 kg each · one to 29 kg',
+                detail: 'A pair to 10.5 kg, one to 29 kg',
                 action: '8 loads',
                 onTap: () {},
               ),

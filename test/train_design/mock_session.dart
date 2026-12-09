@@ -23,29 +23,53 @@ List<MockSpan> mockSpans(List<TrainStepSegment> steps) {
   ];
 }
 
-// A heart rate for each ten seconds of [steps]: it climbs in work, falls in
-// rest, and sits low in the warm-up and cool-down.
-List<double> mockSessionTrace(
-  List<TrainStepSegment> steps, {
-  double work = 146,
-  double rest = 118,
-}) {
+// The strength session as it went: the plan's steps stretched to 45 minutes.
+final List<TrainStepSegment> mockStrengthDone = <TrainStepSegment>[
+  for (final TrainStepSegment step in mockStrengthSteps)
+    TrainStepSegment(step.phase, step.seconds * 2700 / 2544),
+];
+
+// A heart rate for each ten seconds of the strength session: it climbs in a
+// set and falls in a rest, and goes over the range once, 12 minutes in.
+final List<double> mockStrengthTrace = () {
   final List<double> targets = <double>[];
   int set = 0;
-  for (final TrainStepSegment step in steps) {
-    final int samples = math.max(1, (step.seconds / 10).round());
+  double carry = 0;
+  for (final TrainStepSegment step in mockStrengthDone) {
+    carry += step.seconds / 10;
+    final int samples = carry.floor();
+    carry -= samples;
     if (step.phase == TrainPhase.work) {
       set++;
     }
     final double target = switch (step.phase) {
-      TrainPhase.warmUp => 112,
-      TrainPhase.work => work + (set % 3) * 4,
-      TrainPhase.rest => rest,
-      TrainPhase.coolDown => 102,
+      TrainPhase.warmUp => 108,
+      TrainPhase.work => 150 + (set % 3) * 3,
+      TrainPhase.rest => 112,
+      TrainPhase.coolDown => 98,
     };
     targets.addAll(List<double>.filled(samples, target));
   }
-  return mockTrace(targets, seed: 4, lag: 0.3);
+  final List<double> trace = mockTrace(targets, seed: 4, lag: 0.34);
+  const List<double> over = <double>[150, 155, 158, 157, 151];
+  for (int i = 0; i < over.length; i++) {
+    trace[73 + i] = over[i];
+  }
+  return trace;
+}();
+
+int mockPeak(List<double> bpm) => bpm.reduce(math.max).round();
+
+int mockMean(List<double> bpm) =>
+    (bpm.reduce((double a, double b) => a + b) / bpm.length).round();
+
+// Minutes in zones 1 to 5, a sample being ten seconds.
+List<double> mockZoneMinutes(List<double> bpm) {
+  final List<double> minutes = List<double>.filled(5, 0);
+  for (final double v in bpm) {
+    minutes[trainZoneOf(v / mockHrMax) - 1] += 1 / 6;
+  }
+  return minutes;
 }
 
 TextStyle _small(BuildContext context) =>
@@ -122,6 +146,8 @@ class MockDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TrainColors train = TrainColors.of(context);
+    final int peak = mockPeak(mockStrengthTrace);
+    final int mean = mockMean(mockStrengthTrace);
     return TrainRoute(
       eyebrow: 'Wed 9 Dec · 6:02 to 6:47 PM',
       title: 'Strength B',
@@ -133,15 +159,15 @@ class MockDetail extends StatelessWidget {
             const TrainStat(label: 'Time', value: 45, unit: 'min'),
             TrainStat(
               label: 'Average',
-              value: 126,
+              value: mean.toDouble(),
               unit: 'bpm',
-              hue: train.zone(2),
+              hue: train.zone(trainZoneOf(mean / mockHrMax)),
             ),
             TrainStat(
               label: 'Peak',
-              value: 158,
+              value: peak.toDouble(),
               unit: 'bpm',
-              hue: train.zone(4),
+              hue: train.zone(trainZoneOf(peak / mockHrMax)),
             ),
           ],
         ),
@@ -153,8 +179,8 @@ class MockDetail extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               MockHeartChart(
-                bpm: mockSessionTrace(mockStrengthSteps),
-                spans: mockSpans(mockStrengthSteps),
+                bpm: mockStrengthTrace,
+                spans: mockSpans(mockStrengthDone),
                 hrMax: mockHrMax,
               ),
               const SizedBox(height: 10),
@@ -170,9 +196,11 @@ class MockDetail extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: TrainZoneBar(minutes: <double>[7, 19, 14, 5, 0]),
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: TrainZoneBar(
+                  minutes: mockZoneMinutes(mockStrengthTrace),
+                ),
               ),
             ],
           ),
@@ -180,10 +208,10 @@ class MockDetail extends StatelessWidget {
         const SizedBox(height: DialSpace.s),
         TrainNotice(
           icon: const TrainIcon(TrainGlyph.heart),
-          hue: train.zone(4),
-          title: 'Over your range once, at 6:31 PM',
+          hue: train.zone(trainZoneOf(peak / mockHrMax)),
+          title: 'Over your range once, at 6:14 PM',
           body:
-              '158 bpm in the second set of push-ups, above the 148 your '
+              '$peak bpm in the second set of push-ups, above the 148 your '
               'coach set. Your coach said to rest another minute, and you '
               'did.',
         ),
@@ -516,73 +544,94 @@ class MockBreach extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          stop ? '4 × 4 intervals' : 'Easy 30',
+                          style: DialTypeScale.displayM.copyWith(
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        stop ? '27:10' : '14:20',
+                        style: DialTypeScale.monoM.copyWith(
+                          color: dial.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TrainTag(stop ? 'Ended early' : 'Paused'),
+                    ],
+                  ),
+                ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                stop ? '4 × 4 intervals' : 'Easy 30',
-                                style: DialTypeScale.displayM.copyWith(
-                                  color: scheme.onSurface,
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints box) =>
+                        SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: box.maxHeight,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                const SizedBox(height: 12),
+                                Text(
+                                  stop
+                                      ? 'OVER TODAY\'S CEILING'
+                                      : 'ABOVE YOUR RANGE FOR 40 SECONDS',
+                                  style: TrainTypeScale.eyebrow.copyWith(
+                                    color: strong,
+                                  ),
                                 ),
-                              ),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: <Widget>[
+                                    TrainNumeral(
+                                      '$bpm',
+                                      size: TrainNumeralSize.xl,
+                                      unit: 'bpm',
+                                      color: stop ? scheme.error : null,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    if (!stop)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 18,
+                                        ),
+                                        child: TrainTag.zone(
+                                          context,
+                                          4,
+                                          filled: true,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                TrainRangeBar(
+                                  min: 90,
+                                  max: 190,
+                                  value: bpm.toDouble(),
+                                  low: stop ? 157 : 111,
+                                  high: stop ? 170 : 130,
+                                  stop: 176,
+                                  hue: stop
+                                      ? train.phase(TrainPhase.work)
+                                      : train.zone(2),
+                                ),
+                                const SizedBox(height: 22),
+                                panel,
+                                const SizedBox(height: 20),
+                              ],
                             ),
-                            Text(
-                              stop ? '27:10' : '14:20',
-                              style: DialTypeScale.monoM.copyWith(
-                                color: dial.muted,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            TrainTag(stop ? 'Ended early' : 'Paused'),
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 28),
-                        Text(
-                          stop
-                              ? 'OVER TODAY\'S CEILING'
-                              : 'ABOVE YOUR RANGE FOR 40 SECONDS',
-                          style: TrainTypeScale.eyebrow.copyWith(color: strong),
-                        ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: <Widget>[
-                            TrainNumeral(
-                              '$bpm',
-                              size: TrainNumeralSize.xl,
-                              unit: 'bpm',
-                              color: stop ? scheme.error : null,
-                            ),
-                            const SizedBox(width: 12),
-                            if (!stop)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 18),
-                                child: TrainTag.zone(context, 4, filled: true),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        TrainRangeBar(
-                          min: 90,
-                          max: 190,
-                          value: bpm.toDouble(),
-                          low: stop ? 157 : 111,
-                          high: stop ? 170 : 130,
-                          stop: 176,
-                          hue: stop
-                              ? train.phase(TrainPhase.work)
-                              : train.zone(2),
-                        ),
-                        const SizedBox(height: 22),
-                        panel,
-                      ],
-                    ),
                   ),
                 ),
                 Padding(

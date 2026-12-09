@@ -97,9 +97,10 @@ class _MeterPainter extends CustomPainter {
 }
 
 // A measured value against the range it should sit in: the range as a band
-// on a scale from [min] to [max], its ends labelled, and the value as a pin
-// (in danger when it is outside). The breach panel and the live heart rate
-// both read this way.
+// on a scale from [min] to [max] with its ends written under it, a ceiling
+// as a danger line with its number, and the value as a pin (in danger only
+// at or past the ceiling). The breach panel and the live heart rate both
+// read this way.
 class TrainRangeBar extends StatelessWidget {
   const TrainRangeBar({
     super.key,
@@ -128,8 +129,6 @@ class TrainRangeBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
-    final bool outside =
-        (low != null && value < low!) || (high != null && value > high!);
     String words(double v) => format?.call(v) ?? v.round().toString();
     return Semantics(
       label:
@@ -147,7 +146,7 @@ class TrainRangeBar extends StatelessWidget {
             stop: stop,
             band: hue.fill,
             track: dial.surface2,
-            pin: outside
+            pin: stop != null && value >= stop!
                 ? theme.colorScheme.error
                 : theme.colorScheme.onSurface,
             danger: theme.colorScheme.error,
@@ -155,8 +154,14 @@ class TrainRangeBar extends StatelessWidget {
               color: dial.muted,
               fontSize: 12,
             ),
-            lowWords: low == null ? null : words(low!),
-            highWords: high == null ? null : words(high!),
+            rangeWords: low != null && high != null
+                ? '${words(low!)}–${words(high!)}'
+                : high != null
+                ? 'under ${words(high!)}'
+                : low != null
+                ? 'over ${words(low!)}'
+                : null,
+            stopWords: stop == null ? null : words(stop!),
             scaler: MediaQuery.textScalerOf(
               context,
             ).clamp(maxScaleFactor: TrainTypeScale.numeralMaxScale),
@@ -180,8 +185,8 @@ class _RangePainter extends CustomPainter {
     required this.pin,
     required this.danger,
     required this.label,
-    required this.lowWords,
-    required this.highWords,
+    required this.rangeWords,
+    required this.stopWords,
     required this.scaler,
   });
 
@@ -196,8 +201,8 @@ class _RangePainter extends CustomPainter {
   final Color pin;
   final Color danger;
   final TextStyle label;
-  final String? lowWords;
-  final String? highWords;
+  final String? rangeWords;
+  final String? stopWords;
   final TextScaler scaler;
 
   @override
@@ -252,25 +257,30 @@ class _RangePainter extends CustomPainter {
           ..strokeWidth = 3
           ..strokeCap = StrokeCap.round,
       );
-    for (final (double? v, String? words) in <(double?, String?)>[
-      (low, lowWords),
-      (high, highWords),
-    ]) {
-      if (v == null || words == null) {
-        continue;
-      }
-      final TextPainter text = TextPainter(
-        text: TextSpan(text: words, style: label),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout();
-      text.paint(
-        canvas,
-        Offset(
-          (x(v) - text.width / 2).clamp(0, size.width - text.width).toDouble(),
-          barTop + barHeight + 7,
-        ),
-      );
+    TextPainter words(String text, Color color) => TextPainter(
+      text: TextSpan(
+        text: text,
+        style: label.copyWith(color: color),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    const double labelTop = barTop + barHeight + 8;
+    double stopLeft = size.width;
+    if (stop != null && stopWords != null) {
+      final TextPainter text = words(stopWords!, danger);
+      stopLeft = (x(stop!) - text.width / 2)
+          .clamp(0, size.width - text.width)
+          .toDouble();
+      text.paint(canvas, Offset(stopLeft, labelTop));
+    }
+    if (rangeWords != null) {
+      final TextPainter text = words(rangeWords!, label.color!);
+      final double centre = (x(low ?? min) + x(high ?? max)) / 2;
+      final double left = (centre - text.width / 2)
+          .clamp(0, math.max(0, stopLeft - text.width - 8))
+          .toDouble();
+      text.paint(canvas, Offset(left, labelTop));
     }
   }
 
@@ -300,6 +310,7 @@ class TrainZoneBar extends StatelessWidget {
           child: SizedBox(
             height: 14,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 for (int i = 0; i < 5; i++)
                   if (minutes[i] > 0)
@@ -351,8 +362,8 @@ class TrainZoneBar extends StatelessWidget {
                       ),
                       Text(
                         minutes[i] > 0 ? '${minutes[i].round()} min' : '–',
-                        style: DialTypeScale.monoM.copyWith(
-                          fontSize: 13,
+                        style: DialTypeScale.bodyS.copyWith(
+                          fontWeight: FontWeight.w600,
                           color: minutes[i] > 0
                               ? theme.colorScheme.onSurface
                               : dial.muted,
