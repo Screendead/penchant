@@ -345,7 +345,7 @@ class ProactiveView {
 
   final bool running;
 
-  /// The turn that failed, for Retry.
+  /// The turn running, or the one that failed, for Retry.
   final TurnAsk? ask;
   final TalkFailure? failure;
 }
@@ -495,7 +495,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     }
 
     if (turn == null || !ref.mounted) return;
-    state = const ProactiveView(running: true);
+    state = ProactiveView(running: true, ask: turn.ask);
     TalkResult result;
     try {
       result = await talk.turn(turn.ask, written: written);

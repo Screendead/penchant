@@ -251,7 +251,7 @@ void main() {
       page.speech.hear('Rest day today');
       await tester.pump();
       expect(find.text('Rest day today'), findsOneWidget);
-      await tester.tap(find.text(CoachChatPage.send));
+      await tester.tap(find.byTooltip(CoachChatPage.send));
       await tester.pump();
       expect(page.asked, <String>['Rest day today']);
     });
@@ -309,7 +309,7 @@ void main() {
         await shot('dictating');
         await tester.tap(find.byKey(CoachMicButton.buttonKey));
         await tester.pump();
-        await tester.tap(find.text(CoachChatPage.send));
+        await tester.tap(find.byTooltip(CoachChatPage.send));
         await tester.pump();
         page.speech.speaking?.complete(true);
         await tester.tap(find.byKey(CoachTalkToggle.buttonKey));
@@ -370,6 +370,9 @@ class _Page {
       ProviderScope(
         overrides: [
           coachSpeechProvider.overrideWithValue(speech),
+          coachCallProvider.overrideWithValue(
+            (Map<String, Object?> data, Duration timeout) async => null,
+          ),
           coachCanListenProvider.overrideWith((Ref ref) async => true),
           coachMessagesProvider.overrideWith(
             (Ref ref) => AsyncData<List<StoredMessage>>(ref.watch(_thread)),

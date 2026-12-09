@@ -73,6 +73,12 @@ class DebriefNext {
             'the plan as it stands now.',
         retry: true,
       ),
+      TalkFailure.timeout => (
+        body:
+            'Your answers are saved, and nothing in your plan was changed. '
+            'Ask again in a moment.',
+        retry: true,
+      ),
       TalkFailure.full => (
         body:
             'There was no room to keep this debrief. Your answers are '
