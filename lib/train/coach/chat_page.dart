@@ -1,39 +1,154 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/providers/offline_provider.dart';
+import 'package:tracker/providers/signed_in_user.dart';
+import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/coach/chat_words.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
+import 'package:tracker/train/coach/session_spec.dart' show StepSpec;
 import 'package:tracker/train/coach/siri.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/coach/voice/voice_widgets.dart';
-import 'package:tracker/widgets/circle_button.dart';
-import 'package:tracker/widgets/sync_status.dart';
+import 'package:tracker/train/intake/intake_card.dart'
+    show IntakeCardState, intakeCardState;
+import 'package:tracker/train/intake/intake_edits.dart' show answerEdit;
+import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
+import 'package:tracker/train/intake/intake_store.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/programme.dart' show variantName;
+import 'package:tracker/train/progress/session_detail_page.dart';
+import 'package:tracker/train/settings/train_settings_page.dart';
+import 'package:tracker/train/ui/train_ui.dart';
 
-/// The conversation with the coach: newest at the bottom, quick replies and
-/// a composer under it, what each action did in a compact card under the
-/// coach's words.
-class CoachChatPage extends ConsumerStatefulWidget {
+// The conversation with the coach: the one place the coach speaks. One
+// widget, [CoachConversation], is the Coach place's body and the whole of
+// [CoachChatPage], the route still pushed by Siri, a notification and
+// anything that names `/train/coach`.
+
+/// A turn the person started from the conversation, running or failed. One
+/// for the app, so the place and a pushed page show the same state.
+@immutable
+class CoachTurnView {
+  const CoachTurnView({this.asking, this.failure, this.failedAsk});
+
+  /// The turn running now.
+  final TurnAsk? asking;
+  final TalkFailure? failure;
+
+  /// The turn that failed, for Retry.
+  final TurnAsk? failedAsk;
+
+  bool get busy => asking != null;
+}
+
+final coachTurnProvider = NotifierProvider<CoachTurns, CoachTurnView>(
+  CoachTurns.new,
+);
+
+class CoachTurns extends Notifier<CoachTurnView> {
+  @override
+  CoachTurnView build() {
+    // A new person starts with nothing pending.
+    ref.watch(userProvider.select((AsyncValue<User?> u) => u.value?.uid));
+    // The daily limit lifts at midnight.
+    ref.watch(todayProvider);
+    return const CoachTurnView();
+  }
+
+  /// Whether a new turn may start: none of the person's or the coach's own
+  /// is running.
+  bool canStart() => !state.busy && !ref.read(proactiveCoachProvider).running;
+
+  Future<TalkResult?> run(TurnAsk ask, {CoachTrigger? retryOf}) async {
+    ref.read(proactiveCoachProvider.notifier).clearFailure();
+    state = CoachTurnView(asking: ask);
+    final TalkResult result = await ref
+        .read(coachTalkProvider)
+        .turn(ask, retryOf: retryOf);
+    if (!ref.mounted) return result;
+    state = CoachTurnView(
+      failure: result.failure,
+      failedAsk: result.ok ? null : ask,
+    );
+    return result;
+  }
+
+  /// Sends [words] as the person's message; null when it could not start.
+  Future<TalkResult?> say(String words) async {
+    if (words.isEmpty || !canStart()) return null;
+    return run(
+      TurnAsk(
+        triggers: const <CoachTrigger>[CoachTrigger.message],
+        text: words,
+      ),
+    );
+  }
+}
+
+/// Words waiting for the composer, with the keyboard up: set by whatever
+/// opens the conversation to write something ("Ask for changes" in Plan,
+/// "Reply" after a debrief), taken once by the conversation in front.
+final coachDraftProvider = NotifierProvider<CoachDraftRequest, String?>(
+  CoachDraftRequest.new,
+);
+
+class CoachDraftRequest extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// Opens the composer with [text] in it ('' for an empty one), the next
+  /// time a conversation shows.
+  void request([String text = '']) => state = text;
+
+  String? take() {
+    final String? text = state;
+    state = null;
+    return text;
+  }
+}
+
+/// More of the thread than the first page, once the person asks for it.
+final _threadProvider = Provider.autoDispose
+    .family<AsyncValue<List<StoredMessage>>, int>(
+      (Ref ref, int limit) => watchForSignedInUser(
+        ref,
+        (String uid) => coachMessagesForUserProvider((uid: uid, limit: limit)),
+      ),
+    );
+
+/// The conversation as a page of its own, for what pushes `/train/coach`.
+class CoachChatPage extends StatelessWidget {
   const CoachChatPage({super.key});
 
   static const String route = '/train/coach';
-  static const String title = 'Your coach';
+  static const String title = 'Coach';
   static const String hint = 'Tell your coach';
   static const String send = 'Send';
-  static const String retry = 'Retry';
+  static const String retry = 'Try again';
   static const String thinking = 'Your coach is writing…';
   static const String emptyTitle = 'Talk to your coach';
   static const String empty =
-      'Say what’s going on: a session you’ll miss, a meal, how a week felt. '
-      'Your coach changes the plan as you talk.';
+      'Say what’s going on: a session you’ll miss, a meal, how a week felt, '
+      'what you want from training. Your coach changes your plan as you '
+      'talk.';
   static const String mealPrompt = 'I ate ';
   static String failed(String why) => 'Your coach didn’t answer. $why.';
 
@@ -46,25 +161,92 @@ class CoachChatPage extends ConsumerStatefulWidget {
     ('Log a meal', null),
   ];
 
+  /// Opens the conversation as a page; with [draft] or [keyboard], with the
+  /// composer focused and [draft] in it.
+  static Future<void> open(
+    BuildContext context, {
+    String? draft,
+    bool keyboard = false,
+  }) {
+    if (draft != null || keyboard) {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(coachDraftProvider.notifier).request(draft ?? '');
+    }
+    return Navigator.of(context).pushNamed(route);
+  }
+
   @override
-  ConsumerState<CoachChatPage> createState() => _CoachChatPageState();
+  Widget build(BuildContext context) {
+    final bool wide = trainIsWide(context);
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                DialSpace.gutter,
+                wide ? 28 : 10,
+                DialSpace.gutter,
+                DialSpace.s,
+              ),
+              child: Row(
+                children: <Widget>[
+                  if (Navigator.of(context).canPop()) ...<Widget>[
+                    TrainRoundButton(
+                      icon: const StrokeIcon(DialGlyph.left),
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: const TrainTitle(title),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Expanded(child: CoachConversation()),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// The widest the conversation runs, so lines stay readable on a Mac.
-const double _column = 720;
+/// The thread, the composer and, on a wide window, what the coach holds
+/// beside them. Lays itself out to the space it is given; the keyboard
+/// lifts the composer through the enclosing [Scaffold].
+class CoachConversation extends ConsumerStatefulWidget {
+  const CoachConversation({super.key});
 
-class _CoachChatPageState extends ConsumerState<CoachChatPage> {
+  @override
+  ConsumerState<CoachConversation> createState() => _CoachConversationState();
+}
+
+class _CoachConversationState extends ConsumerState<CoachConversation> {
   final TextEditingController _text = TextEditingController();
   final FocusNode _focus = FocusNode();
-  bool _busy = false;
-  TurnAsk? _failedAsk;
-  TalkFailure? _failure;
+  int _limit = chatPage;
+  List<StoredMessage> _shown = const <StoredMessage>[];
+
+  /// Messages present when the thread first loaded; later ones arrive with
+  /// motion.
+  Set<String>? _first;
+  final DateTime _opened = clock.now();
+
   late final CoachVoice _voice = CoachVoice(
     speech: ref.read(coachSpeechProvider),
     text: _text,
     send: () async {
       await _send();
-      return _failure == null;
+      return ref.read(coachTurnProvider).failure == null;
     },
   );
 
@@ -79,13 +261,35 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
     _text.addListener(_typed);
     // Words from Siri: prefilled and sent; left in the composer if busy.
     ref.listenManual<CoachWords?>(coachWordsReadyProvider, (_, _) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final String? words = mounted ? takeCoachWords(ref) : null;
+      _whenInFront(() {
+        final String? words = takeCoachWords(ref);
         if (words == null) return;
         _text.text = words;
         _send();
       });
     }, fireImmediately: true);
+    ref.listenManual<String?>(coachDraftProvider, (_, String? next) {
+      if (next == null) return;
+      _whenInFront(() {
+        final String? draft = ref.read(coachDraftProvider.notifier).take();
+        if (draft == null) return;
+        _text.value = TextEditingValue(
+          text: draft,
+          selection: TextSelection.collapsed(offset: draft.length),
+        );
+        _focus.requestFocus();
+      });
+    }, fireImmediately: true);
+  }
+
+  /// Runs [act] after this frame if this conversation is the one in front,
+  /// so a page pushed over the place takes words meant for the screen.
+  void _whenInFront(VoidCallback act) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      act();
+    });
   }
 
   @override
@@ -99,149 +303,483 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
 
   void _typed() => setState(() {});
 
-  Future<void> _run(TurnAsk ask, {CoachTrigger? retryOf}) async {
-    ref.read(proactiveCoachProvider.notifier).clearFailure();
-    setState(() {
-      _busy = true;
-      _failure = null;
-    });
-    final TalkResult result = await ref
-        .read(coachTalkProvider)
-        .turn(ask, retryOf: retryOf);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _failure = result.failure;
-      _failedAsk = result.ok ? null : ask;
-    });
-  }
-
-  Future<void> _say(String words) async {
-    if (words.isEmpty || _busy || ref.read(proactiveCoachProvider).running) {
-      return;
-    }
-    await _run(
-      TurnAsk(
-        triggers: const <CoachTrigger>[CoachTrigger.message],
-        text: words,
-      ),
-    );
-  }
-
   Future<void> _send() async {
     final String words = _text.text.trim();
-    if (words.isEmpty || _busy || ref.read(proactiveCoachProvider).running) {
+    if (words.isEmpty || !ref.read(coachTurnProvider.notifier).canStart()) {
       return;
     }
     _voice.sending();
     _text.clear();
-    await _say(words);
+    await ref.read(coachTurnProvider.notifier).say(words);
   }
 
-  void _quick(String? words) {
-    if (words != null) {
-      unawaited(_say(words));
-      return;
-    }
-    _text.value = const TextEditingValue(
-      text: CoachChatPage.mealPrompt,
-      selection: TextSelection.collapsed(
-        offset: CoachChatPage.mealPrompt.length,
-      ),
+  void _fill(String words) {
+    _text.value = TextEditingValue(
+      text: words,
+      selection: TextSelection.collapsed(offset: words.length),
     );
     _focus.requestFocus();
   }
 
+  void _quick(String? words) {
+    if (words != null) {
+      unawaited(ref.read(coachTurnProvider.notifier).say(words));
+      return;
+    }
+    _fill(CoachChatPage.mealPrompt);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final List<StoredMessage> messages =
-        ref.watch(coachMessagesProvider).value ?? const <StoredMessage>[];
-    // A turn the coach opened shows here as the person's own would.
-    final ProactiveView proactive = ref.watch(proactiveCoachProvider);
-    final bool busy = _busy || proactive.running;
-    final TurnAsk? failedAsk = _failure == null ? proactive.ask : _failedAsk;
-    final TalkFailure? failure = _failure ?? proactive.failure;
-    final DateTime today = startOfDay(clock.now());
-    bool sameDay(int i, int j) =>
-        startOfDay(messages[i].message.at) ==
-        startOfDay(messages[j].message.at);
+    final AsyncValue<List<StoredMessage>> firstPage = ref.watch(
+      coachMessagesProvider,
+    );
+    final AsyncValue<List<StoredMessage>> page = _limit == chatPage
+        ? firstPage
+        : ref.watch(_threadProvider(_limit));
+    final List<StoredMessage>? loaded = page.value;
+    if (loaded != null) _shown = loaded;
+    final List<StoredMessage> messages = _shown;
+    final bool loading = loaded == null && !page.hasError && messages.isEmpty;
+    if (loaded != null && _first == null) {
+      _first = <String>{for (final StoredMessage m in loaded) m.id};
+    }
+    // Earlier messages loaded on request arrive without motion.
+    if (loaded != null && _limit > chatPage) {
+      _first!.addAll(<String>[
+        for (final StoredMessage m in loaded)
+          if (!m.message.at.isAfter(_opened)) m.id,
+      ]);
+    }
 
-    final List<Widget> items = <Widget>[
-      if (failure != null && failedAsk != null)
-        _Failed(
-          words: CoachChatPage.failed(failure.words),
-          onRetry: busy
-              ? null
-              : () => _run(failedAsk, retryOf: failedAsk.triggers.first),
-        ),
-      if (busy) const _Writing(),
-      for (final (int i, StoredMessage m) in messages.indexed) ...<Widget>[
-        _Bubble(
-          message: m.message,
-          joined:
-              i + 1 < messages.length &&
-              messages[i + 1].message.role == m.message.role &&
-              sameDay(i, i + 1),
-        ),
-        if (i + 1 == messages.length || !sameDay(i, i + 1))
-          _DayLabel(day: startOfDay(m.message.at), today: today),
-      ],
-    ];
+    final CoachTurnView turn = ref.watch(coachTurnProvider);
+    final ProactiveView proactive = ref.watch(proactiveCoachProvider);
+    final bool busy = turn.busy || proactive.running;
+    final TurnAsk? failedAsk = turn.failure == null
+        ? proactive.ask
+        : turn.failedAsk;
+    final TalkFailure? failure = turn.failure ?? proactive.failure;
+    final bool offline = ref.watch(offlineProvider).value ?? false;
+    final bool callable = ref.watch(coachCallProvider) != null;
+    final bool allowed = ref.watch(claudeAllowedProvider);
+    final CoachState? state = ref.watch(coachStateProvider).value;
+    final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
+    final List<SessionLog> logs =
+        ref.watch(sessionLogsProvider).value ?? const <SessionLog>[];
     _voice.canListen = ref.watch(coachCanListenProvider).value ?? false;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 7, 16, 0),
-              child: Row(
-                children: <Widget>[
-                  if (Navigator.of(context).canPop())
-                    CircleButton(
-                      icon: DialGlyph.left,
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  const SizedBox(width: DialSpace.m),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        CoachChatPage.title,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ),
-                  ),
-                  CoachTalkToggle(voice: _voice),
-                ],
-              ),
-            ),
-            const OfflineBanner(),
-            Expanded(
-              child: messages.isEmpty && !busy && failure == null
-                  ? const _Empty()
-                  : ListView(
-                      reverse: true,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: DialSpace.m,
-                      ),
-                      children: <Widget>[
-                        for (final Widget item in items) _Centred(child: item),
-                      ],
-                    ),
-            ),
-            _Centred(child: CoachVoiceStrip(voice: _voice)),
-            _Centred(
-              child: _Composer(
+    final DateTime now = clock.now();
+    final bool empty = messages.isEmpty && !busy && failure == null;
+
+    final Widget? notice = !callable
+        ? null
+        : failure != null
+        ? _FailureNotice(
+            failure: failure,
+            onRetry: busy || failedAsk == null
+                ? null
+                : () => ref
+                      .read(coachTurnProvider.notifier)
+                      .run(failedAsk, retryOf: failedAsk.triggers.first),
+          )
+        : offline
+        ? const TrainNotice(
+            icon: StrokeIcon(DialGlyph.cloudOff),
+            title: 'You’re offline',
+            body:
+                'Everything here stays readable. Your coach answers once '
+                'you’re back online.',
+          )
+        : null;
+
+    final Widget thread = loading
+        ? const SizedBox.shrink()
+        : empty && callable
+        ? _Empty(
+            intake: state == null ? null : intakeCardState(state.intake, now),
+            onStarter: _fill,
+          )
+        : empty
+        ? _CoachOff(allowed: allowed, centred: true)
+        : _Thread(
+            messages: messages,
+            logs: logs,
+            profile: profile,
+            busy: busy,
+            asking:
+                turn.asking?.triggers.first ??
+                (proactive.running ? proactive.ask?.triggers.first : null),
+            pending: turn.asking?.text ?? turn.failedAsk?.text,
+            unsent: turn.asking == null,
+            fresh: _first ?? const <String>{},
+            tail: callable ? null : _CoachOff(allowed: allowed),
+            more: messages.length >= _limit
+                ? () => setState(() => _limit += chatPage)
+                : null,
+            now: now,
+          );
+
+    final bool canSend =
+        callable && !busy && !offline && failure != TalkFailure.enough;
+    final Widget foot = !callable
+        ? const SizedBox.shrink()
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              ?notice,
+              CoachVoiceStrip(voice: _voice),
+              _Composer(
                 controller: _text,
                 focus: _focus,
-                busy: busy,
+                canSend: canSend && _text.text.trim().isNotEmpty,
+                enabled: callable && failure != TalkFailure.enough,
                 onSend: _send,
-                onQuick: _text.text.trim().isEmpty && !busy ? _quick : null,
-                mic: CoachMicButton(voice: _voice, enabled: !busy),
+                quick: _text.text.trim().isEmpty && !busy && canSend
+                    ? _quick
+                    : null,
+                voice: _voice,
+                micEnabled: !busy,
+              ),
+            ],
+          );
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        final bool wide = trainIsWide(context) && box.maxWidth >= 640;
+        final Widget column = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(child: thread),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DialSpace.gutter,
+                0,
+                DialSpace.gutter,
+                DialSpace.s,
+              ),
+              child: foot,
+            ),
+          ],
+        );
+        if (!wide) return column;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(flex: 3, child: column),
+            Expanded(
+              flex: 2,
+              child: _Side(
+                state: state,
+                callable: callable,
+                allowed: allowed,
+                now: now,
               ),
             ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The thread
+
+/// One thing in the thread, in time order.
+sealed class _Item {
+  const _Item(this.at);
+
+  final DateTime at;
+}
+
+class _MessageItem extends _Item {
+  _MessageItem(this.stored, {this.debriefed, this.fresh = false})
+    : super(stored.message.at);
+
+  final StoredMessage stored;
+  final SessionLog? debriefed;
+  final bool fresh;
+}
+
+/// The person's feedback on a session, as what they said.
+class _FeedbackItem extends _Item {
+  _FeedbackItem(this.log, this.sentences, this.session) : super(log.loggedAt!);
+
+  final SessionLog log;
+  final List<String> sentences;
+  final String? session;
+}
+
+/// A breach the app answered itself.
+class _DecisionItem extends _Item {
+  _DecisionItem(this.log, this.line)
+    : super(log.loggedAt!.subtract(const Duration(milliseconds: 1)));
+
+  final SessionLog log;
+  final String line;
+}
+
+String? _sessionTitle(SessionLog l) => l.served?.spec.title;
+
+String? _stepName(SessionLog l, int step) {
+  final List<StepSpec>? steps = l.served?.spec.steps;
+  if (steps == null || step < 0 || step >= steps.length) return null;
+  return steps[step].name ?? variantName(steps[step].variant);
+}
+
+class _Thread extends StatelessWidget {
+  const _Thread({
+    required this.messages,
+    required this.logs,
+    required this.profile,
+    required this.busy,
+    required this.asking,
+    this.pending,
+    this.unsent = false,
+    this.tail,
+    required this.fresh,
+    required this.more,
+    required this.now,
+  });
+
+  /// Newest first, as stored.
+  final List<StoredMessage> messages;
+  final List<SessionLog> logs;
+  final TrainingProfile? profile;
+  final bool busy;
+  final CoachTrigger? asking;
+
+  /// What the person just sent, shown until the stored thread holds it.
+  final String? pending;
+
+  /// [pending] failed to reach the coach.
+  final bool unsent;
+
+  /// Last in the thread, under every message.
+  final Widget? tail;
+  final Set<String> fresh;
+  final VoidCallback? more;
+  final DateTime now;
+
+  List<_Item> _items() {
+    final List<StoredMessage> oldest = messages.reversed.toList();
+    final List<CoachMessage> plain = <CoachMessage>[
+      for (final StoredMessage m in oldest) m.message,
+    ];
+    final DateTime? from = more == null || oldest.isEmpty
+        ? null
+        : oldest.first.message.at;
+    final List<_Item> items = <_Item>[
+      for (final (int i, StoredMessage m) in oldest.indexed)
+        _MessageItem(
+          m,
+          debriefed: debriefedLog(plain, i, logs),
+          fresh: !fresh.contains(m.id),
+        ),
+      for (final SessionLog l in logs)
+        if (l.loggedAt case final DateTime at
+            when (from == null || at.isAfter(from)) &&
+                !at.isAfter(now)) ...<_Item>[
+          for (final BreachRecord b in l.breaches)
+            if (b.by == BreachBy.device)
+              _DecisionItem(
+                l,
+                deviceDecisionLine(b, stepName: _stepName(l, b.step)),
+              ),
+          if (l.feedback case final f? when !f.isEmpty)
+            _FeedbackItem(
+              l,
+              feedbackSentences(f, stepName: (int step) => _stepName(l, step)),
+              _sessionTitle(l),
+            ),
+        ],
+    ];
+    items.sort((_Item a, _Item b) => a.at.compareTo(b.at));
+    return items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<_Item> items = _items();
+    final DateTime today = startOfDay(now);
+    // Oldest first, with a heading at each new day.
+    final List<Widget> rows = <Widget>[
+      if (more != null) _Earlier(onTap: more!),
+    ];
+    DateTime? day;
+    _Item? before;
+    for (final _Item item in items) {
+      final DateTime d = startOfDay(item.at);
+      if (day != d) {
+        rows.add(_DayHeading(chatDayWords(d, today)));
+        day = d;
+        before = null;
+      }
+      rows.add(_row(item, before));
+      before = item;
+    }
+    final CoachMessage? newest = messages.isEmpty
+        ? null
+        : messages.first.message;
+    if (pending case final String words
+        when words.isNotEmpty &&
+            !(newest?.role == MessageRole.person && newest?.text == words)) {
+      if (day != today) rows.add(_DayHeading(chatDayWords(today, today)));
+      rows.add(
+        _PersonBubble(
+          eyebrow: unsent
+              ? 'Not sent'
+              : before is _MessageItem &&
+                    before.stored.message.role == MessageRole.person
+              ? null
+              : 'You',
+          at: now,
+          lines: <String>[words],
+        ),
+      );
+    }
+    if (busy) rows.add(_Thinking(trigger: asking));
+    if (tail case final Widget t) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(top: DialSpace.l),
+          child: t,
+        ),
+      );
+    }
+    return ListView(
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(
+        DialSpace.gutter,
+        DialSpace.xs,
+        DialSpace.gutter,
+        DialSpace.m,
+      ),
+      children: rows.reversed.toList(),
+    );
+  }
+
+  Widget _row(_Item item, _Item? before) {
+    final bool joined = switch ((before, item)) {
+      (
+        _MessageItem(stored: final StoredMessage a),
+        _MessageItem(stored: final StoredMessage b),
+      ) =>
+        a.message.role == b.message.role &&
+            b.message.role != MessageRole.event &&
+            b.message.at.difference(a.message.at) <
+                const Duration(minutes: 10) &&
+            b.message.verdictGrade == null &&
+            b.message.commendation == null &&
+            b.message.trigger != CoachTrigger.afterSession,
+      _ => false,
+    };
+    return switch (item) {
+      _MessageItem(
+        :final StoredMessage stored,
+        :final debriefed,
+        :final fresh,
+      ) =>
+        _Arrive(
+          key: ValueKey<String>(stored.id),
+          animate: fresh,
+          child: _MessageView(
+            message: stored.message,
+            joined: joined,
+            debriefed: debriefed,
+            pounds: profile?.liftsInPounds ?? false,
+          ),
+        ),
+      _FeedbackItem(:final List<String> sentences, :final String? session) =>
+        _PersonBubble(
+          eyebrow: session == null ? 'After your session' : 'After $session',
+          at: item.at,
+          lines: sentences,
+        ),
+      _DecisionItem(:final String line) => _EventLine(
+        glyph: TrainGlyph.bolt,
+        text: line,
+      ),
+    };
+  }
+}
+
+/// A message arriving while the thread is open rises into place
+/// (`TrainMotion.setDone`); under reduce motion it fades in.
+class _Arrive extends StatelessWidget {
+  const _Arrive({super.key, required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animate) return child;
+    final bool still = trainStill(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: trainDuration(context, TrainMotion.setDone),
+      curve: still ? Curves.linear : DialMotion.enter,
+      child: child,
+      builder: (BuildContext context, double t, Widget? child) => Opacity(
+        opacity: t,
+        child: still
+            ? child
+            : Transform.translate(
+                offset: Offset(0, 14 * (1 - t)),
+                child: child,
+              ),
+      ),
+    );
+  }
+}
+
+class _Earlier extends StatelessWidget {
+  const _Earlier({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: DialSpace.s),
+    child: Center(
+      child: TrainButton(
+        label: 'Show earlier messages',
+        kind: TrainButtonKind.quiet,
+        expand: false,
+        onPressed: onTap,
+      ),
+    ),
+  );
+}
+
+class _DayHeading extends StatelessWidget {
+  const _DayHeading(this.words);
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) {
+    final DialColors dial = DialColors.of(context);
+    final Widget rule = Expanded(
+      child: SizedBox(height: 1, child: ColoredBox(color: dial.line)),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: DialSpace.xl, bottom: DialSpace.xs),
+      child: Semantics(
+        header: true,
+        child: Row(
+          children: <Widget>[
+            rule,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                words.toUpperCase(),
+                style: TrainTypeScale.eyebrow.copyWith(color: dial.muted),
+              ),
+            ),
+            rule,
           ],
         ),
       ),
@@ -249,156 +787,32 @@ class _CoachChatPageState extends ConsumerState<CoachChatPage> {
   }
 }
 
-/// [child] in the conversation's column: the gutter on a phone, centred at
-/// [_column] wide on a wider window.
-class _Centred extends StatelessWidget {
-  const _Centred({required this.child});
+/// The small line over a run of messages: who, and when.
+class _Eyebrow extends StatelessWidget {
+  const _Eyebrow({required this.words, required this.coach});
 
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _column),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: DialSpace.gutter),
-        child: child,
-      ),
-    ),
-  );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
+  final String words;
+  final bool coach;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme type = Theme.of(context).textTheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(DialSpace.gutter),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(DialSpace.m),
-                  child: StrokeIcon(
-                    DialGlyph.train,
-                    size: 32,
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-              const SizedBox(height: DialSpace.m),
-              Text(
-                CoachChatPage.emptyTitle,
-                textAlign: TextAlign.center,
-                style: type.titleMedium,
-              ),
-              const SizedBox(height: DialSpace.xs),
-              Text(
-                CoachChatPage.empty,
-                textAlign: TextAlign.center,
-                style: type.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.focus,
-    required this.busy,
-    required this.onSend,
-    required this.onQuick,
-    required this.mic,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focus;
-  final bool busy;
-  final VoidCallback onSend;
-
-  /// Null hides the quick replies.
-  final void Function(String? words)? onQuick;
-
-  /// Dictation, between the field and Send.
-  final Widget mic;
-
-  @override
-  Widget build(BuildContext context) {
-    final void Function(String? words)? quick = onQuick;
+    final Color ink = coach
+        ? TrainColors.of(context).accent.ink
+        : DialColors.of(context).muted;
     return Padding(
-      padding: const EdgeInsets.only(top: DialSpace.xs, bottom: DialSpace.s),
-      child: Column(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+      child: Row(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (quick != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: DialSpace.xs),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                child: Row(
-                  children: <Widget>[
-                    for (final (int i, (String label, String? words))
-                        in CoachChatPage.quickReplies.indexed)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          left: i == 0 ? 0 : DialSpace.xs,
-                        ),
-                        child: ActionChip(
-                          label: Text(label),
-                          onPressed: () => quick(words),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+          if (coach) ...<Widget>[
+            TrainIcon(TrainGlyph.coach, size: 15, color: ink),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              words.toUpperCase(),
+              style: TrainTypeScale.eyebrow.copyWith(color: ink),
             ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  focusNode: focus,
-                  minLines: 1,
-                  maxLines: 5,
-                  maxLength: maxPersonMessage,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: CoachChatPage.hint,
-                    counterText: '',
-                  ),
-                  onSubmitted: (_) => onSend(),
-                ),
-              ),
-              const SizedBox(width: DialSpace.xs),
-              mic,
-              FilledButton(
-                onPressed: busy || controller.text.trim().isEmpty
-                    ? null
-                    : onSend,
-                child: const Text(CoachChatPage.send),
-              ),
-            ],
           ),
         ],
       ),
@@ -406,142 +820,180 @@ class _Composer extends StatelessWidget {
   }
 }
 
-const List<String> _months = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-const List<String> _weekdays = <String>[
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
-String _dayWords(DateTime day, DateTime today) {
-  final int ago = daysBetween(day, today);
-  if (ago == 0) return 'Today';
-  if (ago == 1) return 'Yesterday';
-  final String date = '${day.day} ${_months[day.month - 1]}';
-  if (ago > 0 && ago < 7) return '${_weekdays[day.weekday - 1]} $date';
-  return day.year == today.year ? date : '$date ${day.year}';
+String _coachEyebrow(CoachMessage m, SessionLog? debriefed) {
+  final String? title = debriefed == null ? null : _sessionTitle(debriefed);
+  final String who = switch (m.trigger) {
+    CoachTrigger.afterSession =>
+      title == null ? 'After your session' : 'After $title',
+    CoachTrigger.weekStart => 'Your coach on the week ahead',
+    CoachTrigger.verdictDue => 'Your coach on last week',
+    CoachTrigger.checkIn => 'Your coach, checking in',
+    CoachTrigger.breach => 'Your coach, mid-session',
+    CoachTrigger.intakeDone => 'Your coach on your answers',
+    _ => 'Your coach',
+  };
+  return '$who · ${chatClock(m.at)}';
 }
 
-class _DayLabel extends StatelessWidget {
-  const _DayLabel({required this.day, required this.today});
+/// The paragraphs of a message: the first in the larger face, as the
+/// coach's cards set it.
+class _Paragraphs extends StatelessWidget {
+  const _Paragraphs(this.text, {required this.color});
 
-  final DateTime day;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: DialSpace.m, bottom: DialSpace.xxs),
-    child: Text(
-      _dayWords(day, today),
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    ),
-  );
-}
-
-/// The corner on the speaker's side is tighter, so a run of bubbles reads
-/// as one side of the conversation.
-BorderRadius _bubbleShape({required bool mine}) => BorderRadius.only(
-  topLeft: const Radius.circular(18),
-  topRight: const Radius.circular(18),
-  bottomLeft: Radius.circular(mine ? 18 : 6),
-  bottomRight: Radius.circular(mine ? 6 : 18),
-);
-
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.joined});
-
-  final CoachMessage message;
-
-  /// Whether the message before it is from the same side, the same day.
-  final bool joined;
+  final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme type = Theme.of(context).textTheme;
-    final bool mine = message.role == MessageRole.person;
-    final String? text = message.text;
-    final EdgeInsets gap = EdgeInsets.only(
-      top: joined ? DialSpace.xxs : DialSpace.s,
+    final List<String> parts = <String>[
+      for (final String p in text.split(RegExp(r'\n\s*\n')))
+        if (p.trim().isNotEmpty) p.trim(),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final (int i, String p) in parts.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+            child: SelectableText(
+              p,
+              style: (i == 0 ? DialTypeScale.bodyL : DialTypeScale.body)
+                  .copyWith(color: color),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+BorderRadius _bubble({required bool mine, bool joined = false}) =>
+    BorderRadius.only(
+      topLeft: Radius.circular(!mine && joined ? 8 : DialRadius.tile + 4),
+      topRight: Radius.circular(mine && joined ? 8 : DialRadius.tile + 4),
+      bottomLeft: Radius.circular(mine ? DialRadius.tile + 4 : 8),
+      bottomRight: Radius.circular(mine ? 8 : DialRadius.tile + 4),
     );
 
+/// One stored message, as its role draws it.
+class _MessageView extends StatelessWidget {
+  const _MessageView({
+    required this.message,
+    required this.joined,
+    this.debriefed,
+    this.pounds = false,
+  });
+
+  final CoachMessage message;
+  final bool joined;
+  final SessionLog? debriefed;
+  final bool pounds;
+
+  @override
+  Widget build(BuildContext context) {
     if (message.role == MessageRole.event) {
-      return Padding(
-        padding: gap,
-        child: Text(
-          text ?? '',
-          textAlign: TextAlign.center,
-          style: type.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
+      final bool undid = message.undid != null;
+      return _EventLine(
+        glyph: message.medal != null
+            ? TrainGlyph.medal
+            : undid
+            ? TrainGlyph.swap
+            : TrainGlyph.coach,
+        text: message.text ?? '',
+        earned: message.medal != null,
       );
     }
     if (message.verdictGrade != null || message.commendation != null) {
       return Padding(
-        padding: gap,
+        padding: const EdgeInsets.only(top: DialSpace.m),
         child: _Record(message: message),
       );
     }
+    if (message.role == MessageRole.person) {
+      return _PersonBubble(
+        eyebrow: joined ? null : 'You',
+        at: message.at,
+        lines: <String>[message.text ?? ''],
+        joined: joined,
+      );
+    }
+    return _CoachBubble(
+      message: message,
+      joined: joined,
+      debriefed: debriefed,
+      pounds: pounds,
+    );
+  }
+}
+
+class _CoachBubble extends StatelessWidget {
+  const _CoachBubble({
+    required this.message,
+    required this.joined,
+    this.debriefed,
+    this.pounds = false,
+  });
+
+  final CoachMessage message;
+  final bool joined;
+  final SessionLog? debriefed;
+  final bool pounds;
+
+  @override
+  Widget build(BuildContext context) {
+    final TrainColors train = TrainColors.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String? text = message.text;
+    final SessionLog? log = debriefed;
     return Padding(
-      padding: gap,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints c) => Align(
-          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: c.maxWidth * 0.85),
-            child: Column(
-              crossAxisAlignment: mine
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              children: <Widget>[
-                if (text != null && text.isNotEmpty)
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: mine
-                          ? scheme.primary
-                          : scheme.surfaceContainerHigh,
-                      borderRadius: _bubbleShape(mine: mine),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: SelectableText(
-                        text,
-                        style: type.bodyLarge?.copyWith(
-                          color: mine ? scheme.onPrimary : scheme.onSurface,
-                        ),
+      padding: EdgeInsets.only(
+        top: joined ? 6 : DialSpace.m,
+        right: DialSpace.xl,
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _readable),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (!joined)
+                _Eyebrow(words: _coachEyebrow(message, log), coach: true),
+              if (text != null && text.isNotEmpty)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: train.accent.wash,
+                    borderRadius: _bubble(mine: false, joined: joined),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                    child: _Paragraphs(text, color: scheme.onSurface),
+                  ),
+                ),
+              if (message.outcomes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: _Changes(outcomes: message.outcomes, pounds: pounds),
+                ),
+              if (log != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TrainButton(
+                    label: _sessionTitle(log) == null
+                        ? 'See the session'
+                        : 'See ${_sessionTitle(log)}',
+                    kind: TrainButtonKind.quiet,
+                    expand: false,
+                    flush: true,
+                    icon: const TrainIcon(TrainGlyph.progress),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SessionDetailPage(logId: log.id),
                       ),
                     ),
                   ),
-                if (message.outcomes.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: DialSpace.xxs),
-                    child: _Outcomes(outcomes: message.outcomes),
-                  ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
@@ -549,8 +1001,119 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// A weekly verdict or a commendation: the grade or the title above the
-/// coach's words, as a card of its own.
+/// The widest a coach message runs on a wide window, for a readable line.
+const double _readable = 600;
+
+class _PersonBubble extends StatelessWidget {
+  const _PersonBubble({
+    required this.eyebrow,
+    required this.at,
+    required this.lines,
+    this.joined = false,
+  });
+
+  final String? eyebrow;
+  final DateTime at;
+  final List<String> lines;
+  final bool joined;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    return Padding(
+      padding: EdgeInsets.only(top: joined ? 6 : DialSpace.m, left: 48),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          if (eyebrow != null)
+            _Eyebrow(words: '$eyebrow · ${chatClock(at)}', coach: false),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              border: Border.all(color: dial.line),
+              borderRadius: _bubble(mine: true, joined: joined),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (final (int i, String line) in lines.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+                      child: SelectableText(
+                        line,
+                        style: DialTypeScale.bodyL.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Something that happened rather than was said: a medal, an undo, a call
+/// the app made mid-session.
+class _EventLine extends StatelessWidget {
+  const _EventLine({
+    required this.glyph,
+    required this.text,
+    this.earned = false,
+  });
+
+  final TrainGlyph glyph;
+  final String text;
+  final bool earned;
+
+  @override
+  Widget build(BuildContext context) {
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
+    final Color ink = earned ? train.done.ink : dial.muted;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        DialSpace.l,
+        DialSpace.m,
+        DialSpace.l,
+        0,
+      ),
+      child: MergeSemantics(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: TrainIcon(glyph, size: 16, color: ink),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                text,
+                style: DialTypeScale.bodyS.copyWith(
+                  color: earned ? train.done.ink : dial.muted,
+                  fontWeight: earned ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A weekly verdict or a commendation: the grade or the medal beside its
+/// heading, the coach's words under it.
 class _Record extends StatelessWidget {
   const _Record({required this.message});
 
@@ -558,295 +1121,361 @@ class _Record extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme type = Theme.of(context).textTheme;
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
     final String? grade = message.verdictGrade?.letter;
     final DateTime? week = message.verdictWeek;
-    final String heading = grade != null
-        ? (week == null
-              ? 'Last week'
-              : 'Week of ${week.day} ${_months[week.month - 1]}')
+    final bool commended = grade == null;
+    final String heading = !commended
+        ? (week == null ? 'Last week' : weekWords(week))
         : message.commendation!;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: SizedBox.square(
-                    dimension: MediaQuery.textScalerOf(context).scale(44),
-                    child: Center(
-                      child: grade != null
-                          ? Text(
-                              grade,
-                              style: type.titleLarge?.copyWith(
-                                color: scheme.onPrimary,
-                              ),
-                            )
-                          : StrokeIcon(
-                              DialGlyph.check,
-                              size: MediaQuery.textScalerOf(context).scale(22),
-                              color: scheme.onPrimary,
-                            ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: DialSpace.s),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        grade != null ? 'Weekly verdict' : 'Commended',
-                        style: type.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(heading, style: type.titleMedium),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (message.text case final String text
-                when text.isNotEmpty) ...<Widget>[
-              const SizedBox(height: DialSpace.s),
-              SelectableText(
-                text,
-                style: type.bodyLarge?.copyWith(color: scheme.onSurface),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-const Map<String, String> _actionWords = <String, String>{
-  'set_week': 'Set a week',
-  'move_session': 'Move a session',
-  'skip_session': 'Skip a session',
-  'swap_exercise': 'Swap an exercise',
-  'adjust_dose': 'Change a dose',
-  'log_meal': 'Log a meal',
-  'remember': 'Make a note',
-  'forget': 'Forget a note',
-  'ask_intake': 'Ask you a question',
-  'commend': 'Commend you',
-  'weekly_verdict': 'Grade the week',
-  'write_off_owed': 'Write off a session',
-  'suggest_purchase': 'Suggest a purchase',
-  'schedule_check_in': 'Set a check-in',
-  'notify': 'Set a notification',
-  'set_block': 'Set a training block',
-  'record_retest': 'Record a re-test',
-  'credit_workout': 'Credit a workout',
-  'commit': 'Hold you to it',
-  'end_session': 'End the session',
-};
-
-const Map<String, String> _undoWords = <String, String>{
-  'gone': 'It can no longer be undone.',
-  'changed': 'Something since has changed it, so it can’t be undone.',
-};
-
-const Map<String, String> _reasonWords = <String, String>{
-  'past': 'that day has passed',
-  'too_far': 'too far ahead',
-  'same_day': 'it’s already on that day',
-  'off_menu': 'not something your kit allows',
-  'per_day': 'two sessions that day already',
-  'no_session': 'no such session',
-  'not_in_session': 'not in that session',
-  'no_step': 'no such step',
-  'rounds': 'no such round',
-  'minutes': 'the session would be too long or too short',
-  'steps': 'too many steps',
-  'kind': 'the wrong kind of exercise',
-  'dose': 'the dose was out of bounds',
-  'zone': 'the effort was out of bounds',
-  'day': 'a day outside that week',
-  'week_start': 'not a week it can plan',
-  'early': 'that week isn’t over',
-  'late': 'that week was too long ago',
-  'too_old': 'more than a week ago',
-  'future': 'a day still to come',
-  'memory_full': 'its notes are full',
-  'no_memory': 'no such note',
-  'too_many_questions': 'too many questions open',
-  'one_a_week': 'once a week at most',
-  'already_given': 'already given',
-  'no_entry': 'no such session',
-  'not_owed': 'that session isn’t owed',
-  'two_a_week': 'twice a week at most',
-  'already_open': 'already suggested',
-  'three_pending': 'three check-ins already set',
-  'hour': 'outside 7:00 to 22:00',
-  'too_many': 'too many changes at once',
-  'same': 'nothing would change',
-  'notice_words': 'a notification can’t hold figures or links',
-  'notice_habit': 'a notification can’t name a habit',
-  'phases': 'its phases don’t add up to the block',
-  'no_retest': 'no such re-test in this block',
-  'state_full': 'the record is full',
-  'no_workout': 'no such workout',
-  'already_credited': 'that workout is already credited',
-  'logged_session': 'that workout was a logged session',
-  'kept': 'that session was done',
-  'too_many_open': 'five promises open already',
-  'no_link': 'no product page from a search',
-  'link_unseen': 'a link no search found',
-  'no_live': 'only from inside a session',
-  'done_already': 'that part is done',
-  'ended': 'the session had ended',
-  'not_started': 'the session hasn’t started',
-};
-
-String _outcomeWords(ActionOutcome o) {
-  if (o.applied) {
-    return o.summary ?? _actionWords[o.type] ?? o.type.replaceAll('_', ' ');
-  }
-  final String what = _actionWords[o.type] ?? 'A change';
-  final String? why = _reasonWords[o.reason];
-  return why == null ? '$what: not done' : '$what: not done, $why';
-}
-
-/// What the coach's actions did, a line each, in one compact card. An
-/// applied action the state can still take back has Undo; a purchase has
-/// its product page to copy.
-class _Outcomes extends ConsumerStatefulWidget {
-  const _Outcomes({required this.outcomes});
-
-  final List<ActionOutcome> outcomes;
-
-  @override
-  ConsumerState<_Outcomes> createState() => _OutcomesState();
-}
-
-class _OutcomesState extends ConsumerState<_Outcomes> {
-  String? _undoing;
-
-  Future<void> _undo(String id) async {
-    setState(() => _undoing = id);
-    final String? refused = await ref.read(coachTalkProvider).undo(id);
-    if (!mounted) return;
-    setState(() => _undoing = null);
-    if (refused != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _undoWords[refused] ?? 'That couldn’t be undone. Try again.',
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _copy(String link) async {
-    await Clipboard.setData(ClipboardData(text: link));
-    if (!mounted) return;
-    ScaffoldMessenger.of(
+    final double disc = MediaQuery.textScalerOf(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Link copied')));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme type = Theme.of(context).textTheme;
-    final DateTime now = clock.now();
-    final Set<String> undoable = <String>{
-      for (final UndoRecord u
-          in ref.watch(coachStateProvider).value?.undos ?? const <UndoRecord>[])
-        if (u.until.isAfter(now)) u.id,
-    };
-    final ButtonStyle small = TextButton.styleFrom(
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.symmetric(horizontal: DialSpace.xs),
-      textStyle: type.labelMedium,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            for (final (int i, ActionOutcome o) in widget.outcomes.indexed)
-              Padding(
-                padding: EdgeInsets.only(top: i == 0 ? 0 : DialSpace.xxs),
-                child: Row(
+    ).clamp(maxScaleFactor: TrainTypeScale.numeralMaxScale).scale(52);
+    return TrainCard(
+      hue: commended ? train.done : null,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: commended ? train.done.fill : dial.surface2,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox.square(
+                  dimension: disc,
+                  child: Center(
+                    child: commended
+                        ? TrainIcon(
+                            TrainGlyph.medal,
+                            size: disc * 0.46,
+                            color: train.onFill,
+                          )
+                        : TrainNumeral(
+                            grade,
+                            size: TrainNumeralSize.m,
+                            semanticsLabel: 'Grade $grade',
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: StrokeIcon(
-                        o.applied ? DialGlyph.check : DialGlyph.alert,
-                        size: MediaQuery.textScalerOf(context).scale(16),
-                        color: o.applied ? scheme.primary : scheme.error,
+                    Text(
+                      (commended ? 'Commended' : 'Weekly verdict')
+                          .toUpperCase(),
+                      style: TrainTypeScale.eyebrow.copyWith(
+                        color: commended ? train.done.ink : dial.muted,
                       ),
                     ),
-                    const SizedBox(width: DialSpace.xs),
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(
-                            _outcomeWords(o),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.bodySmall?.copyWith(
-                              color: o.applied
-                                  ? scheme.onSurface
-                                  : scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          if (o.applied &&
-                              (o.link != null || undoable.contains(o.undo)))
-                            Wrap(
-                              spacing: DialSpace.xs,
-                              children: <Widget>[
-                                if (o.link case final String link)
-                                  TextButton(
-                                    style: small,
-                                    onPressed: () => _copy(link),
-                                    child: const Text('Copy link'),
-                                  ),
-                                if (o.undo case final String id
-                                    when undoable.contains(id))
-                                  TextButton(
-                                    style: small,
-                                    onPressed: _undoing == null
-                                        ? () => _undo(id)
-                                        : null,
-                                    child: const Text('Undo'),
-                                  ),
-                              ],
-                            ),
-                        ],
+                    const SizedBox(height: 2),
+                    Text(
+                      heading,
+                      style: DialTypeScale.displayM.copyWith(
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                   ],
                 ),
               ),
+            ],
+          ),
+          if (message.text case final String text
+              when text.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            _Paragraphs(text, color: theme.colorScheme.onSurface),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+TrainGlyph _glyphFor(ActionOutcome o) {
+  if (!o.applied) return refusedForUpdate(o) ? TrainGlyph.up : TrainGlyph.stop;
+  return switch (o.type) {
+    'move_session' => TrainGlyph.plan,
+    'skip_session' || 'write_off_owed' => TrainGlyph.skip,
+    'commit' => TrainGlyph.flag,
+    'commend' || 'weekly_verdict' => TrainGlyph.medal,
+    'credit_workout' => TrainGlyph.watch,
+    'record_retest' => TrainGlyph.progress,
+    'end_session' => TrainGlyph.stop,
+    'decide' => TrainGlyph.bolt,
+    'ask_intake' || 'remember' || 'forget' => TrainGlyph.coach,
+    'schedule_check_in' || 'notify' => TrainGlyph.today,
+    'log_meal' => TrainGlyph.today,
+    _ => TrainGlyph.swap,
+  };
+}
+
+/// What the coach's actions did, a row each under its words: the change in
+/// plain words with what it was and what it is now, Undo while the state
+/// can take it back, a product page to copy, a question to answer.
+class _Changes extends ConsumerWidget {
+  const _Changes({required this.outcomes, this.pounds = false});
+
+  final List<ActionOutcome> outcomes;
+  final bool pounds;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final DateTime now = clock.now();
+    final CoachState? state = ref.watch(coachStateProvider).value;
+    final Set<String> undoable = <String>{
+      for (final UndoRecord u in state?.undos ?? const <UndoRecord>[])
+        if (u.until.isAfter(now)) u.id,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final (int i, ActionOutcome o) in outcomes.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+            child: _ChangeRow(
+              outcome: o,
+              undo: o.undo != null && undoable.contains(o.undo) ? o.undo : null,
+              question: o.type == 'ask_intake' && o.applied
+                  ? _askedQuestion(o, state)
+                  : null,
+              answers: state?.intake.answers ?? const <String, IntakeAnswer>{},
+              pounds: pounds,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+IntakeQuestion? _askedQuestion(ActionOutcome o, CoachState? state) {
+  final String? summary = o.summary;
+  if (summary == null || state == null) return null;
+  for (final IntakeQuestion q in state.intake.coachQuestions) {
+    if (summary == 'Asked: ${q.text}') return q;
+  }
+  return null;
+}
+
+String _answerWords(IntakeAnswer a) {
+  if (a.skipped) return 'Skipped';
+  if (a.yes case final bool yes) return yes ? 'Yes' : 'No';
+  if (a.choices case final List<String> c when c.isNotEmpty) {
+    return c.join(', ');
+  }
+  if (a.number case final num n) {
+    return n == n.roundToDouble() ? '${n.round()}' : '$n';
+  }
+  return a.text ?? '';
+}
+
+class _ChangeRow extends ConsumerStatefulWidget {
+  const _ChangeRow({
+    required this.outcome,
+    required this.undo,
+    required this.question,
+    required this.answers,
+    required this.pounds,
+  });
+
+  final ActionOutcome outcome;
+  final String? undo;
+  final IntakeQuestion? question;
+  final Map<String, IntakeAnswer> answers;
+  final bool pounds;
+
+  @override
+  ConsumerState<_ChangeRow> createState() => _ChangeRowState();
+}
+
+const Map<String, String> _undoRefusals = <String, String>{
+  'gone': 'It can no longer be undone.',
+  'changed': 'Something since has changed it, so it can’t be undone.',
+  'offline': 'You’re offline. Try again once you’re back.',
+};
+
+class _ChangeRowState extends ConsumerState<_ChangeRow> {
+  bool _working = false;
+  String? _note;
+  bool _copied = false;
+
+  Future<void> _undo(String id) async {
+    setState(() {
+      _working = true;
+      _note = null;
+    });
+    final String? refused = await ref.read(coachTalkProvider).undo(id);
+    if (!mounted) return;
+    setState(() {
+      _working = false;
+      _note = refused == null
+          ? null
+          : _undoRefusals[refused] ?? 'That couldn’t be undone. Try again.';
+    });
+  }
+
+  Future<void> _copy(String link) async {
+    await Clipboard.setData(ClipboardData(text: link));
+    if (!mounted) return;
+    setState(() => _copied = true);
+  }
+
+  Future<void> _answer(IntakeQuestion q, IntakeAnswer a) async {
+    setState(() {
+      _working = true;
+      _note = null;
+    });
+    final IntakeSave saved = await ref
+        .read(intakeStoreProvider)
+        .update(answerEdit(q.id, a));
+    if (!mounted) return;
+    setState(() {
+      _working = false;
+      _note = switch (saved) {
+        IntakeSave.saved => null,
+        IntakeSave.offline =>
+          'Saved here; it reaches your coach once '
+              'you’re back online.',
+        _ => 'Not saved. Try again.',
+      };
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ActionOutcome o = widget.outcome;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final DialColors dial = DialColors.of(context);
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final bool refused = !o.applied;
+    final Color glyph = refused
+        ? (refusedForUpdate(o) ? scheme.onSurface : scheme.error)
+        : dial.muted;
+    final String? hint = outcomeHint(o);
+    final String? was = o.was;
+    final String? now = o.now;
+    final IntakeQuestion? q = widget.question;
+    final IntakeAnswer? answered = q == null ? null : widget.answers[q.id];
+
+    final TextStyle line = DialTypeScale.label.copyWith(
+      fontSize: 14,
+      height: 19 / 14,
+      color: refused ? dial.muted : scheme.onSurface,
+    );
+    final List<Widget> under = <Widget>[
+      if (was != null && now != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                was,
+                semanticsLabel: 'was $was',
+                style: DialTypeScale.bodyS.copyWith(
+                  color: dial.muted,
+                  decoration: TextDecoration.lineThrough,
+                  decorationColor: dial.muted,
+                ),
+              ),
+              Text(
+                now,
+                semanticsLabel: 'now $now',
+                style: DialTypeScale.label.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (hint != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            hint,
+            style: DialTypeScale.bodyS.copyWith(color: scheme.onSurface),
+          ),
+        ),
+      if (q != null && answered != null && !answered.skipped)
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Text(
+            'You answered: ${_answerWords(answered)}',
+            style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+          ),
+        ),
+      if (q != null && (answered == null || answered.skipped))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: _Answer(
+            question: q,
+            enabled: !_working,
+            onAnswer: (IntakeAnswer a) => _answer(q, a),
+          ),
+        ),
+      if (_note case final String note)
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Text(
+            note,
+            style: DialTypeScale.bodyS.copyWith(color: scheme.error),
+          ),
+        ),
+    ];
+
+    final List<Widget> actions = <Widget>[
+      if (o.link case final String link when o.applied)
+        _RowAction(
+          label: _copied ? 'Link copied' : 'Copy link',
+          onTap: () => _copy(link),
+        ),
+      if (widget.undo case final String id)
+        _RowAction(label: 'Undo', onTap: _working ? null : () => _undo(id)),
+    ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: dial.surface2,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(left: 12, right: actions.isEmpty ? 12 : 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: TrainIcon(_glyphFor(o), size: 16, color: glyph),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: 12,
+                  bottom: stacked && actions.isNotEmpty ? 2 : 12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(outcomeLine(o), style: line),
+                    ...under,
+                    if (stacked && actions.isNotEmpty)
+                      Wrap(spacing: 4, children: actions),
+                  ],
+                ),
+              ),
+            ),
+            if (!stacked && actions.isNotEmpty) ...actions,
           ],
         ),
       ),
@@ -854,32 +1483,37 @@ class _OutcomesState extends ConsumerState<_Outcomes> {
   }
 }
 
-/// The coach's side while a turn runs: still, so nothing loops on screen.
-class _Writing extends StatelessWidget {
-  const _Writing();
+/// A row's own small action: Undo, Copy link.
+class _RowAction extends StatelessWidget {
+  const _RowAction({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme type = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: DialSpace.s),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Semantics(
-          liveRegion: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: _bubbleShape(mine: false),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Center(
+              widthFactor: 1,
               child: Text(
-                CoachChatPage.thinking,
-                style: type.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
+                label,
+                style: DialTypeScale.label.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: onTap == null
+                      ? DialColors.of(context).muted
+                      : scheme.onSurface,
+                  decoration: TextDecoration.underline,
                 ),
               ),
             ),
@@ -890,51 +1524,103 @@ class _Writing extends StatelessWidget {
   }
 }
 
-class _Failed extends StatelessWidget {
-  const _Failed({required this.words, required this.onRetry});
+/// A question the coach asked, answered where it was asked when it is a
+/// choice or a yes or no; anything longer opens the intake.
+class _Answer extends StatelessWidget {
+  const _Answer({
+    required this.question,
+    required this.enabled,
+    required this.onAnswer,
+  });
 
-  final String words;
-  final VoidCallback? onRetry;
+  final IntakeQuestion question;
+  final bool enabled;
+  final ValueChanged<IntakeAnswer> onAnswer;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme type = Theme.of(context).textTheme;
+    final DateTime now = clock.now();
+    final TrainHue accent = TrainColors.of(context).accent;
+    return switch (question.kind) {
+      IntakeKind.yesNo => TrainChoiceChips<bool>(
+        options: const <(bool, String)>[(true, 'Yes'), (false, 'No')],
+        selected: const <bool>{},
+        dense: true,
+        hue: accent,
+        onTap: enabled
+            ? (bool yes) => onAnswer(IntakeAnswer(at: now, yes: yes))
+            : null,
+      ),
+      IntakeKind.choice => TrainChoiceChips<String>(
+        options: <(String, String)>[
+          for (final String c in question.choices) (c, c),
+        ],
+        selected: const <String>{},
+        dense: true,
+        hue: accent,
+        onTap: enabled
+            ? (String c) =>
+                  onAnswer(IntakeAnswer(at: now, choices: <String>[c]))
+            : null,
+      ),
+      _ => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TrainButton(
+          label: 'Answer',
+          kind: TrainButtonKind.outline,
+          expand: false,
+          onPressed: enabled
+              ? () => Navigator.of(context).pushNamed(IntakePage.route)
+              : null,
+        ),
+      ),
+    };
+  }
+}
+
+/// The coach's side while a turn runs: a live dot and what it is doing.
+class _Thinking extends StatelessWidget {
+  const _Thinking({required this.trigger, this.still = false});
+
+  final CoachTrigger? trigger;
+
+  /// Held still, where nothing on screen may loop (the player's sheet).
+  final bool still;
+
+  @override
+  Widget build(BuildContext context) {
+    final TrainColors train = TrainColors.of(context);
+    final DialColors dial = DialColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: DialSpace.s),
-      child: Semantics(
-        liveRegion: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.errorContainer,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-            child: Row(
-              children: <Widget>[
-                StrokeIcon(
-                  DialGlyph.alert,
-                  size: MediaQuery.textScalerOf(context).scale(18),
-                  color: scheme.onErrorContainer,
-                ),
-                const SizedBox(width: DialSpace.xs),
-                Expanded(
-                  child: Text(
-                    words,
-                    style: type.bodyMedium?.copyWith(
-                      color: scheme.onErrorContainer,
+      padding: const EdgeInsets.only(top: DialSpace.m, right: DialSpace.xl),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          liveRegion: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: train.accent.wash,
+              borderRadius: _bubble(mine: false),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 18, 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  TrainLiveDot(
+                    hue: train.accent,
+                    size: 9,
+                    t: still ? 0.4 : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${thinkingWords(trigger)}…',
+                      style: DialTypeScale.body.copyWith(color: dial.muted),
                     ),
                   ),
-                ),
-                TextButton(
-                  onPressed: onRetry,
-                  style: TextButton.styleFrom(
-                    foregroundColor: scheme.onErrorContainer,
-                  ),
-                  child: const Text(CoachChatPage.retry),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -943,8 +1629,566 @@ class _Failed extends StatelessWidget {
   }
 }
 
-/// The chat's pieces for the player's coach sheet, which shows this
-/// session's part of the same conversation.
+class _FailureNotice extends StatelessWidget {
+  const _FailureNotice({required this.failure, required this.onRetry});
+
+  final TalkFailure failure;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ({String title, String body, bool retry}) w = failureWords(failure);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DialSpace.xs),
+      child: Semantics(
+        liveRegion: true,
+        child: TrainNotice(
+          danger: failure != TalkFailure.enough,
+          icon: StrokeIcon(
+            failure == TalkFailure.offline
+                ? DialGlyph.cloudOff
+                : DialGlyph.alert,
+          ),
+          title: w.title,
+          body: w.body,
+          action: w.retry && onRetry != null ? CoachChatPage.retry : null,
+          onAction: onRetry,
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The composer
+
+class _Composer extends StatelessWidget {
+  const _Composer({
+    required this.controller,
+    required this.focus,
+    required this.canSend,
+    required this.enabled,
+    required this.onSend,
+    required this.quick,
+    required this.voice,
+    required this.micEnabled,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focus;
+  final bool canSend;
+  final bool enabled;
+  final VoidCallback onSend;
+
+  /// Null hides the quick replies.
+  final void Function(String? words)? quick;
+  final CoachVoice voice;
+  final bool micEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
+    final void Function(String? words)? quick = this.quick;
+    final OutlineInputBorder rim = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(DialRadius.tile + 4),
+      borderSide: BorderSide(color: dial.line),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ListenableBuilder(
+          listenable: voice,
+          builder: (BuildContext context, _) {
+            final bool talk = voice.speech != null;
+            if (!talk && quick == null) return const SizedBox(height: 8);
+            return Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 8),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(
+                  children: <Widget>[
+                    if (talk) CoachTalkToggle(voice: voice),
+                    if (quick != null)
+                      for (final (int i, (String label, String? words))
+                          in CoachChatPage.quickReplies.indexed)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: i == 0 && !talk ? 0 : 8,
+                          ),
+                          child: TrainChoiceChips<int>(
+                            options: <(int, String)>[(i, label)],
+                            selected: const <int>{},
+                            dense: true,
+                            onTap: (_) => quick(words),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                controller: controller,
+                focusNode: focus,
+                enabled: enabled,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: maxPersonMessage,
+                textCapitalization: TextCapitalization.sentences,
+                style: DialTypeScale.bodyL.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: theme.colorScheme.onSurface,
+                ),
+                decoration: InputDecoration(
+                  hintText: CoachChatPage.hint,
+                  hintStyle: DialTypeScale.bodyL.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: dial.muted,
+                  ),
+                  counterText: '',
+                  isDense: true,
+                  filled: true,
+                  fillColor: theme.colorScheme.surfaceContainerLow,
+                  contentPadding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
+                  border: rim,
+                  enabledBorder: rim,
+                  disabledBorder: rim,
+                  focusedBorder: rim.copyWith(
+                    borderSide: BorderSide(
+                      color: train.accent.fill,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+                onSubmitted: (_) {
+                  if (canSend) onSend();
+                },
+              ),
+            ),
+            CoachMicButton(voice: voice, enabled: micEnabled),
+            const SizedBox(width: 6),
+            Semantics(
+              label: CoachChatPage.send,
+              child: TrainRoundButton(
+                icon: const TrainIcon(TrainGlyph.up),
+                tooltip: CoachChatPage.send,
+                hue: canSend ? train.accent : null,
+                size: 46,
+                onPressed: canSend ? onSend : null,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// States with no thread
+
+/// A new person's conversation: an invitation to write, a few ways to
+/// start, and the intake while it waits.
+class _Empty extends StatelessWidget {
+  const _Empty({required this.intake, required this.onStarter});
+
+  final IntakeCardState? intake;
+  final ValueChanged<String> onStarter;
+
+  static const List<String> starters = <String>[
+    'What’s my week?',
+    'I can’t train on Friday',
+    'I only have 20 minutes today',
+    'I want to get stronger',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
+    final IntakeCardState? intake = this.intake;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        DialSpace.gutter,
+        DialSpace.xl,
+        DialSpace.gutter,
+        DialSpace.l,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: train.accent.wash,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: 64,
+              child: Center(
+                child: TrainIcon(
+                  TrainGlyph.coach,
+                  size: 30,
+                  color: train.accent.ink,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: DialSpace.m),
+          Semantics(
+            header: true,
+            child: Text(
+              CoachChatPage.emptyTitle,
+              style: DialTypeScale.displayL.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            CoachChatPage.empty,
+            style: DialTypeScale.bodyL.copyWith(
+              fontWeight: FontWeight.w400,
+              color: dial.muted,
+            ),
+          ),
+          const SizedBox(height: DialSpace.l),
+          const TrainSectionLabel('Start with'),
+          TrainChoiceChips<String>(
+            options: <(String, String)>[
+              for (final String s in starters) (s, s),
+            ],
+            selected: const <String>{},
+            onTap: onStarter,
+          ),
+          if (intake != null) ...<Widget>[
+            const SizedBox(height: DialSpace.xl),
+            _IntakeCard(state: intake),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _IntakeCard extends StatelessWidget {
+  const _IntakeCard({required this.state});
+
+  final IntakeCardState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (String title, String detail, String action) = switch (state) {
+      IntakeCardState.start => (
+        'Brief your coach',
+        'About 15 minutes: your goals, body, time and kit. Skip anything.',
+        'Start',
+      ),
+      IntakeCardState.resume => (
+        'Finish briefing your coach',
+        'It picks up where you stopped.',
+        'Carry on',
+      ),
+      IntakeCardState.reask => (
+        'Where you are now',
+        'Five minutes of fresh numbers, so your coach plans from today.',
+        'Update',
+      ),
+    };
+    return TrainCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: TrainInboxRow(
+        icon: const TrainIcon(TrainGlyph.coach),
+        hue: TrainColors.of(context).accent,
+        title: title,
+        detail: detail,
+        action: action,
+        onTap: () => Navigator.of(context).pushNamed(
+          state == IntakeCardState.reask
+              ? IntakePage.reaskRoute
+              : IntakePage.route,
+        ),
+      ),
+    );
+  }
+}
+
+/// The coach can't be reached from this account or build: why, what
+/// reaching it shares, and the way to turn it on.
+class _CoachOff extends StatelessWidget {
+  const _CoachOff({required this.allowed, this.centred = false});
+
+  final bool allowed;
+  final bool centred;
+
+  static const String shares =
+      'Talking to your coach sends Penchant’s server and Anthropic’s Claude '
+      'your words with your age, weight, training days and kit, your intake '
+      'answers, its notes on you, your plan for the next two weeks, the last '
+      'four weeks’ sessions with your notes, your meals for the last week '
+      'and your last 20 messages, and Health, habits and calendar busy times '
+      'if they are on in Coach settings.';
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Widget card = TrainCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            'YOUR COACH IS OFF',
+            style: TrainTypeScale.eyebrow.copyWith(
+              color: DialColors.of(context).muted,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            allowed
+                ? 'Your coach can’t be reached from this build'
+                : 'Add and verify an email to talk to your coach',
+            style: DialTypeScale.displayM.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            shares,
+            style: DialTypeScale.body.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: DialSpace.m),
+          if (!allowed)
+            TrainButton(
+              label: 'Add an email',
+              onPressed: () =>
+                  Navigator.of(context).pushNamed('/settings/account'),
+            ),
+          TrainButton(
+            label: 'Coach settings',
+            kind: TrainButtonKind.quiet,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const TrainSettingsPage(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!centred) {
+      return Padding(
+        padding: const EdgeInsets.only(top: DialSpace.xs),
+        child: card,
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        DialSpace.gutter,
+        DialSpace.l,
+        DialSpace.gutter,
+        DialSpace.l,
+      ),
+      child: card,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Beside the thread on a wide window
+
+class _Side extends StatelessWidget {
+  const _Side({
+    required this.state,
+    required this.callable,
+    required this.allowed,
+    required this.now,
+  });
+
+  final CoachState? state;
+  final bool callable;
+  final bool allowed;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final CoachState? s = state;
+    final IntakeCardState? intake = s == null
+        ? null
+        : intakeCardState(s.intake, now);
+    final List<Commitment> promises = <Commitment>[
+      for (final Commitment c in s?.commitments ?? const <Commitment>[])
+        if (c.status == CommitStatus.open) c,
+    ]..sort((Commitment a, Commitment b) => a.by.compareTo(b.by));
+    final List<MemoryNote> notes = (s?.memory ?? const <MemoryNote>[]).reversed
+        .take(6)
+        .toList();
+    final TextStyle label = DialTypeScale.label.copyWith(
+      fontSize: 14,
+      color: theme.colorScheme.onSurface,
+    );
+    final TextStyle small = DialTypeScale.bodyS.copyWith(color: dial.muted);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        DialSpace.s,
+        DialSpace.xs,
+        DialSpace.gutter,
+        DialSpace.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (intake != null && callable) ...<Widget>[
+            _IntakeCard(state: intake),
+            const SizedBox(height: DialSpace.xl),
+          ],
+          const TrainSectionLabel('How your coach works'),
+          TrainCard(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  !callable
+                      ? 'Off'
+                      : (s?.runsPlan ?? false)
+                      ? 'Runs your plan'
+                      : 'Changes your plan when you ask',
+                  style: label,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  !callable
+                      ? (allowed
+                            ? 'It can’t be reached from this build.'
+                            : 'It needs an account with a verified email.')
+                      : (s?.runsPlan ?? false)
+                      ? 'It writes your weeks, answers after each session '
+                            'and checks in without being asked.'
+                      : 'It writes nothing until you message it.',
+                  style: small,
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TrainButton(
+                    label: 'Coach settings',
+                    kind: TrainButtonKind.quiet,
+                    expand: false,
+                    flush: true,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TrainSettingsPage(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (promises.isNotEmpty) ...<Widget>[
+            const SizedBox(height: DialSpace.xl),
+            TrainSectionLabel(
+              'Your promises',
+              trailing: TrainTag('${promises.length}'),
+            ),
+            TrainCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: TrainRows(
+                inset: 16,
+                children: <Widget>[
+                  for (final Commitment c in promises)
+                    _SideRow(
+                      glyph: TrainGlyph.flag,
+                      title: c.what,
+                      detail: dueWords(c.by, now),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (notes.isNotEmpty) ...<Widget>[
+            const SizedBox(height: DialSpace.xl),
+            const TrainSectionLabel('What your coach remembers'),
+            TrainCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: TrainRows(
+                inset: 16,
+                children: <Widget>[
+                  for (final MemoryNote n in notes)
+                    _SideRow(glyph: TrainGlyph.coach, title: n.note),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SideRow extends StatelessWidget {
+  const _SideRow({required this.glyph, required this.title, this.detail});
+
+  final TrainGlyph glyph;
+  final String title;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: TrainIcon(glyph, size: 16, color: dial.muted),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: DialTypeScale.body.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  if (detail != null)
+                    Text(
+                      detail!,
+                      style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// For the player's coach sheet, which shows this session's part of the same
+// conversation.
+
 class CoachThreadBubble extends StatelessWidget {
   const CoachThreadBubble({
     super.key,
@@ -957,14 +2201,15 @@ class CoachThreadBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _Bubble(message: message, joined: joined);
+      _MessageView(message: message, joined: joined);
 }
 
 class CoachThreadWriting extends StatelessWidget {
   const CoachThreadWriting({super.key});
 
   @override
-  Widget build(BuildContext context) => const _Writing();
+  Widget build(BuildContext context) =>
+      const _Thinking(trigger: null, still: true);
 }
 
 class CoachThreadFailed extends StatelessWidget {
@@ -978,5 +2223,17 @@ class CoachThreadFailed extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => _Failed(words: words, onRetry: onRetry);
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: DialSpace.s),
+    child: Semantics(
+      liveRegion: true,
+      child: TrainNotice(
+        danger: true,
+        icon: const StrokeIcon(DialGlyph.alert),
+        title: words,
+        action: onRetry == null ? null : CoachChatPage.retry,
+        onAction: onRetry,
+      ),
+    ),
+  );
 }

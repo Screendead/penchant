@@ -17,6 +17,7 @@ import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/chat_words.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -109,6 +110,9 @@ void main() {
                 AsyncData<List<StoredMessage>>(_chat),
               ),
               proactiveCoachProvider.overrideWith(() => _Fixed(scene.value)),
+              coachCallProvider.overrideWithValue(
+                (Map<String, Object?> data, Duration timeout) async => null,
+              ),
             ],
             child: RepaintBoundary(
               key: frame,
@@ -121,13 +125,16 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        // The thinking dot loops, so the page never settles.
+        for (int i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         expect(tester.takeException(), isNull);
         expect(
           find.text(
             scene.key == 'running'
-                ? CoachChatPage.thinking
-                : CoachChatPage.failed(TalkFailure.offline.words),
+                ? '${thinkingWords(null)}…'
+                : failureWords(TalkFailure.offline).title,
           ),
           findsOneWidget,
         );

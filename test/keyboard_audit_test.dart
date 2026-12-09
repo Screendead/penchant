@@ -59,7 +59,6 @@ import 'package:tracker/widgets/note_panels.dart';
 import 'package:tracker/widgets/place_sheet.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/providers/train_provider.dart';
-import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/actions.dart';
@@ -71,8 +70,11 @@ import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/loads_editor_page.dart';
+import 'package:tracker/train/settings/more_pages.dart';
+import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/train_setup.dart';
-import 'package:tracker/train/widgets/coach_card.dart';
+import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/trigger_picker.dart';
 import 'package:tracker/widgets/what_was_going_on_sheet.dart';
@@ -736,7 +738,7 @@ void main() {
               coachStateProvider.overrideWithValue(
                 const AsyncData<CoachState?>(null),
               ),
-            ], home: const TrainSettingsPage()),
+            ], home: const TrainAboutPage()),
           );
           await t.pump();
         },
@@ -744,7 +746,57 @@ void main() {
           _Field('year of birth', _plain(find.byType(TextField).first)),
           _Field('weight', _plain(find.byType(TextField).last)),
         ],
-        action: find.widgetWithText(FilledButton, 'Save'),
+        action: find.widgetWithText(TrainButton, TrainAboutPage.save),
+      ),
+    );
+  });
+
+  testWidgets('train first run', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'train first run',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+              offlineProvider.overrideWith((ref) => Stream.value(false)),
+              claudeAllowedProvider.overrideWithValue(true),
+              coachStateProvider.overrideWithValue(
+                const AsyncData<CoachState?>(null),
+              ),
+            ], home: const TrainFirstRun()),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('year of birth', _plain(find.byType(TextField))),
+        ],
+        action: find.widgetWithText(TrainButton, TrainFirstRun.next),
+      ),
+    );
+  });
+
+  testWidgets('a weight the loads editor does not list', (
+    WidgetTester tester,
+  ) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'a weight the loads editor does not list',
+        open: (WidgetTester t) => _openRoute(
+          t,
+          <Override>[],
+          (BuildContext c) => askForWeight(
+            c,
+            title: LoadsEditorPage.otherPlate,
+            label: LoadsEditorPage.plateLabel,
+            pounds: false,
+            refuse: (double _) => null,
+          ),
+        ),
+        fields: <_Field>[_Field('weight', _plain(find.byType(TextField)))],
+        action: find.widgetWithText(TrainButton, 'Add'),
       ),
     );
   });
@@ -770,25 +822,6 @@ void main() {
           _Field('short answer', _plain(find.byType(TextField).last)),
         ],
         action: find.widgetWithText(FilledButton, IntakePage.next),
-      ),
-    );
-  });
-
-  testWidgets('ask your coach', (WidgetTester tester) async {
-    _report(
-      await _audit(
-        tester,
-        surface: 'ask your coach',
-        open: (WidgetTester t) => _openRoute(
-          t,
-          <Override>[],
-          (BuildContext c) => CoachAskSheet.show(
-            c,
-            onAsk: (String _) async => const CoachFailed(CoachFailure.other),
-          ),
-        ),
-        fields: <_Field>[_Field('question', _plain(find.byType(TextField)))],
-        action: find.widgetWithText(FilledButton, CoachAskSheet.send),
       ),
     );
   });

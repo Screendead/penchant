@@ -345,7 +345,7 @@ class ProactiveView {
 
   final bool running;
 
-  /// The turn that failed, for Retry.
+  /// The turn running, or the one that failed, for Retry.
   final TurnAsk? ask;
   final TalkFailure? failure;
 }
@@ -366,15 +366,17 @@ class ProactiveCoach extends Notifier<ProactiveView> {
   /// The failed turn was retried from the chat.
   void clearFailure() => state = const ProactiveView();
 
-  /// Runs at each open of Train, and for a tapped coach notice.
-  Future<void> open({CoachTrigger? tapped}) async {
+  /// Runs at each open of Train, and for a tapped coach notice. Without
+  /// [turn] it closes the days and stores the medals but starts no turn:
+  /// the debrief of a session just logged asks for its own.
+  Future<void> open({CoachTrigger? tapped, bool turn = true}) async {
     if (_opening) {
       _waitingTap = tapped ?? _waitingTap;
       return;
     }
     _opening = true;
     try {
-      await _open(tapped);
+      await _open(tapped, turn);
     } catch (e, stack) {
       reportError(e, stack, context: 'while opening the coach');
     } finally {
@@ -385,7 +387,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     if (next != null && ref.mounted) await open(tapped: next);
   }
 
-  Future<void> _open(CoachTrigger? tapped) async {
+  Future<void> _open(CoachTrigger? tapped, bool ask) async {
     final String? uid = ref.read(userProvider).value?.uid;
     if (uid == null) return;
     final CoachState? read = await settledValue<CoachState?>(
@@ -419,7 +421,8 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       _failedDay = today;
       _failed = 0;
     }
-    final ProactiveTurn? turn = talk.busy || ref.read(coachCallProvider) == null
+    final ProactiveTurn? turn =
+        !ask || talk.busy || ref.read(coachCallProvider) == null
         ? null
         : dueTurn(
             state: read,
@@ -492,7 +495,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     }
 
     if (turn == null || !ref.mounted) return;
-    state = const ProactiveView(running: true);
+    state = ProactiveView(running: true, ask: turn.ask);
     TalkResult result;
     try {
       result = await talk.turn(turn.ask, written: written);
