@@ -361,3 +361,122 @@ test('coachTalk never throws', async () => {
   assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'max_tokens', usage, content: [] }]), request())).reason, 'max_tokens');
   assert.equal((await talk.coachTalk(scripted([null]), request())).reason, 'refusal');
 });
+
+// A Train 2 device's request: every new key, a breach under way.
+const train2 = () => {
+  const r = request();
+  r.caps = ['train2'];
+  r.triggers = ['breach'];
+  delete r.text;
+  r.profile.loads = { db: [2.5, 5, 7.5, 10, 12.5], db2: [2.5, 5], kb: [] };
+  r.menu = JSON.parse(JSON.stringify(fixture.menu));
+  r.plan.days[0].sessions[0].spec = {
+    kind: 'strength',
+    title: 'Strength A',
+    warmup: [{ variant: 'warm-up', seconds: 300, moves: [{ id: 'mobility', seconds: 120 }, { id: 'walk', seconds: 180 }] }],
+    groups: [{ rounds: 1, steps: [{ variant: 'goblet-squat-db', sets: 3, reps: '8-12', kg: 10, bounds: { kg: { low: 7.5, high: 12.5 }, reps: { low: 5 } } }] }],
+    hrStop: 90,
+  };
+  r.logs = [{
+    ref: '2026-12-07/1', day: '2026-12-07', title: 'Strength A', outcome: 'done',
+    feedback: { enjoy: 4, load: 'easy', steps: [{ step: 1, feel: 'pain' }], pain: ['knee'], blockers: ['sleep'], next: 'more' },
+    breaches: [{ kind: 'reps_high', step: 1, value: 18, verdict: 'carry_on', by: 'coach' }, { kind: 'hr_high', step: 2, verdict: 'rest', by: 'device' }],
+  }];
+  r.live = {
+    ...live(),
+    spec: r.plan.days[0].sessions[0].spec,
+    step: 1,
+    sets: [{ step: 1, reps: 10, kg: 10 }],
+    hr: { now: 171, mean30: 168.5, peak: 174, max: 182, series: [150, 158, 166, 171] },
+    breach: { kind: 'hr_stop', step: 1, value: 171, high: 90, count: 1 },
+  };
+  return r;
+};
+
+test('validInput takes a Train 2 request and holds its new keys to the contract', () => {
+  assert.deepEqual(talk.validInput(train2()), train2());
+  const bad = [
+    (r) => { delete r.live.breach; },
+    (r) => { r.caps = ['Train 2']; },
+    (r) => { r.caps = Array(9).fill('x'); },
+    (r) => { r.profile.loads.db = [10, 5]; },
+    (r) => { r.profile.loads.bar = [20]; },
+    (r) => { r.menu[0].load = 'cable'; },
+    (r) => { r.logs[0].feedback.mood = 3; },
+    (r) => { r.logs[0].feedback.pain = ['heart']; },
+    (r) => { r.logs[0].breaches[0].verdict = 'panic'; },
+    (r) => { r.live.hr.series = Array(61).fill(150); },
+    (r) => { r.live.hr.series = [150.5]; },
+    (r) => { r.live.breach.kind = 'pace_low'; },
+    (r) => { r.live.sets = Array(25).fill({ step: 0 }); },
+    (r) => { r.plan.days[0].sessions[0].spec.hrStop = 130; },
+    (r) => { r.plan.days[0].sessions[0].spec.groups[0].steps[0].bounds.pace = { low: 5 }; },
+  ];
+  for (const change of bad) {
+    const r = train2();
+    change(r);
+    assert.equal(talk.validInput(r), null, change.toString());
+  }
+  const retry = train2();
+  retry.triggers = ['retry'];
+  retry.retryOf = 'breach';
+  delete retry.live.breach;
+  assert.equal(talk.validInput(retry), null);
+});
+
+test('a breach turn is Sonnet, two calls and 25 s at most', async () => {
+  const r = train2();
+  r.triggers = ['breach', 'weekStart'];
+  assert.equal(talk.modelFor(r), talk.MODEL);
+  const timeouts = [];
+  const client = scripted([
+    { stop_reason: 'tool_use', usage, content: [use('a', 'decide', { verdict: 'carry_on', why: 'Fine.' })] },
+    { stop_reason: 'tool_use', usage, content: [use('b', 'decide', { verdict: 'rest', why: 'Sit and breathe for a minute.', restSec: 60 })] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Never sent.' }] },
+  ]);
+  const create = client.messages.create;
+  client.messages.create = (body, options) => {
+    timeouts.push(options.timeout);
+    return create(body);
+  };
+  const turn = await talk.coachTalk(client, train2());
+  assert.equal(turn.reason, 'ok');
+  assert.equal(turn.rounds, 2);
+  assert.ok(timeouts.every((t) => t <= 25000));
+  assert.match(client.sent[1].messages.at(-1).content[0].content, /^Refused: stop_verdict/);
+  // The second call fixed the decide and had no call left for words.
+  assert.deepEqual(turn.reply, {
+    message: 'Sit and breathe for a minute.',
+    actions: [{ verdict: 'rest', why: 'Sit and breathe for a minute.', restSec: 60, type: 'decide' }],
+  });
+});
+
+test('a breach turn without a decide is refused, and an end_session there is its decide', async () => {
+  const none = await talk.coachTalk(
+    scripted([{ stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Slow down.' }] }]),
+    train2(),
+  );
+  assert.equal(none.reason, 'no_decide');
+  const ended = await talk.coachTalk(
+    scripted([
+      { stop_reason: 'tool_use', usage, content: [use('a', 'end_session', { why: 'Your heart stays at the ceiling.' })] },
+      { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'That is enough for today.' }] },
+    ]),
+    train2(),
+  );
+  assert.deepEqual(ended.reply.actions, [{ type: 'decide', verdict: 'end', why: 'Your heart stays at the ceiling.' }]);
+});
+
+test('a load they do not have is refused with their two nearest, found through the plan', async () => {
+  const r = train2();
+  r.triggers = ['message'];
+  r.text = 'Heavier on Wednesday.';
+  delete r.live;
+  const client = scripted([
+    { stop_reason: 'tool_use', usage, content: [use('a', 'adjust_dose', { session: '2026-12-09/1', step: 1, kg: 11 })] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Kept at 10 kg.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, r);
+  assert.equal(turn.refused, 1);
+  assert.match(client.sent[1].messages.at(-1).content[0].content, /^Refused: load .*nearest loads for Goblet squat are 10 and 12\.5 kg/);
+});
