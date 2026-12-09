@@ -1052,7 +1052,12 @@ final class EndSession extends CoachAction {
 /// reason: the coach's answer to a turn whose `live` carries a breach, and
 /// refused as `no_breach` anywhere else. It leaves no undo.
 final class Decide extends CoachAction {
-  const Decide({required this.verdict, required this.why, this.restSec});
+  const Decide({
+    required this.verdict,
+    required this.why,
+    this.restSec,
+    this.restUnread = false,
+  });
 
   final BreachVerdict verdict;
 
@@ -1061,6 +1066,10 @@ final class Decide extends CoachAction {
 
   /// How long to rest, 15 to 600 seconds: [BreachVerdict.rest] needs it.
   final int? restSec;
+
+  /// A rest was given that did not read: [checkAction] refuses it as
+  /// `rest_sec`. Never written.
+  final bool restUnread;
 
   @override
   String get type => 'decide';
@@ -1077,20 +1086,91 @@ final class Decide extends CoachAction {
     final BreachVerdict? verdict = BreachVerdict.read(m['verdict']);
     final String? why = textIn(m['why'], 240);
     if (verdict == null || why == null) return null;
+    final int? restSec = intIn(m['restSec'], 15, 600);
     return Decide(
       verdict: verdict,
       why: why,
-      restSec: intIn(m['restSec'], 15, 600),
+      restSec: restSec,
+      restUnread: m['restSec'] != null && restSec == null,
     );
   }
 }
 
-/// [actions] as a reply to a breach reads them: an `end_session` there is
-/// the decision to end.
-List<CoachAction> breachReply(List<CoachAction> actions) => <CoachAction>[
-  for (final CoachAction a in actions)
-    a is EndSession ? Decide(verdict: BreachVerdict.end, why: a.why) : a,
+/// The session under way as a turn's request carried it: what a reply's
+/// actions on it are checked against.
+class LiveContext {
+  const LiveContext({required this.ref, this.spec, this.breach});
+
+  final String ref;
+
+  /// The session as served when the turn was asked.
+  final SessionSpec? spec;
+
+  /// The bound that broke, on a turn that carried one.
+  final BreachKind? breach;
+
+  /// From the request's `live`; null when there is none.
+  static LiveContext? fromJson(Object? live) {
+    if (live is! Map) return null;
+    final Object? ref = live['ref'];
+    if (ref is! String) return null;
+    return LiveContext(
+      ref: ref,
+      spec: SessionSpec.fromJson(live['spec']),
+      breach: BreachKind.read(mapIn(live['breach'])['kind']),
+    );
+  }
+}
+
+/// [actions] as the reply to a turn that carried [live] reads them: where a
+/// bound broke, an `end_session` is the decision to end.
+List<CoachAction> turnActions(List<CoachAction> actions, LiveContext? live) =>
+    live?.breach == null
+    ? actions
+    : <CoachAction>[
+        for (final CoachAction a in actions)
+          a is EndSession ? Decide(verdict: BreachVerdict.end, why: a.why) : a,
+      ];
+
+/// What a reply to a breach may hold: the decision, a change to the session
+/// under way, and a note.
+const List<String> breachTurnTypes = <String>[
+  'decide',
+  'adjust_dose',
+  'swap_exercise',
+  'remember',
 ];
+
+/// Why each of a reply's [actions] cannot apply whatever the stored state,
+/// or null, as functions/coach_talk.js checks them: [checkAction] on each
+/// as [turnActions] reads it, and one `decide` a turn.
+List<String?> checkReply(
+  List<CoachAction> actions,
+  CoachMenu menu,
+  DateTime now, {
+  Iterable<String> habits = const <String>[],
+  CoachLoads? loads,
+  LiveContext? live,
+}) {
+  bool decided = false;
+  return <String?>[
+    for (final CoachAction a in turnActions(actions, live))
+      () {
+        final String? why = checkAction(
+          a,
+          menu,
+          now,
+          habits: habits,
+          loads: loads,
+          live: live,
+        );
+        if (why != null || a is! Decide) return why;
+        if (decided) return 'one_decide';
+        decided = true;
+        return null;
+      }(),
+  ];
+}
 
 /// The Monday of [day]'s week.
 DateTime mondayOf(DateTime day) =>
@@ -1100,19 +1180,34 @@ DateTime mondayOf(DateTime day) =>
 /// checks of docs/fitness/coach-contract.md that need only the menu and the
 /// clock. Past days are never touched. A notification may name none of
 /// [habits]. A step's load must be one of [loads], where the person set
-/// their kit's up. [breach] is the breach the turn was asked about, which
-/// a `decide` needs.
+/// their kit's up. [live] is the session under way, when the turn came from
+/// the player: a dose change naming it is checked against its step, a
+/// `decide` needs its breach, and a reply to a breach takes only
+/// [breachTurnTypes], its changes on that session alone.
 String? checkAction(
   CoachAction action,
   CoachMenu menu,
   DateTime now, {
   Iterable<String> habits = const <String>[],
   CoachLoads? loads,
-  BreachKind? breach,
+  LiveContext? live,
 }) {
   final DateTime today = startOfDay(now);
   bool past(DateTime day) => daysBetween(today, day) < 0;
   bool tooFar(DateTime day) => daysBetween(today, day) > planAheadDays;
+  // An action whose type did not read, or past the reply's limit, keeps
+  // that reason whatever the turn.
+  final bool typed =
+      action is! RefusedAction ||
+      (action.reason == 'shape' && action.type != '?');
+  if (live != null && live.breach != null && typed) {
+    if (!breachTurnTypes.contains(action.type)) return 'breach_turn';
+    if (action
+        case SwapExercise(:final SessionRef session) ||
+            AdjustDose(:final SessionRef session) when '$session' != live.ref) {
+      return 'breach_turn';
+    }
+  }
   switch (action) {
     case RefusedAction(:final String reason):
       return reason;
@@ -1155,9 +1250,32 @@ String? checkAction(
       if (from == to) return 'same';
     case AdjustDose(:final SessionRef session, :final String? unread):
       if (past(session.day)) return 'past';
-      if (unread != null) return unread;
+      // The step it names, where the turn carried the session: the stored
+      // plan's are checked when the change is applied.
+      final List<StepSpec> steps = live != null && '$session' == live.ref
+          ? live.spec?.steps ?? const <StepSpec>[]
+          : const <StepSpec>[];
+      final MenuItem? item = action.step < steps.length
+          ? menu[steps[action.step].variant]
+          : null;
+      if (item != null &&
+          item.variantClass != VariantClass.cardio &&
+          (action.seconds ?? 0) > maxMobilitySeconds) {
+        return 'dose';
+      }
+      if (unread == 'load') return 'load';
+      if (action.kg case final double kg when item != null) {
+        final String? why = checkLoad(kg, item, loads);
+        if (why != null) return why;
+      }
+      if (unread == 'bounds') return 'bounds';
+      if (action.bounds case final StepBounds b when item != null) {
+        if (!boundsSuit(b, item)) return 'bounds';
+      }
     case Decide(:final BreachVerdict verdict, :final int? restSec):
+      final BreachKind? breach = live?.breach;
       if (breach == null) return 'no_breach';
+      if (action.restUnread) return 'rest_sec';
       if (verdict == BreachVerdict.rest && restSec == null) return 'rest_sec';
       if (breach == BreachKind.hrStop &&
           (verdict == BreachVerdict.carryOn || verdict == BreachVerdict.push)) {

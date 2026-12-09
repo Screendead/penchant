@@ -9,6 +9,7 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 
 final Map<String, Object?> _fixture =
@@ -23,6 +24,7 @@ CoachMenu _menuOf(List<Object?> raw) => CoachMenu(<MenuItem>[
         name: m['name']! as String,
         variantClass: VariantClass.values.byName(m['class']! as String),
         perSide: m['perSide'] == true,
+        load: LoadKind.read(m['load']),
       ),
 ]);
 
@@ -138,25 +140,44 @@ void main() {
 
     for (final Object? raw in _fixture['cases']! as List<Object?>) {
       final Map<String, Object?> c = raw! as Map<String, Object?>;
+      // What the turn's request carried: its caps, the kit's loads and the
+      // session under way.
+      final Map<String, Object?> context =
+          c['context'] as Map<String, Object?>? ?? const <String, Object?>{};
+      // An app this build is not: the server alone answers for it.
+      if (context['caps'] case final List<Object?> caps
+          when !caps.contains('train2')) {
+        continue;
+      }
       test('${c['name']}', () {
         final CoachReply? reply = CoachReply.fromJson(c['reply']);
         expect(reply == null ? 'shape' : 'ok', c['expect']);
         if (reply == null) return;
-        expect(<String?>[
-          for (final CoachAction a in reply.actions)
-            a is RefusedAction
-                ? a.reason
-                : checkAction(
-                    a,
-                    menu,
-                    at,
-                    habits: <String>[
-                      for (final Object? h
-                          in _fixture['habits']! as List<Object?>)
-                        h! as String,
+        expect(
+          checkReply(
+            reply.actions,
+            menu,
+            at,
+            habits: <String>[
+              for (final Object? h in _fixture['habits']! as List<Object?>)
+                h! as String,
+            ],
+            loads: switch (context['loads']) {
+              final Map<String, Object?> lists => CoachLoads(
+                <LoadKind, List<double>>{
+                  for (final MapEntry<String, Object?> e in lists.entries)
+                    LoadKind.values.byName(e.key): <double>[
+                      for (final Object? kg in e.value! as List<Object?>)
+                        (kg! as num).toDouble(),
                     ],
-                  ),
-        ], c['actions']);
+                },
+              ),
+              _ => null,
+            },
+            live: LiveContext.fromJson(context['live']),
+          ),
+          c['actions'],
+        );
       });
     }
   });

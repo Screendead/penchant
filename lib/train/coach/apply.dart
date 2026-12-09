@@ -61,7 +61,9 @@ class _Refused implements Exception {
 /// sessions. [newMessageId] names the messages a verdict or commendation
 /// writes. A notification may name none of [habits]. A step's load must be
 /// one of [loads], where the person set their kit's up; a `load` refusal's
-/// summary names the two nearest. Each applied action but a verdict or
+/// summary names the two nearest. [live] is the session under way on a turn
+/// from the player, whose own changes the player takes: in a reply to a
+/// breach nothing here applies but a note. Each applied action but a verdict or
 /// commendation (those stay, Jack's call) leaves an [UndoRecord].
 Applied applyActions({
   required CoachState state,
@@ -73,6 +75,7 @@ Applied applyActions({
   required String Function() newMessageId,
   Iterable<String> habits = const <String>[],
   CoachLoads? loads,
+  LiveContext? live,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
@@ -84,6 +87,7 @@ Applied applyActions({
       now,
       habits: habits,
       loads: loads,
+      live: live,
     );
     if (stateless != null) {
       outcomes.add(

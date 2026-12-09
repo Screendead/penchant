@@ -95,12 +95,8 @@ class MoveSpec {
     final Map<String, Object?> m = mapIn(json);
     final Object? id = m['id'];
     final int? seconds = intIn(m['seconds'], 10, 600);
-    if (id is! String ||
-        id.length > variantIdMax ||
-        !variantIdPattern.hasMatch(id) ||
-        seconds == null) {
-      return null;
-    }
+    // Any id reads: one that is no menu id is refused as off the menu.
+    if (id is! String || seconds == null) return null;
     return MoveSpec(id: id, seconds: seconds);
   }
 
@@ -497,11 +493,11 @@ const int maxSessionMinutes = 240;
 
 /// Why [step] cannot be served from [menu], or null. [loads] are the loads
 /// the kit can be set to, when the person set them up: a step's load must
-/// then be one of its item's.
+/// then be one of its item's. In the order functions/coach_talk.js checks,
+/// so both name the same fault of a step with several.
 String? checkStep(StepSpec step, CoachMenu menu, {CoachLoads? loads}) {
   final MenuItem? item = menu[step.variant];
   if (item == null) return 'off_menu';
-  if (step.unread case final String why) return why;
   final bool strength = item.variantClass == VariantClass.strength;
   switch (item.variantClass) {
     case VariantClass.strength:
@@ -518,30 +514,48 @@ String? checkStep(StepSpec step, CoachMenu menu, {CoachLoads? loads}) {
       if (step.zone?.type == ZoneType.rir) return 'zone';
     case VariantClass.mobility:
       if (step.seconds == null || step.sets != null) return 'dose';
-      if (step.seconds! > maxMobilitySeconds) return 'dose';
       final Zone? z = step.zone;
       if (z != null && z.type != ZoneType.rpe) return 'zone';
+      if (step.seconds! > maxMobilitySeconds) return 'dose';
   }
+  if (step.unread == 'load') return 'load';
   if (step.kg case final double kg) {
-    final LoadKind? kind = item.load;
-    if (!strength || kind == null) return 'load';
-    if (loads != null && !loads.allows(kind, kg)) return 'load';
+    final String? why = checkLoad(kg, item, loads);
+    if (why != null) return why;
   }
+  if (step.unread == 'moves') return 'moves';
   if (step.moves.isNotEmpty) {
     if (strength) return 'moves';
-    final int sum = step.moves.fold(0, (int n, MoveSpec m) => n + m.seconds);
-    if (sum != step.seconds) return 'moves';
     for (final MoveSpec m in step.moves) {
       final MenuItem? move = menu[m.id];
       if (move == null) return 'off_menu';
       if (move.variantClass == VariantClass.strength) return 'moves';
     }
+    final int sum = step.moves.fold(0, (int n, MoveSpec m) => n + m.seconds);
+    if (sum != step.seconds) return 'moves';
   }
+  if (step.unread == 'bounds') return 'bounds';
   if (step.bounds case final StepBounds b) {
-    if (!strength && (b.kg != null || b.reps != null)) return 'bounds';
+    if (!boundsSuit(b, item)) return 'bounds';
   }
   return null;
 }
+
+/// `load` when a step of [item] cannot be set to [kg]: the item takes no
+/// load, or [loads] holds its list and [kg] is not in it.
+String? checkLoad(double kg, MenuItem item, CoachLoads? loads) {
+  final LoadKind? kind = item.load;
+  if (item.variantClass != VariantClass.strength || kind == null) {
+    return 'load';
+  }
+  return loads == null || loads.allows(kind, kg) ? null : 'load';
+}
+
+/// Whether [bounds] can hold a step of [item]: a load's and a rep count's
+/// ranges are for strength steps only.
+bool boundsSuit(StepBounds bounds, MenuItem item) =>
+    item.variantClass == VariantClass.strength ||
+    (bounds.kg == null && bounds.reps == null);
 
 /// The session's length as the plan shows it: timed steps as they are, each
 /// strength set as 40 s of work (both sides when per side; a hold's longest
@@ -584,12 +598,12 @@ String? checkSession(SessionSpec spec, CoachMenu menu, {CoachLoads? loads}) {
     final String? why = checkStep(s, menu, loads: loads);
     if (why != null) return why;
   }
-  if (spec.unread case final String why) return why;
   final bool anyStrength = all.any(
     (StepSpec s) => menu[s.variant]!.variantClass == VariantClass.strength,
   );
   if (spec.kind == SessionKind.strength && !anyStrength) return 'kind';
   if (spec.kind != SessionKind.strength && anyStrength) return 'kind';
+  if (spec.unread case final String why) return why;
   final int minutes = estimateMinutes(spec, menu);
   if (minutes < minSessionMinutes || minutes > maxSessionMinutes) {
     return 'minutes';

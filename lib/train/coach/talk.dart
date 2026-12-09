@@ -17,16 +17,15 @@ import 'package:tracker/firebase_init.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
-import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
-import 'package:tracker/train/coach/read.dart' show mapIn;
 import 'package:tracker/train/coach/rewards.dart' show LedgerEntry;
-import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
+import 'package:tracker/train/coach/session_spec.dart'
+    show SessionRef, StepSpec;
 import 'package:tracker/train/coach/shares.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/turn.dart';
@@ -300,11 +299,9 @@ class CoachTalk {
     );
     // Read from the request, not the player: a heart-rate breach the
     // request may not carry is one the coach was not told of.
-    final BreachKind? breach = BreachKind.read(
-      mapIn(mapIn(request['live'])['breach'])['kind'],
-    );
+    final LiveContext? context = LiveContext.fromJson(request['live']);
     final bool breachTurn = ask.triggers.contains(CoachTrigger.breach);
-    if (breachTurn && breach == null) {
+    if (breachTurn && context?.breach == null) {
       return const TalkResult.failed(TalkFailure.other);
     }
     final Duration wait = breachTurn ? coachBreachTimeout : coachTalkTimeout;
@@ -325,10 +322,15 @@ class CoachTalk {
         ? CoachReply.fromJson(answer['reply'])
         : null;
     if (reply == null) return const TalkResult.failed(TalkFailure.other);
-    final List<CoachAction> actions = breach == null
-        ? reply.actions
-        : breachReply(reply.actions);
+    final List<CoachAction> actions = turnActions(reply.actions, context);
     final CoachLoads? loads = coachLoads(profile.kit);
+    final List<String?> refusals = checkReply(
+      actions,
+      menu,
+      now,
+      loads: loads,
+      live: context,
+    );
 
     // The session under way takes its own changes; the store, the rest.
     final List<CoachAction> forPlan = <CoachAction>[
@@ -354,6 +356,7 @@ class CoachTalk {
               h.name,
           ],
           loads: loads,
+          live: context,
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -382,20 +385,28 @@ class CoachTalk {
 
     final Applied done = applied!;
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
-    ActionOutcome inSession(CoachAction a) {
-      if (a is Decide) {
-        final String? why = checkAction(a, menu, now, breach: breach);
-        if (why != null) {
-          return ActionOutcome(type: a.type, applied: false, reason: why);
-        }
-      }
-      return live!.apply(a, menu);
-    }
-
     final List<ActionOutcome> merged = <ActionOutcome>[
-      for (final CoachAction a in actions)
+      for (final (int i, CoachAction a) in actions.indexed)
         if (liveAt != null && isLiveAction(a, liveAt))
-          inSession(a)
+          refusals[i] == null
+              ? live!.apply(a, menu)
+              : ActionOutcome(
+                  type: a.type,
+                  applied: false,
+                  reason: refusals[i],
+                  summary: a is AdjustDose && refusals[i] == 'load'
+                      ? loadHint(
+                          <StepSpec>[
+                            for (final (int k, StepSpec x)
+                                in (context?.spec?.steps ?? const <StepSpec>[])
+                                    .indexed)
+                              if (k == a.step) adjusted(x, a),
+                          ],
+                          menu,
+                          loads,
+                        )
+                      : null,
+                )
         else if (planned.moveNext())
           planned.current,
     ];

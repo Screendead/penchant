@@ -21,6 +21,9 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/turn.dart';
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 
@@ -49,6 +52,14 @@ TrainingProfile profile({bool health = false, int seen = 0}) => TrainingProfile(
   equipment: const <Equipment>{Equipment.dumbbells},
   coachSeesHealth: health,
   coachHealthSeen: seen,
+  // Two handles of 2 kg sharing four 1.25 kg and four 2.5 kg plates.
+  kit: const KitLoads(
+    db: PlateRack(
+      handleKg: 2,
+      handles: 2,
+      plates: <Plates>[(kg: 1.25, count: 4), (kg: 2.5, count: 4)],
+    ),
+  ),
 );
 
 CoachState state({
@@ -134,6 +145,36 @@ final List<SessionLog> logs = <SessionLog>[
       within: 16,
       above: 11,
     ),
+    feedback: const SessionFeedback(
+      enjoy: 4,
+      load: LoadFeel.hard,
+      steps: <StepFeedback>[(step: 4, feel: StepFeel.hard)],
+      pain: <PainArea>[PainArea.knee],
+      blockers: <Blocker>[Blocker.sleep],
+      next: NextWish.less,
+    ),
+    breaches: const <BreachRecord>[
+      BreachRecord(
+        kind: BreachKind.hrHigh,
+        step: 4,
+        value: 171,
+        verdict: BreachVerdict.rest,
+        by: BreachBy.coach,
+      ),
+      BreachRecord(
+        kind: BreachKind.repsLow,
+        step: 4,
+        value: 5,
+        verdict: BreachVerdict.carryOn,
+        by: BreachBy.device,
+      ),
+    ],
+    startedAt: DateTime(2026, 12, 7, 18, 20),
+    timeline: const <StepMark>[
+      StepMark(step: 0, atSec: 0),
+      StepMark(step: 4, atSec: 300),
+      StepMark(step: 4, atSec: 345, rest: true),
+    ],
   ),
 ];
 
@@ -315,6 +356,7 @@ Map<String, Object?> request({
   bool runsPlan = false,
   bool shareCalendar = false,
   bool block = false,
+  Map<String, Object?>? live,
 }) {
   final TrainingProfile p = profile(health: shareHealth, seen: seen);
   final Map<String, Object?> r = coachTurnRequest(
@@ -362,6 +404,7 @@ Map<String, Object?> request({
     habits: habits,
     findings: findings,
     busy: busy,
+    live: live,
   );
   return jsonDecode(jsonEncode(r)) as Map<String, Object?>;
 }
@@ -374,6 +417,7 @@ Set<String> keys(Object? m) => (m! as Map<String, Object?>).keys.toSet();
 void main() {
   const Set<String> always = <String>{
     'v',
+    'caps',
     'triggers',
     'text',
     'now',
@@ -450,10 +494,10 @@ void main() {
     expect(jsonEncode(on), isNot(contains('istance')));
   });
 
-  test('Health on under the newest words: adds the weekly weight trend', () {
+  test('Health on under the workout words: adds the weekly weight trend', () {
     final Map<String, Object?> on = request(
       shareHealth: true,
-      seen: coachHealthWords,
+      seen: coachHealthDetailWords,
     );
     final Map<String, Object?> h = on['health']! as Map<String, Object?>;
     expect(h['bodyKg'], <Object?>[
@@ -546,10 +590,10 @@ void main() {
     expect(b['results'], hasLength(1));
   });
 
-  test('Health on under the newest words: each log adds its heart rate', () {
+  test('Health on under the workout words: each log adds its heart rate', () {
     final Map<String, Object?> on = request(
       shareHealth: true,
-      seen: coachHealthWords,
+      seen: coachHealthDetailWords,
     );
     final Map<String, Object?> series = request(
       shareHealth: true,
@@ -603,7 +647,7 @@ void main() {
   test('Health on after agreeing to the workout words: adds the workouts', () {
     final Map<String, Object?> on = request(
       shareHealth: true,
-      seen: coachHealthWords,
+      seen: coachHealthDetailWords,
     );
     // Each log's heart and the weight trend come under the same words.
     Map<String, Object?> rest(Map<String, Object?> r) =>
@@ -626,6 +670,116 @@ void main() {
       },
     ]);
     expect(request(seen: coachHealthWords), request());
+  });
+
+  test('it says what this build reads, and the loads the kit makes', () {
+    final Map<String, Object?> off = request();
+    expect(off['caps'], <String>['train2']);
+    // One dumbbell may use both pairs of each size; two share them.
+    expect(
+      (off['profile']! as Map<String, Object?>)['loads'],
+      <String, Object?>{
+        'db': <num>[2, 4.5, 7, 9.5, 12, 14.5, 17],
+        'db2': <num>[2, 4.5, 7, 9.5],
+      },
+    );
+  });
+
+  test('a log’s feedback goes whatever the switches; a heart rate that '
+      'broke a bound only under the words that name it', () {
+    Map<String, Object?> log(Map<String, Object?> r) =>
+        (r['logs']! as List<Object?>).single! as Map<String, Object?>;
+    final Map<String, Object?> off = log(request());
+    expect(off['feedback'], <String, Object?>{
+      'enjoy': 4,
+      'load': 'hard',
+      'steps': <Object?>[
+        <String, Object?>{'step': 4, 'feel': 'hard'},
+      ],
+      'pain': <String>['knee'],
+      'blockers': <String>['sleep'],
+      'next': 'less',
+    });
+    const Map<String, Object?> reps = <String, Object?>{
+      'kind': 'reps_low',
+      'step': 4,
+      'value': 5,
+      'verdict': 'carry_on',
+      'by': 'device',
+    };
+    const Map<String, Object?> heart = <String, Object?>{
+      'kind': 'hr_high',
+      'step': 4,
+      'verdict': 'rest',
+      'by': 'coach',
+    };
+    for (final Map<String, Object?> r in <Map<String, Object?>>[
+      request(),
+      request(seen: coachHealthLiveWords),
+      request(shareHealth: true, seen: coachHealthDetailWords),
+    ]) {
+      expect(log(r)['breaches'], <Object?>[heart, reps]);
+    }
+    expect(
+      log(request(shareHealth: true, seen: coachHealthLiveWords))['breaches'],
+      <Object?>[
+        <String, Object?>{...heart, 'value': 171},
+        reps,
+      ],
+    );
+    // The timeline is the device's alone.
+    for (final String key in <String>['t0', 'tl', 'timeline', 'startedAt']) {
+      expect(off.containsKey(key), isFalse, reason: key);
+    }
+  });
+
+  test('the session under way: its heart rate, and a heart-rate breach, '
+      'only under the words that name them', () {
+    Map<String, Object?> live(String kind) => <String, Object?>{
+      'ref': '2026-12-08/1',
+      'step': 0,
+      'state': 'paused',
+      'sets': <Object?>[
+        <String, Object?>{'step': 0, 'reps': 9, 'kg': 12},
+      ],
+      'hr': <String, Object?>{
+        'now': 172,
+        'mean30': 170,
+        'peak': 174,
+        'max': 183,
+        'series': <int>[150, 160, 170],
+      },
+      'breach': <String, Object?>{
+        'kind': kind,
+        'step': 0,
+        'value': 172,
+        'high': 155,
+        'count': 1,
+      },
+    };
+    for (final (bool health, int seen) in <(bool, int)>[
+      (false, 0),
+      (false, coachHealthLiveWords),
+      (true, coachHealthDetailWords),
+    ]) {
+      final Map<String, Object?> hr = live('hr_high');
+      expect(
+        request(shareHealth: health, seen: seen, live: hr)['live'],
+        without(without(hr, 'hr'), 'breach'),
+        reason: '$health $seen',
+      );
+      final Map<String, Object?> reps = live('reps_low');
+      expect(
+        request(shareHealth: health, seen: seen, live: reps)['live'],
+        without(reps, 'hr'),
+        reason: '$health $seen',
+      );
+    }
+    final Map<String, Object?> hr = live('hr_stop');
+    expect(
+      request(shareHealth: true, seen: coachHealthLiveWords, live: hr)['live'],
+      hr,
+    );
   });
 
   test('running the plan changes when a turn goes, and says so', () {

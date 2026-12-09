@@ -66,7 +66,9 @@ class LiveHeart {
 
 /// The session under way as the request's `live` carries it: the session as
 /// served now, where the person is, and the sets done of each step. [sets]
-/// are the sets confirmed so far, oldest first, with their reps and loads;
+/// are the sets confirmed so far, oldest first, with their reps and loads
+/// (the last 24 go, under the key that holds the step's set count until
+/// there is one);
 /// [heart] the live heart rate, when the Watch is giving one; [breach] the
 /// bound just broken, on a turn asked because of it. `coachTurnRequest`
 /// leaves out the heart rate, and a heart-rate breach, unless the person
@@ -97,6 +99,12 @@ Map<String, Object?>? liveJson({
   // one figure out of them would refuse the whole turn.
   final int last = spec.steps.length - 1;
   final int current = here.slot.clamp(0, last);
+  final List<Map<String, Object?>> confirmed = <Map<String, Object?>>[
+    for (final SetLog s in sets.skip(
+      sets.length > maxSetResults ? sets.length - maxSetResults : 0,
+    ))
+      if (s.step >= 0 && s.step <= last) s.toJson(),
+  ];
   return <String, Object?>{
     'ref': ref,
     'spec': spec.toJson(),
@@ -107,7 +115,9 @@ Map<String, Object?>? liveJson({
       'rounds': rounds.clamp(1, 12),
     },
     'set': ?here.set?.clamp(1, 6),
-    'sets': ?here.sets?.clamp(1, 6),
+    // The sets confirmed so far once there are any, else the step's set
+    // count, which the key held before it held the list.
+    'sets': ?(confirmed.isNotEmpty ? confirmed : here.sets?.clamp(1, 6)),
     'side': ?here.side,
     'state': switch (run.phase) {
       _ when !run.started => 'ready',
@@ -125,13 +135,6 @@ Map<String, Object?>? liveJson({
             'sets': done[slot]!.length.clamp(0, 72),
           },
     ],
-    if (sets.isNotEmpty)
-      'sets': <Map<String, Object?>>[
-        for (final SetLog s in sets.skip(
-          sets.length > maxSetResults ? sets.length - maxSetResults : 0,
-        ))
-          if (s.step >= 0 && s.step <= last) s.toJson(),
-      ],
     'hr': ?heart?.toJson(),
     'breach': ?breach?.toJson(),
   };

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
@@ -192,6 +193,12 @@ void main() {
       },
 
       <String, Object?>{'type': 'end_session', 'why': 'Knee pain on squats.'},
+      <String, Object?>{
+        'type': 'decide',
+        'verdict': 'rest',
+        'why': 'Your heart is over the range: sit for a minute.',
+        'restSec': 60,
+      },
     ];
 
     test('every type has a sample', () {
@@ -206,7 +213,20 @@ void main() {
         final CoachAction a = CoachAction.read(sample);
         expect(a, isNot(isA<RefusedAction>()));
         expect(roundTrip(a.toJson()), roundTrip(sample));
-        expect(checkAction(a, menu, now), isNull);
+        expect(
+          checkAction(
+            a,
+            menu,
+            now,
+            live: a is Decide
+                ? const LiveContext(
+                    ref: '2026-12-08/1',
+                    breach: BreachKind.hrHigh,
+                  )
+                : null,
+          ),
+          isNull,
+        );
       });
     }
   });
