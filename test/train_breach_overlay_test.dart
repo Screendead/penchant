@@ -78,23 +78,31 @@ class _Setup {
   int beneath = 0;
   int ended = 0;
 
-  Widget get app => MaterialApp(
+  final FocusNode field = FocusNode(debugLabel: 'A set field');
+
+  Widget app({bool panel = true, bool still = false}) => MaterialApp(
     theme: appTheme(Brightness.light),
-    home: Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          Center(
-            child: GestureDetector(
-              onTap: () => beneath++,
-              child: const SizedBox.square(
-                dimension: 400,
-                child: Text('The player'),
+    home: MediaQuery(
+      data: MediaQueryData(disableAnimations: still),
+      child: Scaffold(
+        body: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            Center(
+              child: GestureDetector(
+                onTap: () => beneath++,
+                child: SizedBox.square(
+                  dimension: 400,
+                  child: Focus(
+                    focusNode: field,
+                    child: const Text('The player'),
+                  ),
+                ),
               ),
             ),
-          ),
-          BreachOverlay(flow: flow, onEnd: () => ended++),
-        ],
+            if (panel) BreachOverlay(flow: flow, onEnd: () => ended++),
+          ],
+        ),
       ),
     ),
   );
@@ -112,7 +120,7 @@ void main() {
   ) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
     final _Setup s = _Setup(_high);
-    await tester.pumpWidget(s.app);
+    await tester.pumpWidget(s.app());
     await tester.pump(const Duration(seconds: 1));
 
     await tester.tapAt(tester.getCenter(find.text('The player')));
@@ -150,7 +158,7 @@ void main() {
           ),
     );
     final _Setup s = _Setup(_high);
-    await tester.pumpWidget(s.app);
+    await tester.pumpWidget(s.app());
     await tester.pump(const Duration(seconds: 1));
     expect(heard, hasLength(1));
     expect(heard.single, startsWith('Session paused. Heart rate above'));
@@ -172,7 +180,7 @@ void main() {
 
   testWidgets('each button makes its own call', (WidgetTester tester) async {
     final _Setup s = _Setup(_heavy);
-    await tester.pumpWidget(s.app);
+    await tester.pumpWidget(s.app());
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Is 61 kg right?'), findsOneWidget);
 
@@ -203,7 +211,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final _Setup s = _Setup(_high, cool: CoolNext.end);
-    await tester.pumpWidget(s.app);
+    await tester.pumpWidget(s.app());
     s.decide(BreachVerdict.cooldown);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -211,6 +219,42 @@ void main() {
     await tester.tap(find.text(BreachFlow.endLabel));
     expect(s.doer.did, <String>['cooldown']);
     expect(s.ended, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('focus moves into the panel from the player as it opens', (
+    WidgetTester tester,
+  ) async {
+    final _Setup s = _Setup(_heavy);
+    await tester.pumpWidget(s.app(panel: false));
+    s.field.requestFocus();
+    await tester.pump();
+    expect(s.field.hasFocus, isTrue);
+    await tester.pumpWidget(s.app());
+    await tester.pump(const Duration(seconds: 1));
+    expect(s.field.hasFocus, isFalse);
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      contains('Breach panel'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('under reduce motion the countdown still runs, a second a time', (
+    WidgetTester tester,
+  ) async {
+    final _Setup s = _Setup(_heavy);
+    await tester.pumpWidget(s.app(still: true));
+    await tester.pump();
+    expect(find.text('Going to your coach in 8 seconds'), findsOneWidget);
+    s.clock.t = s.clock.t.add(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Going to your coach in 5 seconds'), findsOneWidget);
+    s.flow.keep();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(BreachFlow.askingLine), findsOneWidget);
+    // Disposed, it leaves no timer running.
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

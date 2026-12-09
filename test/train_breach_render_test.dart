@@ -373,7 +373,20 @@ void main() {
                   fit: StackFit.expand,
                   children: <Widget>[
                     const _PausedPlayer(),
-                    BreachOverlay(flow: flow, onEnd: () {}),
+                    BreachOverlay(
+                      flow: flow,
+                      onEnd: () {},
+                      title: switch (c.value.breach.kind) {
+                        BreachKind.hrStop => '4 × 4 intervals',
+                        BreachKind.hrHigh || BreachKind.hrLow => 'Easy 30',
+                        _ => 'Strength B',
+                      },
+                      elapsed: Duration(
+                        seconds: c.value.breach.kind == BreachKind.hrStop
+                            ? 1630
+                            : 860,
+                      ),
+                    ),
                   ],
                 ),
               ),
