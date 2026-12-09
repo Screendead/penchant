@@ -1212,12 +1212,22 @@ Claude's choices, not Jack's (each can change on his word):
   plates load in pairs; without a rack the step stays 2.5 kg or 5 lb; the coach is refused a load the person does not
   have and told the two nearest.
 - Moves: 2 to 8 moves of 10 to 600 s inside one timed step, summing to its length.
-- Bounds: heart rate as whole percent of maximum (40 to 110), load and reps as ranges, a stop ceiling of 60 to 115
-  percent of maximum per session; heart rate judged over a sustained window, load and reps when a set is confirmed; one
-  breach per step and kind a session except the stop ceiling; after 6 sent to the coach the device answers itself.
-- A breach: 30 s for the coach on the device (25 s and 2 model calls on the server, Sonnet at effort low); with no
-  answer the device rests 60 s for a high heart rate, ends the session at the stop ceiling, and carries on otherwise.
-  Seven verdicts: carry on, rest (15 to 600 s), ease, push, skip, cool-down, end. An ended session cannot be resumed.
+- Bounds: the coach writes heart rate as whole percent of maximum (40 to 110), load and reps as ranges, and a stop
+  ceiling of 60 to 115 percent per session; everything measured, shown, logged and sent mid-session is in bpm, from
+  208 - 0.7 x age. A step the coach gave no bounds takes the evidence's defaults (warm-up 50 to 70, easy 57 to 70,
+  steady 64 to 76, tempo 77 to 87, interval work 80 to 95, cool-down at most 65; reps from 2 under to 2 over the
+  plan, load within 10 % of it; stop at 105 %). Someone pregnant has no ranges and a stop at 90 %; someone on
+  medicine that slows the heart has no ranges and no default stop.
+- When a bound counts as broken: nothing is judged in a step's first 30 s (60 s for the top of interval work); a
+  range is broken when every reading stayed outside it for the kind's window (warm-up, easy 90 s; steady, tempo 60;
+  interval work 20; recovery 30; cool-down 120); a reading more than 30 bpm from the one before within 5 s is
+  dropped. The stop is 20 s at or over the ceiling on at least 3 readings, on iPhone and Watch alike, counted once,
+  and arms again 10 bpm under. One breach per step and kind; load and reps are judged when a set is confirmed.
+- A breach: 30 s for the coach on the device (25 s and 2 model calls on the server, Sonnet at effort low). With no
+  answer the device says so and acts itself: a high heart rate rests 60 s, and a second one goes to the cool-down;
+  the stop ceiling goes to the cool-down, and a second one ends the session; anything else carries on. After 6 sent
+  to the coach in a session the device answers the rest. Seven verdicts: carry on, rest (15 to 600 s), ease, push,
+  skip, cool-down, end. The coach can end a session at the first stop. An ended session cannot be resumed.
 - Feedback: enjoyment 1 to 5; load easy, right or hard; a feel per exercise (up to 12); up to 6 places it hurt of 10;
   up to 6 blockers of 10; more, same or less next time. The debrief is the after-session turn, started by its screen
   while the coach runs the plan, else on a tap.
