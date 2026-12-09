@@ -120,6 +120,7 @@ class TrainSettings {
     coachSeesHealth: base.coachSeesHealth,
     coachHealthSeen: base.coachHealthSeen,
     liftsInPounds: base.liftsInPounds,
+    kit: base.kit,
   );
 }
 
@@ -537,12 +538,14 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =
       'Heart, sleep, VO2max and weight trends, 14 days of steps and workout '
-      'minutes, and each workout.';
+      'minutes, each workout, and your heart rate during a session when it '
+      'leaves the range your coach set.';
   static const String healthAgainSubtitle =
       'Your coach can also see daily steps and workout minutes, each '
       'workout’s type, length, distance and heart rate, each session’s heart '
-      'rate against its target, and your weekly weight. Tap to choose; until '
-      'then it gets what you agreed to before.';
+      'rate against its target, your weekly weight, and your heart rate '
+      'during a session when it leaves the range your coach set. Tap to '
+      'choose; until then it gets what you agreed to before.';
   static const String healthTitle = 'Share Health with your coach?';
   static const String healthAgainTitle = 'Share more with your coach?';
   static const String healthDisclosure =
@@ -554,8 +557,12 @@ class TrainSettingsPage extends ConsumerStatefulWidget {
       'each workout of the last 14 days: its type, when it started, how '
       'long it took, its distance and your average heart rate; for each '
       'session of the last 28 days, its workout’s average and peak heart '
-      'rate and the minutes it spent below, in and above its target; and '
-      'your average weight for each of the last 12 weeks. While you also '
+      'rate and the minutes it spent below, in and above its target; '
+      'your average weight for each of the last 12 weeks; and your heart '
+      'rate during a session when it leaves the range your coach set, or '
+      'when you ask your coach mid-session: what it is then, its average '
+      'over the last half minute, its peak so far, the maximum your ranges '
+      'are worked out from, and the last ten minutes of it. While you also '
       'share habits, what Insights found about how they go with your sleep '
       'and heart goes too. Your total distance for medals is worked out on '
       'this device. Nothing else from Health is sent. Anthropic does not use '

@@ -3,6 +3,7 @@
 // (docs/fitness/coach-contract.md, "Variant ids"). lib/train/programme.dart
 // builds the real one; this file only holds its shape.
 
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 
 /// What kind of step a variant is, which says which doses it takes.
@@ -28,6 +29,7 @@ class MenuItem {
     required this.variantClass,
     this.needs = const <Equipment>{},
     this.perSide = false,
+    this.load,
   });
 
   /// Stable forever once shipped: logs and ledger entries name it.
@@ -39,6 +41,10 @@ class MenuItem {
   final Set<Equipment> needs;
   final bool perSide;
 
+  /// Which of the kit's loads a step of it takes; null for bodyweight, a
+  /// band or a timed item, which take no load.
+  final LoadKind? load;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
     'name': name,
@@ -46,6 +52,7 @@ class MenuItem {
     if (needs.isNotEmpty)
       'needs': <String>[for (final Equipment e in needs) e.name],
     if (perSide) 'perSide': true,
+    'load': ?load?.name,
   };
 }
 

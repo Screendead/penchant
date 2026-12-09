@@ -5,6 +5,7 @@
 // bounds. Cardio machines need nothing here: the cardio ids cover them.
 
 import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 
 class GymVariant {
@@ -15,6 +16,7 @@ class GymVariant {
     required this.cue,
     required this.figure,
     required this.howTo,
+    required this.load,
     this.perSide = false,
   });
 
@@ -31,6 +33,10 @@ class GymVariant {
   final List<String> howTo;
   final bool perSide;
 
+  /// What it is loaded with: the bar and its plates, a dumbbell in each
+  /// hand, or a machine's or cable's stack.
+  final LoadKind load;
+
   Set<Equipment> get needs => const <Equipment>{Equipment.gym};
 
   MenuItem get menuItem => MenuItem(
@@ -39,6 +45,7 @@ class GymVariant {
     variantClass: VariantClass.strength,
     needs: needs,
     perSide: perSide,
+    load: load,
   );
 }
 
@@ -56,6 +63,7 @@ GymVariant? gymVariant(String id) {
 const List<GymVariant> gymVariants = <GymVariant>[
   GymVariant(
     id: 'back-squat-bb',
+    load: LoadKind.bar,
     name: 'Back squat',
     reps: '5–10',
     cue: 'Bar on your upper back in the rack; sit down between your heels.',
@@ -69,6 +77,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'front-squat-bb',
+    load: LoadKind.bar,
     name: 'Front squat',
     reps: '5–10',
     cue: 'Bar across the front of your shoulders, elbows high.',
@@ -82,6 +91,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'deadlift-bb',
+    load: LoadKind.bar,
     name: 'Deadlift',
     reps: '3–8',
     cue: 'Bar over the middle of your feet; push the floor away, back flat.',
@@ -95,6 +105,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'romanian-deadlift-bb',
+    load: LoadKind.bar,
     name: 'Romanian deadlift',
     reps: '6–12',
     cue: 'Bar against your thighs; hips back, back flat, knees soft.',
@@ -108,6 +119,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'bench-press-bb',
+    load: LoadKind.bar,
     name: 'Bench press',
     reps: '5–10',
     cue: 'Shoulder blades squeezed; lower the bar to your lower chest.',
@@ -121,6 +133,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'incline-press-db',
+    load: LoadKind.db2,
     name: 'Incline dumbbell press',
     reps: '8–12',
     cue: 'Bench at about 30°; press up over your upper chest.',
@@ -134,6 +147,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'overhead-press-bb',
+    load: LoadKind.bar,
     name: 'Overhead press',
     reps: '5–10',
     cue: 'Bar from your shoulders to straight overhead; ribs down.',
@@ -147,6 +161,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'row-bb',
+    load: LoadKind.bar,
     name: 'Barbell row',
     reps: '6–12',
     cue: 'Hinged forward, back flat; pull the bar to your stomach.',
@@ -160,6 +175,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'lat-pulldown',
+    load: LoadKind.machine,
     name: 'Lat pulldown',
     reps: '8–15',
     cue: 'Lean back a little; pull the bar to your upper chest.',
@@ -173,6 +189,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'cable-row',
+    load: LoadKind.machine,
     name: 'Seated cable row',
     reps: '8–15',
     cue: 'Sit tall; pull the handle to your stomach, elbows close.',
@@ -186,6 +203,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'leg-press',
+    load: LoadKind.machine,
     name: 'Leg press',
     reps: '8–15',
     cue: 'Feet hip-width on the plate; lower until your knees are well bent.',
@@ -199,6 +217,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'leg-curl-machine',
+    load: LoadKind.machine,
     name: 'Machine leg curl',
     reps: '10–15',
     cue: 'Pad just above your heels; curl it down and back.',
@@ -211,6 +230,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'leg-extension',
+    load: LoadKind.machine,
     name: 'Leg extension',
     reps: '10–15',
     cue: 'Pad on your lower shins; straighten your legs, lower slowly.',
@@ -223,6 +243,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'face-pull',
+    load: LoadKind.machine,
     name: 'Face pull',
     reps: '12–20',
     cue: 'Rope at head height; pull it to your face, elbows high.',
@@ -236,6 +257,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'hip-thrust-bb',
+    load: LoadKind.bar,
     name: 'Hip thrust',
     reps: '8–12',
     cue: 'Upper back on the bench, bar on your hips; drive them up.',
@@ -249,6 +271,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'bulgarian-split-squat-db',
+    load: LoadKind.db2,
     name: 'Bulgarian split squat',
     reps: '8–12',
     perSide: true,
@@ -263,6 +286,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   ),
   GymVariant(
     id: 'pull-up-assisted',
+    load: LoadKind.machine,
     name: 'Assisted pull-up',
     reps: '5–12',
     cue: 'On the assisted machine; less help as you get stronger.',

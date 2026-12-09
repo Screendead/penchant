@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
@@ -8,6 +9,7 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 
 final CoachMenu menu = CoachMenu(const <MenuItem>[
@@ -16,6 +18,7 @@ final CoachMenu menu = CoachMenu(const <MenuItem>[
     name: 'Goblet squat',
     variantClass: VariantClass.strength,
     needs: <Equipment>{Equipment.dumbbells},
+    load: LoadKind.db,
   ),
   MenuItem(
     id: 'split-squat',
@@ -192,6 +195,12 @@ void main() {
       },
 
       <String, Object?>{'type': 'end_session', 'why': 'Knee pain on squats.'},
+      <String, Object?>{
+        'type': 'decide',
+        'verdict': 'rest',
+        'why': 'Your heart is over the range: sit for a minute.',
+        'restSec': 60,
+      },
     ];
 
     test('every type has a sample', () {
@@ -206,7 +215,20 @@ void main() {
         final CoachAction a = CoachAction.read(sample);
         expect(a, isNot(isA<RefusedAction>()));
         expect(roundTrip(a.toJson()), roundTrip(sample));
-        expect(checkAction(a, menu, now), isNull);
+        expect(
+          checkAction(
+            a,
+            menu,
+            now,
+            live: a is Decide
+                ? const LiveContext(
+                    ref: '2026-12-08/1',
+                    breach: BreachKind.hrHigh,
+                  )
+                : null,
+          ),
+          isNull,
+        );
       });
     }
   });
@@ -405,6 +427,286 @@ void main() {
         <String>['too_many', 'too_many'],
       );
       expect(CoachReply.fromJson(<String, Object?>{'message': ' '}), isNull);
+    });
+  });
+
+  group('loads, moves and bounds on a step', () {
+    Map<String, Object?> session(List<Object?> warmup, Object? step) =>
+        <String, Object?>{
+          'kind': 'strength',
+          'title': 'Strength A',
+          'warmup': warmup,
+          'groups': <Object?>[
+            <String, Object?>{
+              'rounds': 1,
+              'steps': <Object?>[step],
+            },
+          ],
+          'hrStop': 92,
+        };
+    final Map<String, Object?> full = session(
+      <Object?>[
+        <String, Object?>{
+          'variant': 'breathe',
+          'seconds': 120,
+          'moves': <Object?>[
+            <String, Object?>{'id': 'breathe', 'seconds': 30},
+            <String, Object?>{'id': 'walk', 'seconds': 90},
+          ],
+          'bounds': <String, Object?>{
+            'hr': <String, Object?>{'high': 70},
+          },
+        },
+      ],
+      <String, Object?>{
+        'variant': 'goblet-squat-db',
+        'sets': 3,
+        'reps': '8-12',
+        'kg': 12.5,
+        'bounds': <String, Object?>{
+          'hr': <String, Object?>{'low': 50, 'high': 85},
+          'kg': <String, Object?>{'low': 10, 'high': 15.25},
+          'reps': <String, Object?>{'low': 6},
+        },
+      },
+    );
+
+    test('read and write back unchanged, and serve as written', () {
+      final SessionSpec spec = SessionSpec.fromJson(full)!;
+      expect(roundTrip(spec.toJson()), roundTrip(full));
+      expect(spec.hrStop, 92);
+      expect(spec.steps.last.kg, 12.5);
+      expect(spec.steps.last.bounds!.kg!.holds(15.25), isTrue);
+      expect(spec.steps.last.bounds!.reps!.holds(5), isFalse);
+      expect(spec.steps.first.moves, hasLength(2));
+      // What a log keeps: everything but the bounds.
+      final Map<String, Object?> logged = roundTrip(
+        SessionSnapshot(key: 'k', spec: spec, minutes: 20).forLog.toJson(),
+      );
+      expect(jsonEncode(logged), isNot(contains('bounds')));
+      expect(jsonEncode(logged), contains('"kg":12.5'));
+      expect(jsonEncode(logged), contains('"hrStop":92'));
+      expect(jsonEncode(logged), contains('"moves"'));
+    });
+
+    test('a session written before them reads as it did', () {
+      final SessionSpec old = SessionSpec.fromJson(strength())!;
+      expect(old.hrStop, isNull);
+      for (final StepSpec s in old.steps) {
+        expect(s.kg, isNull);
+        expect(s.moves, isEmpty);
+        expect(s.bounds, isNull);
+        expect(s.unread, isNull);
+      }
+      expect(roundTrip(old.toJson()), roundTrip(strength()));
+      // And one from a later build still does, its new keys passed over.
+      final Map<String, Object?> later = strength()..['tempo'] = '3-1-1';
+      expect(roundTrip(SessionSpec.fromJson(later)!.toJson()), strength());
+    });
+
+    test('a load, moves or bounds that do not read refuse the step by '
+        'name, where a dose that does not refuses its shape', () {
+      String? why(Map<String, Object?> step, {bool timed = false}) {
+        final Map<String, Object?> json = timed
+            ? <String, Object?>{
+                'kind': 'walk',
+                'title': 'Walk',
+                'groups': <Object?>[
+                  <String, Object?>{
+                    'rounds': 1,
+                    'steps': <Object?>[
+                      <String, Object?>{'variant': 'walk', 'seconds': 1200},
+                      step,
+                    ],
+                  },
+                ],
+              }
+            : session(const <Object?>[], step);
+        final SessionSpec? spec = SessionSpec.fromJson(json);
+        return spec == null ? 'shape' : checkSession(spec, menu);
+      }
+
+      const Map<String, Object?> squat = <String, Object?>{
+        'variant': 'goblet-squat-db',
+        'sets': 3,
+        'reps': '8-12',
+      };
+      const Map<String, Object?> breathe = <String, Object?>{
+        'variant': 'breathe',
+        'seconds': 120,
+      };
+      expect(why(squat), isNull);
+      expect(why(<String, Object?>{...squat, 'kg': 12.5}), isNull);
+      for (final Object? kg in <Object?>[0.25, 500.5, 12.345, '12', true]) {
+        expect(
+          why(<String, Object?>{...squat, 'kg': kg}),
+          'load',
+          reason: '$kg',
+        );
+      }
+      // Bodyweight takes no load, nor does a timed step.
+      expect(
+        why(<String, Object?>{
+          'variant': 'split-squat',
+          'sets': 2,
+          'reps': '10',
+          'kg': 10,
+        }),
+        'load',
+      );
+      expect(why(<String, Object?>{...breathe, 'kg': 10}, timed: true), 'load');
+      expect(why(<String, Object?>{...squat, 'sets': 9, 'kg': 10}), 'shape');
+      for (final Object? bounds in <Object?>[
+        7,
+        <String, Object?>{},
+        <String, Object?>{'hr': <String, Object?>{}},
+        <String, Object?>{
+          'hr': <String, Object?>{'low': 39},
+        },
+        <String, Object?>{
+          'hr': <String, Object?>{'high': 111},
+        },
+        <String, Object?>{
+          'hr': <String, Object?>{'low': 60.5},
+        },
+        <String, Object?>{
+          'kg': <String, Object?>{'low': 20, 'high': 10},
+        },
+        <String, Object?>{
+          'reps': <String, Object?>{'high': 101},
+        },
+        <String, Object?>{
+          'hr': <String, Object?>{'high': 80},
+          'reps': <String, Object?>{'low': 'six'},
+        },
+      ]) {
+        expect(
+          why(<String, Object?>{...squat, 'bounds': bounds}),
+          'bounds',
+          reason: '$bounds',
+        );
+      }
+      // A load's or a rep count's range is for a strength step.
+      expect(
+        why(<String, Object?>{
+          ...breathe,
+          'bounds': <String, Object?>{
+            'reps': <String, Object?>{'low': 5},
+          },
+        }, timed: true),
+        'bounds',
+      );
+      Map<String, Object?> moved(List<Object?> moves) => <String, Object?>{
+        ...breathe,
+        'moves': moves,
+      };
+      Map<String, Object?> move(String id, int seconds) => <String, Object?>{
+        'id': id,
+        'seconds': seconds,
+      };
+      expect(
+        why(
+          moved(<Object?>[move('breathe', 60), move('walk', 60)]),
+          timed: true,
+        ),
+        isNull,
+      );
+      expect(
+        why(
+          moved(<Object?>[move('breathe', 60), move('walk', 50)]),
+          timed: true,
+        ),
+        'moves',
+      );
+      expect(why(moved(<Object?>[move('breathe', 120)]), timed: true), 'moves');
+      expect(
+        why(
+          moved(<Object?>[move('breathe', 115), move('walk', 5)]),
+          timed: true,
+        ),
+        'moves',
+      );
+      expect(
+        why(
+          moved(<Object?>[for (int i = 0; i < 9; i++) move('walk', 10)]),
+          timed: true,
+        ),
+        'moves',
+      );
+      expect(
+        why(
+          moved(<Object?>[move('breathe', 60), move('split-squat', 60)]),
+          timed: true,
+        ),
+        'moves',
+      );
+      expect(
+        why(
+          moved(<Object?>[move('breathe', 60), move('jog', 60)]),
+          timed: true,
+        ),
+        'off_menu',
+      );
+      expect(
+        why(<String, Object?>{
+          ...squat,
+          'moves': <Object?>[move('breathe', 60), move('walk', 60)],
+        }),
+        'moves',
+      );
+    });
+
+    test('a session’s stop is 60 to 115, and a session may run four '
+        'hours', () {
+      String? why(Map<String, Object?> change) {
+        final SessionSpec? spec = SessionSpec.fromJson(<String, Object?>{
+          'kind': 'walk',
+          'title': 'Long walk',
+          'groups': <Object?>[
+            <String, Object?>{
+              'rounds': 1,
+              'steps': <Object?>[
+                <String, Object?>{'variant': 'walk', 'seconds': 1800},
+              ],
+            },
+          ],
+          ...change,
+        });
+        return spec == null ? 'shape' : checkSession(spec, menu);
+      }
+
+      expect(why(<String, Object?>{'hrStop': 60}), isNull);
+      expect(why(<String, Object?>{'hrStop': 115}), isNull);
+      for (final Object? stop in <Object?>[59, 116, 90.5, '90']) {
+        expect(
+          why(<String, Object?>{'hrStop': stop}),
+          'bounds',
+          reason: '$stop',
+        );
+      }
+      Map<String, Object?> steps(List<Object?> steps) => <String, Object?>{
+        'groups': <Object?>[
+          <String, Object?>{'rounds': 1, 'steps': steps},
+        ],
+      };
+      Map<String, Object?> timed(String id, int seconds) => <String, Object?>{
+        'variant': id,
+        'seconds': seconds,
+      };
+      expect(why(steps(<Object?>[timed('walk', 14400)])), isNull);
+      expect(why(steps(<Object?>[timed('walk', 14401)])), 'shape');
+      expect(
+        why(steps(<Object?>[timed('walk', 14400), timed('walk', 300)])),
+        'minutes',
+      );
+      expect(
+        why(steps(<Object?>[timed('walk', 600), timed('breathe', 7200)])),
+        isNull,
+      );
+      expect(
+        why(steps(<Object?>[timed('walk', 600), timed('breathe', 7230)])),
+        'dose',
+      );
     });
   });
 

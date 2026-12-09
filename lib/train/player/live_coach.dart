@@ -2,9 +2,12 @@
 // and its changes to the steps still ahead. Pure: the player applies the
 // plan this returns to its run in place.
 
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/apply.dart' show adjusted;
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/programme.dart' show blockForStep, snapshotOf;
@@ -13,12 +16,71 @@ import 'package:tracker/train/programme.dart' show blockForStep, snapshotOf;
 /// or why not.
 typedef LiveEdit = ({SessionPlan? plan, String? reason, String? summary});
 
+/// Most heart-rate points the request's `live.hr.series` carries: ten
+/// minutes as one mean per ten seconds.
+const int maxLiveHeartSeries = 60;
+
+/// The heart rate of the session under way, from the workout running on the
+/// Watch, in beats per minute.
+class LiveHeart {
+  const LiveHeart({
+    required this.now,
+    required this.mean30,
+    required this.peak,
+    required this.max,
+    this.series = const <int>[],
+  });
+
+  /// The latest reading.
+  final int now;
+
+  /// The mean of the last 30 seconds.
+  final int mean30;
+
+  /// The session's highest so far.
+  final int peak;
+
+  /// The maximum the bounds' percentages are of.
+  final int max;
+
+  /// The last ten minutes as one mean per ten seconds, oldest first.
+  final List<int> series;
+
+  // Held to the bounds coach_talk.js takes: one figure out of them would
+  // refuse the whole turn.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'now': now.clamp(30, 240),
+    'mean30': mean30.clamp(30, 240),
+    'peak': peak.clamp(30, 240),
+    'max': max.clamp(100, 240),
+    'series': <int>[
+      for (final int bpm in series.skip(
+        series.length > maxLiveHeartSeries
+            ? series.length - maxLiveHeartSeries
+            : 0,
+      ))
+        bpm.clamp(30, 240),
+    ],
+  };
+}
+
 /// The session under way as the request's `live` carries it: the session as
-/// served now, where the person is, and the sets done of each step.
+/// served now, where the person is, and the sets done of each step. [sets]
+/// are the sets confirmed so far, oldest first, with their reps and loads
+/// (the last 24 go, under the key that holds the step's set count until
+/// there is one);
+/// [heart] the live heart rate, when the Watch is giving one; [breach] the
+/// bound just broken, on a turn asked because of it. `coachTurnRequest`
+/// leaves out the heart rate, and a heart-rate breach, unless the person
+/// shares Health under the words that name them, so the caller passes what
+/// it has.
 Map<String, Object?>? liveJson({
   required String ref,
   required SessionPlan plan,
   required SessionRun run,
+  List<SetLog> sets = const <SetLog>[],
+  LiveHeart? heart,
+  Breach? breach,
 }) {
   final SessionSpec? spec = snapshotOf(plan)?.spec;
   if (spec == null || run.steps.isEmpty) return null;
@@ -37,6 +99,12 @@ Map<String, Object?>? liveJson({
   // one figure out of them would refuse the whole turn.
   final int last = spec.steps.length - 1;
   final int current = here.slot.clamp(0, last);
+  final List<Map<String, Object?>> confirmed = <Map<String, Object?>>[
+    for (final SetLog s in sets.skip(
+      sets.length > maxSetResults ? sets.length - maxSetResults : 0,
+    ))
+      if (s.step >= 0 && s.step <= last) s.toJson(),
+  ];
   return <String, Object?>{
     'ref': ref,
     'spec': spec.toJson(),
@@ -47,7 +115,9 @@ Map<String, Object?>? liveJson({
       'rounds': rounds.clamp(1, 12),
     },
     'set': ?here.set?.clamp(1, 6),
-    'sets': ?here.sets?.clamp(1, 6),
+    // The sets confirmed so far once there are any, else the step's set
+    // count, which the key held before it held the list.
+    'sets': ?(confirmed.isNotEmpty ? confirmed : here.sets?.clamp(1, 6)),
     'side': ?here.side,
     'state': switch (run.phase) {
       _ when !run.started => 'ready',
@@ -65,18 +135,22 @@ Map<String, Object?>? liveJson({
             'sets': done[slot]!.length.clamp(0, 72),
           },
     ],
+    'hr': ?heart?.toJson(),
+    'breach': ?breach?.toJson(),
   };
 }
 
 /// [action] applied to the steps of [plan] still ahead, the slots in
 /// [ahead]: a swap changes every step of `from` still to come, a dose
 /// change one step's sets (the step's total), reps, rest, time, effort or
-/// its group's rounds. Steps done stay as they were in the run.
+/// its group's rounds, its load or its bounds. Steps done stay as they were
+/// in the run. A load must be one of [loads], where the kit's were set up.
 LiveEdit editLive({
   required SessionPlan plan,
   required CoachAction action,
   required CoachMenu menu,
   required Set<int> ahead,
+  CoachLoads? loads,
 }) {
   final SessionSpec? spec = snapshotOf(plan)?.spec;
   if (spec == null) return (plan: null, reason: 'no_session', summary: null);
@@ -100,17 +174,8 @@ LiveEdit editLive({
         return (plan: null, reason: 'done_already', summary: null);
       }
       for (final int i in left) {
-        final StepSpec x = steps[i];
-        final StepSpec swapped = StepSpec(
-          variant: to,
-          name: menu[to]?.name,
-          sets: x.sets,
-          reps: x.reps,
-          restSec: x.restSec,
-          seconds: x.seconds,
-          zone: x.zone,
-        );
-        final String? why = checkStep(swapped, menu);
+        final StepSpec swapped = steps[i].swappedTo(to, menu[to]?.name);
+        final String? why = checkStep(swapped, menu, loads: loads);
         if (why != null) return (plan: null, reason: why, summary: null);
         changed[i] = blockForStep(swapped, menu);
       }
@@ -129,18 +194,9 @@ LiveEdit editLive({
         return (plan: null, reason: 'done_already', summary: null);
       }
       final StepSpec x = steps[step];
-      final StepSpec next = StepSpec(
-        variant: x.variant,
-        name: x.name,
-        sets: action.sets ?? x.sets,
-        reps: action.reps ?? x.reps,
-        restSec: action.restSec ?? x.restSec,
-        seconds: action.seconds ?? x.seconds,
-        zone: action.zone ?? x.zone,
-        cue: x.cue,
-      );
+      final StepSpec next = adjusted(x, action);
       if (menu[x.variant] != null) {
-        final String? why = checkStep(next, menu);
+        final String? why = checkStep(next, menu, loads: loads);
         if (why != null) return (plan: null, reason: why, summary: null);
       }
       if (action.rounds case final int r) {
@@ -192,14 +248,5 @@ SessionPlan _rebuilt(
   final List<Block> cooldown = <Block>[
     for (final Block b in plan.cooldown) at(b),
   ];
-  return SessionPlan(
-    key: plan.key,
-    kind: plan.kind,
-    title: plan.title,
-    minutes: plan.minutes,
-    warmup: warmup,
-    groups: groups,
-    cooldown: cooldown,
-    why: plan.why,
-  );
+  return plan.copyWith(warmup: warmup, groups: groups, cooldown: cooldown);
 }

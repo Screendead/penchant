@@ -24,6 +24,7 @@ import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/say_it/speech.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/chat_page.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -33,6 +34,7 @@ import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/coach/voice/coach_voice.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/live_coach.dart';
 import 'package:tracker/train/player/player_coach_sheet.dart';
@@ -183,9 +185,13 @@ void main() {
             )!;
             checked++;
             expect(j['step'], inInclusiveRange(0, 19));
+            final SessionSpec? sent = SessionSpec.fromJson(j['spec']);
+            expect(sent, isNotNull, reason: s.plan.key);
+            // The table's own sequences of moves and loads pass the check
+            // a coach's would.
             expect(
-              SessionSpec.fromJson(j['spec']),
-              isNotNull,
+              checkSession(sent!, coachMenu(profile.equipment)),
+              isNull,
               reason: s.plan.key,
             );
             for (final String k in <String>['set', 'sets']) {
@@ -206,6 +212,117 @@ void main() {
         }
       }
       expect(checked, greaterThan(50));
+    });
+
+    test('the sets confirmed, the heart rate and a breach go as given, held '
+        'to the server’s bounds', () {
+      final SessionPlan plan = _plan();
+      final SessionRun run = SessionRun(playerSteps(plan), now: () => _now);
+      run.start();
+      run.next();
+      final Map<String, Object?> plain = liveJson(
+        ref: '2026-12-08/1',
+        plan: plan,
+        run: run,
+      )!;
+      // Until a set is confirmed the key holds the step's set count.
+      expect(plain['sets'], 3);
+      expect(plain.containsKey('hr'), isFalse);
+      expect(plain.containsKey('breach'), isFalse);
+      final Map<String, Object?> j = liveJson(
+        ref: '2026-12-08/1',
+        plan: plan,
+        run: run,
+        sets: <SetLog>[
+          for (int i = 0; i < 30; i++) SetLog(step: 1, reps: i, kg: 12.5),
+          const SetLog(step: 9, reps: 8),
+        ],
+        heart: LiveHeart(
+          now: 172,
+          mean30: 168,
+          peak: 300,
+          max: 90,
+          series: <int>[for (int i = 0; i < 70; i++) 20 + i * 4],
+        ),
+        breach: const Breach(
+          kind: BreachKind.hrHigh,
+          step: 1,
+          value: 172.4,
+          low: 109,
+          high: 155,
+          count: 30,
+        ),
+      )!;
+      final List<Object?> sets = j['sets']! as List<Object?>;
+      // The last 24, and none naming a step the session lacks.
+      expect(sets, hasLength(23));
+      expect(sets.first, <String, Object?>{'step': 1, 'reps': 7, 'kg': 12.5});
+      final Map<String, Object?> hr = j['hr']! as Map<String, Object?>;
+      expect(hr['now'], 172);
+      expect(hr['mean30'], 168);
+      expect(hr['peak'], 240);
+      expect(hr['max'], 100);
+      final List<int> series = hr['series']! as List<int>;
+      expect(series, hasLength(60));
+      expect(series.first, 60);
+      expect(series.last, 240);
+      expect(j['breach'], <String, Object?>{
+        'kind': 'hr_high',
+        'step': 1,
+        'value': 172.4,
+        'low': 109,
+        'high': 155,
+        'count': 20,
+      });
+    });
+
+    test('a load, a range and a rest change the step ahead; a load the kit '
+        'cannot make is refused', () {
+      final SessionPlan plan = _plan();
+      final CoachLoads loads = CoachLoads(<LoadKind, List<double>>{
+        LoadKind.db: <double>[5, 7.5, 10],
+      });
+      LiveEdit edit(Map<String, Object?> change) => editLive(
+        plan: plan,
+        action: CoachAction.read(<String, Object?>{
+          'type': 'adjust_dose',
+          'session': '2026-12-08/1',
+          'step': 1,
+          ...change,
+        }),
+        menu: _menu,
+        ahead: <int>{1, 2},
+        loads: loads,
+      );
+      final Block lighter = playerSteps(
+        edit(<String, Object?>{
+          'kg': 7.5,
+          'bounds': <String, Object?>{
+            'reps': <String, Object?>{'low': 6},
+          },
+        }).plan!,
+      ).firstWhere((PlayerStep s) => s.slot == 1).block;
+      expect(lighter.kg, 7.5);
+      expect(lighter.load, LoadKind.db);
+      expect(lighter.bounds!.reps!.low, 6);
+      expect(lighter.sets, 3);
+      expect(edit(<String, Object?>{'kg': 8}).reason, 'load');
+      // A push-up takes no load.
+      expect(
+        editLive(
+          plan: plan,
+          action: CoachAction.read(<String, Object?>{
+            'type': 'adjust_dose',
+            'session': '2026-12-08/1',
+            'step': 2,
+            'kg': 10,
+          }),
+          menu: _menu,
+          ahead: <int>{1, 2},
+          loads: loads,
+        ).reason,
+        'load',
+      );
     });
 
     test('fewer sets than done moves on to the next exercise', () {
@@ -431,6 +548,149 @@ void main() {
     },
   );
 
+  test('a breach turn waits 30 s, and takes one decision, changes to the '
+      'session under way and a note', () async {
+    final _Store store = _Store(const CoachState());
+    final List<(Map<String, Object?>, Duration)> sent =
+        <(Map<String, Object?>, Duration)>[];
+    final _Live live = _Live(
+      _plan(),
+      breach: const Breach(
+        kind: BreachKind.repsLow,
+        step: 1,
+        value: 3,
+        low: 8,
+        count: 1,
+      ),
+    );
+    final ProviderContainer c = ProviderContainer(
+      overrides: <Override>[
+        ..._turnOverrides(store),
+        coachCallProvider.overrideWithValue((
+          Map<String, Object?> data,
+          Duration timeout,
+        ) async {
+          sent.add((data, timeout));
+          final String ref =
+              (data['live']! as Map<String, Object?>)['ref']! as String;
+          return <String, Object?>{
+            'reason': 'ok',
+            'reply': <String, Object?>{
+              'message': 'Three where you had eight: stop there.',
+              'actions': <Object?>[
+                <String, Object?>{
+                  'type': 'decide',
+                  'verdict': 'rest',
+                  'why': 'Breathe.',
+                },
+                <String, Object?>{'type': 'end_session', 'why': 'Enough.'},
+                <String, Object?>{
+                  'type': 'decide',
+                  'verdict': 'skip',
+                  'why': 'Skip it.',
+                },
+                <String, Object?>{
+                  'type': 'log_meal',
+                  'day': '2026-12-08',
+                  'text': 'Toast',
+                },
+                <String, Object?>{
+                  'type': 'adjust_dose',
+                  'session': ref,
+                  'step': 2,
+                  'sets': 1,
+                },
+                <String, Object?>{
+                  'type': 'remember',
+                  'note': 'Three reps at this load.',
+                  'topic': 'body',
+                },
+              ],
+            },
+          };
+        }),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(userProvider, (_, _) {});
+    await c.read(userProvider.future);
+    final TalkResult result = await withClock(
+      Clock.fixed(_now),
+      () => c
+          .read(coachTalkProvider)
+          .turn(
+            TurnAsk(
+              triggers: const <CoachTrigger>[CoachTrigger.breach],
+              live: live,
+            ),
+          ),
+    );
+    expect(result.ok, isTrue);
+    expect(result.message, 'Three where you had eight: stop there.');
+    expect(sent.single.$2, coachBreachTimeout);
+    expect(sent.single.$1['triggers'], <String>['breach']);
+    expect(
+      <String?>[
+        for (final ActionOutcome o in result.outcomes)
+          o.applied ? null : o.reason,
+      ],
+      <String?>['rest_sec', null, 'one_decide', 'breach_turn', null, null],
+    );
+    // The end_session reached the player as the decision to end.
+    expect(live.applied.map((CoachAction a) => a.type), <String>[
+      'decide',
+      'adjust_dose',
+    ]);
+    expect((live.applied.first as Decide).verdict, BreachVerdict.end);
+    expect(store.state.meals, isEmpty);
+    expect(store.state.memory.single.note, 'Three reps at this load.');
+    expect(store.messages.last.trigger, CoachTrigger.breach);
+  });
+
+  test('a breach the coach may not be told of is never sent', () async {
+    final _Store store = _Store(const CoachState());
+    int calls = 0;
+    final _Live live = _Live(
+      _plan(),
+      breach: const Breach(
+        kind: BreachKind.hrHigh,
+        step: 1,
+        value: 172,
+        high: 155,
+        count: 1,
+      ),
+    );
+    final ProviderContainer c = ProviderContainer(
+      overrides: <Override>[
+        ..._turnOverrides(store),
+        coachCallProvider.overrideWithValue((
+          Map<String, Object?> data,
+          Duration _,
+        ) async {
+          calls++;
+          return null;
+        }),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(userProvider, (_, _) {});
+    await c.read(userProvider.future);
+    final TalkResult result = await withClock(
+      Clock.fixed(_now),
+      () => c
+          .read(coachTalkProvider)
+          .turn(
+            TurnAsk(
+              triggers: const <CoachTrigger>[CoachTrigger.breach],
+              live: live,
+            ),
+          ),
+    );
+    expect(result.ok, isFalse);
+    expect(calls, 0);
+    expect(live.applied, isEmpty);
+  });
+
   test('a turn names today’s session by its own ref', () async {
     final _Store store = _Store(const CoachState());
     final TrainingProfile profile = TrainingProfile(
@@ -605,10 +865,11 @@ void main() {
 }
 
 class _Live implements LiveTurn {
-  _Live(this.plan);
+  _Live(this.plan, {this.breach});
 
   @override
   final SessionPlan plan;
+  final Breach? breach;
   final List<CoachAction> applied = <CoachAction>[];
 
   @override
@@ -617,6 +878,7 @@ class _Live implements LiveTurn {
     'spec': snapshotOf(plan)!.spec.toJson(),
     'step': 1,
     'state': 'working',
+    'breach': ?breach?.toJson(),
   };
 
   @override

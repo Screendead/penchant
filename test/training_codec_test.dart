@@ -2,8 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/train_setup.dart' show TrainSettings;
 
 void main() {
   final TrainingProfile profile = TrainingProfile(
@@ -47,6 +51,51 @@ void main() {
       expect(read.cardio, CardioActivity.cycling);
       expect(read.notify, isFalse);
       expect(read.coachSeesHealth, isTrue);
+    });
+
+    test('keeps the kit’s loads as they were set up, and a profile from '
+        'before them has none', () {
+      const KitLoads kit = KitLoads(
+        db: PlateRack(
+          handleKg: 2,
+          handles: 2,
+          plates: <Plates>[(kg: 1.25, count: 4), (kg: 2.5, count: 4)],
+        ),
+        kb: ListRack(weights: <double>[8, 12]),
+      );
+      final Map<String, Object?> content = trainingProfileContent(
+        profile.copyWith(kit: kit),
+      );
+      expect(
+        content.keys,
+        everyElement(isIn(contentFields[trainingProfilesCollection]!)),
+      );
+      final TrainingProfile read = readTrainingProfile(content)!;
+      expect(read.kit!.toJson(), kit.toJson());
+      expect(rackLoads(read.kit!.db!, together: 2), <double>[2, 4.5, 7, 9.5]);
+      expect(readTrainingProfile(trainingProfileContent(profile))!.kit, isNull);
+      expect(trainingProfileContent(profile).containsKey(kitField), isFalse);
+      // A kit that will not read is none, and the profile still reads.
+      expect(
+        readTrainingProfile(<String, Object?>{
+          ...content,
+          kitField: 'heavy',
+        })!.kit,
+        isNull,
+      );
+      // The settings form's copy keeps it.
+      expect(
+        const TrainSettings(
+          birthYear: 1990,
+          bodyKg: 72.5,
+          trainAtMinute: 600,
+          weekdays: <int>{1},
+          equipment: <Equipment>{Equipment.dumbbells},
+          cardio: CardioActivity.walking,
+          notify: true,
+        ).applyTo(read).kit,
+        same(read.kit),
+      );
     });
 
     test('reads a profile saved before the coach as not sharing Health', () {
@@ -186,12 +235,61 @@ void main() {
     test('seals only the fields sealed.dart lists', () {
       expect(
         SessionLogContent(
-          log,
+          SessionLog(
+            id: 's1',
+            sessionKey: 'n-w03-int',
+            plannedFor: DateTime(2026, 12, 8),
+            outcome: SessionOutcome.done,
+            results: const <SetLog>[SetLog(step: 0, reps: 8)],
+            heart: const SessionHeart(minutes: 30, avgBpm: 120, maxBpm: 150),
+            feedback: const SessionFeedback(enjoy: 3),
+            breaches: const <BreachRecord>[
+              BreachRecord(
+                kind: BreachKind.kgHigh,
+                step: 0,
+                value: 20,
+                verdict: BreachVerdict.carryOn,
+                by: BreachBy.device,
+              ),
+            ],
+            startedAt: DateTime.utc(2026, 12, 8, 18),
+            timeline: const <StepMark>[StepMark(step: 0, atSec: 0)],
+          ),
           zone: 'UTC',
           feltNextDayAt: DateTime.now(),
         ).toMap().keys,
         everyElement(isIn(contentFields[trainingSessionsCollection]!)),
       );
+    });
+
+    test('reads what it can of a log’s breaches and timeline', () {
+      final SessionLog read = SessionLogContent.read('s1', <String, Object?>{
+        ...SessionLogContent(log).toMap(),
+        'br': <Object?>[
+          <String, Object?>{
+            'kind': 'hr_stop',
+            'step': 3,
+            'value': 181,
+            'verdict': 'end',
+            'by': 'device',
+          },
+          <String, Object?>{'kind': 'hr_fast', 'step': 3, 'value': 1},
+          'x',
+        ],
+        't0': 'yesterday',
+        'tl': <Object?>[0, 0, 3, 120, 103, 200, 250, 300, 4, -5, 7],
+        'fb': 4,
+      })!.log;
+      expect(read.breaches.single.kind, BreachKind.hrStop);
+      expect(read.breaches.single.verdict, BreachVerdict.end);
+      expect(read.startedAt, isNull);
+      expect(
+        <(int, int, bool)>[
+          for (final StepMark m in read.timeline) (m.step, m.atSec, m.rest),
+        ],
+        <(int, int, bool)>[(0, 0, false), (3, 120, false), (3, 200, true)],
+      );
+      expect(read.feedback, isNull);
     });
 
     test('is null without its key, day or outcome', () {

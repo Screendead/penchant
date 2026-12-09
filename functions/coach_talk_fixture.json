@@ -3329,6 +3329,9 @@
   ],
   "request": {
     "v": 1,
+    "caps": [
+      "train2"
+    ],
     "triggers": [
       "message"
     ],
@@ -3353,7 +3356,24 @@
       ],
       "cardio": "walking",
       "week": 6,
-      "weeks": 12
+      "weeks": 12,
+      "loads": {
+        "db": [
+          2,
+          4.5,
+          7,
+          9.5,
+          12,
+          14.5,
+          17
+        ],
+        "db2": [
+          2,
+          4.5,
+          7,
+          9.5
+        ]
+      }
     },
     "intake": {
       "answers": [
@@ -3925,7 +3945,40 @@
           "belowMin": 4,
           "inMin": 16,
           "aboveMin": 11
-        }
+        },
+        "feedback": {
+          "enjoy": 4,
+          "load": "hard",
+          "steps": [
+            {
+              "step": 4,
+              "feel": "hard"
+            }
+          ],
+          "pain": [
+            "knee"
+          ],
+          "blockers": [
+            "sleep"
+          ],
+          "next": "less"
+        },
+        "breaches": [
+          {
+            "kind": "hr_high",
+            "step": 4,
+            "value": 171,
+            "verdict": "rest",
+            "by": "coach"
+          },
+          {
+            "kind": "reps_low",
+            "step": 4,
+            "value": 5,
+            "verdict": "carry_on",
+            "by": "device"
+          }
+        ]
       }
     ],
     "ledger": [],
