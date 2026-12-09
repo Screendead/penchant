@@ -120,6 +120,10 @@ class SessionEngine implements LiveTurn, BreachDoer {
   bool _pausedByWatch = false;
   LiveCue? _sentCue;
 
+  // This side judges nothing while a panel holds the session, and the
+  // Watch fires once for each time the heart rate goes over.
+  RemoteCommand? _stopWaiting;
+
   int _syncedIndex = -1;
   Block? _syncedBlock;
   PlayerPhase? _syncedPhase;
@@ -263,7 +267,9 @@ class SessionEngine implements LiveTurn, BreachDoer {
   /// end also arrives as a change of state ([watchState]); each is taken
   /// once. While a breach holds the session a Resume or Done on the wrist
   /// (Carry on, on the Watch's stop screen, is a resume) is the panel's
-  /// one button once a verdict waits on it, and nothing before.
+  /// one button once a verdict waits on it, and nothing before; a stop
+  /// the Watch reports under another breach's panel is the next breach,
+  /// once that panel has closed.
   void command(RemoteCommand command) {
     switch (command.kind) {
       case RemoteCommandKind.start:
@@ -286,13 +292,22 @@ class SessionEngine implements LiveTurn, BreachDoer {
         endEarly();
       case RemoteCommandKind.stopCeiling:
         if (!run.started || run.finished) return;
-        _sync();
-        final Breach? broken = watch.watchStop(
-          command.bpm ?? stopBpm ?? 0,
-          at: command.at,
-        );
-        if (broken != null) _open(broken);
+        final BreachFlow? flow = breach;
+        if (flow == null) {
+          _watchStopped(command);
+        } else if (flow.breach.kind != BreachKind.hrStop) {
+          _stopWaiting ??= command;
+        }
     }
+  }
+
+  void _watchStopped(RemoteCommand command) {
+    _sync();
+    final Breach? broken = watch.watchStop(
+      command.bpm ?? stopBpm ?? 0,
+      at: command.at,
+    );
+    if (broken != null) _open(broken);
   }
 
   /// The Watch's workout changed state.
@@ -447,6 +462,10 @@ class SessionEngine implements LiveTurn, BreachDoer {
   void _after() {
     _judgeFixed();
     _sync();
+    if (_stopWaiting case final RemoteCommand stop when breach == null) {
+      _stopWaiting = null;
+      if (run.started && !run.finished) _watchStopped(stop);
+    }
     _sendCue();
   }
 
@@ -608,6 +627,16 @@ class SessionEngine implements LiveTurn, BreachDoer {
     if (action is Decide) {
       if (!breachTurn) return refused('no_breach');
       if (_taken != null) return refused('one_decide');
+      // `CoachTalk` checks both before it hands a decision over; a caller
+      // that does not must not get a stop carried on.
+      if (action.verdict == BreachVerdict.rest && action.restSec == null) {
+        return refused('rest_sec');
+      }
+      if (_turn!.kind == BreachKind.hrStop &&
+          (action.verdict == BreachVerdict.carryOn ||
+              action.verdict == BreachVerdict.push)) {
+        return refused('stop_verdict');
+      }
       _taken = action;
       return ActionOutcome(type: action.type, applied: true);
     }

@@ -607,6 +607,115 @@ void main() {
     });
   });
 
+  group('the stop ceiling, off the usual path', () {
+    test('a stop under another breach’s panel is the next breach', () {
+      final _Clock clock = _Clock();
+      final FakeLiveWorkout live = _watch();
+      final SessionEngine engine = SessionEngine(
+        plan: _strength(),
+        now: clock.call,
+        hrMax: 180,
+        kit: _kit,
+      )..attach(live, sessionId: 's1');
+      expect(engine.stopBpm, 189);
+      engine.start();
+      _runTo(engine, clock, 63);
+      engine.run.fill(1, reps: 3);
+      engine.done();
+      engine.breach!.keep();
+      expect(engine.breach!.panel.verdict, BreachVerdict.carryOn);
+
+      live.send(RemoteCommand.stopCeiling(191, at: clock.t));
+      expect(engine.breach!.panel.kind, BreachKind.repsLow);
+      expect(engine.book.records.length, 1);
+      engine.breach!.act();
+      final BreachPanel panel = engine.breach!.panel;
+      expect(
+        (panel.kind, panel.value, panel.high),
+        (BreachKind.hrStop, 191, 189),
+      );
+      expect(panel.verdict, BreachVerdict.cooldown);
+      expect(engine.run.held, isTrue);
+      expect(live.stopsCleared, 0);
+      engine.breach!.act();
+      expect(engine.breach, isNull);
+      expect(engine.run.inCooldown, isTrue);
+      expect(live.stopsCleared, 1);
+      expect(engine.log.breaches.map((BreachRecord r) => r.kind), <BreachKind>[
+        BreachKind.repsLow,
+        BreachKind.hrStop,
+      ]);
+    });
+
+    test('no verdict carries a stop on, and none moves the ceiling', () async {
+      final _Clock clock = _Clock();
+      final List<String?> refused = <String?>[];
+      late final SessionEngine engine;
+      engine = SessionEngine(
+        plan: _easy(),
+        now: clock.call,
+        hrMax: 180,
+        heartShared: true,
+        talk: (TurnAsk ask) async {
+          for (final Decide d in const <Decide>[
+            Decide(verdict: BreachVerdict.carryOn, why: 'Fine.'),
+            Decide(verdict: BreachVerdict.push, why: 'More.'),
+            Decide(verdict: BreachVerdict.rest, why: 'Rest.'),
+          ]) {
+            refused.add(engine.apply(d, _menu).reason);
+          }
+          engine.apply(
+            const Decide(verdict: BreachVerdict.ease, why: 'Slower.'),
+            _menu,
+          );
+          return const TalkResult.ok(message: 'Ease off.');
+        },
+      )..start();
+      _runTo(engine, clock, 10);
+      engine.command(RemoteCommand.stopCeiling(185, at: clock.t));
+      await pumpEventQueue();
+      expect(refused, <String?>['stop_verdict', 'stop_verdict', 'rest_sec']);
+      expect(engine.breach!.panel.verdict, BreachVerdict.ease);
+      // With no change ahead it resumes as a carry on, the ceiling where
+      // it was.
+      engine.breach!.act();
+      expect(engine.run.paused, isFalse);
+      expect(engine.watch.stopBpm, 180);
+      _runTo(engine, clock, 15, bpm: 168);
+      _runTo(engine, clock, 45, bpm: 185);
+      expect(
+        (engine.breach!.panel.kind, engine.breach!.panel.high),
+        (BreachKind.hrStop, 180),
+      );
+    });
+
+    test('the Watch ending a session already done changes nothing', () {
+      final _Clock clock = _Clock();
+      final FakeLiveWorkout live = _watch();
+      final SessionEngine engine = SessionEngine(
+        plan: _easy(),
+        now: clock.call,
+        hrMax: 180,
+      )..attach(live, sessionId: 's1');
+      // Nothing to end before Start.
+      engine.endEarly();
+      expect((engine.run.started, engine.run.finished), (false, false));
+      engine.start();
+      _runTo(engine, clock, 1200);
+      expect(engine.run.finished, isTrue);
+      expect(engine.log.outcome, SessionOutcome.done);
+      expect(live.cues.last.title, 'Session done');
+      // Ending the workout comes back as its state.
+      engine.close(save: true);
+      expect(live.ended, <bool>[true]);
+      expect(live.state, LiveWorkoutState.ended);
+      expect(
+        (engine.log.outcome, engine.run.endedEarly),
+        (SessionOutcome.done, false),
+      );
+    });
+  });
+
   group('the Watch', () {
     test(
       'each tap at the wrist is taken once, and the phone’s are told',
