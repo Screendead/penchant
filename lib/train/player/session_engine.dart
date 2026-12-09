@@ -156,7 +156,11 @@ class SessionEngine implements LiveTurn, BreachDoer {
     }
     return LiveCue(
       title: panel.headline,
-      label: 'Look at your iPhone',
+      label: switch (panel.stage) {
+        BreachStage.asking => BreachFlow.askingLine,
+        BreachStage.verdict => panel.verdictWords,
+        _ => 'Look at your iPhone',
+      },
       paused: true,
     );
   }
@@ -258,7 +262,8 @@ class SessionEngine implements LiveTurn, BreachDoer {
   /// What the wearer tapped, or the Watch's own stop. A pause, resume or
   /// end also arrives as a change of state ([watchState]); each is taken
   /// once. While a breach holds the session a Resume or Done on the wrist
-  /// stands in for the panel's button only where that button just resumes.
+  /// (Carry on, on the Watch's stop screen, is a resume) is the panel's
+  /// one button once a verdict waits on it, and nothing before.
   void command(RemoteCommand command) {
     switch (command.kind) {
       case RemoteCommandKind.start:
@@ -270,7 +275,7 @@ class SessionEngine implements LiveTurn, BreachDoer {
       case RemoteCommandKind.done:
         final BreachFlow? flow = breach;
         if (flow != null) {
-          if (flow.wristResumes) flow.act();
+          if (flow.wristActs) flow.act();
           _after();
         } else {
           done();
@@ -318,7 +323,7 @@ class SessionEngine implements LiveTurn, BreachDoer {
   void _watchResumed({required bool fromState}) {
     final BreachFlow? flow = breach;
     if (flow != null) {
-      if (!fromState && flow.wristResumes) flow.act();
+      if (!fromState && flow.wristActs) flow.act();
       _after();
       return;
     }
@@ -480,7 +485,9 @@ class SessionEngine implements LiveTurn, BreachDoer {
       book: book,
       doer: this,
       now: _now,
-      ask: talk == null ? null : _ask,
+      // A reply still on its way for an earlier breach could not be told
+      // from this one's.
+      ask: talk == null || _turn != null ? null : _ask,
       heartShared: heartShared,
       inPounds: inPounds,
       stopBpm: stopBpm,
@@ -497,8 +504,6 @@ class SessionEngine implements LiveTurn, BreachDoer {
   // it runs, and what they came to is its answer.
   Future<CoachAnswer?> _ask(Breach broken) async {
     final Talk? talk = this.talk;
-    // A reply still on its way for an earlier breach could not be told from
-    // this one's.
     if (talk == null || _turn != null) return null;
     _turn = broken;
     _taken = null;
@@ -572,16 +577,16 @@ class SessionEngine implements LiveTurn, BreachDoer {
   // --- The coach, mid-session --------------------------------------------
 
   /// The request's `live`: the session as served, where the person is, the
-  /// sets confirmed, the heart rate, and on a breach turn the breach.
-  /// `coachTurnRequest` drops the heart rate, and a heart-rate breach,
-  /// unless Health is shared under the words that name them.
+  /// sets confirmed, the heart rate while [heartShared], and on a breach
+  /// turn the breach. `coachTurnRequest` drops the heart rate, and a
+  /// heart-rate breach, by the same rule again.
   @override
   Map<String, Object?>? toJson(String ref) => liveJson(
     ref: ref,
     plan: _served,
     run: run,
     sets: run.results,
-    heart: liveHeart,
+    heart: heartShared ? liveHeart : null,
     breach: _turn,
   );
 
@@ -603,6 +608,13 @@ class SessionEngine implements LiveTurn, BreachDoer {
       _taken = action;
       return ActionOutcome(type: action.type, applied: true);
     }
+    final String? stateless = checkAction(
+      action,
+      menu,
+      _now(),
+      loads: coachLoads(run.kit),
+    );
+    if (stateless != null) return refused(stateless);
     if (action is EndSession) {
       if (!run.started) return refused('not_started');
       run.endEarly();
@@ -624,14 +636,7 @@ class SessionEngine implements LiveTurn, BreachDoer {
       loads: coachLoads(run.kit),
     );
     final SessionPlan? next = edit.plan;
-    if (next == null) {
-      return ActionOutcome(
-        type: action.type,
-        applied: false,
-        reason: edit.reason ?? 'shape',
-        summary: edit.summary,
-      );
-    }
+    if (next == null) return refused(edit.reason ?? 'shape');
     _served = next;
     servedInPlayer[_opened] = next;
     run.revise(playerSteps(next));

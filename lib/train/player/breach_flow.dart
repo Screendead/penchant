@@ -210,6 +210,7 @@ class BreachPanel {
     this.why,
     this.message,
     this.noCoach,
+    this.edited = false,
     this.button,
     this.coolNext = CoolNext.cooldown,
   });
@@ -250,6 +251,9 @@ class BreachPanel {
 
   /// Why the device answered, when it did.
   final NoCoach? noCoach;
+
+  /// The coach changed the steps ahead with its verdict.
+  final bool edited;
 
   /// The one button's label; null while asking, which has none.
   final String? button;
@@ -378,16 +382,13 @@ class BreachFlow {
   /// The verdict, once there is one.
   BreachVerdict? get verdict => _verdict;
 
-  /// Whether a Resume or Done tapped on the Watch may stand in for the
-  /// button: during a rest, and on a verdict that only resumes.
-  bool get wristResumes =>
+  /// Whether a Resume or Done tapped on the Watch stands in for the one
+  /// button: once a verdict waits on it, and during a rest. The Watch has
+  /// no panel, and the verdict leaves nothing else to choose but ending.
+  bool get wristActs =>
       _started &&
       !_over &&
-      (_stage == BreachStage.resting ||
-          (_stage == BreachStage.verdict &&
-              (_verdict == BreachVerdict.carryOn ||
-                  _verdict == BreachVerdict.ease ||
-                  _verdict == BreachVerdict.push)));
+      (_stage == BreachStage.resting || _stage == BreachStage.verdict);
 
   /// When the wait under way ends; null when nothing counts.
   DateTime? get until => _over ? null : _until;
@@ -447,6 +448,8 @@ class BreachFlow {
       case BreachStage.verdict:
         _close(switch (_verdict!) {
           BreachVerdict.carryOn => () => _doer.carryOn(breach, loosen: true),
+          // The coach's change ahead is what moves the range; with none
+          // this is a carry on.
           BreachVerdict.ease ||
           BreachVerdict.push => () => _doer.carryOn(breach, loosen: !_edited),
           BreachVerdict.skip => () => _doer.skip(breach),
@@ -513,6 +516,7 @@ class BreachFlow {
       why: _why,
       message: _message,
       noCoach: _noCoach,
+      edited: _edited,
       coolNext: cool,
       button: switch (_stage) {
         BreachStage.fixing => fixLabel,
