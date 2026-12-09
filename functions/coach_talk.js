@@ -1807,7 +1807,7 @@ const HINTS = {
   too_far: 'too far ahead',
   too_old: 'more than 13 days back',
   future: 'a day still to come',
-  minutes: 'a session lasts 5 to 240 minutes by estimateMinutes',
+  minutes: 'a session lasts 5 to 240 minutes, each strength set counting 40 s (doubled per side) plus its rest',
   needs_update: 'their app is older and would drop it: leave out kg, bounds, moves, hrStop and decide, keep ' +
     'sessions to 150 minutes and timed steps to 7200 s, and say any load or range in your message instead',
   load: 'kg goes only on a strength step whose menu item has load, 0.5 to 500 to 2 decimals, and must be one ' +
@@ -1829,8 +1829,10 @@ function hintFor(why, a, menu, context) {
   if (why === 'load' && isObject(a)) {
     const near = (variant, kg) => {
       const item = menu.get(variant);
+      if (!item) return null;
+      if (item.class !== 'strength' || !LOAD_KINDS.includes(item.load)) return `${item.name} takes no kg`;
       const list = loadsFor(item, context);
-      if (list == null || !kgReads(kg) || item.class !== 'strength') return null;
+      if (list == null || !kgReads(kg)) return null;
       if (list.length === 0) return `they have no loads for ${item.name}: leave kg out`;
       return `their nearest loads for ${item.name} are ${nearestLoads(list, kg).join(' and ')} kg`;
     };
@@ -1841,7 +1843,9 @@ function hintFor(why, a, menu, context) {
     } else if (a.type === 'set_week' && Array.isArray(a.sessions)) {
       for (const p of a.sessions) {
         for (const x of isObject(p) && isObject(p.session) && Array.isArray(p.session.groups) ? allSteps(p.session) : []) {
-          if (found == null && isObject(x) && x.kg != null) found = near(x.variant, x.kg);
+          if (found == null && isObject(x) && x.kg != null && loadRefusal(x.kg, menu.get(x.variant), context) != null) {
+            found = near(x.variant, x.kg);
+          }
         }
       }
     }
@@ -1894,16 +1898,23 @@ async function coachTalk(client, input, options = {}) {
   let afterTools = false;
   let rounds = 0;
   const out = (reason, extra = {}) => ({ reason, model, rounds, searches, usage, ...extra });
+  // A breach turn whose decide was taken before a call failed still answers
+  // the breach, in the decide's own words.
+  const failed = (reason, extra = {}) => {
+    const decision = breach ? actions.find((a) => a.type === 'decide') : null;
+    if (decision == null) return out(reason, extra);
+    return out('ok', { reply: { message: decision.why, actions }, types: actions.map((a) => a.type), refused, salvaged: reason });
+  };
   while (rounds < maxRounds) {
     rounds++;
     const left = deadline - Date.now();
-    if (left < 5000) return out('timeout');
+    if (left < 5000) return failed('timeout');
     let message;
     try {
       message = await client.messages.create(messageRequest(input, messages, model), { timeout: left });
     } catch (e) {
       // The status and Anthropic's error type only: never the message text.
-      return out('api_error', { apiStatus: e?.status ?? null, apiError: e?.error?.error?.type ?? e?.name ?? null });
+      return failed('api_error', { apiStatus: e?.status ?? null, apiError: e?.error?.error?.type ?? e?.name ?? null });
     }
     if (message?.usage) usage.push(message.usage);
     if (!message || message.stop_reason === 'refusal') return out('refusal');

@@ -388,7 +388,7 @@ const train2 = () => {
     step: 1,
     sets: [{ step: 1, reps: 10, kg: 10 }],
     hr: { now: 171, mean30: 168.5, peak: 174, max: 182, series: [150, 158, 166, 171] },
-    breach: { kind: 'hr_stop', step: 1, value: 171, high: 90, count: 1 },
+    breach: { kind: 'hr_stop', step: 1, value: 171, high: 164, count: 1 },
   };
   return r;
 };
@@ -479,4 +479,41 @@ test('a load they do not have is refused with their two nearest, found through t
   const turn = await talk.coachTalk(client, r);
   assert.equal(turn.refused, 1);
   assert.match(client.sent[1].messages.at(-1).content[0].content, /^Refused: load .*nearest loads for Goblet squat are 10 and 12\.5 kg/);
+  const week = {
+    weekStart: '2026-12-14',
+    why: 'Heavier.',
+    sessions: [{
+      day: '2026-12-14',
+      session: {
+        kind: 'strength',
+        title: 'Strength A',
+        groups: [{
+          rounds: 1,
+          steps: [
+            { variant: 'goblet-squat-db', sets: 3, reps: '8-12', kg: 10 },
+            { variant: 'romanian-deadlift-db', sets: 3, reps: '8-12', kg: 4 },
+          ],
+        }],
+      },
+    }],
+  };
+  const named = scripted([
+    { stop_reason: 'tool_use', usage, content: [use('a', 'set_week', week)] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Set.' }] },
+  ]);
+  await talk.coachTalk(named, r);
+  assert.match(named.sent[1].messages.at(-1).content[0].content, /nearest loads for Romanian deadlift are 2\.5 and 5 kg/);
+});
+
+test('a breach turn keeps its taken decide when the call for words fails', async () => {
+  const turn = await talk.coachTalk(
+    scripted([
+      { stop_reason: 'tool_use', usage, content: [use('a', 'decide', { verdict: 'cooldown', why: 'Your heart is at the ceiling: cool down now.' })] },
+      new Error('down'),
+    ]),
+    train2(),
+  );
+  assert.equal(turn.reason, 'ok');
+  assert.equal(turn.reply.message, 'Your heart is at the ceiling: cool down now.');
+  assert.equal(turn.salvaged, 'api_error');
 });
