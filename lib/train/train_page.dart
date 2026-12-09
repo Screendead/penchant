@@ -62,6 +62,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
   static _TrainPageState? _open;
 
   ModalRoute<Object?>? _route;
+  NavigatorState? _navigator;
   bool _started = false;
   bool _second = false;
 
@@ -74,13 +75,17 @@ class _TrainPageState extends ConsumerState<TrainPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
+    _navigator = Navigator.maybeOf(context);
     if (_started) return;
     _started = true;
     final _TrainPageState? open = _open;
+    // A home that was popped, or whose navigator was replaced, may not be
+    // disposed yet; it is no longer the one to defer to.
     _second =
         open != null &&
         open != this &&
         open.mounted &&
+        identical(open._navigator, _navigator) &&
         (open._route?.isActive ?? true);
     _asked = widget.place;
     if (_second) {

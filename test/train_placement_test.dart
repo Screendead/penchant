@@ -17,11 +17,15 @@ import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
-import 'package:tracker/train/coach.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/home/home_sheets.dart';
+import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/home/session_preview_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/placement.dart';
@@ -76,13 +80,20 @@ Future<void> _pump(
         sessionLogsProvider.overrideWithValue(
           AsyncData<List<SessionLog>>(_oldLogs),
         ),
+        everySessionLogProvider.overrideWithValue(
+          AsyncData<List<SessionLog>>(_oldLogs),
+        ),
         coachStateProvider.overrideWithValue(
           const AsyncData<CoachState?>(null),
         ),
+        coachMessagesProvider.overrideWithValue(
+          const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
+        ),
+        coachCallProvider.overrideWithValue(null),
         readinessProvider.overrideWithValue(const Readiness.unknown()),
-        claudeAllowedProvider.overrideWithValue(true),
-        coachNoteFileProvider.overrideWithValue(null),
+        claudeAllowedProvider.overrideWithValue(false),
         watchWorkoutsProvider.overrideWithValue(null),
+        liveWorkoutProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: TrainPage()),
     ),
@@ -114,17 +125,16 @@ void main() {
 
     await withClock(Clock.fixed(_now), () async {
       await _pump(tester, old, writes);
-      expect(find.byType(PlacementCard), findsOneWidget);
-      expect(find.text(TrainPage.logLabel), findsNothing);
-      // The old logs still show, pacing's under a plain name.
-      expect(find.text(TrainPage.recentLabel), findsOneWidget);
-      expect(find.text('Session'), findsNWidgets(2));
+      expect(find.text(placementQuestion), findsOneWidget);
+      expect(find.text(SessionPreviewPage.logLabel), findsNothing);
       expect(find.textContaining('doctor'), findsNothing);
       expect(find.textContaining('Paused'), findsNothing);
 
+      await tester.tap(find.text('Answer'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('I’m active'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(PlacementCard.action));
+      await tester.tap(find.text(PlacementSheet.action));
       await tester.pumpAndSettle();
     });
 
@@ -145,8 +155,12 @@ void main() {
 
     await withClock(Clock.fixed(_now), () async {
       await _pump(tester, placed, writes);
-      expect(find.byType(PlacementCard), findsNothing);
-      expect(find.text('Week 5 of 16'), findsOneWidget);
+      expect(find.text(placementQuestion), findsNothing);
+      expect(find.textContaining('week 5 of 16'), findsOneWidget);
+      // The old logs still read, pacing's under a plain name.
+      await tester.tap(find.text('Plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Session'), findsOneWidget);
       expect(find.textContaining('doctor'), findsNothing);
       expect(find.textContaining('Paused'), findsNothing);
     });

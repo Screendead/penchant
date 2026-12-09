@@ -22,7 +22,6 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/watch_workouts.dart';
-import 'package:tracker/train/widgets/session_check_in_sheet.dart';
 import 'package:tracker/train/widgets/session_heart_line.dart';
 
 import 'fake_writes.dart';
@@ -429,10 +428,6 @@ void main() {
 
   group('renders', () {
     setUpAll(loadRenderFonts);
-    final ScheduledSession session = ScheduledSession(
-      plan: _intervals,
-      at: DateTime(2026, 12, 8, 18),
-    );
     const List<SessionHeart> lines = <SessionHeart>[
       SessionHeart(
         minutes: 31,
@@ -449,9 +444,7 @@ void main() {
       ('light', Brightness.light),
       ('dark', Brightness.dark),
     ]) {
-      testWidgets('the sheet and log lines, $look', (
-        WidgetTester tester,
-      ) async {
+      testWidgets('the log lines, $look', (WidgetTester tester) async {
         tester.view.devicePixelRatio = 2;
         tester.view.physicalSize = const Size(390 * 2, 1200 * 2);
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
@@ -460,11 +453,6 @@ void main() {
         final GlobalKey frame = GlobalKey();
         await tester.pumpWidget(
           ProviderScope(
-            overrides: <Override>[
-              pendingSessionHeartProvider.overrideWith(
-                (Ref ref, ScheduledSession s) async => lines.first,
-              ),
-            ],
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
               theme: appTheme(Brightness.light),
@@ -478,12 +466,6 @@ void main() {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          SessionCheckInSheet(
-                            plan: _intervals,
-                            session: session,
-                            onSubmit: (SessionCheckInAnswer _) {},
-                            onClose: () {},
-                          ),
                           Padding(
                             padding: const EdgeInsets.all(DialSpace.gutter),
                             child: Column(
@@ -505,7 +487,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.textContaining('11 above target'), findsNWidgets(2));
+        expect(find.textContaining('11 above target'), findsOneWidget);
         await tester.runAsync(() async {
           final ui.Image image =
               await (frame.currentContext!.findRenderObject()!
