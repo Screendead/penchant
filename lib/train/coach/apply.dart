@@ -477,11 +477,9 @@ String _day(DateTime d) => weekdayName(d);
             ? a.rounds!
             : g.rounds,
       );
-      if (a.rounds != null &&
-          !changed.groups.any(
-            (GroupSpec g) =>
-                g.steps.any((StepSpec x) => identical(x, changedStep)),
-          )) {
+      // A warm-up step has no group to repeat. A cool-down step's rounds
+      // are passed over, as they always were.
+      if (a.rounds != null && a.step < spec.warmup.length) {
         throw const _Refused('rounds');
       }
       return (
