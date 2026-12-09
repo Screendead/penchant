@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/providers/insights_provider.dart'
+    show askHealthAgainOnce;
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
@@ -70,6 +72,7 @@ class IntakePage extends ConsumerStatefulWidget {
   static const String loadFailed = 'Your answers didn’t load.';
 
   static const String useThis = 'Use this';
+  static const String matches = 'Matches';
 
   /// The line on the first page shown, naming only the sources used.
   static String prefilled(int n, Set<PrefillFrom> from) {
@@ -352,6 +355,7 @@ class _IntakePageState extends ConsumerState<IntakePage> {
 
   @override
   Widget build(BuildContext context) {
+    askHealthAgainOnce(ref, context);
     final AsyncValue<CoachState> state = ref.watch(intakeCoachStateProvider);
     final AsyncValue<Map<String, IntakeSuggestion>> suggestions = ref.watch(
       intakeSuggestionsProvider,
@@ -649,7 +653,8 @@ class _IntakePageState extends ConsumerState<IntakePage> {
             _AnswerRow(
               question: q,
               answer: _draft!.answers[q.id],
-              data: _disagreeing(q),
+              data: _suggestions[q.id],
+              differs: _disagreeing(q) != null,
               onTap: () => _go(p, question: q.id),
               onUse: _writable
                   ? (IntakeSuggestion s) {
@@ -856,6 +861,7 @@ class _AnswerRow extends StatelessWidget {
     required this.answer,
     required this.onTap,
     this.data,
+    this.differs = false,
     this.onUse,
   });
 
@@ -863,8 +869,11 @@ class _AnswerRow extends StatelessWidget {
   final IntakeAnswer? answer;
   final VoidCallback onTap;
 
-  /// What the data says, where it differs from [answer].
+  /// What the data says about [question], shown whether or not it agrees.
   final IntakeSuggestion? data;
+
+  /// Whether [data] differs enough from [answer] to offer it.
+  final bool differs;
   final ValueChanged<IntakeSuggestion>? onUse;
 
   @override
@@ -914,10 +923,21 @@ class _AnswerRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: onUse == null ? null : () => onUse!(d),
-                          child: const Text(IntakePage.useThis),
-                        ),
+                        if (differs)
+                          TextButton(
+                            onPressed: onUse == null ? null : () => onUse!(d),
+                            child: const Text(IntakePage.useThis),
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.only(left: DialSpace.xs),
+                            child: Text(
+                              IntakePage.matches,
+                              style: theme.textTheme.bodySmall!.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                 ],

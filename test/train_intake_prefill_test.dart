@@ -412,32 +412,35 @@ void main() {
       expect(store.state.intake.answers['body.height']!.number, 181);
     });
 
-    testWidgets('the answers page offers the data where it disagrees', (
-      WidgetTester tester,
-    ) async {
-      final FakeIntakeStore store = FakeIntakeStore(
-        CoachState(
-          intake: IntakeState(
-            answers: <String, IntakeAnswer>{
-              'body.weight': IntakeAnswer(at: now, number: 90),
-              'body.height': IntakeAnswer(at: now, number: 180),
-            },
-            finishedAt: now,
+    testWidgets(
+      'the answers page shows the data, offering it where it disagrees',
+      (WidgetTester tester) async {
+        final FakeIntakeStore store = FakeIntakeStore(
+          CoachState(
+            intake: IntakeState(
+              answers: <String, IntakeAnswer>{
+                'body.weight': IntakeAnswer(at: now, number: 90),
+                'body.height': IntakeAnswer(at: now, number: 180),
+              },
+              finishedAt: now,
+            ),
           ),
-        ),
-      );
-      await withClock(Clock.fixed(now), () async {
-        await open(tester, store, IntakeMode.review);
-        expect(
-          find.text('From Apple Health, yesterday: 82.4 kg'),
-          findsOneWidget,
         );
-        expect(find.text(IntakePage.useThis), findsOneWidget);
-        await tester.tap(find.text(IntakePage.useThis));
-        await tester.pumpAndSettle();
-      });
-      expect(store.state.intake.answers['body.weight']!.number, 82.4);
-      expect(find.text(IntakePage.useThis), findsNothing);
-    });
+        await withClock(Clock.fixed(now), () async {
+          await open(tester, store, IntakeMode.review);
+          expect(
+            find.text('From Apple Health, yesterday: 82.4 kg'),
+            findsOneWidget,
+          );
+          expect(find.text(IntakePage.useThis), findsOneWidget);
+          expect(find.text(IntakePage.matches), findsOneWidget);
+          await tester.tap(find.text(IntakePage.useThis));
+          await tester.pumpAndSettle();
+        });
+        expect(store.state.intake.answers['body.weight']!.number, 82.4);
+        expect(find.text(IntakePage.useThis), findsNothing);
+        expect(find.text(IntakePage.matches), findsNWidgets(2));
+      },
+    );
   });
 }
