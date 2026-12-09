@@ -40,9 +40,11 @@ class PrefillHabit {
     required this.unit,
     required this.days,
     this.unitLabel,
+    this.name,
   });
 
   final ViceCategory category;
+  final String? name;
   final Unit unit;
   final String? unitLabel;
   final Map<DateTime, double> days;
@@ -199,7 +201,7 @@ Map<String, IntakeSuggestion> intakeSuggestions(PrefillData data) {
     data.habits,
     today,
     ViceCategory.nicotine,
-    (PrefillHabit h) => true,
+    _smoked,
   );
   if (nicotine != null) {
     final int used = nicotine.where((double v) => v > 0).length;
@@ -210,6 +212,17 @@ Map<String, IntakeSuggestion> intakeSuggestions(PrefillData data) {
     }
   }
   return out;
+}
+
+// Smoking or vaping only: pouches, gum, lozenges and patches are nicotine
+// without smoke, and a habit that says neither is left unsuggested.
+bool _smoked(PrefillHabit h) {
+  final String words = '${h.name ?? ''} ${h.unitLabel ?? ''}'.toLowerCase();
+  if (RegExp('pouch|snus|gum|lozenge|patch|spray').hasMatch(words)) {
+    return false;
+  }
+  return h.unit == Unit.puff ||
+      RegExp('cig|vape|vaping|smok|puff|roll|joint|pipe').hasMatch(words);
 }
 
 /// Whether [data] differs from the answer [given] enough to offer it on the

@@ -265,10 +265,34 @@ void main() {
               ViceCategory.nicotine,
               Unit.item,
               (int i) => i % 7 == 0 ? 3 : 0,
+              label: 'cigarettes',
             ),
           ],
         )['habits.smoke']!.answer.choices,
         <String>['Sometimes'],
+      );
+      for (final String label in <String>['pouches', 'gum']) {
+        expect(
+          _from(
+            habits: <PrefillHabit>[
+              _habit(
+                ViceCategory.nicotine,
+                Unit.item,
+                (int i) => 8,
+                label: label,
+              ),
+            ],
+          )['habits.smoke'],
+          isNull,
+        );
+      }
+      expect(
+        _from(
+          habits: <PrefillHabit>[
+            _habit(ViceCategory.nicotine, Unit.item, (int i) => 8),
+          ],
+        )['habits.smoke'],
+        isNull,
       );
     });
   });

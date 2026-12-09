@@ -111,6 +111,7 @@ final intakeSuggestionsProvider =
             logged.add(
               PrefillHabit(
                 category: v.category,
+                name: v.name,
                 unit: v.unit,
                 unitLabel: v.unitLabel,
                 days: <DateTime, double>{
