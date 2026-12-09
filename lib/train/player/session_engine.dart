@@ -620,8 +620,7 @@ class SessionEngine implements LiveTurn, BreachDoer {
     if (stateless != null) return refused(stateless);
     if (action is EndSession) {
       if (!run.started) return refused('not_started');
-      run.endEarly();
-      _after();
+      endEarly();
       return ActionOutcome(
         type: action.type,
         applied: true,
