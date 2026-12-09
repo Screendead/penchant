@@ -698,9 +698,9 @@ class _DoneCardState extends ConsumerState<_DoneCard> {
                   value: points.toDouble(),
                   hue: train.done,
                   note: change > 0
-                      ? 'up $change this week'
+                      ? 'up $change'
                       : change < 0
-                      ? 'down ${-change} this week'
+                      ? 'down ${-change}'
                       : null,
                   countFrom: _count ? (points - change).toDouble() : null,
                 ),

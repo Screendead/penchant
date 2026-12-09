@@ -518,6 +518,30 @@ void main() {
     }
   }
 
+  for (final (String look, Brightness brightness, double _) in _looks.take(2)) {
+    testWidgets('Train home, eating to match, $look', (
+      WidgetTester tester,
+    ) async {
+      _frame(tester, const Size(390, 844), brightness, 1);
+      final GlobalKey frame = GlobalKey();
+      await withClock(Clock.fixed(_now), () async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _overrides(_scenes['plan-table']!),
+            child: _app(frame, const TrainPage(place: TrainPlace.plan)),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.ensureVisible(find.text('Eating to match'));
+        await tester.tap(find.text('Eating to match'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        await _shoot(tester, frame, 'plan-eating-$look');
+      });
+    }, skip: _dir.isEmpty);
+  }
+
   for (final (String name, ScheduledSession session, bool large)
       in <(String, ScheduledSession, bool)>[
         ('preview', _todays, true),
