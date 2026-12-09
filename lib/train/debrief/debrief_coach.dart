@@ -280,7 +280,12 @@ class DebriefCoach extends StatelessWidget {
           _Summary(facts: facts, inPounds: inPounds),
         ],
         const SizedBox(height: DialSpace.xl),
-        _Answers(answers: answers, note: note, onChange: onChangeAnswers),
+        _Answers(
+          answers: answers,
+          note: note,
+          // Not while the coach is reading them.
+          onChange: stage == DebriefStage.waiting ? null : onChangeAnswers,
+        ),
         if (stage == DebriefStage.reply && next != null) ...<Widget>[
           const SizedBox(height: DialSpace.xl),
           const TrainSectionLabel('Next'),

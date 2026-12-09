@@ -107,12 +107,25 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
     Navigator.of(context).maybePop();
   }
 
+  Future<void>? _medals;
+
+  // The session's medals are worked out and stored by Train's open; with no
+  // turn here, since the debrief asks its own once the answers are in.
+  // Started as the celebration starts, so they are stored even when the
+  // person moves on before it lands.
+  Future<void> _storeMedals() =>
+      _medals ??= ref.read(proactiveCoachProvider.notifier).open(turn: false);
+
   Future<void> _landed() async {
-    // The session's medals are worked out and stored by Train's open; with
-    // no turn here, since the debrief asks its own once the answers are in.
-    await ref.read(proactiveCoachProvider.notifier).open(turn: false);
+    await _storeMedals();
     while (true) {
-      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      // A medal's moment belongs to the celebration: past it, the medal
+      // waits for Train's home.
+      if (!mounted ||
+          _part != _Part.done ||
+          !(ModalRoute.of(context)?.isCurrent ?? false)) {
+        return;
+      }
       final AwardMomentData? award = ref
           .read(awardQueueProvider.notifier)
           .take();
@@ -264,6 +277,11 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
           : said || debrief != null || ask != null
           ? _Part.coach
           : _Part.feedback;
+      if (_celebrate) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_storeMedals());
+        });
+      }
       if (_part == _Part.coach && said) {
         // Answers saved and no debrief yet, from a launch that ended first.
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -342,10 +360,7 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
         onAsk: () => unawaited(_asks.ask(widget.logId)),
         onUndo: debrief == null ? null : () => unawaited(_undo(debrief)),
         onReply: coachOn ? _reply : null,
-        // Not while the coach is reading them.
-        onChangeAnswers: ask?.running ?? false
-            ? null
-            : () => _show(_Part.feedback, editing: true),
+        onChangeAnswers: () => _show(_Part.feedback, editing: true),
         onDone: _done,
         onClose: _close,
       ),

@@ -2,6 +2,8 @@
 // once and with the answers, that its changes undo, and the arithmetic of a
 // session's figures and bests.
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
@@ -447,6 +449,67 @@ void main() {
       expect(find.text('Your debrief.'), findsOneWidget);
       expect(find.text('Say how it went'), findsOneWidget);
       expect(coach.sent, hasLength(1));
+    });
+
+    testWidgets('opened on a later launch, a debrief that is stored is shown '
+        'and none is asked for', (WidgetTester tester) async {
+      final _Coach coach = _Coach();
+      final DebriefHarness harness = DebriefHarness(
+        logs: <SessionLog>[strengthLog(feedback: someFeedback)],
+        messages: <CoachMessage>[debriefMessage()],
+        undos: liveUndos(<String>['u1', 'u2', 'u3']),
+        call: coach.call,
+      );
+      await withDebriefClock(() async {
+        await _open(tester, harness);
+        expect(find.text('Three changes.'), findsOneWidget);
+        await tester.tap(find.text('Done'));
+        await _settle(tester);
+      });
+      expect(coach.sent, isEmpty);
+
+      // The same of a log with no answers: leaving it asks nothing either.
+      final DebriefHarness unanswered = DebriefHarness(
+        logs: <SessionLog>[strengthLog()],
+        messages: <CoachMessage>[debriefMessage()],
+        call: coach.call,
+      );
+      await withDebriefClock(() async {
+        await _open(tester, unanswered);
+        expect(find.text('Say how it went'), findsOneWidget);
+        await tester.tap(find.text('Done'));
+        await _settle(tester);
+      });
+      expect(coach.sent, isEmpty);
+    });
+
+    testWidgets('the was-and-now words of an earlier change stay on the '
+        'device', (WidgetTester tester) async {
+      final _Coach coach = _Coach();
+      final DebriefHarness harness = DebriefHarness(
+        logs: <SessionLog>[strengthLog(feedback: someFeedback)],
+        messages: <CoachMessage>[
+          CoachMessage(
+            role: MessageRole.coach,
+            at: debriefLogged.subtract(const Duration(hours: 2)),
+            text: 'Heavier squats on Wednesday.',
+            trigger: CoachTrigger.message,
+            outcomes: debriefMessage().outcomes,
+          ),
+        ],
+        call: coach.call,
+      );
+      await withDebriefClock(() async {
+        await _open(tester, harness);
+      });
+      expect(coach.sent, hasLength(1));
+      final String sent = jsonEncode(coach.sent.single);
+      expect(sent, contains('Heavier squats on Wednesday.'));
+      // ("now" is the request's own clock.)
+      for (final String key in <String>['"what"', '"was"']) {
+        expect(sent, isNot(contains(key)));
+      }
+      expect(sent, isNot(contains('3 × 8–12')));
     });
 
     testWidgets('with the coach not running the plan it asks only on the '
