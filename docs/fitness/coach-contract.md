@@ -440,9 +440,9 @@ it should be checked promptly, remembers it (topic health), and goes straight on
 report comes. Nothing on the device or the server checks the prose for it.
 
 **The evidence bundle** is `functions/coach_evidence.md` (in `functions/`, since `docs/` is not deployed), built by
-`functions/tools/coach-evidence.js` from `docs/fitness/evidence.md`: the Summary, then everything from §1.2 to §14
-less §3.3 (the default track's machine-readable plan, which the §3.2 table already states); it leaves out the intro,
-§1.1, §14 and the References. `functions/coach_talk.test.js` checks that the committed bundle equals the tool's output,
+`functions/tools/coach-evidence.js` from `docs/fitness/evidence.md`: the Summary, then everything from §1.2 up to
+§14, less §3.3 (the default track's machine-readable plan, which the §3.2 table already states). The intro, §1.1,
+§14 and the References stay out. `functions/coach_talk.test.js` checks that the committed bundle equals the tool's output,
 so after a change to `evidence.md` run `node functions/tools/coach-evidence.js` and commit both; `functions.yml` runs
 on a change to `evidence.md`. It also checks the prompt holds none of the removed screen's words (`DSQ`,
 `Safety gate`, `PAR-Q`, `PACING`, `post-exertional`, `see a doctor`, `GP visit`).
