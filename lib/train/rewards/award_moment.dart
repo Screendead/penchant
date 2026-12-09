@@ -7,6 +7,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
+import 'package:tracker/train/ui/train_ui.dart';
 
 /// What lands: a medal, or a commendation from the coach.
 class AwardMomentData {
@@ -44,13 +45,14 @@ class AwardMomentData {
   final String? words;
 }
 
-const Duration awardMomentLength = Duration(milliseconds: 1600);
+const Duration awardMomentLength = TrainMotion.complete;
 const String awardMomentDone = 'Keep going';
 
 /// Shows [data] over a scrim: the medal rises with a burst of rays and a
-/// sheen, then its words. Under reduce motion it fades in whole.
+/// sheen over TrainMotion.complete, then its words. Under reduce motion it
+/// fades in whole.
 Future<void> showAwardMoment(BuildContext context, AwardMomentData data) {
-  final bool still = MediaQuery.disableAnimationsOf(context);
+  final bool still = trainStill(context);
   HapticFeedback.mediumImpact();
   return showGeneralDialog<void>(
     context: context,
@@ -93,7 +95,7 @@ class _AwardMomentState extends State<AwardMoment>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (trainStill(context)) {
       _run.value = 1;
     } else if (!_run.isAnimating && _run.value == 0) {
       _run.forward();
@@ -137,7 +139,7 @@ class AwardMomentFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
-    final DialType type = DialType.of(context);
+    final TrainColors train = TrainColors.of(context);
     final double rise = Curves.easeOutBack.transform(_span(t, 0, 0.5));
     final double words = Curves.easeOutCubic.transform(_span(t, 0.45, 0.8));
     final double sheen = Curves.easeInOut.transform(_span(t, 0.4, 0.95));
@@ -154,90 +156,92 @@ class AwardMomentFrame extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  SizedBox(
-                    height: 200,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: <Widget>[
-                        Positioned.fill(
-                          child: CustomPaint(
-                            painter: _RaysPainter(
-                              progress: rays,
-                              turn: t * 0.35,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                        Opacity(
-                          opacity: _span(t, 0, 0.15),
-                          child: Transform.scale(
-                            scale: 0.4 + 0.6 * rise,
-                            child: MedalGlyph(
-                              look: data.look,
-                              size: 136,
-                              glow: sheen > 0 && sheen < 1 ? sheen : 0,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Opacity(
-                    opacity: words,
-                    child: Transform.translate(
-                      offset: Offset(0, 12 * (1 - words)),
-                      child: Column(
+              child: TrainBurst(
+                t: t,
+                count: 30,
+                origin: const Alignment(0, -0.5),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    SizedBox(
+                      height: 200,
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: <Widget>[
-                          Text(
-                            data.overline,
-                            style: theme.textTheme.labelLarge!.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: DialSpace.xxs),
-                          Text(
-                            data.title,
-                            textAlign: TextAlign.center,
-                            style: type.displayM.copyWith(
-                              fontSize: 26,
-                              height: 1.15,
-                            ),
-                          ),
-                          if (data.detail != null) ...<Widget>[
-                            const SizedBox(height: DialSpace.xxs),
-                            Text(
-                              data.detail!,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge,
-                            ),
-                          ],
-                          if (data.words != null) ...<Widget>[
-                            const SizedBox(height: DialSpace.xs),
-                            Text(
-                              data.words!,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium!.copyWith(
-                                color: colors.muted,
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: _RaysPainter(
+                                progress: rays,
+                                turn: t * 0.35,
+                                color: train.sun.fill,
                               ),
                             ),
-                          ],
-                          const SizedBox(height: DialSpace.l),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                              onPressed: onDone,
-                              child: const Text(awardMomentDone),
+                          ),
+                          Opacity(
+                            opacity: _span(t, 0, 0.15),
+                            child: Transform.scale(
+                              scale: 0.4 + 0.6 * rise,
+                              child: MedalGlyph(
+                                look: data.look,
+                                size: 136,
+                                glow: sheen > 0 && sheen < 1 ? sheen : 0,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    Opacity(
+                      opacity: words,
+                      child: Transform.translate(
+                        offset: Offset(0, 12 * (1 - words)),
+                        child: Column(
+                          children: <Widget>[
+                            Text(
+                              data.overline.toUpperCase(),
+                              style: TrainTypeScale.eyebrow.copyWith(
+                                color: train.sun.ink,
+                              ),
+                            ),
+                            const SizedBox(height: DialSpace.xxs),
+                            Text(
+                              data.title,
+                              textAlign: TextAlign.center,
+                              style: DialTypeScale.displayL.copyWith(
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            if (data.detail != null) ...<Widget>[
+                              const SizedBox(height: DialSpace.xxs),
+                              Text(
+                                data.detail!,
+                                textAlign: TextAlign.center,
+                                style: DialTypeScale.label.copyWith(
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                            if (data.words != null) ...<Widget>[
+                              const SizedBox(height: DialSpace.xs),
+                              Text(
+                                data.words!,
+                                textAlign: TextAlign.center,
+                                style: DialTypeScale.body.copyWith(
+                                  color: colors.muted,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: DialSpace.l),
+                            TrainButton(
+                              label: awardMomentDone,
+                              onPressed: onDone,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -266,7 +270,7 @@ class _RaysPainter extends CustomPainter {
     final double out = Curves.easeOutCubic.transform(progress);
     // Bright as they burst, then settling to a faint halo.
     final double alpha =
-        0.12 + 0.28 * math.sin(math.pi * math.min(1, progress * 1.4));
+        0.22 + 0.4 * math.sin(math.pi * math.min(1, progress * 1.4));
     const int count = 16;
     final Paint paint = Paint()..color = color.withValues(alpha: alpha);
     for (int i = 0; i < count; i++) {

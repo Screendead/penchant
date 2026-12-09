@@ -12,54 +12,65 @@ import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/rewards/rewards_widgets.dart';
+import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/commitments_card.dart';
-import 'package:tracker/widgets/dial_page.dart' show DialPage;
-import 'package:tracker/widgets/settings_card.dart';
 
-/// The whole record: standing and its history, the streak, what is owed, the
-/// medal cabinet, the coach's commendations and every week's verdict.
+TextStyle _quiet(BuildContext context) =>
+    DialTypeScale.bodyS.copyWith(color: DialColors.of(context).muted);
+
+TextStyle _strong(BuildContext context) => DialTypeScale.label.copyWith(
+  color: Theme.of(context).colorScheme.onSurface,
+);
+
+/// The whole record, pushed from Progress: standing and its history, the
+/// streak, the coach's block and its re-tests, the medal cabinet, the
+/// coach's commendations, every week's verdict and what was promised.
 class RewardsPage extends ConsumerWidget {
   const RewardsPage({super.key, required this.today, this.onMakeUp});
 
   final DateTime today;
 
-  /// Opens an owed session in the player; PR 1 wires it.
+  /// Unused: what is owed is answered from Today, not from the record.
   final ValueChanged<OwedSession>? onMakeUp;
 
   static const String route = '/train/record';
   static const String title = 'Your record';
   static const String none =
-      'Nothing yet. Your record starts with your coach: talk to it, or let it '
-      'run your plan, and every session from then on counts here.';
+      'Your record starts with your coach: talk to it, or let it run your '
+      'plan, and every session from then on counts here.';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<RewardsView?> view = ref.watch(rewardsViewProvider);
-    final ThemeData theme = Theme.of(context);
-    return DialPage(
+    return TrainRoute(
       title: title,
       children: <Widget>[
         switch (view) {
           AsyncData<RewardsView?>(value: final RewardsView v) => RewardsBody(
             view: v,
             today: today,
-            onMakeUp: onMakeUp,
           ),
-          AsyncData<RewardsView?>() => Padding(
-            padding: const EdgeInsets.fromLTRB(4, DialSpace.l, 4, 0),
-            child: Text(none, style: theme.textTheme.bodyLarge),
+          AsyncData<RewardsView?>() => const TrainNotice(
+            title: 'Nothing here yet',
+            body: none,
+            icon: TrainIcon(TrainGlyph.medal),
           ),
-          AsyncError<RewardsView?>() => Padding(
-            padding: const EdgeInsets.fromLTRB(4, DialSpace.l, 4, 0),
-            child: Text(
-              "Your record didn't load. Check your connection and open it "
-              'again.',
-              style: theme.textTheme.bodyLarge,
+          AsyncError<RewardsView?>() => const TrainNotice(
+            title: 'Your record didn’t load',
+            body: 'Check your connection and open it again.',
+            icon: StrokeIcon(DialGlyph.cloudOff),
+          ),
+          _ => Semantics(
+            label: 'Loading your record',
+            child: SizedBox(
+              height: 220,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: DialColors.of(context).surface2,
+                  borderRadius: BorderRadius.circular(DialRadius.card),
+                ),
+              ),
             ),
-          ),
-          _ => const Padding(
-            padding: EdgeInsets.only(top: DialSpace.xxxl),
-            child: Center(child: CircularProgressIndicator()),
           ),
         },
       ],
@@ -67,27 +78,24 @@ class RewardsPage extends ConsumerWidget {
   }
 }
 
+/// How sessions move standing, in the engine's own figures.
+String standingRuleWords() =>
+    'A kept session adds $standingKept and a kept week $standingFullWeek '
+    'more. A miss takes ${-standingMissed}; making it up wins back '
+    '$standingMadeUp.';
+
 class RewardsBody extends StatelessWidget {
-  const RewardsBody({
-    super.key,
-    required this.view,
-    required this.today,
-    this.onMakeUp,
-  });
+  const RewardsBody({super.key, required this.view, required this.today});
 
   final RewardsView view;
   final DateTime today;
-  final ValueChanged<OwedSession>? onMakeUp;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final DialColors colors = DialColors.of(context);
-    final DialType type = DialType.of(context);
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
     final CoachStats s = view.stats;
-    final TextStyle quiet = theme.textTheme.bodySmall!.copyWith(
-      color: colors.muted,
-    );
     final List<({String id, String title, MedalAward? award, MedalRule rule})>
     tiles = cabinet(view.medals);
     final int earned = tiles.where((t) => t.award != null).length;
@@ -103,277 +111,234 @@ class RewardsBody extends StatelessWidget {
         if (c.status != CommitStatus.open) c,
     ];
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            DialCard(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        RewardsStrip.label,
-                        style: quiet.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: DialSpace.xxs),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.end,
-                        spacing: DialSpace.s,
-                        children: <Widget>[
-                          Text(
-                            s.levelName,
-                            style: type.displayL.copyWith(height: 1.1),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              '${s.points} points',
-                              style: type.monoM,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: DialSpace.s),
-                      StandingBar(s.levelProgress, height: 8),
-                      const SizedBox(height: DialSpace.xs),
-                      Wrap(
-                        spacing: DialSpace.s,
-                        runSpacing: DialSpace.xxs,
-                        children: <Widget>[
-                          Text(
-                            changeWords(s.changeThisWeek),
-                            style: quiet.copyWith(
-                              color: s.changeThisWeek < 0
-                                  ? theme.colorScheme.onSurface
-                                  : null,
-                              fontWeight: s.changeThisWeek < 0
-                                  ? FontWeight.w600
-                                  : null,
-                            ),
-                          ),
-                          Text(nextLevelWords(s), style: quiet),
-                          Text(
-                            'Best: ${standingLevels[s.bestLevel].name}',
-                            style: quiet,
-                          ),
-                        ],
-                      ),
-                      if (view.report.history.length > 1) ...<Widget>[
-                        const SizedBox(height: DialSpace.l),
-                        StandingChart(view.report.history),
-                      ],
-                      const SizedBox(height: DialSpace.m),
-                      Text(
-                        'A kept session adds 20 and a kept week 20 more. A '
-                        'miss takes 40; making it up wins back 10.',
-                        style: quiet,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            DialCard(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Wrap(
-                    spacing: DialSpace.xxxl,
-                    runSpacing: DialSpace.m,
-                    children: <Widget>[
-                      _Figure(
-                        value: weeksWords(s.streak),
-                        word: 'Current streak',
-                      ),
-                      _Figure(
-                        value: weeksWords(s.longestStreak),
-                        word: 'Longest',
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-                  child: Text(
-                    'A week counts when every session in it is kept, or made '
-                    'up that same week.',
-                    style: quiet,
-                  ),
-                ),
-              ],
-            ),
-            if (view.owed.isNotEmpty)
-              OwedCard(owed: view.owed, today: today, onMakeUp: onMakeUp),
-            if (view.block != null || view.retestResults.isNotEmpty)
-              BlockCard(
-                block: view.block,
-                results: view.retestResults,
-                today: today,
-              ),
-            CardSectionLabel('Medals · $earned of ${tiles.length}'),
-            DialCard(
-              top: 0,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.all(DialSpace.xs),
-                  child: LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints c) {
-                      final double scale = MediaQuery.textScalerOf(
-                        context,
-                      ).scale(1);
-                      final int columns =
-                          (c.maxWidth / (100 * scale.clamp(1, 1.6)))
-                              .floor()
-                              .clamp(2, 6);
-                      final double width = c.maxWidth / columns;
-                      return Wrap(
-                        children: <Widget>[
-                          for (final t in tiles)
-                            SizedBox(
-                              width: width,
-                              child: MedalTile(
-                                id: t.id,
-                                title: t.title,
-                                award: t.award,
-                                onTap: () => showMedalSheet(
-                                  context,
-                                  id: t.id,
-                                  rule: t.rule,
-                                  award: t.award,
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const CardSectionLabel('From your coach'),
-            DialCard(
-              top: 0,
-              children: <Widget>[
-                if (commendations.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(
-                      'Your coach gives at most one commendation a week, and '
-                      'only when it is earned.',
-                      style: quiet,
-                    ),
-                  ),
-                for (final (int i, CommendationRecord c)
-                    in commendations.indexed) ...<Widget>[
-                  if (i > 0) Divider(height: 1, indent: 18, color: colors.line),
-                  _Expandable(
-                    leading: MedalGlyph(
-                      look: (emblem: MedalEmblem.commendation, tier: 3),
-                      size: 44,
-                    ),
-                    title: c.title,
-                    subtitle: weekWords(c.week),
-                    messageId: c.messageId,
-                  ),
-                ],
-              ],
-            ),
-            const CardSectionLabel('Verdicts'),
-            DialCard(
-              top: 0,
-              children: <Widget>[
-                if (verdicts.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(
-                      'No verdicts yet. Your coach grades each week from A to '
-                      'F once it ends, and every grade stays here.',
-                      style: quiet,
-                    ),
-                  ),
-                for (final (int i, VerdictRecord v)
-                    in verdicts.indexed) ...<Widget>[
-                  if (i > 0) Divider(height: 1, indent: 18, color: colors.line),
-                  _Expandable(
-                    leading: GradeBadge(v.grade),
-                    title: weekWords(v.week),
-                    subtitle: daysBetween(v.week, weekOf(today)) == 7
-                        ? 'Last week'
-                        : formatDate(addDays(v.week, 6)),
-                    messageId: v.messageId,
-                  ),
-                ],
-              ],
-            ),
-            if (settled.isNotEmpty) ...<Widget>[
-              const CardSectionLabel('What you said you would do'),
-              DialCard(
-                top: 0,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TrainCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
                 children: <Widget>[
-                  for (final (int i, CommitmentView c)
-                      in settled.indexed) ...<Widget>[
-                    if (i > 0)
-                      Divider(height: 1, indent: 18, color: colors.line),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            c.commitment.what,
-                            style: theme.textTheme.bodyLarge!.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            '${c.status == CommitStatus.kept ? 'Kept' : 'Broken'}'
-                            ' · ${commitmentProgressWords(c.commitment, c.have)}'
-                            ' · by ${formatShortDay(c.commitment.by)}',
-                            style: c.status == CommitStatus.kept
-                                ? quiet
-                                : quiet.copyWith(
-                                    color: theme.colorScheme.error,
-                                  ),
-                          ),
-                        ],
-                      ),
+                  Expanded(
+                    child: Text(
+                      'STANDING',
+                      style: TrainTypeScale.eyebrow.copyWith(color: dial.muted),
                     ),
-                  ],
+                  ),
+                  if (s.changeThisWeek != 0)
+                    TrainTag(
+                      changeWords(s.changeThisWeek),
+                      hue: s.changeThisWeek > 0 ? train.done : train.flare,
+                    ),
                 ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                s.levelName,
+                style: DialTypeScale.displayL.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              Text(
+                '${formatCount(s.points)} '
+                '${pluralWord(s.points, one: 'point', other: 'points')} · '
+                '${nextLevelWords(s)}',
+                style: _quiet(context),
+              ),
+              const SizedBox(height: DialSpace.s),
+              TrainMeter(
+                value: s.levelProgress,
+                hue: train.done,
+                semanticsLabel: s.nextLevelFrom == null
+                    ? 'The top level'
+                    : 'Toward ${standingLevels[s.level + 1].name}',
+              ),
+              if (view.report.history.length > 1) ...<Widget>[
+                const SizedBox(height: DialSpace.l),
+                StandingChart(view.report.history),
+              ],
+              const SizedBox(height: DialSpace.m),
+              Text(
+                '${standingRuleWords()} Your best so far: '
+                '${standingLevels[s.bestLevel].name}.',
+                style: _quiet(context),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: DialSpace.s),
+        TrainStatRow(
+          children: <Widget>[
+            TrainStat(
+              label: 'Weeks kept in a row',
+              value: s.streak.toDouble(),
+              hue: s.streak > 0 ? train.done : null,
+              countFrom: 0,
+            ),
+            TrainStat(
+              label: 'Longest run of weeks',
+              value: s.longestStreak.toDouble(),
+              countFrom: 0,
+            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Figure extends StatelessWidget {
-  const _Figure({required this.value, required this.word});
-
-  final String value;
-  final String word;
-
-  @override
-  Widget build(BuildContext context) {
-    final DialType type = DialType.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(value, style: type.displayM.copyWith(fontSize: 22)),
-        Text(
-          word,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall!.copyWith(color: DialColors.of(context).muted),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, DialSpace.xs, 4, 0),
+          child: Text(
+            'A week counts when every session in it is kept, or made up '
+            'that same week.',
+            style: _quiet(context),
+          ),
         ),
+        if (view.block != null || view.retestResults.isNotEmpty) ...<Widget>[
+          const SizedBox(height: DialSpace.xl),
+          BlockCard(
+            block: view.block,
+            results: view.retestResults,
+            today: today,
+          ),
+        ],
+        const SizedBox(height: DialSpace.xl),
+        TrainSectionLabel(
+          'Medals',
+          trailing: Text('$earned of ${tiles.length}', style: _quiet(context)),
+        ),
+        TrainCard(
+          padding: const EdgeInsets.all(DialSpace.xs),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints c) {
+              final double scale = MediaQuery.textScalerOf(context).scale(1);
+              final int columns = (c.maxWidth / (100 * scale.clamp(1, 1.6)))
+                  .floor()
+                  .clamp(2, 6);
+              final double width = c.maxWidth / columns;
+              return Wrap(
+                children: <Widget>[
+                  for (final t in tiles)
+                    SizedBox(
+                      width: width,
+                      child: MedalTile(
+                        id: t.id,
+                        title: t.title,
+                        award: t.award,
+                        onTap: () => showMedalSheet(
+                          context,
+                          id: t.id,
+                          rule: t.rule,
+                          award: t.award,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: DialSpace.xl),
+        const TrainSectionLabel('From your coach'),
+        TrainCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: commendations.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(DialSpace.m),
+                  child: Text(
+                    'Your coach gives at most one commendation a week, and '
+                    'only when it is earned.',
+                    style: _quiet(context),
+                  ),
+                )
+              : TrainRows(
+                  inset: 72,
+                  children: <Widget>[
+                    for (final CommendationRecord c in commendations)
+                      _Expandable(
+                        leading: MedalGlyph(
+                          look: (emblem: MedalEmblem.commendation, tier: 3),
+                          size: 44,
+                        ),
+                        title: c.title,
+                        subtitle: weekWords(c.week),
+                        messageId: c.messageId,
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: DialSpace.xl),
+        const TrainSectionLabel('Verdicts'),
+        TrainCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: verdicts.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(DialSpace.m),
+                  child: Text(
+                    'No verdicts yet. Your coach grades each week from A to '
+                    'F once it ends, and every grade stays here.',
+                    style: _quiet(context),
+                  ),
+                )
+              : TrainRows(
+                  inset: 72,
+                  children: <Widget>[
+                    for (final VerdictRecord v in verdicts)
+                      _Expandable(
+                        leading: SizedBox(
+                          width: 44,
+                          child: Center(child: GradeBadge(v.grade)),
+                        ),
+                        title: weekWords(v.week),
+                        subtitle: daysBetween(v.week, weekOf(today)) == 7
+                            ? 'Last week'
+                            : formatDate(addDays(v.week, 6)),
+                        messageId: v.messageId,
+                      ),
+                  ],
+                ),
+        ),
+        if (settled.isNotEmpty) ...<Widget>[
+          const SizedBox(height: DialSpace.xl),
+          const TrainSectionLabel('What you said you would do'),
+          TrainCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: TrainRows(
+              inset: 52,
+              children: <Widget>[
+                for (final CommitmentView c in settled)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        TrainSessionMark(
+                          c.status == CommitStatus.kept
+                              ? TrainSessionState.done
+                              : TrainSessionState.skipped,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(c.commitment.what, style: _strong(context)),
+                              Text(
+                                '${c.status == CommitStatus.kept ? 'Kept' : 'Not kept'}'
+                                ' · ${commitmentProgressWords(c.commitment, c.have)}'
+                                ' · by ${formatShortDay(c.commitment.by)}',
+                                style: _quiet(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -402,59 +367,53 @@ class _ExpandableState extends State<_Expandable> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DialColors colors = DialColors.of(context);
-    final bool still = MediaQuery.disableAnimationsOf(context);
+    final DialColors dial = DialColors.of(context);
+    final Duration fold = trainDuration(context, TrainMotion.inboxResolve);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        InkWell(
-          onTap: () => setState(() => _open = !_open),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
-            child: Row(
-              children: <Widget>[
-                widget.leading,
-                const SizedBox(width: DialSpace.s),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        widget.title,
-                        style: theme.textTheme.bodyLarge!.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        widget.subtitle,
-                        style: theme.textTheme.bodySmall!.copyWith(
-                          color: colors.muted,
-                        ),
-                      ),
-                    ],
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+              child: Row(
+                children: <Widget>[
+                  widget.leading,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(widget.title, style: _strong(context)),
+                        Text(widget.subtitle, style: _quiet(context)),
+                      ],
+                    ),
                   ),
-                ),
-                AnimatedRotation(
-                  turns: _open ? 0.5 : 0,
-                  duration: still ? Duration.zero : DialMotion.dayContract,
-                  child: StrokeIcon(
-                    DialGlyph.down,
-                    size: 18,
-                    color: colors.muted,
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: fold,
+                    curve: DialMotion.travel,
+                    child: StrokeIcon(
+                      DialGlyph.down,
+                      size: 18,
+                      color: dial.muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
         AnimatedSize(
-          duration: still ? Duration.zero : DialMotion.fadeThrough,
-          curve: DialMotion.enter,
+          duration: fold,
+          curve: DialMotion.travel,
           alignment: Alignment.topCenter,
           child: _open
               ? Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                   child: _Words(widget.messageId),
                 )
               : const SizedBox(width: double.infinity),
@@ -471,8 +430,7 @@ class _Words extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
-    final TextStyle quiet = theme.textTheme.bodyMedium!.copyWith(
+    final TextStyle quiet = DialTypeScale.body.copyWith(
       color: DialColors.of(context).muted,
     );
     final String? id = messageId;
@@ -480,22 +438,16 @@ class _Words extends ConsumerWidget {
     return switch (ref.watch(coachMessageTextProvider(id))) {
       AsyncData<String?>(value: final String text) => Text(
         text,
-        style: theme.textTheme.bodyMedium!.copyWith(height: 1.5),
+        style: DialTypeScale.body.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
       ),
       AsyncData<String?>() => Text(
         'These words are on another device or were deleted.',
         style: quiet,
       ),
-      AsyncError<String?>() => Text("These words didn't load.", style: quiet),
-      _ => const Padding(
-        padding: EdgeInsets.all(DialSpace.xs),
-        child: Center(
-          child: SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      ),
+      AsyncError<String?>() => Text('These words didn’t load.', style: quiet),
+      _ => Text('Fetching the words.', style: quiet),
     };
   }
 }
@@ -522,11 +474,7 @@ class BlockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DialColors colors = DialColors.of(context);
-    final TextStyle quiet = theme.textTheme.bodySmall!.copyWith(
-      color: colors.muted,
-    );
+    final TrainColors train = TrainColors.of(context);
     final TrainingBlock? b = block;
     final int week = b?.weekOf(today) ?? 0;
     final BlockPhase? phase = b?.phaseOf(week);
@@ -539,65 +487,105 @@ class BlockCard extends StatelessWidget {
     ];
     RetestResult? resultOf(String id) =>
         results.where((RetestResult r) => r.retest == id).firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        CardSectionLabel(b == null ? 'Block' : 'Block · ${weekWords(b, week)}'),
-        DialCard(
-          top: 0,
-          children: <Widget>[
-            if (b != null)
-              Padding(
-                padding: const EdgeInsets.all(18),
+
+    Widget row(String label, String when, String value, {bool done = true}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(b.goal, style: theme.textTheme.bodyLarge),
-                    if (phase != null) ...<Widget>[
-                      const SizedBox(height: DialSpace.xs),
-                      Text(
-                        '${phase.name}: ${phase.focus}',
-                        style: quiet.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: DialSpace.xs),
-                    Text(
-                      <String>[
-                        for (final BlockPhase p in b.phases)
-                          '${p.name} ${p.weeks} wk',
-                      ].join(' · '),
-                      style: quiet,
-                    ),
+                    Text(label, style: _strong(context)),
+                    Text(when, style: _quiet(context)),
                   ],
                 ),
               ),
-            for (final (int i, Retest t)
-                in (b?.retests ?? const <Retest>[]).indexed) ...<Widget>[
-              if (i > 0 || b != null)
-                Divider(height: 1, indent: 18, color: colors.line),
-              CardRow(
-                label: t.title,
-                subtitle: formatDate(t.day),
-                value: Text(switch (resultOf(t.id)) {
-                  final RetestResult r => retestValueWords(r.value, r.measure),
-                  null when daysBetween(t.day, today) > 0 => 'Not done',
-                  null => 'Due',
-                }),
+              const SizedBox(width: 12),
+              Text(
+                value,
+                style: done
+                    ? _strong(context).copyWith(fontWeight: FontWeight.w700)
+                    : _quiet(context),
               ),
             ],
-            for (final (int i, RetestResult r) in earlier.indexed) ...<Widget>[
-              if (i > 0 || b != null)
-                Divider(height: 1, indent: 18, color: colors.line),
-              CardRow(
-                label: r.title,
-                subtitle: formatDate(r.day),
-                value: Text(retestValueWords(r.value, r.measure)),
-              ),
-            ],
-          ],
+          ),
+        );
+
+    final List<Widget> rows = <Widget>[
+      for (final Retest t in b?.retests ?? const <Retest>[])
+        switch (resultOf(t.id)) {
+          final RetestResult r => row(
+            t.title,
+            formatDate(t.day),
+            retestValueWords(r.value, r.measure),
+          ),
+          null => row(t.title, formatDate(t.day), switch (daysBetween(
+            t.day,
+            today,
+          )) {
+            > 0 => 'Not done',
+            0 => 'Due today',
+            _ => 'To come',
+          }, done: false),
+        },
+      for (final RetestResult r in earlier)
+        row(r.title, formatDate(r.day), retestValueWords(r.value, r.measure)),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TrainSectionLabel(
+          b == null ? 'Re-tests' : 'Block',
+          trailing: b == null
+              ? null
+              : Text(weekWords(b, week), style: _quiet(context)),
         ),
+        if (b != null)
+          TrainCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  b.goal,
+                  style: DialTypeScale.body.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: DialSpace.s),
+                TrainMeter(
+                  value: b.weeks == 0 ? 0 : (week / b.weeks).clamp(0, 1),
+                  hue: train.accent,
+                  divisions: b.weeks,
+                  semanticsLabel: weekWords(b, week),
+                ),
+                if (phase != null) ...<Widget>[
+                  const SizedBox(height: DialSpace.s),
+                  Text(
+                    '${phase.name}: ${phase.focus}',
+                    style: _strong(context),
+                  ),
+                ],
+                const SizedBox(height: DialSpace.xxs),
+                Text(
+                  <String>[
+                    for (final BlockPhase p in b.phases)
+                      '${p.name} ${p.weeks} wk',
+                  ].join(' · '),
+                  style: _quiet(context),
+                ),
+              ],
+            ),
+          ),
+        if (rows.isNotEmpty) ...<Widget>[
+          if (b != null) const SizedBox(height: DialSpace.s),
+          TrainCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: TrainRows(inset: 16, children: rows),
+          ),
+        ],
       ],
     );
   }
