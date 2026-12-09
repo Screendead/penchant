@@ -11,12 +11,15 @@ final List<String> figureIds = List<String>.unmodifiable(figureDefs.keys);
 FigureDef _def(String id) => figureDefs[id] ?? figureDefs['generic']!;
 
 /// An animated drawing of how an exercise moves, looping at the movement's own tempo.
+///
+/// A new [figure] cross-fades in over the old one, so one widget can step through several moves.
 class ExerciseFigure extends StatefulWidget {
   const ExerciseFigure({
     super.key,
     required this.figure,
     this.size = 220,
     this.animate = true,
+    this.accent,
   });
 
   /// One of [figureIds]; an unknown id draws 'generic'.
@@ -28,28 +31,66 @@ class ExerciseFigure extends StatefulWidget {
   /// False, or with animations disabled, it shows the key pose still.
   final bool animate;
 
+  /// The working segments' colour; the theme's primary when null.
+  final Color? accent;
+
   @override
   State<ExerciseFigure> createState() => _ExerciseFigureState();
 }
 
-class _ExerciseFigureState extends State<ExerciseFigure>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _loop = AnimationController(
-    vsync: this,
-    duration: _period(widget.figure),
-  );
-
-  static Duration _period(String id) =>
-      Duration(milliseconds: (_def(id).seconds * 1000).round());
+class _ExerciseFigureState extends State<ExerciseFigure> {
+  // Keys the switcher's child by each change, not by id, so A, B, A inside one fade never holds two equal keys.
+  int _change = 0;
 
   @override
   void didUpdateWidget(ExerciseFigure old) {
     super.didUpdateWidget(old);
-    if (old.figure != widget.figure) {
-      _loop.duration = _period(widget.figure);
-      if (_loop.isAnimating) _loop.repeat();
-    }
+    if (old.figure != widget.figure) _change++;
   }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? const Duration(milliseconds: 150)
+        : const Duration(milliseconds: 320),
+    switchInCurve: Curves.easeOut,
+    switchOutCurve: Curves.easeIn,
+    child: _FigureLoop(
+      key: ValueKey<int>(_change),
+      figure: widget.figure,
+      size: widget.size,
+      animate: widget.animate,
+      accent: widget.accent,
+    ),
+  );
+}
+
+class _FigureLoop extends StatefulWidget {
+  const _FigureLoop({
+    super.key,
+    required this.figure,
+    required this.size,
+    required this.animate,
+    required this.accent,
+  });
+
+  final String figure;
+  final double size;
+  final bool animate;
+  final Color? accent;
+
+  @override
+  State<_FigureLoop> createState() => _FigureLoopState();
+}
+
+class _FigureLoopState extends State<_FigureLoop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _loop = AnimationController(
+    vsync: this,
+    duration: Duration(
+      milliseconds: (_def(widget.figure).seconds * 1000).round(),
+    ),
+  );
 
   @override
   void dispose() {
@@ -67,7 +108,11 @@ class _ExerciseFigureState extends State<ExerciseFigure>
       _loop.stop();
     }
     if (!moving) {
-      return ExerciseFigureFrame(figure: widget.figure, size: widget.size);
+      return ExerciseFigureFrame(
+        figure: widget.figure,
+        size: widget.size,
+        accent: widget.accent,
+      );
     }
     return AnimatedBuilder(
       animation: _loop,
@@ -75,6 +120,7 @@ class _ExerciseFigureState extends State<ExerciseFigure>
         figure: widget.figure,
         size: widget.size,
         t: _loop.value,
+        accent: widget.accent,
       ),
     );
   }
@@ -87,11 +133,15 @@ class ExerciseFigureFrame extends StatelessWidget {
     required this.figure,
     this.size = 220,
     this.t,
+    this.accent,
   });
 
   final String figure;
   final double size;
   final double? t;
+
+  /// The working segments' colour; the theme's primary when null.
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +154,7 @@ class ExerciseFigureFrame extends StatelessWidget {
         def: def,
         t: t ?? def.still,
         body: scheme.onSurface,
-        accent: scheme.primary,
+        accent: accent ?? scheme.primary,
         prop: scheme.outline,
         ground: scheme.surface,
       ),
@@ -211,27 +261,11 @@ class _FigurePainter extends CustomPainter {
       );
     }
 
-    void seg(String name, String a, String b, {bool far = false}) {
-      far = far && !def.frontView;
-      final bool hot = def.highlight.contains(name);
-      final double alpha = switch ((hot, far)) {
-        (true, false) => 1,
-        (false, false) => 0.62,
-        (true, true) => 0.42,
-        (false, true) => 0.26,
-      };
-      canvas.drawLine(
-        map(r[a]),
-        map(r[b]),
-        Paint()
-          ..color = Color.alphaBlend(
-            (hot ? accent : body).withValues(alpha: alpha),
-            ground,
-          )
-          ..strokeWidth = stroke
-          ..strokeCap = StrokeCap.round,
-      );
-    }
+    final double glow = def.pulse?.call(t) ?? 0;
+    final List<(String, String, String, bool)> segs =
+        <(String, String, String, bool)>[];
+    void seg(String name, String a, String b, {bool far = false}) =>
+        segs.add((name, a, b, far && !def.frontView));
 
     String root(String joint, String fallback) =>
         r.j.containsKey(joint) ? joint : fallback;
@@ -247,6 +281,29 @@ class _FigurePainter extends CustomPainter {
       seg('fore$s', 'elbow$s', 'wrist$s', far: far);
     }
 
+    void draw(List<(String, String, String, bool)> list) {
+      for (final (String name, String a, String b, bool far) in list) {
+        final bool hot = def.highlight.contains(name);
+        final double alpha = switch ((hot, far)) {
+          (true, false) => 1,
+          (false, false) => 0.62,
+          (true, true) => 0.42,
+          (false, true) => 0.26,
+        };
+        canvas.drawLine(
+          map(r[a]),
+          map(r[b]),
+          Paint()
+            ..color = Color.alphaBlend(
+              (hot ? accent : body).withValues(alpha: alpha),
+              ground,
+            )
+            ..strokeWidth = stroke
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+
     arm('2', far: true);
     leg('2', far: true);
     leg('');
@@ -256,12 +313,34 @@ class _FigurePainter extends CustomPainter {
       seg('torso', 'armRoot2', 'armRoot');
     }
     seg('neck', 'shoulder', 'neck');
+    final List<(String, String, String, bool)> behind = segs.toList();
+    segs.clear();
+    arm('');
+
+    // A held position's working segments swell and fade with its breath, under the whole body.
+    if (glow > 0) {
+      for (final (String name, String a, String b, bool far)
+          in <(String, String, String, bool)>[...behind, ...segs]) {
+        if (!def.highlight.contains(name)) continue;
+        canvas.drawLine(
+          map(r[a]),
+          map(r[b]),
+          Paint()
+            ..color = accent.withValues(
+              alpha: (0.1 + 0.3 * glow) * (far ? 0.5 : 1),
+            )
+            ..strokeWidth = stroke * (1.9 + 1.1 * glow)
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+    draw(behind);
     canvas.drawCircle(
       map(r['head']),
       (Bones.headRadius + 0.02) * scale,
       Paint()..color = Color.alphaBlend(body.withValues(alpha: 0.62), ground),
     );
-    arm('');
+    draw(segs);
     def.front?.call(props, r, t);
     canvas.restore();
   }
