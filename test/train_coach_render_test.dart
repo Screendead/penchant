@@ -28,6 +28,7 @@ import 'package:tracker/say_it/speech.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart' show Grade, MemoryTopic;
 import 'package:tracker/train/coach/chat_page.dart';
+import 'package:tracker/train/coach/chat_words.dart' show decideSummary;
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
@@ -172,12 +173,29 @@ final List<CoachMessage> _conversation = <CoachMessage>[
       ActionOutcome(
         type: 'move_session',
         applied: true,
-        summary: 'Moved Strength B',
+        summary: 'Moved Strength B to Saturday',
         undo: 'u2',
         was: ChangeSide(day: DateTime(2026, 12, 10)),
         now: ChangeSide(day: DateTime(2026, 12, 12)),
       ),
     ],
+  ),
+  _coach(
+    DateTime(2026, 12, 8, 18, 41),
+    'Your heart rate is high for this part. Take a longer rest, then carry '
+    'on at the same load.',
+    <ActionOutcome>[
+      ActionOutcome(
+        type: 'decide',
+        applied: true,
+        summary: decideSummary(
+          BreachVerdict.rest,
+          'the heart rate is above its range for this part',
+          restSec: 120,
+        ),
+      ),
+    ],
+    CoachTrigger.breach,
   ),
   _coach(
     DateTime(2026, 12, 8, 19, 6),
@@ -187,7 +205,7 @@ final List<CoachMessage> _conversation = <CoachMessage>[
       ActionOutcome(
         type: 'adjust_dose',
         applied: true,
-        summary: 'Goblet squat in Strength A',
+        summary: 'Changed Goblet squat in Strength A',
         undo: 'u3',
         was: ChangeSide(sets: 3, reps: '8-12', kg: 12),
         now: ChangeSide(sets: 4, reps: '6-8', kg: 16),
@@ -353,7 +371,14 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
 };
 
 /// Which scenes also render at twice the text size, and wide.
-const Set<String> _large = <String>{'empty', 'thread', 'limit', 'keyboard'};
+const Set<String> _large = <String>{
+  'empty',
+  'thread',
+  'limit',
+  'keyboard',
+  'off-build',
+  'thinking',
+};
 const Set<String> _wide = <String>{'empty', 'thread', 'thinking', 'off-build'};
 
 List<StoredMessage> _stored(List<CoachMessage> oldestFirst) => <StoredMessage>[

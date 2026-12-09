@@ -390,7 +390,7 @@ String thinkingWords(CoachTrigger? trigger) => switch (trigger) {
       ),
       TalkFailure.timeout => (
         title: 'Your coach took too long',
-        body: 'Nothing was changed. Try again.',
+        body: 'Nothing in your plan was changed.',
         retry: true,
       ),
       TalkFailure.noKey => (

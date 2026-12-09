@@ -12,6 +12,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/signed_in_user.dart';
+import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/bounds.dart';
@@ -67,6 +68,8 @@ class CoachTurns extends Notifier<CoachTurnView> {
   CoachTurnView build() {
     // A new person starts with nothing pending.
     ref.watch(userProvider.select((AsyncValue<User?> u) => u.value?.uid));
+    // The daily limit lifts at midnight.
+    ref.watch(todayProvider);
     return const CoachTurnView();
   }
 
@@ -236,6 +239,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
   /// Messages present when the thread first loaded; later ones arrive with
   /// motion.
   Set<String>? _first;
+  final DateTime _opened = clock.now();
 
   late final CoachVoice _voice = CoachVoice(
     speech: ref.read(coachSpeechProvider),
@@ -340,6 +344,13 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
     if (loaded != null && _first == null) {
       _first = <String>{for (final StoredMessage m in loaded) m.id};
     }
+    // Earlier messages loaded on request arrive without motion.
+    if (loaded != null && _limit > chatPage) {
+      _first!.addAll(<String>[
+        for (final StoredMessage m in loaded)
+          if (!m.message.at.isAfter(_opened)) m.id,
+      ]);
+    }
 
     final CoachTurnView turn = ref.watch(coachTurnProvider);
     final ProactiveView proactive = ref.watch(proactiveCoachProvider);
@@ -395,9 +406,13 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
             logs: logs,
             profile: profile,
             busy: busy,
-            asking: turn.asking?.triggers.first,
-            pending: turn.asking?.text,
+            asking:
+                turn.asking?.triggers.first ??
+                (proactive.running ? proactive.ask?.triggers.first : null),
+            pending: turn.asking?.text ?? turn.failedAsk?.text,
+            unsent: turn.asking == null,
             fresh: _first ?? const <String>{},
+            tail: callable ? null : _CoachOff(allowed: allowed),
             more: messages.length >= _limit
                 ? () => setState(() => _limit += chatPage)
                 : null,
@@ -407,7 +422,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
     final bool canSend =
         callable && !busy && !offline && failure != TalkFailure.enough;
     final Widget foot = !callable
-        ? (empty ? const SizedBox.shrink() : _CoachOff(allowed: allowed))
+        ? const SizedBox.shrink()
         : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -521,6 +536,8 @@ class _Thread extends StatelessWidget {
     required this.busy,
     required this.asking,
     this.pending,
+    this.unsent = false,
+    this.tail,
     required this.fresh,
     required this.more,
     required this.now,
@@ -535,6 +552,12 @@ class _Thread extends StatelessWidget {
 
   /// What the person just sent, shown until the stored thread holds it.
   final String? pending;
+
+  /// [pending] failed to reach the coach.
+  final bool unsent;
+
+  /// Last in the thread, under every message.
+  final Widget? tail;
   final Set<String> fresh;
   final VoidCallback? more;
   final DateTime now;
@@ -605,9 +628,10 @@ class _Thread extends StatelessWidget {
       if (day != today) rows.add(_DayHeading(chatDayWords(today, today)));
       rows.add(
         _PersonBubble(
-          eyebrow:
-              before is _MessageItem &&
-                  before.stored.message.role == MessageRole.person
+          eyebrow: unsent
+              ? 'Not sent'
+              : before is _MessageItem &&
+                    before.stored.message.role == MessageRole.person
               ? null
               : 'You',
           at: now,
@@ -616,6 +640,14 @@ class _Thread extends StatelessWidget {
       );
     }
     if (busy) rows.add(_Thinking(trigger: asking));
+    if (tail case final Widget t) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(top: DialSpace.l),
+          child: t,
+        ),
+      );
+    }
     return ListView(
       reverse: true,
       padding: const EdgeInsets.fromLTRB(
@@ -918,50 +950,59 @@ class _CoachBubble extends StatelessWidget {
         top: joined ? 6 : DialSpace.m,
         right: DialSpace.xl,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (!joined)
-            _Eyebrow(words: _coachEyebrow(message, log), coach: true),
-          if (text != null && text.isNotEmpty)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: train.accent.wash,
-                borderRadius: _bubble(mine: false, joined: joined),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-                child: _Paragraphs(text, color: scheme.onSurface),
-              ),
-            ),
-          if (message.outcomes.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: _Changes(outcomes: message.outcomes, pounds: pounds),
-            ),
-          if (log != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TrainButton(
-                label: _sessionTitle(log) == null
-                    ? 'See the session'
-                    : 'See ${_sessionTitle(log)}',
-                kind: TrainButtonKind.quiet,
-                expand: false,
-                flush: true,
-                icon: const TrainIcon(TrainGlyph.progress),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SessionDetailPage(logId: log.id),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _readable),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (!joined)
+                _Eyebrow(words: _coachEyebrow(message, log), coach: true),
+              if (text != null && text.isNotEmpty)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: train.accent.wash,
+                    borderRadius: _bubble(mine: false, joined: joined),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                    child: _Paragraphs(text, color: scheme.onSurface),
                   ),
                 ),
-              ),
-            ),
-        ],
+              if (message.outcomes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: _Changes(outcomes: message.outcomes, pounds: pounds),
+                ),
+              if (log != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TrainButton(
+                    label: _sessionTitle(log) == null
+                        ? 'See the session'
+                        : 'See ${_sessionTitle(log)}',
+                    kind: TrainButtonKind.quiet,
+                    expand: false,
+                    flush: true,
+                    icon: const TrainIcon(TrainGlyph.progress),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SessionDetailPage(logId: log.id),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
+
+/// The widest a coach message runs on a wide window, for a readable line.
+const double _readable = 600;
 
 class _PersonBubble extends StatelessWidget {
   const _PersonBubble({
@@ -1730,7 +1771,9 @@ class _Composer extends StatelessWidget {
                     ),
                   ),
                 ),
-                onSubmitted: (_) => onSend(),
+                onSubmitted: (_) {
+                  if (canSend) onSend();
+                },
               ),
             ),
             CoachMicButton(voice: voice, enabled: micEnabled),
@@ -2039,14 +2082,17 @@ class _Side extends StatelessWidget {
                       : 'It writes nothing until you message it.',
                   style: small,
                 ),
-                TrainButton(
-                  label: 'Coach settings',
-                  kind: TrainButtonKind.quiet,
-                  expand: false,
-                  flush: true,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TrainSettingsPage(),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TrainButton(
+                    label: 'Coach settings',
+                    kind: TrainButtonKind.quiet,
+                    expand: false,
+                    flush: true,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TrainSettingsPage(),
+                      ),
                     ),
                   ),
                 ),

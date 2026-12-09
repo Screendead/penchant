@@ -418,6 +418,32 @@ void main() {
       expect(a.state.moves.single.to, SessionRef.parse('2026-12-11/2'));
     });
 
+    test('a dose and a move keep what they replaced and what they became', () {
+      final Applied a = _apply(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'adjust_dose',
+          'session': '2026-12-11/1',
+          'step': 1,
+          'sets': 5,
+          'reps': '6-8',
+        },
+        <String, Object?>{
+          'type': 'move_session',
+          'session': '2026-12-10/1',
+          'to': '2026-12-12',
+        },
+      ]);
+      expect(_reasons(a), <String?>[null, null]);
+      final ActionOutcome dose = a.outcomes[0];
+      expect(dose.now?.sets, 5);
+      expect(dose.now?.reps, '6-8');
+      expect(dose.was?.sets, isNot(5));
+      expect(dose.now?.kg, isNull);
+      final ActionOutcome move = a.outcomes[1];
+      expect(move.was?.day, DateTime(2026, 12, 10));
+      expect(move.now?.day, DateTime(2026, 12, 12));
+    });
+
     test('a week is set from today on and keeps past days', () {
       final Applied a = _apply(
         <Map<String, Object?>>[
