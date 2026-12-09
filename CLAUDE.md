@@ -207,7 +207,7 @@ exist; raise the cap only with Jack's say-so.
 | `platform.md` | Mac helpers (`PenchantMenuBar`, `PenchantSync`), Swift packages, `lib/firebase_init.dart`, API key, macOS auth fields |
 | `server.md` | `functions/index.js`, `monthlySummaries`, `dailyOrphanCleanup`, the callables' shared limits |
 | `design.md` | `lib/design/`, fonts, habit colours, `lib/report/`, `lib/app_lock/` |
-| `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift` |
+| `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift`, `ios/Runner/LiveWorkoutChannel.swift`, `ios/PenchantWatch/Train*.swift`, `functions/coach_talk.js` |
 
 Flutter over Firebase Auth + Firestore (project `screendead-vice-tracker`) for iOS 15+ and macOS 12+ only; both
 platforms are bundle ID `com.screendead.penchant` on one Firebase iOS app registration. The app is Penchant and its UI
@@ -260,7 +260,8 @@ count in totals, Insights, Ask or the letter.
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate
 and weight; Insights findings; calendar busy times; Jack, 2026-12-08; `training.md`), and a Train session's heart-rate
 summary on its sealed log. The
-only Health writes are a strength habit's entries, on the person's say-so, and their types never join `readTypes`.
+only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, and the
+workouts Train's watch app runs.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
 types. Comparisons share the page's false-discovery family.
 
@@ -282,11 +283,17 @@ keeps nothing of the user's after a run.
 **Server side** (`server.md`). `functions/index.js`: the scheduled `monthlySummaries` (reads only `viceID` and
 `quantity`) and `dailyOrphanCleanup` (dry while `DELETE_ORPHANED_DATA` is false), and the Claude callables.
 
-**Train** (`training.md`). A training programme whose rules and numbers come only from `docs/fitness/evidence.md`,
-started at the week the person picks (`TrainingProfile.startWeek`, sealed; absent asks once). Choosing a week restamps
-`weekSetAt`, from which the replay starts; logs are never wiped. Nothing read from Health or the journal leaves the device except through the coach's
-off-by-default switches (Jack, 2026-12-08): Health as above, habits as 28 days of daily totals and Insights findings, calendar as busy spans only. A log's workout
-heart-rate summary is stored on it, sealed.
+**Train** (`training.md`; the coach's interface is `docs/fitness/coach-contract.md`). Four places (Today, Plan,
+Progress, Coach). The plan is the table programme from `docs/fitness/evidence.md`, started at the week the person
+picks, or, while "Let the coach run my plan" is on, the weeks the coach writes in `coachState` (sealed, `rev`-checked
+transactions; `coachStateVersion` 2: a build reading a higher one never writes it). Every step has bounds (the coach's,
+else `defaultBounds`); `SessionEngine` runs a session and a broken bound asks the coach (`decide`), or the device
+answers alone. The coach acts only through tool calls that both the server and the device check
+(`functions/coach_talk_fixture.json`), and the server refuses Train-only fields to an app that does not send
+`caps: ["train2"]`, so the function deploys before the app. Nothing read from Health or the journal leaves the device
+except through the coach's off-by-default switches (Jack, 2026-12-08): Health by the words agreed to (live heart rate
+only at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only. A log's
+heart-rate summary, feedback, breaches and timeline are stored on it, sealed.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

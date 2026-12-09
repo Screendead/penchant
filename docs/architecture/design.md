@@ -125,7 +125,7 @@ A timed sweep (the ring through a timed step, a rest) is linear and moves every 
 (the week, the programme, changing either), Progress (standing, trends, medals, history), Coach (the conversation).
 `TrainScaffold` draws the bar at the bottom of a phone and as a rail on the left from `trainWideFrom` (840 pt), where
 `TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt). A count on a place is
-what waits there. Settings is the gear: Kit and loads, Schedule, Coach, Units, Watch. Everything that waits on the
+what waits there. Settings is the gear: Kit and loads, Schedule, Coach, Units, Watch, About you, Programme. Everything that waits on the
 person (a morning check, an owed session, a promise made to the coach, a finished Watch workout, the intake) is a
 row of one inbox card on Today; there is no other card, banner or sheet for them. Three ways to leave a place:
 
