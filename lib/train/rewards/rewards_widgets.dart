@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
@@ -9,6 +10,7 @@ import 'package:tracker/train/coach/actions.dart' show Grade;
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
+import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 /// A thin bar for how far through the level the standing is.
@@ -303,9 +305,9 @@ class OwedCard extends StatelessWidget {
   }
 }
 
-/// A grade as a square badge: A and B filled in the accent, C outlined, D and
-/// F greyed, so a bad week reads as one at a glance. The light accent is ink,
-/// so the tiers differ by fill rather than colour.
+/// A week's grade as a square badge. The letter carries it; the colour only
+/// repeats it: A on leaf, B on leaf's wash, C on sun's, D on flare's and F
+/// on flare.
 class GradeBadge extends StatelessWidget {
   const GradeBadge(this.grade, {super.key, this.size = 40});
 
@@ -314,14 +316,13 @@ class GradeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final DialType type = DialType.of(context);
-    final (Color? fill, Color ink, Color? rim) = switch (grade) {
-      Grade.a || Grade.b => (scheme.primary, scheme.onPrimary, null),
-      Grade.c => (null, scheme.onSurface, scheme.onSurface),
-      Grade.d ||
-      Grade.f => (DialColors.of(context).line, scheme.onSurface, null),
+    final TrainColors train = TrainColors.of(context);
+    final (Color fill, Color ink) = switch (grade) {
+      Grade.a => (train.leaf.fill, train.onFill),
+      Grade.b => (train.leaf.wash, train.leaf.ink),
+      Grade.c => (train.sun.wash, train.sun.ink),
+      Grade.d => (train.flare.wash, train.flare.ink),
+      Grade.f => (train.flare.fill, train.onFill),
     };
     return Semantics(
       label: 'Grade ${grade.letter}',
@@ -332,17 +333,15 @@ class GradeBadge extends StatelessWidget {
             decoration: BoxDecoration(
               color: fill,
               borderRadius: BorderRadius.circular(size * 0.3),
-              border: rim == null ? null : Border.all(color: rim, width: 2),
             ),
             child: Center(
               child: MediaQuery.withNoTextScaling(
                 child: Text(
                   grade.letter,
-                  style: type.displayM.copyWith(
+                  style: TrainTypeScale.numeralM.copyWith(
                     fontSize: size * 0.5,
                     height: 1,
                     color: ink,
-                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -354,17 +353,21 @@ class GradeBadge extends StatelessWidget {
   }
 }
 
-/// Standing week by week, with the level lines behind it.
+/// Standing week by week (the last 26), with the level lines behind it. The
+/// line draws in from the left once, over TrainMotion.graphDraw; [t] fixes
+/// the moment.
 class StandingChart extends StatelessWidget {
-  const StandingChart(this.history, {super.key, this.height = 120});
+  const StandingChart(this.history, {super.key, this.height = 132, this.t});
 
   final List<StandingPoint> history;
   final double height;
+  final double? t;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
     final List<StandingPoint> shown = history.length > 26
         ? history.sublist(history.length - 26)
         : history;
@@ -374,18 +377,28 @@ class StandingChart extends StatelessWidget {
           'now ${shown.isEmpty ? 0 : shown.last.points} points',
       image: true,
       child: ExcludeSemantics(
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _StandingPainter(
-              points: <int>[for (final StandingPoint p in shown) p.points],
-              line: theme.colorScheme.primary,
-              grid: colors.line,
-              label: colors.muted,
-              textStyle: theme.textTheme.labelSmall!.copyWith(
-                color: colors.muted,
-                fontSize: 10,
+        child: TrainOnce(
+          duration: TrainMotion.graphDraw,
+          curve: DialMotion.travel,
+          t: t,
+          builder: (BuildContext context, double t, Widget? _) => SizedBox(
+            height: height,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _StandingPainter(
+                points: <int>[for (final StandingPoint p in shown) p.points],
+                line: train.done.fill,
+                grid: colors.line,
+                paper: theme.colorScheme.surfaceContainerLow,
+                reveal: t,
+                textStyle: DialTypeScale.monoS.copyWith(
+                  color: colors.muted,
+                  fontSize: 11,
+                  height: 14 / 11,
+                ),
+                scaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(maxScaleFactor: TrainTypeScale.numeralMaxScale),
               ),
             ),
           ),
@@ -400,15 +413,19 @@ class _StandingPainter extends CustomPainter {
     required this.points,
     required this.line,
     required this.grid,
-    required this.label,
+    required this.paper,
+    required this.reveal,
     required this.textStyle,
+    required this.scaler,
   });
 
   final List<int> points;
   final Color line;
   final Color grid;
-  final Color label;
+  final Color paper;
+  final double reveal;
   final TextStyle textStyle;
+  final TextScaler scaler;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -418,7 +435,7 @@ class _StandingPainter extends CustomPainter {
     final int ceiling = level + 1 < standingLevels.length
         ? standingLevels[level + 1].from
         : standingMax;
-    const double pad = 4;
+    const double pad = 6;
     final double h = size.height - pad * 2;
     double y(num p) => pad + h - h * p / ceiling;
 
@@ -432,44 +449,61 @@ class _StandingPainter extends CustomPainter {
       final TextPainter tp = TextPainter(
         text: TextSpan(text: l.name, style: textStyle),
         textDirection: TextDirection.ltr,
+        textScaler: scaler,
       )..layout();
-      tp.paint(canvas, Offset(size.width - tp.width, ly - tp.height - 1));
+      if (ly - tp.height - 1 >= 0) {
+        tp.paint(canvas, Offset(size.width - tp.width, ly - tp.height - 1));
+      }
     }
     canvas.drawLine(Offset(0, y(0)), Offset(size.width, y(0)), gridPaint);
 
     final double step = points.length < 2
         ? 0
-        : (size.width - 8) / (points.length - 1);
+        : (size.width - 10) / (points.length - 1);
     final Path path = Path();
     for (int i = 0; i < points.length; i++) {
-      final Offset o = Offset(4 + i * step, y(points[i]));
+      final Offset o = Offset(5 + i * step, y(points[i]));
       i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
     }
+    final double edge = 5 + (size.width - 10) * reveal;
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, 0, edge + 1, size.height));
     if (points.length > 1) {
       final Path area = Path.from(path)
-        ..lineTo(4 + (points.length - 1) * step, y(0))
-        ..lineTo(4, y(0))
+        ..lineTo(5 + (points.length - 1) * step, y(0))
+        ..lineTo(5, y(0))
         ..close();
-      canvas.drawPath(area, Paint()..color = line.withValues(alpha: 0.12));
+      canvas.drawPath(area, Paint()..color = line.withValues(alpha: 0.16));
     }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeJoin = StrokeJoin.round
-        ..color = line,
-    );
-    canvas.drawCircle(
-      Offset(4 + (points.length - 1) * step, y(points.last)),
-      4,
-      Paint()..color = line,
-    );
+    canvas
+      ..drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..color = line,
+      )
+      ..restore();
+    if (reveal >= 1 || points.length < 2) {
+      final Offset last = Offset(
+        5 + (points.length - 1) * step,
+        y(points.last),
+      );
+      canvas
+        ..drawCircle(last, 6, Paint()..color = paper)
+        ..drawCircle(last, 4, Paint()..color = line);
+    }
   }
 
   @override
   bool shouldRepaint(_StandingPainter old) =>
-      old.points != points || old.line != line || old.grid != grid;
+      old.points != points ||
+      old.line != line ||
+      old.grid != grid ||
+      old.reveal != reveal;
 }
 
 /// A medal in the cabinet: earned with its date, or locked with its rule.
@@ -505,21 +539,27 @@ class MedalTile extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                MedalGlyph.of(id, earned: award != null, size: 60),
+                MedalGlyph.of(id, earned: award != null, size: 56),
                 const SizedBox(height: 6),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall!.copyWith(
+                  style: DialTypeScale.bodyS.copyWith(
+                    fontSize: 12,
+                    height: 15 / 12,
                     fontWeight: FontWeight.w600,
-                    color: award == null ? colors.muted : null,
+                    color: award == null
+                        ? colors.muted
+                        : theme.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  award == null ? 'Locked' : formatShortDay(award.at),
+                  award == null ? 'Not yet' : formatShortDay(award.at),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall!.copyWith(
+                  style: DialTypeScale.bodyS.copyWith(
+                    fontSize: 12,
+                    height: 15 / 12,
                     color: colors.muted,
                   ),
                 ),
@@ -557,7 +597,8 @@ List<({String id, String title, MedalAward? award, MedalRule rule})> cabinet(
   ];
 }
 
-/// The cabinet's sheet for one medal.
+/// The cabinet's sheet for one medal: what it is, the rule that earns it,
+/// and when it was earned.
 Future<void> showMedalSheet(
   BuildContext context, {
   required String id,
@@ -565,46 +606,45 @@ Future<void> showMedalSheet(
   MedalAward? award,
 }) => showModalBottomSheet<void>(
   context: context,
-  showDragHandle: true,
   isScrollControlled: true,
+  backgroundColor: Colors.transparent,
+  elevation: 0,
   builder: (BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
-    final DialType type = DialType.of(context);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            MedalGlyph.of(id, earned: award != null, size: 128),
-            const SizedBox(height: DialSpace.m),
+    final TrainColors train = TrainColors.of(context);
+    return SingleChildScrollView(
+      child: TrainSheet(
+        title: rule.title,
+        children: <Widget>[
+          Center(child: MedalGlyph.of(id, earned: award != null, size: 128)),
+          const SizedBox(height: DialSpace.m),
+          if (award?.detail != null && award!.detail != rule.title) ...<Widget>[
             Text(
-              rule.title,
+              award.detail!,
               textAlign: TextAlign.center,
-              style: type.displayM.copyWith(fontSize: 24),
-            ),
-            if (award?.detail != null && award!.detail != rule.title) ...[
-              const SizedBox(height: DialSpace.xxs),
-              Text(
-                award.detail!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge,
+              style: DialTypeScale.label.copyWith(
+                color: theme.colorScheme.onSurface,
               ),
-            ],
-            const SizedBox(height: DialSpace.xs),
-            Text(
-              rule.rule,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium!.copyWith(color: colors.muted),
             ),
-            const SizedBox(height: DialSpace.s),
-            Text(
-              award == null ? 'Not yet' : 'Earned ${formatDate(award.at)}',
-              style: type.monoM,
-            ),
+            const SizedBox(height: DialSpace.xxs),
           ],
-        ),
+          Text(
+            rule.rule,
+            textAlign: TextAlign.center,
+            style: DialTypeScale.body.copyWith(color: colors.muted),
+          ),
+          const SizedBox(height: DialSpace.m),
+          Center(
+            child: award == null
+                ? const TrainTag('Not yet')
+                : TrainTag(
+                    'Earned ${formatDate(award.at)}',
+                    hue: train.done,
+                    icon: const StrokeIcon(DialGlyph.check),
+                  ),
+          ),
+        ],
       ),
     );
   },
