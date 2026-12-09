@@ -518,7 +518,11 @@ Map<String, Object?> coachTurnRequest({
       'answers': <Map<String, Object?>>[
         for (final MapEntry<String, IntakeAnswer> e
             in state.intake.answers.entries)
-          if (asked[e.key] case final IntakeQuestion? q)
+          // An answer whose question no longer applies (a cycle answered
+          // before a change of sex) stays on the device.
+          if (asked[e.key] case final IntakeQuestion? q
+              when q?.asks(state.intake, age: now.year - profile.birthYear) ??
+                  true)
             <String, Object?>{
               'id': e.key,
               'section': (q?.section ?? _sectionOf(e.key)).name,

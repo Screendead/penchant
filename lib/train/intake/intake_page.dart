@@ -131,6 +131,7 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   bool _writable = true;
   List<_Page> _pages = const <_Page>[];
   int _at = 0;
+  int? _age;
   IntakeSave? _save;
   late final IntakeStore _store;
 
@@ -155,6 +156,9 @@ class _IntakePageState extends ConsumerState<IntakePage> {
 
   void _start(CoachState state, Map<String, IntakeSuggestion> suggestions) {
     _draft = state.intake;
+    if (ref.read(trainingProfileProvider).value case final TrainingProfile p) {
+      _age = clock.now().year - p.birthYear;
+    }
     _suggestions = suggestions;
     _runsPlan = state.runsPlan;
     _writable = state.writable;
@@ -199,7 +203,9 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   }
 
   List<_Page> _build(IntakeState intake) {
-    final List<IntakeQuestion> asked = askedIn(widget.mode, intake);
+    // Every question the mode holds: one that applies only after an answer
+    // on its page (the cycle after sex) shows as soon as it is given.
+    final List<IntakeQuestion> asked = askedIn(widget.mode, intake, all: true);
     return <_Page>[
       for (final IntakeSection s in IntakeSection.values)
         if (<IntakeQuestion>[
@@ -229,7 +235,10 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   }
 
   List<IntakeQuestion> _questionsOn(_Page p) => switch (p) {
-    _SectionPage(:final List<IntakeQuestion> questions) => questions,
+    _SectionPage(:final List<IntakeQuestion> questions) => <IntakeQuestion>[
+      for (final IntakeQuestion q in questions)
+        if (q.asks(_draft!, age: _age)) q,
+    ],
     _CoachPage(:final List<IntakeQuestion> questions) => questions,
     _EndPage() => const <IntakeQuestion>[],
   };
