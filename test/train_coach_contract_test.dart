@@ -838,7 +838,12 @@ void main() {
     expect(read.ledger, isEmpty);
     expect(read.weeks, hasLength(1));
     expect(CoachState.fromJson('garbage').rev, 0);
-    expect(CoachState.fromJson(<String, Object?>{'v': 2}).writable, isFalse);
+    expect(
+      CoachState.fromJson(<String, Object?>{
+        'v': coachStateVersion + 1,
+      }).writable,
+      isFalse,
+    );
   });
 
   test('intake re-asks after eight weeks', () {

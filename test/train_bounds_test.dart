@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/bounds_watch.dart';
 import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/model.dart';
 
 class _Clock {
@@ -293,38 +294,47 @@ void main() {
       expect(coach.reps, isNull);
     });
 
-    test('the two intake answers are read from the answers by id', () {
+    test('the two intake answers are read as the intake reads them', () {
       final DateTime at = DateTime(2026, 12);
-      expect(boundsAnswers(const <String, IntakeAnswer>{}), (
+      IntakeState of(Map<String, IntakeAnswer> answers) =>
+          IntakeState(answers: answers);
+      expect(boundsAnswers(const IntakeState()), (
         pregnant: false,
         hrMeds: false,
       ));
       expect(
-        boundsAnswers(<String, IntakeAnswer>{
-          'body.pregnancy': IntakeAnswer(
-            at: at,
-            choices: const <String>['Pregnant: second trimester'],
-          ),
-          'health.hrMeds': IntakeAnswer(at: at, yes: true),
-        }),
+        boundsAnswers(
+          of(<String, IntakeAnswer>{
+            pregnancyId: IntakeAnswer(
+              at: at,
+              choices: const <String>[pregnantSecond],
+            ),
+            hrMedsId: IntakeAnswer(at: at, yes: true),
+          }),
+        ),
         (pregnant: true, hrMeds: true),
       );
       expect(
-        boundsAnswers(<String, IntakeAnswer>{
-          'body.pregnancy': IntakeAnswer(at: at, choices: const <String>['No']),
-          'health.hrMeds': IntakeAnswer(at: at, yes: false),
-        }),
+        boundsAnswers(
+          of(<String, IntakeAnswer>{
+            pregnancyId: IntakeAnswer(at: at, choices: const <String>[hadBaby]),
+            hrMedsId: IntakeAnswer.skipped(at),
+          }),
+        ),
         (pregnant: false, hrMeds: false),
       );
+      // Answered before saying Male: the question no longer applies.
       expect(
-        boundsAnswers(<String, IntakeAnswer>{
-          'body.pregnancy': IntakeAnswer(
-            at: at,
-            choices: const <String>['Gave birth in the last year'],
-          ),
-          'health.hrMeds': IntakeAnswer.skipped(at),
-        }),
-        (pregnant: false, hrMeds: false),
+        boundsAnswers(
+          of(<String, IntakeAnswer>{
+            sexId: IntakeAnswer(at: at, choices: const <String>[sexMale]),
+            pregnancyId: IntakeAnswer(
+              at: at,
+              choices: const <String>[pregnantFirst],
+            ),
+          }),
+        ).pregnant,
+        isFalse,
       );
     });
   });

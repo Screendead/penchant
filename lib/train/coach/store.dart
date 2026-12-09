@@ -158,7 +158,9 @@ class FirestoreCoachStore implements CoachStore {
           await _open(uid, snap.data(), strict: true) ?? const CoachState();
       if (!current.writable) throw const CoachStateRefused('read_only');
       final int rev = snap.exists ? current.rev + 1 : 1;
-      final CoachState next = change(current).copyWith(rev: rev);
+      final CoachState next = change(
+        current,
+      ).copyWith(rev: rev, version: coachStateVersion);
       final Uint8List sealed = await sealer.sealFile(
         encodeState(next),
         context: sealContext(coachStateCollection, uid),

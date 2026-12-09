@@ -11,8 +11,10 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 
 /// The content version this build writes. A build that reads a higher one
-/// shows the state but never writes it.
-const int coachStateVersion = 1;
+/// shows the state but never writes it. 2: authored steps carry loads, moves
+/// and bounds, and a ledger entry what its miss costs, all of which a build
+/// of version 1 would drop on its next write.
+const int coachStateVersion = 2;
 
 const int maxAuthoredWeeks = 3;
 const int maxMemory = 80;
