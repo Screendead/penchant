@@ -1449,8 +1449,9 @@ async function coachTalk(client, input, { model = modelFor(input), budgetMs = TU
     let message;
     try {
       message = await client.messages.create(messageRequest(input, messages, model), { timeout: left });
-    } catch {
-      return out('api_error');
+    } catch (e) {
+      // The status and Anthropic's error type only: never the message text.
+      return out('api_error', { apiStatus: e?.status ?? null, apiError: e?.error?.error?.type ?? e?.name ?? null });
     }
     if (message?.usage) usage.push(message.usage);
     if (!message || message.stop_reason === 'refusal') return out('refusal');
