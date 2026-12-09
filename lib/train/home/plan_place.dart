@@ -88,6 +88,22 @@ class PlanPlace extends ConsumerWidget {
       (ScheduledSession s) => s.plan.kind == SessionKind.strength,
     );
 
+    // What an earlier week left owed, which this week's rows cannot show.
+    final List<PlanEntry> owedBefore = <PlanEntry>[
+      for (final OwedSession o in home.owed)
+        if (o.ref.day.isBefore(home.week.first.day))
+          PlanEntry(
+            day: o.ref.day,
+            state: TrainSessionState.owed,
+            title: o.title ?? 'Session',
+            minutes: o.minutes,
+            plan: o.entry.snapshot == null
+                ? null
+                : planFromSnapshot(o.entry.snapshot!, home.menu),
+            owed: o,
+          ),
+    ];
+
     return page(<Widget>[
       TrainColumns(
         main: <Widget>[
@@ -133,6 +149,25 @@ class PlanPlace extends ConsumerWidget {
                     ),
                   ),
               ],
+            ),
+          ],
+          if (owedBefore.isNotEmpty) ...<Widget>[
+            const SizedBox(height: DialSpace.xl),
+            const TrainSectionLabel('Still owed'),
+            TrainCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: TrainRows(
+                inset: 16,
+                children: <Widget>[
+                  for (final PlanEntry e in owedBefore)
+                    _DayRow(
+                      entry: e,
+                      today: home.today,
+                      first: true,
+                      onTap: _open(act, e),
+                    ),
+                ],
+              ),
             ),
           ],
           if (home.changes.isNotEmpty) ...<Widget>[
@@ -194,12 +229,8 @@ class PlanPlace extends ConsumerWidget {
           TrainCard(
             child: home.nextWeek == null
                 ? Text(
-                    home.coachRuns
-                        ? 'Your coach writes next week from Sunday evening, '
-                              'from how this one went.'
-                        : 'Next week follows from this one: the same days, '
-                              'and a step on when your check-ins say you '
-                              'are ready.',
+                    'Your coach writes next week from Sunday evening, from '
+                    'how this one went.',
                     style: DialTypeScale.body.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -239,7 +270,16 @@ class PlanPlace extends ConsumerWidget {
                       if (home.nextWeek!.every(
                         (PlanDay d) => d.entries.isEmpty,
                       ))
-                        Text('Nothing set yet.', style: small),
+                        Text('Nothing set yet.', style: small)
+                      else if (!home.coachWroteNext)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'At this week’s level. It steps on when your '
+                            'check-ins say you are ready.',
+                            style: small,
+                          ),
+                        ),
                     ],
                   ),
           ),

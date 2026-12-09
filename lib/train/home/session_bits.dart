@@ -116,6 +116,18 @@ class SessionStrip extends StatelessWidget {
       for (final TrainPhase p in TrainPhase.values)
         if (segments.any((TrainStepSegment s) => s.phase == p)) p,
     ];
+    // The ends of a session say how long they are; the work is the rest.
+    String keyWord(TrainPhase p) {
+      if (p != TrainPhase.warmUp && p != TrainPhase.coolDown) {
+        return phaseWord(p);
+      }
+      final double seconds = segments
+          .where((TrainStepSegment s) => s.phase == p)
+          .fold(0, (double n, TrainStepSegment s) => n + s.seconds);
+      final int minutes = (seconds / 60).round();
+      return minutes < 1 ? phaseWord(p) : '${phaseWord(p)} $minutes';
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -146,7 +158,7 @@ class SessionStrip extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text(phaseWord(p), style: trainSmall(context)),
+                      Text(keyWord(p), style: trainSmall(context)),
                     ],
                   ),
               ],
@@ -180,4 +192,45 @@ class KindTag extends StatelessWidget {
       SessionKind.walk || SessionKind.easy => TrainGlyph.heart,
     }),
   );
+}
+
+/// A session's length, big, beside the two lines that say what it is made
+/// of and how hard. Past 1.3 times the text size the lines go under it.
+class SessionSummary extends StatelessWidget {
+  const SessionSummary(this.plan, {super.key, this.hrMax});
+
+  final SessionPlan plan;
+  final int? hrMax;
+
+  @override
+  Widget build(BuildContext context) {
+    final ({String first, String? second}) lines = sessionLines(
+      plan,
+      hrMax: hrMax,
+    );
+    final Widget numeral = TrainNumeral('${plan.minutes}', unit: 'min');
+    final Widget words = Text(
+      <String>[lines.first, ?lines.second].join('\n'),
+      style: trainSmall(context),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[numeral, words],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        numeral,
+        const SizedBox(width: 16),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: words,
+          ),
+        ),
+      ],
+    );
+  }
 }

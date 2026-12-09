@@ -24,6 +24,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart'
     show TrainSettings, TrainSetupForm, askToNotify, saveTrainingProfile;
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/widgets/placement.dart' show placementQuestion;
 
 /// Today: the session, the coach's line, and the one inbox of what waits on
 /// an answer. Every day has a state of its own here: a session to do, one
@@ -77,14 +78,12 @@ class TodayPlace extends ConsumerWidget {
     final TrainActions act = TrainActions(ref, context);
     final List<ScheduledSession> todays = data.todays;
     final List<SessionLog> logged = data.loggedToday;
-    final SessionLog? done = logged
-        .where((SessionLog l) => l.outcome != SessionOutcome.skipped)
-        .firstOrNull;
+    final SessionLog? done = data.doneToday;
     final SessionLog? skipped = logged
         .where((SessionLog l) => l.outcome == SessionOutcome.skipped)
         .firstOrNull;
     final ScheduledSession? next = data.next;
-    final bool afterSession = todays.isEmpty && done != null;
+    final bool afterSession = done != null;
 
     final Widget hero = todays.isNotEmpty
         ? _SessionHero(
@@ -116,18 +115,18 @@ class TodayPlace extends ConsumerWidget {
         ? _StateCard(
             key: const ValueKey<String>('placement'),
             eyebrow: 'One question first',
-            title: 'Where are you starting from?',
+            title: placementQuestion,
             body:
                 'Your plan starts where you are, not at the beginning. '
                 'Nothing is planned until you say.',
             action: 'Answer',
-            filled: true,
             onAction: act.askPlacement,
+            filled: true,
           )
         : data.ahead.isEmpty
         ? _StateCard(
             key: const ValueKey<String>('nothing'),
-            mark: TrainSessionState.rest,
+            glyph: TrainGlyph.plan,
             eyebrow: 'Today',
             title: 'Nothing planned yet',
             body: data.coachRuns
@@ -144,7 +143,7 @@ class TodayPlace extends ConsumerWidget {
           )
         : _StateCard(
             key: const ValueKey<String>('rest'),
-            mark: TrainSessionState.rest,
+            glyph: TrainGlyph.moon,
             eyebrow: 'Today',
             title: 'Rest day',
             body: <String>[
@@ -158,14 +157,8 @@ class TodayPlace extends ConsumerWidget {
           );
 
     final CoachMessage? line = data.coachLine;
-    final List<Widget> later = <Widget>[
-      if (todays.length > 1) ...<Widget>[
-        const TrainSectionLabel('Also today'),
-        for (final ScheduledSession s in todays.skip(1)) ...<Widget>[
-          _NextCard(session: s, today: data.today, act: act, state: _today),
-          const SizedBox(height: DialSpace.s),
-        ],
-      ],
+    final List<InboxItem> inbox = data.waiting;
+    final List<Widget> nextUp = <Widget>[
       if (next != null) ...<Widget>[
         TrainSectionLabel(
           daysBetween(data.today, startOfDay(next.at)) == 1
@@ -201,23 +194,34 @@ class TodayPlace extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: DialSpace.xl),
-          if (!afterSession) ...later,
+          if (todays.length > 1) ...<Widget>[
+            const TrainSectionLabel('Also today'),
+            for (final ScheduledSession s in todays.skip(1)) ...<Widget>[
+              _NextCard(
+                session: s,
+                today: data.today,
+                act: act,
+                state: TrainSessionState.today,
+              ),
+              const SizedBox(height: DialSpace.s),
+            ],
+            const SizedBox(height: DialSpace.s),
+          ],
         ],
         side: <Widget>[
-          if (afterSession) ...later,
+          if (afterSession) ...nextUp,
           InboxCard(
-            items: data.inbox,
+            items: inbox,
             onTap: (InboxItem item) => _answer(act, item),
           ),
-          if (data.inbox.isNotEmpty) const SizedBox(height: DialSpace.xl),
+          if (inbox.isNotEmpty) const SizedBox(height: DialSpace.xl),
+          if (!afterSession) ...nextUp,
           if (data.profile.startWeek != null)
             _WeekGlance(home: data, onTap: () => act.go(TrainPlace.plan)),
         ],
       ),
     ]);
   }
-
-  static const TrainSessionState _today = TrainSessionState.today;
 
   static void _answer(TrainActions act, InboxItem item) {
     switch (item.kind) {
@@ -394,10 +398,6 @@ class _SessionHero extends ConsumerWidget {
     final TrainColors train = TrainColors.of(context);
     final SessionPlan plan = session.plan;
     final bool live = ref.watch(liveWatchReadyProvider);
-    final ({String first, String? second}) lines = sessionLines(
-      plan,
-      hrMax: hrMax,
-    );
     final String time = formatTime(
       session.at,
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
@@ -431,22 +431,7 @@ class _SessionHero extends ConsumerWidget {
                   const SizedBox(height: 4),
                   TrainTitle(plan.title),
                   const SizedBox(height: 2),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: <Widget>[
-                      TrainNumeral('${plan.minutes}', unit: 'min'),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 9),
-                          child: Text(
-                            <String>[lines.first, ?lines.second].join('\n'),
-                            style: trainSmall(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  SessionSummary(plan, hrMax: hrMax),
                   if (session.swappedFrom case final SessionPlan from)
                     Padding(
                       padding: const EdgeInsets.only(top: DialSpace.xs),
@@ -506,12 +491,14 @@ class _StateCard extends StatelessWidget {
     required this.title,
     required this.body,
     this.mark,
+    this.glyph,
     this.action,
     this.onAction,
     this.filled = false,
   });
 
   final TrainSessionState? mark;
+  final TrainGlyph? glyph;
   final String eyebrow;
   final String title;
   final String body;
@@ -533,6 +520,21 @@ class _StateCard extends StatelessWidget {
             children: <Widget>[
               if (mark != null) ...<Widget>[
                 TrainSessionMark(mark!, size: 36),
+                const SizedBox(width: 12),
+              ],
+              if (glyph != null) ...<Widget>[
+                SizedBox.square(
+                  dimension: 44,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: train.dusk.wash,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: TrainIcon(glyph!, size: 22, color: train.dusk.ink),
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 12),
               ],
               Expanded(
@@ -879,7 +881,9 @@ class _CoachLine extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   words,
-                  maxLines: 4,
+                  maxLines: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                      ? 10
+                      : 4,
                   overflow: TextOverflow.ellipsis,
                   style: DialTypeScale.bodyL.copyWith(
                     color: Theme.of(context).colorScheme.onSurface,

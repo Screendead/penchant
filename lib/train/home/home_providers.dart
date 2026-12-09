@@ -86,6 +86,7 @@ class TrainHome {
     required this.coachUsable,
     required this.coachRuns,
     required this.coachWroteWeek,
+    required this.coachWroteNext,
     required this.canMove,
     required this.changes,
     required this.commitments,
@@ -107,8 +108,9 @@ class TrainHome {
   /// Monday to Sunday of this week.
   final List<PlanDay> week;
 
-  /// Next week's sessions where the coach has written them; null where the
-  /// week is not set yet.
+  /// Next week's sessions: the coach's where it has written them, else the
+  /// programme's at this week's level; null while the coach, who writes the
+  /// weeks, has not written that one.
   final List<PlanDay>? nextWeek;
   final List<InboxItem> inbox;
   final ProgrammePlace? programme;
@@ -119,6 +121,9 @@ class TrainHome {
 
   /// This week's sessions are the coach's own, not the table's.
   final bool coachWroteWeek;
+
+  /// Next week's sessions are the coach's own too.
+  final bool coachWroteNext;
 
   /// A session can be moved from here.
   final bool canMove;
@@ -153,6 +158,27 @@ class TrainHome {
     for (final SessionLog l in logs)
       if (sameDay(l.loggedAt ?? l.plannedFor, today)) l,
   ];
+
+  /// Today's session as done, once nothing of today is left to do.
+  SessionLog? get doneToday => todays.isNotEmpty
+      ? null
+      : loggedToday
+            .where((SessionLog l) => l.outcome != SessionOutcome.skipped)
+            .firstOrNull;
+
+  /// The inbox as Today lists and counts it: without what its hero already
+  /// asks (where to start, how today's session went).
+  List<InboxItem> get waiting {
+    final String? done = doneToday?.id;
+    return <InboxItem>[
+      for (final InboxItem item in inbox)
+        if (item.kind != InboxKind.placement &&
+            !(item.kind == InboxKind.debrief &&
+                done != null &&
+                item.log?.id == done))
+          item,
+    ];
+  }
 
   /// The coach's words after [log], if it has spoken since.
   CoachMessage? debriefOf(SessionLog log) {
@@ -261,7 +287,8 @@ final trainHomeProvider = Provider.autoDispose<AsyncValue<TrainHome?>>((ref) {
     authored: authored,
   );
   final DateTime nextMonday = addDays(monday, 7);
-  final List<PlanDay>? nextWeek = authoredWeekFor(authored, nextMonday) == null
+  final List<PlanDay>? nextWeek =
+      coachRuns && authoredWeekFor(authored, nextMonday) == null
       ? null
       : planWeek(
           monday: nextMonday,
@@ -334,6 +361,7 @@ final trainHomeProvider = Provider.autoDispose<AsyncValue<TrainHome?>>((ref) {
           (authoredWeekFor(authored, today)?.setAt.millisecondsSinceEpoch ??
               0) >
           0,
+      coachWroteNext: authoredWeekFor(authored, nextMonday) != null,
       canMove: (coach?.writable ?? true) && ahead.isNotEmpty,
       changes: <PlanChange>[
         for (final UndoRecord u

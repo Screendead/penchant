@@ -227,7 +227,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     final TrainPlace place = _asked ?? ref.watch(trainPlaceProvider);
     final int waiting = ref.watch(
       trainHomeProvider.select(
-        (AsyncValue<TrainHome?> home) => home.value?.inbox.length ?? 0,
+        (AsyncValue<TrainHome?> home) => home.value?.waiting.length ?? 0,
       ),
     );
     final TrainShell shell = TrainShell(

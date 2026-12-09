@@ -74,11 +74,10 @@ class SessionPreviewPage extends ConsumerWidget {
         !readOnly &&
         plan.kind != SessionKind.snack &&
         ref.watch(trainWatchProvider.select((TrainWatchState w) => w.allowed));
-    final ({String first, String? second}) lines = sessionLines(
-      plan,
-      hrMax: hrMax,
-    );
 
+    // What the summary already says of the whole session is not said again
+    // on each of its steps.
+    final String? said = sessionLines(plan, hrMax: hrMax).second;
     int index = 0;
     List<Widget> section(
       String label,
@@ -107,6 +106,7 @@ class SessionPreviewPage extends ConsumerWidget {
                       ? TrainPhase.rest
                       : phase,
                   hrMax: hrMax,
+                  said: said,
                   load: loads[from + i] == null
                       ? null
                       : loadWords(loads[from + i]!, inPounds: inPounds),
@@ -175,22 +175,7 @@ class SessionPreviewPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  TrainNumeral('${plan.minutes}', unit: 'min'),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
-                      child: Text(
-                        <String>[lines.first, ?lines.second].join('\n'),
-                        style: trainSmall(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              SessionSummary(plan, hrMax: hrMax),
               const SizedBox(height: DialSpace.s),
               SessionStrip(plan),
               if (session.swappedFrom case final SessionPlan from) ...<Widget>[
@@ -269,12 +254,14 @@ class _StepRow extends StatelessWidget {
     required this.block,
     required this.phase,
     required this.hrMax,
+    required this.said,
     required this.load,
   });
 
   final Block block;
   final TrainPhase phase;
   final int? hrMax;
+  final String? said;
   final String? load;
 
   @override
@@ -338,7 +325,7 @@ class _StepRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                if (how.isNotEmpty) Text(how, style: small),
+                if (how.isNotEmpty && how != said) Text(how, style: small),
                 if (rest != null && rest > 0)
                   Text(
                     'Rest ${durationWords(Duration(seconds: rest))} between sets',
