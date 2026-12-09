@@ -170,9 +170,11 @@ test('end_session applies only in a turn from the player', () => {
   assert.deepEqual(talk.checkTurnReply(blank, fixture.menu, fixture.now, { live: live() }).actions, ['shape']);
 });
 
+// A case's context is the request's caps, profile.loads and live, as the turn
+// would carry them; without one the case stands for any app.
 test('checkTurnReply gives the fixture\'s outcome for every case', () => {
   for (const c of fixture.cases) {
-    const got = talk.checkTurnReply(c.reply, fixture.menu, fixture.now, { habits: fixture.habits });
+    const got = talk.checkTurnReply(c.reply, fixture.menu, fixture.now, { habits: fixture.habits, ...c.context });
     assert.equal(got.reason, c.expect, c.name);
     if (c.expect === 'ok') assert.deepEqual(got.actions, c.actions, c.name);
   }
@@ -187,7 +189,7 @@ test('the reply schema is a union of one closed object per action', () => {
       'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in', 'notify',
       'credit_workout', 'commit',
       'set_block', 'record_retest',
-      'end_session',
+      'end_session', 'decide',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);

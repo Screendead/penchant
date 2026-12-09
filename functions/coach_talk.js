@@ -223,15 +223,38 @@ const ZONE = {
   additionalProperties: false,
 };
 
+const RANGE = {
+  type: 'object',
+  properties: { low: { type: 'number' }, high: { type: 'number' } },
+  additionalProperties: false,
+};
+
+const BOUNDS = {
+  type: 'object',
+  properties: { hr: { $ref: '#/$defs/range' }, kg: { $ref: '#/$defs/range' }, reps: { $ref: '#/$defs/range' } },
+  additionalProperties: false,
+};
+
 const STEP = {
   type: 'object',
   properties: {
     variant: { type: 'string' },
     sets: { type: 'integer' },
     reps: { type: 'string' },
+    kg: { type: 'number' },
     restSec: { type: 'integer' },
     seconds: { type: 'integer' },
     zone: { $ref: '#/$defs/zone' },
+    bounds: { $ref: '#/$defs/bounds' },
+    moves: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, seconds: { type: 'integer' } },
+        required: ['id', 'seconds'],
+        additionalProperties: false,
+      },
+    },
     cue: { type: 'string' },
   },
   required: ['variant'],
@@ -254,6 +277,7 @@ const SESSION = {
       },
     },
     cooldown: { type: 'array', items: { $ref: '#/$defs/step' } },
+    hrStop: { type: 'integer' },
     why: { type: 'string' },
   },
   required: ['kind', 'title', 'groups'],
@@ -271,6 +295,21 @@ const COMMIT_TARGETS = { sessions: [1, 14], workouts: [1, 14], minutes: [10, 150
 const COMMIT_MEASURES = Object.keys(COMMIT_TARGETS);
 const MEASURES = ['minutes', 'reps', 'kg', 'km'];
 const RETEST_ID = /^t\d{1,6}$/;
+// What a breach is, and what the coach may answer it with (coach-contract.md, Train 2).
+const BREACH_KINDS = ['hr_high', 'hr_low', 'hr_stop', 'kg_high', 'kg_low', 'reps_high', 'reps_low'];
+const VERDICTS = ['carry_on', 'rest', 'ease', 'push', 'skip', 'cooldown', 'end'];
+// The ways a menu item takes a load, and the profile.loads list each reads.
+const LOAD_KINDS = ['db', 'db2', 'kb', 'bar', 'machine'];
+const LOAD_LISTS = ['db', 'db2', 'kb'];
+// The capability a device built to Train 2 sends, and the limits without it.
+const TRAIN2 = 'train2';
+const OLD_MAX_MINUTES = 150;
+const MAX_MINUTES = 240;
+const OLD_MAX_SECONDS = 7200;
+const MAX_SECONDS = 14400;
+// A breach turn: one call to act and one to write, inside the device's 30 s.
+const BREACH_ROUNDS = 2;
+const BREACH_BUDGET_MS = 25000;
 // lib/train/coach/turn.dart's coachFindingOutcomes.
 const FINDING_OUTCOMES = [
   'sleepAsleep', 'sleepInBed', 'sleepAwake', 'sleepCore', 'sleepDeep', 'sleepREM', 'heartRateVariabilitySDNN',
@@ -314,8 +353,8 @@ const ACTIONS = [
   action(
     'adjust_dose',
     {
-      session: str, step: int, sets: int, reps: str, restSec: int, seconds: int, zone: { $ref: '#/$defs/zone' },
-      rounds: int,
+      session: str, step: int, sets: int, reps: str, kg: { type: 'number' }, restSec: int, seconds: int,
+      zone: { $ref: '#/$defs/zone' }, bounds: { $ref: '#/$defs/bounds' }, rounds: int,
     },
     ['session', 'step'],
   ),
@@ -390,6 +429,11 @@ const ACTIONS = [
   ),
   action('record_retest', { retest: str, day: str, value: { type: 'number' } }, ['retest', 'day', 'value']),
   action('end_session', { why: str }, ['why']),
+  action(
+    'decide',
+    { verdict: { type: 'string', enum: VERDICTS }, why: str, restSec: int },
+    ['verdict', 'why'],
+  ),
 ];
 
 // What each tool is for, beside the prompt's rules.
@@ -413,7 +457,10 @@ const TOOL_WORDS = {
   set_block: 'Set their multi-week training block: phases and dated re-tests. Replaces the current block.',
   record_retest: 'Record the result of a re-test in the block, by its id.',
   end_session: 'End the session under way now (only while live is in the request).',
+  decide: 'Answer a broken session bound (only in a breach turn, exactly once): one verdict, why in a sentence they hear, restSec with rest.',
 };
+
+const DEFS = { zone: ZONE, range: RANGE, bounds: BOUNDS, step: STEP, session: SESSION };
 
 // $ref resolved: a tool's schema stands alone.
 function inline(schema, defs) {
@@ -440,7 +487,7 @@ const TOOLS = [
           required: a.required.filter((k) => k !== 'type'),
           additionalProperties: false,
         },
-        { zone: ZONE, step: STEP, session: SESSION },
+        DEFS,
       ),
     };
   }),
@@ -452,7 +499,7 @@ const TOOLS = [
 // statement, which the prompt's reply format follows.
 const REPLY_SCHEMA = {
   type: 'object',
-  $defs: { zone: ZONE, step: STEP, session: SESSION },
+  $defs: DEFS,
   properties: {
     message: { type: 'string' },
     actions: { type: 'array', items: { anyOf: ACTIONS } },
@@ -463,7 +510,9 @@ const REPLY_SCHEMA = {
 
 // -------------------------------------------------------- the request's shape
 
-const TRIGGERS = ['message', 'afterSession', 'weekStart', 'verdictDue', 'quiet', 'checkIn', 'intakeDone', 'retry'];
+const TRIGGERS = [
+  'message', 'afterSession', 'weekStart', 'verdictDue', 'quiet', 'checkIn', 'intakeDone', 'retry', 'breach',
+];
 const KINDS = ['walk', 'easy', 'intervals', 'strength', 'snack', 'rest'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -472,6 +521,7 @@ const STAMP = /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/;
 const REF = /^\d{4}-\d{2}-\d{2}\/\d{1,2}$/;
 const BUSY_STAMP = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
 const VARIANT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const CAP = /^[a-z0-9]{1,16}$/;
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 const LINE_CONTROL = /[\p{Cf}\u0000-\u0009\u000B-\u001F\u007F]/u;
 const LINK = /https?:\/\/|www\./i;
@@ -487,20 +537,26 @@ const S = {
   arr: (of, max) => ({ t: 'arr', of, max }),
   obj: (keys, required = []) => ({ t: 'obj', keys, required }),
   opt: (spec) => ({ ...spec, nullable: true }),
+  either: (...specs) => ({ t: 'either', specs }),
 };
 
 const ZONE_IN = S.obj({ type: S.oneOf(['hr', 'rpe', 'rir']), low: S.int(0, 100), high: S.int(0, 100) }, [
   'type', 'low', 'high',
 ]);
+const RANGE_IN = (min, max, of = S.num) => S.obj({ low: of(min, max), high: of(min, max) });
+const BOUNDS_IN = S.obj({ hr: RANGE_IN(40, 110, S.int), kg: RANGE_IN(0, 500), reps: RANGE_IN(0, 100, S.int) });
 const STEP_IN = S.obj(
   {
     variant: S.str(40, { pattern: VARIANT }),
     name: S.str(60),
     sets: S.int(1, 6),
     reps: S.str(12),
+    kg: S.num(0.5, 500),
     restSec: S.int(0, 600),
-    seconds: S.int(1, 7200),
+    seconds: S.int(1, MAX_SECONDS),
     zone: ZONE_IN,
+    bounds: BOUNDS_IN,
+    moves: S.arr(S.obj({ id: S.str(40, { pattern: VARIANT }), seconds: S.int(10, 600) }, ['id', 'seconds']), 8),
     cue: S.str(120),
   },
   ['variant'],
@@ -512,9 +568,15 @@ const SPEC_IN = S.obj(
     warmup: S.arr(STEP_IN, 8),
     groups: S.arr(S.obj({ rounds: S.int(1, 12), steps: S.arr(STEP_IN, 16) }, ['steps']), 12),
     cooldown: S.arr(STEP_IN, 8),
+    hrStop: S.int(60, 115),
     why: S.str(300, { lines: true }),
   },
   ['kind', 'title', 'groups'],
+);
+const BPM = S.num(30, 240);
+const SET_IN = S.obj(
+  { step: S.int(0, 19), reps: S.int(0, 500), kg: S.num(0, 1000), seconds: S.int(1, 3600) },
+  ['step'],
 );
 // The session under way, when the turn is asked from inside the player.
 const LIVE_IN = S.obj(
@@ -526,20 +588,44 @@ const LIVE_IN = S.obj(
     round: S.int(1, 12),
     rounds: S.int(1, 12),
     set: S.int(1, 6),
-    sets: S.int(1, 6),
+    // The step's set count (every app), or this session's confirmed sets
+    // (Train 2 names the list sets too).
+    sets: S.either(S.int(1, 6), S.arr(SET_IN, 24)),
     side: S.int(1, 2),
     state: S.oneOf(['ready', 'working', 'resting', 'paused', 'finished']),
     elapsedSec: S.int(0, 36000),
     done: S.arr(S.obj({ step: S.int(0, 19), sets: S.int(0, 72) }, ['step', 'sets']), 20),
+    hr: S.obj({ now: BPM, mean30: BPM, peak: BPM, max: S.num(100, 240), series: S.arr(S.int(30, 240), 60) }),
+    breach: S.obj(
+      {
+        kind: S.oneOf(BREACH_KINDS),
+        step: S.int(0, 19),
+        value: S.num(0, 1000),
+        low: S.num(0, 1000),
+        high: S.num(0, 1000),
+        count: S.int(1, 20),
+      },
+      ['kind', 'step', 'value', 'count'],
+    ),
   },
   ['ref', 'spec', 'step', 'state'],
 );
 const PAIR = (a, b) => S.obj({ [a]: S.opt(S.num(0, 100000)), [b]: S.opt(S.num(0, 100000)) });
 const SERIES = S.arr(S.obj({ date: S.str(10, { pattern: DAY }), value: S.num(0, 1000000) }, ['date', 'value']), 14);
 
+const LOADS_IN = S.arr(S.num(0.5, 200), 40);
+const FEELS = ['easy', 'right', 'hard'];
+const PAIN_PLACES = [
+  'neck', 'shoulder', 'elbow', 'wrist', 'upperBack', 'lowerBack', 'hip', 'knee', 'ankle', 'foot',
+];
+const BLOCKERS = [
+  'time', 'energy', 'sleep', 'stress', 'kit', 'space', 'motivation', 'soreness', 'illness', 'weather',
+];
+
 const REQUEST = S.obj(
   {
     v: S.int(1, 1),
+    caps: S.arr(S.str(16, { pattern: CAP }), 8),
     triggers: S.arr(S.oneOf(TRIGGERS), 4),
     retryOf: S.oneOf(TRIGGERS),
     text: S.str(1000, { lines: true }),
@@ -558,6 +644,7 @@ const REQUEST = S.obj(
       cardio: S.str(40),
       week: S.int(1, 52),
       weeks: S.int(1, 52),
+      loads: S.obj({ db: LOADS_IN, db2: LOADS_IN, kb: LOADS_IN }),
     }),
     intake: S.obj({
       answers: S.arr(
@@ -656,6 +743,27 @@ const REQUEST = S.obj(
               aboveMin: S.int(0, 600),
             },
             ['minutes', 'avgBpm', 'maxBpm'],
+          ),
+          feedback: S.obj({
+            enjoy: S.int(1, 5),
+            load: S.oneOf(FEELS),
+            steps: S.arr(S.obj({ step: S.int(0, 19), feel: S.oneOf([...FEELS, 'pain']) }, ['step', 'feel']), 12),
+            pain: S.arr(S.oneOf(PAIN_PLACES), 6),
+            blockers: S.arr(S.oneOf(BLOCKERS), 6),
+            next: S.oneOf(['more', 'same', 'less']),
+          }),
+          breaches: S.arr(
+            S.obj(
+              {
+                kind: S.oneOf(BREACH_KINDS),
+                step: S.int(0, 19),
+                value: S.num(0, 1000),
+                verdict: S.oneOf(VERDICTS),
+                by: S.oneOf(['coach', 'device']),
+              },
+              ['kind', 'step', 'verdict', 'by'],
+            ),
+            8,
           ),
         },
         ['day', 'title', 'outcome'],
@@ -785,6 +893,7 @@ const REQUEST = S.obj(
           class: S.oneOf(['strength', 'cardio', 'mobility']),
           needs: S.arr(S.str(30), 6),
           perSide: S.bool(),
+          load: S.oneOf(LOAD_KINDS),
         },
         ['id', 'name', 'class'],
       ),
@@ -876,6 +985,11 @@ const REQUEST = S.obj(
   ['v', 'triggers', 'now', 'menu'],
 );
 
+// A turn the player asks because a session bound broke.
+function isBreachTurn(input) {
+  return input.triggers.includes('breach') || input.retryOf === 'breach';
+}
+
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -896,6 +1010,8 @@ function fits(spec, value) {
       return typeof value === 'number' && Number.isFinite(value) && value >= spec.min && value <= spec.max;
     case 'bool':
       return typeof value === 'boolean';
+    case 'either':
+      return spec.specs.some((s) => fits(s, value));
     case 'arr':
       return Array.isArray(value) && value.length <= spec.max && value.every((v) => fits(spec.of, v));
     case 'obj':
@@ -925,6 +1041,9 @@ function validInput(data) {
   if (data.triggers.length === 0) return null;
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string') return null;
+  if (isBreachTurn(data) && data.live?.breach == null) return null;
+  const loads = data.profile?.loads;
+  if (loads != null && Object.values(loads).some((l) => l.some((kg, i) => i > 0 && kg < l[i - 1]))) return null;
   return data;
 }
 
@@ -990,7 +1109,7 @@ function stepReads(s) {
     sets: (v) => intIn(v, 1, 6) != null,
     reps: (v) => repsInBounds(v),
     restSec: (v) => intIn(v, 0, 600) != null,
-    seconds: (v) => intIn(v, 10, 7200) != null,
+    seconds: (v) => intIn(v, 10, MAX_SECONDS) != null,
     zone: (v) => zoneReads(v),
     cue: (v) => text(v, 120) != null,
   };
@@ -1016,7 +1135,88 @@ function allSteps(spec) {
   return [...(spec.warmup || []), ...spec.groups.flatMap((g) => g.steps), ...(spec.cooldown || [])];
 }
 
-function checkStep(step, menu) {
+function train2(context) {
+  return Array.isArray(context.caps) && context.caps.includes(TRAIN2);
+}
+
+// Why a timed step's seconds cannot be: past the old limit on an older app,
+// or past it on anything but cardio.
+function secondsRefusal(seconds, item, context) {
+  if (seconds == null || seconds <= OLD_MAX_SECONDS) return null;
+  if (!train2(context)) return 'needs_update';
+  return item && item.class !== 'cardio' ? 'dose' : null;
+}
+
+// A load of one implement: 0.5 to 500 kg to at most 2 decimals.
+function kgReads(kg) {
+  return typeof kg === 'number' && Number.isFinite(kg) && kg >= 0.5 && kg <= 500 &&
+    Math.abs(kg * 100 - Math.round(kg * 100)) < 1e-6;
+}
+
+// The person's loads for [item], or null when any load is allowed.
+function loadsFor(item, context) {
+  const list = LOAD_LISTS.includes(item?.load) ? context.loads?.[item.load] : null;
+  return Array.isArray(list) ? list : null;
+}
+
+function loadRefusal(kg, item, context) {
+  if (!kgReads(kg)) return 'load';
+  if (!item || item.class !== 'strength' || !LOAD_KINDS.includes(item.load)) return 'load';
+  const list = loadsFor(item, context);
+  return list == null || list.some((x) => Math.abs(x - kg) < 0.005) ? null : 'load';
+}
+
+// The two loads in [list] nearest [kg], ascending.
+function nearestLoads(list, kg) {
+  return [...list].sort((a, b) => Math.abs(a - kg) - Math.abs(b - kg) || a - b).slice(0, 2).sort((a, b) => a - b);
+}
+
+const BOUND_LIMITS = { hr: [40, 110, true], kg: [0, 500, false], reps: [0, 100, true] };
+
+// StepSpec.bounds on a step of [item] (null when unknown): at least one
+// range, each with at least one end, low no greater than high; kg and reps
+// on strength steps only.
+function boundsReads(b, item) {
+  if (!isObject(b)) return false;
+  const keys = Object.keys(b);
+  if (keys.length === 0) return false;
+  for (const key of keys) {
+    const limits = BOUND_LIMITS[key];
+    if (!limits) return false;
+    if (key !== 'hr' && item && item.class !== 'strength') return false;
+    const r = b[key];
+    if (!isObject(r) || Object.keys(r).some((k) => k !== 'low' && k !== 'high')) return false;
+    if (r.low == null && r.high == null) return false;
+    const [min, max, whole] = limits;
+    const end = (v) => v == null ||
+      (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max && (!whole || Number.isInteger(v)));
+    if (!end(r.low) || !end(r.high)) return false;
+    if (r.low != null && r.high != null && r.low > r.high) return false;
+  }
+  return true;
+}
+
+// StepSpec.moves: 2 to 8 mobility or cardio moves of 10 to 600 s, adding
+// up to the timed step's seconds.
+function movesRefusal(step, item, menu) {
+  const moves = step.moves;
+  if (!Array.isArray(moves) || moves.length < 2 || moves.length > 8) return 'moves';
+  if (item.class === 'strength' || step.seconds == null) return 'moves';
+  let sum = 0;
+  for (const m of moves) {
+    if (!isObject(m) || typeof m.id !== 'string' || intIn(m.seconds, 10, 600) == null) return 'moves';
+    if (Object.keys(m).some((k) => k !== 'id' && k !== 'seconds')) return 'moves';
+    sum += m.seconds;
+  }
+  for (const m of moves) {
+    const it = menu.get(m.id);
+    if (!it) return 'off_menu';
+    if (it.class === 'strength') return 'moves';
+  }
+  return sum === step.seconds ? null : 'moves';
+}
+
+function checkStep(step, menu, context = {}) {
   const item = menu.get(step.variant);
   if (!item) return 'off_menu';
   const zone = step.zone && step.zone.type;
@@ -1030,6 +1230,17 @@ function checkStep(step, menu) {
     if (step.seconds == null || step.sets != null) return 'dose';
     if (zone && zone !== 'rpe') return 'zone';
   }
+  const seconds = secondsRefusal(step.seconds, item, context);
+  if (seconds) return seconds;
+  if (step.kg != null) {
+    const why = loadRefusal(step.kg, item, context);
+    if (why) return why;
+  }
+  if (step.moves != null) {
+    const why = movesRefusal(step, item, menu);
+    if (why) return why;
+  }
+  if (step.bounds != null && !boundsReads(step.bounds, item)) return 'bounds';
   return null;
 }
 
@@ -1050,17 +1261,19 @@ function estimateMinutes(spec, menu) {
   return Math.floor((minutes + 2) / 5) * 5;
 }
 
-function checkSession(spec, menu) {
+function checkSession(spec, menu, context = {}) {
   const all = allSteps(spec);
   if (all.length > 20) return 'steps';
   for (const s of all) {
-    const why = checkStep(s, menu);
+    const why = checkStep(s, menu, context);
     if (why) return why;
   }
   const anyStrength = all.some((s) => menu.get(s.variant).class === 'strength');
   if ((spec.kind === 'strength') !== anyStrength) return 'kind';
+  if (spec.hrStop != null && intIn(spec.hrStop, 60, 115) == null) return 'bounds';
   const minutes = estimateMinutes(spec, menu);
-  if (minutes < 5 || minutes > 150) return 'minutes';
+  if (minutes < 5 || minutes > MAX_MINUTES) return 'minutes';
+  if (minutes > OLD_MAX_MINUTES && !train2(context)) return 'needs_update';
   return null;
 }
 
@@ -1132,12 +1345,13 @@ function readsAs(a) {
         sets: (v) => intIn(v, 1, 6) != null,
         reps: (v) => repsInBounds(v),
         restSec: (v) => intIn(v, 0, 600) != null,
-        seconds: (v) => intIn(v, 10, 7200) != null,
+        seconds: (v) => intIn(v, 10, MAX_SECONDS) != null,
         zone: (v) => zoneReads(v),
         rounds: (v) => intIn(v, 1, 12) != null,
       };
       const given = Object.keys(checks).filter((k) => a[k] != null);
-      return given.length > 0 && given.every((k) => checks[k](a[k]));
+      // kg and bounds have their own refusals (checkTurnAction).
+      return (given.length > 0 || a.kg != null || a.bounds != null) && given.every((k) => checks[k](a[k]));
     }
     case 'log_meal':
       return (
@@ -1184,6 +1398,8 @@ function readsAs(a) {
     }
     case 'end_session':
       return text(a.why, 200) != null;
+    case 'decide':
+      return VERDICTS.includes(a.verdict) && text(a.why, 240) != null;
     case 'schedule_check_in':
       return atReads(a.at) && CHECK_IN_TOPICS.includes(a.topic);
     case 'notify':
@@ -1220,14 +1436,57 @@ function readsAs(a) {
   }
 }
 
+// Whether [a] carries anything an app without train2 would drop.
+function usesTrain2(a) {
+  if (a.type === 'decide') return true;
+  if (a.type === 'adjust_dose') return a.kg != null || a.bounds != null;
+  if (a.type !== 'set_week' || !Array.isArray(a.sessions)) return false;
+  const list = (v) => (Array.isArray(v) ? v : []);
+  return a.sessions.some((p) => {
+    const spec = isObject(p) ? p.session : null;
+    if (!isObject(spec)) return false;
+    if (spec.hrStop != null) return true;
+    const steps = [
+      ...list(spec.warmup), ...list(spec.groups).flatMap((g) => (isObject(g) ? list(g.steps) : [])), ...list(spec.cooldown),
+    ];
+    return steps.some((x) => isObject(x) && (x.kg != null || x.bounds != null || x.moves != null));
+  });
+}
+
+// In a breach turn an end_session is the decide "end" (coach-contract.md).
+function asTurnAction(a, context = {}) {
+  if (context.live?.breach != null && isObject(a) && a.type === 'end_session') {
+    return { type: 'decide', verdict: 'end', why: a.why };
+  }
+  return a;
+}
+
+const BREACH_TYPES = ['decide', 'adjust_dose', 'swap_exercise', 'remember'];
+
+// The step [index] of the session [ref] as the request holds it: the one
+// under way, or one in the plan. Null when the request does not hold it.
+function stepAt(ref, index, context) {
+  const spec = context.live?.ref === ref ? context.live.spec : context.specs?.get(ref);
+  if (!isObject(spec) || !Array.isArray(spec.groups)) return null;
+  const step = allSteps(spec)[index];
+  return isObject(step) ? step : null;
+}
+
 // checkAction: why [a] cannot apply whatever the stored state, or null.
 // [now] is the request's {date, time}. [context] holds the habits' names
 // notifications may not use and, in a live turn, the urls this turn's
-// searches returned (a purchase must link one of them), and the request's
-// live block when the person is mid-session.
+// searches returned (a purchase must link one of them), the request's live
+// block when the person is mid-session, its caps, profile.loads, and its
+// plan's specs by ref (specs, a Map).
 function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
   if (!ACTIONS.some((s) => s.properties.type.const === a.type)) return 'unknown_type';
+  if (!train2(context) && usesTrain2(a)) return 'needs_update';
+  const live = context.live;
+  if (live?.breach != null) {
+    if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
+    if ((a.type === 'adjust_dose' || a.type === 'swap_exercise') && a.session !== live.ref) return 'breach_turn';
+  }
   if (!readsAs(a)) return 'shape';
   const today = dayOf(now.date);
   const past = (day) => daysBetween(today, day) < 0;
@@ -1246,7 +1505,7 @@ function checkTurnAction(a, menu, now, context = {}) {
         if (past(day)) return 'past';
         perDay.set(p.day, (perDay.get(p.day) || 0) + 1);
         if (perDay.get(p.day) > 2) return 'per_day';
-        const why = checkSession(p.session, menu);
+        const why = checkSession(p.session, menu, context);
         if (why) return why;
       }
       return null;
@@ -1274,8 +1533,27 @@ function checkTurnAction(a, menu, now, context = {}) {
       if (a.from === a.to) return 'same';
       return null;
     }
-    case 'adjust_dose':
-      return past(refOf(a.session)) ? 'past' : null;
+    case 'adjust_dose': {
+      if (past(refOf(a.session))) return 'past';
+      const step = stepAt(a.session, a.step, context);
+      const item = step ? menu.get(step.variant) : null;
+      const seconds = secondsRefusal(a.seconds, item, context);
+      if (seconds) return seconds;
+      if (a.kg != null) {
+        const why = item ? loadRefusal(a.kg, item, context) : kgReads(a.kg) ? null : 'load';
+        if (why) return why;
+      }
+      if (a.bounds != null && !boundsReads(a.bounds, item)) return 'bounds';
+      return null;
+    }
+    case 'decide': {
+      const breach = live?.breach;
+      if (breach == null) return 'no_breach';
+      if (a.restSec != null && intIn(a.restSec, 15, 600) == null) return 'rest_sec';
+      if (a.verdict === 'rest' && a.restSec == null) return 'rest_sec';
+      if (breach.kind === 'hr_stop' && (a.verdict === 'carry_on' || a.verdict === 'push')) return 'stop_verdict';
+      return null;
+    }
     case 'log_meal': {
       const day = dayOf(a.day);
       if (daysBetween(day, today) > 6) return 'too_old';
@@ -1354,15 +1632,27 @@ function checkTurnReply(reply, menuList, now, context = {}) {
   const raw = reply.actions === undefined ? [] : reply.actions;
   if (message == null || !Array.isArray(raw) || LINK.test(message)) return { reason: 'shape', actions: [] };
   const menu = new Map((menuList || []).map((i) => [i.id, i]));
+  let decided = false;
   return {
     reason: 'ok',
-    actions: raw.map((a, i) => (i < 12 ? checkTurnAction(a, menu, now, context) : 'too_many')),
+    actions: raw.map((raw, i) => {
+      if (i >= 12) return 'too_many';
+      const a = asTurnAction(raw, context);
+      const why = checkTurnAction(a, menu, now, context);
+      if (why == null && a.type === 'decide') {
+        if (decided) return 'one_decide';
+        decided = true;
+      }
+      return why;
+    }),
   };
 }
 
 // ------------------------------------------------------------- the call
 
+// A breach turn is Sonnet whatever else it carries: the player waits on it.
 function modelFor(input) {
+  if (isBreachTurn(input)) return MODEL;
   const asked = [...input.triggers, input.retryOf].filter((t) => typeof t === 'string');
   return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
 }
@@ -1408,7 +1698,52 @@ const HINTS = {
   too_far: 'too far ahead',
   too_old: 'more than 13 days back',
   future: 'a day still to come',
+  minutes: 'a session lasts 5 to 240 minutes by estimateMinutes',
+  needs_update: 'their app is older and would drop it: leave out kg, bounds, moves, hrStop and decide, keep ' +
+    'sessions to 150 minutes and timed steps to 7200 s, and say any load or range in your message instead',
+  load: 'kg goes only on a strength step whose menu item has load, 0.5 to 500 to 2 decimals, and must be one ' +
+    'of their loads for that item',
+  moves: '2 to 8 mobility or cardio moves of 10 to 600 s each, on a timed step, adding up to its seconds',
+  bounds: 'bounds holds hr (whole % of HRmax, 40 to 110), kg (0 to 500) or reps (whole, 0 to 100), kg and reps ' +
+    'on strength steps only, each {low, high} with at least one end and low no greater than high; hrStop is ' +
+    'a whole 60 to 115',
+  no_breach: 'decide answers a broken bound only, in a breach turn (live.breach in the request)',
+  rest_sec: 'rest needs restSec, 15 to 600',
+  stop_verdict: 'past hrStop the verdict is rest, ease, skip, cooldown or end',
+  one_decide: 'one decide a turn, and yours is already taken',
+  breach_turn: 'a breach turn takes only decide, remember, and adjust_dose or swap_exercise on live.ref',
 };
+
+// The hint for a refused call: for a load, the two of their loads nearest
+// the kg it gave.
+function hintFor(why, a, menu, context) {
+  if (why === 'load' && isObject(a)) {
+    const near = (variant, kg) => {
+      const item = menu.get(variant);
+      const list = loadsFor(item, context);
+      if (list == null || !kgReads(kg) || item.class !== 'strength') return null;
+      if (list.length === 0) return `they have no loads for ${item.name}: leave kg out`;
+      return `their nearest loads for ${item.name} are ${nearestLoads(list, kg).join(' and ')} kg`;
+    };
+    let found = null;
+    if (a.type === 'adjust_dose') {
+      const step = stepAt(a.session, a.step, context);
+      if (step) found = near(step.variant, a.kg);
+    } else if (a.type === 'set_week' && Array.isArray(a.sessions)) {
+      for (const p of a.sessions) {
+        for (const x of isObject(p) && isObject(p.session) && Array.isArray(p.session.groups) ? allSteps(p.session) : []) {
+          if (found == null && isObject(x) && x.kg != null) found = near(x.variant, x.kg);
+        }
+      }
+    }
+    if (found) return `${HINTS.load}; ${found}`;
+  }
+  return HINTS[why];
+}
+
+function refusal(why, hint) {
+  return `Refused: ${why}${hint ? ` (${hint})` : ''}.`;
+}
 
 function searchUrls(content) {
   const urls = [];
@@ -1423,15 +1758,23 @@ function searchUrls(content) {
 // {reason, reply?, types?, refused?, model, rounds, searches, usage}: the
 // reply is the turn's words (every round's, in order) and the calls the checks took (the device reads and
 // checks them again); refused counts the calls they did not.
-async function coachTalk(client, input, { model = modelFor(input), budgetMs = TURN_BUDGET_MS } = {}) {
+async function coachTalk(client, input, options = {}) {
+  const breach = isBreachTurn(input);
+  const { model = modelFor(input), budgetMs = breach ? BREACH_BUDGET_MS : TURN_BUDGET_MS } = options;
+  const maxRounds = breach ? BREACH_ROUNDS : MAX_ROUNDS;
   const deadline = Date.now() + budgetMs;
   const menu = new Map((input.menu || []).map((i) => [i.id, i]));
   const stamp = `${input.now.date}T${input.now.time}`;
+  const specs = new Map();
+  for (const d of input.plan?.days || []) for (const p of d.sessions || []) if (p.spec) specs.set(p.ref, p.spec);
   const context = {
     habits: (input.habits || []).map((h) => h.name),
     urls: [],
     pending: (input.records?.checkIns || []).map((c) => c.at).filter((at) => at > stamp),
     live: input.live,
+    caps: input.caps || [],
+    loads: input.profile?.loads,
+    specs,
   };
   const messages = [firstMessage(input)];
   const actions = [];
@@ -1442,7 +1785,7 @@ async function coachTalk(client, input, { model = modelFor(input), budgetMs = TU
   let afterTools = false;
   let rounds = 0;
   const out = (reason, extra = {}) => ({ reason, model, rounds, searches, usage, ...extra });
-  while (rounds < MAX_ROUNDS) {
+  while (rounds < maxRounds) {
     rounds++;
     const left = deadline - Date.now();
     if (left < 5000) return out('timeout');
@@ -1480,8 +1823,9 @@ async function coachTalk(client, input, { model = modelFor(input), budgetMs = TU
     messages.push({
       role: 'user',
       content: calls.map((call) => {
-        const a = { ...(isObject(call.input) ? call.input : {}), type: call.name };
-        const why = actions.length >= 12 ? 'too_many' : checkTurnAction(a, menu, input.now, context);
+        const a = asTurnAction({ ...(isObject(call.input) ? call.input : {}), type: call.name }, context);
+        let why = actions.length >= 12 ? 'too_many' : checkTurnAction(a, menu, input.now, context);
+        if (why == null && a.type === 'decide' && actions.some((x) => x.type === 'decide')) why = 'one_decide';
         if (why == null) {
           actions.push(a);
           if (a.type === 'notify' && a.at != null && !context.pending.includes(a.at)) context.pending.push(a.at);
@@ -1491,12 +1835,18 @@ async function coachTalk(client, input, { model = modelFor(input), budgetMs = TU
         return {
           type: 'tool_result',
           tool_use_id: call.id,
-          content: why == null ? 'Accepted.' : `Refused: ${why}${HINTS[why] ? ` (${HINTS[why]})` : ''}.`,
+          content: why == null ? 'Accepted.' : refusal(why, hintFor(why, a, menu, context)),
           ...(why == null ? {} : { is_error: true }),
         };
       }),
     });
   }
+  const decision = actions.find((a) => a.type === 'decide');
+  // Without a decide the device answers the breach itself.
+  if (breach && decision == null) return out('no_decide', { refused });
+  // A decide fixed in the second call leaves no call for words: its why,
+  // which the panel shows anyway, is the message.
+  if (said === '' && decision != null) said = decision.why;
   if (said === '') return out('empty', { refused });
   const message = text(said.replace(/\*\*/g, ''), 1500, { lines: true });
   if (message == null || LINK.test(message)) return out('shape', { refused });
