@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/block.dart';
+import 'package:tracker/train/coach/change.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
@@ -76,6 +77,7 @@ Applied applyActions({
   Iterable<String> habits = const <String>[],
   CoachLoads? loads,
   LiveContext? live,
+  bool inPounds = false,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
@@ -110,6 +112,7 @@ Applied applyActions({
       continue;
     }
     try {
+      OutcomeChange? change;
       var (CoachState next, String summary, ExtraMessage? message) = _apply(
         s,
         a,
@@ -119,6 +122,8 @@ Applied applyActions({
         logs,
         newMessageId,
         loads,
+        inPounds,
+        (OutcomeChange c) => change = c,
       );
       final Map<String, Object?> changes = _changes(s, next);
       String? undo;
@@ -150,6 +155,9 @@ Applied applyActions({
           summary: summary,
           undo: undo,
           link: a is SuggestPurchase ? a.url : null,
+          what: change?.what,
+          was: change?.was,
+          now: change?.now,
         ),
       );
     } on _Refused catch (r) {
@@ -327,6 +335,8 @@ String _day(DateTime d) => weekdayName(d);
   List<SessionLog> logs,
   String Function() newMessageId,
   CoachLoads? loads,
+  bool inPounds,
+  void Function(OutcomeChange change) tell,
 ) {
   final DateTime today = startOfDay(now);
   switch (a) {
@@ -378,6 +388,14 @@ String _day(DateTime d) => weekdayName(d);
         setAt: now,
         why: why,
       );
+      tell(
+        OutcomeChange(
+          what: 'Week of ${_dateWord(weekStart)}',
+          now: sessions.length == 1
+              ? '1 session'
+              : '${sessions.length} sessions',
+        ),
+      );
       return (
         _withWeek(s, week),
         '${sessions.length} sessions set for the week of ${_dateWord(weekStart)}',
@@ -411,6 +429,13 @@ String _day(DateTime d) => weekdayName(d);
       t = t.copyWith(
         moves: <MoveRecord>[...t.moves, MoveRecord(session, moved, now)],
       );
+      tell(
+        OutcomeChange(
+          what: p.snapshot.spec.title,
+          was: _day(session.day),
+          now: _day(to),
+        ),
+      );
       return (t, 'Moved ${p.snapshot.spec.title} to ${_day(to)}', null);
 
     case SkipSession(
@@ -433,6 +458,13 @@ String _day(DateTime d) => weekdayName(d);
           ),
         ],
       );
+      tell(
+        OutcomeChange(
+          what: p.snapshot.spec.title,
+          was: _day(session.day),
+          now: owed ? 'Skipped, owed' : 'Excused',
+        ),
+      );
       return (
         t,
         '${p.snapshot.spec.title} on ${_day(session.day)} '
@@ -454,6 +486,13 @@ String _day(DateTime d) => weekdayName(d);
       final SessionSpec changed = spec.withSteps(
         (int _, StepSpec x) =>
             x.variant == from ? x.swappedTo(to, menu[to]?.name) : x,
+      );
+      tell(
+        OutcomeChange(
+          what: spec.title,
+          was: menu[from]?.name ?? from,
+          now: menu[to]?.name ?? to,
+        ),
       );
       return (
         _replaced(t, p, changed, menu, loads),
@@ -481,6 +520,30 @@ String _day(DateTime d) => weekdayName(d);
       // are passed over, as they always were.
       if (a.rounds != null && a.step < spec.warmup.length) {
         throw const _Refused('rounds');
+      }
+      if (changedStep case final StepSpec after) {
+        final StepSpec before = spec.steps[a.step];
+        int? rounds(SessionSpec x) {
+          int at = a.step - x.warmup.length;
+          for (final GroupSpec g in x.groups) {
+            if (at < 0) break;
+            if (at < g.steps.length) return g.rounds;
+            at -= g.steps.length;
+          }
+          return null;
+        }
+
+        if (doseChange(
+              before,
+              after,
+              name: after.name ?? menu[after.variant]?.name ?? 'A step',
+              roundsWas: rounds(spec),
+              roundsNow: rounds(changed),
+              inPounds: inPounds,
+            )
+            case final OutcomeChange c) {
+          tell(c);
+        }
       }
       return (
         _replaced(t, p, changed, menu, loads),

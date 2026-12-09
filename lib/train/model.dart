@@ -580,11 +580,16 @@ class SessionLog {
   SessionLog withFeedback(SessionFeedback feedback) =>
       _with(feedback: feedback);
 
+  /// This log with [note] as its note; null or blank removes it.
+  SessionLog withNote(String? note) =>
+      _with(note: (note == null || note.trim().isEmpty ? null : note.trim(),));
+
   SessionLog _with({
     Felt? feltNextDay,
     SessionHeart? heart,
     List<SetLog>? results,
     SessionFeedback? feedback,
+    (String?,)? note,
   }) => SessionLog(
     id: id,
     sessionKey: sessionKey,
@@ -594,7 +599,7 @@ class SessionLog {
     effort: effort,
     feltAfter: feltAfter,
     feltNextDay: feltNextDay ?? this.feltNextDay,
-    note: note,
+    note: note == null ? this.note : note.$1,
     served: served,
     ref: ref,
     makesUp: makesUp,

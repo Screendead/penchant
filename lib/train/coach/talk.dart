@@ -357,6 +357,7 @@ class CoachTalk {
           ],
           loads: loads,
           live: context,
+          inPounds: profile.liftsInPounds,
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
