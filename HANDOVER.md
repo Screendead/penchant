@@ -1140,7 +1140,8 @@ Approved later the same day (Jack, 2026-12-08), all built on `claude/train-coach
 
 Claude's choices, not Jack's (each can change on his word): every specific number, including 60 coach turns a day, 6
 proactive turns a day, quiet after 48 hours, the verdict from Sunday 17:00, 2 purchase suggestions a week, the standing
-points (+20 kept, -40 missed, +10 made up, +20 a full week, 0 to 1000), the medal thresholds, the 28 days of habits and
+points (+20 kept, -40 missed, +10 made up, +20 a full week, 0 to 1000; a miss now costs what the intake asks for,
+below), the medal thresholds, the 28 days of habits and
 14 days of Health series sent; and the one line the coach says once, then remembers, for chest pain, fainting,
 palpitations or breathlessness far out of proportion to the effort. With this wave, likewise Claude's:
 
@@ -1181,8 +1182,8 @@ palpitations or breathlessness far out of proportion to the effort. With this wa
 
 After his first coach-led session Jack asked for the following, and for Claude to plan and build it without a pitch
 ("come up with a proper cohesive design for the whole product area"; "still no upfront doctor checks or red tape. The
-point is to be a useful tool to quickly motivate change; that is all"). The contract every piece builds to is the
-last section of `docs/fitness/coach-contract.md`.
+point is to be a useful tool to quickly motivate change; that is all"). The contract every piece builds to is
+`docs/fitness/coach-contract.md`.
 
 - **The kit's real loads.** Adjustable dumbbells "have specific weights and don't increment by 2.5 like the app does":
   the loads are set in the app "without making me type it in", and the player and the coach use only those.
@@ -1204,38 +1205,81 @@ What these change that earlier pages stated as fixed: the Watch app now holds to
 Penchant saves that workout to Health (before, its only Health writes were a strength habit's entries); live heart
 rate reaches the coach under the Health switch, whose words become version 4.
 
-Claude's choices, not Jack's (each can change on his word):
+Claude's choices, not Jack's (each can change on his word). Each says what was chosen, the alternative set aside,
+and where it lives.
 
-- Structure: Train has four places (Today, Plan, Progress, Coach) with settings behind a gear; the week-note card and
-  its "Ask your coach" sheet are gone, the chat coach being the one voice.
-- Loads: a rack is plates on one or two handles (up to 12 sizes, 40 plates of each) or a picked list (up to 40);
-  plates load in pairs; without a rack the step stays 2.5 kg or 5 lb; the coach is refused a load the person does not
-  have and told the two nearest.
-- Moves: 2 to 8 moves of 10 to 600 s inside one timed step, summing to its length.
-- Bounds: the coach writes heart rate as whole percent of maximum (40 to 110), load and reps as ranges, and a stop
-  ceiling of 60 to 115 percent per session; everything measured, shown, logged and sent mid-session is in bpm, from
-  208 - 0.7 x age. A step the coach gave no bounds takes the evidence's defaults (warm-up 50 to 70, easy 57 to 70,
-  steady 64 to 76, tempo 77 to 87, interval work 80 to 95, cool-down at most 65; reps from 2 under to 2 over the
-  plan, load within 10 % of it; stop at 105 %). Someone pregnant has no ranges and a stop at 90 %; someone on
-  medicine that slows the heart has no ranges and no default stop.
-- When a bound counts as broken: nothing is judged in a step's first 30 s (60 s for the top of interval work); a
-  range is broken when every reading stayed outside it for the kind's window (warm-up, easy 90 s; steady, tempo 60;
-  interval work 20; recovery 30; cool-down 120); a reading more than 30 bpm from the one before within 5 s is
-  dropped. The stop is 20 s at or over the ceiling on at least 3 readings, on iPhone and Watch alike, counted once,
-  and arms again 10 bpm under. One breach per step and kind; load and reps are judged when a set is confirmed.
-- A breach: 30 s for the coach on the device (25 s and 2 model calls on the server, Sonnet at effort low). With no
-  answer the device says so and acts itself: a high heart rate rests 60 s, and a second one goes to the cool-down;
-  the stop ceiling goes to the cool-down, and a second one ends the session; anything else carries on. After 6 sent
-  to the coach in a session the device answers the rest. Seven verdicts: carry on, rest (15 to 600 s), ease, push,
-  skip, cool-down, end. The coach can end a session at the first stop. An ended session cannot be resumed.
-- Feedback: enjoyment 1 to 5; load easy, right or hard; a feel per exercise (up to 12); up to 6 places it hurt of 10;
-  up to 6 blockers of 10; more, same or less next time. The debrief is the after-session turn, started by its screen
-  while the coach runs the plan, else on a tap.
-- On the log: up to 8 breaches and a timeline of up to 80 step changes; past 4000 bytes the timeline goes first, then
-  the breaches. Heart-rate series are not stored: the session's graph reads Health again.
-- Sessions up to 240 minutes and a timed cardio step up to 4 hours (were 150 minutes and 2 hours).
-- A device that does not send the `train2` capability is refused these by the server (`needs_update`), so the server
-  can deploy before the app.
+*Structure*
+- Train has four places (Today, Plan, Progress, Coach) with settings behind a gear, and the chat coach is the one
+  voice: the week-note card and its "Ask your coach" sheet are gone. Alternative: keep the week note beside the chat.
+  `lib/train/home/`.
+
+*Loads and moves*
+- A kit's loads are a rack of plates on one or two handles (up to 12 sizes, 40 plates of each, loaded in pairs) or a
+  picked list (up to 40); without a rack the player steps 2.5 kg or 5 lb. A load the kit cannot make is refused to the
+  coach with the two nearest. Alternative: round the coach's load to the nearest. `lib/train/loads.dart`.
+- A list of weights has one count (one or two of each) for all its weights. Alternative: a count per weight, for a
+  set with one heavy dumbbell. `ListRack` in `lib/train/loads.dart`.
+- A timed step may hold 2 to 8 moves of 10 to 600 s, summing to its length, never steps of their own. Alternative:
+  each move its own step. `StepSpec.moves`.
+
+*Bounds*
+- The coach writes heart rate as whole percent of maximum (40 to 110), load and reps as ranges, and a stop ceiling of
+  60 to 115 percent per session; everything measured, shown, logged and sent is bpm, from 208 - 0.7 x age.
+  Alternative: bpm in the plan, which would go stale with age. `lib/train/bounds.dart`.
+- A step the coach gave no bounds takes the evidence's defaults (warm-up 50 to 70, easy 57 to 70, steady 64 to 76,
+  tempo 77 to 87, interval work 80 to 95, cool-down at most 65; reps from 2 under to 2 over the plan; load within
+  10 % of it; stop at 105 %), and a step with its own heart-rate target is bounded by that target. The table
+  programme's steps carry targets 5 to 10 points wide (90 to 95 % in its hardest intervals), narrower than most
+  coach-written ranges, so sessions from the table programme may trip bounds more often than the coach's.
+  Alternative: widen the table's targets for bounds alone. `defaultBounds` in `lib/train/bounds.dart`.
+- Someone pregnant has no heart-rate ranges and a stop at 90 %; someone on medicine that slows the heart has none and
+  no default stop. Alternative: keep ranges and let the coach widen them. `defaultBounds`.
+- A range is broken only after the kind's window (warm-up and easy 90 s, steady and tempo 60, interval work 20,
+  recovery 30, cool-down 120) with every reading outside it, nothing judged in a step's first 30 s (60 s for the top
+  of interval work), and a reading more than 30 bpm from the one before within 5 s dropped. The stop is 20 s at or
+  over the ceiling on at least 3 readings, on the iPhone and the Watch alike, counted once, armed again 10 bpm under.
+  One breach per step and kind. Alternative: shorter windows, which would fire on wrist-sensor noise.
+  `lib/train/bounds_watch.dart`, `ios/PenchantWatch/TrainModel.swift`.
+
+*Breaches*
+- The device waits 30 s for the coach (the server has 25 s and 2 model calls, Sonnet at effort low), and answers
+  itself after 6 coach answers in a session. Alternative: wait longer while the session is held.
+  `lib/train/player/breach_flow.dart`.
+- When the coach cannot be asked (no answer, heart rate not shared, or six answers already), the device says which
+  in one of three lines and acts itself. Past the stop ceiling it goes to the cool-down, and a second time ends the
+  session; a heart rate above its range rests 60 s, and a second time goes to the cool-down; anything else carries
+  on. Alternative: end the session at the first stop. `BreachFlow` in `lib/train/player/breach_flow.dart`.
+- Seven verdicts: carry on, rest (15 to 600 s), ease, push, skip, cool-down, end. Past the stop ceiling the coach may
+  not carry on or push, but may end the session at the first stop; an ease with no change there resumes the session.
+  An ended session cannot be resumed. Alternative: let the coach carry on past the stop. `decide` in
+  `lib/train/coach/actions.dart` and `functions/coach_talk.js`.
+
+*After a session*
+- Feedback is enjoyment 1 to 5; load easy, right or hard; a feel per exercise (up to 12); up to 6 of 10 places it
+  hurt; up to 6 of 10 blockers; more, same or less next time. Alternative: free text alone. `lib/train/feedback.dart`.
+- The debrief is the after-session turn, started by its screen while the coach runs the plan, else on a tap.
+  Alternative: always on a tap. `lib/train/debrief/`.
+- A log keeps up to 8 breaches and a timeline of up to 80 step changes; past 4000 bytes the timeline goes first, then
+  the breaches. Heart-rate series are not stored: the session's graph reads Health again. Alternative: store the
+  series. `lib/data/training.dart`.
+
+*Misses*
+- What a miss costs follows the intake. "Make me owe it" for how to treat a skip, or a yes to no excuses, or wanting
+  excuses called out: full, -40 standing, owed, and the streak breaks. "Let it go": none, nothing lost or owed, the
+  week judged on the rest. Anything else, no answer included: light, -10 standing (a make-up wins +10 back), owed,
+  and the streak breaks. The cost is frozen on each missed session, so a later answer never re-prices a past one, and
+  misses stored before read as full. Alternative: -40 for everyone, as before. `missCostFor` in
+  `lib/train/coach/rewards.dart`.
+
+*Compatibility*
+- The coach's stored state is now version 2 (`coachStateVersion`), since sessions carry loads, moves and bounds and
+  missed sessions their cost. A build of version 1 reads the coach's plan but never writes the state, so on an older
+  app the person sees the plan but cannot change it, answer the intake or have the coach's changes applied until
+  they update. Alternative: stay at
+  version 1 and let an older app drop the new fields. `lib/train/coach/coach_state.dart`.
+- Sessions may run to 240 minutes and a timed step to 4 hours (were 150 minutes and 2 hours). An app that does not
+  send the `train2` capability is refused these, and every new field, by the server (`needs_update`), so the server
+  deploys before the app. Alternative: ship both together. `functions/coach_talk.js`.
 
 ## Calls waiting on Jack (UNDECIDED)
 
