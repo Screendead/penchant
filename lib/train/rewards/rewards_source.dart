@@ -276,6 +276,7 @@ List<HealthWorkout> healthWorkoutsFrom(List<Object?> rows) => <HealthWorkout>[
           final num h when h.isFinite && h > 0 => h.round(),
           _ => null,
         },
+        own: r['own'] == true,
       ),
 ];
 

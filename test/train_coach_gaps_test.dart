@@ -27,7 +27,8 @@ import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart' show applyReadiness;
 import 'package:tracker/train/rewards/ledger_engine.dart';
-import 'package:tracker/train/rewards/rewards_source.dart' show logFact;
+import 'package:tracker/train/rewards/rewards_source.dart'
+    show healthWorkoutsFrom, logFact;
 import 'package:tracker/train/train_actions.dart' show lastSetsOf;
 
 import 'fake_sealer.dart';
@@ -533,6 +534,22 @@ void main() {
           jsonDecode(jsonEncode(s.toJson())),
         ).workouts.single.toJson(),
         s.workouts.single.toJson(),
+      );
+    });
+
+    test('a workout the watch app saved for a session is not recorded', () {
+      final List<HealthWorkout> read = healthWorkoutsFrom(<Object?>[
+        <Object?, Object?>{
+          'start': swim.start.millisecondsSinceEpoch,
+          'end': swim.end.millisecondsSinceEpoch,
+          'activity': 'strength',
+          'own': true,
+        },
+      ]);
+      expect(read.single.own, isTrue);
+      expect(
+        recordWorkouts(const CoachState(), read, since: d(0)).workouts,
+        isEmpty,
       );
     });
 

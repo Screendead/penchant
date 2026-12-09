@@ -17,6 +17,7 @@ class HealthWorkout {
     required this.activity,
     this.km,
     this.avgHr,
+    this.own = false,
   });
 
   final DateTime start;
@@ -24,6 +25,10 @@ class HealthWorkout {
   final String activity;
   final double? km;
   final int? avgHr;
+
+  /// Saved by the Penchant watch app for a Train session: that session's
+  /// workout, never training outside the plan, however late it is logged.
+  final bool own;
 }
 
 /// An outside workout earns standing from this many minutes (Claude's
@@ -55,7 +60,8 @@ List<LogFact> logTimes(Iterable<SessionLog> logs) => <LogFact>[
 ];
 
 /// [state] with every workout in [found] it does not hold yet (by start),
-/// from [since] on, numbered `w<n>`; the oldest go past [maxWorkouts].
+/// from [since] on, numbered `w<n>`; the oldest go past [maxWorkouts]. A
+/// Train session's own workout is not one.
 CoachState recordWorkouts(
   CoachState state,
   List<HealthWorkout> found, {
@@ -67,7 +73,8 @@ CoachState recordWorkouts(
   };
   final List<HealthWorkout> fresh = <HealthWorkout>[
     for (final HealthWorkout h in found)
-      if (!h.start.isBefore(since) &&
+      if (!h.own &&
+          !h.start.isBefore(since) &&
           h.end.isAfter(h.start) &&
           known.add(h.start.millisecondsSinceEpoch))
         h,
