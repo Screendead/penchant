@@ -958,6 +958,27 @@ keys keep their meaning. The table programme's own multi-move warm-ups are writt
   `kg_low`, `reps_high`, `reps_low`. Heart rate is judged over a sustained window, never one sample; a load or a
   rep count when its set is confirmed. One breach per step and kind in a session, except `hr_stop`, which re-arms
   once the heart rate has settled. Past 6 breaches sent to the coach in a session the device answers itself.
+- **Units.** A spec holds heart rate as percent of HRmax; everything measured, shown, sent in `live` or kept on a
+  log is bpm. The device turns a percent into bpm with the HRmax Train uses for every target (`lib/train/heart.dart`),
+  the one it sends as `live.hr.max`; the Watch is given its stop ceiling in bpm. `live.breach`'s `value`, `low` and
+  `high`, and a logged breach's `value`, are bpm for a heart-rate kind (for `hr_stop`, `high` is the ceiling and `low`
+  is absent), kg for a load kind, a count for a rep kind.
+- **Windows** (the numbers are evidence.md's "Session bounds", the same whether the range is the coach's or the
+  default). A step's range is not judged in its first 30 s (60 s for the high end of an interval's work). It is
+  broken when every reading stayed outside it for the window of the step's kind: warm-up 90 s, easy 90, steady 60,
+  tempo 60, interval work 20, recovery 30, cool-down 120. A reading more than 30 bpm from the one before it and
+  within 5 s of it is dropped as sensor error. `hr_stop`, on the iPhone and on the Watch alike: at or over the
+  ceiling for 20 s, on at least 3 readings with no gap over 20 s; it re-arms once a reading is 10 bpm under. Each
+  arming yields one stop: whichever device reports it first, the other's is dropped.
+- **Defaults** (`defaultBounds`), for a step the coach gave no bounds: a step with its own heart-rate target is
+  bounded by that target; any other cardio, warm-up or cool-down step by its kind's row in evidence.md; a strength
+  step has no heart-rate range (wrist heart rate is poor under load), `reps` from 2 under its planned range to 2
+  over it (a breach is a count beyond those), and, when it has a planned `kg`, `kg` within 10 percent of it. A
+  session with no `hrStop` stops at 105 percent. Two intake answers change the defaults (ids below): with
+  `body.pregnancy` saying pregnant, no heart-rate ranges and a stop at 90; with `health.hrMeds` yes, no heart-rate
+  ranges and no default stop (the coach sets one from a peak reached on the medicine).
+- A bound the coach or a `carry_on` loosens is loosened in memory, for the running session only: the stored spec
+  is never rewritten by a breach.
 
 ### A breach
 
@@ -965,7 +986,9 @@ keys keep their meaning. The table programme's own multi-move warm-ups are writt
 2. For a load or rep count, a few seconds of "Wrong number? Fix it" first, which returns to the set.
 3. If the coach can be called (and, for a heart-rate kind, Health is shared at words 4), one turn with trigger
    `breach` and `live.breach` set. Otherwise, or when no `decide` the device accepts has come back within 30 s, the
-   device's default for the kind: `hr_high` rests 60 s, `hr_stop` ends the session, the others carry on.
+   device's default for the kind, shown with "Your coach couldn't be reached" and its own one-line reason:
+   `hr_high` rests 60 s, and a second one the device answers in a session goes to the cool-down; `hr_stop` goes to
+   the cool-down, and a second ends the session; the others carry on.
 4. The reply holds exactly one `decide`, and may hold `adjust_dose` or `swap_exercise` on `live.ref`, and `remember`.
 5. The panel shows the verdict, the coach's `why` and the message, and one button that does it.
 
@@ -981,11 +1004,16 @@ keys keep their meaning. The table programme's own multi-move warm-ups are writt
 | `end` | ends the session as "Ended early"; it cannot be resumed |
 
 Refusals: `no_breach` (the request's `live` has no `breach`), `rest_sec`, `stop_verdict` (`carry_on` or `push` on
-`hr_stop`), `needs_update`. An `end_session` in a breach reply is read as `decide` `end`. `decide` leaves no undo.
+`hr_stop`), `one_decide` (a second `decide` in one reply), `breach_turn` (in a breach reply, anything but `decide`,
+`remember`, and `adjust_dose` or `swap_exercise` on `live.ref`), `needs_update`. An `end_session` in a breach reply
+is read as `decide` `end`. A breach turn that ends with no accepted `decide` returns the turn reason `no_decide`, and
+the device answers itself. `decide` leaves no undo.
 
 `live` gains:
 
-- `sets`: at most 24 of `{step, reps, kg, seconds}`, this session's confirmed sets so far.
+- `sets`: at most 24 of `{step, reps, kg, seconds}`, this session's confirmed sets so far. Before this section
+  `live.sets` was the current step's set count (a whole number 1 to 6), and an app with nothing confirmed yet still
+  sends that: the server takes either, and the step's set count is always in `live.spec`.
 - `hr`, only while Health is shared at words 4: `{"now", "mean30", "peak"}` in bpm (30 to 240), `"max"` (the HRmax the
   percentages use, 100 to 240) and `"series"` (at most 60 whole bpm, the last ten minutes as one mean per 10 s, oldest
   first).
@@ -996,8 +1024,14 @@ Trigger `breach` (with `live.breach`, else the request is refused): Sonnet at ef
 25 s on the server, 30 s on the device. The message is as any mid-session message: at most 200 characters, read aloud.
 
 The Health switch's words become version 4, naming "your heart rate during a session when it leaves the range your
-coach set", so everyone with Health on is asked once more; until they agree, heart-rate breaches are answered by the
-device alone.
+coach set, or when you ask your coach mid-session", so everyone with Health on is asked once more; until they agree,
+`live.hr` is never sent and heart-rate breaches are answered by the device alone.
+
+Intake ids this section adds (all optional, skippable like every other; `lib/train/coach/intake_bank.dart`):
+`body.sex` (female, male, or a third choice that says neither), `body.cycle` (regular, irregular, none, on hormonal
+contraception), `body.pregnancy` (not pregnant; pregnant, first, second or third trimester; gave birth in the last
+year), `body.menopause` (no, in it, past it), `health.hrMeds` (yes or no: a medicine that holds the heart rate
+down). They go to the coach with the rest of the intake and are read on the device only for the defaults above.
 
 ### After a session
 
