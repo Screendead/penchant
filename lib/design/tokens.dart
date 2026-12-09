@@ -441,3 +441,173 @@ class DialMotion {
     damping: 22,
   );
 }
+
+// Train's own colours (tokens.json, "train"): five hues laid from cool to hot,
+// none of them a habit colour. test/design_tokens_test.dart holds them to
+// tokens.json and to their contrast floors.
+class TrainHue {
+  const TrainHue({required this.fill, required this.ink, required this.wash});
+
+  // Fills shapes and draws marks: 3:1 on bg and surface; TrainPalette.onFill
+  // reads on it at 4.5:1.
+  final Color fill;
+  // The hue as text: 4.5:1 on bg, surface, surface2 and wash.
+  final Color ink;
+  // A soft ground in this hue. On it, draw in ink.
+  final Color wash;
+
+  static TrainHue lerp(TrainHue a, TrainHue b, double t) => TrainHue(
+    fill: Color.lerp(a.fill, b.fill, t)!,
+    ink: Color.lerp(a.ink, b.ink, t)!,
+    wash: Color.lerp(a.wash, b.wash, t)!,
+  );
+}
+
+class TrainPalette {
+  const TrainPalette({
+    required this.dusk,
+    required this.tide,
+    required this.leaf,
+    required this.sun,
+    required this.flare,
+    required this.onFill,
+  });
+
+  final TrainHue dusk;
+  final TrainHue tide;
+  final TrainHue leaf;
+  final TrainHue sun;
+  final TrainHue flare;
+  // Text and glyphs on any hue's fill.
+  final Color onFill;
+
+  // Cool to hot: heart-rate zones 1 to 5.
+  List<TrainHue> get hues => <TrainHue>[dusk, tide, leaf, sun, flare];
+
+  static TrainPalette of(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  static const TrainPalette light = TrainPalette(
+    dusk: TrainHue(
+      fill: Color(0xFF7B74F0),
+      ink: Color(0xFF4A40C8),
+      wash: Color(0xFFE9E7FB),
+    ),
+    tide: TrainHue(
+      fill: Color(0xFF01968C),
+      ink: Color(0xFF00675F),
+      wash: Color(0xFFD8F0EC),
+    ),
+    leaf: TrainHue(
+      fill: Color(0xFF1C9B46),
+      ink: Color(0xFF1A6E33),
+      wash: Color(0xFFDDF1DF),
+    ),
+    sun: TrainHue(
+      fill: Color(0xFFB58000),
+      ink: Color(0xFF7C5800),
+      wash: Color(0xFFF8EBC6),
+    ),
+    flare: TrainHue(
+      fill: Color(0xFFEF3E9A),
+      ink: Color(0xFFB3156A),
+      wash: Color(0xFFFCE1EE),
+    ),
+    onFill: Color(0xFF1D1C1A),
+  );
+
+  static const TrainPalette dark = TrainPalette(
+    dusk: TrainHue(
+      fill: Color(0xFF9D97FF),
+      ink: Color(0xFFABA6FF),
+      wash: Color(0xFF242245),
+    ),
+    tide: TrainHue(
+      fill: Color(0xFF2CCFC0),
+      ink: Color(0xFF2CCFC0),
+      wash: Color(0xFF10302D),
+    ),
+    leaf: TrainHue(
+      fill: Color(0xFF4FD675),
+      ink: Color(0xFF4FD675),
+      wash: Color(0xFF15301D),
+    ),
+    sun: TrainHue(
+      fill: Color(0xFFFFD23F),
+      ink: Color(0xFFFFD23F),
+      wash: Color(0xFF33290A),
+    ),
+    flare: TrainHue(
+      fill: Color(0xFFFF62B4),
+      ink: Color(0xFFFF7ABF),
+      wash: Color(0xFF3D1A2C),
+    ),
+    onFill: Color(0xFF151412),
+  );
+}
+
+// Train's numerals and eyebrow. Like DialTypeScale, they carry no colour.
+class TrainTypeScale {
+  static TextStyle _style(
+    String family,
+    FontWeight weight,
+    double size,
+    double line,
+    double tracking,
+  ) => TextStyle(
+    fontFamily: family,
+    fontWeight: weight,
+    fontSize: size,
+    height: line / size,
+    letterSpacing: tracking,
+    fontFeatures: DialFonts.tabular,
+  );
+
+  static final TextStyle numeralXL = _style(
+    DialFonts.mono,
+    FontWeight.w600,
+    88,
+    88,
+    -3,
+  );
+  static final TextStyle numeralL = _style(
+    DialFonts.mono,
+    FontWeight.w600,
+    52,
+    56,
+    -1.5,
+  );
+  static final TextStyle numeralM = _style(
+    DialFonts.mono,
+    FontWeight.w600,
+    30,
+    34,
+    -0.5,
+  );
+  static final TextStyle eyebrow = _style(
+    DialFonts.text,
+    FontWeight.w700,
+    12,
+    16,
+    0.8,
+  );
+
+  // Numerals follow the text size this far and then hold.
+  static const double numeralMaxScale = 1.3;
+}
+
+class TrainMotion {
+  static const Duration press = Duration(milliseconds: 110);
+  static const Duration chipSelect = Duration(milliseconds: 160);
+  static const Duration stepperSnap = Duration(milliseconds: 200);
+  static const Duration inboxResolve = Duration(milliseconds: 260);
+  static const Duration stepChange = Duration(milliseconds: 420);
+  static const Duration setDone = Duration(milliseconds: 480);
+  static const Duration targetReached = Duration(milliseconds: 700);
+  static const Duration lastThree = Duration(milliseconds: 1000);
+  static const Duration restBreath = Duration(milliseconds: 5000);
+  static const Duration liveDot = Duration(milliseconds: 1400);
+  static const Duration countUp = Duration(milliseconds: 900);
+  static const Duration graphDraw = Duration(milliseconds: 700);
+  static const Duration complete = Duration(milliseconds: 1600);
+}
