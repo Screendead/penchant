@@ -49,14 +49,11 @@ class TrainSettingsPage extends ConsumerWidget {
   static const String loadFailed = 'Your settings could not be read.';
 
   static const String weekLabel = 'Programme week';
-  static String weekValue(int week) => 'Week $week';
   static String weekOf(int week) => 'Week $week of ${programmeWeeks()}';
   static const String weekFoot =
       'Move to any week. Your logs stay; the plan carries on from the week '
       'you pick.';
-  static const String weekPickerTitle = 'Move to week';
 
-  static const String coachLabel = 'Your coach';
   static const String runsPlanLabel = 'Let the coach run my plan';
   static const String runsPlanFoot =
       'On, your coach writes your weeks, moves sessions, chases you when you '
@@ -67,9 +64,6 @@ class TrainSettingsPage extends ConsumerWidget {
       'weeks’ sessions with your notes, your meals for the last week and your '
       'last 20 messages, and Health, habits and calendar busy times if they '
       'are on below. Off, nothing goes until you message it.';
-  static const String poundsLabel = 'Weights in pounds';
-  static const String poundsSubtitle =
-      'The session player asks for each set’s load in lb instead of kg.';
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =
       'Heart, sleep, VO2max and weight trends, 14 days of steps and workout '

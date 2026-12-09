@@ -85,8 +85,16 @@ Future<bool> saveCoachEdit(
   WidgetRef ref,
   ScaffoldMessengerState messenger,
   CoachEdit edit,
+) => saveCoachEditTo(ref.read(intakeStoreProvider), messenger, edit);
+
+/// As [saveCoachEdit], to a store read beforehand: for a page that may be
+/// gone by the time the edit is sent.
+Future<bool> saveCoachEditTo(
+  IntakeStore store,
+  ScaffoldMessengerState messenger,
+  CoachEdit edit,
 ) async {
-  final IntakeSave result = await ref.read(intakeStoreProvider).update(edit);
+  final IntakeSave result = await store.update(edit);
   final String? words = switch (result) {
     IntakeSave.saved => null,
     IntakeSave.offline => IntakePage.offline,

@@ -163,8 +163,6 @@ abstract final class TrainSetupWords {
   static const String daysFoot =
       'Your sessions fall on these days, and a full week borrows a free one. '
       'The two gentlest starting weeks are a little every day instead.';
-  static const String timeLabel = 'Session time';
-  static const String kitLabel = 'Kit you have';
   static const String kitFoot =
       'None is fine: every exercise has a version that needs nothing.';
   static const String cardioLabel = 'Cardio';
@@ -198,9 +196,9 @@ enum _Step { born, kit, loads, cardio, days, when, start, coach }
 /// Train for someone new: a question a screen (year of birth, where and with
 /// what, the loads, cardio, days, time and length, the starting point, and
 /// whether the coach runs the plan), then one save. The profile's arrival
-/// is what moves Train on to Today; [onDone] is told too. Every step past
-/// the first two answers has a default, and nothing is a gate but the year,
-/// which the heart-rate targets need.
+/// is what moves Train on to Today; [onDone] is told too. Every answer but
+/// the year has a default, so only the year holds a step: the heart-rate
+/// targets need it.
 class TrainFirstRun extends ConsumerStatefulWidget {
   const TrainFirstRun({super.key, this.onDone});
 
@@ -254,8 +252,6 @@ class TrainFirstRun extends ConsumerStatefulWidget {
       'Follow the programme. The coach answers when you ask, and can take '
       'over later in settings.';
 
-  static const String notSaved = 'Not started: try again in a moment.';
-
   @override
   ConsumerState<TrainFirstRun> createState() => _TrainFirstRunState();
 }
@@ -265,16 +261,23 @@ class _TrainFirstRunState extends ConsumerState<TrainFirstRun> {
   int _direction = 1;
   bool _saving = false;
 
+  // Only the model's defaults are read from it.
+  static final TrainingProfile _defaults = TrainingProfile(
+    weekSetAt: DateTime(0),
+    startedOn: DateTime(0),
+    birthYear: 0,
+  );
+
   final TextEditingController _year = TextEditingController();
   bool _gym = false;
-  Set<Equipment> _kit = <Equipment>{};
+  Set<Equipment> _kit = <Equipment>{..._defaults.equipment};
   KitLoads _loads = const KitLoads();
   bool _pounds = false;
-  CardioActivity _cardio = CardioActivity.walking;
-  Set<int> _days = <int>{1, 3, 5};
-  int _minute = 18 * 60;
+  CardioActivity _cardio = _defaults.cardio;
+  Set<int> _days = <int>{..._defaults.weekdays};
+  int _minute = _defaults.trainAtMinute;
   int? _length;
-  bool _notify = true;
+  bool _notify = _defaults.notify;
   int? _startWeek;
   bool _runsPlan = false;
 
@@ -300,12 +303,9 @@ class _TrainFirstRunState extends ConsumerState<TrainFirstRun> {
     if (_askCoach) _Step.coach,
   ];
 
-  bool get _ready => switch (_step) {
-    _Step.born => birthYearIn(_year.text) != null,
-    _Step.days => _days.isNotEmpty,
-    _Step.start => _startWeek != null,
-    _ => true,
-  };
+  // Only the year holds a step: the heart-rate targets need it. Days left
+  // empty, or no starting point picked, save as the defaults.
+  bool get _ready => _step != _Step.born || birthYearIn(_year.text) != null;
 
   void _go(int by) {
     final List<_Step> steps = _steps;
@@ -331,7 +331,7 @@ class _TrainFirstRunState extends ConsumerState<TrainFirstRun> {
       birthYear: birthYearIn(_year.text)!,
       bodyKg: null,
       trainAtMinute: _minute,
-      weekdays: _days,
+      weekdays: _days.isEmpty ? _defaults.weekdays : _days,
       equipment: <Equipment>{..._kit, if (_gym) Equipment.gym},
       cardio: _cardio,
       notify: _notify,
@@ -339,6 +339,10 @@ class _TrainFirstRunState extends ConsumerState<TrainFirstRun> {
       kit: _loads,
       liftsInPounds: _pounds,
     );
+    // The profile's arrival replaces this page, so nothing after the save
+    // may read through its ref.
+    final IntakeStore coach = ref.read(intakeStoreProvider);
+    final VoidCallback? done = widget.onDone;
     setState(() => _saving = true);
     await askToNotify(ref, settings);
     final bool saved = await saveTrainingProfile(
@@ -349,16 +353,16 @@ class _TrainFirstRunState extends ConsumerState<TrainFirstRun> {
     if (saved) {
       final DateTime now = clock.now();
       if (_length case final int minutes) {
-        await saveCoachEdit(
-          ref,
+        await saveCoachEditTo(
+          coach,
           messenger,
           answerEdit(sessionMinutesId, IntakeAnswer(at: now, number: minutes)),
         );
       }
       if (_runsPlan) {
-        await saveCoachEdit(ref, messenger, runsPlanEdit(true, now));
+        await saveCoachEditTo(coach, messenger, runsPlanEdit(true, now));
       }
-      widget.onDone?.call();
+      done?.call();
     }
     if (mounted) setState(() => _saving = false);
   }
