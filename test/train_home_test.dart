@@ -13,14 +13,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
-import 'package:tracker/main.dart' show generateRoute;
+import 'package:tracker/main.dart' show generateRoute, routePage;
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/debrief/debrief_page.dart';
@@ -35,10 +38,13 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/watch_workouts.dart';
+import 'package:tracker/train/widgets/session_check_in_sheet.dart';
 
 import 'fake_sealer.dart';
 import 'fake_writes.dart';
@@ -104,10 +110,22 @@ class _Store implements CoachStore {
   Future<void> forget(String uid) async {}
 }
 
+class _Scheduler implements NudgeScheduler {
+  @override
+  Future<bool> requestPermission() async => true;
+
+  @override
+  Future<bool> isPermitted() async => true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   required FakeTrackerWrites writes,
   TrainingProfile? profile,
+  bool setUp = true,
   List<SessionLog> logs = const <SessionLog>[],
   _Store? store,
   Widget? home,
@@ -126,7 +144,7 @@ Future<void> _pump(
         memoryJournal(),
         sealerProvider.overrideWithValue(FakeSealer()),
         trainingProfileProvider.overrideWithValue(
-          AsyncData<TrainingProfile?>(profile ?? _profile),
+          AsyncData<TrainingProfile?>(setUp ? profile ?? _profile : null),
         ),
         sessionLogsProvider.overrideWithValue(
           AsyncData<List<SessionLog>>(logs),
@@ -146,6 +164,7 @@ Future<void> _pump(
         claudeAllowedProvider.overrideWithValue(false),
         watchWorkoutsProvider.overrideWithValue(null),
         liveWorkoutProvider.overrideWithValue(null),
+        nudgeSchedulerProvider.overrideWithValue(_Scheduler()),
       ],
       child: MaterialApp(
         navigatorKey: navigator,
@@ -252,6 +271,148 @@ void main() {
 
     expect(writes.sessionLogs.values.single.outcome, SessionOutcome.skipped);
     expect(find.byType(DebriefPage), findsNothing);
+  });
+
+  testWidgets('an owed session made up is logged against the day it was owed '
+      'from', (WidgetTester tester) async {
+    final FakeTrackerWrites writes = FakeTrackerWrites();
+    final SessionPlan easy = weekSessions(
+      5,
+      equipment: _profile.equipment,
+      cardio: _profile.cardio,
+    ).firstWhere((SessionPlan s) => s.kind != SessionKind.strength);
+    final SessionRef owed = SessionRef(addDays(_today, -4), 1);
+    final _Store store = _Store()
+      ..state = CoachState(
+        ledger: <LedgerEntry>[
+          LedgerEntry(
+            ref: owed,
+            snapshot: snapshotOf(easy),
+            closedAt: addDays(_today, -3),
+          ),
+        ],
+        closedThrough: addDays(_today, -1),
+      );
+
+    await withClock(Clock.fixed(_now), () async {
+      await _pump(tester, writes: writes, store: store);
+      await tester.tap(find.text('Make it up'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SessionPreviewPage), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SessionPreviewPage),
+          matching: find.text(SessionPreviewPage.logLabel),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(LogOutcomeSheet.save));
+      await tester.pumpAndSettle();
+    });
+
+    final SessionLog log = writes.sessionLogs.values.single;
+    expect(log.makesUp, '$owed');
+    expect(log.plannedFor, owed.day);
+    expect(log.loggedAt, _now);
+    expect(log.outcome, SessionOutcome.done);
+  });
+
+  testWidgets('the next-morning answer is written onto the session', (
+    WidgetTester tester,
+  ) async {
+    final FakeTrackerWrites writes = FakeTrackerWrites();
+    final SessionLog yesterday = SessionLog(
+      id: 'y',
+      sessionKey: 'n-w05-str-a',
+      plannedFor: addDays(_today, -1),
+      outcome: SessionOutcome.done,
+      loggedAt: _now.subtract(const Duration(hours: 14)),
+      effort: 13,
+    );
+
+    await withClock(Clock.fixed(_now), () async {
+      await _pump(tester, writes: writes, logs: <SessionLog>[yesterday]);
+      await tester.tap(find.text('Answer'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NextDayCheckSheet), findsOneWidget);
+      await tester.tap(find.text('Drained'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+    });
+
+    final Write write = writes.writes.single;
+    expect(write.op, 'updateSessionLog');
+    expect(write.id, 'y');
+    expect(writes.sessionLogs['y']!.feltNextDay, Felt.drained);
+    expect(writes.sessionLogs['y']!.effort, 13);
+  });
+
+  for (final bool share in <bool>[true, false]) {
+    testWidgets('Health wording that grew is agreed to again, or sharing '
+        'stops: ${share ? 'shared' : 'stopped'}', (WidgetTester tester) async {
+      final FakeTrackerWrites writes = FakeTrackerWrites();
+      final TrainingProfile agreedBefore = _profile.copyWith(
+        coachSeesHealth: true,
+      );
+      expect(agreedBefore.coachHealthSeen, lessThan(coachHealthWords));
+
+      await withClock(Clock.fixed(_now), () async {
+        await _pump(tester, writes: writes, profile: agreedBefore);
+        await tester.tap(find.text('Review'));
+        await tester.pumpAndSettle();
+        expect(writes.trainingProfile, isNull);
+        await tester.tap(
+          find.text(share ? HealthAgainSheet.agree : HealthAgainSheet.stop),
+        );
+        await tester.pumpAndSettle();
+      });
+
+      final TrainingProfile saved = writes.trainingProfile!;
+      expect(saved.coachSeesHealth, share);
+      if (share) expect(saved.coachHealthSeen, coachHealthWords);
+      expect(saved.startWeek, agreedBefore.startWeek);
+    });
+  }
+
+  testWidgets('setting up writes the first profile and returns to Today', (
+    WidgetTester tester,
+  ) async {
+    final FakeTrackerWrites writes = FakeTrackerWrites();
+
+    await withClock(Clock.fixed(_now), () async {
+      await _pump(tester, writes: writes, setUp: false);
+      await tester.tap(find.text('Set up Train'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrainSetupRoute), findsOneWidget);
+      await tester.tap(find.text('I’m active'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '1996');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start'));
+      await tester.tap(find.text('Start'));
+      await tester.pumpAndSettle();
+    });
+
+    final TrainingProfile saved = writes.trainingProfile!;
+    expect(saved.birthYear, 1996);
+    expect(saved.startWeek, 5);
+    expect(saved.startedOn, _today);
+    expect(find.byType(TrainSetupRoute), findsNothing);
+    expect(find.byType(TodayPlace), findsOneWidget);
+  });
+
+  test('Train\'s routes open the page they name', () {
+    TrainPlace? place(String name) => (routePage(name) as TrainPage).place;
+    expect(place('/train'), isNull);
+    expect(place('/train/plan'), TrainPlace.plan);
+    expect(place('/train/progress'), TrainPlace.progress);
+    expect(place('/train/coach'), TrainPlace.coach);
+    expect(routePage('/train/settings'), isA<TrainSettingsPage>());
+    expect((routePage('/train/session/abc') as SessionDetailPage).logId, 'abc');
+    final DebriefPage debrief = routePage('/train/debrief/abc') as DebriefPage;
+    expect(debrief.logId, 'abc');
+    expect(debrief.celebrate, isFalse);
   });
 
   testWidgets('moving a session writes the coach\'s own move, which can be '

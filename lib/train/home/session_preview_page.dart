@@ -338,7 +338,7 @@ class _StepRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         SizedBox(
-                          width: 18,
+                          width: MediaQuery.textScalerOf(context).scale(18),
                           child: Text(
                             '${i + 1}',
                             style: small.copyWith(color: dial.muted),

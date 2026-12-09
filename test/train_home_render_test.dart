@@ -45,6 +45,7 @@ import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_setup.dart' as setup;
+import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/session_check_in_sheet.dart';
@@ -229,6 +230,7 @@ class _Scene {
     this.coachUsable = true,
     this.large = false,
     this.size = const Size(390, 844),
+    this.watch,
   });
 
   final TrainingProfile? profile;
@@ -239,6 +241,49 @@ class _Scene {
   final bool coachUsable;
   final bool large;
   final Size size;
+
+  /// What the Workout app's hand-off reports; null where there is none.
+  final TrainWatchState? watch;
+}
+
+class _Watch extends TrainWatch {
+  _Watch(this.fixed);
+
+  final TrainWatchState fixed;
+
+  @override
+  TrainWatchState build() => fixed;
+
+  @override
+  Future<void> refreshCompleted() async {}
+}
+
+// The coach runs the plan and wrote this week: the table's sessions, its own.
+CoachState _coachWeek(TrainingProfile p) {
+  final List<ScheduledSession> table = upcoming(
+    profile: p,
+    logs: const <SessionLog>[],
+    readiness: const Readiness.unknown(),
+    now: _monday.add(const Duration(hours: 6)),
+  );
+  return CoachState(
+    runsPlan: true,
+    intake: IntakeState(finishedAt: DateTime(2026, 11, 20)),
+    closedThrough: addDays(_today, -1),
+    block: _coach(p).block,
+    weeks: <AuthoredWeek>[
+      AuthoredWeek(
+        weekStart: _monday,
+        setAt: _monday.subtract(const Duration(hours: 6)),
+        why: 'Two strength days either side of the easy work.',
+        sessions: <PlannedSession>[
+          for (final ScheduledSession s in table)
+            if (startOfDay(s.at).isBefore(addDays(_monday, 7)))
+              PlannedSession(SessionRef.parse(s.ref)!, snapshotOf(s.plan)!),
+        ],
+      ),
+    ],
+  );
 }
 
 final TrainingProfile _p = _profile();
@@ -263,6 +308,34 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     size: const Size(1280, 800),
   ),
   'today-plain': _Scene(profile: _p, coachUsable: false),
+  // Every other row the inbox can hold: a Watch workout to match, a debrief
+  // put off from yesterday, the intake, and a week for the coach to start.
+  'today-inbox': _Scene(
+    profile: _p,
+    logs: <SessionLog>[
+      _logOf(
+        _ahead(_p, addDays(_today, -1).add(const Duration(hours: 6))).first,
+        id: 'tue',
+        at: _now.subtract(const Duration(hours: 20)),
+        sets: 12,
+        answered: false,
+      ),
+    ],
+    coach: const CoachState(runsPlan: true),
+    chat: _chat(),
+    watch: TrainWatchState(
+      available: true,
+      asked: true,
+      allowed: true,
+      completed: <String>{_todays.id},
+    ),
+    large: true,
+  ),
+  'today-watch-ask': _Scene(
+    profile: _p,
+    coachUsable: false,
+    watch: const TrainWatchState(available: true),
+  ),
   'today-done': _Scene(
     profile: _p,
     logs: <SessionLog>[
@@ -347,6 +420,13 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     chat: _chat(),
     place: TrainPlace.plan,
     size: const Size(1280, 800),
+  ),
+  'plan-coach': _Scene(
+    profile: _p,
+    logs: _earlier(_p),
+    coach: _coachWeek(_p),
+    chat: _chat(),
+    place: TrainPlace.plan,
   ),
   'plan-table': _Scene(
     profile: _p,
@@ -475,6 +555,8 @@ List<Override> _overrides(_Scene scene) {
     readinessProvider.overrideWithValue(const Readiness.unknown()),
     claudeAllowedProvider.overrideWithValue(scene.coachUsable),
     watchWorkoutsProvider.overrideWithValue(null),
+    if (scene.watch case final TrainWatchState watch)
+      trainWatchProvider.overrideWith(() => _Watch(watch)),
     liveWorkoutProvider.overrideWithValue(
       scene.coachUsable ? FakeLiveWorkout() : null,
     ),
@@ -519,6 +601,28 @@ void main() {
   }
 
   for (final (String look, Brightness brightness, double _) in _looks.take(2)) {
+    testWidgets('Train home, setup, $look', (WidgetTester tester) async {
+      _frame(tester, const Size(390, 844), brightness, 1);
+      final GlobalKey frame = GlobalKey();
+      await withClock(Clock.fixed(_now), () async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _overrides(_scenes['today-new']!),
+            child: _app(frame, const TrainPage()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.tap(find.text('Set up Train'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        await _shoot(tester, frame, 'setup-$look');
+        if (brightness == Brightness.light) {
+          await _shootFull(tester, frame, 'setup-light', const Size(390, 844));
+        }
+      });
+    }, skip: _dir.isEmpty);
+
     testWidgets('Train home, eating to match, $look', (
       WidgetTester tester,
     ) async {
