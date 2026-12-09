@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/voice/coach_voice.dart';
+import 'package:tracker/train/ui/train_ui.dart';
 
-/// The composer's microphone: dictation into the field. Hidden in Talk, and
-/// where the device cannot listen.
+/// The composer's microphone: dictation into the field, the accent's fill
+/// while it listens. Hidden in Talk, and where the device cannot listen.
 class CoachMicButton extends StatelessWidget {
   const CoachMicButton({super.key, required this.voice, this.enabled = true});
 
@@ -23,29 +25,45 @@ class CoachMicButton extends StatelessWidget {
     builder: (BuildContext context, _) {
       if (!voice.canListen || voice.talk) return const SizedBox.shrink();
       final ColorScheme scheme = Theme.of(context).colorScheme;
+      final DialColors dial = DialColors.of(context);
+      final TrainColors train = TrainColors.of(context);
       final bool on = voice.dictating;
       return Padding(
-        padding: const EdgeInsets.only(right: DialSpace.s),
+        padding: const EdgeInsets.only(left: 6),
         child: Semantics(
           button: true,
           toggled: on,
           label: on ? stop : listen,
           excludeSemantics: true,
           onTap: enabled ? voice.toggleDictation : null,
-          child: Material(
-            color: on ? scheme.primary : scheme.surfaceContainerHighest,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: buttonKey,
-              onTap: enabled ? voice.toggleDictation : null,
-              child: SizedBox.square(
-                dimension: DialSize.minTapTarget,
-                child: Center(
-                  child: StrokeIcon(
-                    on ? DialGlyph.close : DialGlyph.mic,
-                    size: 22,
-                    color: on ? scheme.onPrimary : scheme.onSurface,
+          child: AnimatedContainer(
+            duration: trainDuration(context, TrainMotion.chipSelect),
+            curve: DialMotion.enter,
+            decoration: ShapeDecoration(
+              color: on ? train.accent.fill : scheme.surfaceContainerLow,
+              shape: CircleBorder(
+                side: on ? BorderSide.none : BorderSide(color: dial.line),
+              ),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: buttonKey,
+                onTap: enabled ? voice.toggleDictation : null,
+                child: SizedBox.square(
+                  dimension: 46,
+                  child: Center(
+                    child: StrokeIcon(
+                      on ? DialGlyph.close : DialGlyph.mic,
+                      size: 22,
+                      color: on
+                          ? train.onFill
+                          : enabled
+                          ? scheme.onSurface
+                          : dial.muted,
+                    ),
                   ),
                 ),
               ),
@@ -57,7 +75,8 @@ class CoachMicButton extends StatelessWidget {
   );
 }
 
-/// "Talk" in the chat's header: hands-free, the coach's replies read aloud.
+/// "Talk" beside the quick replies: hands-free, the coach's replies read
+/// aloud. Fills with the accent while on (`TrainMotion.chipSelect`).
 class CoachTalkToggle extends StatelessWidget {
   const CoachTalkToggle({super.key, required this.voice});
 
@@ -74,8 +93,9 @@ class CoachTalkToggle extends StatelessWidget {
     builder: (BuildContext context, _) {
       if (voice.speech == null) return const SizedBox.shrink();
       final ColorScheme scheme = Theme.of(context).colorScheme;
+      final TrainColors train = TrainColors.of(context);
       final bool on = voice.talk;
-      final Color ink = on ? scheme.onPrimary : scheme.onSurface;
+      final Color ink = on ? train.onFill : scheme.onSurface;
       return Semantics(
         button: true,
         toggled: on,
@@ -83,31 +103,44 @@ class CoachTalkToggle extends StatelessWidget {
         hint: on ? onHint : offHint,
         excludeSemantics: true,
         onTap: () => voice.setTalk(!on),
-        child: Material(
-          color: on ? scheme.primary : scheme.surfaceContainerHighest,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: buttonKey,
-            onTap: () => voice.setTalk(!on),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: DialSize.minTapTarget,
+        child: AnimatedContainer(
+          duration: trainDuration(context, TrainMotion.chipSelect),
+          curve: DialMotion.enter,
+          decoration: ShapeDecoration(
+            color: on ? train.accent.fill : scheme.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: on ? train.accent.fill : scheme.outline,
+                width: 1.5,
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: DialSpace.m),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    StrokeIcon(DialGlyph.mic, size: 18, color: ink),
-                    const SizedBox(width: DialSpace.xs),
-                    Text(
-                      label,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelLarge?.copyWith(color: ink),
-                    ),
-                  ],
+            ),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: buttonKey,
+              onTap: () => voice.setTalk(!on),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      StrokeIcon(DialGlyph.mic, size: 16, color: ink),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: DialTypeScale.label.copyWith(
+                          color: ink,
+                          fontSize: 13,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -119,7 +152,8 @@ class CoachTalkToggle extends StatelessWidget {
 }
 
 /// Above the composer while Talk is on: what the coach is doing now, as a
-/// glyph that moves (still under reduce motion) and a line of words.
+/// glyph that moves (still under reduce motion) and a line of words, on the
+/// accent's wash while it listens or speaks.
 class CoachVoiceStrip extends StatelessWidget {
   const CoachVoiceStrip({super.key, required this.voice});
 
@@ -139,7 +173,8 @@ class CoachVoiceStrip extends StatelessWidget {
     builder: (BuildContext context, _) {
       if (!voice.talk) return const SizedBox.shrink();
       final ColorScheme scheme = Theme.of(context).colorScheme;
-      final TextTheme type = Theme.of(context).textTheme;
+      final DialColors dial = DialColors.of(context);
+      final TrainColors train = TrainColors.of(context);
       final VoicePhase phase = voice.phase;
       final String words = switch (phase) {
         VoicePhase.listening => listening,
@@ -148,30 +183,27 @@ class CoachVoiceStrip extends StatelessWidget {
         VoicePhase.idle => voice.canListen ? paused : readAloud,
       };
       final String? note = voice.note;
-      final Widget? action = switch (phase) {
-        VoicePhase.speaking => TextButton(
-          onPressed: voice.skip,
-          child: const Text(skip),
-        ),
-        VoicePhase.idle when voice.canListen => TextButton(
-          onPressed: voice.resume,
-          child: const Text(listenAgain),
-        ),
+      final (String, VoidCallback)? action = switch (phase) {
+        VoicePhase.speaking => (skip, voice.skip),
+        VoicePhase.idle when voice.canListen => (listenAgain, voice.resume),
         _ => null,
       };
+      final bool live =
+          phase == VoicePhase.listening || phase == VoicePhase.speaking;
       return Padding(
-        padding: const EdgeInsets.only(top: DialSpace.s),
-        child: DecoratedBox(
+        padding: const EdgeInsets.only(bottom: DialSpace.xs),
+        child: AnimatedContainer(
+          duration: trainDuration(context, TrainMotion.chipSelect),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(16),
+            color: live ? train.accent.wash : dial.surface2,
+            borderRadius: BorderRadius.circular(DialRadius.tile),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(DialSpace.s),
+            padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
             child: Row(
               children: <Widget>[
                 VoiceGlyph(phase: phase),
-                const SizedBox(width: DialSpace.m),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Semantics(
                     liveRegion: true,
@@ -181,22 +213,32 @@ class CoachVoiceStrip extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           words,
-                          style: type.bodyLarge?.copyWith(
+                          style: DialTypeScale.label.copyWith(
+                            fontSize: 14,
                             color: scheme.onSurface,
                           ),
                         ),
                         if (note != null)
-                          Text(
-                            note,
-                            style: type.bodySmall?.copyWith(
-                              color: scheme.error,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              note,
+                              style: DialTypeScale.bodyS.copyWith(
+                                color: scheme.error,
+                              ),
                             ),
                           ),
                       ],
                     ),
                   ),
                 ),
-                ?action,
+                if (action case (final String label, final VoidCallback tap))
+                  TrainButton(
+                    label: label,
+                    kind: TrainButtonKind.quiet,
+                    expand: false,
+                    onPressed: tap,
+                  ),
               ],
             ),
           ),
@@ -206,86 +248,58 @@ class CoachVoiceStrip extends StatelessWidget {
   );
 }
 
-/// Listening: the mic in a ring that breathes. Thinking: the ring dims and
-/// slows. Speaking: three bars that rise and fall. All still under reduce
-/// motion, where the phase shows in the glyph and colour alone.
-class VoiceGlyph extends StatefulWidget {
+/// Listening: the mic in a ring that breathes. Thinking: the live dot.
+/// Speaking: three bars that rise and fall. Each holds still under reduce
+/// motion, where the words beside it say the phase.
+class VoiceGlyph extends StatelessWidget {
   const VoiceGlyph({super.key, required this.phase});
 
   final VoicePhase phase;
 
   @override
-  State<VoiceGlyph> createState() => _VoiceGlyphState();
-}
-
-class _VoiceGlyphState extends State<VoiceGlyph>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _beat = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _run();
-  }
-
-  @override
-  void didUpdateWidget(VoiceGlyph old) {
-    super.didUpdateWidget(old);
-    _run();
-  }
-
-  void _run() {
-    final bool moves =
-        !MediaQuery.disableAnimationsOf(context) &&
-        widget.phase != VoicePhase.idle;
-    _beat.duration = Duration(
-      milliseconds: widget.phase == VoicePhase.thinking ? 2000 : 1200,
-    );
-    if (moves && !_beat.isAnimating) {
-      _beat.repeat();
-    } else if (!moves) {
-      _beat
-        ..stop()
-        ..value = 0.5;
-    }
-  }
-
-  @override
-  void dispose() {
-    _beat.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final VoicePhase phase = widget.phase;
-    final Color ring = switch (phase) {
-      VoicePhase.listening => scheme.primary,
-      VoicePhase.speaking => scheme.tertiary,
-      VoicePhase.thinking => scheme.secondary,
-      VoicePhase.idle => scheme.outline,
-    };
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
+    if (phase == VoicePhase.thinking) {
+      return ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: 44,
+          child: Center(child: TrainLiveDot(hue: train.accent, size: 12)),
+        ),
+      );
+    }
+    final Color ring = phase == VoicePhase.idle
+        ? dial.muted
+        : train.accent.fill;
     return ExcludeSemantics(
       child: SizedBox.square(
-        dimension: 48,
-        child: AnimatedBuilder(
-          animation: _beat,
-          builder: (BuildContext context, Widget? child) => CustomPaint(
-            painter: _GlyphPainter(
-              phase: phase,
-              t: _beat.value,
-              ring: ring,
-              fill: scheme.surface,
-            ),
-            child: child,
-          ),
+        dimension: 44,
+        child: TrainLoop(
+          period: TrainMotion.liveDot,
+          rest: 0.25,
+          t: phase == VoicePhase.idle ? 0.25 : null,
           child: phase == VoicePhase.speaking
               ? null
-              : Center(child: StrokeIcon(DialGlyph.mic, size: 22, color: ring)),
+              : Center(
+                  child: StrokeIcon(
+                    DialGlyph.mic,
+                    size: 20,
+                    color: phase == VoicePhase.idle
+                        ? dial.muted
+                        : train.accent.ink,
+                  ),
+                ),
+          builder: (BuildContext context, double t, Widget? child) =>
+              CustomPaint(
+                painter: _GlyphPainter(
+                  phase: phase,
+                  t: t,
+                  ring: ring,
+                  fill: theme.colorScheme.surfaceContainerLow,
+                ),
+                child: child,
+              ),
         ),
       ),
     );

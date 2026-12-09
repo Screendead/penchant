@@ -6,6 +6,7 @@
 import 'package:tracker/train/coach/actions.dart' show Grade;
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart' show knownMedal;
+import 'package:tracker/train/loads.dart' show stepKgIn;
 
 const String coachMessagesCollection = 'coachMessages';
 const String coachStateCollection = 'coachState';
@@ -38,6 +39,65 @@ enum CoachTrigger {
   breach,
 }
 
+/// One side of a change the coach made, as values the chat words itself
+/// (in the person's units): the parts of a step's dose that changed, or the
+/// day a session was on. Only what changed is set.
+class ChangeSide {
+  const ChangeSide({
+    this.sets,
+    this.reps,
+    this.restSec,
+    this.seconds,
+    this.kg,
+    this.rounds,
+    this.day,
+  });
+
+  final int? sets;
+  final String? reps;
+  final int? restSec;
+  final int? seconds;
+
+  /// The load of one implement.
+  final double? kg;
+  final int? rounds;
+  final DateTime? day;
+
+  bool get isEmpty =>
+      sets == null &&
+      reps == null &&
+      restSec == null &&
+      seconds == null &&
+      kg == null &&
+      rounds == null &&
+      day == null;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'sets': ?sets,
+    'reps': ?reps,
+    'rest': ?restSec,
+    'sec': ?seconds,
+    'kg': ?kg,
+    'rounds': ?rounds,
+    if (day != null) 'day': dayOut(day!),
+  };
+
+  /// Null when nothing reads. Never throws.
+  static ChangeSide? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final ChangeSide c = ChangeSide(
+      sets: intIn(m['sets'], 1, 99),
+      reps: textIn(m['reps'], 12),
+      restSec: intIn(m['rest'], 0, 3600),
+      seconds: intIn(m['sec'], 1, 14400),
+      kg: stepKgIn(m['kg']),
+      rounds: intIn(m['rounds'], 1, 99),
+      day: dayIn(m['day']),
+    );
+    return c.isEmpty ? null : c;
+  }
+}
+
 /// What the device did with one action.
 class ActionOutcome {
   const ActionOutcome({
@@ -47,6 +107,8 @@ class ActionOutcome {
     this.summary,
     this.undo,
     this.link,
+    this.was,
+    this.now,
   });
 
   final String type;
@@ -64,6 +126,11 @@ class ActionOutcome {
   /// A suggested purchase's product page.
   final String? link;
 
+  /// What an applied change replaced and what it became, when it changed
+  /// values (a dose, a day); absent on older messages.
+  final ChangeSide? was;
+  final ChangeSide? now;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'type': type,
     'applied': applied,
@@ -71,6 +138,8 @@ class ActionOutcome {
     'summary': ?summary,
     'undo': ?undo,
     'link': ?link,
+    'was': ?was?.toJson(),
+    'now': ?now?.toJson(),
   };
 
   static ActionOutcome? fromJson(Object? json) {
@@ -85,6 +154,8 @@ class ActionOutcome {
       summary: textIn(m['summary'], 160),
       undo: textIn(m['undo'], 8),
       link: textIn(m['link'], 500),
+      was: ChangeSide.fromJson(m['was']),
+      now: ChangeSide.fromJson(m['now']),
     );
   }
 }

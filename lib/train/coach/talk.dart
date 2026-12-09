@@ -52,6 +52,9 @@ enum TalkFailure {
   noKey('This device has no journal key'),
   busy('The plan changed on another device; try again'),
   full('Your coach’s notes are full'),
+
+  /// No answer within the turn's wait.
+  timeout('Your coach took too long to answer'),
   other('Something went wrong');
 
   const TalkFailure(this.words);
@@ -313,8 +316,11 @@ class CoachTalk {
       return TalkResult.failed(switch (e.code) {
         'resource-exhausted' => TalkFailure.enough,
         'unavailable' => TalkFailure.offline,
+        'deadline-exceeded' => TalkFailure.timeout,
         _ => TalkFailure.other,
       });
+    } on TimeoutException {
+      return const TalkResult.failed(TalkFailure.timeout);
     } catch (_) {
       return const TalkResult.failed(TalkFailure.other);
     }

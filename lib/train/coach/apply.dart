@@ -141,6 +141,7 @@ Applied applyActions({
           ],
         );
       }
+      final (ChangeSide, ChangeSide)? sides = _sides(s, next, a, table);
       s = next;
       if (message != null) extra.add(message);
       outcomes.add(
@@ -150,6 +151,8 @@ Applied applyActions({
           summary: summary,
           undo: undo,
           link: a is SuggestPurchase ? a.url : null,
+          was: sides?.$1,
+          now: sides?.$2,
         ),
       );
     } on _Refused catch (r) {
@@ -1078,6 +1081,60 @@ StepSpec adjusted(StepSpec x, AdjustDose a) => x.copyWith(
   bounds: a.bounds,
   moves: a.seconds == null ? null : movesFor(x.moves, a.seconds!),
 );
+
+/// What a dose change or a move replaced and what it became, for the chat's
+/// was-and-now rows: only the parts that differ. Null for any other action,
+/// or when the session cannot be found on both sides.
+(ChangeSide, ChangeSide)? _sides(
+  CoachState before,
+  CoachState after,
+  CoachAction a,
+  List<ScheduledSession> table,
+) {
+  try {
+    switch (a) {
+      case MoveSession(:final SessionRef session, :final DateTime to):
+        return (ChangeSide(day: session.day), ChangeSide(day: to));
+      case AdjustDose(:final SessionRef session, :final int step):
+        final SessionSpec was = _find(
+          _materialise(before, session.day, table),
+          session,
+        ).snapshot.spec;
+        final SessionSpec now = _find(after, session).snapshot.spec;
+        if (step >= was.steps.length || step >= now.steps.length) return null;
+        final StepSpec x = was.steps[step];
+        final StepSpec y = now.steps[step];
+        int? roundsOf(SessionSpec spec, StepSpec of) => <GroupSpec>[
+          for (final GroupSpec g in spec.groups)
+            if (g.steps.any((StepSpec z) => identical(z, of))) g,
+        ].firstOrNull?.rounds;
+        final bool dose = x.sets != y.sets || x.reps != y.reps;
+        final int? r0 = roundsOf(was, x);
+        final int? r1 = roundsOf(now, y);
+        final ChangeSide from = ChangeSide(
+          sets: dose ? x.sets : null,
+          reps: dose ? x.reps : null,
+          restSec: x.restSec != y.restSec ? x.restSec : null,
+          seconds: x.seconds != y.seconds ? x.seconds : null,
+          kg: x.kg != y.kg ? x.kg : null,
+          rounds: r0 != r1 ? r0 : null,
+        );
+        final ChangeSide into = ChangeSide(
+          sets: dose ? y.sets : null,
+          reps: dose ? y.reps : null,
+          restSec: x.restSec != y.restSec ? y.restSec : null,
+          seconds: x.seconds != y.seconds ? y.seconds : null,
+          kg: x.kg != y.kg ? y.kg : null,
+          rounds: r0 != r1 ? r1 : null,
+        );
+        return from.isEmpty || into.isEmpty ? null : (from, into);
+      default:
+        return null;
+    }
+  } on _Refused {
+    return null;
+  }
+}
 
 String _kgWord(double kg) => kg == kg.roundToDouble() ? '${kg.round()}' : '$kg';
 
