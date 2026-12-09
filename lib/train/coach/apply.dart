@@ -17,6 +17,7 @@ import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart' show authoredWeekFor;
 import 'package:tracker/train/programme.dart' show snapshotOf;
@@ -47,17 +48,21 @@ class Applied {
 }
 
 class _Refused implements Exception {
-  const _Refused(this.reason);
+  const _Refused(this.reason, [this.hint]);
   final String reason;
+
+  /// What would have been taken, for a refusal that can say.
+  final String? hint;
 }
 
 /// [actions] applied to [state] in order. [table] is the programme's plan
 /// for today and the 13 days after (refs set, no authored week applied),
 /// which a week is copied from the first time an action changes one of its
 /// sessions. [newMessageId] names the messages a verdict or commendation
-/// writes. A notification may name none of [habits]. Each applied action
-/// but a verdict or commendation (those stay, Jack's call) leaves an
-/// [UndoRecord].
+/// writes. A notification may name none of [habits]. A step's load must be
+/// one of [loads], where the person set their kit's up; a `load` refusal's
+/// summary names the two nearest. Each applied action but a verdict or
+/// commendation (those stay, Jack's call) leaves an [UndoRecord].
 Applied applyActions({
   required CoachState state,
   required List<CoachAction> actions,
@@ -67,15 +72,36 @@ Applied applyActions({
   required List<SessionLog> logs,
   required String Function() newMessageId,
   Iterable<String> habits = const <String>[],
+  CoachLoads? loads,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   final List<ExtraMessage> extra = <ExtraMessage>[];
   for (final CoachAction a in actions) {
-    final String? stateless = checkAction(a, menu, now, habits: habits);
+    final String? stateless = checkAction(
+      a,
+      menu,
+      now,
+      habits: habits,
+      loads: loads,
+    );
     if (stateless != null) {
       outcomes.add(
-        ActionOutcome(type: a.type, applied: false, reason: stateless),
+        ActionOutcome(
+          type: a.type,
+          applied: false,
+          reason: stateless,
+          summary: stateless == 'load' && a is SetWeek
+              ? loadHint(
+                  <StepSpec>[
+                    for (final PlacedSession p in a.sessions)
+                      ...p.session.steps,
+                  ],
+                  menu,
+                  loads,
+                )
+              : null,
+        ),
       );
       continue;
     }
@@ -88,6 +114,7 @@ Applied applyActions({
         table,
         logs,
         newMessageId,
+        loads,
       );
       final Map<String, Object?> changes = _changes(s, next);
       String? undo;
@@ -123,7 +150,12 @@ Applied applyActions({
       );
     } on _Refused catch (r) {
       outcomes.add(
-        ActionOutcome(type: a.type, applied: false, reason: r.reason),
+        ActionOutcome(
+          type: a.type,
+          applied: false,
+          reason: r.reason,
+          summary: r.hint,
+        ),
       );
     }
   }
@@ -290,6 +322,7 @@ String _day(DateTime d) => weekdayName(d);
   List<ScheduledSession> table,
   List<SessionLog> logs,
   String Function() newMessageId,
+  CoachLoads? loads,
 ) {
   final DateTime today = startOfDay(now);
   switch (a) {
@@ -414,30 +447,12 @@ String _day(DateTime d) => weekdayName(d);
       if (!spec.steps.any((StepSpec x) => x.variant == from)) {
         throw const _Refused('not_in_session');
       }
-      StepSpec swap(StepSpec x) => x.variant == from
-          ? StepSpec(
-              variant: to,
-              name: menu[to]?.name,
-              sets: x.sets,
-              reps: x.reps,
-              restSec: x.restSec,
-              seconds: x.seconds,
-              zone: x.zone,
-            )
-          : x;
-      final SessionSpec changed = SessionSpec(
-        kind: spec.kind,
-        title: spec.title,
-        warmup: spec.warmup.map(swap).toList(),
-        groups: <GroupSpec>[
-          for (final GroupSpec g in spec.groups)
-            GroupSpec(rounds: g.rounds, steps: g.steps.map(swap).toList()),
-        ],
-        cooldown: spec.cooldown.map(swap).toList(),
-        why: spec.why,
+      final SessionSpec changed = spec.withSteps(
+        (int _, StepSpec x) =>
+            x.variant == from ? x.swappedTo(to, menu[to]?.name) : x,
       );
       return (
-        _replaced(t, p, changed, menu),
+        _replaced(t, p, changed, menu, loads),
         'Swapped ${menu[from]?.name ?? from} for ${menu[to]?.name ?? to} '
             'in ${spec.title}',
         null,
@@ -448,55 +463,25 @@ String _day(DateTime d) => weekdayName(d);
       final PlannedSession p = _find(t, a.session);
       final SessionSpec spec = p.snapshot.spec;
       if (a.step >= spec.steps.length) throw const _Refused('no_step');
-      int index = 0;
       StepSpec? changedStep;
-      StepSpec adjust(StepSpec x) {
-        if (index++ != a.step) return x;
-        return changedStep = StepSpec(
-          variant: x.variant,
-          name: x.name,
-          sets: a.sets ?? x.sets,
-          reps: a.reps ?? x.reps,
-          restSec: a.restSec ?? x.restSec,
-          seconds: a.seconds ?? x.seconds,
-          zone: a.zone ?? x.zone,
-          cue: x.cue,
-        );
-      }
-
-      final List<StepSpec> warmup = spec.warmup.map(adjust).toList();
-      final List<GroupSpec> groups = <GroupSpec>[
-        for (final GroupSpec g in spec.groups)
-          () {
-            final List<StepSpec> steps = g.steps.map(adjust).toList();
-            final bool holds = steps.any(
-              (StepSpec x) => identical(x, changedStep),
-            );
-            return GroupSpec(
-              rounds: holds && a.rounds != null ? a.rounds! : g.rounds,
-              steps: steps,
-            );
-          }(),
-      ];
+      final SessionSpec changed = spec.withSteps(
+        (int index, StepSpec x) =>
+            index == a.step ? changedStep = adjusted(x, a) : x,
+        rounds: (int _, GroupSpec g, List<StepSpec> steps) =>
+            a.rounds != null &&
+                steps.any((StepSpec x) => identical(x, changedStep))
+            ? a.rounds!
+            : g.rounds,
+      );
       if (a.rounds != null &&
-          changedStep != null &&
-          !groups.any(
+          !changed.groups.any(
             (GroupSpec g) =>
                 g.steps.any((StepSpec x) => identical(x, changedStep)),
           )) {
         throw const _Refused('rounds');
       }
-      final List<StepSpec> cooldown = spec.cooldown.map(adjust).toList();
-      final SessionSpec changed = SessionSpec(
-        kind: spec.kind,
-        title: spec.title,
-        warmup: warmup,
-        groups: groups,
-        cooldown: cooldown,
-        why: spec.why,
-      );
       return (
-        _replaced(t, p, changed, menu),
+        _replaced(t, p, changed, menu, loads),
         'Changed ${changedStep?.name ?? menu[changedStep!.variant]?.name ?? 'a step'} '
             'in ${spec.title}',
         null,
@@ -883,6 +868,9 @@ String _day(DateTime d) => weekdayName(d);
     case EndSession():
       throw const _Refused('no_live');
 
+    case Decide():
+      throw const _Refused('no_breach');
+
     case RefusedAction(:final String reason):
       throw _Refused(reason);
   }
@@ -1006,9 +994,15 @@ CoachState _replaced(
   PlannedSession p,
   SessionSpec spec,
   CoachMenu menu,
+  CoachLoads? loads,
 ) {
-  final String? why = checkSession(spec, menu);
-  if (why != null) throw _Refused(why);
+  final String? why = checkSession(spec, menu, loads: loads);
+  if (why != null) {
+    throw _Refused(
+      why,
+      why == 'load' ? loadHint(spec.steps, menu, loads) : null,
+    );
+  }
   final PlannedSession next = PlannedSession(
     p.ref,
     SessionSnapshot(
@@ -1056,26 +1050,8 @@ int _highestOrdinal(
 /// A coach's session placed under [ref], its names filled in from the menu
 /// so the snapshot reads even if a variant is withdrawn.
 PlannedSession _placed(SessionSpec spec, SessionRef ref, CoachMenu menu) {
-  StepSpec named(StepSpec x) => StepSpec(
-    variant: x.variant,
-    name: menu[x.variant]?.name ?? x.name,
-    sets: x.sets,
-    reps: x.reps,
-    restSec: x.restSec,
-    seconds: x.seconds,
-    zone: x.zone,
-    cue: x.cue,
-  );
-  final SessionSpec filled = SessionSpec(
-    kind: spec.kind,
-    title: spec.title,
-    warmup: spec.warmup.map(named).toList(),
-    groups: <GroupSpec>[
-      for (final GroupSpec g in spec.groups)
-        GroupSpec(rounds: g.rounds, steps: g.steps.map(named).toList()),
-    ],
-    cooldown: spec.cooldown.map(named).toList(),
-    why: spec.why,
+  final SessionSpec filled = spec.withSteps(
+    (int _, StepSpec x) => x.copyWith(name: menu[x.variant]?.name),
   );
   final DateTime d = ref.day;
   return PlannedSession(
@@ -1086,4 +1062,38 @@ PlannedSession _placed(SessionSpec spec, SessionRef ref, CoachMenu menu) {
       minutes: estimateMinutes(spec, menu),
     ),
   );
+}
+
+/// [x] with [a]'s doses, load and bounds; a sequence of moves keeps its
+/// shares of a new time (`movesFor`).
+StepSpec adjusted(StepSpec x, AdjustDose a) => x.copyWith(
+  sets: a.sets,
+  reps: a.reps,
+  restSec: a.restSec,
+  seconds: a.seconds,
+  zone: a.zone,
+  kg: a.kg,
+  bounds: a.bounds,
+  moves: a.seconds == null ? null : movesFor(x.moves, a.seconds!),
+);
+
+String _kgWord(double kg) => kg == kg.roundToDouble() ? '${kg.round()}' : '$kg';
+
+/// What a `load` refusal says beside its code: the first of [steps] whose
+/// load the kit cannot be set to, with the two nearest it can. Null when
+/// no step is at fault that way (a load on an exercise that takes none).
+String? loadHint(List<StepSpec> steps, CoachMenu menu, CoachLoads? loads) {
+  for (final StepSpec step in steps) {
+    final double? kg = step.kg;
+    final MenuItem? item = menu[step.variant];
+    final LoadKind? kind = item?.load;
+    final List<double>? list = loads?[kind];
+    if (kg == null || kind == null || list == null) continue;
+    if (loads!.allows(kind, kg)) continue;
+    final List<double> near = nearestLoads(list, kg);
+    if (near.isEmpty) return '${item!.name}: the kit has no load for it';
+    return '${item!.name}: ${_kgWord(kg)} kg is not a load the kit makes; '
+        'nearest ${near.map(_kgWord).join(' or ')} kg';
+  }
+  return null;
 }

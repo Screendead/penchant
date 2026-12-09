@@ -73,7 +73,7 @@ final coachHealthShareProvider = FutureProvider.autoDispose<CoachHealthShare?>((
     }
   }
   Map<DateTime, double> weight = const <DateTime, double>{};
-  if (words >= coachHealthWords &&
+  if (words >= coachHealthDetailWords &&
       defaultTargetPlatform != TargetPlatform.macOS) {
     final DateTime today = ref.watch(todayProvider);
     final HealthSource source = ref.watch(healthSourceProvider);

@@ -5,11 +5,13 @@
 // the checks against the stored plan, memory and ledger are the applier's.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/loads.dart';
 
 /// The most actions one reply may carry; the rest are refused.
 const int maxActionsPerReply = 12;
@@ -75,6 +77,7 @@ sealed class CoachAction {
     'set_block',
     'record_retest',
     'end_session',
+    'decide',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -105,6 +108,7 @@ sealed class CoachAction {
       'set_block' => SetBlock._read(m),
       'record_retest' => RecordRetest._read(m),
       'end_session' => EndSession._read(m),
+      'decide' => Decide._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -281,7 +285,8 @@ final class SwapExercise extends CoachAction {
 }
 
 /// New doses for one step of one session, by its index in
-/// [SessionSpec.steps]; `rounds` applies to the step's group.
+/// [SessionSpec.steps]; `rounds` applies to the step's group, and `bounds`
+/// replaces the step's.
 final class AdjustDose extends CoachAction {
   const AdjustDose({
     required this.session,
@@ -292,6 +297,9 @@ final class AdjustDose extends CoachAction {
     this.seconds,
     this.zone,
     this.rounds,
+    this.kg,
+    this.bounds,
+    this.unread,
   });
 
   final SessionRef session;
@@ -302,6 +310,14 @@ final class AdjustDose extends CoachAction {
   final int? seconds;
   final Zone? zone;
   final int? rounds;
+
+  /// The load of one implement, in kilograms.
+  final double? kg;
+  final StepBounds? bounds;
+
+  /// The refusal for a load or bounds given that did not read (`load`,
+  /// `bounds`): [checkAction] returns it. Never written.
+  final String? unread;
 
   @override
   String get type => 'adjust_dose';
@@ -317,6 +333,8 @@ final class AdjustDose extends CoachAction {
     'seconds': ?seconds,
     'zone': ?zone?.toJson(),
     'rounds': ?rounds,
+    if (kg case final double k) 'kg': (k * 100).round() / 100,
+    'bounds': ?bounds?.toJson(),
   };
 
   static AdjustDose? _read(Map<String, Object?> m) {
@@ -324,15 +342,24 @@ final class AdjustDose extends CoachAction {
     final int? step = intIn(m['step'], 0, maxSessionSteps - 1);
     if (s == null || step == null) return null;
     final Object? reps = m['reps'];
+    final double? kg = stepKgIn(m['kg']);
+    final StepBounds? bounds = StepBounds.fromJson(m['bounds']);
     final AdjustDose a = AdjustDose(
       session: s,
       step: step,
       sets: intIn(m['sets'], 1, 6),
       reps: reps is String && repsInBounds(reps) ? reps : null,
       restSec: intIn(m['restSec'], 0, 600),
-      seconds: intIn(m['seconds'], 10, 7200),
+      seconds: intIn(m['seconds'], 10, maxStepSeconds),
       zone: Zone.fromJson(m['zone']),
       rounds: intIn(m['rounds'], 1, 12),
+      kg: kg,
+      bounds: bounds,
+      unread: m['kg'] != null && kg == null
+          ? 'load'
+          : m['bounds'] != null && bounds == null
+          ? 'bounds'
+          : null,
     );
     // A field given but out of bounds refuses the whole action, as does an
     // action that changes nothing.
@@ -353,6 +380,9 @@ final class AdjustDose extends CoachAction {
       a.seconds,
       a.zone,
       a.rounds,
+      a.kg,
+      a.bounds,
+      a.unread,
     ].any((Object? v) => v != null);
     return any ? a : null;
   }
@@ -1018,6 +1048,50 @@ final class EndSession extends CoachAction {
   }
 }
 
+/// What to do about a bound broken in the session under way, with its
+/// reason: the coach's answer to a turn whose `live` carries a breach, and
+/// refused as `no_breach` anywhere else. It leaves no undo.
+final class Decide extends CoachAction {
+  const Decide({required this.verdict, required this.why, this.restSec});
+
+  final BreachVerdict verdict;
+
+  /// 1 to 240 characters, shown on the breach panel.
+  final String why;
+
+  /// How long to rest, 15 to 600 seconds: [BreachVerdict.rest] needs it.
+  final int? restSec;
+
+  @override
+  String get type => 'decide';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'verdict': verdict.wire,
+    'why': why,
+    'restSec': ?restSec,
+  };
+
+  static Decide? _read(Map<String, Object?> m) {
+    final BreachVerdict? verdict = BreachVerdict.read(m['verdict']);
+    final String? why = textIn(m['why'], 240);
+    if (verdict == null || why == null) return null;
+    return Decide(
+      verdict: verdict,
+      why: why,
+      restSec: intIn(m['restSec'], 15, 600),
+    );
+  }
+}
+
+/// [actions] as a reply to a breach reads them: an `end_session` there is
+/// the decision to end.
+List<CoachAction> breachReply(List<CoachAction> actions) => <CoachAction>[
+  for (final CoachAction a in actions)
+    a is EndSession ? Decide(verdict: BreachVerdict.end, why: a.why) : a,
+];
+
 /// The Monday of [day]'s week.
 DateTime mondayOf(DateTime day) =>
     addDays(startOfDay(day), -(day.weekday - DateTime.monday));
@@ -1025,12 +1099,16 @@ DateTime mondayOf(DateTime day) =>
 /// Why [action] cannot be applied whatever the stored state, or null: the
 /// checks of docs/fitness/coach-contract.md that need only the menu and the
 /// clock. Past days are never touched. A notification may name none of
-/// [habits].
+/// [habits]. A step's load must be one of [loads], where the person set
+/// their kit's up. [breach] is the breach the turn was asked about, which
+/// a `decide` needs.
 String? checkAction(
   CoachAction action,
   CoachMenu menu,
   DateTime now, {
   Iterable<String> habits = const <String>[],
+  CoachLoads? loads,
+  BreachKind? breach,
 }) {
   final DateTime today = startOfDay(now);
   bool past(DateTime day) => daysBetween(today, day) < 0;
@@ -1052,7 +1130,7 @@ String? checkAction(
         if (past(p.day)) return 'past';
         perDay[p.day] = (perDay[p.day] ?? 0) + 1;
         if (perDay[p.day]! > 2) return 'per_day';
-        final String? why = checkSession(p.session, menu);
+        final String? why = checkSession(p.session, menu, loads: loads);
         if (why != null) return why;
       }
     case MoveSession(:final SessionRef session, :final DateTime to):
@@ -1075,8 +1153,16 @@ String? checkAction(
         return 'kind';
       }
       if (from == to) return 'same';
-    case AdjustDose(:final SessionRef session):
+    case AdjustDose(:final SessionRef session, :final String? unread):
       if (past(session.day)) return 'past';
+      if (unread != null) return unread;
+    case Decide(:final BreachVerdict verdict, :final int? restSec):
+      if (breach == null) return 'no_breach';
+      if (verdict == BreachVerdict.rest && restSec == null) return 'rest_sec';
+      if (breach == BreachKind.hrStop &&
+          (verdict == BreachVerdict.carryOn || verdict == BreachVerdict.push)) {
+        return 'stop_verdict';
+      }
     case LogMeal(:final DateTime day):
       if (daysBetween(day, today) > 6) return 'too_old';
       if (daysBetween(today, day) > 0) return 'future';

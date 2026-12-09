@@ -3,7 +3,9 @@
 // rules can be tested off the screen.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/session_spec.dart' show StepSpec;
+import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart';
@@ -25,6 +27,10 @@ SessionLog loggedSession({
   Felt? felt,
   String? makesUp,
   List<SetLog> results = const <SetLog>[],
+  SessionFeedback? feedback,
+  List<BreachRecord> breaches = const <BreachRecord>[],
+  DateTime? startedAt,
+  List<StepMark> timeline = const <StepMark>[],
 }) {
   final bool happened = outcome != SessionOutcome.skipped;
   return SessionLog(
@@ -35,10 +41,18 @@ SessionLog loggedSession({
     loggedAt: now,
     effort: happened ? effort : null,
     feltAfter: happened ? felt : null,
-    served: snapshotOf(servedInPlayer[session.plan] ?? session.plan),
+    served: snapshotOf(servedInPlayer[session.plan] ?? session.plan)?.forLog,
     ref: makesUp == null ? session.ref : null,
     makesUp: makesUp,
     results: happened ? results.take(maxSetResults).toList() : const <SetLog>[],
+    feedback: happened && feedback?.isEmpty == false ? feedback : null,
+    breaches: happened
+        ? breaches.take(maxLogBreaches).toList()
+        : const <BreachRecord>[],
+    startedAt: happened ? startedAt : null,
+    timeline: happened
+        ? timeline.take(maxTimelineMarks).toList()
+        : const <StepMark>[],
   );
 }
 

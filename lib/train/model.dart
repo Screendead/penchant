@@ -3,8 +3,11 @@
 // session shape mirrors WorkoutKit's CustomWorkout (warm-up, repeated
 // groups, cool-down) so the Watch hand-off is a direct translation.
 
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/read.dart' show intIn, mapIn;
 import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
+import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/loads.dart';
 
 /// What a session trains. `snack` is a few minutes of movement in the day,
 /// never sent to the Watch.
@@ -36,6 +39,27 @@ class Target {
   final double high;
 }
 
+/// One move of a timed step that holds several, shown in turn inside the
+/// one step (docs/fitness/coach-contract.md, "Moves").
+class BlockMove {
+  const BlockMove({
+    required this.variant,
+    required this.name,
+    required this.duration,
+    this.figure,
+    this.cue,
+  });
+
+  /// The move's menu id.
+  final String variant;
+  final String name;
+  final Duration duration;
+
+  /// One of `figureIds`; null draws the generic one.
+  final String? figure;
+  final String? cue;
+}
+
 /// One step: a timed stretch of work or rest, or one strength exercise.
 class Block {
   const Block({
@@ -50,6 +74,10 @@ class Block {
     this.figure,
     this.howTo = const <String>[],
     this.variant,
+    this.kg,
+    this.load,
+    this.bounds,
+    this.moves = const <BlockMove>[],
   });
 
   /// Shown on the Watch as the step's name, so short: "Easy pace",
@@ -79,6 +107,41 @@ class Block {
   /// The coach's menu id (lib/train/coach/menu.dart); null on a block built
   /// before ids, which snapshotOf reads from its figure.
   final String? variant;
+
+  /// The load the coach set for one implement, in kilograms: each dumbbell
+  /// or kettlebell, a bar with its plates, a machine's stack.
+  final double? kg;
+
+  /// Which of the kit's loads the exercise takes; null for bodyweight, a
+  /// band or a timed step.
+  final LoadKind? load;
+
+  /// The ranges the coach holds the step to; null leaves it to the
+  /// device's defaults.
+  final StepBounds? bounds;
+
+  /// A timed step's moves in turn, their lengths adding up to [duration];
+  /// empty for a step that is one move.
+  final List<BlockMove> moves;
+
+  /// This block with the doses given; everything else it holds stays.
+  Block copyWith({String? name, int? sets, Target? target}) => Block(
+    name: name ?? this.name,
+    duration: duration,
+    sets: sets ?? this.sets,
+    reps: reps,
+    restSeconds: restSeconds,
+    target: target ?? this.target,
+    needs: needs,
+    cue: cue,
+    figure: figure,
+    howTo: howTo,
+    variant: variant,
+    kg: kg,
+    load: load,
+    bounds: bounds,
+    moves: moves,
+  );
 }
 
 /// Blocks repeated `iterations` times, as WorkoutKit's IntervalBlock.
@@ -99,6 +162,7 @@ class SessionPlan {
     this.groups = const <BlockGroup>[],
     this.cooldown = const <Block>[],
     this.why,
+    this.hrStop,
   });
 
   /// Stable across releases, e.g. `n-w03-int`: logs refer to it.
@@ -114,6 +178,31 @@ class SessionPlan {
 
   /// One or two sentences on why this session, today, in plain words.
   final String? why;
+
+  /// The heart rate at which the session stops whatever the step, in whole
+  /// percent of the person's maximum; null leaves it to the device's
+  /// default.
+  final int? hrStop;
+
+  /// This session with the parts given; everything else it holds stays.
+  SessionPlan copyWith({
+    String? key,
+    int? minutes,
+    List<Block>? warmup,
+    List<BlockGroup>? groups,
+    List<Block>? cooldown,
+    String? why,
+  }) => SessionPlan(
+    key: key ?? this.key,
+    kind: kind,
+    title: title,
+    minutes: minutes ?? this.minutes,
+    warmup: warmup ?? this.warmup,
+    groups: groups ?? this.groups,
+    cooldown: cooldown ?? this.cooldown,
+    why: why ?? this.why,
+    hrStop: hrStop,
+  );
 }
 
 enum Equipment {
@@ -132,11 +221,20 @@ enum Equipment {
 /// The Health switch's words: 1 named the weekly summary, 2 adds daily steps
 /// and workout minutes, 3 each workout (type, time, minutes, distance and
 /// average heart rate), each session's heart rate against its target and
-/// the weekly body weight trend.
-const int coachHealthWords = 3;
+/// the weekly body weight trend, 4 the heart rate during a session when it
+/// leaves the range the coach set.
+const int coachHealthWords = 4;
 
 /// The words version that daily steps and workout minutes need.
 const int coachHealthSeriesWords = 2;
+
+/// The words version that each workout, each session's heart rate against
+/// its target and the weight trend need.
+const int coachHealthDetailWords = 3;
+
+/// The words version that the heart rate during a session needs: the
+/// request's `live.hr`, and the measured value of a heart-rate breach.
+const int coachHealthLiveWords = 4;
 
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
@@ -155,6 +253,7 @@ class TrainingProfile {
     this.coachSeesHealth = false,
     this.coachHealthSeen = 0,
     this.liftsInPounds = false,
+    this.kit,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -190,11 +289,15 @@ class TrainingProfile {
   final bool coachSeesHealth;
 
   /// The version of the Health switch's words the person last agreed to:
-  /// below [coachHealthWords], the coach gets the weekly summary alone.
+  /// the coach gets only what the words at that version named.
   final int coachHealthSeen;
 
   /// Weights in the session player in pounds; stored in kilograms either way.
   final bool liftsInPounds;
+
+  /// The loads the dumbbells and kettlebells can be set to; null until the
+  /// person sets them up, and then any load is taken.
+  final KitLoads? kit;
 
   TrainingProfile copyWith({
     DateTime? weekSetAt,
@@ -211,6 +314,7 @@ class TrainingProfile {
     bool? coachSeesHealth,
     int? coachHealthSeen,
     bool? liftsInPounds,
+    KitLoads? kit,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -226,6 +330,7 @@ class TrainingProfile {
     coachSeesHealth: coachSeesHealth ?? this.coachSeesHealth,
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
+    kit: kit ?? this.kit,
   );
 }
 
@@ -278,6 +383,47 @@ class SetLog {
 }
 
 enum SessionOutcome { done, partial, skipped }
+
+/// Most marks a log's timeline keeps.
+const int maxTimelineMarks = 80;
+
+/// What a session was doing from [atSec] seconds after its start: the step
+/// at [step] in `SessionSpec.steps`, or with [rest] the rest that followed
+/// it.
+class StepMark {
+  const StepMark({required this.step, required this.atSec, this.rest = false});
+
+  final int step;
+  final int atSec;
+  final bool rest;
+
+  /// The log's `tl`: for each mark its step (plus 100 for a rest) and its
+  /// seconds, one flat list.
+  static List<int> toStored(List<StepMark> marks) => <int>[
+    for (final StepMark m in marks.take(maxTimelineMarks))
+      if (m.step >= 0 &&
+          m.step <= 19 &&
+          m.atSec >= 0 &&
+          m.atSec <= 86400) ...<int>[m.rest ? m.step + 100 : m.step, m.atSec],
+  ];
+
+  /// Never throws; a pair that will not read is left out.
+  static List<StepMark> fromStored(Object? json) {
+    if (json is! List) return const <StepMark>[];
+    final List<StepMark> out = <StepMark>[];
+    for (
+      int i = 0;
+      i + 1 < json.length && out.length < maxTimelineMarks;
+      i += 2
+    ) {
+      final int? at = intIn(json[i + 1], 0, 86400);
+      final int? step = intIn(json[i], 0, 19) ?? intIn(json[i], 100, 119);
+      if (at == null || step == null) continue;
+      out.add(StepMark(step: step % 100, atSec: at, rest: step >= 100));
+    }
+    return out;
+  }
+}
 
 /// A session's heart rate from its Health workout, read on the device:
 /// minutes against each step's heart-rate target, and the beats per minute.
@@ -371,6 +517,10 @@ class SessionLog {
     this.makesUp,
     this.results = const <SetLog>[],
     this.heart,
+    this.feedback,
+    this.breaches = const <BreachRecord>[],
+    this.startedAt,
+    this.timeline = const <StepMark>[],
   });
 
   final String id;
@@ -403,11 +553,39 @@ class SessionLog {
   /// Heart rate from the matching Health workout, once one was found.
   final SessionHeart? heart;
 
+  /// What the person said of the session afterwards.
+  final SessionFeedback? feedback;
+
+  /// The bounds broken during the session and what was decided, at most
+  /// [maxLogBreaches].
+  final List<BreachRecord> breaches;
+
+  /// When Start was tapped in the player; null on a session logged without
+  /// it.
+  final DateTime? startedAt;
+
+  /// Where the session was from [startedAt] on, at most
+  /// [maxTimelineMarks]: what the history graph shades the heart rate by.
+  /// Never sent.
+  final List<StepMark> timeline;
+
   SessionLog withNextDay(Felt felt) => _with(feltNextDay: felt);
 
   SessionLog withHeart(SessionHeart heart) => _with(heart: heart);
 
-  SessionLog _with({Felt? feltNextDay, SessionHeart? heart}) => SessionLog(
+  /// This log with its sets corrected.
+  SessionLog withResults(List<SetLog> results) =>
+      _with(results: results.take(maxSetResults).toList());
+
+  SessionLog withFeedback(SessionFeedback feedback) =>
+      _with(feedback: feedback);
+
+  SessionLog _with({
+    Felt? feltNextDay,
+    SessionHeart? heart,
+    List<SetLog>? results,
+    SessionFeedback? feedback,
+  }) => SessionLog(
     id: id,
     sessionKey: sessionKey,
     plannedFor: plannedFor,
@@ -420,8 +598,12 @@ class SessionLog {
     served: served,
     ref: ref,
     makesUp: makesUp,
-    results: results,
+    results: results ?? this.results,
     heart: heart ?? this.heart,
+    feedback: feedback ?? this.feedback,
+    breaches: breaches,
+    startedAt: startedAt,
+    timeline: timeline,
   );
 }
 

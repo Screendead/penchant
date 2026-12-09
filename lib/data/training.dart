@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart' show programmeWeeks;
 
@@ -35,6 +38,7 @@ const String notifyField = 'notify';
 const String coachSeesHealthField = 'coachSeesHealth';
 const String coachHealthSeenField = 'coachHealthSeen';
 const String liftsInPoundsField = 'liftsInPounds';
+const String kitField = 'kit';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -53,6 +57,10 @@ const String resultsField = 'results';
 /// The most a log's sealed content may encode to; the rules refuse more.
 const int maxLogContentBytes = 4000;
 const String heartField = 'hr';
+const String feedbackField = 'fb';
+const String breachesField = 'br';
+const String startedAtField = 't0';
+const String timelineField = 'tl';
 
 const int minBirthYear = 1900;
 const int maxBirthYear = 2100;
@@ -86,24 +94,26 @@ Set<T> _names<T extends Enum>(List<T> values, Object? value) => <T>{
 };
 
 /// The profile's sealed content.
-Map<String, Object?> trainingProfileContent(TrainingProfile p) =>
-    <String, Object?>{
-      gateField: 'normal',
-      weekSetAtField: p.weekSetAt.toUtc().millisecondsSinceEpoch,
-      startedOnField: dayKey(p.startedOn),
-      startWeekField: ?p.startWeek,
-      birthYearField: p.birthYear,
-      restingHrField: ?p.restingHr,
-      bodyKgField: ?p.bodyKg,
-      trainAtMinuteField: p.trainAtMinute,
-      weekdaysField: (p.weekdays.toList()..sort()),
-      equipmentField: <String>[for (final Equipment e in p.equipment) e.name],
-      cardioField: p.cardio.name,
-      notifyField: p.notify,
-      coachSeesHealthField: p.coachSeesHealth,
-      if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
-      if (p.liftsInPounds) liftsInPoundsField: true,
-    };
+Map<String, Object?> trainingProfileContent(
+  TrainingProfile p,
+) => <String, Object?>{
+  gateField: 'normal',
+  weekSetAtField: p.weekSetAt.toUtc().millisecondsSinceEpoch,
+  startedOnField: dayKey(p.startedOn),
+  startWeekField: ?p.startWeek,
+  birthYearField: p.birthYear,
+  restingHrField: ?p.restingHr,
+  bodyKgField: ?p.bodyKg,
+  trainAtMinuteField: p.trainAtMinute,
+  weekdaysField: (p.weekdays.toList()..sort()),
+  equipmentField: <String>[for (final Equipment e in p.equipment) e.name],
+  cardioField: p.cardio.name,
+  notifyField: p.notify,
+  coachSeesHealthField: p.coachSeesHealth,
+  if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
+  if (p.liftsInPounds) liftsInPoundsField: true,
+  if (p.kit case final KitLoads kit when !kit.isEmpty) kitField: kit.toJson(),
+};
 
 /// Never throws. Null when the start day or the birth year will not read:
 /// without them there is no programme. Any other missing or out-of-range
@@ -150,6 +160,10 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
     coachSeesHealth: coachSeesHealth == true,
     coachHealthSeen: _intIn(content[coachHealthSeenField], 0, 100) ?? 0,
     liftsInPounds: content[liftsInPoundsField] == true,
+    kit: switch (KitLoads.fromJson(content[kitField])) {
+      KitLoads(isEmpty: true) => null,
+      final KitLoads kit => kit,
+    },
   );
 }
 
@@ -165,25 +179,32 @@ class SessionLogContent {
   final String? zone;
   final DateTime? feltNextDayAt;
 
-  /// The content, fitted to [maxLogContentBytes]: past it, the snapshot's
-  /// cues go, then its step names (the ids stay), then its why, then the
-  /// note is cut.
+  /// The content, fitted to [maxLogContentBytes]: past it the timeline goes,
+  /// then the breaches, then the snapshot's cues, its step names (the ids
+  /// stay), its why and its steps' moves, and then the note is cut. The
+  /// snapshot never holds the steps' bounds: they are the plan's.
   Map<String, Object?> toMap() {
-    final Map<String, Object?> full = _map(log.served?.toJson());
-    if (_fits(full)) return full;
-    final Map<String, Object?>? served = log.served?.toJson();
+    final Map<String, Object?>? served = log.served?.forLog.toJson();
+    Map<String, Object?> m = _map(served);
+    if (_fits(m)) return m;
+    m
+      ..remove(startedAtField)
+      ..remove(timelineField);
+    if (_fits(m)) return m;
+    m.remove(breachesField);
+    if (_fits(m)) return m;
     if (served != null) {
-      _dropStepKey(served, 'cue');
-      Map<String, Object?> m = _map(served);
-      if (_fits(m)) return m;
-      _dropStepKey(served, 'name');
-      m = _map(served);
-      if (_fits(m)) return m;
-      (served['spec']! as Map<String, Object?>).remove('why');
-      m = _map(served);
-      if (_fits(m)) return m;
+      final List<void Function()> drops = <void Function()>[
+        () => _dropStepKey(served, 'cue'),
+        () => _dropStepKey(served, 'name'),
+        () => (served['spec']! as Map<String, Object?>).remove('why'),
+        () => _dropStepKey(served, 'moves'),
+      ];
+      for (final void Function() drop in drops) {
+        drop();
+        if (_fits(m)) return m;
+      }
     }
-    final Map<String, Object?> m = _map(served);
     final String? note = log.note;
     if (note == null) return m;
     final List<int> noteBytes = utf8.encode(note);
@@ -244,6 +265,15 @@ class SessionLogContent {
         for (final SetLog r in log.results.take(maxSetResults)) r.toJson(),
       ],
     heartField: ?log.heart?.toJson(),
+    if (log.feedback case final SessionFeedback f when !f.isEmpty)
+      feedbackField: f.toStored(),
+    if (log.breaches.isNotEmpty)
+      breachesField: <Map<String, Object?>>[
+        for (final BreachRecord b in log.breaches.take(maxLogBreaches))
+          b.toJson(),
+      ],
+    startedAtField: ?log.startedAt?.toUtc().millisecondsSinceEpoch,
+    if (log.timeline.isNotEmpty) timelineField: StepMark.toStored(log.timeline),
   };
 
   /// Never throws. Null when the session's key, day or outcome will not
@@ -278,6 +308,14 @@ class SessionLogContent {
               ?SetLog.fromJson(r),
         ],
         heart: SessionHeart.fromJson(content[heartField]),
+        feedback: SessionFeedback.fromStored(content[feedbackField]),
+        breaches: <BreachRecord>[
+          if (content[breachesField] case final List<Object?> raw)
+            for (final Object? b in raw.take(maxLogBreaches))
+              ?BreachRecord.fromJson(b),
+        ],
+        startedAt: readWrittenAt(content[startedAtField]),
+        timeline: StepMark.fromStored(content[timelineField]),
       ),
       zone: readZone(content[zoneField]),
       feltNextDayAt: readWrittenAt(content[feltNextDayAtField]),

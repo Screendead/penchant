@@ -32,6 +32,10 @@ enum CoachTrigger {
 
   /// The person tapped Retry on a failed turn.
   retry,
+
+  /// A bound broke in the session under way; the request's `live` says
+  /// which.
+  breach,
 }
 
 /// What the device did with one action.
