@@ -451,8 +451,16 @@ final class TrainWorkout: NSObject, ObservableObject {
     case .paused:
       face?.held = builder?.elapsedTime ?? 0
       face?.phase = .paused
-    case .stopped, .ended:
-      // The iPhone stopped it, or another app's workout took the watch.
+    case .stopped:
+      // The iPhone stopped it. Its word on whether to save travels beside
+      // the stop and may land after it.
+      Task {
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        await finish(save: nil)
+      }
+      return
+    case .ended:
+      // Another app's workout took the watch.
       Task { await finish(save: nil) }
       return
     default:
