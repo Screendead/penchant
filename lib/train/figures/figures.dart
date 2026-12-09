@@ -886,7 +886,10 @@ FigureDef _hipThrust({bool barbell = false, bool dumbbell = false}) {
     highlight: barbell ? _both(<String>['thigh']) : <String>{'thigh'},
     trace: 'hip',
     adjust: dumbbell
-        ? (Pose p, Rig r) => p.copyWith(hand: _onHip(r) + const Offset(0.03, 0))
+        ? (Pose p, Rig r) {
+            final Offset grip = _onHip(r) + const Offset(0.03, 0);
+            return p.copyWith(hand: grip, hand2: grip);
+          }
         : null,
     back: (PropCanvas c, Rig r, double t) {
       _bench(c, -0.55, 0.06, 0.38);
@@ -1039,10 +1042,20 @@ const List<Key> _rowKeys = <Key>[
 /// A full-size plate's radius: a loaded bar on the floor sits this high.
 const double _plateRadius = 0.22;
 
-/// A barbell seen end on: the plate behind the figure.
-void _plate(PropCanvas c, Offset bar) {
-  c.circle(bar, _plateRadius, fill: false);
-  c.circle(bar, 0.12, fill: false);
+/// A barbell seen end on: the plate behind the figure. [faint] draws its rim alone, lightly, for a bar on the
+/// shoulders, where the plate would otherwise ring the head.
+void _plate(PropCanvas c, Offset bar, {bool faint = false}) {
+  if (!faint) {
+    c.circle(bar, _plateRadius, fill: false);
+    c.circle(bar, 0.12, fill: false);
+    return;
+  }
+  c.path(<Offset>[
+    for (int i = 0; i <= 40; i++)
+      bar +
+          Offset(math.cos(i * math.pi / 20), math.sin(i * math.pi / 20)) *
+              _plateRadius,
+  ], faint: true);
 }
 
 /// The bar's end, drawn over the hand that holds it.
@@ -1074,7 +1087,7 @@ FigureDef _barbellSquat({required bool front}) {
     still: 1,
     highlight: _both(<String>['thigh', 'shin']),
     trace: 'hip',
-    back: (PropCanvas c, Rig r, double t) => _plate(c, bar(r)),
+    back: (PropCanvas c, Rig r, double t) => _plate(c, bar(r), faint: true),
     front: (PropCanvas c, Rig r, double t) => _barEnd(c, bar(r)),
     extent: const Rect.fromLTRB(-0.3, 0, 0.3, 1.7),
   );
@@ -1436,7 +1449,7 @@ void _kettlebell(PropCanvas c, Offset grip, Offset down) {
 }
 
 /// A dumbbell lying across the body seen end on, resting on the hip.
-Offset _onHip(Rig r) => r['hip'] + _ahead(-_spine(r)) * 0.1;
+Offset _onHip(Rig r) => r['hip'] + _ahead(_spine(r)) * 0.1;
 
 /// Arms held so the hands stay at the chest whatever the torso's lean.
 Pose _gobletArms(Pose p) => p.copyWith(upper: p.torso - 152, fore: p.torso - 8);
