@@ -881,5 +881,6 @@ String _status(LedgerEntry e, List<SessionLog> logs) {
     return 'madeUp';
   }
   if (e.writtenOffAt != null) return 'writtenOff';
+  if (e.miss == MissCost.none && e.skip != SkipKind.owed) return 'missed';
   return 'owed';
 }

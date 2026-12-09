@@ -124,7 +124,7 @@ NutritionGuide nutritionFor(
       goal != NutritionGoal.keep ||
       _choices(state, 'goals.look').contains(goalStronger);
   _Protein p = switch (goal) {
-    NutritionGoal.lose when obese => _obesity,
+    NutritionGoal.lose || NutritionGoal.loseSlowly when obese => _obesity,
     _ when training => _training,
     _ when age >= 65 => _older,
     _ => _exercising,

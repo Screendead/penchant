@@ -72,6 +72,13 @@ void main() {
       (obese.proteinLowG, obese.proteinAimLowG, obese.proteinAimHighG),
       (96, 95, 130),
     );
+    // With a strength goal beside it too.
+    expect(
+      _guide(
+        _said(goals: <String>[goalLoseFat, goalStronger], heightCm: 160),
+      ).proteinAimHighG,
+      130,
+    );
     // No goal: 1.4–2.0 for anyone exercising; over 65, 1.2–1.6.
     expect(_guide(null).goal, NutritionGoal.keep);
     expect(_guide(null).proteinLowG, 112);

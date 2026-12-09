@@ -133,7 +133,7 @@ void main() {
             'body.waist': (IntakeKind.number, true),
             'body.sex': (IntakeKind.choice, false),
             'body.cycle': (IntakeKind.choice, false),
-            'body.pregnancy': (IntakeKind.choice, true),
+            'body.pregnancy': (IntakeKind.choice, false),
             'body.menopause': (IntakeKind.choice, false),
             'health.hrMeds': (IntakeKind.yesNo, false),
             'activity.steps': (IntakeKind.choice, false),

@@ -288,7 +288,6 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
       pregnantThird,
       hadBaby,
     ],
-    reask: true,
     askIf: _asksPregnancy,
   ),
   IntakeQuestion(
@@ -1049,7 +1048,6 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
       'After a couple of days',
       'After a week',
       'Only after a missed session',
-      'Not at all: I’ll come back',
     ],
   ),
 
