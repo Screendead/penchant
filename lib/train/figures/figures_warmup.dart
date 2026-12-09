@@ -63,7 +63,7 @@ final Map<String, FigureDef> _warmupFigures = <String, FigureDef>{
   'shoulderRolls': FigureDef(
     seconds: 1.8,
     rig: _wShoulderRolls,
-    still: 0,
+    still: 0.15,
     highlight: _both(<String>['upper']),
     trace: 'armRoot',
   ),
@@ -573,7 +573,7 @@ FigureDef _wWorldsGreatest() {
   const Offset rear = Offset(-0.78, 0.05);
   const Offset floor = Offset(0.44, 0);
   const Pose base = Pose(
-    torso: 108,
+    torso: 112,
     head: 12,
     foot: 90,
     foot2: 25,
@@ -582,7 +582,7 @@ FigureDef _wWorldsGreatest() {
     ankle: ankle,
     ankle2: rear,
   );
-  final Pose open = base.copyWith(torso: 112, head: 70, hand2: floor);
+  final Pose open = base.copyWith(head: 70, hand2: floor);
   final Offset sky = resolve(open)['shoulder'] + const Offset(0.02, 0.56);
   return _wFlow(
     <_WKey>[
@@ -652,10 +652,10 @@ FigureDef _wOpenBook() {
     frontView: true,
     back: (PropCanvas c, Rig r, double t) => c.path(
       const <Offset>[
-        Offset(-1.15, -0.8),
-        Offset(0.45, -0.8),
-        Offset(0.45, 0.8),
-        Offset(-1.15, 0.8),
+        Offset(-1.15, -0.35),
+        Offset(0.45, -0.35),
+        Offset(0.45, 0.35),
+        Offset(-1.15, 0.35),
       ],
       faint: true,
       close: true,
@@ -666,7 +666,7 @@ FigureDef _wOpenBook() {
 
 Rig _wShoulderRolls(double t) {
   final double p = 2 * math.pi * t;
-  final Offset roll = Offset(-0.09 * math.sin(p), 0.09 * math.cos(p));
+  final Offset roll = Offset(-0.1 * math.sin(p), 0.1 * math.cos(p));
   final double swing = -10 * math.sin(p);
   final Rig r = resolve(
     Pose(
