@@ -1,0 +1,556 @@
+import Foundation
+import HealthKit
+import SwiftUI
+import WatchKit
+
+// A Train session as a workout on the watch: the HKWorkoutSession and its
+// live builder, mirrored to the iPhone so Penchant's player there follows
+// it. The watch owns the workout: it records and saves it to Health, checks
+// the stop ceiling itself, and sends the heart rate every few seconds; the
+// iPhone sends the step to show (TrainCue) and may pause, resume or end it.
+// Every message is small JSON (LiveMessage), handed to
+// sendToRemoteWorkoutSession without waiting on it: the link drops and comes
+// back, and the workout never depends on it.
+@MainActor
+final class TrainWorkout: NSObject, ObservableObject {
+  static let shared = TrainWorkout()
+
+  enum Problem: Equatable {
+    // Health access for workouts was not given on this watch.
+    case health
+    case failed
+  }
+
+  // Today's sessions from the iPhone.
+  @Published private(set) var sessions: [TrainToday.Session] = []
+  // The iPhone has sent a list at some time.
+  @Published private(set) var heard = false
+  // The workout under way, and nil with none.
+  @Published private(set) var face: TrainFace?
+  @Published private(set) var summary: TrainSummary?
+  @Published private(set) var problem: Problem?
+
+  // Readings go to the iPhone no more often than this.
+  private static let sendEvery: TimeInterval = 3
+  // A workout ended from the wrist sooner than this was a mis-tap: not saved.
+  private static let worthSaving: TimeInterval = 60
+
+  private let store = HKHealthStore()
+  private var session: HKWorkoutSession?
+  private var builder: HKLiveWorkoutBuilder?
+  private var active: TrainActive?
+  private var ceiling = StopCeiling()
+  private var lastSent = Date.distantPast
+  private var mirrorTries = 0
+  private var finishing = false
+  private var live = true
+
+  // MARK: Today's list
+
+  func reload(now: Date = Date()) {
+    guard live else { return }
+    let today = WatchStore.train
+    heard = today != nil
+    sessions = today?.current(now) ?? []
+  }
+
+  func take(_ today: TrainToday?) {
+    WatchStore.train = today
+    reload()
+  }
+
+  // MARK: Starting
+
+  // A tap on one of today's sessions.
+  func start(_ planned: TrainToday.Session) {
+    guard face == nil else { return }
+    let activity = TrainActivity(kind: planned.kind, activity: planned.activity)
+    let meta = TrainActive(
+      id: planned.id, title: planned.title, kind: planned.kind, ceiling: planned.stop, max: WatchStore.train?.max,
+      by: "watch")
+    Task { await begin(HKWorkoutConfiguration(activity), meta) }
+  }
+
+  // The iPhone's player asked for it (startWatchApp). Which session it is
+  // follows in the iPhone's first message; until then it is the one of
+  // today's that runs as this activity, when there is exactly one.
+  func start(_ configuration: HKWorkoutConfiguration) {
+    guard face == nil else {
+      sendState()
+      return
+    }
+    let today = WatchStore.train
+    let matches = (today?.current(Date()) ?? []).filter {
+      HKWorkoutConfiguration(TrainActivity(kind: $0.kind, activity: $0.activity)).activityType
+        == configuration.activityType
+    }
+    let guess = matches.count == 1 ? matches[0] : nil
+    let strength = configuration.activityType == .traditionalStrengthTraining
+    let meta = TrainActive(
+      id: guess?.id, title: guess?.title ?? (strength ? "Strength" : "Workout"),
+      kind: guess?.kind ?? (strength ? "strength" : "easy"), ceiling: guess?.stop, max: today?.max, by: "phone")
+    Task { await begin(configuration, meta) }
+  }
+
+  // The app was relaunched with a workout still running.
+  func recover() {
+    store.recoverActiveWorkoutSession { session, _ in
+      Task { @MainActor in
+        guard let session else {
+          WatchStore.trainActive = nil
+          return
+        }
+        self.adopt(session)
+      }
+    }
+  }
+
+  private func authorised() async -> Bool {
+    guard HKHealthStore.isHealthDataAvailable() else { return false }
+    let workouts = HKObjectType.workoutType()
+    do {
+      try await store.requestAuthorization(
+        toShare: [workouts], read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
+    } catch {
+      return false
+    }
+    return store.authorizationStatus(for: workouts) == .sharingAuthorized
+  }
+
+  private func begin(_ configuration: HKWorkoutConfiguration, _ meta: TrainActive) async {
+    summary = nil
+    problem = nil
+    face = TrainFace(phase: .starting, title: meta.title, kind: meta.kind, max: meta.max, ceiling: meta.ceiling)
+    guard await authorised() else {
+      face = nil
+      problem = .health
+      return
+    }
+    do {
+      let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
+      let builder = session.associatedWorkoutBuilder()
+      builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
+      session.delegate = self
+      builder.delegate = self
+      hold(session, builder, meta)
+      session.prepare()
+      // Mirroring asked for before the session is prepared fails on
+      // iOS and watchOS 26 (Apple's forum thread 804276).
+      await reached(.prepared, within: 3)
+      mirror()
+      let start = Date()
+      session.startActivity(with: start)
+      try await builder.beginCollection(at: start)
+      face?.started = start
+      if face?.phase == .starting { face?.phase = .running }
+      WKInterfaceDevice.current().play(.start)
+      sendState()
+    } catch {
+      session?.end()
+      drop()
+      problem = .failed
+    }
+  }
+
+  private func adopt(_ session: HKWorkoutSession) {
+    let builder = session.associatedWorkoutBuilder()
+    builder.dataSource = HKLiveWorkoutDataSource(
+      healthStore: store, workoutConfiguration: session.workoutConfiguration)
+    session.delegate = self
+    builder.delegate = self
+    let strength = session.workoutConfiguration.activityType == .traditionalStrengthTraining
+    let meta =
+      WatchStore.trainActive
+      ?? TrainActive(
+        id: nil, title: strength ? "Strength" : "Workout", kind: strength ? "strength" : "easy", ceiling: nil,
+        max: WatchStore.train?.max, by: "watch")
+    hold(session, builder, meta)
+    var face = TrainFace(phase: .running, title: meta.title, kind: meta.kind, max: meta.max, ceiling: meta.ceiling)
+    if session.state == .paused {
+      face.phase = .paused
+      face.held = builder.elapsedTime
+    } else {
+      face.started = Date().addingTimeInterval(-builder.elapsedTime)
+    }
+    self.face = face
+    mirror()
+  }
+
+  private func hold(_ session: HKWorkoutSession, _ builder: HKLiveWorkoutBuilder, _ meta: TrainActive) {
+    self.session = session
+    self.builder = builder
+    active = meta
+    WatchStore.trainActive = meta
+    ceiling = StopCeiling(ceiling: meta.ceiling)
+    mirrorTries = 0
+    finishing = false
+    lastSent = .distantPast
+  }
+
+  private func drop() {
+    session = nil
+    builder = nil
+    active = nil
+    face = nil
+    WatchStore.trainActive = nil
+  }
+
+  private func reached(_ state: HKWorkoutSessionState, within seconds: Double) async {
+    for _ in 0..<Int(seconds * 10) {
+      if session?.state == state { return }
+      try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+  }
+
+  // MARK: The link to the iPhone
+
+  private func mirror() {
+    guard let session, [.prepared, .running, .paused].contains(session.state) else { return }
+    mirrorTries += 1
+    session.startMirroringToCompanionDevice { [weak self] started, _ in
+      Task { @MainActor in
+        guard let self, self.session === session, !self.finishing else { return }
+        if started {
+          self.face?.linked = true
+          self.sendState()
+        } else if self.mirrorTries < 6 {
+          try? await Task.sleep(nanoseconds: 5_000_000_000)
+          if self.session === session, self.face?.linked == false { self.mirror() }
+        }
+      }
+    }
+  }
+
+  private func send(_ message: LiveMessage) {
+    guard let session, session.state != .notStarted, mirrorTries > 0 else { return }
+    var message = message
+    message.id = active?.id
+    session.sendToRemoteWorkoutSession(data: message.data) { _, _ in }
+  }
+
+  private func stateWord() -> String {
+    switch face?.phase {
+    case .running: return "running"
+    case .paused: return "paused"
+    case .saving: return "ended"
+    default: return "starting"
+    }
+  }
+
+  private func stamp(_ message: inout LiveMessage) {
+    message.st = stateWord()
+    message.t0 = builder?.startDate?.timeIntervalSince1970
+    message.by = active?.by
+  }
+
+  private func sendState() {
+    var message = LiveMessage(.state)
+    stamp(&message)
+    message.at = Date().timeIntervalSince1970
+    message.ceiling = ceiling.ceiling
+    send(message)
+  }
+
+  private func say(_ command: LiveMessage.Command) {
+    var message = LiveMessage(.command)
+    message.c = command.rawValue
+    message.at = Date().timeIntervalSince1970
+    send(message)
+  }
+
+  private func took(_ message: LiveMessage) {
+    face?.linked = true
+    switch message.kindRead {
+    case .hello:
+      sendState()
+    case .begin:
+      guard var meta = active else { return }
+      meta.id = message.id ?? meta.id
+      meta.title = message.title ?? meta.title
+      meta.kind = message.kind ?? meta.kind
+      meta.ceiling = message.ceiling
+      meta.max = message.max ?? meta.max
+      active = meta
+      WatchStore.trainActive = meta
+      ceiling.ceiling = meta.ceiling
+      face?.title = meta.title
+      face?.kind = meta.kind
+      face?.ceiling = meta.ceiling
+      face?.max = meta.max
+      sendState()
+    case .cue:
+      guard let cue = message.cue, cue.n >= face?.cue?.n ?? .min else { return }
+      if let shown = face?.cue, (shown.title, shown.label, shown.set) != (cue.title, cue.label, cue.set) {
+        WKInterfaceDevice.current().play(.start)
+      }
+      face?.cue = cue
+    case .end:
+      Task { await finish(save: message.save) }
+    case .clear:
+      face?.stopped = nil
+    default:
+      break
+    }
+  }
+
+  // MARK: The wrist
+
+  func pause() {
+    session?.pause()
+    say(.pause)
+    WKInterfaceDevice.current().play(.click)
+  }
+
+  func resume() {
+    session?.resume()
+    say(.resume)
+    WKInterfaceDevice.current().play(.click)
+  }
+
+  func done() {
+    say(.done)
+    WKInterfaceDevice.current().play(.click)
+  }
+
+  func next() {
+    say(.next)
+    WKInterfaceDevice.current().play(.click)
+  }
+
+  func end() {
+    say(.end)
+    Task { await finish(save: nil) }
+  }
+
+  // The wearer's answer to the stop screen. The watch never ends a workout
+  // by itself: the screen stays until this, End, or the iPhone's word.
+  func carryOn() {
+    face?.stopped = nil
+    say(.resume)
+  }
+
+  func dismissSummary() {
+    summary = nil
+  }
+
+  func dismissProblem() {
+    problem = nil
+  }
+
+  // MARK: Readings
+
+  private func collected(bpm: Double?, at: Date?, kcal: Double?, heartIsNew: Bool) {
+    guard face != nil, !finishing else { return }
+    face?.kcal = kcal
+    guard let bpm, let at, bpm > 0 else { return }
+    let whole = Int(bpm.rounded())
+    face?.bpm = whole
+    guard heartIsNew else { return }
+    if face?.phase == .running, let mean = ceiling.add(bpm: whole, at: at) {
+      breached(mean, at: at)
+    }
+    let now = Date()
+    guard now.timeIntervalSince(lastSent) >= Self.sendEvery else { return }
+    lastSent = now
+    var message = LiveMessage(.vitals)
+    message.at = at.timeIntervalSince1970
+    message.bpm = whole
+    message.kcal = kcal.map { ($0 * 10).rounded() / 10 }
+    stamp(&message)
+    send(message)
+  }
+
+  private func breached(_ mean: Int, at: Date) {
+    face?.stopped = mean
+    var message = LiveMessage(.stop)
+    message.bpm = mean
+    message.at = at.timeIntervalSince1970
+    message.ceiling = ceiling.ceiling
+    send(message)
+    Task {
+      // Three strong taps, then one every 10 seconds while the rate stays
+      // over the ceiling and the screen is unanswered.
+      for _ in 0..<3 {
+        WKInterfaceDevice.current().play(.failure)
+        try? await Task.sleep(nanoseconds: 900_000_000)
+      }
+      while face?.stopped != nil {
+        try? await Task.sleep(nanoseconds: 10_000_000_000)
+        guard face?.stopped != nil, let limit = ceiling.ceiling, (face?.bpm ?? 0) >= limit else { continue }
+        WKInterfaceDevice.current().play(.notification)
+      }
+    }
+  }
+
+  // MARK: Ending
+
+  // Apple's order (Running workout sessions): stop the activity, end the
+  // collection once the session has stopped, save, then end the session.
+  private func finish(save wanted: Bool?) async {
+    guard let session, let builder, !finishing else { return }
+    finishing = true
+    face?.phase = .saving
+    face?.stopped = nil
+    let now = Date()
+    if session.state == .running || session.state == .paused {
+      session.stopActivity(with: now)
+      await reached(.stopped, within: 3)
+    }
+    let seconds = builder.elapsedTime
+    let save = wanted ?? (seconds >= Self.worthSaving)
+    let perMinute = HKUnit.count().unitDivided(by: .minute())
+    let heart = builder.statistics(for: HKQuantityType(.heartRate))
+    let avg = heart?.averageQuantity()?.doubleValue(for: perMinute)
+    let peak = heart?.maximumQuantity()?.doubleValue(for: perMinute)
+    let kcal = builder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?
+      .doubleValue(for: .kilocalorie())
+    var saved = false
+    do {
+      if save {
+        // How the iPhone tells this workout from one the Workout app saved.
+        var metadata: [String: Any] = [HKMetadataKeyWorkoutBrandName: "Penchant"]
+        if let id = active?.id { metadata[TrainWorkoutMark.sessionKey] = id }
+        try await builder.addMetadata(metadata)
+      }
+      try await builder.endCollection(at: now)
+      if save {
+        saved = try await builder.finishWorkout() != nil
+      } else {
+        builder.discardWorkout()
+      }
+    } catch {
+      saved = false
+    }
+    var message = LiveMessage(.ended)
+    message.at = now.timeIntervalSince1970
+    message.save = saved
+    message.secs = seconds.rounded()
+    message.avg = avg.map { Int($0.rounded()) }
+    message.peak = peak.map { Int($0.rounded()) }
+    message.kcal = kcal.map { ($0 * 10).rounded() / 10 }
+    message.st = "ended"
+    send(message)
+    session.end()
+    session.stopMirroringToCompanionDevice { _, _ in }
+    let title = active?.title ?? face?.title ?? ""
+    drop()
+    summary = TrainSummary(
+      title: title, saved: saved, seconds: seconds, avg: avg.map { Int($0.rounded()) },
+      peak: peak.map { Int($0.rounded()) }, kcal: kcal)
+    WKInterfaceDevice.current().play(saved ? .success : .stop)
+  }
+
+  private func changed(_ changed: HKWorkoutSession, to state: HKWorkoutSessionState) {
+    guard changed === session, !finishing else { return }
+    switch state {
+    case .running:
+      face?.started = Date().addingTimeInterval(-(builder?.elapsedTime ?? 0))
+      face?.phase = .running
+      // The start did not see the session prepared in time.
+      if mirrorTries == 0 { mirror() }
+    case .paused:
+      face?.held = builder?.elapsedTime ?? 0
+      face?.phase = .paused
+    case .stopped, .ended:
+      // The iPhone stopped it, or another app's workout took the watch.
+      Task { await finish(save: nil) }
+      return
+    default:
+      return
+    }
+    sendState()
+  }
+}
+
+extension TrainWorkout: HKWorkoutSessionDelegate {
+  nonisolated func workoutSession(
+    _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+    from fromState: HKWorkoutSessionState, date: Date
+  ) {
+    Task { @MainActor in changed(workoutSession, to: toState) }
+  }
+
+  nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+    Task { @MainActor in
+      guard workoutSession === session else { return }
+      await finish(save: nil)
+    }
+  }
+
+  nonisolated func workoutSession(
+    _ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]
+  ) {
+    let messages = data.compactMap { LiveMessage(data: $0) }
+    Task { @MainActor in
+      guard workoutSession === session else { return }
+      for message in messages { took(message) }
+    }
+  }
+
+  nonisolated func workoutSession(
+    _ workoutSession: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: Error?
+  ) {
+    Task { @MainActor in
+      guard workoutSession === session, !finishing else { return }
+      face?.linked = false
+      // The system reconnects by itself; on 26 it sometimes does not, so ask
+      // again after a moment if nothing has been heard.
+      try? await Task.sleep(nanoseconds: 5_000_000_000)
+      if workoutSession === session, face?.linked == false, mirrorTries < 6 { mirror() }
+    }
+  }
+}
+
+extension TrainWorkout: HKLiveWorkoutBuilderDelegate {
+  nonisolated func workoutBuilder(
+    _ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>
+  ) {
+    let heartType = HKQuantityType(.heartRate)
+    let heart = workoutBuilder.statistics(for: heartType)
+    let bpm = heart?.mostRecentQuantity()?.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+    let at = heart?.mostRecentQuantityDateInterval()?.end
+    let kcal = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?
+      .doubleValue(for: .kilocalorie())
+    let heartIsNew = collectedTypes.contains(heartType)
+    Task { @MainActor in collected(bpm: bpm, at: at, kcal: kcal, heartIsNew: heartIsNew) }
+  }
+
+  nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+}
+
+// HealthKit hands a workout to the app through its delegate: the iPhone's
+// start (startWatchApp), and a relaunch with a workout still running.
+final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+  func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+    Task { @MainActor in TrainWorkout.shared.start(workoutConfiguration) }
+  }
+
+  func handleActiveWorkoutRecovery() {
+    Task { @MainActor in TrainWorkout.shared.recover() }
+  }
+}
+
+#if DEBUG
+  // `-penchantDemo train-list|train-empty|train-running|train-set|train-paused|
+  // train-open|train-stop|train-saved` shows Train with made-up values and
+  // no session, for screenshots.
+  extension TrainWorkout {
+    func demo(_ name: String) -> Bool {
+      guard name.hasPrefix("train-") else { return false }
+      live = false
+      heard = true
+      let demo = TrainDemo.self
+      sessions = name == "train-empty" ? [] : demo.sessions
+      switch name {
+      case "train-running": face = demo.running()
+      case "train-set": face = demo.set()
+      case "train-paused": face = demo.paused()
+      case "train-open": face = demo.open()
+      case "train-stop": face = demo.stop()
+      case "train-saved": summary = demo.summary
+      default: break
+      }
+      return true
+    }
+  }
+#endif

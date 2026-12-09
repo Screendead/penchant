@@ -6,7 +6,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-swiftc -o "$tmp/watch-model-test" "$root/ios/PenchantWatch/WatchModel.swift" "$root/ios/Runner/WatchLink.swift" \
+swiftc -o "$tmp/watch-model-test" "$root/ios/PenchantWatch/WatchModel.swift" \
+  "$root/ios/PenchantWatch/TrainModel.swift" "$root/ios/Runner/WatchLink.swift" \
   "$root/ios/PenchantWidgets/Snapshot.swift" "$root/ios/PenchantWidgets/LogQueue.swift" \
   "$root/tools/watch-model-test/main.swift"
 "$tmp/watch-model-test"

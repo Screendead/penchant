@@ -151,11 +151,15 @@ struct WatchSeen: Codable, Equatable {
 
     private static let seenKey = "watch.seen"
     private static let ledgerKey = "watch.ledger"
+    // Today's Train sessions as LiveWorkoutChannel stored them (TrainToday's
+    // JSON), sent beside the habits under TrainToday.key.
+    static let trainKey = "watch.train"
 
     // WCSession calls on its own queue, the bridge on the main one.
     private let lock = NSLock()
     private var tally = WatchTally()
     private var sent: WatchContext?
+    private var sentTrain: Data?
 
     private var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
 
@@ -177,6 +181,7 @@ struct WatchSeen: Codable, Equatable {
     }
 
     func cleared() {
+      defaults?.removeObject(forKey: Self.trainKey)
       change { $0 = WatchTally() }
     }
 
@@ -203,18 +208,37 @@ struct WatchSeen: Codable, Equatable {
         let context = WatchContext.build(
           snapshot: Snapshot.stored(), queue: queue, tally: tally,
           received: (load(Self.seenKey) ?? WatchSeen()).received, now: Date())
-        guard context != sent else { return }
+        // Train's sessions for the day the habits are for, never for a
+        // signed-out watch; a watch app from before Train ignores the key.
+        var train: Data?
+        if context.uid != nil, let data = defaults?.data(forKey: Self.trainKey),
+          TrainToday(data: data)?.day == context.day
+        {
+          train = data
+        }
+        guard context != sent || train != sentTrain else { return }
+        var dictionary = context.dictionary
+        dictionary[TrainToday.key] = train
         do {
-          try session.updateApplicationContext(context.dictionary)
+          try session.updateApplicationContext(dictionary)
           sent = context
+          sentTrain = train
         } catch {
           NSLog("Penchant: the watch did not take the context: %@", error.localizedDescription)
+          // The habits must not wait on Train's part.
+          if train != nil, (try? session.updateApplicationContext(context.dictionary)) != nil {
+            sent = context
+            sentTrain = nil
+          }
         }
       }
     }
 
     private func resend() {
-      lock.withLock { sent = nil }
+      lock.withLock {
+        sent = nil
+        sentTrain = nil
+      }
       send()
     }
 
