@@ -130,8 +130,7 @@ final debriefVitalsProvider = StreamProvider.autoDispose
           }
           yield DebriefVitals(avgBpm: avg, peakBpm: peak, km: km);
           final DateTime? at = l.loggedAt;
-          final bool fresh =
-              at != null && clock.now().difference(at) < _fresh;
+          final bool fresh = at != null && clock.now().difference(at) < _fresh;
           if (!fresh || (avg != null && (!wantsKm || km != null))) return;
         } catch (_) {
           // Health could not say this time; the next look may.

@@ -98,10 +98,7 @@ class DebriefChangeRow extends StatelessWidget {
       if (stands != null)
         Text(stands, style: strong.copyWith(fontWeight: FontWeight.w700)),
       if (change.undone)
-        Text(
-          'Undone',
-          style: DialTypeScale.bodyS.copyWith(color: dial.muted),
-        ),
+        Text('Undone', style: DialTypeScale.bodyS.copyWith(color: dial.muted)),
     ];
     return Semantics(
       container: true,

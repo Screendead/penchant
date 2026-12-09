@@ -7,6 +7,7 @@ import 'package:tracker/train/coach/change.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart' show proactiveTriggers;
+import 'package:tracker/train/coach/rewards.dart' show MedalAward;
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/turn.dart' show logDays;
 import 'package:tracker/train/feedback.dart';
@@ -173,6 +174,7 @@ class SessionFacts {
     required this.everySet,
     required this.endedAtLimit,
     required this.exercises,
+    required this.share,
     this.kind,
     this.minutes,
     this.moved,
@@ -232,13 +234,23 @@ class SessionFacts {
     for (final SetLog r in log.results) {
       if (r.reps != null && r.kg != null) moved += r.reps! * r.kg!;
     }
+    final int? minutes = measuredMinutes(log);
+    final int plannedMinutes = log.served?.minutes ?? 0;
+    final double share = log.outcome == SessionOutcome.done
+        ? 1
+        : planned > 0 && done > 0
+        ? (done / planned).clamp(0.08, 0.92)
+        : minutes != null && plannedMinutes > 0
+        ? (minutes / plannedMinutes).clamp(0.08, 0.92)
+        : 0.5;
     return SessionFacts(
+      share: share,
       title: spec?.title ?? title ?? 'Session',
       day: log.plannedFor,
       kind: spec?.kind,
       outcome: log.outcome,
-      minutes: measuredMinutes(log),
-      plannedMinutes: log.served?.minutes ?? 0,
+      minutes: minutes,
+      plannedMinutes: plannedMinutes,
       sets: done,
       moved: moved <= 0 ? null : (inPounds ? moved / kgPerPound : moved),
       everySet:
@@ -282,7 +294,75 @@ class SessionFacts {
   /// part's steps, not the warm-up or the cool-down.
   final List<ExerciseDone> exercises;
 
+  /// How much of the session was done, 0 to 1, for its ring: 1 when
+  /// finished, else the share of its sets, or of its minutes.
+  final double share;
+
   bool get early => outcome == SessionOutcome.partial;
+
+  /// "Done. Every set.", "Done.", "12 sets done.", "18 minutes done.".
+  String get headline {
+    if (!early) return everySet ? 'Done. Every set.' : 'Done.';
+    if (sets > 0) return sets == 1 ? 'One set done.' : '$sets sets done.';
+    return switch (minutes) {
+      null => 'Part of it done.',
+      1 => 'One minute done.',
+      final int m => '$m minutes done.',
+    };
+  }
+
+  /// One quiet line under the figures of a session that stopped before its
+  /// end; null for one that finished.
+  String? get earlyLine => !early
+      ? null
+      : endedAtLimit
+      ? 'It ended at the session’s heart-rate limit. Everything before '
+            'that counts.'
+      : 'You stopped before the end. What you did counts.';
+}
+
+/// The heart-rate zone, 1 to 5, of [bpm] against a maximum of [hrMax]: a
+/// tenth of the maximum each from 60%.
+int heartZone(int bpm, int hrMax) {
+  final double share = hrMax <= 0 ? 0 : bpm / hrMax;
+  return share < 0.6
+      ? 1
+      : share < 0.7
+      ? 2
+      : share < 0.8
+      ? 3
+      : share < 0.9
+      ? 4
+      : 5;
+}
+
+/// The medals [log]'s session earned among [medals]: those awarded from
+/// when it was saved to 12 hours after, before any later session was.
+List<MedalAward> medalsOf(
+  SessionLog log,
+  Iterable<MedalAward> medals,
+  Iterable<SessionLog> logs,
+) {
+  final DateTime? at = log.loggedAt;
+  if (at == null) return const <MedalAward>[];
+  DateTime? next;
+  for (final SessionLog l in logs) {
+    final DateTime? t = l.loggedAt;
+    if (l.id != log.id &&
+        t != null &&
+        t.isAfter(at) &&
+        (next == null || t.isBefore(next))) {
+      next = t;
+    }
+  }
+  final DateTime until = at.add(const Duration(hours: 12));
+  return <MedalAward>[
+    for (final MedalAward m in medals)
+      if (!m.at.isBefore(at.subtract(const Duration(minutes: 1))) &&
+          m.at.isBefore(until) &&
+          (next == null || m.at.isBefore(next)))
+        m,
+  ];
 }
 
 /// [log]'s length in whole minutes from Start to when it was saved, else its
@@ -420,8 +500,7 @@ List<SessionBest> sessionBests(
           kind: BestKind.hold,
           variant: variant,
           title: 'Longest $name',
-          detail:
-              '${secondsWords(hold)}, up from ${secondsWords(oldHold)}',
+          detail: '${secondsWords(hold)}, up from ${secondsWords(oldHold)}',
         ),
       );
     }

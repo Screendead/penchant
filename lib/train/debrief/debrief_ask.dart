@@ -135,6 +135,9 @@ class DebriefAsks extends Notifier<Map<String, DebriefAsk>> {
   Future<void> afterFeedback(String logId) async {
     if (ref.read(coachCallProvider) == null) return;
     if (ref.read(coachStateProvider).value?.runsPlan != true) return;
+    final SessionLog? log = _log(logId);
+    if (log == null || !canAskDebrief(log, clock.now())) return;
+    if (coachSpokeSince(log, coachMessagesOf(ref))) return;
     if (!_asked.add(logId)) return;
     await _ask(logId, own: true);
   }
@@ -173,6 +176,8 @@ class DebriefAsks extends Notifier<Map<String, DebriefAsk>> {
       }
 
       await _until(settled, settleWait);
+      // Whether the coach has already answered is read off the chat.
+      await _until(() => ref.read(coachMessagesProvider).hasValue, settleWait);
       // One turn at a time: another may be the very one that answers this.
       await _until(() => !talk.busy, coachTalkTimeout);
       if (!ref.mounted) return;
@@ -247,8 +252,9 @@ List<String> undoOrder(List<ActionOutcome> outcomes, List<UndoRecord> undos) {
 
 /// Where Train's home should be once the debrief has closed: the Coach place
 /// after "Reply", Today after "Done". The home shows it and clears this.
-final debriefLeftForProvider =
-    NotifierProvider<DebriefLeftFor, TrainPlace?>(DebriefLeftFor.new);
+final debriefLeftForProvider = NotifierProvider<DebriefLeftFor, TrainPlace?>(
+  DebriefLeftFor.new,
+);
 
 class DebriefLeftFor extends Notifier<TrainPlace?> {
   @override
