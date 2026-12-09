@@ -24,6 +24,7 @@ import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_card.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart';
+import 'package:tracker/train/intake/intake_prefill.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
 
@@ -102,6 +103,7 @@ class _Scene {
     this.runsPlan = false,
     this.save = IntakeSave.saved,
     this.act,
+    this.suggestions = const <String, IntakeSuggestion>{},
   });
 
   final IntakeMode mode;
@@ -109,7 +111,31 @@ class _Scene {
   final bool runsPlan;
   final IntakeSave save;
   final Future<void> Function(WidgetTester tester)? act;
+  final Map<String, IntakeSuggestion> suggestions;
 }
+
+IntakeSuggestion _health(IntakeAnswer a, String source) =>
+    IntakeSuggestion(a, PrefillFrom.health, source);
+
+// Invented figures.
+final Map<String, IntakeSuggestion> _suggested = <String, IntakeSuggestion>{
+  'body.weight': _health(_n(88.2), 'From Apple Health, 2 days ago'),
+  'body.height': _health(_n(183), 'From Apple Health'),
+  'health.restingHr': _health(_n(58), 'From Apple Health, last 30 days'),
+  'activity.steps': _health(
+    _c(<String>['6,000 to 10,000']),
+    'From Apple Health, last 30 days',
+  ),
+  'activity.now': _health(
+    _t('About 3 workouts a week, about 140 minutes a week, mostly running.'),
+    'From Apple Health workouts, last 8 weeks',
+  ),
+  'diet.alcohol': IntakeSuggestion(
+    _n(9),
+    PrefillFrom.log,
+    'From your Penchant log, last 4 weeks',
+  ),
+};
 
 final Map<String, _Scene> _scenes = <String, _Scene>{
   'goals': _Scene(
@@ -186,6 +212,16 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     ),
     runsPlan: true,
   ),
+  'prefilled': _Scene(
+    IntakeMode.full,
+    IntakeState(answers: _skipBefore(IntakeSection.body)),
+    suggestions: _suggested,
+  ),
+  'review-data': _Scene(
+    IntakeMode.review,
+    IntakeState(answers: _full, finishedAt: _then),
+    suggestions: _suggested,
+  ),
   'reask': _Scene(
     IntakeMode.reask,
     IntakeState(
@@ -253,12 +289,15 @@ void main() {
       ) async {
         _view(tester, look.value);
         final GlobalKey frame = GlobalKey();
-        final FakeIntakeStore store = FakeIntakeStore(
-          CoachState(
-            intake: scene.value.intake,
-            runsPlan: scene.value.runsPlan,
-          ),
-        )..answer = scene.value.save;
+        final FakeIntakeStore store =
+            FakeIntakeStore(
+                CoachState(
+                  intake: scene.value.intake,
+                  runsPlan: scene.value.runsPlan,
+                ),
+              )
+              ..answer = scene.value.save
+              ..suggestions = scene.value.suggestions;
         await withClock(Clock.fixed(_now), () async {
           await tester.pumpWidget(
             ProviderScope(
