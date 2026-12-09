@@ -46,6 +46,16 @@ String chatDayWords(DateTime day, DateTime today) {
   return day.year == today.year ? date : '$date ${day.year}';
 }
 
+/// When a promise falls due: "Due today", "By Saturday", "By 2 January".
+String dueWords(DateTime by, DateTime today) {
+  final int ahead = daysBetween(startOfDay(today), startOfDay(by));
+  if (ahead == 0) return 'Due today';
+  if (ahead == 1) return 'Due tomorrow';
+  if (ahead > 1 && ahead < 7) return 'By ${_weekdays[by.weekday - 1]}';
+  final String date = '${by.day} ${_months[by.month - 1]}';
+  return 'By ${by.year == today.year ? date : '$date ${by.year}'}';
+}
+
 String chatClock(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:'
     '${at.minute.toString().padLeft(2, '0')}';

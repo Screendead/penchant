@@ -396,6 +396,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
             profile: profile,
             busy: busy,
             asking: turn.asking?.triggers.first,
+            pending: turn.asking?.text,
             fresh: _first ?? const <String>{},
             more: messages.length >= _limit
                 ? () => setState(() => _limit += chatPage)
@@ -519,6 +520,7 @@ class _Thread extends StatelessWidget {
     required this.profile,
     required this.busy,
     required this.asking,
+    this.pending,
     required this.fresh,
     required this.more,
     required this.now,
@@ -530,6 +532,9 @@ class _Thread extends StatelessWidget {
   final TrainingProfile? profile;
   final bool busy;
   final CoachTrigger? asking;
+
+  /// What the person just sent, shown until the stored thread holds it.
+  final String? pending;
   final Set<String> fresh;
   final VoidCallback? more;
   final DateTime now;
@@ -590,6 +595,25 @@ class _Thread extends StatelessWidget {
       }
       rows.add(_row(item, before));
       before = item;
+    }
+    final CoachMessage? newest = messages.isEmpty
+        ? null
+        : messages.first.message;
+    if (pending case final String words
+        when words.isNotEmpty &&
+            !(newest?.role == MessageRole.person && newest?.text == words)) {
+      if (day != today) rows.add(_DayHeading(chatDayWords(today, today)));
+      rows.add(
+        _PersonBubble(
+          eyebrow:
+              before is _MessageItem &&
+                  before.stored.message.role == MessageRole.person
+              ? null
+              : 'You',
+          at: now,
+          lines: <String>[words],
+        ),
+      );
     }
     if (busy) rows.add(_Thinking(trigger: asking));
     return ListView(
@@ -1386,24 +1410,30 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(12, 10, actions.isEmpty ? 12 : 4, 10),
+        padding: EdgeInsets.only(left: 12, right: actions.isEmpty ? 12 : 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 14),
               child: TrainIcon(_glyphFor(o), size: 16, color: glyph),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(outcomeLine(o), style: line),
-                  ...under,
-                  if (stacked && actions.isNotEmpty)
-                    Wrap(spacing: 4, children: actions),
-                ],
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: 12,
+                  bottom: stacked && actions.isNotEmpty ? 2 : 12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(outcomeLine(o), style: line),
+                    ...under,
+                    if (stacked && actions.isNotEmpty)
+                      Wrap(spacing: 4, children: actions),
+                  ],
+                ),
               ),
             ),
             if (!stacked && actions.isNotEmpty) ...actions,
@@ -1860,12 +1890,12 @@ class _CoachOff extends StatelessWidget {
   final bool centred;
 
   static const String shares =
-      'Your coach is Anthropic’s Claude, reached through Penchant’s server. '
-      'Each time you write to it, your words go with your age, weight, '
-      'training days and kit, your intake answers, its notes on you, your '
-      'plan for the next two weeks, the last four weeks’ sessions with your '
-      'notes, your meals for the last week and your last 20 messages. Never '
-      'your name, email, urges, check-ins or day notes.';
+      'Talking to your coach sends Penchant’s server and Anthropic’s Claude '
+      'your words with your age, weight, training days and kit, your intake '
+      'answers, its notes on you, your plan for the next two weeks, the last '
+      'four weeks’ sessions with your notes, your meals for the last week '
+      'and your last 20 messages, and Health, habits and calendar busy times '
+      'if they are on in Coach settings.';
 
   @override
   Widget build(BuildContext context) {
@@ -2038,7 +2068,7 @@ class _Side extends StatelessWidget {
                     _SideRow(
                       glyph: TrainGlyph.flag,
                       title: c.what,
-                      detail: _byWords(c.by, now),
+                      detail: dueWords(c.by, now),
                     ),
                 ],
               ),
@@ -2062,16 +2092,6 @@ class _Side extends StatelessWidget {
       ),
     );
   }
-}
-
-String _byWords(DateTime by, DateTime now) {
-  final String day = chatDayWords(by, now);
-  return switch (daysBetween(startOfDay(now), startOfDay(by))) {
-    0 => 'Due today',
-    1 => 'Due tomorrow',
-    > 1 && < 7 => 'By ${day.split(' ').first}',
-    _ => 'By $day',
-  };
 }
 
 class _SideRow extends StatelessWidget {
