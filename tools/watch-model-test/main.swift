@@ -369,18 +369,18 @@ do {
   check("one reading over is not a stop", feed(&one, [(0, 150), (5, 190), (10, 150)]).allSatisfy { $0 == nil })
 
   var held = StopCeiling(ceiling: 180)
-  let fired = feed(&held, [(0, 181), (5, 183), (10, 185), (14, 184), (15, 182)])
-  check("it holds until the window is full", fired.prefix(4).allSatisfy { $0 == nil })
+  let fired = feed(&held, [(0, 181), (5, 183), (10, 185), (15, 184), (19, 184), (20, 182)])
+  check("it holds until the window is full", fired.prefix(5).allSatisfy { $0 == nil })
   check("then stops with the stretch's mean", fired.last == 183, "\(fired)")
-  check("and not again while over", feed(&held, [(20, 190), (40, 190)]).allSatisfy { $0 == nil })
+  check("and not again while over", feed(&held, [(25, 190), (40, 190)]).allSatisfy { $0 == nil })
   check("nor after a dip that has not settled", feed(&held, [(45, 175), (50, 185), (60, 185), (70, 185)]).allSatisfy { $0 == nil })
-  check("but again once it has settled", feed(&held, [(75, 170), (80, 181), (88, 181), (96, 181)]).last == 181)
+  check("but again once it has settled", feed(&held, [(75, 170), (80, 181), (88, 181), (96, 181), (100, 181)]).last == 181)
 
   var dipped = StopCeiling(ceiling: 180)
   check(
     "a reading under it breaks the stretch",
     feed(&dipped, [(0, 185), (6, 185), (12, 179), (13, 185), (19, 185), (27, 185)]).allSatisfy { $0 == nil })
-  check("until a whole window follows", feed(&dipped, [(28, 185)]).last == 185)
+  check("until a whole window follows", feed(&dipped, [(33, 185)]).last == 185)
 
   var gappy = StopCeiling(ceiling: 180)
   check(
@@ -388,7 +388,7 @@ do {
     feed(&gappy, [(0, 185), (5, 185), (30, 185), (36, 185)]).allSatisfy { $0 == nil })
   check("two readings are not enough", {
     var sparse = StopCeiling(ceiling: 180)
-    return feed(&sparse, [(0, 185), (18, 185)]).allSatisfy { $0 == nil }
+    return feed(&sparse, [(0, 185), (20, 185)]).allSatisfy { $0 == nil }
   }())
   var moved = StopCeiling(ceiling: 180)
   _ = feed(&moved, [(0, 185), (8, 185)])

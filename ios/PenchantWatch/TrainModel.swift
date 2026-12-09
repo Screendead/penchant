@@ -180,7 +180,7 @@ struct LiveMessage: Codable, Equatable {
 // the heart rate at or over the ceiling for a whole window of readings, never
 // one reading. It fires once, then again only after the rate has settled.
 struct StopCeiling: Equatable {
-  static let window: TimeInterval = 15
+  static let window: TimeInterval = 20
   static let minReadings = 3
   // Readings further apart than this are not one stretch.
   static let maxGap: TimeInterval = 20

@@ -14,9 +14,10 @@ enum WatchPalette {
   static let dangerContainer = rgb(0x3A1D1E)
   static let clearInk = rgb(0x9ED8B0)
 
-  // Train's five heart-rate zones, cool to hot. Not the habits' colours:
-  // those mean habits and nothing else (tokens.json, color.principle).
-  private static let zones = [rgb(0x8FB8DE), rgb(0x9ED8B0), rgb(0xF2D56B), rgb(0xFFA05C), rgb(0xFF8A8F)]
+  // Train's five heart-rate zones, cool to hot: the dark inks of dusk, tide,
+  // leaf, sun and flare (tokens.json, train.palette.dark). Not the habits'
+  // colours: those mean habits and nothing else (color.principle).
+  private static let zones = [rgb(0xABA6FF), rgb(0x2CCFC0), rgb(0x4FD675), rgb(0xFFD23F), rgb(0xFF7ABF)]
 
   static func zone(_ zone: Int?) -> Color {
     guard let zone else { return text }
