@@ -4,6 +4,8 @@ import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/providers/insights_provider.dart'
+    show askHealthAgainOnce;
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/claude/claude_working.dart';
 import 'package:tracker/data/day.dart';
@@ -476,6 +478,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
 
   @override
   Widget build(BuildContext context) {
+    askHealthAgainOnce(ref, context);
     final AsyncValue<TrainingProfile?> profile = ref.watch(
       trainingProfileProvider,
     );

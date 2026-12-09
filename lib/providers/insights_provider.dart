@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/check_in.dart';
@@ -100,6 +101,19 @@ final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
       }
   }
 });
+
+bool _askedHealthAgain = false;
+
+/// Shows the Health sheet once a run, from the page building [ref], when
+/// Health is connected but a type the app reads now was never asked for.
+/// Call from build.
+void askHealthAgainOnce(WidgetRef ref, BuildContext context) {
+  ref.listen<AsyncValue<bool>>(healthAskAgainProvider, (_, next) {
+    if (next.value != true || _askedHealthAgain) return;
+    _askedHealthAgain = true;
+    unawaited(connectHealth(ProviderScope.containerOf(context, listen: false)));
+  });
+}
 
 /// Shows the Health sheet. False when it could not be shown. Takes the
 /// container rather than a page's ref, which may be disposed by the time the
