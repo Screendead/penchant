@@ -289,7 +289,7 @@ void main() {
         'numeralM': TrainTypeScale.numeralM,
         'eyebrow': TrainTypeScale.eyebrow,
       };
-      expect(<String>{...dart.keys, 'scaling'}, type.keys.toSet());
+      expect(<String>{...dart.keys, 'numerals', 'scaling'}, type.keys.toSet());
       for (final MapEntry<String, TextStyle> entry in dart.entries) {
         final Map<String, dynamic> spec =
             type[entry.key] as Map<String, dynamic>;

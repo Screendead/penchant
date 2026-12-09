@@ -547,6 +547,8 @@ class TrainPalette {
 }
 
 // Train's numerals and eyebrow. Like DialTypeScale, they carry no colour.
+// A numeral is Display Black with tabular figures: it holds its width as it
+// changes. Numbers in rows, captions and axes stay in Mono.
 class TrainTypeScale {
   static TextStyle _style(
     String family,
@@ -564,22 +566,22 @@ class TrainTypeScale {
   );
 
   static final TextStyle numeralXL = _style(
-    DialFonts.mono,
-    FontWeight.w600,
+    DialFonts.display,
+    FontWeight.w900,
     88,
     88,
-    -3,
+    -2,
   );
   static final TextStyle numeralL = _style(
-    DialFonts.mono,
-    FontWeight.w600,
+    DialFonts.display,
+    FontWeight.w900,
     52,
     56,
-    -1.5,
+    -1,
   );
   static final TextStyle numeralM = _style(
-    DialFonts.mono,
-    FontWeight.w600,
+    DialFonts.display,
+    FontWeight.w900,
     30,
     34,
     -0.5,
