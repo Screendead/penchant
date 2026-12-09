@@ -435,6 +435,7 @@ exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 120 }, async (request)
     refused: turn.refused || 0,
     health: input.health != null,
     habits: input.habits != null,
+    ...(turn.reason === 'api_error' ? { apiStatus: turn.apiStatus, apiError: turn.apiError } : {}),
   });
   return turn.reason === 'ok' ? { reason: 'ok', reply: turn.reply } : { reason: turn.reason };
 });
