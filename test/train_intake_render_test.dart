@@ -158,6 +158,19 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       },
     ),
   ),
+  'body': _Scene(
+    IntakeMode.full,
+    IntakeState(
+      answers: <String, IntakeAnswer>{
+        ..._skipBefore(IntakeSection.body),
+        sexId: _c(<String>[sexFemale]),
+      },
+    ),
+  ),
+  'style': _Scene(
+    IntakeMode.full,
+    IntakeState(answers: _skipBefore(IntakeSection.style)),
+  ),
   'offline': _Scene(
     IntakeMode.full,
     IntakeState(
