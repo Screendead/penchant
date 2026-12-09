@@ -3,7 +3,6 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/intake.dart';
-import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/widgets/settings_card.dart';
@@ -55,11 +54,11 @@ class IntakeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialType type = DialType.of(context);
-    final int of = askedIn(IntakeMode.full, intake).length;
-    final int answered = <IntakeQuestion>[
-      ...intakeBank,
-      ...intake.coachQuestions,
-    ].where((IntakeQuestion q) => given(intake.answers[q.id])).length;
+    final List<IntakeQuestion> asked = askedIn(IntakeMode.full, intake);
+    final int of = asked.length;
+    final int answered = asked
+        .where((IntakeQuestion q) => given(intake.answers[q.id]))
+        .length;
     final (
       String title,
       String body,

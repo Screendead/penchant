@@ -134,13 +134,21 @@ CoachEdit runsPlanEdit(bool on, DateTime now) =>
 
 const String habitsShareId = 'habits.share';
 
-/// Questions asked in [mode], in order.
-List<IntakeQuestion> askedIn(IntakeMode mode, IntakeState state) =>
-    <IntakeQuestion>[
-      for (final IntakeQuestion q in intakeBank)
-        if (mode != IntakeMode.reask || q.reask) q,
-      if (mode != IntakeMode.reask) ...state.coachQuestions,
-    ];
+/// Questions asked in [mode], in order: those that apply to [state] and
+/// [age], or with [all] every one the mode holds, for pages that show or
+/// hide questions as answers change.
+List<IntakeQuestion> askedIn(
+  IntakeMode mode,
+  IntakeState state, {
+  int? age,
+  bool all = false,
+}) => <IntakeQuestion>[
+  for (final IntakeQuestion q in intakeBank)
+    if ((mode != IntakeMode.reask || q.reask) &&
+        (all || q.asks(state, age: age)))
+      q,
+  if (mode != IntakeMode.reask) ...state.coachQuestions,
+];
 
 /// Whether [a] holds an answer, as opposed to a skip.
 bool given(IntakeAnswer? a) => a != null && !a.skipped;

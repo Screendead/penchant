@@ -430,6 +430,7 @@ String _day(DateTime d) => weekdayName(d);
             closedAt: now,
             skip: owed ? SkipKind.owed : SkipKind.excused,
             skipWhy: why,
+            miss: missCostFor(t.intake),
           ),
         ],
       );

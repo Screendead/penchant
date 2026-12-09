@@ -62,7 +62,9 @@ class LogFact {
   bool get trained => outcome != SessionOutcome.skipped;
 }
 
-enum EntryStatus { kept, partial, excused, madeUp, writtenOff, owed }
+/// [missed]: a closed day with nothing logged, on an entry whose
+/// [MissCost.none] means nothing is owed.
+enum EntryStatus { kept, partial, excused, madeUp, writtenOff, owed, missed }
 
 /// The Monday of [day]'s week.
 DateTime weekOf(DateTime day) {
@@ -131,6 +133,10 @@ EntryStatus entryStatus(LedgerEntry e, LogIndex logs) {
   if (e.skip == SkipKind.excused) return EntryStatus.excused;
   if (logs.makeUpOf(e.ref) != null) return EntryStatus.madeUp;
   if (e.writtenOffAt != null) return EntryStatus.writtenOff;
+  // A skip the coach chose to keep owed stays owed, at no cost.
+  if (e.miss == MissCost.none && e.skip != SkipKind.owed) {
+    return EntryStatus.missed;
+  }
   return EntryStatus.owed;
 }
 
@@ -142,7 +148,8 @@ typedef DayPlan = List<PlannedSession> Function(DateTime day);
 /// [createdAt], the first time) to yesterday: each session [planFor] gives for
 /// a closing day and that has no entry yet becomes one. Entries already in the
 /// ledger, and days already closed, are never touched again, so a later edit
-/// to the plan cannot rewrite what was scheduled.
+/// to the plan cannot rewrite what was scheduled. Each new entry carries the
+/// [MissCost] the intake asks for now.
 ({List<LedgerEntry> ledger, DateTime? closedThrough}) closeDays(
   CoachState state,
   DayPlan planFor,
@@ -159,6 +166,7 @@ typedef DayPlan = List<PlannedSession> Function(DateTime day);
     for (final LedgerEntry e in state.ledger) e.ref,
   };
   final List<LedgerEntry> ledger = <LedgerEntry>[...state.ledger];
+  final MissCost miss = missCostFor(state.intake);
   while (!day.isAfter(yesterday)) {
     final List<PlannedSession> planned = <PlannedSession>[...planFor(day)]
       ..sort(
@@ -168,7 +176,12 @@ typedef DayPlan = List<PlannedSession> Function(DateTime day);
     for (final PlannedSession p in planned) {
       if (known.add(p.ref)) {
         ledger.add(
-          LedgerEntry(ref: p.ref, snapshot: p.snapshot, closedAt: now),
+          LedgerEntry(
+            ref: p.ref,
+            snapshot: p.snapshot,
+            closedAt: now,
+            miss: miss,
+          ),
         );
       }
     }
@@ -471,23 +484,34 @@ RewardsReport _report({
         byWeek[monday] ?? const <(LedgerEntry, EntryStatus)>[];
     final DateTime sunday = addDays(monday, 6);
     bool any = false;
+    // A miss that costs nothing ([MissCost.none]) never breaks the run,
+    // nor lets the week count as kept.
+    bool short = false;
     for (final (LedgerEntry e, EntryStatus s) in week) {
       switch (s) {
         case EntryStatus.excused:
           continue;
+        case EntryStatus.missed:
+          short = true;
         case EntryStatus.kept:
         case EntryStatus.partial:
           any = true;
         case EntryStatus.madeUp:
           final DateTime when = startOfDay(index.makeUpOf(e.ref)!.day);
-          if (when.isAfter(sunday)) return _Week.broken;
-          any = true;
+          if (!when.isAfter(sunday)) {
+            any = true;
+          } else if (e.miss == MissCost.none) {
+            short = true;
+          } else {
+            return _Week.broken;
+          }
         case EntryStatus.writtenOff:
         case EntryStatus.owed:
-          return _Week.broken;
+          if (e.miss != MissCost.none) return _Week.broken;
+          short = true;
       }
     }
-    return any ? _Week.kept : _Week.neutral;
+    return any && !short ? _Week.kept : _Week.neutral;
   }
 
   final List<DateTime> keptWeeks = <DateTime>[];
@@ -527,11 +551,16 @@ RewardsReport _report({
       case EntryStatus.partial:
         kind = StandingEvent.partial;
       case EntryStatus.excused:
+      case EntryStatus.missed:
         kind = null;
       case EntryStatus.madeUp:
       case EntryStatus.writtenOff:
       case EntryStatus.owed:
-        kind = StandingEvent.missed;
+        kind = switch (e.miss) {
+          MissCost.full => StandingEvent.missed,
+          MissCost.light => StandingEvent.missedLight,
+          MissCost.none => null,
+        };
     }
     // A miss on a day not yet closed (a skip ahead) is known now.
     if (kind != null && !day.isAfter(today)) {

@@ -131,6 +131,11 @@ void main() {
             'body.weight': (IntakeKind.number, true),
             'body.height': (IntakeKind.number, false),
             'body.waist': (IntakeKind.number, true),
+            'body.sex': (IntakeKind.choice, false),
+            'body.cycle': (IntakeKind.choice, false),
+            'body.pregnancy': (IntakeKind.choice, false),
+            'body.menopause': (IntakeKind.choice, false),
+            'health.hrMeds': (IntakeKind.yesNo, false),
             'activity.steps': (IntakeKind.choice, false),
             'activity.job': (IntakeKind.choice, false),
             'activity.now': (IntakeKind.text, true),
@@ -179,6 +184,124 @@ void main() {
         expect((q.low, q.high), (1, 10), reason: q.id);
       }
     });
+
+    test('cycle, pregnancy and menopause are asked only where they apply', () {
+      IntakeState with_(Map<String, String> chose) => IntakeState(
+        answers: <String, IntakeAnswer>{
+          for (final MapEntry<String, String> c in chose.entries)
+            c.key: IntakeAnswer(at: _now, choices: <String>[c.value]),
+        },
+      );
+      Set<String> body(IntakeState s, {int? age}) => <String>{
+        for (final IntakeQuestion q in askedIn(IntakeMode.full, s, age: age))
+          if (<String>{sexId, cycleId, pregnancyId, menopauseId}.contains(q.id))
+            q.id,
+      };
+      const Set<String> all = <String>{
+        sexId,
+        cycleId,
+        pregnancyId,
+        menopauseId,
+      };
+      // Unanswered or skipped, everything is offered.
+      expect(body(const IntakeState()), all);
+      expect(
+        body(
+          IntakeState(
+            answers: <String, IntakeAnswer>{sexId: IntakeAnswer.skipped(_now)},
+          ),
+        ),
+        all,
+      );
+      expect(body(with_(<String, String>{sexId: sexNeither})), all);
+      expect(body(with_(<String, String>{sexId: sexMale})), <String>{sexId});
+      expect(body(with_(<String, String>{sexId: sexFemale}), age: 25), <String>{
+        sexId,
+        cycleId,
+        pregnancyId,
+      });
+      expect(body(with_(<String, String>{sexId: sexFemale}), age: 62), <String>{
+        sexId,
+        cycleId,
+        menopauseId,
+      });
+      expect(
+        body(
+          with_(<String, String>{
+            sexId: sexFemale,
+            pregnancyId: pregnantSecond,
+          }),
+          age: 38,
+        ),
+        <String>{sexId, pregnancyId},
+      );
+      expect(
+        body(
+          with_(<String, String>{sexId: sexFemale, menopauseId: menopausePast}),
+          age: 50,
+        ),
+        <String>{sexId, pregnancyId, menopauseId},
+      );
+      // Every mode holds them all, for a page that shows them as answers
+      // change.
+      expect(
+        askedIn(
+          IntakeMode.full,
+          with_(<String, String>{sexId: sexMale}),
+          all: true,
+        ).length,
+        intakeBank.length,
+      );
+    });
+
+    test(
+      'the readers other parts use answer only while a question applies',
+      () {
+        IntakeState s(Map<String, IntakeAnswer> a) => IntakeState(answers: a);
+        IntakeAnswer c(String v) =>
+            IntakeAnswer(at: _now, choices: <String>[v]);
+        final IntakeState pregnant = s(<String, IntakeAnswer>{
+          pregnancyId: c(pregnantThird),
+        });
+        expect(intakePregnant(pregnant), isTrue);
+        expect(intakeTrimester(pregnant), 3);
+        expect(intakePregnant(const IntakeState()), isFalse);
+        // Answered, then sex answered male: no longer read.
+        expect(
+          intakePregnant(
+            s(<String, IntakeAnswer>{
+              pregnancyId: c(pregnantFirst),
+              sexId: c(sexMale),
+            }),
+          ),
+          isFalse,
+        );
+        expect(
+          intakeHadBaby(s(<String, IntakeAnswer>{pregnancyId: c(hadBaby)})),
+          isTrue,
+        );
+        expect(
+          intakeMenopause(
+            s(<String, IntakeAnswer>{menopauseId: c(menopauseIn)}),
+          ),
+          isTrue,
+        );
+        expect(
+          intakeOnHrMeds(
+            s(<String, IntakeAnswer>{
+              hrMedsId: IntakeAnswer(at: _now, yes: true),
+            }),
+          ),
+          isTrue,
+        );
+        expect(
+          intakeOnHrMeds(
+            s(<String, IntakeAnswer>{hrMedsId: IntakeAnswer.skipped(_now)}),
+          ),
+          isFalse,
+        );
+      },
+    );
 
     test('long answers are text; kit and days match the profile\'s words', () {
       for (final String id in intakeLongAnswers) {

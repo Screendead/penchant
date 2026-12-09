@@ -3381,6 +3381,36 @@
           "id": "push.overall",
           "section": "push",
           "a": "9"
+        },
+        {
+          "id": "body.sex",
+          "section": "body",
+          "a": "Male"
+        },
+        {
+          "id": "health.hrMeds",
+          "section": "health",
+          "a": "Yes"
+        },
+        {
+          "id": "goals.sport",
+          "section": "goals",
+          "a": "Swimming, A racket sport"
+        },
+        {
+          "id": "diet.pattern",
+          "section": "diet",
+          "skipped": true
+        },
+        {
+          "id": "style.tone",
+          "section": "style",
+          "a": "Warm: encouraging and kind"
+        },
+        {
+          "id": "style.skip",
+          "section": "style",
+          "a": "Let it go, and help me get back to it"
         }
       ],
       "coachQuestions": [],

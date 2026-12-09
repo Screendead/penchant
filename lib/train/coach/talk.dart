@@ -276,6 +276,7 @@ class CoachTalk {
       menu: menu,
       mealGuide: nutritionFor(
         profile,
+        intake: state.intake,
         strengthDay: plan.any(
           (ScheduledSession s) =>
               s.plan.kind == SessionKind.strength &&

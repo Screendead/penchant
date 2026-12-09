@@ -13,6 +13,7 @@ import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart' show intakeQuestion;
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/outside.dart';
@@ -518,16 +519,22 @@ Map<String, Object?> coachTurnRequest({
       'answers': <Map<String, Object?>>[
         for (final MapEntry<String, IntakeAnswer> e
             in state.intake.answers.entries)
-          if (asked[e.key] case final IntakeQuestion? q)
-            <String, Object?>{
-              'id': e.key,
-              'section': (q?.section ?? _sectionOf(e.key)).name,
-              'q': ?coachText(q?.text, 200),
-              if (e.value.skipped)
-                'skipped': true
-              else
-                'a': coachText(_answerText(e.value), 1000, lines: true),
-            },
+          // An answer whose question no longer applies (a cycle answered
+          // before a change of sex) stays on the device.
+          if (intakeQuestion(
+                e.key,
+              )?.asks(state.intake, age: now.year - profile.birthYear) ??
+              true)
+            if (asked[e.key] case final IntakeQuestion? q)
+              <String, Object?>{
+                'id': e.key,
+                'section': (q?.section ?? _sectionOf(e.key)).name,
+                'q': ?coachText(q?.text, 200),
+                if (e.value.skipped)
+                  'skipped': true
+                else
+                  'a': coachText(_answerText(e.value), 1000, lines: true),
+              },
       ],
       'coachQuestions': <Map<String, Object?>>[
         for (final IntakeQuestion q in state.intake.coachQuestions)
@@ -874,5 +881,6 @@ String _status(LedgerEntry e, List<SessionLog> logs) {
     return 'madeUp';
   }
   if (e.writtenOffAt != null) return 'writtenOff';
+  if (e.miss == MissCost.none && e.skip != SkipKind.owed) return 'missed';
   return 'owed';
 }
