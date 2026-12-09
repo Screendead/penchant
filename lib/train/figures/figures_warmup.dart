@@ -299,10 +299,10 @@ Rig _wLegSwings(double t) {
       thigh2: 0,
       shin2: 0,
       foot2: 90,
-      upper: -24 * c,
-      fore: -24 * c + 30,
-      upper2: 60,
-      fore2: 78,
+      upper: -26 * c,
+      fore: -26 * c + 24,
+      upper2: 26 * c,
+      fore2: 26 * c + 24,
       anchor: 'ankle2',
     ),
   );
@@ -310,8 +310,8 @@ Rig _wLegSwings(double t) {
 
 Rig _wHipCircles(double t) {
   final double p = 2 * math.pi * t;
-  final double x = 0.1 * math.cos(p);
-  final _W3 pelvis = (x, 0.9, 0.1 * math.sin(p));
+  final double x = 0.13 * math.cos(p);
+  final _W3 pelvis = (x, 0.89, 0.16 * math.sin(p));
   final Offset hip = _wSee(pelvis);
   final double lean = math.asin((1.4 * x).clamp(-1.0, 1.0)) * 180 / math.pi;
   return _wFront(
@@ -323,24 +323,31 @@ Rig _wHipCircles(double t) {
   );
 }
 
-Rig _wTwist(double t) => _wFront(
-  twist: 62 * math.sin(2 * math.pi * t),
-  pelvis: (0, 0.91, 0),
-  stance: 0.22,
-  arms: const <_W3>[
-    (0.11, -0.04, 0.27),
-    (0.03, -0.05, 0.55),
-    (-0.11, -0.04, 0.27),
-    (-0.03, -0.05, 0.55),
-  ],
-);
+Rig _wTwist(double t) {
+  final double twist = 62 * math.sin(2 * math.pi * t);
+  final Rig r = _wFront(
+    twist: twist,
+    pelvis: (0, 0.91, 0),
+    stance: 0.22,
+    arms: const <_W3>[
+      (0.11, -0.04, 0.27),
+      (0.03, -0.05, 0.55),
+      (-0.11, -0.04, 0.27),
+      (-0.03, -0.05, 0.55),
+    ],
+  );
+  return Rig(<String, Offset>{
+    ...r.j,
+    'head': r['head'] + Offset(0.05 * math.sin(twist * math.pi / 180), 0),
+  });
+}
 
 FigureDef _wSideBend() {
   const List<Key> keys = <Key>[
     (Pose(upper: 8, fore: 10), 0.5, 2.2),
-    (Pose(torso: 158, upper: 4, fore: 2, upper2: 172, fore2: 205), 1.6, 2.2),
+    (Pose(torso: 154, upper: 6, fore: 0, upper2: 168, fore2: 222), 1.6, 2.2),
     (Pose(upper: 8, fore: 10), 0.5, 2.2),
-    (Pose(torso: 202, upper: 172, fore: 205, upper2: 4, fore2: 2), 1.6, 2.2),
+    (Pose(torso: 206, upper: 168, fore: 222, upper2: 6, fore2: 0), 1.6, 2.2),
   ];
   return FigureDef(
     seconds: keysSeconds(keys),
@@ -384,9 +391,10 @@ FigureDef _wInchworm() {
   const Offset toe = Offset(0.15, 0);
   const Pose stand = Pose(upper: 4, fore: 8, anchor: 'toe', at: toe);
   const Pose fold = Pose(
-    torso: 14,
-    thigh: 12,
-    shin: -6,
+    torso: 36,
+    head: 10,
+    thigh: 40,
+    shin: -12,
     anchor: 'toe',
     at: toe,
   );
@@ -399,18 +407,18 @@ FigureDef _wInchworm() {
     at: toe,
   );
   const Pose plank = Pose(
-    torso: 106,
+    torso: 109,
     head: -4,
-    thigh: -74,
-    shin: -74,
-    foot: 18,
+    thigh: -71,
+    shin: -71,
+    foot: 20,
     anchor: 'toe',
     at: toe,
   );
   Offset under(Pose p, double ahead) =>
       Offset(resolve(p)['shoulder'].dx + ahead, 0);
   final Offset hang = resolve(stand)['wrist'];
-  final Offset down = under(fold, 0.24);
+  final Offset down = under(fold, 0.42);
   final Offset out = under(pike, 0.12);
   final Offset flat = under(plank, 0);
   Pose at(Pose p, Offset h) => p.copyWith(hand: h, hand2: h);
@@ -423,7 +431,7 @@ FigureDef _wInchworm() {
       (at(pike, out), 0, 0, 1.1),
       (at(fold, down), 0.07, 0.3, 1.4),
     ],
-    still: 2,
+    still: 3,
     highlight: _both(<String>['upper', 'fore']),
     trace: 'hip',
   );
@@ -443,7 +451,7 @@ FigureDef _wCatCow() {
     hand2: hand,
   );
   return _wFlow(
-    <_WKey>[(p(102, -62), 0.13, 0.9, 2.1), (p(100, 40), -0.09, 0.9, 2.1)],
+    <_WKey>[(p(102, -62), 0.13, 0.9, 2.1), (p(98, 52), -0.12, 0.9, 2.1)],
     still: 0,
     highlight: <String>{'torso', 'neck'},
     back: _wMat(-0.6, 0.75),
@@ -452,11 +460,11 @@ FigureDef _wCatCow() {
 }
 
 FigureDef _wChildsPose() {
-  const Offset hand = Offset(0.66, 0.02);
+  const Offset hand = Offset(0.62, 0.02);
   Pose p(double torso) => Pose(
     torso: torso,
     head: 8,
-    thigh: 62,
+    thigh: 42,
     shin: -90,
     foot: -96,
     anchor: 'knee',
@@ -465,7 +473,7 @@ FigureDef _wChildsPose() {
     hand2: hand,
   );
   return _wFlow(
-    <_WKey>[(p(80), 0.06, 0.6, 3.2), (p(84), 0.1, 0.6, 3.6)],
+    <_WKey>[(p(68), 0.05, 0.6, 3.2), (p(71), 0.08, 0.6, 3.6)],
     still: 0,
     highlight: <String>{'torso', 'neck'},
     back: _wMat(-0.75, 0.85),
@@ -491,10 +499,10 @@ FigureDef _wDownDog() {
   const Offset up = Offset(0.1, 0.1);
   return _wFlow(
     <_WKey>[
-      (p(flat, 92, flat, 92), -0.03, 0.8, 0.7),
-      (p(up, 32, flat, 92), -0.03, 0.4, 0.7),
-      (p(flat, 92, flat, 92), -0.03, 0.2, 0.7),
-      (p(flat, 92, up, 32), -0.03, 0.4, 0.7),
+      (p(flat, 92, flat, 92), 0, 0.8, 0.7),
+      (p(up, 32, flat, 92), 0, 0.4, 0.7),
+      (p(flat, 92, flat, 92), 0, 0.2, 0.7),
+      (p(flat, 92, up, 32), 0, 0.4, 0.7),
     ],
     still: 0,
     highlight: <String>{'torso', 'thigh', 'shin'},
@@ -513,17 +521,17 @@ FigureDef _wHipFlexor() {
     foot: -98,
     upper: upper,
     fore: fore,
-    upper2: 40,
-    fore2: 75,
     anchor: 'knee',
     at: Offset.zero,
     ankle2: front,
     foot2: 90,
   );
+  Pose onKnee(Pose pose) =>
+      pose.copyWith(hand2: resolve(pose)['knee2'] + const Offset(0.02, 0.05));
   return _wFlow(
     <_WKey>[
-      (p(-6, 178, 4, 10), 0, 0.6, 2.0),
-      (p(-30, 186, 176, 190), -0.03, 2.4, 2.0),
+      (onKnee(p(-6, 178, 4, 10)), 0, 0.6, 2.0),
+      (onKnee(p(-30, 186, 176, 190)), 0, 2.4, 2.0),
     ],
     still: 1,
     highlight: <String>{'thigh', 'torso'},
@@ -534,7 +542,7 @@ FigureDef _wHipFlexor() {
 }
 
 FigureDef _wHamstring() {
-  const Offset heel = Offset(0.44, 0.045);
+  const Offset heel = Offset(0.36, 0.045);
   Pose p(Offset hip, double torso, double head, double arm) => Pose(
     torso: torso,
     head: head,
@@ -547,12 +555,12 @@ FigureDef _wHamstring() {
     anchor: 'hip',
     at: hip,
     ankle: heel,
-    ankle2: Offset.zero,
+    ankle2: const Offset(-0.1, 0),
   );
   return _wFlow(
     <_WKey>[
-      (p(const Offset(-0.02, 0.84), 178, 0, 8), 0, 0.6, 2.0),
-      (p(const Offset(-0.13, 0.76), 118, 14, 38), 0, 2.2, 1.8),
+      (p(const Offset(-0.06, 0.8), 178, 0, 8), 0, 0.6, 2.0),
+      (p(const Offset(-0.2, 0.72), 116, 14, 36), 0, 2.2, 1.8),
     ],
     still: 1,
     highlight: <String>{'thigh', 'shin'},
@@ -563,28 +571,23 @@ FigureDef _wHamstring() {
 FigureDef _wWorldsGreatest() {
   const Offset ankle = Offset(0.5, 0);
   const Offset rear = Offset(-0.78, 0.05);
-  const Offset floor = Offset(0.36, 0);
+  const Offset floor = Offset(0.44, 0);
   const Pose base = Pose(
-    torso: 118,
+    torso: 108,
     head: 12,
     foot: 90,
     foot2: 25,
     anchor: 'hip',
-    at: Offset(0, 0.4),
+    at: Offset(0, 0.38),
     ankle: ankle,
     ankle2: rear,
-    armBend: 1,
   );
-  final Offset sky = resolve(base)['shoulder'] + const Offset(0.02, 0.57);
+  final Pose open = base.copyWith(torso: 112, head: 70, hand2: floor);
+  final Offset sky = resolve(open)['shoulder'] + const Offset(0.02, 0.56);
   return _wFlow(
     <_WKey>[
       (base.copyWith(hand: floor, hand2: floor), 0, 0.5, 1.3),
-      (
-        base.copyWith(torso: 124, head: 70, hand: sky, hand2: floor),
-        0,
-        1.6,
-        1.3,
-      ),
+      (open.copyWith(hand: sky), 0, 1.6, 1.3),
     ],
     still: 1,
     highlight: <String>{'upper', 'fore', 'torso'},
@@ -594,71 +597,88 @@ FigureDef _wWorldsGreatest() {
   );
 }
 
-/// Seen from above and a little toward the head: lying on the left side, knees bent, the top arm sweeping over to
-/// the floor behind as the chest opens.
+/// Seen from above, a little toward the head: lying on the left side, knees bent, the top arm sweeping over to the
+/// floor behind as the chest opens. A front view, so the shoulders' line shows the chest turning.
 FigureDef _wOpenBook() {
   const List<Key> keys = <Key>[
     (Pose(torso: 0), 0.6, 2.4),
-    (Pose(torso: 175), 1.6, 2.4),
+    (Pose(torso: 176), 1.6, 2.4),
   ];
-  Offset see(double x, double y, double z) =>
-      Offset(x + 0.45 * z, y + 0.25 * z);
+  const double reach = Bones.upper + Bones.fore;
+  const Offset hip = Offset(-0.5, 0);
+  const Offset knee = Offset(-0.5, -0.44);
+  const Offset ankle = Offset(-0.93, -0.42);
+  const Offset under = Offset(0.03, -0.03);
   return FigureDef(
     seconds: keysSeconds(keys),
     rig: (double t) {
       final double a = keyframes(keys, t).torso * math.pi / 180;
       final double b = 0.55 * a;
-      const Offset hip = Offset(-0.5, 0);
-      const Offset shoulder = Offset.zero;
-      Offset roll(double r, double turn) =>
-          see(0, -r * math.sin(turn), r * math.cos(turn));
-      final Offset top = shoulder + roll(0.16, b);
-      final Offset bottom = shoulder - roll(0.16, b);
-      const double reach = Bones.upper + Bones.fore;
+      final Offset top = Offset(0.05 * math.cos(b), 0.17 * math.sin(b));
       final Offset wrist =
-          top + see(0, -reach * math.cos(a), reach * math.sin(a));
-      final Offset elbow = Offset.lerp(top, wrist, Bones.upper / reach)!;
-      const Offset knee = Offset(-0.5, -0.44);
-      const Offset ankle = Offset(-0.93, -0.42);
-      const Offset lower = Offset(0.04, 0.03);
+          top + Offset(0.5 * math.sin(a), -math.cos(a)) * reach;
+      final Offset bottom = -top;
+      final Offset wrist2 = bottom + const Offset(0.04, -reach);
       return Rig(<String, Offset>{
         'hip': hip,
-        'shoulder': shoulder,
+        'shoulder': Offset.zero,
         'neck': const Offset(Bones.neck, 0),
-        'head': Offset(Bones.neck + Bones.headRadius, 0.05 * math.sin(a)),
+        'head': Offset(
+          Bones.neck + Bones.headRadius,
+          0.05 * (1 - math.cos(a)) / 2,
+        ),
         'armRoot': top,
         'armRoot2': bottom,
-        'elbow': elbow,
+        'elbow': Offset.lerp(top, wrist, Bones.upper / reach)!,
         'wrist': wrist,
-        'elbow2': bottom + const Offset(0.02, -Bones.upper),
-        'wrist2': bottom + const Offset(0.04, -Bones.upper - Bones.fore),
+        'elbow2': Offset.lerp(bottom, wrist2, Bones.upper / reach)!,
+        'wrist2': wrist2,
+        'legRoot': hip,
         'knee': knee,
         'ankle': ankle,
         'heel': ankle + const Offset(0.05, 0),
         'toe': ankle + const Offset(-0.15, -0.02),
-        'knee2': knee + lower,
-        'ankle2': ankle + lower,
-        'heel2': ankle + lower + const Offset(0.05, 0),
-        'toe2': ankle + lower + const Offset(-0.15, -0.02),
+        'legRoot2': hip + under,
+        'knee2': knee + under,
+        'ankle2': ankle + under,
+        'heel2': ankle + under + const Offset(0.05, 0),
+        'toe2': ankle + under + const Offset(-0.15, -0.02),
       });
     },
     still: keyT(keys, 1),
     highlight: <String>{'upper', 'fore', 'torso'},
     trace: 'wrist',
     floor: false,
-    back: (PropCanvas c, Rig r, double t) =>
-        c.box(const Rect.fromLTRB(-1.15, -0.75, 0.55, 0.75), radius: 0.04),
-    extent: const Rect.fromLTRB(-1.15, -0.75, 0.55, 0.75),
+    frontView: true,
+    back: (PropCanvas c, Rig r, double t) => c.path(
+      const <Offset>[
+        Offset(-1.15, -0.8),
+        Offset(0.45, -0.8),
+        Offset(0.45, 0.8),
+        Offset(-1.15, 0.8),
+      ],
+      faint: true,
+      close: true,
+    ),
+    extent: const Rect.fromLTRB(-1.15, -0.8, 0.45, 0.8),
   );
 }
 
 Rig _wShoulderRolls(double t) {
   final double p = 2 * math.pi * t;
-  final Offset roll = Offset(-0.07 * math.sin(p), 0.07 * math.cos(p) + 0.02);
-  final Rig r = resolve(const Pose(upper: 2, fore: 4));
+  final Offset roll = Offset(-0.09 * math.sin(p), 0.09 * math.cos(p));
+  final double swing = -10 * math.sin(p);
+  final Rig r = resolve(
+    Pose(
+      upper: 6 + swing,
+      fore: 20 + swing,
+      upper2: 2 + swing,
+      fore2: 16 + swing,
+    ),
+  );
   return Rig(<String, Offset>{
     ...r.j,
-    'shoulder': r['shoulder'] + roll * 0.6,
+    'shoulder': r['shoulder'] + roll,
     'armRoot': r['shoulder'] + roll,
     'armRoot2': r['shoulder'] + roll,
     'elbow': r['elbow'] + roll,
@@ -675,15 +695,15 @@ FigureDef _wAnkleBounce() {
     thigh: knee,
     shin: -knee,
     foot: foot,
-    upper: 6,
-    fore: 30,
-    upper2: 2,
-    fore2: 26,
+    upper: 10,
+    fore: 60,
+    upper2: 4,
+    fore2: 54,
     anchor: 'toe',
     at: Offset(0.15, rise),
   );
   return _keys(
-    <Key>[(p(8, 74, 0), 0.03, 0.2), (p(0, 52, 0.07), 0.02, 0.2)],
+    <Key>[(p(12, 66, 0), 0.03, 0.2), (p(0, 42, 0.1), 0.02, 0.2)],
     still: 1,
     highlight: _both(<String>['shin', 'foot']),
     trace: 'heel',
