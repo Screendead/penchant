@@ -18,6 +18,7 @@ import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/turn.dart';
@@ -89,6 +90,29 @@ CoachState state({
   intake: IntakeState(
     answers: <String, IntakeAnswer>{
       'push.overall': IntakeAnswer(at: DateTime(2026, 12, 1), number: 9),
+      // Answered before body.sex said male, so no longer asked or sent.
+      'body.cycle': IntakeAnswer(
+        at: DateTime(2026, 11, 1),
+        choices: const <String>['Regular'],
+      ),
+      'body.sex': IntakeAnswer(
+        at: DateTime(2026, 12, 1),
+        choices: const <String>[sexMale],
+      ),
+      'health.hrMeds': IntakeAnswer(at: DateTime(2026, 12, 1), yes: true),
+      'goals.sport': IntakeAnswer(
+        at: DateTime(2026, 12, 1),
+        choices: const <String>['Swimming', 'A racket sport'],
+      ),
+      'diet.pattern': IntakeAnswer(at: DateTime(2026, 12, 1), skipped: true),
+      'style.tone': IntakeAnswer(
+        at: DateTime(2026, 12, 1),
+        choices: const <String>['Warm: encouraging and kind'],
+      ),
+      'style.skip': IntakeAnswer(
+        at: DateTime(2026, 12, 1),
+        choices: const <String>[skipLetGo],
+      ),
     },
   ),
   memory: <MemoryNote>[
@@ -456,6 +480,17 @@ void main() {
     }
     expect(sent, isNot(contains('"ownerID"')));
     expect((off['plan']! as Map<String, Object?>)['readiness'], 'easy');
+  });
+
+  test('an answer whose question no longer applies stays on the device', () {
+    final List<Object?> answers =
+        (request()['intake']! as Map<String, Object?>)['answers']!
+            as List<Object?>;
+    final Set<Object?> ids = <Object?>{
+      for (final Object? a in answers) (a! as Map<String, Object?>)['id'],
+    };
+    expect(ids, containsAll(<String>['body.sex', 'health.hrMeds']));
+    expect(ids, isNot(contains('body.cycle')));
   });
 
   test('Health on under the old words: the weekly summary alone', () {

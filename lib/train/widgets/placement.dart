@@ -10,16 +10,24 @@ import 'package:tracker/widgets/settings_card.dart';
 const List<Choice<int>> placementChoices = <Choice<int>>[
   Choice<int>(
     1,
-    'Getting going again',
-    detail: 'After illness or a long break',
+    'Starting from little',
+    detail: 'New to exercise, or back after a long break',
   ),
-  Choice<int>(3, 'I walk, but don’t exercise'),
+  Choice<int>(
+    3,
+    'I walk, but don’t exercise',
+    detail: 'Or used to train, and stopped a while ago',
+  ),
   Choice<int>(
     5,
     'I’m active',
-    detail: 'Long or brisk walks, sport or the gym now and then',
+    detail: 'Brisk walks, sport, swimming or the gym now and then',
   ),
-  Choice<int>(7, 'I train most weeks', detail: 'Running, cycling or the gym'),
+  Choice<int>(
+    7,
+    'I train most weeks',
+    detail: 'Running, cycling, swimming, a sport or the gym',
+  ),
 ];
 
 const String placementQuestion = 'Where are you starting from?';

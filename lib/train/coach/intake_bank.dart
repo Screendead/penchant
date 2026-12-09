@@ -23,9 +23,9 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     kind: IntakeKind.multi,
     text: 'Which of these do you want?',
     choices: <String>[
-      'Lose fat',
-      'Build muscle',
-      'Get stronger',
+      goalLoseFat,
+      goalBuildMuscle,
+      goalStronger,
       'Go further or faster',
       'More energy',
       'Look better in clothes',
@@ -1259,6 +1259,10 @@ String intakeSectionLead(IntakeSection s) => switch (s) {
 // The answers other parts of Train read: the bounds' defaults, the meal
 // guide and the standing a miss costs. Each reads an answer only while its
 // question applies, so a cycle answered before a change of sex is ignored.
+
+const String goalLoseFat = 'Lose fat';
+const String goalBuildMuscle = 'Build muscle';
+const String goalStronger = 'Get stronger';
 
 const String sexId = 'body.sex';
 const String pregnancyId = 'body.pregnancy';

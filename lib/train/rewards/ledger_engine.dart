@@ -484,24 +484,34 @@ RewardsReport _report({
         byWeek[monday] ?? const <(LedgerEntry, EntryStatus)>[];
     final DateTime sunday = addDays(monday, 6);
     bool any = false;
+    // A miss that costs nothing ([MissCost.none]) never breaks the run,
+    // nor lets the week count as kept.
+    bool short = false;
     for (final (LedgerEntry e, EntryStatus s) in week) {
       switch (s) {
         case EntryStatus.excused:
-        case EntryStatus.missed:
           continue;
+        case EntryStatus.missed:
+          short = true;
         case EntryStatus.kept:
         case EntryStatus.partial:
           any = true;
         case EntryStatus.madeUp:
           final DateTime when = startOfDay(index.makeUpOf(e.ref)!.day);
-          if (when.isAfter(sunday)) return _Week.broken;
-          any = true;
+          if (!when.isAfter(sunday)) {
+            any = true;
+          } else if (e.miss == MissCost.none) {
+            short = true;
+          } else {
+            return _Week.broken;
+          }
         case EntryStatus.writtenOff:
         case EntryStatus.owed:
-          return _Week.broken;
+          if (e.miss != MissCost.none) return _Week.broken;
+          short = true;
       }
     }
-    return any ? _Week.kept : _Week.neutral;
+    return any && !short ? _Week.kept : _Week.neutral;
   }
 
   final List<DateTime> keptWeeks = <DateTime>[];

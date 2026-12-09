@@ -4,20 +4,17 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
-/// The one-meal guide: the protein to aim for, big, with the floor under
-/// it; then the guide's own lines (sources, fat, creatine, the optional
-/// protein after lifting, the weekly weight check) and how thin the evidence
-/// for one meal a day is.
+/// The meal guide: the day's protein to aim for, big, with the floor under
+/// it; then the guide's own lines (the split over meals, sources, energy,
+/// creatine, the optional protein after lifting, the weekly weight check)
+/// and, when the evidence under it is thin, how thin.
 class MealCard extends StatelessWidget {
   const MealCard({super.key, required this.guide});
 
   final NutritionGuide guide;
 
-  static const String title = 'The meal';
-  static const String proteinUnit = 'g protein';
-  static const String honesty =
-      'No trial has tested one meal a day while building muscle, so this is '
-      'the best reading of thin evidence.';
+  static const String title = 'Food';
+  static const String proteinUnit = 'g protein a day';
 
   @override
   Widget build(BuildContext context) {
@@ -107,10 +104,11 @@ class MealCard extends StatelessWidget {
               ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-          child: Text(honesty, style: quiet),
-        ),
+        if (guide.caveat case final String caveat)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+            child: Text(caveat, style: quiet),
+          ),
       ],
     );
   }
