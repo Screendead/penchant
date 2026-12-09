@@ -47,6 +47,9 @@ class ActionOutcome {
     this.summary,
     this.undo,
     this.link,
+    this.what,
+    this.was,
+    this.now,
   });
 
   final String type;
@@ -64,6 +67,13 @@ class ActionOutcome {
   /// A suggested purchase's product page.
   final String? link;
 
+  /// On an applied change to the plan: the thing changed ("Goblet squat"),
+  /// and its value before and after ("12.5 kg", "15 kg"), in the person's
+  /// units at the time. Shown on the device; never sent.
+  final String? what;
+  final String? was;
+  final String? now;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'type': type,
     'applied': applied,
@@ -71,6 +81,9 @@ class ActionOutcome {
     'summary': ?summary,
     'undo': ?undo,
     'link': ?link,
+    'what': ?what,
+    'was': ?was,
+    'now': ?now,
   };
 
   static ActionOutcome? fromJson(Object? json) {
@@ -85,6 +98,9 @@ class ActionOutcome {
       summary: textIn(m['summary'], 160),
       undo: textIn(m['undo'], 8),
       link: textIn(m['link'], 500),
+      what: textIn(m['what'], 80),
+      was: textIn(m['was'], 60),
+      now: textIn(m['now'], 60),
     );
   }
 }

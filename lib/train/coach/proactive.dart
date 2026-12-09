@@ -366,15 +366,17 @@ class ProactiveCoach extends Notifier<ProactiveView> {
   /// The failed turn was retried from the chat.
   void clearFailure() => state = const ProactiveView();
 
-  /// Runs at each open of Train, and for a tapped coach notice.
-  Future<void> open({CoachTrigger? tapped}) async {
+  /// Runs at each open of Train, and for a tapped coach notice. Without
+  /// [turn] it closes the days and stores the medals but starts no turn:
+  /// the debrief of a session just logged asks for its own.
+  Future<void> open({CoachTrigger? tapped, bool turn = true}) async {
     if (_opening) {
       _waitingTap = tapped ?? _waitingTap;
       return;
     }
     _opening = true;
     try {
-      await _open(tapped);
+      await _open(tapped, turn);
     } catch (e, stack) {
       reportError(e, stack, context: 'while opening the coach');
     } finally {
@@ -385,7 +387,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     if (next != null && ref.mounted) await open(tapped: next);
   }
 
-  Future<void> _open(CoachTrigger? tapped) async {
+  Future<void> _open(CoachTrigger? tapped, bool ask) async {
     final String? uid = ref.read(userProvider).value?.uid;
     if (uid == null) return;
     final CoachState? read = await settledValue<CoachState?>(
@@ -419,7 +421,8 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       _failedDay = today;
       _failed = 0;
     }
-    final ProactiveTurn? turn = talk.busy || ref.read(coachCallProvider) == null
+    final ProactiveTurn? turn =
+        !ask || talk.busy || ref.read(coachCallProvider) == null
         ? null
         : dueTurn(
             state: read,
