@@ -452,14 +452,6 @@ class _TrainPageState extends ConsumerState<TrainPage> {
     }
   }
 
-  Future<void> _saveFirst(TrainSettings settings) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    setState(() => _saving = true);
-    await askToNotify(ref, settings);
-    await saveTrainingProfile(ref, messenger, settings.first(clock.now()));
-    if (mounted) setState(() => _saving = false);
-  }
-
   Future<void> _moveTo(TrainingProfile profile, int week) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     if (_saving) return;
@@ -506,24 +498,7 @@ class _TrainPageState extends ConsumerState<TrainPage> {
 
   Widget _firstRun(BuildContext context) {
     _begun = true;
-    return DialPage(
-      title: TrainPage.title,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, DialSpace.l, 4, 0),
-          child: Text(
-            TrainPage.setupLine,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
-        TrainSetupForm(
-          saveLabel: 'Start',
-          saving: _saving,
-          askStart: true,
-          onSave: _saveFirst,
-        ),
-      ],
-    );
+    return const TrainFirstRun();
   }
 
   Widget _plan(BuildContext context, TrainingProfile profile) {
