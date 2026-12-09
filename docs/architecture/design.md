@@ -92,8 +92,10 @@ it is made of). A figure's working limbs take the hue of the phase it is shown i
 Red Hat Display Black with tabular figures at 88, 52 or 30 pt, its unit beside it in the Text face. A clock or a count
 that changes in a row stays Mono; a value with its unit in a row or caption ("12.5 kg") is the Text face in bold,
 since Mono sets a full cell around the point. Numerals follow the text size to 1.3 times and then hold, and shrink to
-fit their box, so none is clipped; all other Train text scales in full, rows wrap, and a row of stats or of even
-chips stacks or wraps to two lines. Section labels and eyebrows are Text 700 at 12 pt, tracked, upper case.
+fit their box, so none is clipped; a screen's title (`TrainTitle`, Display Black at 34 pt) follows it to 1.5 times,
+so one long word still fits a phone. All other Train text scales in full and rows wrap. Past 1.3 times, what sat
+side by side stacks: a row of stats becomes a column, even chips wrap as pills, an inbox row's action word moves
+under its text, and the zone bar's key wraps. Section labels and eyebrows are Text 700 at 12 pt, tracked, upper case.
 
 **Motion.** Every state change in the player moves; elsewhere motion marks an answer given or a thing earned. Each
 duration is a `TrainMotion` token. Under reduce motion (`trainStill(context)`, which is
@@ -110,7 +112,7 @@ needs motion to be understood.
 | A set confirmed: its arc fills; a meter moves to a new value | `setDone` 480 | enter | fills at once |
 | A target reached (the last set, a range held): one halo leaves the ring | `targetReached` 700 | enter | none |
 | The last three seconds of a timed step: the numeral swells once a second | `lastThree` 1000 | enter | none (the count and the sound remain) |
-| A rest: the disc inside the ring breathes, in and out | `restBreath` 5000, loop | ease in and out | holds at its resting size |
+| A rest: the disc inside the ring breathes, in and out | `restBreath` 5000, loop | a sine, in and out | holds at its resting size |
 | Live data (heart rate, waiting on the coach): the dot throws a ring | `liveDot` 1400, loop | enter | a still dot |
 | A stat first shown: it counts up to its value | `countUp` 900 | enter | shows the value |
 | A graph first shown: the line draws from the left | `graphDraw` 700 | travel | drawn whole |
@@ -152,7 +154,7 @@ the zone the heart rate is in, or the danger tone when the ceiling ended the ses
 | Button | `TrainButton`, `TrainRoundButton` | One filled button a screen (60 pt, the phase's hue in the player, flare for Start, else ink); outline for the second; quiet for the rest. |
 | Stepper | `TrainSnapStepper` | Steps through a list of values and can show nothing else; drag, tap or the two buttons; compact inside a row. |
 | Choice | `TrainChoiceChips`, `TrainScale` | Named answers as pills (one or many is the caller's rule); a one-to-five level as numbered discs. |
-| Number | `TrainNumeral`, `TrainCountUp`, `TrainStat`, `TrainStatRow` | The numeral rule above; stats side by side at one height. |
+| Number and title | `TrainNumeral`, `TrainCountUp`, `TrainStat`, `TrainStatRow`, `TrainTitle` | The numeral rule above; stats side by side at one height; one title a screen. |
 | Tag | `TrainTag` | A small word on a hue's wash; `TrainTag.zone` for "Z3". |
 | Measure | `TrainMeter`, `TrainRangeBar`, `TrainZoneBar` | Progress toward something; a value against its range and ceiling; time in each zone. |
 | Sequence | `TrainMoveSequence`, `trainMoveArcs` | The moves of one timed step: the ring's arcs and the list under it. |
@@ -163,4 +165,5 @@ the zone the heart rate is in, or the danger tone when the ceiling ended the ses
 
 Kit widgets take every colour from the theme (no hue is passed as a literal; `test/theme_test.dart` covers the
 folder), read out as one thing to a screen reader where they are one thing (the ring, the strip, a meter, a stepper
-as a slider), and keep 44 pt targets.
+as a slider), and keep 44 pt targets (a smaller round button is hit over 44 pt); the one exception is a dense chip
+inside a row, 36 pt high.

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
@@ -166,8 +168,7 @@ class _TrainButtonState extends State<TrainButton> {
 }
 
 // A round icon button on Train's screens: 44 pt, surface with a line rim, or
-// a hue's fill when [hue] is given (the player's pause and coach buttons sit
-// on the phase's wash).
+// a hue's fill when [hue] is given. A smaller disc keeps a 44 pt target.
 class TrainRoundButton extends StatelessWidget {
   const TrainRoundButton({
     super.key,
@@ -191,24 +192,41 @@ class TrainRoundButton extends StatelessWidget {
     final Color ink = hue == null
         ? theme.colorScheme.onSurface
         : TrainColors.of(context).onFill;
+    final double target = math.max(size, 44);
     return Tooltip(
       message: tooltip,
-      child: Opacity(
-        opacity: onPressed == null ? 0.35 : 1,
-        child: Material(
-          color: hue?.fill ?? theme.colorScheme.surfaceContainerLow,
-          shape: CircleBorder(
-            side: hue == null ? BorderSide(color: dial.line) : BorderSide.none,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox.square(
-              dimension: size,
-              child: Center(
-                child: IconTheme.merge(
-                  data: IconThemeData(color: ink, size: size * 0.5),
-                  child: icon,
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: target,
+            child: Center(
+              child: Opacity(
+                opacity: onPressed == null ? 0.35 : 1,
+                child: Material(
+                  color: hue?.fill ?? theme.colorScheme.surfaceContainerLow,
+                  shape: CircleBorder(
+                    side: hue == null
+                        ? BorderSide(color: dial.line)
+                        : BorderSide.none,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onPressed,
+                    child: SizedBox.square(
+                      dimension: size,
+                      child: Center(
+                        child: IconTheme.merge(
+                          data: IconThemeData(color: ink, size: size * 0.5),
+                          child: icon,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

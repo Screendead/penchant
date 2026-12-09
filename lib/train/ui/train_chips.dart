@@ -31,6 +31,8 @@ class TrainChoiceChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Equal widths would break words at large text; the pills wrap instead.
+    final bool row = even && MediaQuery.textScalerOf(context).scale(1) <= 1.3;
     final List<Widget> chips = <Widget>[
       for (final (T value, String label) in options)
         _Chip(
@@ -38,7 +40,7 @@ class TrainChoiceChips<T> extends StatelessWidget {
           on: selected.contains(value),
           hue: hue,
           dense: dense,
-          fill: even,
+          fill: row,
           onTap: onTap == null
               ? null
               : () {
@@ -47,7 +49,7 @@ class TrainChoiceChips<T> extends StatelessWidget {
                 },
         ),
     ];
-    if (even) {
+    if (row) {
       return Row(
         children: <Widget>[
           for (int i = 0; i < chips.length; i++) ...<Widget>[

@@ -596,6 +596,7 @@ class TrainTypeScale {
 
   // Numerals follow the text size this far and then hold.
   static const double numeralMaxScale = 1.3;
+  static const double titleMaxScale = 1.5;
 }
 
 class TrainMotion {

@@ -347,7 +347,7 @@ class MockSetFix extends StatelessWidget {
                 const SizedBox(height: 4),
                 TrainSnapStepper(
                   values: mockReps,
-                  index: 9,
+                  index: 4,
                   label: 'Reps',
                   compact: true,
                   onChanged: (_) {},

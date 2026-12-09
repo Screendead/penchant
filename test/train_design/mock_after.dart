@@ -266,8 +266,15 @@ class _FeelRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(name, style: _label(context))),
-              Text(done, style: _small(context)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(name, style: _label(context)),
+                    Text(done, style: _small(context)),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -901,7 +908,7 @@ class MockSettingsKit extends StatelessWidget {
                 hue: train.accent,
                 title: 'Dumbbells',
                 detail: 'A pair to 10.5 kg, one to 29 kg',
-                action: '8 loads',
+                action: 'Edit',
                 onTap: () {},
               ),
               TrainInboxRow(
@@ -909,7 +916,7 @@ class MockSettingsKit extends StatelessWidget {
                 hue: train.accent,
                 title: 'Kettlebells',
                 detail: '8 kg (two), 12 kg, 16 kg',
-                action: '3 loads',
+                action: 'Edit',
                 onTap: () {},
               ),
               TrainInboxRow(

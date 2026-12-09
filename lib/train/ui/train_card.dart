@@ -212,6 +212,17 @@ class TrainInboxRow extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final DialColors dial = DialColors.of(context);
+    // Past 1.3 times the text size the action's word goes under the text,
+    // which then has the row's width.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final Widget word = Text(
+      action ?? '',
+      style: DialTypeScale.label.copyWith(
+        color: scheme.onSurface,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+    );
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -255,19 +266,16 @@ class TrainInboxRow extends StatelessWidget {
                       detail!,
                       style: DialTypeScale.bodyS.copyWith(color: dial.muted),
                     ),
+                  if (stacked && action != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: word,
+                    ),
                 ],
               ),
             ),
             const SizedBox(width: 10),
-            if (action != null)
-              Text(
-                action!,
-                style: DialTypeScale.label.copyWith(
-                  color: scheme.onSurface,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            if (!stacked && action != null) word,
             const SizedBox(width: 2),
             StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
           ],

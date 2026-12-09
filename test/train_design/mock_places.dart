@@ -265,7 +265,6 @@ class MockHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final TrainColors train = TrainColors.of(context);
     final DialColors dial = DialColors.of(context);
     const List<String> figures = <String>[
@@ -294,12 +293,7 @@ class MockHero extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            'Strength B',
-            style: DialTypeScale.displayXL.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          const TrainTitle('Strength B'),
           const SizedBox(height: 2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -460,7 +454,7 @@ class MockTodayDone extends StatelessWidget {
     return TrainScaffold(
       place: TrainPlace.today,
       subtitle: 'Wednesday 9 December · week 6 of 16',
-      waiting: const <TrainPlace, int>{TrainPlace.today: 2},
+      waiting: const <TrainPlace, int>{TrainPlace.today: 3},
       onPlace: (_) {},
       onSettings: () {},
       onBack: () {},
@@ -823,7 +817,6 @@ class MockPlan extends StatelessWidget {
                   child: TrainButton(
                     label: 'Move a session',
                     kind: TrainButtonKind.outline,
-                    icon: const TrainIcon(TrainGlyph.swap),
                     onPressed: () {},
                   ),
                 ),
@@ -832,7 +825,6 @@ class MockPlan extends StatelessWidget {
                   child: TrainButton(
                     label: 'Ask for changes',
                     kind: TrainButtonKind.outline,
-                    icon: const TrainIcon(TrainGlyph.coach),
                     onPressed: () {},
                   ),
                 ),

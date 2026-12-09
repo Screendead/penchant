@@ -156,6 +156,8 @@ class _TrainRingState extends State<TrainRing>
     return Semantics(
       label: widget.semanticsLabel,
       container: widget.semanticsLabel != null,
+      // With a label the ring reads as that alone, not also as what is in it.
+      excludeSemantics: widget.semanticsLabel != null,
       child: SizedBox.square(
         dimension: widget.size,
         child: AnimatedBuilder(

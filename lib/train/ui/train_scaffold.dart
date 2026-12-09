@@ -5,6 +5,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/ui/train_buttons.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
+import 'package:tracker/train/ui/train_numbers.dart';
 
 // Train's four places. Everything else is reached from one of them, or from
 // the gear (settings).
@@ -59,7 +60,6 @@ class TrainScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
     final bool wide = trainIsWide(context);
 
@@ -69,13 +69,7 @@ class TrainScaffold extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            place.label,
-            style: DialTypeScale.displayXL.copyWith(
-              color: theme.colorScheme.onSurface,
-              height: 1.05,
-            ),
-          ),
+          TrainTitle(place.label),
           if (subtitle != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -562,13 +556,7 @@ class TrainRoute extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                           child: Semantics(
                             header: true,
-                            child: Text(
-                              title,
-                              style: DialTypeScale.displayXL.copyWith(
-                                color: theme.colorScheme.onSurface,
-                                height: 1.05,
-                              ),
-                            ),
+                            child: TrainTitle(title),
                           ),
                         ),
                         ...children,

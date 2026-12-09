@@ -163,7 +163,7 @@ class _TrainSnapStepperState extends State<TrainSnapStepper> {
                     ? null
                     : () => _to(i - 1),
               ),
-              Expanded(child: reel),
+              Expanded(child: ExcludeSemantics(child: reel)),
               TrainRoundButton(
                 icon: const StrokeIcon(DialGlyph.plus),
                 tooltip: widget.moreTooltip,

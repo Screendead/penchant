@@ -302,6 +302,55 @@ class TrainZoneBar extends StatelessWidget {
     final TrainColors train = TrainColors.of(context);
     final DialColors dial = DialColors.of(context);
     final ThemeData theme = Theme.of(context);
+    // Five columns cannot hold "20 min" past 1.3 times the text size.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final List<Widget> keys = <Widget>[
+      for (int i = 0; i < 5; i++)
+        Semantics(
+          label: 'Zone ${i + 1}, ${minutes[i].round()} minutes',
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox.square(
+                    dimension: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: train.zone(i + 1).fill,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Z${i + 1}',
+                    style: DialTypeScale.label.copyWith(
+                      fontSize: 12,
+                      height: 16 / 12,
+                      color: train.zone(i + 1).ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                minutes[i] > 0 ? '${minutes[i].round()} min' : '–',
+                softWrap: false,
+                style: DialTypeScale.bodyS.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: minutes[i] > 0
+                      ? theme.colorScheme.onSurface
+                      : dial.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -326,55 +375,15 @@ class TrainZoneBar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: <Widget>[
-            for (int i = 0; i < 5; i++)
-              Expanded(
-                child: Semantics(
-                  label: 'Zone ${i + 1}, ${minutes[i].round()} minutes',
-                  excludeSemantics: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          SizedBox.square(
-                            dimension: 8,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: train.zone(i + 1).fill,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Z${i + 1}',
-                            style: DialTypeScale.label.copyWith(
-                              fontSize: 12,
-                              height: 16 / 12,
-                              color: train.zone(i + 1).ink,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        minutes[i] > 0 ? '${minutes[i].round()} min' : '–',
-                        style: DialTypeScale.bodyS.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: minutes[i] > 0
-                              ? theme.colorScheme.onSurface
-                              : dial.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
+        if (stacked)
+          Wrap(spacing: 14, runSpacing: 4, children: keys)
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (final Widget key in keys) Expanded(child: key),
+            ],
+          ),
       ],
     );
   }

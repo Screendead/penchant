@@ -111,3 +111,26 @@ class TrainCountUp extends StatelessWidget {
     ),
   );
 }
+
+// A screen's title, or the name of the one thing a screen is about (today's
+// session): Display Black at 34 pt. It follows the text size to
+// TrainTypeScale.titleMaxScale and then holds, so that a single long word
+// still fits a phone's width.
+class TrainTitle extends StatelessWidget {
+  const TrainTitle(this.text, {super.key, this.color});
+
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textScaler: MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: TrainTypeScale.titleMaxScale),
+    style: DialTypeScale.displayXL.copyWith(
+      color: color ?? Theme.of(context).colorScheme.onSurface,
+      height: 1.05,
+    ),
+  );
+}
