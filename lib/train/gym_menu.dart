@@ -18,6 +18,7 @@ class GymVariant {
     required this.howTo,
     required this.load,
     this.perSide = false,
+    this.restSec = 90,
   });
 
   /// Stable forever once shipped (`variantIdPattern`).
@@ -36,6 +37,10 @@ class GymVariant {
   /// What it is loaded with: the bar and its plates, a dumbbell in each
   /// hand, or a machine's or cable's stack.
   final LoadKind load;
+
+  /// The rest between sets when the coach gives none: three minutes for the
+  /// heavy barbell lifts, a minute and a half otherwise.
+  final int restSec;
 
   Set<Equipment> get needs => const <Equipment>{Equipment.gym};
 
@@ -64,6 +69,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   GymVariant(
     id: 'back-squat-bb',
     load: LoadKind.bar,
+    restSec: 180,
     name: 'Back squat',
     reps: '5–10',
     cue: 'Bar on your upper back in the rack; sit down between your heels.',
@@ -78,6 +84,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   GymVariant(
     id: 'front-squat-bb',
     load: LoadKind.bar,
+    restSec: 180,
     name: 'Front squat',
     reps: '5–10',
     cue: 'Bar across the front of your shoulders, elbows high.',
@@ -92,6 +99,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   GymVariant(
     id: 'deadlift-bb',
     load: LoadKind.bar,
+    restSec: 180,
     name: 'Deadlift',
     reps: '3–8',
     cue: 'Bar over the middle of your feet; push the floor away, back flat.',
@@ -120,6 +128,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   GymVariant(
     id: 'bench-press-bb',
     load: LoadKind.bar,
+    restSec: 180,
     name: 'Bench press',
     reps: '5–10',
     cue: 'Shoulder blades squeezed; lower the bar to your lower chest.',
@@ -148,6 +157,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
   GymVariant(
     id: 'overhead-press-bb',
     load: LoadKind.bar,
+    restSec: 180,
     name: 'Overhead press',
     reps: '5–10',
     cue: 'Bar from your shoulders to straight overhead; ribs down.',
@@ -290,7 +300,7 @@ const List<GymVariant> gymVariants = <GymVariant>[
     name: 'Assisted pull-up',
     reps: '5–12',
     cue: 'On the assisted machine; less help as you get stronger.',
-    figure: 'pullUp',
+    figure: 'assistedPullUp',
     howTo: <String>[
       'Set the assistance weight, kneel on the pad and grip the bar just wider than your shoulders.',
       'Hang with your arms straight, then draw your shoulder blades down.',

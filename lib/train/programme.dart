@@ -6,10 +6,14 @@
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/gym_menu.dart';
+import 'package:tracker/train/home_menu.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/timed_menu.dart';
 
 export 'package:tracker/train/gym_menu.dart';
+export 'package:tracker/train/home_menu.dart';
+export 'package:tracker/train/timed_menu.dart';
 
 /// Weeks in the programme before its last four weeks repeat as a cycle.
 int programmeWeeks() => _weeks.length;
@@ -681,7 +685,7 @@ const _Variant _towelRow = _Variant(
   cue:
       'Towel round the handle of a shut door that opens away from you; '
       'lean back and pull.',
-  figure: 'row',
+  figure: 'towelRow',
   howTo: <String>[
     'Loop a towel round the handle of a shut door that opens away from you, an end in each hand.',
     'Feet near the door, lean back on straight arms with your body straight.',
@@ -697,7 +701,7 @@ const _Variant _dumbbellRow = _Variant(
   needs: <Equipment>{Equipment.dumbbells},
   perSide: true,
   cue: 'Hand and knee on the sofa; pull to your hip.',
-  figure: 'row',
+  figure: 'oneArmRow',
   howTo: <String>[
     'One hand and the same knee on the sofa, the other foot on the floor, back flat.',
     'Let the dumbbell hang, then pull it to your hip, elbow close to your side.',
@@ -727,7 +731,7 @@ const _Exercise _calfRaise = _Exercise(_Group.legs, <_Variant>[
     load: LoadKind.db,
     needs: <Equipment>{Equipment.dumbbells},
     cue: 'One leg on a step edge, a dumbbell in the same hand.',
-    figure: 'calfRaise',
+    figure: 'calfRaiseDb',
     howTo: <String>[
       'Stand on one foot with its ball on the edge of a step, a dumbbell in the same hand and the other on a wall.',
       'Lower your heel below the step for a full stretch.',
@@ -760,7 +764,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         load: LoadKind.db,
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'One dumbbell held at your chest; sit down between your heels.',
-        figure: 'squat',
+        figure: 'gobletSquat',
         howTo: <String>[
           'Feet a little wider than your hips, toes turned slightly out, one dumbbell held upright by its end at your chest.',
           'Sit down between your heels until your thighs are at least level with the floor.',
@@ -775,7 +779,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         load: LoadKind.kb,
         needs: <Equipment>{Equipment.kettlebell},
         cue: 'Kettlebell held at your chest; sit down between your heels.',
-        figure: 'squat',
+        figure: 'gobletSquatKb',
         howTo: <String>[
           'Feet a little wider than your hips, toes turned slightly out, the kettlebell held by its horns at your chest.',
           'Sit down between your heels until your thighs are at least level with the floor.',
@@ -820,7 +824,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           '8–12',
           id: 'split-squat',
           cue: 'Back foot up on the sofa.',
-          figure: 'splitSquat',
+          figure: 'splitSquatBodyweight',
           howTo: <String>[
             'Stand a long stride in front of the sofa and rest the top of your back foot on it.',
             'Lower straight down until your back knee nearly touches the floor.',
@@ -921,7 +925,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         load: LoadKind.kb,
         needs: <Equipment>{Equipment.kettlebell},
         cue: 'Hinge at the hips, knees soft, back flat.',
-        figure: 'romanianDeadlift',
+        figure: 'romanianDeadliftKb',
         howTo: <String>[
           'Stand hip-width apart, the kettlebell in front of your thighs, knees soft.',
           'Push your hips back and slide the weight down your thighs, back flat.',
@@ -941,7 +945,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           load: LoadKind.db2,
           needs: <Equipment>{Equipment.dumbbells},
           cue: 'A dumbbell in each hand; step back, knee to the floor.',
-          figure: 'reverseLunge',
+          figure: 'reverseLungeDb',
           howTo: <String>[
             'Stand tall, feet hip-width apart, a dumbbell in each hand.',
             'Take a long step back and lower until your back knee nearly touches the floor.',
@@ -975,7 +979,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         perSide: false,
         needs: <Equipment>{Equipment.band},
         cue: 'Band round something fixed; squeeze your shoulder blades.',
-        figure: 'row',
+        figure: 'bandRow',
         howTo: <String>[
           'Loop the band round something solid at chest height and step back until it is taut.',
           'Stand tall, knees soft, arms straight in front of you.',
@@ -1007,7 +1011,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         id: 'band-press',
         needs: <Equipment>{Equipment.band},
         cue: 'Standing on the band; press straight up.',
-        figure: 'overheadPress',
+        figure: 'bandPress',
         howTo: <String>[
           'Stand on the middle of the band, an end in each hand at your shoulders.',
           'Brace your stomach and squeeze your glutes so your ribs stay down.',
@@ -1037,7 +1041,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         load: LoadKind.db,
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Shoulders on the sofa, one foot down, a dumbbell on that hip.',
-        figure: 'hipThrust',
+        figure: 'hipThrustDb',
         howTo: <String>[
           'Upper back against the edge of the sofa, one foot flat on the floor, the other leg lifted, a dumbbell held on that hip.',
           'Drive through the heel to lift your hips until you are straight from shoulders to knee.',
@@ -1104,7 +1108,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         load: LoadKind.db,
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Hold one end; snap your hips forward.',
-        figure: 'swing',
+        figure: 'swingDb',
         howTo: <String>[
           'Feet just wider than your hips, one end of a dumbbell held in both hands.',
           'Hinge, swing the weight back between your legs, then snap your hips forward to float it to chest height.',
@@ -1124,7 +1128,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           load: LoadKind.db2,
           needs: <Equipment>{Equipment.bench, Equipment.dumbbells},
           cue: 'Knee-height bench, a dumbbell in each hand.',
-          figure: 'stepUp',
+          figure: 'stepUpDb',
           howTo: <String>[
             'Face a knee-height bench, a dumbbell in each hand.',
             'Put your whole foot on it and drive up through that heel until you stand tall on top.',
@@ -1151,7 +1155,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
           '8–12',
           id: 'step-up',
           cue: 'A sturdy knee-height step, or two stairs up.',
-          figure: 'stepUp',
+          figure: 'stepUpStairs',
           howTo: <String>[
             'Face a sturdy knee-height step, or two stairs up.',
             'Put your whole foot on it and drive up through that heel until you stand tall on top.',
@@ -1219,7 +1223,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         load: LoadKind.db,
         needs: <Equipment>{Equipment.dumbbells},
         cue: 'Heels on a book, a dumbbell at your chest.',
-        figure: 'squat',
+        figure: 'heelsUpSquatDb',
         howTo: <String>[
           'Heels raised on a book, feet hip-width apart, a dumbbell at your chest.',
           'Keep your body upright and sink straight down, knees travelling forward over your toes.',
@@ -1234,7 +1238,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         load: LoadKind.kb,
         needs: <Equipment>{Equipment.kettlebell},
         cue: 'Heels on a book, the kettlebell at your chest.',
-        figure: 'squat',
+        figure: 'heelsUpSquatKb',
         howTo: <String>[
           'Heels raised on a book, feet hip-width apart, the kettlebell at your chest.',
           'Keep your body upright and sink straight down, knees travelling forward over your toes.',
@@ -1247,7 +1251,7 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
         '15–30',
         id: 'heels-up-squat',
         cue: 'Heels on a book; three seconds down.',
-        figure: 'squat',
+        figure: 'heelsUpSquat',
         howTo: <String>[
           'Heels raised on a book, feet hip-width apart.',
           'Keep your body upright and sink straight down, knees travelling forward over your toes.',
@@ -1313,16 +1317,12 @@ SessionPlan _cardioPlan(
       target: target,
       cue: _cue(s, dose.template, cardio),
       figure: _cardioFigure(s, dose.template, cardio),
-      variant: variantForFigure(_cardioFigure(s, dose.template, cardio)),
+      variant: dose.template == _Template.mobility
+          ? 'mobility'
+          : variantForFigure(_cardioFigure(s, dose.template, cardio)),
       howTo: _cardioHowTo(s, dose.template, cardio),
-      // Breathing, then loosening up, then the stretches, as the how-to
-      // gives them: a fifth, three tenths and half of the time.
       moves: dose.template == _Template.mobility
-          ? _moves(<(String, int)>[
-              ('breathe', minutes * 12),
-              ('mobility', minutes * 18),
-              ('stretch', minutes * 30),
-            ])
+          ? _moves(_scaled(_breatheAndStretch, minutes * 60))
           : const <BlockMove>[],
     );
     switch (s.role) {
@@ -1392,7 +1392,7 @@ bool _hardStep(_Step s) =>
         : s.target.low >= 12);
 
 String _cardioFigure(_Step s, _Template t, CardioActivity cardio) {
-  if (t == _Template.mobility) return 'stretch';
+  if (t == _Template.mobility) return 'breathe';
   if (_walkTemplate(t) || cardio == CardioActivity.walking) {
     return _hardStep(s) ? 'briskWalk' : 'walk';
   }
@@ -1411,11 +1411,11 @@ String _cardioFigure(_Step s, _Template t, CardioActivity cardio) {
 List<String> _cardioHowTo(_Step s, _Template t, CardioActivity cardio) {
   if (t == _Template.mobility) {
     return const <String>[
-      'Stand or sit tall. Breathe in through your nose for four, out slowly '
-          'for six, for a couple of minutes.',
-      'Roll your shoulders and neck, then reach overhead and to each side.',
-      'Hold a calf, thigh and hip stretch for 20–30 seconds each side, '
-          'without bouncing.',
+      'Gentle moves, each shown in turn: slow breathing, then loosening up '
+          'standing, then stretches on the floor.',
+      'Move slowly and stay well within what feels easy.',
+      'Hold each stretch still, without bouncing; a one-sided move switches '
+          'sides halfway.',
     ];
   }
   final CardioActivity a = _walkTemplate(t) ? CardioActivity.walking : cardio;
@@ -1594,33 +1594,94 @@ SessionPlan _strengthPlan(
     key: 'n-w${_two(week)}-str-${letter.toLowerCase()}',
     kind: SessionKind.strength,
     title: 'Strength $letter',
-    minutes: strengthMinutes(<Block>[_strengthWarmup, ...blocks]),
-    warmup: <Block>[_strengthWarmup],
+    minutes: strengthMinutes(<Block>[_strengthWarmup(s), ...blocks]),
+    warmup: <Block>[_strengthWarmup(s)],
     groups: <BlockGroup>[BlockGroup(blocks: blocks)],
     why: why,
   );
 }
 
-// Not in the evidence's table; a few easy minutes before lifting (judgement).
-final Block _strengthWarmup = Block(
+// Not in the evidence's table; a few easy minutes before lifting
+// (judgement): moves that loosen what the session's lifts load, drawn in
+// turn, the session's first exercise taken lightly on its first set.
+Block _strengthWarmup(_Strength s) => Block(
   name: 'Warm-up',
   variant: 'warm-up',
   duration: const Duration(minutes: 5),
   target: const Target(TargetType.rpe, 9, 11),
-  cue: 'Easy squats, arm circles, a few light reps of the first move.',
-  figure: 'squat',
+  cue: 'Follow each move as it comes up; easy at first, then bigger.',
+  figure: 'march',
   howTo: const <String>[
-    'A minute of marching on the spot or easy stepping to get warm.',
-    'Ten easy squats, then ten arm circles each way.',
-    'A few light reps of the first exercise.',
+    'Five minutes of easy moves, each shown in turn: follow the figure.',
+    'Start small and let each move get bigger as you warm up.',
+    'Then do a few light reps of the first exercise before its first set.',
   ],
-  // The how-to's three moves, each drawn in turn.
-  moves: _moves(const <(String, int)>[
-    ('walk', 60),
-    ('mobility', 60),
-    ('warm-up', 180),
-  ]),
+  moves: _moves(_warmupMoves[s]!),
 );
+
+// A: squats, a split squat, push-ups and a pull: hips, legs, shoulders and
+// the hinge-to-plank of the inchworm. B: a hinge, a lunge, a row and a
+// press: the lunge-and-turn of the world's greatest stretch, then the
+// shoulders. C: swings, step-ups, a pull, a press and calf raises: ankles,
+// legs, the hinge, shoulders. Five minutes each.
+const Map<_Strength, List<(String, int)>> _warmupMoves =
+    <_Strength, List<(String, int)>>{
+      _Strength.a: <(String, int)>[
+        ('march', 60),
+        ('leg-swings', 60),
+        ('hip-circles', 45),
+        ('arm-circles', 45),
+        ('inchworm', 90),
+      ],
+      _Strength.b: <(String, int)>[
+        ('march', 60),
+        ('hip-circles', 45),
+        ('worlds-greatest-stretch', 75),
+        ('torso-twist', 30),
+        ('arm-circles', 45),
+        ('shoulder-rolls', 45),
+      ],
+      _Strength.c: <(String, int)>[
+        ('march', 45),
+        ('ankle-bounces', 30),
+        ('leg-swings', 60),
+        ('inchworm', 75),
+        ('arm-circles', 45),
+        ('shoulder-rolls', 45),
+      ],
+    };
+
+/// "Breathe and stretch", per 10 minutes: breathing first, then standing
+/// moves for the shoulders, sides and hips, then the floor and the
+/// stretches (judgement).
+const List<(String, int)> _breatheAndStretch = <(String, int)>[
+  ('breathe', 90),
+  ('shoulder-rolls', 60),
+  ('arm-circles', 60),
+  ('side-bend', 75),
+  ('hip-circles', 60),
+  ('cat-cow', 90),
+  ('hip-flexor-stretch', 75),
+  ('hamstring-stretch', 90),
+];
+
+/// [moves] scaled to [seconds] in 5-second steps, what is left over handed
+/// out 5 seconds at a time from the first move, any last odd seconds to the
+/// first.
+List<(String, int)> _scaled(List<(String, int)> moves, int seconds) {
+  final int of = moves.fold(0, (int sum, (String, int) m) => sum + m.$2);
+  final List<int> s = <int>[
+    for (final (String _, int w) in moves) (w * seconds / of / 5).floor() * 5,
+  ];
+  int rest = seconds - s.fold(0, (int sum, int x) => sum + x);
+  for (int i = 0; rest >= 5; i = (i + 1) % s.length, rest -= 5) {
+    s[i] += 5;
+  }
+  s[0] += rest;
+  return <(String, int)>[
+    for (int i = 0; i < moves.length; i++) (moves[i].$1, s[i]),
+  ];
+}
 
 _Variant _variantFor(_Exercise e, Set<Equipment> kit, bool bodyweight) =>
     bodyweight
@@ -1679,104 +1740,9 @@ int strengthMinutes(List<Block> blocks) {
 // ---------------------------------------------------------------------------
 // The coach's menu (docs/fitness/coach-contract.md, "Variant ids").
 
-/// One timed step of the menu: [cue] is the line a move of it shows when it
-/// is one of a step's several.
-typedef _Timed = ({
-  String id,
-  String name,
-  VariantClass cls,
-  String figure,
-  String cue,
-});
-
-/// The timed steps: each cardio activity, and the breathing, mobility and
-/// warm-up steps, with the figure the player draws.
-const List<_Timed> _timedVariants = <_Timed>[
-  (
-    id: 'walk',
-    name: 'Walk',
-    cls: VariantClass.cardio,
-    figure: 'walk',
-    cue: 'Easy walking, or march on the spot.',
-  ),
-  (
-    id: 'brisk-walk',
-    name: 'Brisk walk',
-    cls: VariantClass.cardio,
-    figure: 'briskWalk',
-    cue: 'Quick short steps, arms swinging.',
-  ),
-  (
-    id: 'run',
-    name: 'Run',
-    cls: VariantClass.cardio,
-    figure: 'run',
-    cue: 'Relaxed shoulders, short quiet strides.',
-  ),
-  (
-    id: 'cycle',
-    name: 'Cycle',
-    cls: VariantClass.cardio,
-    figure: 'cycle',
-    cue: 'Spin smoothly in an easy gear.',
-  ),
-  (
-    id: 'row-erg',
-    name: 'Rowing machine',
-    cls: VariantClass.cardio,
-    figure: 'rowErg',
-    cue: 'Legs, then body, then arms.',
-  ),
-  (
-    id: 'elliptical',
-    name: 'Elliptical',
-    cls: VariantClass.cardio,
-    figure: 'elliptical',
-    cue: 'Stand tall, heels down.',
-  ),
-  (
-    id: 'stairs',
-    name: 'Stairs',
-    cls: VariantClass.cardio,
-    figure: 'stairs',
-    cue: 'Whole foot on each step.',
-  ),
-  (
-    id: 'breathe',
-    name: 'Breathe',
-    cls: VariantClass.mobility,
-    figure: 'breathe',
-    cue: 'In through your nose for four, out slowly for six.',
-  ),
-  (
-    id: 'mobility',
-    name: 'Mobility',
-    cls: VariantClass.mobility,
-    figure: 'stretch',
-    cue: 'Roll your shoulders and neck, circle your arms, reach overhead.',
-  ),
-  (
-    id: 'stretch',
-    name: 'Stretch',
-    cls: VariantClass.mobility,
-    figure: 'stretch',
-    cue: 'Hold each stretch 20–30 seconds, without bouncing.',
-  ),
-  (
-    id: 'warm-up',
-    name: 'Warm-up',
-    cls: VariantClass.mobility,
-    figure: 'squat',
-    cue: 'Easy squats, then a few light reps of the first move.',
-  ),
-];
-
-_Timed? _timedById(String id) =>
-    _timedVariants.where((_Timed t) => t.id == id).firstOrNull;
-
 /// One move of a timed step, drawn and named from its menu id.
 BlockMove _move(String id, int seconds, [String? name]) {
-  final _Timed? t = _timedById(id);
+  final TimedMove? t = timedMove(id);
   return BlockMove(
     variant: id,
     name: name ?? t?.name ?? id,
@@ -1790,22 +1756,11 @@ List<BlockMove> _moves(List<(String, int)> moves) => <BlockMove>[
   for (final (String id, int seconds) in moves) _move(id, seconds),
 ];
 
-/// The cardio steps a kit-free person can always do; the rest need the
-/// activity (a bike, a rower) they chose in setup.
-const Map<CardioActivity, String> _cardioVariant = <CardioActivity, String>{
-  CardioActivity.walking: 'walk',
-  CardioActivity.running: 'run',
-  CardioActivity.cycling: 'cycle',
-  CardioActivity.elliptical: 'elliptical',
-  CardioActivity.rowing: 'row-erg',
-  CardioActivity.stairs: 'stairs',
-};
-
 /// The menu id of a timed block drawn as [figure], for blocks built before
 /// ids.
 String? variantForFigure(String? figure) {
   if (figure == 'stretch') return 'mobility';
-  for (final _Timed t in _timedVariants) {
+  for (final TimedMove t in timedMoves) {
     if (t.figure == figure && t.cls == VariantClass.cardio) return t.id;
   }
   return null;
@@ -1828,41 +1783,32 @@ final Map<String, (_Variant, _Exercise)> _strengthById = () {
 /// Every id the programme serves, strength and timed: a test pins them.
 List<String> allVariantIds() => <String>[
   ..._strengthById.keys,
-  for (final _Timed t in _timedVariants) t.id,
+  for (final GymVariant g in gymVariants) g.id,
+  for (final HomeVariant h in homeVariants) h.id,
+  for (final TimedMove t in timedMoves) t.id,
 ];
 
 /// What the coach may author from: the strength variants [kit] allows (the
-/// gym's lifts with a gym), the walking and stair steps, the person's own
-/// [cardio] activity, and the breathing, mobility and warm-up steps.
+/// table's, the home accessories', and the gym's lifts with a gym), and every
+/// timed move but the machines of activities other than [cardio].
 CoachMenu coachMenu(
   Set<Equipment> kit, {
   CardioActivity cardio = CardioActivity.walking,
-}) {
-  final Set<String> cardioIds = <String>{
-    'walk',
-    'brisk-walk',
-    'stairs',
-    'run',
-    _cardioVariant[cardio]!,
-  };
-  return CoachMenu(<MenuItem>[
-    for (final MapEntry<String, (_Variant, _Exercise)> e
-        in _strengthById.entries)
-      if (kit.containsAll(e.value.$1.needs))
-        MenuItem(
-          id: e.key,
-          name: e.value.$1.name,
-          variantClass: VariantClass.strength,
-          needs: e.value.$1.needs,
-          perSide: e.value.$1.perSide ?? e.value.$2.perSide,
-          load: e.value.$1.load,
-        ),
-    for (final GymVariant g in gymVariantsFor(kit)) g.menuItem,
-    for (final _Timed t in _timedVariants)
-      if (t.cls != VariantClass.cardio || cardioIds.contains(t.id))
-        MenuItem(id: t.id, name: t.name, variantClass: t.cls),
-  ]);
-}
+}) => CoachMenu(<MenuItem>[
+  for (final MapEntry<String, (_Variant, _Exercise)> e in _strengthById.entries)
+    if (kit.containsAll(e.value.$1.needs))
+      MenuItem(
+        id: e.key,
+        name: e.value.$1.name,
+        variantClass: VariantClass.strength,
+        needs: e.value.$1.needs,
+        perSide: e.value.$1.perSide ?? e.value.$2.perSide,
+        load: e.value.$1.load,
+      ),
+  for (final HomeVariant h in homeVariantsFor(kit)) h.menuItem,
+  for (final GymVariant g in gymVariantsFor(kit)) g.menuItem,
+  for (final TimedMove t in timedMovesFor(cardio)) t.menuItem,
+]);
 
 Target _target(Zone? z) => switch (z?.type) {
   null => const Target.none(),
@@ -1907,6 +1853,7 @@ typedef _Lift = ({
   List<String> howTo,
   bool perSide,
   LoadKind? load,
+  int restSec,
 });
 
 _Lift? _liftById(String id) {
@@ -1919,6 +1866,19 @@ _Lift? _liftById(String id) {
       howTo: v.howTo,
       perSide: v.perSide ?? e.perSide,
       load: v.load,
+      restSec: e.compound ? 120 : 60,
+    );
+  }
+  if (homeVariant(id) case final HomeVariant h) {
+    return (
+      name: h.name,
+      needs: h.needs,
+      cue: h.cue,
+      figure: h.figure,
+      howTo: h.howTo,
+      perSide: h.perSide,
+      load: h.load,
+      restSec: h.restSec,
     );
   }
   if (gymVariant(id) case final GymVariant g) {
@@ -1930,6 +1890,7 @@ _Lift? _liftById(String id) {
       howTo: g.howTo,
       perSide: g.perSide,
       load: g.load,
+      restSec: g.restSec,
     );
   }
   return null;
@@ -1941,7 +1902,7 @@ _Lift? _liftById(String id) {
 Block blockForStep(StepSpec step, CoachMenu menu) {
   final MenuItem? item = menu[step.variant];
   final _Lift? lift = _liftById(step.variant);
-  final _Timed? timed = _timedById(step.variant);
+  final TimedMove? timed = timedMove(step.variant);
   final String name = item?.name ?? step.name ?? lift?.name ?? 'Step';
   final int? seconds = step.seconds;
   if (seconds != null) {
@@ -1949,15 +1910,17 @@ Block blockForStep(StepSpec step, CoachMenu menu) {
       name: '$name${_zoneWord(step.zone)}',
       duration: Duration(seconds: seconds),
       target: _target(step.zone),
-      cue: step.cue,
+      cue: step.cue ?? timed?.cue,
       figure: timed?.figure ?? lift?.figure,
-      howTo: lift?.howTo ?? const <String>[],
+      howTo: timed?.howTo ?? lift?.howTo ?? const <String>[],
       variant: step.variant,
       bounds: step.bounds,
-      moves: <BlockMove>[
-        for (final MoveSpec m in step.moves)
-          _move(m.id, m.seconds, menu[m.id]?.name),
-      ],
+      moves: step.moves.isNotEmpty
+          ? <BlockMove>[
+              for (final MoveSpec m in step.moves)
+                _move(m.id, m.seconds, menu[m.id]?.name),
+            ]
+          : _defaultMoves(step.variant, seconds),
     );
   }
   final bool perSide = item?.perSide ?? lift?.perSide ?? false;
@@ -1966,7 +1929,7 @@ Block blockForStep(StepSpec step, CoachMenu menu) {
     name: strengthBlockName(name, step.sets ?? 1, reps),
     sets: step.sets,
     reps: perSide ? '$reps each side' : reps,
-    restSeconds: step.restSec ?? 60,
+    restSeconds: step.restSec ?? lift?.restSec ?? 60,
     target: _target(step.zone),
     needs: lift?.needs ?? const <Equipment>{},
     cue: step.cue ?? lift?.cue,
@@ -1978,6 +1941,56 @@ Block blockForStep(StepSpec step, CoachMenu menu) {
     bounds: step.bounds,
   );
 }
+
+/// The moves a coach's step of a composite id ('warm-up', 'mobility',
+/// 'stretch') shows when the coach gave none, so it is never one figure for
+/// several moves: as many as fit at 30 seconds or more each, at most
+/// [maxMoves], in this order. Too short for two moves, or so long a move
+/// would pass 600 seconds, it is the one figure.
+List<BlockMove> _defaultMoves(String variant, int seconds) {
+  final List<String>? ids = _composites[variant];
+  if (ids == null) return const <BlockMove>[];
+  final int n = (seconds ~/ 30).clamp(0, ids.length);
+  if (n < minMoves || seconds / n > 600) return const <BlockMove>[];
+  return _moves(
+    _scaled(<(String, int)>[
+      for (final String id in ids.take(n)) (id, 1),
+    ], seconds),
+  );
+}
+
+const Map<String, List<String>> _composites = <String, List<String>>{
+  'warm-up': <String>[
+    'march',
+    'arm-circles',
+    'leg-swings',
+    'hip-circles',
+    'shoulder-rolls',
+    'inchworm',
+    'torso-twist',
+    'ankle-bounces',
+  ],
+  'mobility': <String>[
+    'shoulder-rolls',
+    'arm-circles',
+    'torso-twist',
+    'hip-circles',
+    'side-bend',
+    'cat-cow',
+    'worlds-greatest-stretch',
+    'open-book',
+  ],
+  'stretch': <String>[
+    'hamstring-stretch',
+    'hip-flexor-stretch',
+    'side-bend',
+    'childs-pose',
+    'down-dog',
+    'open-book',
+    'cat-cow',
+    'breathe',
+  ],
+};
 
 /// A coach's session as the player, the plan and the Watch read it.
 SessionPlan planFromSnapshot(SessionSnapshot snapshot, CoachMenu menu) {
