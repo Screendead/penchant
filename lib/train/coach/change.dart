@@ -30,6 +30,15 @@ String loadWords(double kg, {bool inPounds = false}) {
   return '$number ${inPounds ? 'lb' : 'kg'}';
 }
 
+/// A rest between sets, in seconds as a session lists it: "90 s". From five
+/// minutes, as [secondsWords].
+String restWords(int seconds) =>
+    seconds < 300 ? '$seconds s' : secondsWords(seconds);
+
+/// A step's reps as shown: a range with a dash, "8–12", not the hyphen it is
+/// stored with.
+String repsWords(String reps) => reps.replaceAll('-', '–');
+
 /// "45 s", "20 min", "1 min 30 s".
 String secondsWords(int seconds) {
   final int minutes = seconds ~/ 60;
@@ -95,10 +104,10 @@ OutcomeChange? doseChange(
 }) {
   final List<(String, String)> parts = <(String, String)>[];
   String dose(StepSpec x) => x.sets == null
-      ? (x.reps ?? 'None')
+      ? (x.reps == null ? 'None' : repsWords(x.reps!))
       : x.reps == null
       ? '${x.sets} sets'
-      : '${x.sets} × ${x.reps}';
+      : '${x.sets} × ${repsWords(x.reps!)}';
   if (was.sets != now.sets || was.reps != now.reps) {
     parts.add((dose(was), dose(now)));
   }
@@ -128,8 +137,8 @@ OutcomeChange? doseChange(
   if (parts.isEmpty && rest) {
     return OutcomeChange(
       what: '$name, rest',
-      was: was.restSec == null ? 'None' : secondsWords(was.restSec!),
-      now: now.restSec == null ? 'None' : secondsWords(now.restSec!),
+      was: was.restSec == null ? 'None' : restWords(was.restSec!),
+      now: now.restSec == null ? 'None' : restWords(now.restSec!),
     );
   }
   if (parts.isEmpty && bounds) {
@@ -142,8 +151,8 @@ OutcomeChange? doseChange(
   if (parts.isEmpty) return null;
   if (rest) {
     parts.add((
-      was.restSec == null ? 'no rest' : '${secondsWords(was.restSec!)} rest',
-      now.restSec == null ? 'no rest' : '${secondsWords(now.restSec!)} rest',
+      was.restSec == null ? 'no rest' : '${restWords(was.restSec!)} rest',
+      now.restSec == null ? 'no rest' : '${restWords(now.restSec!)} rest',
     ));
   }
   return OutcomeChange(

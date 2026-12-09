@@ -158,9 +158,11 @@ String _repsWords(List<SetLog> sets, bool inPounds) {
 String _plannedWords(StepSpec step) {
   if (step.seconds case final int s) return secondsWords(s);
   if (step.sets != null && step.reps != null) {
-    return '${step.sets} × ${step.reps}';
+    return '${step.sets} × ${repsWords(step.reps!)}';
   }
-  return step.reps ?? (step.sets == null ? '' : '${step.sets} sets');
+  return step.reps == null
+      ? (step.sets == null ? '' : '${step.sets} sets')
+      : repsWords(step.reps!);
 }
 
 /// What a log came to.

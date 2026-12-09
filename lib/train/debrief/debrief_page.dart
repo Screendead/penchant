@@ -342,7 +342,10 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
         onAsk: () => unawaited(_asks.ask(widget.logId)),
         onUndo: debrief == null ? null : () => unawaited(_undo(debrief)),
         onReply: coachOn ? _reply : null,
-        onChangeAnswers: () => _show(_Part.feedback, editing: true),
+        // Not while the coach is reading them.
+        onChangeAnswers: ask?.running ?? false
+            ? null
+            : () => _show(_Part.feedback, editing: true),
         onDone: _done,
         onClose: _close,
       ),

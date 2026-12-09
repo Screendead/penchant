@@ -214,6 +214,17 @@ class _DebriefDoneState extends State<DebriefDone>
         ? null
         : train.zone(heartZone(bpm, widget.hrMax!));
 
+    final Widget? standingCount = standing == null
+        ? null
+        : TrainCountUp(
+            value: standing.points.toDouble(),
+            from: (standing.points - (standing.up > 0 ? standing.up : 0))
+                .toDouble(),
+            size: TrainNumeralSize.m,
+            color: train.done.ink,
+            t: counts,
+          );
+
     return TrainRoute(
       ground: scheme.surface.withValues(alpha: 0),
       close: true,
@@ -351,30 +362,9 @@ class _DebriefDoneState extends State<DebriefDone>
                 : medal.detail ?? ruleFor(medal.id).rule,
           ),
         ],
-        for (final SessionBest best in bests) ...<Widget>[
+        if (bests.isNotEmpty) ...<Widget>[
           const SizedBox(height: DialSpace.s),
-          _Earned(
-            leading: DecoratedBox(
-              decoration: BoxDecoration(
-                color: train.done.wash,
-                shape: BoxShape.circle,
-              ),
-              child: SizedBox.square(
-                dimension: 44,
-                child: Center(
-                  child: TrainIcon(
-                    TrainGlyph.up,
-                    size: 22,
-                    color: train.done.ink,
-                  ),
-                ),
-              ),
-            ),
-            overline: 'Personal best',
-            overlineColor: train.done.ink,
-            title: best.title,
-            detail: best.detail,
-          ),
+          _Bests(bests),
         ],
         if (standing != null) ...<Widget>[
           const SizedBox(height: DialSpace.s),
@@ -383,28 +373,24 @@ class _DebriefDoneState extends State<DebriefDone>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    TrainCountUp(
-                      value: standing.points.toDouble(),
-                      from:
-                          (standing.points -
-                                  (standing.up > 0 ? standing.up : 0))
-                              .toDouble(),
-                      size: TrainNumeralSize.m,
-                      color: train.done.ink,
-                      t: counts,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: Text(standing.words, style: small),
+                if (MediaQuery.textScalerOf(context).scale(1) >
+                    1.3) ...<Widget>[
+                  Align(alignment: Alignment.centerLeft, child: standingCount!),
+                  Text(standing.words, style: small),
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      standingCount!,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Text(standing.words, style: small),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 const SizedBox(height: 8),
                 TrainMeter(
                   value: standing.progress.clamp(0.0, 1.0),
@@ -472,4 +458,81 @@ class _Earned extends StatelessWidget {
       ],
     ),
   );
+}
+
+// The session's bests in one card: an overline, then a row each.
+class _Bests extends StatelessWidget {
+  const _Bests(this.bests);
+
+  final List<SessionBest> bests;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final TrainColors train = TrainColors.of(context);
+    final DialColors dial = DialColors.of(context);
+    return TrainCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            (bests.length == 1 ? 'Personal best' : 'Personal bests')
+                .toUpperCase(),
+            style: TrainTypeScale.eyebrow.copyWith(color: train.done.ink),
+          ),
+          const SizedBox(height: 2),
+          TrainRows(
+            inset: 46,
+            children: <Widget>[
+              for (final SessionBest best in bests)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: <Widget>[
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: train.done.wash,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox.square(
+                          dimension: 34,
+                          child: Center(
+                            child: TrainIcon(
+                              TrainGlyph.up,
+                              size: 18,
+                              color: train.done.ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              best.title,
+                              style: DialTypeScale.label.copyWith(
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            Text(
+                              best.detail,
+                              style: DialTypeScale.bodyS.copyWith(
+                                color: dial.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
