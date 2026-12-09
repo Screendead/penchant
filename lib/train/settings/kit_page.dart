@@ -85,7 +85,11 @@ class TrainKitPage extends ConsumerWidget {
                     TrainPickRow(
                       icon: takesLoads(e)
                           ? const TrainIcon(TrainGlyph.dumbbell)
-                          : const StrokeIcon(DialGlyph.check),
+                          : StrokeIcon(
+                              p.equipment.contains(e)
+                                  ? DialGlyph.check
+                                  : DialGlyph.plus,
+                            ),
                       title: takesLoads(e) ? kitWord(e) : equipmentWord(e),
                       detail: p.equipment.contains(e) ? null : notHere,
                       picked: p.equipment.contains(e),

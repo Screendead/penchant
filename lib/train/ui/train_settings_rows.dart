@@ -215,28 +215,30 @@ class TrainStepperRow extends StatelessWidget {
       index: index,
       compact: true,
       unit: unit,
-      label: label,
       onChanged: onChanged,
     );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(DialSpace.m, 6, 8, 6),
-      child: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, right: 8),
-                  child: ExcludeSemantics(child: name),
-                ),
-                stepper,
-              ],
-            )
-          : Row(
-              children: <Widget>[
-                Expanded(child: ExcludeSemantics(child: name)),
-                SizedBox(width: width, child: stepper),
-              ],
-            ),
+    // The name is read with the stepper's value and its adjust actions.
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(DialSpace.m, 6, 8, 6),
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, right: 8),
+                    child: name,
+                  ),
+                  stepper,
+                ],
+              )
+            : Row(
+                children: <Widget>[
+                  Expanded(child: name),
+                  SizedBox(width: width, child: stepper),
+                ],
+              ),
+      ),
     );
   }
 }

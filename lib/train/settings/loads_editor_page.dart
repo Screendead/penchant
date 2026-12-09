@@ -172,7 +172,7 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
               expand: false,
               flush: true,
               icon: const StrokeIcon(DialGlyph.plus),
-              onPressed: () => Navigator.of(context).pop(-1),
+              onPressed: () => Navigator.of(context).pop(-1.0),
             ),
           ),
         ],
