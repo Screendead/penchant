@@ -74,49 +74,25 @@ final intakeSuggestionsProvider =
         }
 
         final DateTime month = addDays(today, 1 - prefillHealthDays);
-        for (final HealthMetric m in const <HealthMetric>[
-          HealthMetric.restingHeartRate,
-          HealthMetric.stepCount,
-          HealthMetric.sleepAsleep,
-          HealthMetric.sleepOnset,
-          HealthMetric.sleepEnd,
-        ]) {
-          await daily(m, month);
-        }
-        await daily(
-          HealthMetric.bodyMass,
-          addDays(today, 1 - prefillWeightDays),
+        await Future.wait(<Future<void>>[
+          for (final HealthMetric m in const <HealthMetric>[
+            HealthMetric.restingHeartRate,
+            HealthMetric.stepCount,
+            HealthMetric.sleepAsleep,
+            HealthMetric.sleepOnset,
+            HealthMetric.sleepEnd,
+          ])
+            daily(m, month),
+          daily(HealthMetric.bodyMass, addDays(today, 1 - prefillWeightDays)),
+          daily(
+            HealthMetric.height,
+            DateTime(today.year - prefillHeightYears, today.month, today.day),
+          ),
+        ]);
+        workouts = await _workouts(
+          workoutSource,
+          addDays(today, -7 * prefillWorkoutWeeks),
         );
-        await daily(
-          HealthMetric.height,
-          DateTime(today.year - prefillHeightYears, today.month, today.day),
-        );
-        // The channel returns at most 200 workouts a call, so a quarter at a
-        // time.
-        final List<HealthWorkout> all = <HealthWorkout>[];
-        bool whole = true;
-        for (int q = prefillWorkoutWeeks ~/ 13 - 1; q >= 0 && whole; q--) {
-          final DateTime from = addDays(today, -7 * 13 * (q + 1));
-          final DateTime to = addDays(today, -7 * 13 * q + 1);
-          try {
-            final List<HealthWorkout>? some = await workoutSource.workouts(
-              from,
-            );
-            if (some == null) {
-              whole = false;
-            } else {
-              all.addAll(
-                some.where(
-                  (HealthWorkout w) =>
-                      !w.start.isBefore(from) && w.start.isBefore(to),
-                ),
-              );
-            }
-          } catch (_) {
-            whole = false;
-          }
-        }
-        if (whole) workouts = all;
       }
 
       final List<PrefillHabit> logged = <PrefillHabit>[];
@@ -158,3 +134,26 @@ final intakeSuggestionsProvider =
         ),
       );
     });
+
+// The channel answers the oldest 200 workouts from a start, so it is read
+// page by page from the last start seen.
+Future<List<HealthWorkout>?> _workouts(
+  HealthWorkoutSource source,
+  DateTime since,
+) async {
+  final List<HealthWorkout> all = <HealthWorkout>[];
+  DateTime from = since;
+  for (int page = 0; page < 20; page++) {
+    final List<HealthWorkout>? some;
+    try {
+      some = await source.workouts(from);
+    } catch (_) {
+      return null;
+    }
+    if (some == null) return null;
+    all.addAll(some);
+    if (some.length < 200) return all;
+    from = some.last.start.add(const Duration(milliseconds: 1));
+  }
+  return all;
+}

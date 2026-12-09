@@ -496,5 +496,7 @@ List<double>? _habitDaily(
       sum[key] = (sum[key] ?? 0) + (value.isFinite && value > 0 ? value : 0);
     }
   }
-  return sum.length < 14 ? null : sum.values.toList();
+  // A habit with nothing logged may be one not kept up: no suggestion.
+  if (sum.length < 14 || !sum.values.any((double v) => v > 0)) return null;
+  return sum.values.toList();
 }

@@ -226,6 +226,14 @@ void main() {
         ),
         isNot(contains('diet.alcohol')),
       );
+      expect(
+        _from(
+          habits: <PrefillHabit>[
+            _habit(ViceCategory.alcohol, Unit.drink, (int i) => 0),
+          ],
+        ),
+        isNot(contains('diet.alcohol')),
+      );
     });
 
     test('coffees a day, and smoking every day or sometimes', () {

@@ -185,12 +185,13 @@ class _IntakePageState extends ConsumerState<IntakePage> {
     }
   }
 
-  // The data's answer for [q], where it differs enough from the one given
-  // to offer it.
+  // The data's answer for [q] where none was given, or where it differs
+  // enough from the one given to offer it.
   IntakeSuggestion? _disagreeing(IntakeQuestion q) {
     final IntakeSuggestion? s = _suggestions[q.id];
     final IntakeAnswer? a = _draft!.answers[q.id];
-    if (s == null || !given(a)) return null;
+    if (s == null) return null;
+    if (!given(a)) return s;
     return prefillDisagrees(q, a!, s.answer) ? s : null;
   }
 
