@@ -88,22 +88,22 @@ private struct TrainRow: View {
   }
 
   var body: some View {
-    HStack(spacing: 8) {
-      Image(systemName: trainGlyph(kind: session.kind, activity: session.activity))
-        .font(.system(size: 17, weight: .semibold))
-        .foregroundStyle(WatchPalette.text)
-        .frame(width: 24)
-      VStack(alignment: .leading, spacing: 0) {
+    HStack(spacing: 6) {
+      VStack(alignment: .leading, spacing: 1) {
         Text(session.title)
           .font(WatchType.text(16, .semibold))
           .foregroundStyle(WatchPalette.text)
           .lineLimit(2)
           .minimumScaleFactor(0.85)
-        Text(detail)
-          .font(WatchType.text(13))
-          .foregroundStyle(WatchPalette.muted)
-          .lineLimit(1)
-          .minimumScaleFactor(0.8)
+        HStack(spacing: 4) {
+          Image(systemName: trainGlyph(kind: session.kind, activity: session.activity))
+            .font(.system(size: 11, weight: .semibold))
+          Text(detail)
+            .font(WatchType.text(13))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(WatchPalette.muted)
       }
       Spacer(minLength: 2)
       Image(systemName: "play.fill")
@@ -112,7 +112,8 @@ private struct TrainRow: View {
         .frame(width: 26, height: 26)
         .background(WatchPalette.text, in: Circle())
     }
-    .padding(.horizontal, 8)
+    .padding(.leading, 10)
+    .padding(.trailing, 8)
     .padding(.vertical, 6)
     .frame(maxWidth: .infinity, minHeight: 52)
     .background(WatchPalette.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -167,8 +168,10 @@ struct WorkoutWait: View {
   }
 }
 
-// The step, its clock, the heart rate against the step's range, and the one
-// button the step needs.
+// The step and its clock at the top, the heart rate against the step's range
+// at the foot, and a button only when the step waits on one: Done for a set,
+// Resume when paused. Pause, End and Skip are a swipe away (WorkoutControls),
+// so the whole face fits the smallest watch without scrolling.
 struct WorkoutMetrics: View {
   let face: TrainFace
   let actions: TrainActions
@@ -187,32 +190,36 @@ struct WorkoutMetrics: View {
   private var paused: Bool { face.phase == .paused }
 
   private func page(_ now: Date) -> some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 3) {
-        Text(cue?.title ?? face.title)
-          .font(WatchType.text(16, .semibold))
-          .foregroundStyle(WatchPalette.text)
-          .lineLimit(2)
-          .minimumScaleFactor(0.85)
-        Text(label(now))
-          .font(WatchType.text(13))
-          .foregroundStyle(WatchPalette.muted)
-          .lineLimit(1)
-          .minimumScaleFactor(0.75)
-        clock(now)
-          .font(WatchType.mono(40, .semibold))
-          .foregroundStyle(paused ? WatchPalette.muted : WatchPalette.text)
-          .lineLimit(1)
-          .minimumScaleFactor(0.5)
-          .padding(.top, -2)
-        StepBar(share: share(now))
-        HeartRow(face: face)
-          .padding(.top, 3)
-        button
-          .padding(.top, 4)
+    GeometryReader { box in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(cue?.title ?? face.title)
+            .font(WatchType.text(16, .semibold))
+            .foregroundStyle(WatchPalette.text)
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
+          Text(label(now))
+            .font(WatchType.text(13))
+            .foregroundStyle(WatchPalette.muted)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.top, 2)
+          clock(now)
+            .font(WatchType.mono(40, .semibold))
+            .foregroundStyle(paused ? WatchPalette.muted : WatchPalette.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.vertical, -3)
+          StepBar(share: share(now))
+          Spacer(minLength: 6)
+          HeartRow(face: face, gauge: !paused)
+          button
+        }
+        .padding(.horizontal, 6)
+        // Clear of the page dots.
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, minHeight: box.size.height, alignment: .topLeading)
       }
-      .padding(.horizontal, 6)
-      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
@@ -261,10 +268,10 @@ struct WorkoutMetrics: View {
   @ViewBuilder private var button: some View {
     if paused {
       WorkoutButton(title: "Resume", glyph: "play.fill", action: actions.resume)
+        .padding(.top, 6)
     } else if let cue, !cue.timed {
       WorkoutButton(title: "Done", glyph: "checkmark", action: actions.done)
-    } else {
-      WorkoutButton(title: "Pause", glyph: "pause.fill", filled: false, action: actions.pause)
+        .padding(.top, 6)
     }
   }
 }
@@ -292,6 +299,7 @@ private struct StepBar: View {
 // rate sits against it.
 private struct HeartRow: View {
   let face: TrainFace
+  var gauge = true
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var beat = false
@@ -303,7 +311,7 @@ private struct HeartRow: View {
     case (let lo?, let hi?): return "\(lo)–\(hi)"
     case (let lo?, nil): return "\(lo)+"
     case (nil, let hi?): return "to \(hi)"
-    default: return face.zone.map { "Zone \($0)" }
+    default: return nil
     }
   }
 
@@ -327,15 +335,20 @@ private struct HeartRow: View {
             .foregroundStyle(WatchPalette.muted)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+        } else if let zone = face.zone {
+          Text("Zone \(zone)")
+            .font(WatchType.text(14))
+            .foregroundStyle(WatchPalette.muted)
+            .lineLimit(1)
         }
       }
-      if let lo = face.cue?.lo, let hi = face.cue?.hi, hi > lo {
+      if gauge, let lo = face.cue?.lo, let hi = face.cue?.hi, hi > lo {
         RangeGauge(lo: lo, hi: hi, bpm: face.bpm, colour: colour)
       }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(face.bpm.map { "Heart rate \($0)" } ?? "No heart rate yet")
-    .accessibilityValue(range ?? "")
+    .accessibilityValue(range ?? face.zone.map { "Zone \($0)" } ?? "")
     .onAppear {
       guard !reduceMotion, face.bpm != nil, face.phase == .running else { return }
       withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { beat = true }
@@ -433,6 +446,7 @@ struct WorkoutControls: View {
         }
       }
       .padding(.horizontal, 6)
+      .padding(.bottom, 6)
     }
   }
 }
@@ -468,6 +482,8 @@ struct StopScreen: View {
         Button(action: actions.end) {
           Text("End")
             .font(WatchType.text(16, .bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(WatchPalette.danger)
             .frame(maxWidth: .infinity, minHeight: 38)
             .background(WatchPalette.onAccent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -479,18 +495,21 @@ struct StopScreen: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .foregroundStyle(WatchPalette.onAccent)
-            .frame(maxWidth: .infinity, minHeight: 38)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 38)
             .overlay(
               RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(WatchPalette.onAccent, lineWidth: 1.5))
         }
         .buttonStyle(RowPress())
+        .layoutPriority(1)
       }
     }
     .foregroundStyle(WatchPalette.onAccent)
     .padding(.horizontal, 6)
     .padding(.bottom, 4)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .dynamicTypeSize(...DynamicTypeSize.xLarge)
     .background(WatchPalette.danger.ignoresSafeArea())
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Stop. Heart rate \(face.bpm ?? reading)")

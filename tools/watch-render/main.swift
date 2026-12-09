@@ -128,6 +128,44 @@ MainActor.assumeIsolated {
   }
   // Every row of the long list at once, to see each mark.
   write(HabitList(journal: screens()[1].1), size: CGSize(width: 198, height: 500), to: "today-8-all")
+  // Train: today's list, each state of the workout, the stop and the summary.
+  let long = TrainToday.Session(
+    id: "long", title: "Long easy ride along the river and back", kind: "easy", activity: "cycling", minutes: 150,
+    at: 9 * 60, stop: nil)
+  var overdue = TrainDemo.running(now: now)
+  overdue.cue?.ends = now.addingTimeInterval(-20).timeIntervalSince1970
+  var unlinked = TrainDemo.open(now: now)
+  unlinked.bpm = nil
+  var starting = TrainDemo.open(now: now)
+  starting.phase = .starting
+  var low = TrainDemo.running(now: now)
+  low.bpm = 131
+  let unsaved = TrainSummary(title: "Easy run", saved: false, seconds: 41, avg: nil, peak: nil, kcal: nil)
+  let train: [(String, AnyView)] = [
+    ("train-list", AnyView(TrainList(sessions: TrainDemo.sessions, heard: true, start: { _ in }))),
+    ("train-list-long", AnyView(TrainList(sessions: TrainDemo.sessions + [long], heard: true, start: { _ in }))),
+    ("train-list-refused", AnyView(TrainList(sessions: TrainDemo.sessions, heard: true, healthRefused: true, start: { _ in }))),
+    ("train-none-left", AnyView(TrainList(sessions: [], heard: true, start: { _ in }))),
+    ("train-never", AnyView(TrainList(sessions: [], heard: false, start: { _ in }))),
+    ("train-starting", AnyView(WorkoutWait(face: starting))),
+    ("train-running", AnyView(WorkoutMetrics(face: TrainDemo.running(now: now), actions: TrainActions(), now: now))),
+    ("train-running-low", AnyView(WorkoutMetrics(face: low, actions: TrainActions(), now: now))),
+    ("train-set", AnyView(WorkoutMetrics(face: TrainDemo.set(now: now), actions: TrainActions(), now: now))),
+    ("train-paused", AnyView(WorkoutMetrics(face: TrainDemo.paused(now: now), actions: TrainActions(), now: now))),
+    ("train-open", AnyView(WorkoutMetrics(face: TrainDemo.open(now: now), actions: TrainActions(), now: now))),
+    ("train-no-heart", AnyView(WorkoutMetrics(face: unlinked, actions: TrainActions(), now: now))),
+    ("train-overdue", AnyView(WorkoutMetrics(face: overdue, actions: TrainActions(), now: now))),
+    ("train-controls", AnyView(WorkoutControls(face: TrainDemo.running(now: now), actions: TrainActions()))),
+    ("train-controls-alone", AnyView(WorkoutControls(face: unlinked, actions: TrainActions()))),
+    ("train-stop", AnyView(StopScreen(reading: 183, face: TrainDemo.stop(now: now), actions: TrainActions()))),
+    ("train-saved", AnyView(SummaryScreen(summary: TrainDemo.summary, done: {}))),
+    ("train-not-saved", AnyView(SummaryScreen(summary: unsaved, done: {}))),
+  ]
+  for (name, view) in train {
+    for (suffix, size) in sizes {
+      write(view, size: size, to: name + suffix)
+    }
+  }
   let cigarettes = board(context(eight)).row("cigarettes")
   let snacks = board(context(eight)).row("snacks")
   for (suffix, row) in [("", cigarettes), ("-long", snacks), ("-none", nil)] {
