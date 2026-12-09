@@ -86,6 +86,10 @@ class TrainWatch extends Notifier<TrainWatchState> {
         trainingProfileProvider,
         (_, _) => _todayChanged(),
       );
+      ref.listen<int? Function(ScheduledSession, int)>(
+        liveStopBpmProvider,
+        (_, _) => _todayChanged(),
+      );
       _todayChanged();
     }
     if (watch == null) return const TrainWatchState();

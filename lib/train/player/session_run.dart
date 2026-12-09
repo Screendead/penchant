@@ -1,8 +1,14 @@
 // The session player's steps and its timekeeping, pure Dart. Every timer is
 // an end time on the wall clock, so a step is right after the screen locks or
 // the app sleeps: the next tick catches up through whatever ended meanwhile.
+// The run also keeps what the session leaves behind: each set as done, and
+// where the session was when.
 
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/programme.dart' show coachMenu, variantForFigure;
 import 'package:tracker/train/widgets/train_words.dart';
 
 enum PlayerStepKind {
@@ -29,6 +35,9 @@ class PlayerStep {
     this.slot = 0,
     this.part = 0,
     this.round = 1,
+    this.place = StepPlace.main,
+    this.boundsKind = StepKind.easy,
+    this.cardio = true,
   });
 
   final PlayerStepKind kind;
@@ -67,6 +76,39 @@ class PlayerStep {
 
   /// The group's round, 1-based.
   final int round;
+
+  /// Whether the block is in the warm-up, the main part or the cool-down.
+  final StepPlace place;
+
+  /// What the block is for its bounds: the range it defaults to and how
+  /// long its heart rate must stay outside one (`stepKind`).
+  final StepKind boundsKind;
+
+  /// False for breathing, mobility and stretching, which default to no low
+  /// end of heart rate.
+  final bool cardio;
+
+  /// The block's index in `SessionSpec.steps` as a breach, a timeline mark
+  /// and the request's `live.step` name it.
+  int get specStep => stepIndex ?? slot.clamp(0, 19);
+}
+
+// Each timed menu id's class, whichever cardio activity the person picked.
+final Map<String, VariantClass> _timedClass = <String, VariantClass>{
+  for (final CardioActivity c in CardioActivity.values)
+    for (final MenuItem m in coachMenu(
+      const <Equipment>{},
+      cardio: c,
+    ).items.values)
+      if (m.variantClass != VariantClass.strength) m.id: m.variantClass,
+};
+
+// A timed block is cardio unless its id says breathing, mobility or
+// stretching; one with no id reads as the walk a snapshot would call it.
+bool _isCardio(Block b) {
+  if (b.duration == null) return false;
+  final String? id = b.variant ?? variantForFigure(b.figure);
+  return id == null || _timedClass[id] != VariantClass.mobility;
 }
 
 /// Whether [a] comes before (negative), at (0) or after [b] in a session,
@@ -97,7 +139,23 @@ final RegExp _hold = RegExp(r'(\d+)(?:–(\d+))? s');
 List<PlayerStep> playerSteps(SessionPlan plan) {
   final List<PlayerStep> steps = <PlayerStep>[];
 
-  void add(Block b, String section, int? index, int slot, int part, int round) {
+  void add(
+    Block b,
+    String section,
+    int? index,
+    int slot,
+    int part,
+    int round, {
+    StepPlace place = StepPlace.main,
+    bool first = true,
+  }) {
+    final StepKind boundsKind = stepKind(
+      session: plan.kind,
+      place: place,
+      block: b,
+      first: first,
+    );
+    final bool cardio = _isCardio(b);
     if (b.duration case final Duration d) {
       steps.add(
         PlayerStep(
@@ -109,6 +167,9 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
           slot: slot,
           part: part,
           round: round,
+          place: place,
+          boundsKind: boundsKind,
+          cardio: cardio,
         ),
       );
       return;
@@ -136,6 +197,9 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
               slot: slot,
               part: part,
               round: round,
+              place: place,
+              boundsKind: boundsKind,
+              cardio: cardio,
             ),
           );
         }
@@ -151,6 +215,9 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             slot: slot,
             part: part,
             round: round,
+            place: place,
+            boundsKind: boundsKind,
+            cardio: cardio,
           ),
         );
       }
@@ -167,6 +234,9 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
             slot: slot,
             part: part,
             round: round,
+            place: place,
+            boundsKind: boundsKind,
+            cardio: cardio,
           ),
         );
       }
@@ -179,7 +249,7 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
   int? indexOf(int i, int keep) => i < keep ? next++ : null;
   int slot = 0;
   for (final (int i, Block b) in plan.warmup.indexed) {
-    add(b, 'Warm-up', indexOf(i, 4), slot++, 0, 1);
+    add(b, 'Warm-up', indexOf(i, 4), slot++, 0, 1, place: StepPlace.warmup);
   }
   final List<List<int?>> groupIndex = <List<int?>>[
     for (final (int gi, BlockGroup g) in plan.groups.indexed)
@@ -206,6 +276,7 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
           slot + bi,
           gi + 1,
           i + 1,
+          first: bi == 0,
         );
       }
     }
@@ -216,7 +287,15 @@ List<PlayerStep> playerSteps(SessionPlan plan) {
     steps.removeLast();
   }
   for (final (int i, Block b) in plan.cooldown.indexed) {
-    add(b, 'Cool-down', indexOf(i, 4), slot++, plan.groups.length + 1, 1);
+    add(
+      b,
+      'Cool-down',
+      indexOf(i, 4),
+      slot++,
+      plan.groups.length + 1,
+      1,
+      place: StepPlace.cooldown,
+    );
   }
   return steps;
 }
@@ -236,16 +315,51 @@ enum PlayerPhase {
   finished,
 }
 
+/// The last reps and load done of an exercise, to fill a set in with.
+typedef LastDone = ({int? reps, double? kg});
+
+/// The move under way of a timed step that holds several
+/// ([SessionRun.move]): which of how many, how long it runs and has left,
+/// when it ends on the wall clock (null while the clock is stopped), and
+/// the move after it.
+typedef MoveNow = ({
+  int index,
+  int count,
+  BlockMove move,
+  BlockMove? next,
+  Duration length,
+  Duration left,
+  DateTime? endsAt,
+});
+
+/// A set the run holds as done: [at] is its player step.
+typedef DoneSet = ({int at, SetLog log, bool struck});
+
+final RegExp _firstNumber = RegExp(r'\d+');
+
 /// Where the player is. Changes only through its methods, each of which reads
 /// the injected clock.
 class SessionRun {
-  SessionRun(this.steps, {required DateTime Function() now}) : _now = now;
+  /// [kit] is the person's real loads, which a set's load steps through;
+  /// [lastSets] what was done last time by variant id, which fills a set
+  /// in; [inPounds] the unit a load steps by when the kit gives no list
+  /// (5 lb, else 2.5 kg).
+  SessionRun(
+    this.steps, {
+    required DateTime Function() now,
+    this.kit,
+    this.lastSets = const <String, LastDone>{},
+    this.inPounds = false,
+  }) : _now = now;
 
   static const Duration leadIn = Duration(seconds: 3);
   static const Duration moreRest = Duration(seconds: 15);
 
   final List<PlayerStep> steps;
   final DateTime Function() _now;
+  final KitLoads? kit;
+  final Map<String, LastDone> lastSets;
+  final bool inPounds;
 
   int _index = 0;
   PlayerPhase _phase = PlayerPhase.ready;
@@ -255,6 +369,17 @@ class SessionRun {
   DateTime? _pausedAt;
   DateTime? _finishedAt;
   Duration _pausedFor = Duration.zero;
+  bool _held = false;
+  bool _endedEarly = false;
+  bool _cut = false;
+
+  // By player step: each set as filled in, those confirmed (a set by Done,
+  // a hold by its time), and those the person then said they did not do.
+  final Map<int, SetLog> _entries = <int, SetLog>{};
+  final Set<int> _confirmed = <int>{};
+  final Set<int> _struck = <int>{};
+
+  final List<StepMark> _marks = <StepMark>[];
 
   int get index => _index;
   PlayerPhase get phase => _phase;
@@ -264,6 +389,22 @@ class SessionRun {
   bool get started => _startedAt != null;
   bool get paused => _pausedAt != null;
   bool get finished => _phase == PlayerPhase.finished;
+
+  /// When Start was tapped.
+  DateTime? get startedAt => _startedAt;
+
+  /// Paused by [hold]: only [release] (or a verdict's operation) moves it
+  /// on, whatever asks to resume.
+  bool get held => _held;
+
+  /// Ended by [endEarly]: it cannot be resumed.
+  bool get endedEarly => _endedEarly;
+
+  /// How far the session went: done when it ran to its end, partial when
+  /// it was ended early, cut short to the cool-down or is not over.
+  SessionOutcome get outcome => finished && !_endedEarly && !_cut
+      ? SessionOutcome.done
+      : SessionOutcome.partial;
 
   /// Time left on the lead-in, step or rest; null for a set or when not
   /// counting.
@@ -318,6 +459,47 @@ class SessionRun {
     return (1 - left.inMilliseconds / d.inMilliseconds).clamp(0, 1);
   }
 
+  /// The move under way when the current step is a timed one holding
+  /// several: the first before Start and through the lead-in, then each in
+  /// turn as its time comes, the last running to the step's end. Null for
+  /// any other step and once finished. A move is never a step of its own.
+  MoveNow? get move {
+    if (finished || steps.isEmpty) return null;
+    final List<BlockMove> moves = step.block.moves;
+    final Duration? d = step.duration;
+    if (moves.length < 2 || step.kind != PlayerStepKind.timed || d == null) {
+      return null;
+    }
+    final Duration into = _phase == PlayerPhase.running
+        ? d - (remaining ?? Duration.zero)
+        : Duration.zero;
+    final DateTime? end = started ? endsAt : null;
+    Duration from = Duration.zero;
+    for (final (int i, BlockMove m) in moves.indexed) {
+      final bool last = i == moves.length - 1;
+      Duration to = last ? d : from + m.duration;
+      if (to > d) to = d;
+      if (into < to || last) {
+        final Duration left = to - into;
+        return (
+          index: i,
+          count: moves.length,
+          move: m,
+          next: last ? null : moves[i + 1],
+          length: to - from,
+          left: left.isNegative ? Duration.zero : left,
+          endsAt: end == null
+              ? null
+              : _phase == PlayerPhase.leadIn
+              ? end.add(to)
+              : end.subtract(d - to),
+        );
+      }
+      from = to;
+    }
+    return null;
+  }
+
   /// Steps done out of all of them.
   double get progress =>
       finished ? 1 : (steps.isEmpty ? 1 : _index / steps.length);
@@ -328,6 +510,23 @@ class SessionRun {
     if (start == null) return Duration.zero;
     final DateTime end = _finishedAt ?? _pausedAt ?? _now();
     return end.difference(start) - _pausedFor;
+  }
+
+  /// Where the session was from each moment on, for the log: a mark each
+  /// time a step or a rest began, in seconds of wall-clock time since Start
+  /// (pauses included, as the heart rate it shades has them). At most
+  /// [maxTimelineMarks]: past that the rests go, each then part of its
+  /// step.
+  List<StepMark> get timeline {
+    if (_marks.length <= maxTimelineMarks) {
+      return List<StepMark>.unmodifiable(_marks);
+    }
+    final List<StepMark> work = <StepMark>[];
+    for (final StepMark m in _marks) {
+      if (m.rest || work.lastOrNull?.step == m.step) continue;
+      work.add(m);
+    }
+    return work.take(maxTimelineMarks).toList();
   }
 
   void start() {
@@ -347,6 +546,7 @@ class SessionRun {
         _phase = PlayerPhase.running;
         _endsAt = end.add(step.duration!);
       } else {
+        _keepHold(_index, step.duration);
         _advance(end);
       }
     }
@@ -359,30 +559,59 @@ class SessionRun {
   }
 
   void next() {
-    if (!started || finished) return;
+    if (!started || finished || _held) return;
+    _keepHoldSoFar();
     _resume();
     _advance(_now());
   }
 
-  /// Back one step, past any rest, to its start.
+  /// Back one step, past any rest, to its start. A hold from there on is
+  /// timed afresh.
   void previous() {
-    if (!started || finished) return;
+    if (!started || finished || _held) return;
     _resume();
     int i = _index - 1;
     while (i > 0 && steps[i].kind == PlayerStepKind.rest) {
       i--;
     }
     _enter(i < 0 ? 0 : i, _now());
+    for (int j = _index; j < steps.length; j++) {
+      if (steps[j].kind != PlayerStepKind.timed) continue;
+      if (_confirmed.remove(j)) _entries.remove(j);
+    }
   }
 
+  /// Stops the clock. Asking twice is asking once: the Watch says a pause
+  /// both as a command and as a change of state.
   void pause() {
     if (!started || finished || paused) return;
     tick();
+    if (finished) return;
     _leftWhenPaused = remaining;
     _pausedAt = _now();
   }
 
-  void resume() => _resume();
+  /// Starts the clock again; nothing while not paused, or while [held].
+  void resume() {
+    if (_held) return;
+    _resume();
+  }
+
+  /// Pauses for a broken bound: [resume] does nothing until [release], so
+  /// a Resume tapped on the Watch cannot restart the session under the
+  /// breach panel.
+  void hold() {
+    if (!started || finished) return;
+    pause();
+    _held = paused;
+  }
+
+  /// Lifts [hold] and resumes.
+  void release() {
+    if (!_held) return;
+    _held = false;
+    _resume();
+  }
 
   /// Fifteen more seconds of rest.
   void addRest() {
@@ -396,12 +625,84 @@ class SessionRun {
     }
   }
 
+  /// Skips what is left of the exercise under way: its remaining sets,
+  /// holds and rests, in this round and in any round still to come. Lifts
+  /// a hold. Nothing left ends the session.
+  void skipExercise() {
+    if (!started || finished) return;
+    final int slot = step.slot;
+    _keepHoldSoFar();
+    _removeAhead((int i) => steps[i].slot == slot);
+    _held = false;
+    _resume();
+    _advance(_now());
+  }
+
+  /// Whether a cool-down is still to come.
+  bool get cooldownAhead => steps
+      .skip(_index + 1)
+      .any((PlayerStep s) => s.place == StepPlace.cooldown);
+
+  /// Whether the step under way is in the cool-down.
+  bool get inCooldown =>
+      steps.isNotEmpty && !finished && step.place == StepPlace.cooldown;
+
+  /// Goes straight to the cool-down, dropping everything before it; in the
+  /// cool-down already it carries on, and with none to come the session
+  /// ends early. Lifts a hold.
+  void toCooldown() {
+    if (!started || finished) return;
+    if (inCooldown) {
+      release();
+      resume();
+      return;
+    }
+    if (!cooldownAhead) {
+      endEarly();
+      return;
+    }
+    _keepHoldSoFar();
+    _cut = true;
+    _removeAhead((int i) => steps[i].place != StepPlace.cooldown);
+    _held = false;
+    _resume();
+    _advance(_now());
+  }
+
+  /// Ends the session where it is, as "Ended early": nothing resumes it.
+  void endEarly() {
+    if (!started || finished) return;
+    _keepHoldSoFar();
+    _endedEarly = true;
+    finish();
+  }
+
   /// The plan changed under the person: the steps done stay as they were
   /// and the rest come from [next], from the first at or after where they
   /// are. The step under way keeps its clock unless it changed; a changed
-  /// one starts again, held if paused. Nothing left ends the session.
+  /// one starts again, held if paused. Nothing left ends the session. What
+  /// was filled in for a step still ahead goes, and so do the sets done of
+  /// an exercise that was swapped: they would read as the new one's.
   void revise(List<PlayerStep> next) {
     if (finished) return;
+    final Map<int, String?> was = <int, String?>{
+      for (final PlayerStep s in steps)
+        if (s.stepIndex case final int k) k: s.block.variant,
+    };
+    final Set<int> swapped = <int>{
+      for (final PlayerStep s in next)
+        if (s.stepIndex case final int k
+            when was.containsKey(k) && was[k] != s.block.variant)
+          k,
+    };
+    _entries.removeWhere(
+      (int i, SetLog set) =>
+          (i >= _index && !_confirmed.contains(i)) ||
+          swapped.contains(set.step),
+    );
+    _confirmed.retainWhere(_entries.containsKey);
+    _struck.retainWhere(_entries.containsKey);
+
     final PlayerStep here = step;
     final int from = next.indexWhere((PlayerStep s) => stepOrder(s, here) >= 0);
     if (from < 0) {
@@ -428,10 +729,211 @@ class SessionRun {
   /// Stops the clock where it is, as ending early does.
   void finish() {
     if (!started || finished) return;
+    _held = false;
     _resume();
     _phase = PlayerPhase.finished;
     _endsAt = null;
     _finishedAt = _now();
+  }
+
+  // --- Sets -------------------------------------------------------------
+
+  /// Whether [block] takes a load.
+  bool weighted(Block block) =>
+      block.load != null ||
+      block.needs.any(
+        (Equipment e) =>
+            e == Equipment.dumbbells ||
+            e == Equipment.kettlebell ||
+            e == Equipment.gym,
+      );
+
+  /// The loads the person's kit can make for [block], ascending; empty
+  /// when the kit does not say, and a load then steps by a fixed amount.
+  List<double> loadsOf(Block block) => loadsFor(block.load, kit);
+
+  /// The set of player step [i] as it stands: as entered or confirmed,
+  /// else as it starts. Its reps start at this exercise's last set today,
+  /// else last time's, else the bottom of its rep range; its load at this
+  /// exercise's last set today, else the step's own, else last time's
+  /// moved to the nearest the kit makes. Null for a step that is not a
+  /// strength set a log can name.
+  SetLog? draft(int i) {
+    if (i < 0 || i >= steps.length) return null;
+    final PlayerStep s = steps[i];
+    if (!s.recordable || s.kind != PlayerStepKind.set) return null;
+    if (_entries[i] case final SetLog had) return had;
+    for (int j = i - 1; j >= 0; j--) {
+      if (steps[j].stepIndex != s.stepIndex ||
+          !_confirmed.contains(j) ||
+          _struck.contains(j)) {
+        continue;
+      }
+      final SetLog before = _entries[j]!;
+      if (before.reps != null) {
+        return SetLog(step: s.stepIndex!, reps: before.reps, kg: before.kg);
+      }
+    }
+    final LastDone? last = lastSets[s.block.variant];
+    return SetLog(
+      step: s.stepIndex!,
+      reps:
+          last?.reps ??
+          int.tryParse(_firstNumber.stringMatch(s.block.reps ?? '') ?? '') ??
+          10,
+      kg: weighted(s.block)
+          ? startingLoad(loadsOf(s.block), stepKg: s.block.kg, lastKg: last?.kg)
+          : null,
+    );
+  }
+
+  /// The reps and load of set [i] as given; a confirmed set stays
+  /// confirmed, so this is also how one is corrected. [noLoad] clears its
+  /// load.
+  void fill(int i, {int? reps, double? kg, bool noLoad = false}) {
+    final SetLog? set = draft(i);
+    if (set == null) return;
+    _entries[i] = SetLog(
+      step: set.step,
+      reps: (reps ?? set.reps)?.clamp(0, 500),
+      kg: noLoad ? null : (kg ?? set.kg),
+    );
+  }
+
+  /// [by] more reps (or fewer) on set [i].
+  void bumpReps(int i, int by) {
+    final SetLog? set = draft(i);
+    if (set != null) fill(i, reps: (set.reps ?? 0) + by);
+  }
+
+  /// The load one step heavier ([up]) or lighter than set [i]'s: the next
+  /// the kit makes, or with no list 2.5 kg or 5 lb on. Heavier than the
+  /// heaviest stays there; lighter than the lightest is no load, which is
+  /// null, as is a set that takes none.
+  double? loadAfter(int i, {required bool up}) {
+    final SetLog? set = draft(i);
+    if (set == null || !weighted(steps[i].block)) return null;
+    final List<double> list = loadsOf(steps[i].block);
+    final double? kg = set.kg;
+    if (list.isNotEmpty) {
+      if (kg == null) return up ? list.first : null;
+      return nextLoad(list, kg, up: up) ?? (up ? kg : null);
+    }
+    final double unit = inPounds ? kgPerPound : 1;
+    final double shown = kg == null ? 0 : (kg / unit * 2).round() / 2;
+    final double next = shown + (up ? 1 : -1) * (inPounds ? 5 : 2.5);
+    return next <= 0 ? null : next * unit;
+  }
+
+  /// Steps set [i]'s load to [loadAfter].
+  void bumpLoad(int i, {required bool up}) {
+    if (draft(i) == null || !weighted(steps[i].block)) return;
+    final double? next = loadAfter(i, up: up);
+    fill(i, kg: next, noLoad: next == null);
+  }
+
+  /// Done on the set under way: it is kept as it stands and the run moves
+  /// on to its rest. The set as kept, or null when it is not one a log can
+  /// name (the run still moves on). Nothing while paused or not at a set.
+  SetLog? confirm() {
+    if (_phase != PlayerPhase.waiting || paused) return null;
+    final int i = _index;
+    final SetLog? set = draft(i);
+    if (set != null) {
+      _entries[i] = set;
+      _confirmed.add(i);
+      _struck.remove(i);
+    }
+    _advance(_now());
+    return set;
+  }
+
+  bool isConfirmed(int i) => _confirmed.contains(i);
+
+  /// "I didn't do this set": a confirmed set leaves the results; [restore]
+  /// brings it back.
+  void strike(int i) {
+    if (_confirmed.contains(i)) _struck.add(i);
+  }
+
+  void restore(int i) => _struck.remove(i);
+
+  /// Every set and hold confirmed so far, oldest first, struck ones
+  /// marked.
+  List<DoneSet> get doneSets => <DoneSet>[
+    for (final int i in _confirmed.toList()..sort())
+      (at: i, log: _entries[i]!, struck: _struck.contains(i)),
+  ];
+
+  /// The strength set confirmed last, which "Wrong number? Fix it"
+  /// corrects; null before any.
+  int? get lastSet {
+    int? last;
+    for (final int i in _confirmed) {
+      if (steps[i].kind == PlayerStepKind.set && (last == null || i > last)) {
+        last = i;
+      }
+    }
+    return last;
+  }
+
+  /// What the log keeps: the sets confirmed and the holds timed, in order,
+  /// without those struck, at most [maxSetResults].
+  List<SetLog> get results => <SetLog>[
+    for (final DoneSet s in doneSets)
+      if (!s.struck) s.log,
+  ].take(maxSetResults).toList();
+
+  // A hold timed to [held]; none for a lead-in skipped through.
+  void _keepHold(int i, Duration? held) {
+    final PlayerStep s = steps[i];
+    if (!s.recordable || s.kind != PlayerStepKind.timed) return;
+    if (_confirmed.contains(i) || held == null || held.inSeconds < 1) return;
+    _entries[i] = SetLog(step: s.stepIndex!, seconds: held.inSeconds);
+    _confirmed.add(i);
+  }
+
+  // Leaving a hold part-way keeps the seconds held so far.
+  void _keepHoldSoFar() {
+    final Duration? d = step.duration;
+    if (_phase != PlayerPhase.running || d == null) return;
+    _keepHold(_index, d - (remaining ?? Duration.zero));
+  }
+
+  // Drops each step after the current one that [gone] picks, up to the
+  // first it does not when [gone] is about what comes before the
+  // cool-down; what was filled in for a step ahead goes with them.
+  void _removeAhead(bool Function(int i) gone) {
+    final List<int> kept = <int>[
+      for (int i = _index + 1; i < steps.length; i++)
+        if (!gone(i)) i,
+    ];
+    final Map<int, int> moved = <int, int>{
+      for (final (int n, int i) in kept.indexed) i: _index + 1 + n,
+    };
+    final Map<int, SetLog> entries = <int, SetLog>{};
+    final Set<int> confirmed = <int>{};
+    final Set<int> struck = <int>{};
+    for (final int i in _confirmed) {
+      final int? to = i <= _index ? i : moved[i];
+      if (to == null) continue;
+      entries[to] = _entries[i]!;
+      confirmed.add(to);
+      if (_struck.contains(i)) struck.add(to);
+    }
+    _entries
+      ..clear()
+      ..addAll(entries);
+    _confirmed
+      ..clear()
+      ..addAll(confirmed);
+    _struck
+      ..clear()
+      ..addAll(struck);
+    final List<PlayerStep> rest = <PlayerStep>[
+      for (final int i in kept) steps[i],
+    ];
+    steps.replaceRange(_index + 1, steps.length, rest);
   }
 
   void _resume() {
@@ -468,6 +970,21 @@ class SessionRun {
         _phase = PlayerPhase.leadIn;
         _endsAt = at.add(leadIn);
     }
+    final int? k = steps[i].stepIndex;
+    final DateTime? t0 = _startedAt;
+    if (k == null || t0 == null) return;
+    final bool rest = steps[i].kind == PlayerStepKind.rest;
+    if (_marks.lastOrNull case final StepMark m
+        when m.step == k && m.rest == rest) {
+      return;
+    }
+    _marks.add(
+      StepMark(
+        step: k,
+        atSec: at.difference(t0).inSeconds.clamp(0, 86400),
+        rest: rest,
+      ),
+    );
   }
 }
 

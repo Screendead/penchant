@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
+import 'package:tracker/train/coach/store.dart' show coachStateProvider;
 import 'package:tracker/train/live/live_channel.dart';
 import 'package:tracker/train/model.dart';
 
@@ -313,12 +316,22 @@ final Provider<LiveWorkout?> liveWorkoutProvider = Provider<LiveWorkout?>((
 
 /// A session's stop ceiling in bpm for the Watch's list of today's
 /// sessions, from its plan and the person's maximum heart rate; null sends
-/// none, and the Watch then never stops that session by itself.
+/// none, and the Watch then never stops that session by itself. The
+/// coach's own, else the default their intake answers leave (`stopBpmOf`):
+/// until those have loaded they read as unanswered.
 final Provider<int? Function(ScheduledSession session, int hrMax)>
-liveStopBpmProvider = Provider<int? Function(ScheduledSession, int)>(
-  (Ref ref) =>
-      (ScheduledSession session, int hrMax) => null,
-);
+liveStopBpmProvider = Provider<int? Function(ScheduledSession, int)>((Ref ref) {
+  final ({bool pregnant, bool hrMeds}) answers = boundsAnswers(
+    ref.watch(coachStateProvider).value?.intake.answers ??
+        const <String, IntakeAnswer>{},
+  );
+  return (ScheduledSession session, int hrMax) => stopBpmOf(
+    session.plan,
+    hrMax,
+    pregnant: answers.pregnant,
+    hrMeds: answers.hrMeds,
+  );
+});
 
 /// A [LiveWorkout] a test or a render drives by hand: it records what the
 /// app asked for and plays the Watch's part.

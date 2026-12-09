@@ -7,6 +7,7 @@
 // (lib/train/bounds_watch.dart).
 
 import 'package:tracker/train/coach/read.dart';
+import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
 import 'package:tracker/train/model.dart';
 
 /// A number as JSON carries it: whole when it is, else to 0.01.
@@ -464,6 +465,27 @@ int? hrStopPct(int? coach, {bool pregnant = false, bool hrMeds = false}) {
 /// [pct] percent of [hrMax] in beats per minute, rounded as
 /// lib/train/heart.dart's `bpmFor` rounds a target.
 int bpmOfPct(num pct, int hrMax) => (pct * hrMax / 100).round();
+
+/// The two intake answers that change the default bounds, read from the
+/// person's answers by question id (`IntakeState.answers`): pregnant when
+/// `body.pregnancy` holds a choice that starts "Pregnant", on a medicine
+/// that holds the heart rate down when `health.hrMeds` is yes. A skipped
+/// answer says neither.
+({bool pregnant, bool hrMeds}) boundsAnswers(
+  Map<String, IntakeAnswer> answers,
+) {
+  IntakeAnswer? given(String id) {
+    final IntakeAnswer? a = answers[id];
+    return a == null || a.skipped ? null : a;
+  }
+
+  final String choice =
+      given('body.pregnancy')?.choices?.firstOrNull?.toLowerCase() ?? '';
+  return (
+    pregnant: choice.startsWith('pregnant'),
+    hrMeds: given('health.hrMeds')?.yes ?? false,
+  );
+}
 
 /// [plan]'s stop ceiling in beats per minute; null when it has none.
 int? stopBpmOf(
