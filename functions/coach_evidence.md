@@ -1,6 +1,7 @@
 ## Summary: how the app runs it
 
-2. There is no gate before training (§1.1). The coach adapts from what the person tells it, and a session ends at once
+1. First run asks where to start on the default track: week 1, 3, 5 or 7, by how active the person already is.
+2. There is no gate before training. The coach adapts from what the person tells it, and a session ends at once
    on the signs listed in Session bounds.
 3. The default track (§3) is for someone starting from little. Weeks 1–4 follow the BMJ return-to-activity phases,
    ≥ 7 days each: breathing and mobility, easy walks, then 5-min brisk blocks. Weeks 5–8 build an easy base: 3× a
@@ -139,8 +140,7 @@ Coach rules:
 
 The device's default bounds (`defaultBounds`) for a step that has no bounds from the coach, and the reading rules
 behind every bound. Percentages are of HRmax (§2: Tanaka until a measured maximum exists). A step that carries its own
-%HRmax target, as the default track's templates do (§3.3), is bounded by that target; the table is for steps without
-one.
+%HRmax target, as the default track's do, is bounded by that target; the table is for steps without one.
 
 ### Predicted maximum: how wide the error
 
@@ -183,27 +183,32 @@ one.
 
 ### Default bounds
 
-| Step | Range, % HRmax | Window (s) | Stop ceiling, % HRmax |
-|------|----------------|------------|-----------------------|
-| Warm-up | 50–70 | 90 | 90 |
-| Easy (Z2, easy cardio, walks) | 57–70 | 90 | 90 |
-| Steady | 64–76 | 60 | 92 |
-| Tempo | 77–87 | 60 | 97 |
-| Interval work | 80–95; the high end checked only after the rep's first 60 s | 20 | 105 |
-| Recovery between reps | next rep starts at ≤ 70, or when the planned rest is up, whichever is later; rest extends by at most 60 s | 30 | — |
-| Strength | none | 30, read in rests | 95 in a rest: extend the rest |
-| Cool-down | ≤ 65 | 120 | 85 |
+The contract carries an `hr` range per step and one stop ceiling per session (`hrStop`). A step's row: a warm-up or
+cool-down step takes its own; a cardio step in a walk or easy session, Easy; in an intervals session, Interval work for
+a work rep and Recovery for the rest after it; a cardio step whose coach-set zone sits in the moderate or vigorous band
+below interval work, Steady or Tempo. *Judgement.*
 
-Session stop ceiling (`hrStop`) when the coach sets none: 105.
+| Step | `hr` range, % HRmax | Window (s) |
+|------|---------------------|------------|
+| Warm-up | 50–70 | 90 |
+| Easy (Z2, easy cardio, walks) | 57–70 | 90 |
+| Steady | 64–76 | 60 |
+| Tempo | 77–87 | 60 |
+| Interval work | 80–95; the high end checked only after the rep's first 60 s | 20 |
+| Recovery between reps | next rep starts at ≤ 70, or when the planned rest is up, whichever is later; rest extends by at most 60 s | 30 |
+| Strength | none: reps, load and RIR instead | — |
+| Cool-down | ≤ 65 | 120 |
+
+Session stop ceiling (`hrStop`) when the coach sets none: 105, judged over 20 s; in pregnancy 90 (§12.1).
 
 Where each number comes from:
 - **Sourced:** 57 (lower edge of light), 64–76 (moderate) and 77 (lower edge of vigorous), all ACSM 2018 via Fahey
-  2022 **[sec]**; 95, the top of the 4×4's work range, and 70, its active recovery (Helgerud 2007).
+  2022 **[sec]**; 95, the top of the 4×4's work range, and 70, its active recovery (Helgerud 2007); 90 in pregnancy
+  (Beetham 2019; Salvesen 2012).
 - **Convention:** 70 as the top of easy (the Z2 label, §2).
-- **Judgement:** every window (20, 30, 60, 90, 120 s); every stop ceiling (85, 90, 92, 97, 105, the 95 in strength
-  rests, and the session's 105); warm-up 50–70 (spanning the track's warm-up targets); tempo's 87; interval work's 80
-  (the low end of the track's first intervals, §3.3); cool-down ≤ 65; 70 % as the gate for the next rep; the 60 s cap
-  on lengthening a rest.
+- **Judgement:** every window (20, 30, 60, 90, 120 s); the session stop of 105; warm-up 50–70 (spanning the track's
+  warm-up targets); tempo's 87; interval work's 80 (the low end of the track's first intervals, week 7 in §3.2);
+  cool-down ≤ 65; 70 % as the gate for the next rep; the 60 s cap on lengthening a rest.
 
 ### Strength: reps, reported RIR and load
 
@@ -227,8 +232,8 @@ Bounds, *Judgement* sized from 1–3:
 *Judgement*, on the findings above:
 - **Above the HR range** for its window: ease pace or power. Still above 60 s later: make the step easy. Twice in a
   session: end the hard work and go to the cool-down.
-- **Above a step's stop ceiling** for its window: end the step and go easy, unless RPE is low (sensor error). Above
-  105 % with RPE ≥ 17: end hard work for the day.
+- **Above the session's stop ceiling** (`hr_stop`): with low RPE, treat it as sensor error and carry on by RPE;
+  otherwise end hard work for the day and go to the cool-down.
 - **Below the HR range** with low RPE: prompt once to pick up. RPE at target: accept it.
 - Heat, short sleep, signs of illness, or HR > 10 bpm above the person's usual for the same step: cap the session at
   steady.
@@ -237,7 +242,7 @@ Bounds, *Judgement* sized from 1–3:
   lifts). Short again: cut load 5–10 %. A third time: drop the last set. Pain beyond effort: swap the exercise (§13).
   Form failing, or two exercises failing: go to the cool-down. Load logged > 10 % off plan: ask why before the next
   set, and set the next session's load from what was lifted.
-- **Pregnancy:** RPE 12–14 and the talk test set intensity; HR is shown, its ranges not enforced; the session's stop
+- **Pregnancy:** RPE 12–14 and the talk test set intensity; HR is shown, no `hr` ranges are set; the session's stop
   ceiling is 90 % (§12.1).
 - **HR-limiting medicines:** HR ranges off, RPE ranges on; the stop ceiling from a peak reached on the medicine.
 - No plausible reading: run on RPE and say so once.
@@ -1046,7 +1051,7 @@ menopause: §9.3.
   only if the person chooses it after hearing the guideline's 12-week view (*Judgement* on the 3-to-12-week window).
   Start with walk-run (1 min run, 90 s walk, 20 min, 3× a week); raise volume about 10 % a week or a minute at a time;
   speed work last.
-- After a caesarean, trunk loading one stage later than after a vaginal birth, and stop any exercise that brings wound
+- After a caesarean, trunk loading one stage later than after a vaginal birth, and drop any exercise that brings wound
   pain. *Judgement.*
 - Don't ban crunches or planks: train the abdominal wall, and regress any exercise that brings doming.
 - Short nights in the first 12 months: §5.3. Breastfeeding: §6.3.

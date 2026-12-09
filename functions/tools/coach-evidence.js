@@ -2,7 +2,7 @@
 
 // Builds functions/coach_evidence.md, the evidence bundle in the coach's
 // system prompt, from docs/fitness/evidence.md (docs/ is not deployed). It
-// keeps the Summary without its first point, then everything from §1.2 up to
+// keeps the Summary, then everything from §1.2 up to
 // §14 (Could not source), less §3.3 (the default track's machine-readable
 // plan, which the §3.2 table already states). It drops the intro, §1.1 (the
 // note that there is no gate), §14 and the References.
@@ -30,9 +30,7 @@ function trimRules(lines) {
 function buildEvidence(source = fs.readFileSync(SOURCE, 'utf8')) {
   const lines = source.split('\n');
   const summaryAt = find(lines, /^## Summary/);
-  const summary = lines
-    .slice(summaryAt, find(lines, /^## 1\. /, summaryAt))
-    .filter((l) => !/^1\. /.test(l));
+  const summary = lines.slice(summaryAt, find(lines, /^## 1\. /, summaryAt));
   const bodyAt = find(lines, /^### 1\.2 /);
   const planAt = find(lines, /^### 3\.3 /, bodyAt);
   const strengthAt = find(lines, /^## 4\. /, planAt);
