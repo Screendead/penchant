@@ -338,3 +338,57 @@ class _ChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ChartPainter old) => true;
 }
+
+// A small trend: a week-by-week line in a hue, the latest value as a dot.
+class MockTrend extends StatelessWidget {
+  const MockTrend({
+    super.key,
+    required this.values,
+    required this.hue,
+    this.size = const Size(72, 30),
+  });
+
+  final List<double> values;
+  final TrainHue hue;
+  final Size size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: size, painter: _TrendPainter(values, hue.fill));
+}
+
+class _TrendPainter extends CustomPainter {
+  _TrendPainter(this.values, this.colour);
+
+  final List<double> values;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double low = values.reduce(math.min);
+    final double high = values.reduce(math.max);
+    final double span = high == low ? 1 : high - low;
+    Offset at(int i) => Offset(
+      4 + (size.width - 8) * i / (values.length - 1),
+      size.height - 4 - (size.height - 8) * (values[i] - low) / span,
+    );
+    final Path path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (int i = 1; i < values.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    canvas
+      ..drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..color = colour,
+      )
+      ..drawCircle(at(values.length - 1), 4, Paint()..color = colour);
+  }
+
+  @override
+  bool shouldRepaint(_TrendPainter old) => true;
+}

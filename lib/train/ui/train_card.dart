@@ -80,8 +80,6 @@ class TrainSectionLabel extends StatelessWidget {
   );
 }
 
-enum TrainNoticeTone { plain, hue, danger }
-
 // Train's one notice: a line or two that states something and may offer one
 // action (eased today, offline, the Watch is not connected). A tile of
 // surface2, of a hue's wash, or of the danger container; never a card.
@@ -189,14 +187,15 @@ class TrainNotice extends StatelessWidget {
 
 // One thing waiting on an answer, as a row of the inbox card: a round mark
 // in its hue, what it is, a line of detail, and the word of the one action.
-// The whole row is the button.
+// The whole row is the button. With no action word it is a row that opens
+// something (settings).
 class TrainInboxRow extends StatelessWidget {
   const TrainInboxRow({
     super.key,
     required this.icon,
     required this.title,
-    required this.action,
     required this.onTap,
+    this.action,
     this.detail,
     this.hue,
   });
@@ -204,7 +203,7 @@ class TrainInboxRow extends StatelessWidget {
   final Widget icon;
   final String title;
   final String? detail;
-  final String action;
+  final String? action;
   final VoidCallback? onTap;
   final TrainHue? hue;
 
@@ -260,14 +259,15 @@ class TrainInboxRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              action,
-              style: DialTypeScale.label.copyWith(
-                color: scheme.onSurface,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+            if (action != null)
+              Text(
+                action!,
+                style: DialTypeScale.label.copyWith(
+                  color: scheme.onSurface,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
             const SizedBox(width: 2),
             StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
           ],

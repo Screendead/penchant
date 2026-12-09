@@ -22,6 +22,7 @@ class TrainButton extends StatefulWidget {
     this.large = false,
     this.expand = true,
     this.danger = false,
+    this.flush = false,
   });
 
   final String label;
@@ -34,6 +35,9 @@ class TrainButton extends StatefulWidget {
   final bool large;
   final bool expand;
   final bool danger;
+  // A quiet button under a block of text: moved left by its own padding so
+  // that its label starts where the text does.
+  final bool flush;
 
   @override
   State<TrainButton> createState() => _TrainButtonState();
@@ -124,7 +128,7 @@ class _TrainButtonState extends State<TrainButton> {
       ],
     );
 
-    return AnimatedScale(
+    final Widget button = AnimatedScale(
       scale: _down && !trainStill(context) ? 0.97 : 1,
       duration: TrainMotion.press,
       curve: DialMotion.enter,
@@ -147,6 +151,16 @@ class _TrainButtonState extends State<TrainButton> {
           ),
         ),
       ),
+    );
+    if (!widget.flush) {
+      return button;
+    }
+    return Transform.translate(
+      offset: Offset(
+        Directionality.of(context) == TextDirection.rtl ? 12 : -12,
+        0,
+      ),
+      child: button,
     );
   }
 }

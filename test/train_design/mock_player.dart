@@ -218,9 +218,14 @@ class MockPlayerFrame extends StatelessWidget {
             header,
             const SizedBox(height: 12),
             TrainStepStrip(segments: steps, progress: progress),
-            if (wide) const Spacer() else const SizedBox(height: 12),
-            ring,
-            if (wide) const Spacer(),
+            if (wide)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(36),
+                  child: FittedBox(child: ring),
+                ),
+              )
+            else ...<Widget>[const SizedBox(height: 12), ring],
           ],
         ),
       ),
@@ -481,6 +486,16 @@ class MockPlayerSet extends StatelessWidget {
           'One dumbbell held at your chest. Sit down between your heels.',
           style: DialTypeScale.body.copyWith(color: dial.muted),
         ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TrainButton(
+            label: 'How to do it',
+            kind: TrainButtonKind.quiet,
+            expand: false,
+            flush: true,
+            onPressed: () {},
+          ),
+        ),
       ],
       actions: _Actions(
         main: TrainButton(
@@ -522,7 +537,7 @@ class MockPlayerMoves extends StatelessWidget {
         zone: 1,
         low: 96,
         high: 115,
-        trace: mockTrace(<double>[for (int i = 0; i < 30; i++) 84 + i * 0.8]),
+        trace: mockTrace(<double>[for (int i = 0; i < 30; i++) 88 + i * 0.8]),
       ),
       ring: TrainRing(
         arcs: trainMoveArcs(mockMoves, current: 1, progress: 0.63, hue: hue),
@@ -662,56 +677,34 @@ class MockPlayerRest extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         TrainCard(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  StrokeIcon(DialGlyph.check, size: 18, color: train.done.ink),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Set 2 logged',
+              const TrainSessionMark(TrainSessionState.done, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Set 2: 10 reps at 12.5 kg',
                       style: DialTypeScale.label.copyWith(
                         color: theme.colorScheme.onSurface,
-                        fontSize: 14,
                       ),
                     ),
-                  ),
-                  Text(
-                    'Wrong? Fix it here',
-                    style: DialTypeScale.bodyS.copyWith(color: dial.muted),
-                  ),
-                ],
+                    Text(
+                      'Last time: 10, 9, 9 at 10 kg',
+                      style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TrainSnapStepper(
-                      label: 'Reps',
-                      values: mockReps,
-                      index: 4,
-                      compact: true,
-                      lessTooltip: 'Fewer reps',
-                      moreTooltip: 'More reps',
-                      onChanged: (_) {},
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TrainSnapStepper(
-                      label: 'kg',
-                      values: mockLoads,
-                      index: 3,
-                      compact: true,
-                      lessTooltip: 'Lighter',
-                      moreTooltip: 'Heavier',
-                      onChanged: (_) {},
-                    ),
-                  ),
-                ],
+              TrainButton(
+                label: 'Fix',
+                kind: TrainButtonKind.quiet,
+                expand: false,
+                icon: const StrokeIcon(DialGlyph.pencil),
+                onPressed: () {},
               ),
             ],
           ),
@@ -843,17 +836,11 @@ class MockPlayerHeart extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     '5 min ago',
-                    style: DialTypeScale.monoS.copyWith(
-                      color: dial.muted,
-                      fontSize: 11,
-                    ),
+                    style: DialTypeScale.bodyS.copyWith(color: dial.muted),
                   ),
                   Text(
                     'now',
-                    style: DialTypeScale.monoS.copyWith(
-                      color: dial.muted,
-                      fontSize: 11,
-                    ),
+                    style: DialTypeScale.bodyS.copyWith(color: dial.muted),
                   ),
                 ],
               ),

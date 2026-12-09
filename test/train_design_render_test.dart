@@ -16,7 +16,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
 
 import 'render_fonts.dart';
+import 'train_design/mock_after.dart';
+import 'train_design/mock_places.dart';
 import 'train_design/mock_player.dart';
+import 'train_design/mock_session.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
@@ -34,11 +37,31 @@ class _Mock {
 }
 
 final Map<String, _Mock> _mocks = <String, _Mock>{
+  'today': _Mock(MockToday.new, large: true),
+  'today-done': _Mock(MockTodayDone.new),
+  'today-wide': _Mock(MockToday.new, size: const Size(1280, 800)),
+  'plan': _Mock(MockPlan.new),
+  'progress': _Mock(MockProgress.new),
   'player-set': _Mock(MockPlayerSet.new, large: true),
   'player-moves': _Mock(MockPlayerMoves.new),
   'player-rest': _Mock(MockPlayerRest.new),
   'player-heart': _Mock(MockPlayerHeart.new),
   'player-wide': _Mock(MockPlayerSet.new, size: const Size(1280, 800)),
+  'set-fix': _Mock(MockSetFix.new),
+  'breach-asking': _Mock(() => const MockBreach(MockBreachStage.asking)),
+  'breach-verdict': _Mock(
+    () => const MockBreach(MockBreachStage.verdict),
+    large: true,
+  ),
+  'breach-stop': _Mock(() => const MockBreach(MockBreachStage.stop)),
+  'detail': _Mock(MockDetail.new, large: true),
+  'debrief-done': _Mock(MockDebriefDone.new),
+  'debrief-feedback': _Mock(MockDebriefFeedback.new, large: true),
+  'debrief-coach': _Mock(MockDebriefCoach.new),
+  'loads-plates': _Mock(MockLoadsPlates.new, large: true),
+  'loads-list': _Mock(MockLoadsList.new),
+  'settings': _Mock(MockSettings.new),
+  'settings-kit': _Mock(MockSettingsKit.new),
 };
 
 void main() {
