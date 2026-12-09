@@ -46,6 +46,7 @@ import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_page.dart';
+import 'package:tracker/train/settings/coach_settings_page.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/coach_card.dart';
@@ -826,7 +827,6 @@ List<SessionLog> _flagged(TrainingProfile p, {Felt? after, Felt? nextDay}) {
 final Map<String, _Page> _pages = <String, _Page>{
   'page-setup': _page(
     act: (WidgetTester tester) async {
-      await _tap(tester, find.text('I’m active'));
       await tester.enterText(find.byType(TextField).first, '1996');
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus();
@@ -927,7 +927,7 @@ final Map<String, _Page> _pages = <String, _Page>{
       habitsWords: coachHabitsWords,
       seesCalendar: true,
     ),
-    page: const TrainSettingsPage(),
+    page: const TrainCoachSettingsPage(),
     act: (WidgetTester tester) async {
       await tester.scrollUntilVisible(
         find.text(TrainSettingsPage.coachFoot),
@@ -940,7 +940,7 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-settings-coach-wide': _page(
     profile: _week10Profile.copyWith(coachSeesHealth: true),
     coach: const CoachState(runsPlan: true, seesHabits: true),
-    page: const TrainSettingsPage(),
+    page: const TrainCoachSettingsPage(),
     width: 1100,
     act: (WidgetTester tester) async {
       await tester.scrollUntilVisible(
@@ -954,7 +954,7 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-settings-habits-ask': _page(
     profile: _week10Profile,
     coach: const CoachState(),
-    page: const TrainSettingsPage(),
+    page: const TrainCoachSettingsPage(),
     act: (WidgetTester tester) async {
       await _tap(tester, find.text(TrainSettingsPage.habitsLabel));
     },
@@ -962,7 +962,7 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-settings-calendar-ask': _page(
     profile: _week10Profile,
     coach: const CoachState(),
-    page: const TrainSettingsPage(),
+    page: const TrainCoachSettingsPage(),
     act: (WidgetTester tester) async {
       await _tap(tester, find.text(TrainSettingsPage.calendarLabel));
     },
@@ -970,7 +970,7 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-settings-habits-again': _page(
     profile: _week10Profile,
     coach: const CoachState(seesHabits: true),
-    page: const TrainSettingsPage(),
+    page: const TrainCoachSettingsPage(),
     act: (WidgetTester tester) async {
       await _tap(tester, find.text(TrainSettingsPage.habitsLabel));
     },
@@ -978,7 +978,7 @@ final Map<String, _Page> _pages = <String, _Page>{
   'page-settings-health-again': _page(
     profile: _week10Profile.copyWith(coachSeesHealth: true),
     coach: const CoachState(),
-    page: const TrainSettingsPage(),
+    page: const TrainCoachSettingsPage(),
     act: (WidgetTester tester) async {
       await _tap(tester, find.text(TrainSettingsPage.healthLabel));
     },
