@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 import SwiftUI
+import WatchConnectivity
 import WatchKit
 
 // A Train session as a workout on the watch: the HKWorkoutSession and its
@@ -23,7 +24,7 @@ final class TrainWorkout: NSObject, ObservableObject {
 
   // Today's sessions from the iPhone.
   @Published private(set) var sessions: [TrainToday.Session] = []
-  // The iPhone has sent a list at some time.
+  // The iPhone has sent today's list, even an empty one.
   @Published private(set) var heard = false
   // The workout under way, and nil with none.
   @Published private(set) var face: TrainFace?
@@ -50,7 +51,7 @@ final class TrainWorkout: NSObject, ObservableObject {
   func reload(now: Date = Date()) {
     guard live else { return }
     let today = WatchStore.train
-    heard = today != nil
+    heard = today?.isFor(now) == true
     sessions = today?.current(now) ?? []
   }
 
@@ -404,7 +405,7 @@ final class TrainWorkout: NSObject, ObservableObject {
     let peak = heart?.maximumQuantity()?.doubleValue(for: perMinute)
     let kcal = builder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?
       .doubleValue(for: .kilocalorie())
-    var saved = false
+    var outcome: TrainSummary.Outcome = wanted == false ? .discarded : .short
     do {
       if save {
         // How the iPhone tells this workout from one the Workout app saved.
@@ -414,14 +415,16 @@ final class TrainWorkout: NSObject, ObservableObject {
       }
       try await builder.endCollection(at: now)
       if save {
-        saved = try await builder.finishWorkout() != nil
+        outcome = try await builder.finishWorkout() != nil ? .saved : .failed
       } else {
         builder.discardWorkout()
       }
     } catch {
-      saved = false
+      outcome = save ? .failed : outcome
     }
+    let saved = outcome == .saved
     var message = LiveMessage(.ended)
+    stamp(&message)
     message.at = now.timeIntervalSince1970
     message.save = saved
     message.secs = seconds.rounded()
@@ -429,13 +432,18 @@ final class TrainWorkout: NSObject, ObservableObject {
     message.peak = peak.map { Int($0.rounded()) }
     message.kcal = kcal.map { ($0 * 10).rounded() / 10 }
     message.st = "ended"
+    message.id = active?.id
     send(message)
+    // And by the slower road that always arrives: the mirror may be down.
+    if WCSession.isSupported(), WCSession.default.activationState == .activated {
+      WCSession.default.transferUserInfo([LiveMessage.endedKey: message.data])
+    }
     session.end()
     session.stopMirroringToCompanionDevice { _, _ in }
     let title = active?.title ?? face?.title ?? ""
     drop()
     summary = TrainSummary(
-      title: title, saved: saved, seconds: seconds, avg: avg.map { Int($0.rounded()) },
+      title: title, outcome: outcome, seconds: seconds, avg: avg.map { Int($0.rounded()) },
       peak: peak.map { Int($0.rounded()) }, kcal: kcal)
     WKInterfaceDevice.current().play(saved ? .success : .stop)
   }

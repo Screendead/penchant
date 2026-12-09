@@ -23,6 +23,14 @@ enum LiveWorkoutChannel {
     }
   }
 
+  // The watch's word that a workout ended, by WatchConnectivity
+  // (WatchLink): it arrives even when the mirror was down at the end.
+  static func ended(_ data: Data) {
+    if #available(iOS 17.0, *) {
+      DispatchQueue.main.async { LiveMirror.shared.ended(data) }
+    }
+  }
+
   static func register(with registrar: FlutterPluginRegistrar) {
     FlutterEventChannel(name: eventsName, binaryMessenger: registrar.messenger())
       .setStreamHandler(LiveEvents.shared)
@@ -121,6 +129,9 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
   private var cue: Data?
   private var ending: Data?
   private var starting: DispatchWorkItem?
+  // When the workout last heard to have ended did, by the watch's clock:
+  // its end arrives twice, over the mirror and by WatchConnectivity.
+  private var endedAt: Double?
 
   func listen() {
     store.workoutSessionMirroringStartHandler = { [weak self] session in
@@ -268,13 +279,23 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     session?.sendToRemoteWorkoutSession(data: data) { _, _ in }
   }
 
+  // A stopped session is not yet an ended workout: the watch saves it
+  // first, and says how in its own message (took, .ended).
   private static func word(_ state: HKWorkoutSessionState) -> String? {
     switch state {
     case .running: return "running"
     case .paused: return "paused"
-    case .stopped, .ended: return "ended"
     default: return nil
     }
+  }
+
+  func ended(_ data: Data) {
+    guard let message = LiveMessage(data: data), message.kindRead == .ended,
+      let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+      // Late word of an earlier workout says nothing about this one.
+      let at = message.at, at > endedAt ?? 0, ["idle", "ended"].contains(state) || message.id == id
+    else { return }
+    took(message, raw: raw)
   }
 
   // A mirrored session from the watch: the first of a workout, or the next
@@ -285,8 +306,8 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     starting?.cancel()
     starting = nil
     if let word = Self.word(mirrored.state) {
-      if !(word == "ended" && state == "idle") { state = word }
-    } else if state == "idle" || state == "ended" {
+      state = word
+    } else if [.notStarted, .prepared].contains(mirrored.state), state == "idle" || state == "ended" {
       // A workout the wrist started: whose it is comes in its first message.
       if begin == nil {
         id = nil
@@ -327,6 +348,9 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
       begin = nil
       cue = nil
       ending = nil
+      starting?.cancel()
+      guard message.at == nil || message.at != endedAt else { return tell() }
+      endedAt = message.at
       LiveEvents.shared.emit(raw)
       tell()
     default:
@@ -339,10 +363,21 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     from fromState: HKWorkoutSessionState, date: Date
   ) {
     DispatchQueue.main.async {
-      guard workoutSession === self.session, let word = Self.word(toState) else { return }
-      self.state = word
-      if word == "ended" { self.ending = nil }
-      self.tell()
+      guard workoutSession === self.session else { return }
+      if let word = Self.word(toState) {
+        self.state = word
+        self.tell()
+      } else if toState == .ended {
+        self.ending = nil
+        // The watch's own message says how it ended and normally comes
+        // first; this is for when it does not come.
+        let id = self.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+          guard self.id == id, ["starting", "running", "paused"].contains(self.state) else { return }
+          self.state = "ended"
+          self.tell()
+        }
+      }
     }
   }
 

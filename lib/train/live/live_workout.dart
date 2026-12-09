@@ -242,7 +242,9 @@ abstract class LiveWorkout {
   /// by itself when the link to the Watch returns.
   Future<void> cue(LiveCue cue);
 
-  /// Pauses the workout on the Watch.
+  /// Pauses the workout on the Watch. While the Watch cannot be reached
+  /// ([linked] false) it is not paused and [state] stays running: take the
+  /// pause from [states], not from having asked.
   Future<void> pause();
 
   /// Resumes it.
@@ -259,10 +261,14 @@ abstract class LiveWorkout {
   /// Where the workout is now.
   LiveWorkoutState get state;
 
-  /// Each change of [state].
+  /// Each change of [state]. Ended comes with [summary] set; in the rare
+  /// case the end is known before how it ended, ended comes again when
+  /// [summary] arrives.
   Stream<LiveWorkoutState> get states;
 
   /// [ScheduledSession.id] of the session the Watch is running or last ran.
+  /// An ended workout stays the [state] until the next one starts, so read
+  /// this beside it.
   String? get sessionId;
 
   /// True when that session was started on the wrist, not by [start]: the
@@ -286,7 +292,9 @@ abstract class LiveWorkout {
 
   /// What the wearer taps on the Watch, and the Watch's own stop.
   /// [RemoteCommandKind.pause], [RemoteCommandKind.resume] and
-  /// [RemoteCommandKind.end] come with the [state] change they made.
+  /// [RemoteCommandKind.end] come with the [state] change they made, with
+  /// one exception: Carry on, on the Watch's stop screen, arrives as
+  /// [RemoteCommandKind.resume] with the workout still running.
   Stream<RemoteCommand> get commands;
 
   /// How the last workout ended, once [state] is ended.

@@ -281,6 +281,9 @@ void main() {
         live.take(liveEventFrom(_fromWatch('ended')));
         expect(live.state, LiveWorkoutState.ended);
         expect(live.summary!.saved, isTrue);
+        // The same end by the second road changes nothing.
+        live.take(liveEventFrom(_fromWatch('ended')));
+        expect(live.samples, hasLength(2));
 
         live.take(
           liveEventFrom(<String, Object?>{
@@ -333,6 +336,31 @@ void main() {
         expect(live.sessionId, isNull);
       },
     );
+
+    test('an end heard before how it ended is said again with it', () async {
+      native();
+      final ChannelLiveWorkout live = made();
+      await pumpEventQueue();
+      final List<LiveWorkoutState> states = <LiveWorkoutState>[];
+      live.states.listen(states.add);
+      live.take(liveEventFrom(_fromWatch('vitals')));
+      live.take(
+        liveEventFrom(<String, Object?>{
+          't': 's',
+          'st': 'ended',
+          'id': '2026-12-09_n-w07-int',
+        }),
+      );
+      expect(live.summary, isNull);
+      live.take(liveEventFrom(_fromWatch('ended')));
+      await pumpEventQueue();
+      expect(states, <LiveWorkoutState>[
+        LiveWorkoutState.running,
+        LiveWorkoutState.ended,
+        LiveWorkoutState.ended,
+      ]);
+      expect(live.summary!.length, const Duration(seconds: 2284));
+    });
 
     test('with no native side it is unavailable and starts nothing', () async {
       final ChannelLiveWorkout live = made();

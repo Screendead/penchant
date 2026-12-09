@@ -21,23 +21,17 @@ class ChannelLiveWorkout implements LiveWorkout {
     EventChannel events = const EventChannel(
       'com.screendead.penchant/live_workout/events',
     ),
-  }) : _methods = methods {
-    _heard = events.receiveBroadcastStream().listen(
-      (Object? raw) => take(liveEventFrom(raw)),
-      onError: (Object e, StackTrace stack) {
-        if (e is! MissingPluginException) {
-          reportError(e, stack, context: 'while following a Watch workout');
-        }
-      },
-    );
-    unawaited(_seed());
+  }) : _methods = methods,
+       _events = events {
+    unawaited(_attach());
   }
 
   /// The most readings kept: four hours at one every 3 seconds.
   static const int maxSamples = 4800;
 
   final MethodChannel _methods;
-  late final StreamSubscription<Object?> _heard;
+  final EventChannel _events;
+  StreamSubscription<Object?>? _heard;
   final StreamController<LiveWorkoutState> _states =
       StreamController<LiveWorkoutState>.broadcast();
   final StreamController<VitalSample> _vitals =
@@ -96,12 +90,22 @@ class ChannelLiveWorkout implements LiveWorkout {
     }
   }
 
-  // Where the workout was before this object existed.
-  Future<void> _seed() async {
+  // Listens only once the native side has answered: a build without it
+  // (a test, a device before iOS 17) has no stream to open. What the Watch
+  // said before this is replayed by the native side on listening, and
+  // `status` says where the workout is now.
+  Future<void> _attach() async {
     if (await availability() == LiveAvailability.unsupported) {
       _set(LiveWorkoutState.unavailable);
       return;
     }
+    if (_states.isClosed) return;
+    _heard = _events.receiveBroadcastStream().listen(
+      (Object? raw) => take(liveEventFrom(raw)),
+      onError: (Object e, StackTrace stack) {
+        reportError(e, stack, context: 'while following a Watch workout');
+      },
+    );
     take(liveEventFrom(await _call<Object?>('status')));
   }
 
@@ -142,10 +146,17 @@ class ChannelLiveWorkout implements LiveWorkout {
     if (event.startedAt != null) _startedAt = event.startedAt;
     if (event.startedOnWatch != null) _startedOnWatch = event.startedOnWatch!;
     if (event.linked != null) _linked = event.linked!;
+    final bool summaryCameLate =
+        event.summary != null &&
+        _summary == null &&
+        _state == LiveWorkoutState.ended;
     if (event.summary != null) _summary = event.summary;
     if (event.state != null && _state != LiveWorkoutState.unavailable) {
       _set(event.state!);
     }
+    // The end was known before how it ended: say ended again, now that
+    // [summary] is there to read.
+    if (summaryCameLate) _states.add(LiveWorkoutState.ended);
     if (live &&
         _startedOnWatch &&
         _sessionId != null &&
@@ -243,7 +254,7 @@ class ChannelLiveWorkout implements LiveWorkout {
 
   /// Stops listening; the provider calls it.
   void dispose() {
-    unawaited(_heard.cancel());
+    unawaited(_heard?.cancel());
     unawaited(_states.close());
     unawaited(_vitals.close());
     unawaited(_commands.close());

@@ -310,6 +310,10 @@ struct WatchSeen: Codable, Equatable {
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+      if let ended = userInfo[LiveMessage.endedKey] as? Data {
+        LiveWorkoutChannel.ended(ended)
+        return
+      }
       guard let message = WatchMessage(dictionary: userInfo) else { return }
       receive(message)
     }

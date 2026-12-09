@@ -348,6 +348,7 @@ do {
   var ended = LiveMessage(.ended)
   (ended.id, ended.at, ended.save, ended.secs) = (id, 1_765_276_084, true, 2284)
   (ended.avg, ended.peak, ended.kcal, ended.st) = (148, 176, 412.3, "ended")
+  (ended.t0, ended.by) = (1_765_273_800, "watch")
   for (name, message) in [("vitals", vitals), ("state", state), ("command", command), ("stop", stop), ("ended", ended)] {
     let sent = (try? JSONSerialization.jsonObject(with: message.data)) as? NSDictionary
     check("the watch's \(name) is the fixture's", sent == fromWatch[name] as? NSDictionary, "\(sent ?? [:])")

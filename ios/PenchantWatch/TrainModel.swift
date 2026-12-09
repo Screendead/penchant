@@ -57,7 +57,11 @@ struct TrainToday: Codable, Equatable {
 
   // What the list shows at now: nothing of another day's.
   func current(_ now: Date, _ calendar: Calendar = .current) -> [Session] {
-    day == WatchDay.key(now, calendar) ? sessions : []
+    isFor(now, calendar) ? sessions : []
+  }
+
+  func isFor(_ now: Date, _ calendar: Calendar = .current) -> Bool {
+    day == WatchDay.key(now, calendar)
   }
 }
 
@@ -112,6 +116,11 @@ struct TrainCue: Codable, Equatable {
 // short keys. A kind this build does not know is dropped, and a key it does
 // not know is ignored, so the two apps may be a version apart.
 struct LiveMessage: Codable, Equatable {
+  // The key an ended message also travels under in a WatchConnectivity user
+  // info, which is delivered whenever the two next meet: the mirror may be
+  // down when a workout ends on the wrist.
+  static let endedKey = "trainEnded"
+
   enum Kind: String {
     // iPhone to watch.
     case hello, begin, cue, end, clear
@@ -247,9 +256,19 @@ struct TrainActive: Codable, Equatable {
 
 // A finished workout, for the screen that says so.
 struct TrainSummary: Equatable {
+  enum Outcome: Equatable {
+    case saved
+    // Ended on the wrist inside a minute: taken for a mis-tap.
+    case short
+    // The iPhone ended it and asked for it not to be kept.
+    case discarded
+    case failed
+  }
+
   let title: String
-  let saved: Bool
+  let outcome: Outcome
   let seconds: TimeInterval
+  var saved: Bool { outcome == .saved }
   let avg: Int?
   let peak: Int?
   let kcal: Double?

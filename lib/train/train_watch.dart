@@ -167,14 +167,22 @@ class TrainWatch extends Notifier<TrainWatchState> {
     _todayTimer = Timer(debounce, () => unawaited(_publishToday()));
   }
 
-  // Signed out, loading or without a profile there is nothing to list, and
-  // the Watch is told so.
+  // Nothing is said while either is still loading (as both are with nobody
+  // signed in, when the native side has already cleared the list): a launch
+  // in the background must not empty the Watch's list before the plan has
+  // loaded. With no profile there is nothing to list, and the Watch is told.
   Future<void> _publishToday() async {
     final LiveWorkout? live = ref.read(liveWorkoutProvider);
     if (live == null) return;
-    final List<ScheduledSession> sessions =
-        ref.read(upcomingSessionsProvider).value ?? const <ScheduledSession>[];
-    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    final AsyncValue<List<ScheduledSession>> upcoming = ref.read(
+      upcomingSessionsProvider,
+    );
+    final AsyncValue<TrainingProfile?> loaded = ref.read(
+      trainingProfileProvider,
+    );
+    if (!upcoming.hasValue || !loaded.hasValue) return;
+    final List<ScheduledSession> sessions = upcoming.value!;
+    final TrainingProfile? profile = loaded.value;
     final DateTime now = clock.now();
     final int? max = profile == null ? null : hrMax(profile.birthYear, now);
     final int? Function(ScheduledSession, int) stop = ref.read(

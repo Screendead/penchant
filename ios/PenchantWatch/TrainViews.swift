@@ -530,6 +530,15 @@ struct SummaryScreen: View {
     return all
   }
 
+  private var detail: String {
+    switch summary.outcome {
+    case .saved: return summary.title
+    case .short: return "Under a minute, so nothing was kept."
+    case .discarded: return "Ended on your iPhone without saving."
+    case .failed: return "Health could not save this workout."
+    }
+  }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 6) {
@@ -543,7 +552,7 @@ struct SummaryScreen: View {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         }
-        Text(summary.saved ? summary.title : "Under a minute, so nothing was kept.")
+        Text(detail)
           .font(WatchType.text(14))
           .foregroundStyle(WatchPalette.muted)
           .lineLimit(2)
@@ -636,6 +645,6 @@ struct SummaryScreen: View {
     }
 
     static let summary = TrainSummary(
-      title: "Intervals 4×4", saved: true, seconds: 2284, avg: 148, peak: 176, kcal: 412)
+      title: "Intervals 4×4", outcome: .saved, seconds: 2284, avg: 148, peak: 176, kcal: 412)
   }
 #endif

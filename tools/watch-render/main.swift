@@ -140,7 +140,7 @@ MainActor.assumeIsolated {
   starting.phase = .starting
   var low = TrainDemo.running(now: now)
   low.bpm = 131
-  let unsaved = TrainSummary(title: "Easy run", saved: false, seconds: 41, avg: nil, peak: nil, kcal: nil)
+  let unsaved = TrainSummary(title: "Easy run", outcome: .short, seconds: 41, avg: nil, peak: nil, kcal: nil)
   let train: [(String, AnyView)] = [
     ("train-list", AnyView(TrainList(sessions: TrainDemo.sessions, heard: true, start: { _ in }))),
     ("train-list-long", AnyView(TrainList(sessions: TrainDemo.sessions + [long], heard: true, start: { _ in }))),
@@ -160,6 +160,13 @@ MainActor.assumeIsolated {
     ("train-stop", AnyView(StopScreen(reading: 183, face: TrainDemo.stop(now: now), actions: TrainActions()))),
     ("train-saved", AnyView(SummaryScreen(summary: TrainDemo.summary, done: {}))),
     ("train-not-saved", AnyView(SummaryScreen(summary: unsaved, done: {}))),
+    (
+      "train-discarded",
+      AnyView(
+        SummaryScreen(
+          summary: TrainSummary(
+            title: "Easy run", outcome: .discarded, seconds: 1320, avg: 131, peak: 150, kcal: 180), done: {}))
+    ),
   ]
   for (name, view) in train {
     for (suffix, size) in sizes {
