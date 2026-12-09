@@ -181,32 +181,43 @@ class SessionLogContent {
 
   /// The content, fitted to [maxLogContentBytes]: past it the timeline goes,
   /// then the breaches, then the snapshot's cues, its step names (the ids
-  /// stay), its why and its steps' moves, and then the note is cut. The
-  /// snapshot never holds the steps' bounds: they are the plan's.
+  /// stay), its why and its steps' moves, and then the note is cut. A log
+  /// still too long with no note left loses its steps' planned loads (the
+  /// sets logged keep the loads used), then their zones, then their rests.
+  /// The snapshot never holds the steps' bounds: they are the plan's.
   Map<String, Object?> toMap() {
     final Map<String, Object?>? served = log.served?.forLog.toJson();
-    Map<String, Object?> m = _map(served);
-    if (_fits(m)) return m;
-    m
-      ..remove(startedAtField)
-      ..remove(timelineField);
-    if (_fits(m)) return m;
-    m.remove(breachesField);
-    if (_fits(m)) return m;
-    if (served != null) {
-      final List<void Function()> drops = <void Function()>[
-        () => _dropStepKey(served, 'cue'),
-        () => _dropStepKey(served, 'name'),
-        () => (served['spec']! as Map<String, Object?>).remove('why'),
-        () => _dropStepKey(served, 'moves'),
-      ];
-      for (final void Function() drop in drops) {
-        drop();
-        if (_fits(m)) return m;
-      }
+    final Map<String, Object?> m = _map(served);
+    void dropSteps(String key) {
+      if (served != null) _dropStepKey(served, key);
     }
+
+    final List<void Function()> drops = <void Function()>[
+      () => m
+        ..remove(startedAtField)
+        ..remove(timelineField),
+      () => m.remove(breachesField),
+      () => dropSteps('cue'),
+      () => dropSteps('name'),
+      () => (served?['spec'] as Map<String, Object?>?)?.remove('why'),
+      () => dropSteps('moves'),
+      () => _cutNote(m),
+      () => dropSteps('kg'),
+      () => dropSteps('zone'),
+      () => dropSteps('restSec'),
+    ];
+    for (final void Function() drop in drops) {
+      if (_fits(m)) break;
+      drop();
+    }
+    return m;
+  }
+
+  // The note cut to what fits, whole characters kept; removed when none
+  // does.
+  void _cutNote(Map<String, Object?> m) {
     final String? note = log.note;
-    if (note == null) return m;
+    if (note == null) return;
     final List<int> noteBytes = utf8.encode(note);
     int keep = noteBytes.length;
     while (!_fits(m)) {
@@ -215,10 +226,12 @@ class SessionLogContent {
       while (keep > 0 && (noteBytes[keep] & 0xC0) == 0x80) {
         keep--;
       }
-      if (keep <= 0) return m..remove(sessionNoteField);
+      if (keep <= 0) {
+        m.remove(sessionNoteField);
+        return;
+      }
       m[sessionNoteField] = utf8.decode(noteBytes.sublist(0, keep));
     }
-    return m;
   }
 
   static int _bytes(Map<String, Object?> m) =>

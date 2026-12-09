@@ -99,6 +99,7 @@ Applied _apply(
   List<Map<String, Object?>> actions, {
   CoachState? state,
   DateTime? now,
+  CoachLoads? loads,
 }) {
   int id = 0;
   return applyActions(
@@ -112,6 +113,7 @@ Applied _apply(
     table: const <ScheduledSession>[],
     logs: const <SessionLog>[],
     newMessageId: () => 'x${id++}',
+    loads: loads,
   );
 }
 
@@ -258,6 +260,141 @@ void main() {
           .steps[1];
       expect(goblet.variant, 'goblet-squat-db');
       expect(goblet.sets, 5);
+    });
+
+    test('a load is one the kit makes, refused with its two nearest; a '
+        'range replaces the step’s; a swap leaves the old load behind', () {
+      final CoachLoads loads = CoachLoads(<LoadKind, List<double>>{
+        LoadKind.db: <double>[5, 7.5, 10],
+      });
+      Map<String, Object?> dose(int step, Map<String, Object?> change) =>
+          <String, Object?>{
+            'type': 'adjust_dose',
+            'session': '2026-12-11/1',
+            'step': step,
+            ...change,
+          };
+      final Applied a = _apply(<Map<String, Object?>>[
+        dose(1, <String, Object?>{
+          'kg': 10,
+          'bounds': <String, Object?>{
+            'kg': <String, Object?>{'low': 7.5, 'high': 10},
+            'reps': <String, Object?>{'low': 6},
+          },
+        }),
+        dose(1, <String, Object?>{'kg': 8}),
+        dose(2, <String, Object?>{'kg': 10}),
+        dose(0, <String, Object?>{
+          'bounds': <String, Object?>{
+            'reps': <String, Object?>{'high': 12},
+          },
+        }),
+        <String, Object?>{
+          'type': 'decide',
+          'verdict': 'carry_on',
+          'why': 'Fine.',
+        },
+      ], loads: loads);
+      expect(_reasons(a), <String?>[
+        null,
+        'load',
+        'load',
+        'bounds',
+        'no_breach',
+      ]);
+      expect(
+        a.outcomes[1].summary,
+        'Goblet squat: 8 kg is not a load the kit makes; nearest 7.5 or 10 kg',
+      );
+      expect(a.outcomes[2].summary, isNull);
+      StepSpec goblet(CoachState s) => s.weeks.single.sessions
+          .firstWhere((PlannedSession p) => '${p.ref}' == '2026-12-11/1')
+          .snapshot
+          .spec
+          .steps[1];
+      expect(goblet(a.state).kg, 10);
+      expect(goblet(a.state).sets, 3);
+      expect(goblet(a.state).bounds!.kg!.high, 10);
+
+      final Applied swapped = _apply(
+        <Map<String, Object?>>[
+          <String, Object?>{
+            'type': 'swap_exercise',
+            'session': '2026-12-11/1',
+            'from': 'goblet-squat-db',
+            'to': 'split-squat',
+          },
+        ],
+        state: a.state,
+        loads: loads,
+      );
+      expect(_reasons(swapped), <String?>[null]);
+      final StepSpec split = goblet(swapped.state);
+      expect(split.variant, 'split-squat');
+      expect(split.kg, isNull);
+      expect(split.bounds!.kg, isNull);
+      expect(split.bounds!.reps!.low, 6);
+      expect(split.sets, 3);
+    });
+
+    test('a new time keeps a sequence’s moves in step with it', () {
+      final SessionSpec spec = _spec(<String, Object?>{
+        'kind': 'walk',
+        'title': 'Walk',
+        'warmup': <Object?>[
+          <String, Object?>{
+            'variant': 'warm-up',
+            'seconds': 300,
+            'moves': <Object?>[
+              <String, Object?>{'id': 'mobility', 'seconds': 100},
+              <String, Object?>{'id': 'walk', 'seconds': 200},
+            ],
+          },
+        ],
+        'groups': <Object?>[
+          <String, Object?>{
+            'rounds': 1,
+            'steps': <Object?>[
+              <String, Object?>{'variant': 'brisk-walk', 'seconds': 1800},
+            ],
+          },
+        ],
+      });
+      final CoachState state = CoachState(
+        runsPlan: true,
+        weeks: <AuthoredWeek>[
+          AuthoredWeek(
+            weekStart: DateTime(2026, 12, 7),
+            sessions: <PlannedSession>[_planned('2026-12-10/1', spec)],
+            setAt: DateTime(2026, 12, 7),
+          ),
+        ],
+      );
+      StepSpec warmup(Applied a) =>
+          a.state.weeks.single.sessions.single.snapshot.spec.steps.first;
+      Map<String, Object?> seconds(int s) => <String, Object?>{
+        'type': 'adjust_dose',
+        'session': '2026-12-10/1',
+        'step': 0,
+        'seconds': s,
+      };
+      final Applied longer = _apply(<Map<String, Object?>>[
+        seconds(400),
+      ], state: state);
+      expect(_reasons(longer), <String?>[null]);
+      expect(
+        <(String, int)>[
+          for (final MoveSpec m in warmup(longer).moves) (m.id, m.seconds),
+        ],
+        <(String, int)>[('mobility', 133), ('walk', 267)],
+      );
+      // Too short for two moves of ten seconds: one move again.
+      final Applied short = _apply(<Map<String, Object?>>[
+        seconds(15),
+      ], state: state);
+      expect(_reasons(short), <String?>[null]);
+      expect(warmup(short).moves, isEmpty);
+      expect(warmup(short).seconds, 15);
     });
 
     test('a move takes a new ref and refuses a full day', () {
