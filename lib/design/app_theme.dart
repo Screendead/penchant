@@ -3,6 +3,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/train_theme.dart';
 
 // Chrome is ink on paper (paper on ink in dark). The five habit colours are
 // kept out of every ColorScheme role, so no control shares a habit's colour.
@@ -169,6 +170,7 @@ ThemeData appTheme(Brightness brightness) {
     extensions: <ThemeExtension<dynamic>>[
       DialColors.fromPalette(p),
       DialType.colored(p.text, p.muted),
+      TrainColors.fromPalette(TrainPalette.of(brightness)),
     ],
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: p.accent,
