@@ -272,6 +272,136 @@ do {
   }
 }
 
+// Train: the shapes in test/train_live_fixture.json, which the Dart side's
+// test (test/train_live_workout_test.dart) reads too.
+let fixturePath = CommandLine.arguments.dropFirst().first ?? "test/train_live_fixture.json"
+let fixture =
+  (try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: fixturePath)))) as? [String: Any]
+  ?? [:]
+check("the Train fixture is read", !fixture.isEmpty, fixturePath)
+
+func bytes(_ name: String, in parent: [String: Any]? = nil) -> Data {
+  (try? JSONSerialization.data(withJSONObject: (parent ?? fixture)[name] ?? [:])) ?? Data()
+}
+
+// Today's sessions ride beside the habits, and neither disturbs the other.
+do {
+  let today = TrainToday(data: bytes("today"))
+  check("today's sessions parse", today?.sessions.map(\.id) == ["2026-12-09_n-w07-int", "2026-12-09_n-w07-str"])
+  check("with the maximum and each stop", today?.max == 186 && today?.sessions.first?.stop == 181)
+  check("a strength session names no activity", today?.sessions.last?.activity == nil)
+  check(
+    "strength runs indoors as strength training",
+    TrainActivity(kind: "strength", activity: nil) == TrainActivity(name: "strength", indoor: true))
+  check(
+    "cardio runs as the person's own activity",
+    TrainActivity(kind: "intervals", activity: "running") == TrainActivity(name: "running", indoor: false)
+      && TrainActivity(kind: "easy", activity: "rowing") == TrainActivity(name: "rowing", indoor: true)
+      && TrainActivity(kind: "walk", activity: "skating") == TrainActivity(name: "walking", indoor: false))
+
+  let habits = WatchContext(uid: "u1", day: "2026-12-09", habits: [], received: [])
+  var dictionary = habits.dictionary
+  check("the habits' context keeps its version", habits.version == 1)
+  check("a context with no Train part has none", TrainToday(dictionary: dictionary) == nil)
+  dictionary[TrainToday.key] = bytes("today")
+  check("the habits still parse beside it", WatchContext(dictionary: dictionary) == habits)
+  check("and Train's part parses beside them", TrainToday(dictionary: dictionary) == today)
+
+  var london = Calendar(identifier: .gregorian)
+  london.timeZone = TimeZone(identifier: "Europe/London")!
+  let ninth = london.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 23))!
+  check("the list shows on its day", today?.current(ninth, london).count == 2)
+  check("and not the day after", today?.current(ninth.addingTimeInterval(7200), london).isEmpty == true)
+  check("an oversized list is refused", TrainToday(data: Data(count: TrainToday.maxBytes + 1)) == nil)
+}
+
+// What the iPhone sends is read; what the watch sends is what Dart reads.
+do {
+  let begin = LiveMessage(data: bytes("begin"))
+  check("a begin parses", begin?.kindRead == .begin && begin?.id == "2026-12-09_n-w07-int")
+  check("with the ceiling and the maximum", begin?.ceiling == 181 && begin?.max == 186 && begin?.kind == "intervals")
+
+  let cue = LiveMessage(data: bytes("cue"))?.cue
+  check("a cue parses", cue?.title == "Hard effort" && cue?.label == "Round 2 of 4" && cue?.next == "Easy jog")
+  check("with its end, length and range", cue?.ends == 1_765_274_552 && cue?.total == 240 && cue?.lo == 158 && cue?.hi == 171)
+  check("and its order", cue?.n == 1_765_274_400_000)
+  let held = LiveMessage(data: bytes("cueHeld"))?.cue
+  check("a held cue has seconds left and no end", held?.left == 42 && held?.ends == nil && held?.paused == true)
+  check("and its set", held?.set == 2 && held?.sets == 3 && held?.timed == true)
+
+  check("an unknown kind is dropped", LiveMessage(data: Data(#"{"t":"later-kind","bpm":120}"#.utf8)) == nil)
+  check(
+    "an unknown key is read past",
+    LiveMessage(data: Data(#"{"t":"hello","cadence":172}"#.utf8))?.kindRead == .hello)
+
+  let fromWatch = fixture["fromWatch"] as? [String: Any] ?? [:]
+  let id = "2026-12-09_n-w07-int"
+  var vitals = LiveMessage(.vitals)
+  (vitals.id, vitals.at, vitals.bpm, vitals.kcal) = (id, 1_765_274_410, 163, 141.5)
+  (vitals.st, vitals.t0, vitals.by) = ("running", 1_765_273_800, "watch")
+  var state = LiveMessage(.state)
+  (state.id, state.at, state.st, state.t0, state.by, state.ceiling) = (id, 1_765_274_420, "paused", 1_765_273_800, "watch", 181)
+  var command = LiveMessage(.command)
+  (command.id, command.at, command.c) = (id, 1_765_274_430, LiveMessage.Command.done.rawValue)
+  var stop = LiveMessage(.stop)
+  (stop.id, stop.at, stop.bpm, stop.ceiling) = (id, 1_765_274_440, 183, 181)
+  var ended = LiveMessage(.ended)
+  (ended.id, ended.at, ended.save, ended.secs) = (id, 1_765_276_084, true, 2284)
+  (ended.avg, ended.peak, ended.kcal, ended.st) = (148, 176, 412.3, "ended")
+  for (name, message) in [("vitals", vitals), ("state", state), ("command", command), ("stop", stop), ("ended", ended)] {
+    let sent = (try? JSONSerialization.jsonObject(with: message.data)) as? NSDictionary
+    check("the watch's \(name) is the fixture's", sent == fromWatch[name] as? NSDictionary, "\(sent ?? [:])")
+    check("and reads back", LiveMessage(data: message.data) == message)
+  }
+}
+
+// The stop ceiling: a whole window of readings at or over it, never one.
+do {
+  let t0 = at(9, 18)
+  func feed(_ ceiling: inout StopCeiling, _ readings: [(TimeInterval, Int)]) -> [Int?] {
+    readings.map { ceiling.add(bpm: $0.1, at: t0.addingTimeInterval($0.0)) }
+  }
+  var none = StopCeiling()
+  check("no ceiling, no stop", feed(&none, [(0, 220), (10, 220), (20, 220)]).allSatisfy { $0 == nil })
+
+  var one = StopCeiling(ceiling: 180)
+  check("one reading over is not a stop", feed(&one, [(0, 150), (5, 190), (10, 150)]).allSatisfy { $0 == nil })
+
+  var held = StopCeiling(ceiling: 180)
+  let fired = feed(&held, [(0, 181), (5, 183), (10, 185), (14, 184), (15, 182)])
+  check("it holds until the window is full", fired.prefix(4).allSatisfy { $0 == nil })
+  check("then stops with the stretch's mean", fired.last == 183, "\(fired)")
+  check("and not again while over", feed(&held, [(20, 190), (40, 190)]).allSatisfy { $0 == nil })
+  check("nor after a dip that has not settled", feed(&held, [(45, 175), (50, 185), (60, 185), (70, 185)]).allSatisfy { $0 == nil })
+  check("but again once it has settled", feed(&held, [(75, 170), (80, 181), (88, 181), (96, 181)]).last == 181)
+
+  var dipped = StopCeiling(ceiling: 180)
+  check(
+    "a reading under it breaks the stretch",
+    feed(&dipped, [(0, 185), (6, 185), (12, 179), (13, 185), (19, 185), (27, 185)]).allSatisfy { $0 == nil })
+  check("until a whole window follows", feed(&dipped, [(28, 185)]).last == 185)
+
+  var gappy = StopCeiling(ceiling: 180)
+  check(
+    "a gap in the readings breaks it too",
+    feed(&gappy, [(0, 185), (5, 185), (30, 185), (36, 185)]).allSatisfy { $0 == nil })
+  check("two readings are not enough", {
+    var sparse = StopCeiling(ceiling: 180)
+    return feed(&sparse, [(0, 185), (18, 185)]).allSatisfy { $0 == nil }
+  }())
+  var moved = StopCeiling(ceiling: 180)
+  _ = feed(&moved, [(0, 185), (8, 185)])
+  moved.ceiling = 182
+  check("a new ceiling starts the window again", feed(&moved, [(16, 185), (24, 185)]).allSatisfy { $0 == nil })
+}
+
+// The zones the watch colours by.
+do {
+  check("zones", [100, 115, 135, 155, 175].map { HeartZone.of(bpm: $0, max: 186) } == [1, 2, 3, 4, 5])
+  check("no maximum, no zone", HeartZone.of(bpm: 150, max: nil) == nil)
+  check("clocks", trainClock(152) == "2:32" && trainClock(3725) == "1:02:05" && trainClock(-3) == "0:00")
+}
+
 if failures > 0 {
   print("\(failures) failed")
   exit(1)

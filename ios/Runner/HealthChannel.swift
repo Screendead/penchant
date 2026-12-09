@@ -359,26 +359,42 @@ enum HealthChannel {
             }
           }
         }
-      case "workoutSpans", "heartRateByMinute":
+      case "workoutSpans":
         guard let args = call.arguments as? [String: Any],
           let from = (args["start"] as? NSNumber)?.int64Value, let to = (args["end"] as? NSNumber)?.int64Value,
-          from < to, to - from <= (call.method == "workoutSpans" ? 8 * 86_400_000 : maxHeartMinutes * 60_000)
+          from < to, to - from <= 8 * 86_400_000
+        else {
+          result(FlutterError(code: "bad-arguments", message: "workoutSpans takes start and end", details: nil))
+          return
+        }
+        workoutSpans(from: from, to: to) { outcome in
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let rows): result(rows)
+            case .failure(let error): result(flutterError(error))
+            }
+          }
+        }
+      case "heartRateByMinute", "heartRateSeries":
+        // heartRateSeries takes the bucket's length in seconds; the older
+        // name is the same read by the minute.
+        let args = call.arguments as? [String: Any]
+        let seconds = call.method == "heartRateByMinute" ? 60 : (args?["seconds"] as? NSNumber)?.int64Value ?? 0
+        guard let from = (args?["start"] as? NSNumber)?.int64Value,
+          let to = (args?["end"] as? NSNumber)?.int64Value, from < to, seconds >= minHeartBucketSeconds,
+          seconds <= 3600, (to - from + seconds * 1000 - 1) / (seconds * 1000) <= maxHeartBuckets,
+          call.method != "heartRateByMinute" || to - from <= maxHeartMinutes * 60_000
         else {
           result(FlutterError(code: "bad-arguments", message: "\(call.method) takes start and end", details: nil))
           return
         }
-        let reply: (Result<FlutterStandardTypedData, Error>) -> Void = { outcome in
+        heartRateSeries(from: from, to: to, seconds: Int(seconds)) { outcome in
           DispatchQueue.main.async {
             switch outcome {
             case .success(let data): result(data)
             case .failure(let error): result(flutterError(error))
             }
           }
-        }
-        if call.method == "workoutSpans" {
-          workoutSpans(from: from, to: to, completion: reply)
-        } else {
-          heartRateByMinute(from: from, to: to, completion: reply)
         }
       default:
         result(FlutterMethodNotImplemented)
@@ -411,6 +427,9 @@ enum HealthChannel {
           "end": Int64(workout.endDate.timeIntervalSince1970 * 1000),
           "activity": activityWord(workout.workoutActivityType),
         ]
+        // A Train session run from the Penchant watch app, not training
+        // outside the plan.
+        if TrainWorkoutMark.session(of: workout) != nil { row["own"] = true }
         if #available(iOS 16.0, *) {
           var metres = 0.0
           for type in distanceTypes {
@@ -432,13 +451,21 @@ enum HealthChannel {
   }
 
   // Train's heart rate against a session's targets: the workouts that
-  // started in the range, then one workout's heart rate minute by minute.
+  // started in the range, then one workout's heart rate by the minute, or
+  // in finer buckets for the history graph.
   // Read on the device only; Dart keeps a summary on the session's sealed log.
   static let maxHeartMinutes: Int64 = 600
 
-  // Flat [start ms, end ms, ...], oldest first.
+  // The finest heart-rate bucket and the most buckets one read returns:
+  // the longest session (240 minutes) in 10-second buckets.
+  static let minHeartBucketSeconds: Int64 = 5
+  static let maxHeartBuckets: Int64 = 1440
+
+  // Oldest first, each ["start": ms, "end": ms] and, for a workout the
+  // Penchant watch app saved, "own": true with "session": the Train session's
+  // id when the workout carries it (TrainWorkoutMark).
   private static func workoutSpans(
-    from: Int64, to: Int64, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void
+    from: Int64, to: Int64, completion: @escaping (Result<[[String: Any]], Error>) -> Void
   ) {
     let start = Date(timeIntervalSince1970: Double(from) / 1000)
     let end = Date(timeIntervalSince1970: Double(to) / 1000)
@@ -453,12 +480,19 @@ enum HealthChannel {
         completion(.failure(error))
         return
       }
-      var flat: [Double] = []
+      var rows: [[String: Any]] = []
       for case let workout as HKWorkout in samples ?? [] {
-        flat.append(workout.startDate.timeIntervalSince1970 * 1000)
-        flat.append(workout.endDate.timeIntervalSince1970 * 1000)
+        var row: [String: Any] = [
+          "start": workout.startDate.timeIntervalSince1970 * 1000,
+          "end": workout.endDate.timeIntervalSince1970 * 1000,
+        ]
+        if let session = TrainWorkoutMark.session(of: workout) {
+          row["own"] = true
+          if !session.isEmpty { row["session"] = session }
+        }
+        rows.append(row)
       }
-      completion(.success(FlutterStandardTypedData(float64: flat.withUnsafeBufferPointer { Data(buffer: $0) })))
+      completion(.success(rows))
     }
     store.execute(query)
   }
@@ -497,10 +531,10 @@ enum HealthChannel {
     }
   }
 
-  // Flat [mean, max, ...] per minute from start, NaN for a minute without a
-  // reading.
-  private static func heartRateByMinute(
-    from: Int64, to: Int64, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void
+  // Flat [mean, max, ...] per bucket of the given seconds from start, NaN
+  // for a bucket without a reading.
+  private static func heartRateSeries(
+    from: Int64, to: Int64, seconds: Int, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void
   ) {
     let start = Date(timeIntervalSince1970: Double(from) / 1000)
     let end = Date(timeIntervalSince1970: Double(to) / 1000)
@@ -509,17 +543,17 @@ enum HealthChannel {
       quantityType: HKQuantityType(.heartRate),
       quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
       options: [.discreteAverage, .discreteMax], anchorDate: start,
-      intervalComponents: DateComponents(minute: 1))
+      intervalComponents: DateComponents(second: seconds))
     query.initialResultsHandler = { _, collection, error in
       if let error, !isNoData(error) {
         completion(.failure(error))
         return
       }
-      let minutes = Int((Double(to - from) / 60_000).rounded(.up))
-      var flat = [Double](repeating: .nan, count: minutes * 2)
+      let buckets = Int((Double(to - from) / Double(seconds * 1000)).rounded(.up))
+      var flat = [Double](repeating: .nan, count: buckets * 2)
       collection?.enumerateStatistics(from: start, to: end) { stats, _ in
-        let i = Int(stats.startDate.timeIntervalSince(start) / 60)
-        guard i >= 0, i < minutes else { return }
+        let i = Int((stats.startDate.timeIntervalSince(start) / Double(seconds)).rounded())
+        guard i >= 0, i < buckets else { return }
         if let mean = stats.averageQuantity()?.doubleValue(for: bpm) { flat[2 * i] = mean }
         if let max = stats.maximumQuantity()?.doubleValue(for: bpm) { flat[2 * i + 1] = max }
       }

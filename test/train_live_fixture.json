@@ -1,0 +1,104 @@
+{
+  "today": {
+    "day": "2026-12-09",
+    "max": 186,
+    "sessions": [
+      {
+        "id": "2026-12-09_n-w07-int",
+        "title": "Intervals 4×4",
+        "kind": "intervals",
+        "activity": "running",
+        "minutes": 38,
+        "at": 450,
+        "stop": 181
+      },
+      {
+        "id": "2026-12-09_n-w07-str",
+        "title": "Strength A",
+        "kind": "strength",
+        "minutes": 45,
+        "at": 1080,
+        "stop": 181
+      }
+    ]
+  },
+  "begin": {
+    "t": "begin",
+    "id": "2026-12-09_n-w07-int",
+    "title": "Intervals 4×4",
+    "kind": "intervals",
+    "ceiling": 181,
+    "max": 186
+  },
+  "cue": {
+    "t": "cue",
+    "cue": {
+      "n": 1765274400000,
+      "title": "Hard effort",
+      "label": "Round 2 of 4",
+      "ends": 1765274552.0,
+      "total": 240,
+      "lo": 158,
+      "hi": 171,
+      "next": "Easy jog"
+    }
+  },
+  "cueHeld": {
+    "t": "cue",
+    "cue": {
+      "n": 1765274400001,
+      "title": "Goblet squat",
+      "label": "Paused",
+      "left": 42,
+      "total": 60,
+      "set": 2,
+      "sets": 3,
+      "paused": true
+    }
+  },
+  "fromWatch": {
+    "vitals": {
+      "t": "v",
+      "id": "2026-12-09_n-w07-int",
+      "at": 1765274410.0,
+      "bpm": 163,
+      "kcal": 141.5,
+      "st": "running",
+      "t0": 1765273800.0,
+      "by": "watch"
+    },
+    "state": {
+      "t": "s",
+      "id": "2026-12-09_n-w07-int",
+      "at": 1765274420.0,
+      "st": "paused",
+      "t0": 1765273800.0,
+      "by": "watch",
+      "ceiling": 181
+    },
+    "command": {
+      "t": "c",
+      "id": "2026-12-09_n-w07-int",
+      "at": 1765274430.0,
+      "c": "done"
+    },
+    "stop": {
+      "t": "stop",
+      "id": "2026-12-09_n-w07-int",
+      "at": 1765274440.0,
+      "bpm": 183,
+      "ceiling": 181
+    },
+    "ended": {
+      "t": "e",
+      "id": "2026-12-09_n-w07-int",
+      "at": 1765276084.0,
+      "save": true,
+      "secs": 2284,
+      "avg": 148,
+      "peak": 176,
+      "kcal": 412.3,
+      "st": "ended"
+    }
+  }
+}

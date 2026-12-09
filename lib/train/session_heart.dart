@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/training.dart';
+import 'package:tracker/data/widget_snapshot.dart' show dayKey;
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -19,13 +20,46 @@ import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
-typedef WorkoutSpan = ({DateTime start, DateTime end});
+/// A finished workout in Health.
+@immutable
+class WorkoutSpan {
+  const WorkoutSpan({
+    required this.start,
+    required this.end,
+    this.own = false,
+    this.sessionId,
+  });
 
-/// One minute of heart rate: its mean and its highest reading.
-typedef HeartMinute = ({double mean, double max});
+  final DateTime start;
+  final DateTime end;
+
+  /// Saved by Penchant's own Watch app, from a session it ran
+  /// (lib/train/live/live_workout.dart).
+  final bool own;
+
+  /// [ScheduledSession.id] of that session, when the workout carries it.
+  final String? sessionId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkoutSpan &&
+      other.start == start &&
+      other.end == end &&
+      other.own == own &&
+      other.sessionId == sessionId;
+
+  @override
+  int get hashCode => Object.hash(start, end, own, sessionId);
+}
+
+/// One stretch of heart rate: its mean and its highest reading.
+typedef HeartBucket = ({double mean, double max});
+
+/// One minute of heart rate.
+typedef HeartMinute = HeartBucket;
 
 /// A finished workout's heart rate, read from Health on the device
-/// (`workoutSpans` and `heartRateByMinute` in ios/Runner/HealthChannel.swift).
+/// (`workoutSpans` and `heartRateSeries` in ios/Runner/HealthChannel.swift).
 abstract interface class WorkoutHeartSource {
   /// Workouts that started from [from] to [to], oldest first; null when
   /// Health cannot say.
@@ -34,6 +68,14 @@ abstract interface class WorkoutHeartSource {
   /// Minute by minute from [span]'s start; a minute without a reading has
   /// NaN in both. Null when Health cannot say.
   Future<List<HeartMinute>?> byMinute(WorkoutSpan span);
+
+  /// As [byMinute] in buckets of [bucket], for the history graph: 5
+  /// seconds at the finest, at most [ChannelWorkoutHeartSource.maxBuckets]
+  /// of them, later ones left off.
+  Future<List<HeartBucket>?> series(
+    WorkoutSpan span, {
+    Duration bucket = const Duration(seconds: 10),
+  });
 }
 
 class ChannelWorkoutHeartSource implements WorkoutHeartSource {
@@ -45,16 +87,30 @@ class ChannelWorkoutHeartSource implements WorkoutHeartSource {
 
   final MethodChannel _channel;
 
-  /// The channel's cap on one workout's length.
+  /// The channel's cap on one workout's length, by the minute.
   static const int maxMinutes = 600;
 
-  Future<Float64List?> _call(String method, DateTime from, DateTime to) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+  /// The channel's cap on the buckets of one [series]: the longest session
+  /// (240 minutes) in 10-second buckets.
+  static const int maxBuckets = 1440;
+
+  /// The finest bucket the channel reads.
+  static const Duration minBucket = Duration(seconds: 5);
+
+  bool get _off => kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;
+
+  @override
+  Future<List<WorkoutSpan>?> workouts(DateTime from, DateTime to) async {
+    if (_off) return null;
     try {
-      return await _channel.invokeMethod<Float64List>(method, <String, Object?>{
-        'start': from.millisecondsSinceEpoch,
-        'end': to.millisecondsSinceEpoch,
-      });
+      final List<Object?>? rows = await _channel.invokeListMethod<Object?>(
+        'workoutSpans',
+        <String, Object?>{
+          'start': from.millisecondsSinceEpoch,
+          'end': to.millisecondsSinceEpoch,
+        },
+      );
+      return rows == null ? null : workoutSpansFrom(rows);
     } on PlatformException {
       return null;
     } on MissingPluginException {
@@ -63,31 +119,63 @@ class ChannelWorkoutHeartSource implements WorkoutHeartSource {
   }
 
   @override
-  Future<List<WorkoutSpan>?> workouts(DateTime from, DateTime to) async {
-    final Float64List? flat = await _call('workoutSpans', from, to);
-    if (flat == null) return null;
-    return <WorkoutSpan>[
-      for (int i = 0; i + 1 < flat.length; i += 2)
-        (
-          start: DateTime.fromMillisecondsSinceEpoch(flat[i].round()),
-          end: DateTime.fromMillisecondsSinceEpoch(flat[i + 1].round()),
-        ),
-    ];
-  }
+  Future<List<HeartMinute>?> byMinute(WorkoutSpan span) =>
+      _series(span, const Duration(minutes: 1), maxMinutes);
 
   @override
-  Future<List<HeartMinute>?> byMinute(WorkoutSpan span) async {
-    final DateTime end = span.end.difference(span.start).inMinutes > maxMinutes
-        ? span.start.add(const Duration(minutes: maxMinutes))
-        : span.end;
-    final Float64List? flat = await _call('heartRateByMinute', span.start, end);
-    if (flat == null) return null;
-    return <HeartMinute>[
-      for (int i = 0; i + 1 < flat.length; i += 2)
-        (mean: flat[i], max: flat[i + 1]),
-    ];
+  Future<List<HeartBucket>?> series(
+    WorkoutSpan span, {
+    Duration bucket = const Duration(seconds: 10),
+  }) => _series(span, bucket < minBucket ? minBucket : bucket, maxBuckets);
+
+  Future<List<HeartBucket>?> _series(
+    WorkoutSpan span,
+    Duration bucket,
+    int most,
+  ) async {
+    if (_off) return null;
+    final DateTime last = span.start.add(bucket * most);
+    try {
+      final Float64List? flat = await _channel.invokeMethod<Float64List>(
+        'heartRateSeries',
+        <String, Object?>{
+          'start': span.start.millisecondsSinceEpoch,
+          'end':
+              (span.end.isAfter(last) ? last : span.end).millisecondsSinceEpoch,
+          'seconds': bucket.inSeconds,
+        },
+      );
+      if (flat == null) return null;
+      return <HeartBucket>[
+        for (int i = 0; i + 1 < flat.length; i += 2)
+          (mean: flat[i], max: flat[i + 1]),
+      ];
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
   }
 }
+
+/// The channel's `workoutSpans` rows as spans; a malformed row is left out.
+@visibleForTesting
+List<WorkoutSpan> workoutSpansFrom(List<Object?> rows) => <WorkoutSpan>[
+  for (final Object? row in rows)
+    if (row case {
+      'start': final num start,
+      'end': final num end,
+    } when start.isFinite && end.isFinite && end >= start)
+      WorkoutSpan(
+        start: DateTime.fromMillisecondsSinceEpoch(start.round()),
+        end: DateTime.fromMillisecondsSinceEpoch(end.round()),
+        own: row['own'] == true,
+        sessionId: switch (row['session']) {
+          final String id when id.isNotEmpty => id,
+          _ => null,
+        },
+      ),
+];
 
 final workoutHeartSourceProvider = Provider<WorkoutHeartSource>(
   (Ref ref) => const ChannelWorkoutHeartSource(),
@@ -96,18 +184,27 @@ final workoutHeartSourceProvider = Provider<WorkoutHeartSource>(
 /// How long after a log is saved its workout may still have started.
 const Duration loggedSlack = Duration(minutes: 30);
 
+/// The id the Watch knows [log]'s session by ([ScheduledSession.id]).
+String sessionIdOfLog(SessionLog log) =>
+    '${dayKey(log.plannedFor)}_${log.sessionKey}';
+
 /// The workout that is [log]'s session: one that started on its planned day
-/// and by [loggedSlack] after the log was saved, at least 5 minutes long,
-/// nearest the plan's length; the later of two as near. Null when none
-/// qualifies.
+/// and by [loggedSlack] after the log was saved, at least 5 minutes long.
+/// The one Penchant's own Watch app saved for this session wins outright, so
+/// a Workout-app run beside it is not taken for it; one it saved for another
+/// session is never taken; then one of its own with no session named; then,
+/// as before the Watch app ran workouts, any workout. Within a rank, nearest
+/// the plan's length, the later of two as near. Null when none qualifies.
 WorkoutSpan? matchWorkout(
   List<WorkoutSpan> workouts,
   SessionLog log,
   int plannedMinutes,
 ) {
   final DateTime day = startOfDay(log.plannedFor);
+  final String id = sessionIdOfLog(log);
   WorkoutSpan? best;
   int? bestGap;
+  int bestRank = -1;
   for (final WorkoutSpan w in workouts) {
     if (startOfDay(w.start) != day) continue;
     if (log.loggedAt case final DateTime at
@@ -116,10 +213,14 @@ WorkoutSpan? matchWorkout(
     }
     final int minutes = w.end.difference(w.start).inMinutes;
     if (minutes < 5) continue;
+    if (w.sessionId != null && w.sessionId != id) continue;
+    final int rank = w.sessionId == id ? 2 : (w.own ? 1 : 0);
+    if (rank < bestRank) continue;
     final int gap = (minutes - plannedMinutes).abs();
-    if (bestGap == null || gap <= bestGap) {
+    if (rank > bestRank || bestGap == null || gap <= bestGap) {
       best = w;
       bestGap = gap;
+      bestRank = rank;
     }
   }
   return best;
