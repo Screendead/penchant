@@ -74,7 +74,7 @@
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Penchant reads sleep, heart, activity, workout, mindfulness and mood data from Health to compare with your journal, your period days to compare like with like, your workouts' distance for Train's medals, VO2max and weight for Train's coach, and height, weight, heart, sleep, steps and workouts to suggest answers to Train's questions. Nothing leaves this device unless you share Health with Train's coach.</string>
+	<string>Penchant reads sleep, heart, activity, workout, mindfulness and mood data from Health to compare with your journal, your period days to compare like with like, your workouts' distance for Train's medals, VO2max and weight for Train's coach, and height, weight, heart, sleep, steps and workouts to suggest answers to Train's questions. Nothing leaves this device except what you share with Train's coach.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>For a habit you choose, Penchant writes each entry to Health as alcoholic drinks or caffeine, at the entry’s time, and updates or removes it when you edit or delete the entry. It writes nothing else.</string>
 	<key>UIApplicationSceneManifest</key>
