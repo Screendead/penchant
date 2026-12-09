@@ -877,12 +877,15 @@ class SessionRun {
     return last;
   }
 
-  /// What the log keeps: the sets confirmed and the holds timed, in order,
-  /// without those struck, at most [maxSetResults].
-  List<SetLog> get results => <SetLog>[
+  /// The sets confirmed and the holds timed so far, in order, without
+  /// those struck.
+  List<SetLog> get sets => <SetLog>[
     for (final DoneSet s in doneSets)
       if (!s.struck) s.log,
-  ].take(maxSetResults).toList();
+  ];
+
+  /// What the log keeps of [sets]: at most [maxSetResults].
+  List<SetLog> get results => sets.take(maxSetResults).toList();
 
   // A hold timed to [held]; none for a lead-in skipped through.
   void _keepHold(int i, Duration? held) {

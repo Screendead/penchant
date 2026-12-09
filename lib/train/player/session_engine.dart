@@ -480,7 +480,7 @@ class SessionEngine implements LiveTurn, BreachDoer {
     run.hold();
     _sync();
     _flowSet = set;
-    _flow = BreachFlow(
+    final BreachFlow flow = BreachFlow(
       breach: broken,
       book: book,
       doer: this,
@@ -496,8 +496,11 @@ class SessionEngine implements LiveTurn, BreachDoer {
         _after();
         onChange?.call();
       },
-    )..start();
-    _sendCue();
+    );
+    // In place before it starts: a coach that answers at once finds it.
+    _flow = flow;
+    flow.start();
+    _after();
   }
 
   // One breach turn: the reply's `decide` and changes reach [apply] while
@@ -585,7 +588,7 @@ class SessionEngine implements LiveTurn, BreachDoer {
     ref: ref,
     plan: _served,
     run: run,
-    sets: run.results,
+    sets: run.sets,
     heart: heartShared ? liveHeart : null,
     breach: _turn,
   );
