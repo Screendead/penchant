@@ -117,7 +117,7 @@ never move the table's replay.
 coach, into a snapshot, and `planFromSnapshot` takes a menu back: every log's `served` and every ledger entry's
 snapshot come from it. Table weeks are not copied into `coachState` ahead of time. The first change to a session of a
 table week (move, skip, swap, adjust) first copies that whole week into `coachState.weeks` as an authored week
-(`materialiseWeek`, keeping the table's keys and refs), then applies the change. Authored weeks are served whenever
+(`_materialise` in `apply.dart`, keeping the table's keys and refs), then applies the change. Authored weeks are served whenever
 they exist, not only while the coach runs the plan.
 
 **Days close and standing run whenever a `coachState` exists**, whether or not `runsPlan` is on: the ledger records

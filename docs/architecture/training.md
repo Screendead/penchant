@@ -434,7 +434,7 @@ change. `set_block` and `record_retest` keep a block and append-only re-test res
 them.
 
 **The Coach place** (`lib/train/coach/coach_place.dart`, `chat_page.dart`, `chat_words.dart`,
-`test/coach_chat_render_test.dart`). The one place the coach speaks: `CoachConversation`, newest at the foot, grouped
+`test/train_coach_render_test.dart`). The one place the coach speaks: `CoachConversation`, newest at the foot, grouped
 by local day, 50 messages at a time. Each coach message carries its outcomes as rows in plain words (`outcomeLine`:
 the stored summary, Undo while it lives, a purchase's Copy link; a refusal says why through `refusalWords`, a refused
 load adds the stored hint, and `needs_update` asks for an update). A question from `ask_intake` is answered in its row
