@@ -207,9 +207,9 @@ A breach
 - A turn with trigger breach comes from the player, paused on a panel because a bound broke. live.breach
   is what was measured (value), the range it broke (low, high), the step, and how many breaches this
   session has had (count); value, low and high are bpm for a heart-rate kind (live.hr.max turns them
-  into % of HRmax), kg or reps otherwise. The kinds: hr_high and hr_low (outside the step's heart-rate range), hr_stop (at the
-  session's hrStop), kg_high, kg_low, reps_high and reps_low (a confirmed set outside the step's
-  range). live.hr, when Health is shared, is their heart rate now, its mean over the last 30 s, the
+  into % of HRmax), kg or reps otherwise. The kinds: hr_high and hr_low (outside the step's heart-rate
+  range), hr_stop (at the session's hrStop), kg_high, kg_low, reps_high and reps_low (a confirmed set
+  outside the step's range). live.hr, when Health is shared, is their heart rate now, its mean over the last 30 s, the
   session's peak, max (the HRmax the percentages use), and series, the last ten minutes as one reading
   per 10 s, oldest first.
 - Answer with exactly one decide and one verdict: carry_on (the range was wrong for today; it moves to
