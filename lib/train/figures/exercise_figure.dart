@@ -5,53 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'figures.dart';
 import 'pose.dart';
 
-/// Ids every figure has a drawing for.
-const List<String> figureIds = <String>[
-  'squat',
-  'splitSquat',
-  'reverseLunge',
-  'stepUp',
-  'romanianDeadlift',
-  'oneLegDeadlift',
-  'hipThrust',
-  'calfRaise',
-  'legCurl',
-  'pushUp',
-  'pikePushUp',
-  'floorPress',
-  'overheadPress',
-  'row',
-  'pullUp',
-  'hollowHold',
-  'sidePlank',
-  'plank',
-  'swing',
-  'walk',
-  'briskWalk',
-  'run',
-  'cycle',
-  'rowErg',
-  'elliptical',
-  'stairs',
-  'breathe',
-  'stretch',
-  'generic',
-  'backSquat',
-  'frontSquat',
-  'deadlift',
-  'romanianDeadliftBar',
-  'rowBar',
-  'hipThrustBar',
-  'benchPress',
-  'inclinePress',
-  'overheadPressBar',
-  'latPulldown',
-  'cableRow',
-  'legPress',
-  'legExtension',
-  'legCurlMachine',
-  'facePull',
-];
+/// Ids every figure has a drawing for, in the order the contact sheet shows them.
+final List<String> figureIds = List<String>.unmodifiable(figureDefs.keys);
 
 FigureDef _def(String id) => figureDefs[id] ?? figureDefs['generic']!;
 

@@ -3,6 +3,9 @@ import 'dart:ui';
 
 import 'pose.dart';
 
+part 'figures_home.dart';
+part 'figures_warmup.dart';
+
 /// Draws props in world space.
 abstract interface class PropCanvas {
   void line(Offset a, Offset b, {double weight = 1, bool faint = false});
@@ -596,6 +599,8 @@ final Map<String, FigureDef> figureDefs = <String, FigureDef>{
   'legExtension': _seatedLeg(curl: false),
   'legCurlMachine': _seatedLeg(curl: true),
   'facePull': _facePull(),
+  ..._warmupFigures,
+  ..._homeFigures,
 };
 
 void _bench(PropCanvas c, double left, double right, double top) {

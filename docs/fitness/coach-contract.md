@@ -892,3 +892,137 @@ All three answered by Jack on 2026-12-08: distance medals yes (Health asks again
    device builds a gym step's Block from `gymVariant(id)`. Gym does not imply the home kit: a gym-only profile's menu
    holds the gym variants and the no-kit ones, and the table programme still serves its home variants for the kit
    ticked. The rep ranges are judgement (evidence.md names home exercises only).
+
+## Train 2: loads, moves, bounds, breaches, feedback and the live workout (Jack, 2026-12-09)
+
+Jack's asks after his first coach-led session: loads the person really has, set in the app without typing; a figure
+for every move of a step that holds several; the Watch workout started from the phone, the phone following one started
+on the Watch, with live heart rate on the phone; ranges the coach writes into the plan ahead of time, checked on the
+device during the session, the coach called only when one is broken and able to end the session in a danger zone, each
+decision with its reason; structured feedback and a debrief after a session; Train usable by a second person with
+other goals. Still no screening, doctor step or gate (Jack, 2026-12-09: "still no upfront doctor checks or red tape").
+
+Every key below is optional on the wire and in storage. The server deploys on merge, so production accepts these keys
+before any app sends them; an app from before this section sends none of them and must be sent none back.
+
+### Capability
+
+Request key `caps`: at most 8 strings matching `^[a-z0-9]{1,16}$`. A device built to this section sends `["train2"]`.
+Without `train2` in the request the server refuses, with code `needs_update`, any reply action or step field from this
+section (`kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over 7200 s), so an
+older app is never told "Accepted" for something it would drop. `v` stays 1.
+
+### Loads
+
+- **The kit's loads** (`TrainingProfile.kit`, sealed profile key `kit`, about 300 bytes at most): how the loads are
+  made up, so the editor reopens as it was left. `{"db": Rack, "kb": Rack}`, each optional. A `Rack` is one of
+  `{"t": "plates", "h": <handle kg>, "n": <handles, 1 or 2>, "p": [[<plate kg>, <how many plates>], ...]}` (at most 12
+  plate sizes, at most 40 plates of a size) or `{"t": "list", "n": <how many of each, 1 or 2>, "w": [<kg>, ...]}` (at
+  most 40; selector dumbbells, fixed pairs, kettlebells). All weights in kg to 0.01, whatever unit the editor shows.
+- **What a rack can be set to** (`lib/train/loads.dart`, pure): `rackLoads(rack, {together})`, ascending and unique.
+  For `plates`, a handle carries plates in pairs (one each end): one implement may use every pair; two implements at
+  the same load (`together: 2`, which needs `n` 2) share them, so each takes half. For `list`, `together: 2` needs
+  `n` 2. An empty result means that way of loading is not possible.
+- **Which loads a menu item takes.** `MenuItem.load` (wire key `load`): `db` (one dumbbell at a time), `db2` (a
+  dumbbell in each hand), `kb`, `bar` (the bar with its plates), `machine`; absent for bodyweight, band and timed
+  items.
+- **Request.** `profile.loads`: `{"db": [...], "db2": [...], "kb": [...]}`, each at most 40 numbers from 0.5 to 200,
+  ascending. A list that is absent means the device was not told, and any load is allowed.
+- **A step's load.** `StepSpec.kg` (0.5 to 500, at most 2 decimals), only on a strength step whose menu item has
+  `load`, else `load`. It is the load of one implement: each dumbbell or kettlebell, a bar with its plates, a machine's
+  stack. When `profile.loads` holds that item's list, `kg` must be in it, else `load` with the two nearest in the hint.
+  `adjust_dose` gains `kg`.
+- **The player** steps a set's load through the item's list (2.5 kg or 5 lb steps when there is none), starting at the
+  step's `kg`, else the last logged load for the variant moved to the nearest in the list.
+- **A logged set can be corrected**: `SessionLog.withResults` and `updateSessionLog`.
+
+### Moves
+
+A timed step may be a sequence. `StepSpec.moves`: 2 to 8 of `{"id": <a mobility or cardio menu id>, "seconds": 10 to
+600}`, their seconds summing to the step's `seconds`, else `moves`; each id on the menu, else `off_menu`. On the
+device `Block.moves` holds each move's name, figure, length and cue, and the player shows each in turn inside the one
+step. It is never a step of its own, so `SetLog.step`, `live.step`, `adjust_dose`'s `step` and the table programme's
+keys keep their meaning. The table programme's own multi-move warm-ups are written as moves.
+
+### Bounds
+
+- `StepSpec.bounds`: `{"hr": Range, "kg": Range, "reps": Range}`, at least one. A `Range` is `{"low": n, "high": n}`
+  with at least one end and `low` no greater than `high`. `hr` is in whole percent of the person's HRmax, 40 to 110
+  (above 100 is allowed because a predicted maximum is an estimate); `kg` 0 to 500 and `reps` 0 to 100, on strength
+  steps only. Refusal `bounds`. `adjust_dose` gains `bounds` (it replaces the step's).
+- `SessionSpec.hrStop`: 60 to 115, whole percent of HRmax: the ceiling at which the session stops whatever the step.
+  Refusal `bounds`.
+- A step with no bounds from the coach (the table programme, weeks written before this) gets the device's defaults
+  (`defaultBounds` in `lib/train/bounds.dart`; the numbers and their sources are in `evidence.md`).
+- **Checked on the device** (`BoundsWatch`, pure, clock injected). Kinds: `hr_high`, `hr_low`, `hr_stop`, `kg_high`,
+  `kg_low`, `reps_high`, `reps_low`. Heart rate is judged over a sustained window, never one sample; a load or a
+  rep count when its set is confirmed. One breach per step and kind in a session, except `hr_stop`, which re-arms
+  once the heart rate has settled. Past 6 breaches sent to the coach in a session the device answers itself.
+
+### A breach
+
+1. The player pauses and shows a full-screen panel: what was measured, against which range.
+2. For a load or rep count, a few seconds of "Wrong number? Fix it" first, which returns to the set.
+3. If the coach can be called (and, for a heart-rate kind, Health is shared at words 4), one turn with trigger
+   `breach` and `live.breach` set. Otherwise, or when no `decide` the device accepts has come back within 30 s, the
+   device's default for the kind: `hr_high` rests 60 s, `hr_stop` ends the session, the others carry on.
+4. The reply holds exactly one `decide`, and may hold `adjust_dose` or `swap_exercise` on `live.ref`, and `remember`.
+5. The panel shows the verdict, the coach's `why` and the message, and one button that does it.
+
+`decide`: `{"type": "decide", "verdict": V, "why": <1 to 240 characters>, "restSec": <15 to 600>}`. Verdicts:
+
+| verdict | what the device does |
+| --- | --- |
+| `carry_on` | resumes; the broken bound moves to the measured value for that step, so it does not fire again |
+| `rest` | counts `restSec` down on the panel, then resumes (`restSec` required, else `rest_sec`) |
+| `ease`, `push` | applies the reply's dose edits to what is ahead, then resumes; with no edit, as `carry_on` |
+| `skip` | skips what is left of this exercise |
+| `cooldown` | goes straight to the cool-down (ends the session when there is none) |
+| `end` | ends the session as "Ended early"; it cannot be resumed |
+
+Refusals: `no_breach` (the request's `live` has no `breach`), `rest_sec`, `stop_verdict` (`carry_on` or `push` on
+`hr_stop`), `needs_update`. An `end_session` in a breach reply is read as `decide` `end`. `decide` leaves no undo.
+
+`live` gains:
+
+- `sets`: at most 24 of `{step, reps, kg, seconds}`, this session's confirmed sets so far.
+- `hr`, only while Health is shared at words 4: `{"now", "mean30", "peak"}` in bpm (30 to 240), `"max"` (the HRmax the
+  percentages use, 100 to 240) and `"series"` (at most 60 whole bpm, the last ten minutes as one mean per 10 s, oldest
+  first).
+- `breach`: `{"kind", "step": 0 to 19, "value", "low", "high", "count": 1 to 20}`: the measured value and the range
+  it broke (bpm for a heart-rate kind), and how many breaches this session has had.
+
+Trigger `breach` (with `live.breach`, else the request is refused): Sonnet at effort low, at most 2 model calls and
+25 s on the server, 30 s on the device. The message is as any mid-session message: at most 200 characters, read aloud.
+
+The Health switch's words become version 4, naming "your heart rate during a session when it leaves the range your
+coach set", so everyone with Health on is asked once more; until they agree, heart-rate breaches are answered by the
+device alone.
+
+### After a session
+
+- **Feedback** (`SessionFeedback`, `lib/train/feedback.dart`; sealed log key `fb`, short keys, about 100 bytes):
+  `enjoy` 1 to 5; `load` `easy`, `right` or `hard`; `steps`, at most 12 of `{step, feel}` with `feel` `easy`,
+  `right`, `hard` or `pain`; `pain`, at most 6 of `neck`, `shoulder`, `elbow`, `wrist`, `upperBack`, `lowerBack`,
+  `hip`, `knee`, `ankle`, `foot`; `blockers`, at most 6 of `time`, `energy`, `sleep`, `stress`, `kit`, `space`,
+  `motivation`, `soreness`, `illness`, `weather`; `next` `more`, `same` or `less`. Every part optional. Request:
+  `logs[].feedback` with those long keys.
+- **Breaches kept on the log** (sealed key `br`): at most 8 of `{kind, step, value, verdict, by}` with `by` `coach` or
+  `device`. Request: `logs[].breaches`, without `value` for a heart-rate kind unless Health is shared at words 4.
+- **The session's timeline** (sealed keys `t0`, the start in epoch ms, and `tl`, at most 160 whole numbers: pairs of
+  spec step index and seconds from the start, a rest as the step index plus 100): what the history graph shades the
+  heart rate by. Never sent. First to go when a log passes its 4000 bytes, then `br`, then the existing order.
+- **The debrief** is the `afterSession` turn. The debrief screen starts it itself while "Let the coach run my plan" is
+  on, and otherwise on a tap of "Ask for your debrief". The reply shows there and stays in the chat.
+
+### Longer sessions
+
+With `train2`: a session may estimate up to 240 minutes and a timed cardio step run up to 14400 s, for long runs and
+rides.
+
+### The live workout
+
+`lib/train/live/live_workout.dart` is the device's interface to a workout running on the Watch (`LiveWorkout`, with
+`FakeLiveWorkout` for tests and renders); `training.md` says how it is carried. The Watch app runs the workout
+session and saves the workout to Health; the phone follows it. Heart rate from it reaches the coach only as `live.hr`
+above.
