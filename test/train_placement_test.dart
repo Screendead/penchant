@@ -22,10 +22,17 @@ import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/loads.dart';
+import 'package:tracker/train/settings/loads_editor_page.dart';
+import 'package:tracker/train/settings/schedule_page.dart'
+    show sessionMinutesId;
 import 'package:tracker/train/train_page.dart';
+import 'package:tracker/train/train_setup.dart' show TrainFirstRun;
 import 'package:tracker/train/watch_workouts.dart';
+import 'package:tracker/train/widgets/choices.dart';
 import 'package:tracker/train/widgets/placement.dart';
 
+import 'fake_intake_store.dart';
 import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
@@ -57,7 +64,7 @@ final List<SessionLog> _oldLogs = <SessionLog>[
 
 Future<void> _pump(
   WidgetTester tester,
-  TrainingProfile profile,
+  TrainingProfile? profile,
   FakeTrackerWrites writes,
 ) async {
   final User user = FakeUser('someone');
@@ -90,8 +97,138 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
+  testWidgets('first run’s coach answers land after the saved profile has '
+      'replaced it', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final FakeTrackerWrites writes = FakeTrackerWrites();
+    final FakeIntakeStore coach = FakeIntakeStore();
+    final ValueNotifier<TrainingProfile?> stored =
+        ValueNotifier<TrainingProfile?>(null);
+    addTearDown(stored.dispose);
+    // The profile shows at once, as the cache does; the server answers later.
+    writes.respond = (Write w) {
+      stored.value = writes.trainingProfile;
+      return Future<void>.delayed(const Duration(seconds: 1));
+    };
+    final Finder next = find.text(TrainFirstRun.next);
+    final User user = FakeUser('someone');
+
+    await withClock(Clock.fixed(_now), () async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            userProvider.overrideWith((ref) => Stream<User?>.value(user)),
+            offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
+            trackerWritesProvider.overrideWithValue(writes),
+            memoryJournal(),
+            sealerProvider.overrideWithValue(FakeSealer()),
+            trainingProfileProvider.overrideWithValue(
+              const AsyncData<TrainingProfile?>(null),
+            ),
+            sessionLogsProvider.overrideWithValue(
+              const AsyncData<List<SessionLog>>(<SessionLog>[]),
+            ),
+            coachStateProvider.overrideWithValue(
+              const AsyncData<CoachState?>(null),
+            ),
+            readinessProvider.overrideWithValue(const Readiness.unknown()),
+            claudeAllowedProvider.overrideWithValue(true),
+            coachNoteFileProvider.overrideWithValue(null),
+            watchWorkoutsProvider.overrideWithValue(null),
+            ...coach.overrides,
+          ],
+          child: MaterialApp(
+            home: ValueListenableBuilder<TrainingProfile?>(
+              valueListenable: stored,
+              builder: (_, TrainingProfile? p, _) =>
+                  p == null ? const TrainFirstRun() : const Text('Today'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '1990');
+      await tester.pumpAndSettle();
+      await _tap(tester, next); // year
+      await _tap(tester, next); // kit: none
+      await _tap(tester, next); // cardio
+      await _tap(tester, next); // days
+      await _tap(tester, find.byTooltip('More').last); // length, 45 to 50
+      await _tap(tester, next);
+      await _tap(tester, next); // no starting point picked
+      await _tap(tester, find.text(TrainFirstRun.coachYes));
+      await _tap(tester, find.text(TrainFirstRun.start));
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    });
+
+    expect(find.text('Today'), findsOneWidget);
+    expect(writes.trainingProfile!.startWeek, 1);
+    expect(coach.state.runsPlan, isTrue);
+    expect(coach.state.intake.answers[sessionMinutesId]?.number, 50);
+  });
+
+  testWidgets('first run saves the starting point and the loads it was given, '
+      'and nothing past the year is required', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final FakeTrackerWrites writes = FakeTrackerWrites();
+    final Finder next = find.text(TrainFirstRun.next);
+
+    await withClock(Clock.fixed(_now), () async {
+      await _pump(tester, null, writes);
+      expect(find.text(TrainFirstRun.bornTitle), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '1990');
+      await tester.pumpAndSettle();
+      await _tap(tester, next);
+
+      await _tap(tester, find.text('Dumbbells'));
+      await _tap(tester, next);
+
+      // Loads: a dial set, saved back into first run, not the profile.
+      expect(find.text(TrainFirstRun.loadsTitle), findsOneWidget);
+      await _tap(tester, find.text(TrainFirstRun.set));
+      await _tap(tester, find.text(LoadsEditorPage.fixedMode));
+      await _tap(tester, find.text('2 to 24 kg in 2s'));
+      await _tap(tester, find.text(LoadsEditorPage.save));
+      expect(writes.trainingProfile, isNull);
+      expect(find.text('Pairs: 2 kg to 24 kg'), findsOneWidget);
+      await _tap(tester, next);
+
+      await _tap(tester, next); // cardio
+      await _tap(tester, next); // days
+      await _tap(tester, next); // time and length
+
+      expect(find.text(placementQuestion), findsOneWidget);
+      final Choice<int> pick = placementChoices[2];
+      await _tap(tester, find.text(pick.label));
+      await _tap(tester, next);
+
+      expect(find.text(TrainFirstRun.coachTitle), findsOneWidget);
+      await _tap(tester, find.text(TrainFirstRun.start));
+
+      final TrainingProfile saved = writes.trainingProfile!;
+      expect(saved.birthYear, 1990);
+      expect(saved.startWeek, pick.value);
+      expect(saved.equipment, <Equipment>{Equipment.dumbbells});
+      final ListRack rack = saved.kit!.db! as ListRack;
+      expect(rack.count, 2);
+      expect(rack.weights.first, 2);
+      expect(rack.weights.last, 24);
+    });
+  });
 
   testWidgets('an old screened profile is asked once, then serves its week', (
     WidgetTester tester,
