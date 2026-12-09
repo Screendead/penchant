@@ -439,33 +439,55 @@ class _StandingPainter extends CustomPainter {
     final double h = size.height - pad * 2;
     double y(num p) => pad + h - h * p / ceiling;
 
+    // The level names sit in a gutter on the right, clear of the line.
+    final List<({double y, TextPainter name})> levels =
+        <({double y, TextPainter name})>[
+          for (final ({String name, int from}) l in standingLevels)
+            if (l.from > 0 && l.from <= ceiling)
+              (
+                y: y(l.from),
+                name: TextPainter(
+                  text: TextSpan(text: l.name, style: textStyle),
+                  textDirection: TextDirection.ltr,
+                  textScaler: scaler,
+                )..layout(),
+              ),
+        ];
+    final double gutter = levels.isEmpty
+        ? 0
+        : levels
+                  .map((({double y, TextPainter name}) l) => l.name.width)
+                  .reduce(math.max) +
+              8;
+    final double width = size.width - gutter;
+
     final Paint gridPaint = Paint()
       ..color = grid
       ..strokeWidth = 1;
-    for (final ({String name, int from}) l in standingLevels) {
-      if (l.from == 0 || l.from > ceiling) continue;
-      final double ly = y(l.from);
-      canvas.drawLine(Offset(0, ly), Offset(size.width, ly), gridPaint);
-      final TextPainter tp = TextPainter(
-        text: TextSpan(text: l.name, style: textStyle),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout();
-      if (ly - tp.height - 1 >= 0) {
-        tp.paint(canvas, Offset(0, ly - tp.height - 1));
+    double below = double.infinity;
+    for (final ({double y, TextPainter name}) l in levels) {
+      canvas.drawLine(Offset(0, l.y), Offset(width, l.y), gridPaint);
+      final double top = (l.y - l.name.height / 2).clamp(
+        0,
+        size.height - l.name.height,
+      );
+      // Lowest first: a name that would run into the one below is left out.
+      if (top + l.name.height <= below) {
+        l.name.paint(canvas, Offset(size.width - l.name.width, top));
+        below = top;
       }
     }
-    canvas.drawLine(Offset(0, y(0)), Offset(size.width, y(0)), gridPaint);
+    canvas.drawLine(Offset(0, y(0)), Offset(width, y(0)), gridPaint);
 
     final double step = points.length < 2
         ? 0
-        : (size.width - 10) / (points.length - 1);
+        : (width - 10) / (points.length - 1);
     final Path path = Path();
     for (int i = 0; i < points.length; i++) {
       final Offset o = Offset(5 + i * step, y(points[i]));
       i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
     }
-    final double edge = 5 + (size.width - 10) * reveal;
+    final double edge = 5 + (width - 10) * reveal;
     canvas
       ..save()
       ..clipRect(Rect.fromLTRB(0, 0, edge + 1, size.height));

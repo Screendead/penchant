@@ -619,13 +619,16 @@ class _Medals extends StatelessWidget {
       children: <Widget>[
         MedalGlyph.of(t.id, earned: t.award != null, size: 56),
         const SizedBox(height: 6),
-        Text(
-          t.title,
-          textAlign: TextAlign.center,
-          style: _small(context).copyWith(
-            fontSize: 12,
-            height: 15 / 12,
-            color: t.award != null ? theme.colorScheme.onSurface : dial.muted,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            t.title,
+            textAlign: TextAlign.center,
+            style: _small(context).copyWith(
+              fontSize: 12,
+              height: 15 / 12,
+              color: t.award != null ? theme.colorScheme.onSurface : dial.muted,
+            ),
           ),
         ),
       ],
