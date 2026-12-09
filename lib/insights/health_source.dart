@@ -121,7 +121,11 @@ enum HealthMetric {
   /// The day's average body mass, in kilograms; most days have none. Read for
   /// Train's coach only (a weekly trend, while the person shares Health with
   /// it), never an Insights outcome.
-  bodyMass('bodyMass');
+  bodyMass('bodyMass'),
+
+  /// The day's average height, in centimetres; most days have none. Read for
+  /// Train's intake alone, to suggest an answer, never an Insights outcome.
+  height('height');
 
   const HealthMetric(this.id);
 

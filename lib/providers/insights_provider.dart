@@ -66,7 +66,7 @@ const String healthConnectedKey = 'healthConnected';
 /// Which set of read types the sheet last showed, so a later set can be asked
 /// for. Raise with each change to readTypes in ios/Runner/HealthChannel.swift.
 /// Absent for anyone who connected before it was kept.
-const int healthReadTypesVersion = 7;
+const int healthReadTypesVersion = 8;
 
 const String healthAskedVersionKey = 'healthAskedVersion';
 
@@ -162,13 +162,14 @@ final class HealthReady extends HealthState {
 
 // sleepingHeartRate's query holds up the whole read and its cost on a year
 // of nights is unmeasured: measure it on a device before reading it here.
-// vo2Max and bodyMass are Train's coach's alone
+// vo2Max and bodyMass are Train's coach's alone, height Train's intake's
 // (docs/architecture/training.md).
 final Set<HealthMetric> _engineMetrics = {
   for (final m in HealthMetric.values)
     if (m != HealthMetric.sleepingHeartRate &&
         m != HealthMetric.vo2Max &&
-        m != HealthMetric.bodyMass)
+        m != HealthMetric.bodyMass &&
+        m != HealthMetric.height)
       m,
 };
 

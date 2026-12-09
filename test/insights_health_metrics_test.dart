@@ -31,7 +31,8 @@ void main() {
       for (final m in HealthMetric.values)
         if (m != HealthMetric.sleepingHeartRate &&
             m != HealthMetric.vo2Max &&
-            m != HealthMetric.bodyMass)
+            m != HealthMetric.bodyMass &&
+            m != HealthMetric.height)
           m,
     });
   });

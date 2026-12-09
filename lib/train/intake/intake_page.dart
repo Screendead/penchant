@@ -12,7 +12,9 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_answer_field.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
+import 'package:tracker/train/intake/intake_prefill.dart';
 import 'package:tracker/train/intake/intake_store.dart';
+import 'package:tracker/train/intake/intake_suggestions_provider.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart' show saveTrainingProfile;
 import 'package:tracker/train/widgets/choices.dart';
@@ -67,6 +69,18 @@ class IntakePage extends ConsumerStatefulWidget {
   static const String failed = 'Not saved. Try again in a moment.';
   static const String loadFailed = 'Your answers didn’t load.';
 
+  static const String useThis = 'Use this';
+
+  /// The line on the first page shown, naming only the sources used.
+  static String prefilled(int n, Set<PrefillFrom> from) {
+    final String where = <String>[
+      if (from.contains(PrefillFrom.health)) 'Apple Health',
+      if (from.contains(PrefillFrom.log)) 'your log',
+    ].join(' and ');
+    return '$n ${n == 1 ? 'answer' : 'answers'} filled in from $where. '
+        'Check them as you go.';
+  }
+
   static String sectionOf(int i, int n) => 'Section $i of $n';
   static String counts(int answered, int skipped, int left) => <String>[
     '$answered answered',
@@ -107,6 +121,9 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   final ScrollController _scroll = ScrollController();
 
   IntakeState? _draft;
+  Map<String, IntakeSuggestion> _suggestions =
+      const <String, IntakeSuggestion>{};
+  int _startAt = 0;
   bool _runsPlan = false;
   bool _writable = true;
   List<_Page> _pages = const <_Page>[];
@@ -133,8 +150,9 @@ class _IntakePageState extends ConsumerState<IntakePage> {
     super.dispose();
   }
 
-  void _start(CoachState state) {
+  void _start(CoachState state, Map<String, IntakeSuggestion> suggestions) {
     _draft = state.intake;
+    _suggestions = suggestions;
     _runsPlan = state.runsPlan;
     _writable = state.writable;
     if (!_writable) _save = IntakeSave.readOnly;
@@ -144,6 +162,37 @@ class _IntakePageState extends ConsumerState<IntakePage> {
       IntakeMode.reask => 0,
       IntakeMode.full => _firstOpen(state.intake),
     };
+    _startAt = _at;
+  }
+
+  // What the data suggests for [q], while its field would otherwise show
+  // nothing and the person has not touched it.
+  IntakeSuggestion? _suggestionFor(IntakeQuestion q) {
+    final IntakeSuggestion? s = _suggestions[q.id];
+    if (s == null || _touched.contains(q.id)) return null;
+    if (_skippedInRound.contains(q.id)) return null;
+    final IntakeAnswer? a = _draft!.answers[q.id];
+    if (a == null) return s;
+    return _reask && !a.skipped && a == _earlier(q.id) ? s : null;
+  }
+
+  // Leaving a page forward accepts what it still shows suggested.
+  void _acceptShown() {
+    for (final IntakeQuestion q in _questionsOn(_pages[_at])) {
+      if (_suggestionFor(q) case final IntakeSuggestion s) {
+        _set(q, s.answerAt(clock.now()));
+      }
+    }
+  }
+
+  // The data's answer for [q] where none was given, or where it differs
+  // enough from the one given to offer it.
+  IntakeSuggestion? _disagreeing(IntakeQuestion q) {
+    final IntakeSuggestion? s = _suggestions[q.id];
+    final IntakeAnswer? a = _draft!.answers[q.id];
+    if (s == null) return null;
+    if (!given(a)) return s;
+    return prefillDisagrees(q, a!, s.answer) ? s : null;
   }
 
   List<_Page> _build(IntakeState intake) {
@@ -304,8 +353,13 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<CoachState> state = ref.watch(intakeCoachStateProvider);
-    if (_draft == null) {
-      if (state.value case final CoachState s) _start(s);
+    final AsyncValue<Map<String, IntakeSuggestion>> suggestions = ref.watch(
+      intakeSuggestionsProvider,
+    );
+    if (_draft == null && !suggestions.isLoading) {
+      if (state.value case final CoachState s) {
+        _start(s, suggestions.value ?? const <String, IntakeSuggestion>{});
+      }
     }
     if (_draft == null) {
       return Scaffold(
@@ -481,6 +535,11 @@ class _IntakePageState extends ConsumerState<IntakePage> {
           lead,
           style: theme.textTheme.bodyMedium!.copyWith(color: colors.muted),
         ),
+        if (_at == _startAt ? _prefilledLine() : null case final String line)
+          Padding(
+            padding: const EdgeInsets.only(top: DialSpace.m),
+            child: _PrefilledNote(line),
+          ),
         for (int i = 0; i < qs.length; i++)
           _QuestionBlock(
             key: _questionKeys.putIfAbsent(qs[i].id, GlobalKey.new),
@@ -492,11 +551,23 @@ class _IntakePageState extends ConsumerState<IntakePage> {
             answer: _draft!.answers[qs[i].id],
             skippedInRound: _skippedInRound.contains(qs[i].id),
             earlier: _reask ? _earlier(qs[i].id) : null,
+            suggestion: _suggestionFor(qs[i]),
             enabled: _writable,
             onChanged: (IntakeAnswer? a) => _set(qs[i], a),
           ),
       ],
     );
+  }
+
+  String? _prefilledLine() {
+    final List<IntakeSuggestion> shown = <IntakeSuggestion>[
+      for (final IntakeQuestion q in _asked)
+        if (_suggestionFor(q) case final IntakeSuggestion s) s,
+    ];
+    if (shown.isEmpty) return null;
+    return IntakePage.prefilled(shown.length, <PrefillFrom>{
+      for (final IntakeSuggestion s in shown) s.from,
+    });
   }
 
   // In a re-ask round, the answer given before it.
@@ -578,7 +649,14 @@ class _IntakePageState extends ConsumerState<IntakePage> {
             _AnswerRow(
               question: q,
               answer: _draft!.answers[q.id],
+              data: _disagreeing(q),
               onTap: () => _go(p, question: q.id),
+              onUse: _writable
+                  ? (IntakeSuggestion s) {
+                      _set(q, s.answerAt(clock.now()));
+                      _flush(q.id);
+                    }
+                  : null,
             ),
         ],
       ),
@@ -602,8 +680,14 @@ class _IntakePageState extends ConsumerState<IntakePage> {
     final VoidCallback onPrimary = last
         ? _finish
         : review
-        ? () => _go(_pages.length - 1)
-        : () => _go(_at + 1);
+        ? () {
+            _acceptShown();
+            _go(_pages.length - 1);
+          }
+        : () {
+            _acceptShown();
+            _go(_at + 1);
+          };
     final bool showBack = _at > 0 && !review;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -657,6 +741,7 @@ class _QuestionBlock extends StatelessWidget {
     required this.onChanged,
     this.sectionLabel,
     this.earlier,
+    this.suggestion,
   });
 
   final int number;
@@ -668,11 +753,15 @@ class _QuestionBlock extends StatelessWidget {
   final String? sectionLabel;
   final IntakeAnswer? earlier;
 
+  /// Shown as the answer, with its source beneath, until accepted or changed.
+  final IntakeSuggestion? suggestion;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
     final DialType type = DialType.of(context);
+    final IntakeSuggestion? suggested = suggestion;
     final bool skipped = (answer?.skipped ?? false) || skippedInRound;
     final TextStyle quiet = theme.textTheme.bodySmall!.copyWith(
       color: colors.muted,
@@ -721,11 +810,20 @@ class _QuestionBlock extends StatelessWidget {
               ignoring: !enabled,
               child: IntakeAnswerField(
                 question: question,
-                answer: skippedInRound || earlier == answer ? null : answer,
+                answer: suggested != null
+                    ? suggested.answer
+                    : skippedInRound || earlier == answer
+                    ? null
+                    : answer,
                 onChanged: onChanged,
               ),
             ),
           ),
+          if (suggested != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, top: DialSpace.xs),
+              child: Text(suggested.source, style: quiet),
+            ),
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: skipped
@@ -757,11 +855,17 @@ class _AnswerRow extends StatelessWidget {
     required this.question,
     required this.answer,
     required this.onTap,
+    this.data,
+    this.onUse,
   });
 
   final IntakeQuestion question;
   final IntakeAnswer? answer;
   final VoidCallback onTap;
+
+  /// What the data says, where it differs from [answer].
+  final IntakeSuggestion? data;
+  final ValueChanged<IntakeSuggestion>? onUse;
 
   @override
   Widget build(BuildContext context) {
@@ -798,11 +902,58 @@ class _AnswerRow extends StatelessWidget {
                       color: has ? null : colors.muted,
                     ),
                   ),
+                  if (data case final IntakeSuggestion d)
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            '${d.source}: '
+                            '${intakeAnswerWords(question, d.answer)}',
+                            style: theme.textTheme.bodySmall!.copyWith(
+                              color: colors.muted,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: onUse == null ? null : () => onUse!(d),
+                          child: const Text(IntakePage.useThis),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
             const SizedBox(width: DialSpace.xs),
             StrokeIcon(DialGlyph.right, size: 18, color: colors.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PrefilledNote extends StatelessWidget {
+  const _PrefilledNote(this.line);
+
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final DialColors colors = DialColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(DialRadius.tile),
+        border: Border.all(color: colors.line),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(DialSpace.s),
+        child: Row(
+          children: <Widget>[
+            StrokeIcon(DialGlyph.insights, size: 18, color: colors.muted),
+            const SizedBox(width: DialSpace.xs),
+            Expanded(
+              child: Text(line, style: Theme.of(context).textTheme.bodyMedium),
+            ),
           ],
         ),
       ),

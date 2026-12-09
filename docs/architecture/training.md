@@ -10,7 +10,7 @@ built to. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's Vi
 log (below) and what goes through the coach's switches in Train settings, each off by default (Jack, 2026-12-08; Coach switches, below; the Health one sends weekly trends, daily
 steps and workout minutes, each recent workout's type, start, length, distance and average heart rate, each logged
 session's heart rate against its target and the weekly weight; habits sends daily totals and Insights findings;
-calendar sends busy spans only): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
+calendar sends busy spans only; an intake answer the person accepted from Health or the log goes as any answer does): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
 device, and only its plain sentences are shown; the coach is sent its level alone. The two
 Firestore collections below hold the profile and the session logs, sealed; a log carries its workout's heart-rate
 summary (below). Notifications carry a session's title and
@@ -232,7 +232,17 @@ question skippable, each answer saved as given into `coachState`'s `intake` thro
 coach's store), and a last page listing every answer with the "Let the coach run my plan" switch. Routes
 `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask) and `/train/answers`. Ids are stable:
 answers and their history are keyed by them. Weight, resting heart rate, kit, days and time also update the profile.
-`docs/fitness/coach-contract.md`, "Intake", has the rules.
+`docs/fitness/coach-contract.md`, "Intake", has the rules. **Suggested answers** (`intake_prefill.dart`, pure, `test/train_intake_prefill_test.dart`;
+`intake_suggestions_provider.dart` reads): each time the intake opens it reads Health (weight, height, resting heart
+rate, steps, sleep, two years of workouts) and the last 4 weeks of the habit log on the device, whatever the coach's
+switches, and keeps the result in memory only. A question it answers shows the answer already filled, its source
+beneath ("From Apple Health, last 30 days"), with a count on the first page; Next (or Back to answers) accepts what a
+page still shows, and a touched question drops its suggestion, so nothing is saved, and nothing sent, unaccepted.
+Habits match by category and unit (drinks only for alcohol; cups, drinks or items for caffeine; any nicotine habit),
+and a habit in another unit stops that question's suggestion. The answers page shows the data beside a factual
+answer it differs from noticeably (`prefillDisagrees`: weight or height by over 2, resting heart rate by over 5,
+sleep or coffees by 1, drinks by over 3 and 30 %, a different steps, smoking or longest-run choice), or beside a
+question skipped or unanswered, with Use this.
 
 **Rewards and standing** (`lib/train/rewards/`, `test/train_ledger_test.dart`, `test/train_rewards_render_test.dart`;
 the rules are in `docs/fitness/coach-contract.md`). `ledger_engine.dart` is pure: it closes days into the coach's
