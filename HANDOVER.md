@@ -1177,6 +1177,56 @@ palpitations or breathlessness far out of proportion to the effort. With this wa
   where to start once, by a card on the Train page. The coach no longer stops on red-flag words and is told to give the
   best advice for the person as they are.
 
+## Jack's calls, Train 2 (2026-12-09)
+
+After his first coach-led session Jack asked for the following, and for Claude to plan and build it without a pitch
+("come up with a proper cohesive design for the whole product area"; "still no upfront doctor checks or red tape. The
+point is to be a useful tool to quickly motivate change; that is all"). The contract every piece builds to is the
+last section of `docs/fitness/coach-contract.md`.
+
+- **The kit's real loads.** Adjustable dumbbells "have specific weights and don't increment by 2.5 like the app does":
+  the loads are set in the app "without making me type it in", and the player and the coach use only those.
+- **Figures.** "Some aren't animated, some show the wrong thing"; a section of several moves must show each in turn.
+- **A livelier player.** "The colours are a bit dull, and animation is lacking in the UI overall for active workouts,
+  so it feels less rewarding than it could be."
+- **The Watch workout, live.** Started from the phone or the Watch, each following the other; the phone shows live
+  vitals and a graph of them over the session, shaded by step.
+- **Bounds and breaches.** "The coach writes the boundaries into the plan ahead of time, then they're programmatically
+  checked at workout-time, and the coach is invoked again only if necessary mid-workout": on a breach the session
+  pauses behind a full-screen panel while the coach decides among many options and says why; it can end the session
+  "if I'm in a danger zone".
+- **After a session**: the coach checks in with feedback, and the person gives theirs "in a more structured way than
+  just pure free-text".
+- **One design for Train**: "it feels like it's been built up in layers without a cohesive plan".
+- **Fit for a second person** with different goals, with broader research behind the coach.
+
+What these change that earlier pages stated as fixed: the Watch app now holds today's sessions and runs the workout;
+Penchant saves that workout to Health (before, its only Health writes were a strength habit's entries); live heart
+rate reaches the coach under the Health switch, whose words become version 4.
+
+Claude's choices, not Jack's (each can change on his word):
+
+- Structure: Train has four places (Today, Plan, Progress, Coach) with settings behind a gear; the week-note card and
+  its "Ask your coach" sheet are gone, the chat coach being the one voice.
+- Loads: a rack is plates on one or two handles (up to 12 sizes, 40 plates of each) or a picked list (up to 40);
+  plates load in pairs; without a rack the step stays 2.5 kg or 5 lb; the coach is refused a load the person does not
+  have and told the two nearest.
+- Moves: 2 to 8 moves of 10 to 600 s inside one timed step, summing to its length.
+- Bounds: heart rate as whole percent of maximum (40 to 110), load and reps as ranges, a stop ceiling of 60 to 115
+  percent of maximum per session; heart rate judged over a sustained window, load and reps when a set is confirmed; one
+  breach per step and kind a session except the stop ceiling; after 6 sent to the coach the device answers itself.
+- A breach: 30 s for the coach on the device (25 s and 2 model calls on the server, Sonnet at effort low); with no
+  answer the device rests 60 s for a high heart rate, ends the session at the stop ceiling, and carries on otherwise.
+  Seven verdicts: carry on, rest (15 to 600 s), ease, push, skip, cool-down, end. An ended session cannot be resumed.
+- Feedback: enjoyment 1 to 5; load easy, right or hard; a feel per exercise (up to 12); up to 6 places it hurt of 10;
+  up to 6 blockers of 10; more, same or less next time. The debrief is the after-session turn, started by its screen
+  while the coach runs the plan, else on a tap.
+- On the log: up to 8 breaches and a timeline of up to 80 step changes; past 4000 bytes the timeline goes first, then
+  the breaches. Heart-rate series are not stored: the session's graph reads Health again.
+- Sessions up to 240 minutes and a timed cardio step up to 4 hours (were 150 minutes and 2 hours).
+- A device that does not send the `train2` capability is refused these by the server (`needs_update`), so the server
+  can deploy before the app.
+
 ## Calls waiting on Jack (UNDECIDED)
 
 Round 25 (`docs/pitch/round-25/index.html`, https://claude.ai/artifact/Pn7BJkeUUjNA3W8urddqi7), sent 2026-11-16.
