@@ -13,6 +13,9 @@ import UserNotifications
     // flutter_local_notifications hears taps on the daily reminder through
     // the app delegate, which FlutterAppDelegate forwards to plugins.
     UNUserNotificationCenter.current().delegate = self
+    // First: the system launches the app in the background when the watch
+    // starts a workout, and hands it over only if this is already set.
+    LiveWorkoutChannel.start()
     BackgroundFlush.register()
     // After the flush is registered: the system launches the app in the
     // background to hand over a log from the watch.
@@ -73,6 +76,9 @@ import UserNotifications
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "WorkoutChannel") {
       WorkoutChannel.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LiveWorkoutChannel") {
+      LiveWorkoutChannel.register(with: registrar)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SecretPasteboard") {
       SecretPasteboard.register(with: registrar.messenger())

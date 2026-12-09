@@ -81,6 +81,12 @@ class _FakeHeart implements WorkoutHeartSource {
 
   @override
   Future<List<HeartMinute>?> byMinute(WorkoutSpan span) async => minutes;
+
+  @override
+  Future<List<HeartBucket>?> series(
+    WorkoutSpan span, {
+    Duration bucket = const Duration(seconds: 10),
+  }) async => minutes;
 }
 
 void main() {
@@ -134,7 +140,7 @@ void main() {
 
     test('a workout ending mid-minute keeps its summary', () async {
       final DateTime start = DateTime(2026, 12, 8, 18);
-      final WorkoutSpan span = (
+      final WorkoutSpan span = WorkoutSpan(
         start: start,
         end: start.add(const Duration(minutes: 30, seconds: 40)),
       );
@@ -181,9 +187,20 @@ void main() {
   });
 
   test('matchWorkout takes the planned day’s workout nearest in length', () {
-    WorkoutSpan span(int day, int hour, int minutes) {
+    WorkoutSpan span(
+      int day,
+      int hour,
+      int minutes, {
+      bool own = false,
+      String? session,
+    }) {
       final DateTime start = DateTime(2026, 12, day, hour);
-      return (start: start, end: start.add(Duration(minutes: minutes)));
+      return WorkoutSpan(
+        start: start,
+        end: start.add(Duration(minutes: minutes)),
+        own: own,
+        sessionId: session,
+      );
     }
 
     final List<WorkoutSpan> all = <WorkoutSpan>[
@@ -196,6 +213,48 @@ void main() {
     // Started well after the log was saved at 19:00: another workout.
     expect(matchWorkout(<WorkoutSpan>[span(8, 20, 16)], _log(), 16), isNull);
     expect(matchWorkout(<WorkoutSpan>[span(8, 7, 3)], _log(), 16), isNull);
+
+    // The Watch app's own workout for this session beats a Workout-app run
+    // nearer the plan's length; one it saved for another session is never
+    // this log's; one of its own with no session named beats another app's.
+    final String id = sessionIdOfLog(_log());
+    final WorkoutSpan mine = span(8, 17, 40, own: true, session: id);
+    expect(matchWorkout(<WorkoutSpan>[...all, mine], _log(), 16), mine);
+    final WorkoutSpan other = span(8, 12, 16, own: true, session: 'x');
+    expect(matchWorkout(<WorkoutSpan>[other], _log(), 16), isNull);
+    expect(matchWorkout(<WorkoutSpan>[...all, other], _log(), 16), all.last);
+    final WorkoutSpan unnamed = span(8, 12, 45, own: true);
+    expect(matchWorkout(<WorkoutSpan>[...all, unnamed], _log(), 16), unnamed);
+  });
+
+  test('workout rows from the channel: marks read, malformed rows dropped', () {
+    expect(
+      workoutSpansFrom(<Object?>[
+        <Object?, Object?>{'start': 1000.0, 'end': 61000.0},
+        <Object?, Object?>{
+          'start': 2000.0,
+          'end': 62000.0,
+          'own': true,
+          'session': '2026-12-08_k',
+        },
+        <Object?, Object?>{'start': 5000.0, 'end': 1.0},
+        <Object?, Object?>{'start': 'soon', 'end': 2.0},
+        'nonsense',
+        null,
+      ]),
+      <WorkoutSpan>[
+        WorkoutSpan(
+          start: DateTime.fromMillisecondsSinceEpoch(1000),
+          end: DateTime.fromMillisecondsSinceEpoch(61000),
+        ),
+        WorkoutSpan(
+          start: DateTime.fromMillisecondsSinceEpoch(2000),
+          end: DateTime.fromMillisecondsSinceEpoch(62000),
+          own: true,
+          sessionId: '2026-12-08_k',
+        ),
+      ],
+    );
   });
 
   test('heartLine says the minutes off target first', () {
@@ -335,7 +394,10 @@ void main() {
       final DateTime start = DateTime(2026, 12, 8, 18);
       final _FakeHeart source = _FakeHeart(
         <WorkoutSpan>[
-          (start: start, end: start.add(const Duration(minutes: 17))),
+          WorkoutSpan(
+            start: start,
+            end: start.add(const Duration(minutes: 17)),
+          ),
         ],
         <HeartMinute>[_m(120), _m(165)],
       );

@@ -12,9 +12,11 @@ trap 'rm -rf "$tmp"' EXIT
 sed -e 's/@Environment(\\.widgetFamily) private var family/var family: RenderFamily = .accessoryCircular/' \
   -e '/^@main/,$d' "$root/ios/PenchantWatchWidgets/Complications.swift" >"$tmp/WatchComplications.swift"
 grep -q 'var family: RenderFamily' "$tmp/WatchComplications.swift"
-swiftc -o "$tmp/watch-render" \
+# DEBUG: Train's made-up values (TrainDemo) are the app's own demo states.
+swiftc -D DEBUG -o "$tmp/watch-render" \
   "$root/ios/PenchantWatch/WatchModel.swift" "$root/ios/PenchantWatch/WatchTheme.swift" \
   "$root/ios/PenchantWatch/HabitList.swift" "$root/ios/PenchantWatch/WatchStore.swift" \
+  "$root/ios/PenchantWatch/TrainModel.swift" "$root/ios/PenchantWatch/TrainViews.swift" \
   "$tmp/WatchComplications.swift" \
   "$root/tools/watch-render/complications.swift" "$root/tools/watch-render/main.swift"
 "$tmp/watch-render" "$dir" "$root/assets/fonts"

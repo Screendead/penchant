@@ -24,6 +24,10 @@ final class WatchJournal: NSObject, ObservableObject {
     guard !started else { return }
     started = true
     #if DEBUG
+      if let name = WatchDemoTrain.name, TrainWorkout.shared.demo(name) {
+        live = false
+        WatchDemo.list.apply()
+      }
       if let demo = WatchDemo.requested {
         live = false
         demo.apply()
@@ -131,9 +135,11 @@ extension WatchJournal: WCSessionDelegate {
     _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?
   ) {
     let context = WatchContext(dictionary: session.receivedApplicationContext)
+    let train = TrainToday(dictionary: session.receivedApplicationContext)
     Task { @MainActor in
       if let context {
         take(context)
+        TrainWorkout.shared.take(train)
       }
       hand()
     }
@@ -141,7 +147,13 @@ extension WatchJournal: WCSessionDelegate {
 
   nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
     guard let context = WatchContext(dictionary: applicationContext) else { return }
-    Task { @MainActor in take(context) }
+    // Train's sessions ride beside the habits; a context without them means
+    // there are none (signed out, or an iPhone app from before Train).
+    let train = TrainToday(dictionary: applicationContext)
+    Task { @MainActor in
+      take(context)
+      TrainWorkout.shared.take(train)
+    }
   }
 }
 
