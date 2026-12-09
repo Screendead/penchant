@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart' show Decide;
 import 'package:tracker/train/coach/talk.dart' show coachBreachTimeout;
+import 'package:tracker/train/live/live_heart.dart' show heartZone;
 import 'package:tracker/train/model.dart' show kgPerPound;
 
 /// Most breaches a session sends to the coach; past them the device
@@ -203,6 +204,7 @@ class BreachPanel {
     this.high,
     this.outside,
     this.stopBpm,
+    this.hrMax,
     this.left,
     this.of,
     this.verdict,
@@ -232,6 +234,15 @@ class BreachPanel {
 
   /// The session's stop ceiling in beats per minute, when it has one.
   final int? stopBpm;
+
+  /// The maximum heart rate the session's zones are shares of, when known.
+  final int? hrMax;
+
+  /// The heart-rate zone, 1 to 5, of [value] for a heart-rate kind; null
+  /// for a set or without [hrMax].
+  int? get zone => kind.heart && hrMax != null && hrMax! > 0
+      ? heartZone(value.round(), hrMax!)
+      : null;
 
   final BreachStage stage;
 
@@ -320,6 +331,7 @@ class BreachFlow {
     this.heartShared = false,
     this.inPounds = false,
     this.stopBpm,
+    this.hrMax,
     this.fixable = true,
     this.onChange,
   }) : _book = book,
@@ -350,6 +362,9 @@ class BreachFlow {
   /// Loads shown in pounds.
   final bool inPounds;
   final int? stopBpm;
+
+  /// The maximum heart rate the zones are shares of, for the panel.
+  final int? hrMax;
 
   /// Whether a load or rep count gets its "Wrong number? Fix it" seconds:
   /// false for a set already corrected once.
@@ -504,6 +519,7 @@ class BreachFlow {
           : 'reps',
       outside: breach.outside,
       stopBpm: stopBpm,
+      hrMax: hrMax,
       stage: _stage,
       left: left == null
           ? null

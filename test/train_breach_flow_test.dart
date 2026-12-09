@@ -135,6 +135,22 @@ class _Case {
 }
 
 void main() {
+  test('the panel carries the zone of a heart rate, and none for a set', () {
+    BreachPanel panelOf(Breach breach, {int? hrMax}) => (BreachFlow(
+      breach: breach,
+      book: BreachBook(),
+      doer: _Doer(),
+      now: _Clock().call,
+      hrMax: hrMax,
+    )..start()).panel;
+    // 168 of 185 is 91 %: zone 5; 3 reps has no zone.
+    expect(panelOf(_high, hrMax: 185).zone, 5);
+    expect(panelOf(_high, hrMax: 200).zone, 4);
+    expect(panelOf(_high, hrMax: 185).hrMax, 185);
+    expect(panelOf(_high).zone, isNull);
+    expect(panelOf(_few, hrMax: 185).zone, isNull);
+  });
+
   group('a load or a rep count', () {
     test('first offers a few seconds to say the number was wrong', () {
       final _Case c = _Case(_heavy);
