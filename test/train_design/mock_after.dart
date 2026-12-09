@@ -117,7 +117,7 @@ class MockDebriefDone extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   MedalGlyph(
-                    look: medalLook('sessions-10'),
+                    look: medalLook('pb-squat-db'),
                     size: 60,
                     glow: 0.5,
                   ),
@@ -133,12 +133,16 @@ class MockDebriefDone extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Ten sessions',
+                          'Personal best',
                           style: DialTypeScale.displayM.copyWith(
                             color: scheme.onSurface,
                           ),
                         ),
-                        Text('Fifty is the next one.', style: _small(context)),
+                        Text(
+                          'Goblet squat: three sets of 10 at 12.5 kg, up '
+                          'from 10 kg.',
+                          style: _small(context),
+                        ),
                       ],
                     ),
                   ),
@@ -181,13 +185,6 @@ class MockDebriefDone extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: DialSpace.s),
-            TrainNotice(
-              icon: const TrainIcon(TrainGlyph.up),
-              hue: train.done,
-              title: 'Your best goblet squat yet',
-              body: 'Three sets of 10 at 12.5 kg, up from 10 kg.',
             ),
           ],
         ),

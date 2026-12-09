@@ -66,6 +66,8 @@ class _TrainSnapStepperState extends State<TrainSnapStepper> {
     final TrainHue hue = widget.hue ?? TrainColors.of(context).accent;
     final int i = widget.index.clamp(0, widget.values.length - 1);
     final bool still = trainStill(context);
+    // Past 1.3 times the text size the value needs the reel to itself.
+    final bool neighbours = MediaQuery.textScalerOf(context).scale(1) <= 1.3;
     String? at(int j) =>
         j >= 0 && j < widget.values.length ? widget.values[j] : null;
 
@@ -119,7 +121,7 @@ class _TrainSnapStepperState extends State<TrainSnapStepper> {
           _to(widget.index + step);
         }
       },
-      child: widget.compact
+      child: widget.compact || !neighbours
           ? Center(child: value)
           : Row(
               children: <Widget>[

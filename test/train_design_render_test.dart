@@ -95,9 +95,9 @@ void main() {
           final ByteData? png = await image.toByteData(
             format: ui.ImageByteFormat.png,
           );
-          await File(
-            '$_dir/train2-$name.png',
-          ).writeAsBytes(png!.buffer.asUint8List());
+          final File file = File('$_dir/train2-$name.png');
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(png!.buffer.asUint8List());
         });
 
         await tester.pumpWidget(

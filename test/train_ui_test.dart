@@ -266,6 +266,16 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('with motion off a count-up shows its final number at once', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(const TrainCountUp(value: 660, from: 640), still: true),
+    );
+    expect(find.text('660'), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   test('zones break at 60, 70, 80 and 90 % of maximum', () {
     expect(trainZoneOf(0.2), 1);
     expect(trainZoneOf(0.599), 1);

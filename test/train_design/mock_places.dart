@@ -624,6 +624,29 @@ class MockChange extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final Widget name = Text(
+      what,
+      style: DialTypeScale.label.copyWith(
+        fontSize: 14,
+        color: theme.colorScheme.onSurface,
+      ),
+    );
+    final Widget was = Text(
+      from,
+      style: DialTypeScale.bodyS.copyWith(
+        color: dial.muted,
+        decoration: TextDecoration.lineThrough,
+      ),
+    );
+    final Widget now = Text(
+      to,
+      style: DialTypeScale.label.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: theme.colorScheme.onSurface,
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: dial.surface2,
@@ -636,30 +659,17 @@ class MockChange extends StatelessWidget {
             TrainIcon(TrainGlyph.swap, size: 16, color: dial.muted),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                what,
-                style: DialTypeScale.label.copyWith(
-                  fontSize: 14,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
+              child: stacked
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        name,
+                        Wrap(spacing: 8, children: <Widget>[was, now]),
+                      ],
+                    )
+                  : name,
             ),
-            Text(
-              from,
-              style: DialTypeScale.bodyS.copyWith(
-                color: dial.muted,
-                decoration: TextDecoration.lineThrough,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              to,
-              style: DialTypeScale.label.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
+            if (!stacked) ...<Widget>[was, const SizedBox(width: 8), now],
           ],
         ),
       ),
@@ -1066,10 +1076,10 @@ class MockProgress extends StatelessWidget {
                 children: <Widget>[
                   _Trend(
                     'Goblet squat',
-                    '12.5 kg',
-                    'up 5 kg in 5 weeks',
+                    '10 kg',
+                    'up 3 kg in 5 weeks',
                     train.flare,
-                    const <double>[7.5, 7.5, 10, 10, 10, 12.5, 12.5],
+                    const <double>[7, 7, 8, 8, 10, 10, 10],
                   ),
                   _Trend(
                     'Heart rate on an easy walk',
