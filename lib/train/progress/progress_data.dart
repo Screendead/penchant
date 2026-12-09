@@ -69,11 +69,10 @@ const int trendSessions = 12;
 /// Most exercises given a trend.
 const int trendLifts = 3;
 
+// Both values are of whole weeks, the latest being last week.
 String _moved(num now, num before, String Function(num) words) => now == before
-    ? 'the same as the week before'
-    : now > before
-    ? 'up from ${words(before)} the week before'
-    : 'down from ${words(before)} the week before';
+    ? 'last week, the same again'
+    : 'last week, ${now > before ? 'up' : 'down'} from ${words(before)}';
 
 /// The trends there is enough to draw: sessions and minutes for each whole
 /// week since the first log (the last [trendWeeks], this week left out as
@@ -177,9 +176,9 @@ List<Trend> progressTrends(
     final double last = shownLoad(shown.last.kg, pounds: pounds);
     final int weeks = (daysBetween(shown.first.day, shown.last.day) / 7)
         .round();
-    final String over = weeks < 1
-        ? 'over ${shown.length} sessions'
-        : 'in $weeks ${pluralWord(weeks, one: 'week', other: 'weeks')}';
+    final String span = weeks < 1
+        ? '${shown.length} sessions'
+        : '$weeks ${pluralWord(weeks, one: 'week', other: 'weeks')}';
     String amount(double v) =>
         v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
     out.add(
@@ -188,9 +187,9 @@ List<Trend> progressTrends(
         name: nameOf(e.key),
         now: '${loadWords(shown.last.kg, pounds: pounds)} $unit',
         change: last == first
-            ? 'level $over'
+            ? 'level over $span'
             : '${last > first ? 'up' : 'down'} '
-                  '${amount((last - first).abs())} $unit $over',
+                  '${amount((last - first).abs())} $unit in $span',
         values: <double>[for (final s in shown) s.kg],
       ),
     );

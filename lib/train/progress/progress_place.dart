@@ -7,6 +7,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/rewards.dart';
@@ -91,6 +92,7 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
     final AsyncValue<RewardsView?> view = ref.watch(rewardsViewProvider);
     final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
     final double? km = ref.watch(rewardsInputsProvider).value?.workoutKm;
+    final bool offline = ref.watch(offlineProvider).value ?? false;
 
     final List<SessionLog>? all = logs.value;
     final List<({DateTime week, List<HistoryEntry> entries})> weeks =
@@ -188,12 +190,22 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
         subtitle: started == null || started.isAfter(today)
             ? null
             : 'Since you started on '
-                  '${DateFormat.MMMMd(formatLocale).format(started)}',
+                  '${started.year == today.year ? DateFormat.MMMMd(formatLocale).format(started) : formatDate(started)}',
         onPlace: shell.onPlace,
         onSettings: shell.onSettings,
         waiting: shell.waiting,
         onBack: shell.onBack,
         children: <Widget>[
+          if (offline) ...<Widget>[
+            const TrainNotice(
+              title: 'You’re offline',
+              body:
+                  'This is what is saved on this device. Anything logged '
+                  'elsewhere shows once you are back online.',
+              icon: StrokeIcon(DialGlyph.cloudOff),
+            ),
+            const SizedBox(height: DialSpace.s),
+          ],
           TrainColumns(
             main: <Widget>[
               _Standing(view: view, onTap: () => _openRecord(today)),
@@ -238,8 +250,10 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
               const SizedBox(height: DialSpace.xl),
             ],
             side: <Widget>[
-              _Medals(view: view.value, onTap: () => _openRecord(today)),
-              const SizedBox(height: DialSpace.xl),
+              if (view.hasValue) ...<Widget>[
+                _Medals(view: view.value, onTap: () => _openRecord(today)),
+                const SizedBox(height: DialSpace.xl),
+              ],
               TrainSectionLabel(
                 'History',
                 trailing: sum.sessions == 0

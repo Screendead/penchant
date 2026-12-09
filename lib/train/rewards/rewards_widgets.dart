@@ -452,7 +452,7 @@ class _StandingPainter extends CustomPainter {
         textScaler: scaler,
       )..layout();
       if (ly - tp.height - 1 >= 0) {
-        tp.paint(canvas, Offset(size.width - tp.width, ly - tp.height - 1));
+        tp.paint(canvas, Offset(0, ly - tp.height - 1));
       }
     }
     canvas.drawLine(Offset(0, y(0)), Offset(size.width, y(0)), gridPaint);

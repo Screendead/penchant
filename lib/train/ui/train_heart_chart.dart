@@ -711,7 +711,7 @@ class _HeartPainter extends CustomPainter {
       final double at = x(mark.seconds);
       _dashed(
         canvas,
-        Offset(at, plot.top),
+        Offset(at, math.min(y(mark.bpm) + 9, plot.bottom)),
         Offset(at, plot.bottom),
         Paint()
           ..color = (mark.stop ? danger : ink).withValues(alpha: 0.55)

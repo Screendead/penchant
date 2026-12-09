@@ -521,12 +521,14 @@ class BlockCard extends StatelessWidget {
             formatDate(t.day),
             retestValueWords(r.value, r.measure),
           ),
-          null => row(
-            t.title,
-            formatDate(t.day),
-            daysBetween(t.day, today) > 0 ? 'Not done' : 'Due',
-            done: false,
-          ),
+          null => row(t.title, formatDate(t.day), switch (daysBetween(
+            t.day,
+            today,
+          )) {
+            > 0 => 'Not done',
+            0 => 'Due today',
+            _ => 'To come',
+          }, done: false),
         },
       for (final RetestResult r in earlier)
         row(r.title, formatDate(r.day), retestValueWords(r.value, r.measure)),

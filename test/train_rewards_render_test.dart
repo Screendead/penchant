@@ -1,7 +1,7 @@
-// Renders Train's rewards (lib/train/rewards/) to PNGs: the strip, the owed
-// card, every medal earned and locked, the record page in its states and
-// frames of the award moment, in light, dark, twice the text size, a narrow
-// phone and a wide Mac window. Skipped unless a directory is given:
+// Renders Train's rewards (lib/train/rewards/) to PNGs: the block card, every
+// medal earned and locked, the record page in its states, a medal's sheet
+// and frames of the award moment, in light, dark, twice the text size, a
+// narrow phone and a wide Mac window. Skipped unless a directory is given:
 //   flutter test test/train_rewards_render_test.dart --dart-define=RENDER_DIR=<dir>
 @Tags(<String>['render'])
 library;
@@ -31,6 +31,8 @@ import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/rewards/rewards_widgets.dart';
+
+import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
@@ -229,43 +231,6 @@ class _Scene {
 RewardsView _richView() => RewardsView.of(_rich());
 
 final Map<String, _Scene> _scenes = <String, _Scene>{
-  'strip': _Scene(() {
-    final RewardsView v = _richView();
-    return RewardsStrip(stats: v.stats, latest: v.latest, onTap: () {});
-  }),
-  'strip-empty': _Scene(
-    () => RewardsStrip(
-      stats: RewardsView.of(
-        RewardsInputs(
-          state: CoachState(closedThrough: addDays(_today, -1)),
-          logs: const <LogFact>[],
-          now: _now,
-        ),
-      ).stats,
-      onTap: () {},
-    ),
-  ),
-  'owed': _Scene(() {
-    final RewardsView v = _richView();
-    final List<OwedSession> many = <OwedSession>[
-      ...v.owed,
-      ...v.owed,
-      OwedSession(
-        LedgerEntry(
-          ref: SessionRef(addDays(_today, -1), 1),
-          snapshot: _snap('Intervals, 4×4', 43),
-          closedAt: _today,
-        ),
-      ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        OwedCard(owed: v.owed, today: _today, onMakeUp: (_) {}),
-        OwedCard(owed: many, today: _today, onMakeUp: (_) {}),
-      ],
-    );
-  }),
   'block': _Scene(
     () => BlockCard(
       today: _today,
@@ -360,7 +325,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     ),
   ),
   'page': _Scene(
-    () => RewardsPage(today: _today, onMakeUp: (_) {}),
+    () => RewardsPage(today: _today),
     page: true,
     height: 3500,
     act: (WidgetTester tester) async {
@@ -427,20 +392,8 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _loadFonts() async {
-  for (final (String family, String file) in <(String, String)>[
-    (DialFonts.display, 'RedHatDisplay'),
-    (DialFonts.text, 'RedHatText'),
-    (DialFonts.mono, 'RedHatMono'),
-  ]) {
-    await (FontLoader(
-      family,
-    )..addFont(rootBundle.load('assets/fonts/$file-Variable.ttf'))).load();
-  }
-}
-
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadRenderFonts);
 
   test('the rich fixture reads as meant', () {
     final RewardsView v = _richView();
@@ -480,7 +433,7 @@ void main() {
                 darkTheme: appTheme(Brightness.dark),
                 home: s.page
                     ? Builder(
-                        builder: (BuildContext context) => ColoredBox(
+                        builder: (BuildContext context) => Material(
                           color: Theme.of(context).scaffoldBackgroundColor,
                           child: s.build(),
                         ),
@@ -511,7 +464,7 @@ void main() {
           final ui.Image image =
               await (frame.currentContext!.findRenderObject()!
                       as RenderRepaintBoundary)
-                  .toImage(pixelRatio: 1);
+                  .toImage(pixelRatio: 2);
           final ByteData? png = await image.toByteData(
             format: ui.ImageByteFormat.png,
           );

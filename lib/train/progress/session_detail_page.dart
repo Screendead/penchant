@@ -269,6 +269,7 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> {
             log: log,
             heart: heart!,
             graph: graph,
+            hrMax: hrMaxFor(person, log),
             did: did,
             pounds: person.liftsInPounds,
             selected: _selected,

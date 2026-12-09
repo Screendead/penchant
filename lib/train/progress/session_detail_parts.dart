@@ -263,6 +263,7 @@ class DetailHeart extends StatelessWidget {
     required this.log,
     required this.heart,
     required this.graph,
+    required this.hrMax,
     required this.did,
     required this.pounds,
     required this.selected,
@@ -273,6 +274,7 @@ class DetailHeart extends StatelessWidget {
   final SessionLog log;
   final AsyncValue<WorkoutHeart> heart;
   final SessionGraph? graph;
+  final int hrMax;
   final List<DidStep> did;
   final bool pounds;
   final double? selected;
@@ -413,19 +415,16 @@ class DetailHeart extends StatelessWidget {
           Builder(
             builder: (BuildContext context) {
               final HeartMark? mark = marks[i];
-              final ({double? low, double? high})? range =
-                  spec == null || graph == null
+              final ({double? low, double? high})? range = spec == null
                   ? null
-                  : rangeOfStep(spec, b.step, graph.hrMax);
+                  : rangeOfStep(spec, b.step, hrMax);
               final Widget notice = TrainNotice(
                 icon: TrainIcon(
                   b.kind.heart ? TrainGlyph.heart : TrainGlyph.dumbbell,
                 ),
                 hue: b.kind == BreachKind.hrStop || !b.kind.heart
                     ? null
-                    : graph == null
-                    ? train.accent
-                    : train.zone(trainZoneOf(b.value / graph.hrMax)),
+                    : train.zone(trainZoneOf(b.value / hrMax)),
                 danger: b.kind == BreachKind.hrStop,
                 title: breachTitle(
                   b.kind,
@@ -437,7 +436,7 @@ class DetailHeart extends StatelessWidget {
                   pounds: pounds,
                   low: range?.low,
                   high: range?.high,
-                  stop: graph?.stopBpm,
+                  stop: stopBpmOf(spec, hrMax),
                 ),
               );
               if (mark == null) return notice;
@@ -488,10 +487,11 @@ class DetailDid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The steps the session got to, when its timeline says.
-    final Set<int>? reached = log.timeline.isEmpty
-        ? null
-        : <int>{for (final StepMark m in log.timeline) m.step};
+    // How many times the session began each step, when its timeline says.
+    final Map<int, int>? begun = log.timeline.isEmpty ? null : <int, int>{};
+    for (final StepMark m in log.timeline) {
+      if (!m.rest) begun![m.step] = (begun[m.step] ?? 0) + 1;
+    }
     return TrainCard(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: TrainRows(
@@ -508,7 +508,7 @@ class DetailDid extends StatelessWidget {
                   .where((StepFeedback f) => f.step == d.step)
                   .firstOrNull
                   ?.feel,
-              reached: reached == null || reached.contains(d.step),
+              begun: begun == null ? null : begun[d.step] ?? 0,
               onFix: onFix == null || d.timed
                   ? null
                   : (int set) => onFix!(d, set),
@@ -524,14 +524,15 @@ class _DidRow extends StatefulWidget {
     required this.step,
     required this.sets,
     required this.feel,
-    required this.reached,
+    required this.begun,
     required this.onFix,
   });
 
   final DidStep step;
   final List<SetLog> sets;
   final StepFeel? feel;
-  final bool reached;
+  // Times the session began the step; null when it kept no timeline.
+  final int? begun;
   final ValueChanged<int>? onFix;
 
   @override
@@ -545,8 +546,23 @@ class _DidRowState extends State<_DidRow> {
     final DidStep d = widget.step;
     if (d.timed) {
       final String length = lengthWords(d.duration!);
-      final String all = d.rounds > 1 ? '${d.rounds} × $length' : length;
-      return widget.reached ? all : '$all · not reached';
+      final int? begun = widget.begun;
+      final String? phase = switch (d.phase) {
+        TrainPhase.warmUp => 'Warm-up',
+        TrainPhase.rest => 'Recovery',
+        TrainPhase.coolDown => 'Cool-down',
+        TrainPhase.work => null,
+      };
+      return <String>[
+        if (phase != null && phase.toLowerCase() != d.name.toLowerCase()) phase,
+        if (d.rounds > 1 && begun != null && begun > 0 && begun < d.rounds)
+          '$begun of ${d.rounds} × $length'
+        else if (d.rounds > 1)
+          '${d.rounds} × $length'
+        else
+          length,
+        if (begun == 0) 'not reached',
+      ].join(' · ');
     }
     if (widget.sets.isEmpty && widget.onFix == null) {
       return '${d.plannedSets} '

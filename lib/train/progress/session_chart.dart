@@ -72,8 +72,8 @@ class StepSpan {
 }
 
 /// A log's timeline as the graph's spans. Each mark runs to the next and the
-/// last to [end] (seconds from the session's start); [offset] is added to
-/// every mark, for a graph whose origin is earlier than the timeline's. A
+/// last to [end], in the graph's seconds; [offset] is added to every mark,
+/// for a graph whose origin is earlier than the timeline's. A
 /// timeline cut off at its limit has no known last span, so that one is
 /// left out. A rest carries no range.
 List<StepSpan> spansFromTimeline({
