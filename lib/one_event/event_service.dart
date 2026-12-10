@@ -96,6 +96,17 @@ class EventService implements OneEvent {
   static const Duration _justFor = Duration(seconds: 10);
 
   final Set<String> _answered = <String>{};
+  String? _of;
+
+  // What is held in memory is one person's.
+  void _mine() {
+    final String? uid = _uid;
+    if (_of == uid) return;
+    _of = uid;
+    _just.clear();
+    _answered.clear();
+  }
+
   bool _finishing = false;
   bool _again = false;
 
@@ -108,6 +119,7 @@ class EventService implements OneEvent {
   EventBook get _book => _with(_ref.read(eventBookProvider).meals);
 
   EventBook _with(Iterable<LoggedMeal> meals) {
+    _mine();
     final DateTime now = clock.now();
     _just.removeWhere(
       (_, (DateTime, LoggedMeal?) j) => now.difference(j.$1) > _justFor,
@@ -190,12 +202,14 @@ class EventService implements OneEvent {
     }
   }
 
-  void _hold(MealWrite m) => _just[m.id] = (
-    clock.now(),
-    m.entry == null
-        ? null
-        : LoggedMeal(m.entry!, id: m.id, createdAt: m.createdAt),
-  );
+  void _hold(MealWrite m) {
+    _mine();
+    final MealEntry? e = m.entry;
+    _just[m.id] = (
+      clock.now(),
+      e == null ? null : LoggedMeal(e, id: m.id, createdAt: m.createdAt),
+    );
+  }
 
   SentWrite _entry(EntryChange c) {
     final EntryRecord? was = c.was;
