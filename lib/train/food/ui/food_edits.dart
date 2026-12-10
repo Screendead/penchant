@@ -28,12 +28,17 @@ import 'package:tracker/writes/tracker_writes.dart';
 /// is gone, when a [WidgetRef] can no longer be read.
 class FoodEdits {
   FoodEdits(WidgetRef ref, BuildContext context)
-    : _messenger = ScaffoldMessenger.of(context),
-      _events = ref.read(oneEventProvider),
-      _meals = ref.read(mealStoreProvider),
-      _rejected = ref.read(rejectedWritesProvider.notifier),
-      _state = ref.read(intakeStoreProvider),
-      _uid = ref.read(userProvider).value?.uid;
+    : this.over(
+        ProviderScope.containerOf(context, listen: false),
+        ScaffoldMessenger.of(context),
+      );
+
+  FoodEdits.over(ProviderContainer container, this._messenger)
+    : _events = container.read(oneEventProvider),
+      _meals = container.read(mealStoreProvider),
+      _rejected = container.read(rejectedWritesProvider.notifier),
+      _state = container.read(intakeStoreProvider),
+      _uid = container.read(userProvider).value?.uid;
 
   final ScaffoldMessengerState _messenger;
   final OneEvent _events;
@@ -90,6 +95,26 @@ class FoodEdits {
     return false;
   }
 
+  static bool _counts(LoggedMeal meal) =>
+      meal.entry.items.any((MealItem i) => i.counts?.isNotEmpty ?? false);
+
+  // A meal that counts as no entry is its document alone, and [OneEvent] holds
+  // no meal at all while no food is saved.
+  Future<EventEdit> _alone(MealWrite change, {required MealWrite back}) async {
+    final String? uid = _uid;
+    if (uid == null) throw const CoachStateRefused('signed_out');
+    final SentWrite sent = await _meals.write(uid, change);
+    unawaited(settleMeal(_rejected, sent, change));
+    return _MealEdit(switch (change.entry) {
+      final MealEntry e => LoggedMeal(
+        e,
+        id: change.id,
+        createdAt: change.createdAt,
+      ),
+      null => null,
+    }, () => _meal(back));
+  }
+
   /// The item at [index] of [meal], which was [was], at [to] of its unit, or
   /// taken out when null.
   Future<void> setAmount(
@@ -99,7 +124,17 @@ class FoodEdits {
     double? to,
   ) => sayEdit(
     _messenger,
-    () => _events.editItem(meal, index, to),
+    () => _counts(meal)
+        ? _events.editItem(meal, index, to)
+        : _alone(
+            meal.replaced(
+              meal.entry.withItem(
+                index,
+                to == null ? null : was.withAmount(to),
+              ),
+            ),
+            back: meal.replaced(meal.entry),
+          ),
     done: to == null
         ? 'Took out ${was.name}'
         : '${was.name}: ${amountWords(to, was.unit)}',
@@ -107,7 +142,9 @@ class FoodEdits {
 
   Future<void> deleteMeal(LoggedMeal meal) => sayEdit(
     _messenger,
-    () => _events.deleteMeal(meal),
+    () => _counts(meal)
+        ? _events.deleteMeal(meal)
+        : _alone(meal.removed, back: meal.restored),
     done: 'Meal deleted',
     failed: notDeleted,
   );
@@ -196,4 +233,15 @@ class FoodEdits {
     );
     return true;
   }
+}
+
+class _MealEdit implements EventEdit {
+  _MealEdit(this.meal, this._back);
+
+  @override
+  final LoggedMeal? meal;
+  final Future<bool> Function() _back;
+
+  @override
+  Future<void> undo() => _back();
 }

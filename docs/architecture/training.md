@@ -573,16 +573,17 @@ sources by the way of eating. The caveat shows only for one meal a day with a go
 lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
 lines) both get the guide for the person's answers.
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's food card and the
-chat's rows for a meal logged or changed (`FoodPage.open(day:)`, from `ActionOutcome.day` and `meal`,
-which opens that meal on whichever day it is by now). Three views. *Day*
+**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's food card and
+Change on the chat's row for a meal of several things (`FoodPage.open(day:, meal:)` opens that meal on whichever day it
+is by now). Three views. *Day*
 (`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
 habits it counted as; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
 of the day's energy whose food gives it; a nutrient nobody gave is named under "Not known" and never shown as 0, and a
 figure with an estimate in it starts with `~`. *Trends*: the average is over days with a meal that give the figure, so
 an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
 correcting, deleting. It goes back `mealLogDays`, all the log follows. Every write goes through `FoodEdits`: an amount
-or a delete through `OneEvent`, which keeps the entries in step, with one Undo, a food through
+or a delete through `OneEvent`, which keeps the entries in step, or straight through `MealStore` for a meal that counts as
+none, with one Undo, a food through
 `intakeStoreProvider` as an edit to the food as it is by then. Each says when the device refused it. A meal the
 server refuses, however late, is named in the app's banner: `MealStore.write` returns a `SentWrite` and `settleMeal`
 takes it to `rejectedWritesProvider`, for the coach's `log_meal`, `fix_meal` and their undo too. The line gives the

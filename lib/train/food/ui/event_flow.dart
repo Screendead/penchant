@@ -338,14 +338,13 @@ Future<void> _change(
         item.name,
       );
       if (food != null) await askCounts(context, food);
+    case FoodChange.remove when entry == null:
+      await FoodEdits.over(container, messenger).deleteMeal(meal);
     case FoodChange.remove:
       await sayEdit(
         messenger,
-        entry == null
-            ? () => container.read(oneEventProvider).deleteMeal(meal)
-            : () => container.read(oneEventProvider).setFood(entry),
-        done: entry == null ? 'Meal deleted' : 'Took off ${item.name}',
-        failed: entry == null ? FoodEdits.notDeleted : FoodEdits.failed,
+        () => container.read(oneEventProvider).setFood(entry!),
+        done: 'Took off ${item.name}',
       );
   }
 }

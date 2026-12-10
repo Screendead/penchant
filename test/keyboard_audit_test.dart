@@ -75,7 +75,9 @@ import 'package:tracker/train/food/ui/counts_sheet.dart';
 import 'package:tracker/train/food/ui/day_meals.dart';
 import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/train/food/ui/food_figures_page.dart';
+import 'package:tracker/train/food/ui/food_list.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/train/settings/loads_editor_page.dart';
 import 'package:tracker/train/settings/more_pages.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
@@ -861,6 +863,31 @@ void main() {
         open: (WidgetTester t) => food(t, const FoodPage(tab: FoodTab.foods)),
         fields: <_Field>[_Field('search', _plain(find.byType(TextField)))],
         action: find.text(skyr.name),
+      ),
+      ...await _audit(
+        tester,
+        surface: 'a food to log, searched for',
+        open: (WidgetTester t) => food(
+          t,
+          Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: FoodSheetView(
+                foods: <FoodChoice>[
+                  for (int i = 0; i <= FoodList.searchFrom; i++)
+                    FoodChoice(
+                      name: 'Food $i',
+                      amount: '100 g',
+                      figures: '',
+                      onTap: () {},
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        fields: <_Field>[_Field('search', _plain(find.byType(TextField)))],
+        action: find.text('Food 0'),
       ),
       ...await _audit(
         tester,
