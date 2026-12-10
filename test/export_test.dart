@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -156,5 +157,35 @@ void main() {
       <String>[for (final ExportFile f in files) f.mimeType],
       <String>['text/csv', 'application/json'],
     );
+  });
+
+  test('each photo sent to the coach is a JPEG of its own, left out of the '
+      'JSON', () {
+    final Uint8List jpeg = Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 1]);
+    final AccountData data = AccountData(
+      vices: const <StoredDocument>[],
+      activities: const <StoredDocument>[],
+      coachPhotos: <StoredDocument>[
+        (
+          id: 'p1',
+          data: <String, dynamic>{
+            'ownerID': 'owner',
+            'createdAt': Timestamp.fromDate(_monday),
+            'jpeg': Blob(jpeg),
+          },
+        ),
+      ],
+    );
+    final ExportFile photo = exportFiles(data, _monday).last;
+    expect(photo.name, 'penchant-photo-2026-11-02-p1.jpg');
+    expect(photo.mimeType, 'image/jpeg');
+    expect(photo.bytes, jpeg);
+    final Map<String, dynamic> json =
+        jsonDecode(exportJson(data, _monday)) as Map<String, dynamic>;
+    expect((json['coachPhotos'] as List<dynamic>).single, <String, Object?>{
+      'id': 'p1',
+      'ownerID': 'owner',
+      'createdAt': '2026-11-02T09:30:00.000Z',
+    });
   });
 }
