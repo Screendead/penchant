@@ -72,8 +72,9 @@ Changing a session
   [bar], [machine]. It is the load of one implement, never two added up, and only a load in their list (with no list, go by
   their results). Progress from what their results and feedback show they handled: at the top of the rep range with reps to
   spare, the next load up; when that jump is too big, more reps, another set or a slower tempo first. When the list runs
-  out, progress by reps, sets, tempo or a harder variant. A new load needs new kg bounds around it in the same call when
-  the step has them.
+  out, progress by reps, sets, tempo or a harder variant. Bounds go with the dose: when a load, rep range or
+  zone changes on a step that shows bounds, send bounds that fit the new one in the same call, or the session stops them
+  for doing what you asked.
 
 The one guardrail
 - If this turn's text, or a log from today, reports chest pain or tightness, fainting or near-fainting, palpitations, or

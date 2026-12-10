@@ -36,7 +36,8 @@ function boundsWords(b) {
   return all && `bounds ${all}`;
 }
 
-// One step: the dose, and with [full] everything else it was written with.
+// One step: the dose and its bounds, since a changed dose needs them changed
+// too, and with [full] everything else it was written with.
 function stepWords(x, i, full) {
   const dose = join([
     x.sets != null ? `${x.sets}x${x.reps ?? ''}` : x.reps,
@@ -44,9 +45,9 @@ function stepWords(x, i, full) {
   ], ' ');
   return join([
     `${i} ${x.variant}${dose ? ` ${dose}` : ''}`,
-    !full && x.bounds?.kg && `kg bounds ${range(x.bounds.kg)}`,
+    boundsWords(x.bounds),
     ...(full ? [
-      x.restSec != null && `rest ${x.restSec} s`, boundsWords(x.bounds),
+      x.restSec != null && `rest ${x.restSec} s`,
       x.moves?.length && `moves ${x.moves.map((m) => `${m.id} ${m.seconds} s`).join(' + ')}`,
       x.cue && `cue "${flat(x.cue)}"`,
     ] : []),
@@ -107,7 +108,10 @@ function resultWords(log, full) {
   if (full) {
     return join([specWords(log.spec, true), [...sets].map(([step, rs]) => `step ${step} ${did(rs)}`).join('; ')], ' | ');
   }
-  if (sets.size === 0) return specWords({ groups: log.spec.groups, warmup: log.spec.warmup });
+  if (sets.size === 0) {
+    const bare = (steps) => (steps || []).map(({ bounds: _b, ...x }) => x);
+    return specWords({ warmup: bare(log.spec.warmup), groups: log.spec.groups.map((g) => ({ ...g, steps: bare(g.steps) })) });
+  }
   return workSteps(log.spec).map(({ bounds: _b, ...x }) => join([stepWords(x, x.at), sets.has(x.at) && did(sets.get(x.at))], ': ')).join('; ');
 }
 

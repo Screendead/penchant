@@ -10,7 +10,6 @@ const talk = require('./coach_talk.js');
 const { PARTS } = require('./coach/brief.js');
 const { EVIDENCE, GUIDES, READS, askedFor, preload, sectionsOf } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
-const { fullRequest } = require('./tools/coach-full-request.js');
 
 const request = () => JSON.parse(JSON.stringify({
   v: 1,
@@ -49,17 +48,16 @@ test('the evidence bundle and the prompt hold none of the removed screen\'s word
 });
 
 // Turns of every kind, and people whose answers change what a guide brings.
-const turns = () => {
-  const full = fullRequest({ text: 'Morning.' });
-  const told = (id, a) => ({
-    ...full, intake: { ...full.intake, answers: [...full.intake.answers.filter((x) => x.id !== id), { id, section: 'body', q: 'Asked.', a }] },
-  });
-  return [
-    ...['message', 'afterSession', 'weekStart', 'verdictDue', 'quiet', 'checkIn', 'intakeDone'].map((t) => ({ ...full, triggers: [t] })),
-    told('body.pregnancy', 'Pregnant: second trimester'), told('body.pregnancy', 'I had a baby in the last year'),
-    told('body.menopause', 'Past it'), told('health.hrMeds', 'Yes'), request(), train2(),
-  ];
+const told = (id, a) => {
+  const r = request();
+  r.intake.answers = [...(r.intake.answers || []), { id, section: 'body', q: 'Asked.', a }];
+  return r;
 };
+const turns = () => [
+  ...['message', 'afterSession', 'weekStart', 'verdictDue', 'quiet', 'checkIn', 'intakeDone'].map((t) => ({ ...request(), triggers: [t] })),
+  told('body.pregnancy', 'Pregnant: second trimester'), told('body.pregnancy', 'I had a baby in the last year'),
+  told('body.menopause', 'Past it'), told('health.hrMeds', 'Yes'), train2(),
+];
 
 test('the tools and system prompt are byte-identical for every turn of a model', () => {
   const prefix = (input) => JSON.stringify([talk.messageRequest(input).system, talk.messageRequest(input).tools]);
@@ -96,9 +94,14 @@ test('a turn comes with its guides, and a breach turn with no other', () => {
   assert.deepEqual(asks('Should I buy a kettlebell?'), ['buying']);
   assert.deepEqual(asks('Skipping today. Slept badly.'), []);
   assert.deepEqual(askedFor({ ...train2(), text: 'Plan my week.' }), []);
-  const meds = fullRequest({ text: 'Morning.' });
-  meds.intake.answers.find((a) => a.id === 'health.hrMeds').a = 'Yes';
-  assert.ok(preload(meds).includes('body'));
+  assert.deepEqual(preload(told('health.hrMeds', 'Yes')), ['body']);
+  assert.deepEqual(preload(told('body.menopause', 'Past it')), []);
+  assert.ok(preload({ ...told('body.menopause', 'Past it'), triggers: ['weekStart'] }).includes('body'));
+});
+
+test('the plan in the brief shows each step\'s number, dose and bounds', () => {
+  const stands = talk.messageRequest(train2()).messages[0].content[1].text;
+  assert.match(stands, /1 goblet-squat-db 3x8-12 @10 kg, bounds kg 7\.5-12\.5, reps from 5/);
 });
 
 test('a first message holds its guides and stays within the breakpoints the API takes', () => {
