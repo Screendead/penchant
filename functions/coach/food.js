@@ -302,7 +302,7 @@ class FoodState {
         continue;
       }
       const food = this.named(i.food);
-      if (food == null) return { why: 'no_food', hint: `${i.food.trim()} is not among their saved foods` };
+      if (food == null) return { why: 'no_food', hint: `${i.food.trim()} is not among their saved foods${this.foods.length ? `: ${this.foods.map((f) => f.name).join(', ')}` : ''}` };
       const of = amountOf(food, i.amount, i.unit);
       if (of == null || of > MAX_AMOUNT) {
         return { why: 'unit', hint: `${food.name} is measured in ${food.unit}${sizes(food) ? `; ${sizes(food)}` : ' and has no serving or pack size'}` };

@@ -804,6 +804,8 @@ test('an app without train3 is refused the food actions', async () => {
   assert.deepEqual(turn.types, ['log_meal']);
   assert.match(results(1)[0], /^Refused: needs_update/);
   assert.equal(results(1)[2], 'Accepted.');
+  const old = await turnOf(request(), [use('a', 'log_meal', { day: '2026-12-08' }), use('b', 'log_meal', { day: '2026-11-01', text: 'Soup' })]);
+  assert.deepEqual(old.results(1), ['Refused: shape.', 'Refused: too_old (more than 13 days back).']);
 });
 
 test('a food saved and eaten in one turn gives the totals, the meal\'s and the day\'s', async () => {
@@ -861,6 +863,14 @@ test('a guide that came with the words alone gives its evidence when opened', as
   assert.ok(results(1)[0].includes(EVIDENCE.get('6.3').text) && !results(1)[0].includes(GUIDES3.food.rules));
 });
 
+test('opening the food guide from a turn about something else brings the log and the saved foods', async () => {
+  const r = food({ text: 'Skipping tomorrow.', chat: [], meals: { recent: [], guide: [] } });
+  delete r.photos;
+  const { sent, results } = await turnOf(r, [use('a', 'open_guide', { names: ['food'] })]);
+  assert.match(sent[0].messages[0].content[1].text, /look_up has the rest: .*\bmeals\b/);
+  for (const part of ['Reading a label', 'Saved foods', 'Totals by day', r.food.foods[0].name]) assert.ok(results(1)[0].includes(part), part);
+});
+
 test('a photo from the album stops the turn with nothing applied, once', async () => {
   const look = (...photos) => use('s', 'see_photos', { photos });
   const meal = use('m', 'remember', { note: 'Likes skyr.', topic: 'food' });
@@ -904,5 +914,10 @@ test('the food log and the album are shown only where food or photos come up', (
   assert.deepEqual(shown({ text: 'Skipping tomorrow.', chat: [] }), [false, false, false]);
   assert.deepEqual(shown({ text: 'Two slices of toast.', chat: [] }), all);
   assert.deepEqual(shown({ text: 'About half.', chat: [{ role: 'coach', text: 'How much of the pack?' }] }), all);
+  assert.deepEqual(shown({ text: 'Same granola as yesterday.', chat: [] }), [false, false, false]);
+  const saved = food().food;
+  saved.foods[0].name = 'Honey Granola';
+  assert.deepEqual(shown({ text: 'Same granola as yesterday.', chat: [], food: saved }), all);
+  assert.deepEqual(shown({ triggers: ['retry'], retryOf: 'message', text: 'Two slices of toast.', chat: [] }), all);
   assert.deepEqual(shown({ triggers: ['weekStart'], chat: [{ role: 'person', text: 'I ate a pack.' }] }), [false, false, false]);
 });

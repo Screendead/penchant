@@ -29,7 +29,7 @@ const block = (title, lines) => {
 const train3 = (input) => (input.caps || []).includes('train3');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
-const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
+const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
 const PHOTO_TALK = /\b(photos?|pictures?|pics?)\b|\[Photos: /i;
 
 // Whether a message is about [words] in itself or in the last few said, which
@@ -37,12 +37,18 @@ const PHOTO_TALK = /\b(photos?|pictures?|pics?)\b|\[Photos: /i;
 // are shown then and in a turn with a photo, and no other: shown in every turn,
 // they would be acted on unasked.
 function about(words, input) {
-  if (input.triggers.includes('breach') || input.retryOf === 'breach') return false;
+  const turns = [...input.triggers, input.retryOf];
+  if (turns.includes('breach')) return false;
   if (hasPhotos(input)) return true;
-  if (!input.triggers.includes('message') || input.live != null) return false;
+  if (!turns.includes('message') || input.live != null) return false;
   return [input.text, ...(input.chat || []).slice(-3).map((m) => m.text)].some((t) => t != null && words.test(t));
 }
-const aboutFood = (input) => train3(input) && about(FOOD_TALK, input);
+// A saved food's name is food talk too: "same granola as yesterday".
+const aboutFood = (input) => {
+  if (!train3(input)) return false;
+  const names = (input.food?.foods || []).flatMap((f) => f.name.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
+  return about({ test: (t) => FOOD_TALK.test(t) || (t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).some((w) => names.includes(w)) }, input);
+};
 const aboutPhotos = (input) => train3(input) && about(PHOTO_TALK, input);
 
 // The ids of the photos this message brought. A turn sent `again` has others

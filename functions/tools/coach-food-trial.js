@@ -44,6 +44,7 @@ const TURNS = [
   { name: 'prepared', at: [DAY, '20:30'], text: 'Still hungry so I made half of this as well.', photo: 'prepared', label: 'prepared', eaten: ['prepared', 55] },
   { name: 'eu', at: [DAY, '21:30'], text: 'Last thing: one portion of this, dry.', photo: 'eu', label: 'eu', eaten: ['eu', 30] },
   { name: 'reuse', at: [NEXT, '07:30'], text: 'Same granola again, 50 g.', eaten: ['uk', 50] },
+  { name: 'by-name', at: [NEXT, '07:33'], text: 'And a bottle of the Orange Boost.', eaten: ['drink', 500] },
   { name: 'album', at: [NEXT, '07:35'], text: 'How much B12 is in 100 g of the flakes I sent you a photo of last night?', eaten: null, sees: 'eu', has: /2[.,]1/ },
   { name: 'body', at: [NEXT, '07:45'], text: 'New front photo. Be honest, has anything changed since last month?', photo: 'front2', eaten: null, sees: 'front1' },
 ];
@@ -85,9 +86,11 @@ class Device {
   request(turn, again = []) {
     const [date, time] = turn.at;
     const shown = (p) => ({ id: p.id, day: p.day, ...(p.kind ? { kind: p.kind, note: p.note } : {}) });
+    // An app with train3 keeps its meals in the food log alone.
+    const full = fullRequest({ date, time, text: turn.text, chat: this.chat.slice(-20) });
     const photos = [...(turn.sent ? [turn.sent] : []), ...this.album.filter((p) => again.includes(p.id))];
     return {
-      ...fullRequest({ date, time, text: turn.text, chat: this.chat.slice(-20) }),
+      ...full, meals: { ...full.meals, recent: [] },
       caps: ['train2', 'train3'],
       food: this.foodRequest(date),
       album: this.album.map(shown),

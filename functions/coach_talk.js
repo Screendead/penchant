@@ -1726,7 +1726,7 @@ const HINTS = {
 // the kg it gave.
 function hintFor(why, a, menu, context) {
   if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
-  if (FOOD_TYPES.includes(a?.type)) {
+  if (train3(context) && FOOD_TYPES.includes(a?.type)) {
     if (why === 'too_old') return 'more than 6 days back';
     if (why === 'shape') return FOOD_WORDS[a.type];
   }
