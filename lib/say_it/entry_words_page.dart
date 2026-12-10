@@ -10,12 +10,12 @@ import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/trigger_tree.dart';
 import 'package:tracker/data/vice.dart';
-import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/habit_summary_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -247,6 +247,7 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
       return;
     }
     final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
+    final OneEvent events = ref.read(oneEventProvider);
     final DateTime now = clock.now();
     setState(() => _saving = true);
     final List<({String id, String entry})> saved =
@@ -254,8 +255,6 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
     for (final DraftEntry d in drafts) {
       // An edit cannot move an entry past now; the clock may have.
       final DateTime at = d.at.isAfter(now) ? now : d.at;
-      final StoredMeasure m = storedMeasure(d.amount);
-      final String id = writes.newActivityID();
       final String entry = describeActivity(
         d.vice.name,
         d.vice.unit,
@@ -263,23 +262,18 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
         at,
         alwaysUse24HourFormat: h24,
       );
-      final SentWrite write = writes.recordActivity(
-        id,
-        ownerID: user.uid,
-        viceID: d.vice.id,
-        quantity: m.quantity,
-        amount: m.amount,
-        createdAt: at,
+      final LoggedEvent logged = events.tap(
+        vice: d.vice,
+        amount: d.amount,
+        at: at,
         triggers: d.triggers,
         note: d.note,
-        loggedVia: _mode == EntryMode.now
-            ? LoggedVia.spoken
-            : LoggedVia.caughtUp,
+        via: _mode == EntryMode.now ? LoggedVia.spoken : LoggedVia.caughtUp,
       );
-      saved.add((id: id, entry: entry));
+      saved.add((id: logged.id, entry: entry));
       unawaited(
         rejected
-            .settle(write, 'Not saved: $entry')
+            .settle(logged.sent!, 'Not saved: $entry')
             .then<void>(
               (_) {},
               onError: (Object e, StackTrace stack) {

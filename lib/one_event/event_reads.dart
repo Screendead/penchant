@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/data/read_document.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -17,8 +18,8 @@ import 'package:tracker/writes/tracker_writes.dart';
 
 abstract interface class EventReads {
   /// The entries of [ids] that are there and open here: this device's copy,
-  /// or the server's where it has none. [fresh] asks the server first for any
-  /// this device is not still sending.
+  /// or the server's where it has none. [fresh] asks the server first, but for
+  /// one this device is still sending.
   Future<List<ViceActivity>> entries(
     String uid,
     Iterable<String> ids, {
@@ -61,42 +62,37 @@ class FirestoreEventReads implements EventReads {
     bool fresh = false,
   }) async => <ViceActivity>[
     for (final ViceActivity? a in await Future.wait(<Future<ViceActivity?>>[
-      for (final String id in ids.toSet()) _entry(uid, id, fresh),
+      for (final String id in ids.toSet()) _entry(id, fresh),
     ]))
       if (a != null && !a.locked) a,
   ];
 
-  Future<ViceActivity?> _entry(String uid, String id, bool fresh) async {
-    final SealedOpener opener = SealedOpener(_sealer);
-    ViceActivity? here;
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> doc = await _firestore
-          .collection('activities')
-          .doc(id)
-          .get(const GetOptions(source: Source.cache));
-      if (doc.data() case final Map<String, dynamic> data) {
-        here = await ViceActivity.open(doc, data, opener);
+  Future<ViceActivity?> _entry(String id, bool fresh) async {
+    final DocumentReference<Map<String, dynamic>> doc = _firestore
+        .collection('activities')
+        .doc(id);
+    Map<String, dynamic>? data;
+    if (!fresh) {
+      try {
+        data = (await doc.get(const GetOptions(source: Source.cache))).data();
+      } on FirebaseException {
+        // Not on this device.
       }
-    } on FirebaseException {
-      // Not on this device.
     }
-    if (here != null && (!fresh || here.pending)) return here;
     try {
-      final Map<String, Object?>? data = await _writes
-          .serverDocument('activities', id, ownerID: uid)
-          .timeout(writeTimeout);
-      return data == null
-          ? null
-          : ViceActivity.fromJson(
-              id: id,
-              json: data,
-              opened: await opener.open('activities', id, data),
-            );
+      data ??= await readDocument(doc).timeout(writeTimeout);
     } on FirebaseException {
-      return here;
+      return null;
     } on TimeoutException {
-      return here;
+      return null;
     }
+    return data == null
+        ? null
+        : ViceActivity.fromJson(
+            id: id,
+            json: data,
+            opened: await SealedOpener(_sealer).open('activities', id, data),
+          );
   }
 
   @override

@@ -12,6 +12,7 @@ import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/category.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/updated_at.dart';
+import 'package:tracker/train/food/meal.dart' show MealVia;
 
 /// The collections restore can write, in the order it writes them: vices
 /// first, since the rules' `ownsVice` reads the stored vice with `get()`,
@@ -220,8 +221,17 @@ Future<RestorePlan> planRestore(
     for (final StoredDocument doc
         in backup.collections[collection] ?? const <StoredDocument>[]) {
       try {
+        Uint8List? file;
+        String from = collection;
+        if (fileEnvelopeCollections.contains(collection)) {
+          file = await _openFile(collection, doc, source);
+          // A tap's meal has its entry's id.
+          if (collection == mealsCollection && _isTap(_jsonIn(file))) {
+            from = 'activities';
+          }
+        }
         final String id = restoredID(
-          collection,
+          from,
           doc,
           sourceUid: sourceUid,
           destinationUid: destinationUid,
@@ -231,11 +241,10 @@ Future<RestorePlan> planRestore(
           doc.data,
           viceIDs,
         );
-        final Blob sealed = fileEnvelopeCollections.contains(collection)
+        final Blob sealed = file != null
             ? await _resealFile(
                 collection,
-                doc,
-                source,
+                file,
                 destination,
                 id: id,
                 sourceUid: sourceUid,
@@ -368,31 +377,48 @@ Future<Map<String, Object?>> _content(
   };
 }
 
-// A file envelope, opened at its old path and sealed again for the new one.
-// The coach state names other documents by id, which [restoredStateBytes]
-// renames; a meal passes on unchanged.
-Future<Blob> _resealFile(
+// A file envelope opened at its old path.
+Future<Uint8List> _openFile(
   String collection,
   StoredDocument doc,
   JournalFieldSealer source,
-  FieldSealer destination, {
-  required String id,
-  required String sourceUid,
-  required String destinationUid,
-}) async {
+) async {
   final Object? envelope = doc.data[sealedField];
   if (envelope is! Blob) {
     throw const _Skip(SkipReason.earlierKey);
   }
-  final Uint8List bytes;
   try {
-    bytes = await source.openFile(
+    return await source.openFile(
       envelope.bytes,
       context: sealContext(collection, doc.id),
     );
   } on Object {
     throw const _Skip(SkipReason.earlierKey);
   }
+}
+
+Map<String, dynamic>? _jsonIn(List<int> bytes) {
+  try {
+    final Object? json = jsonDecode(utf8.decode(bytes));
+    return json is Map<String, dynamic> ? json : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+bool _isTap(Object? meal) =>
+    meal is Map<String, dynamic> && meal['via'] == MealVia.tap.name;
+
+// Seals a file's bytes again for its new path. The coach state and a meal
+// name other documents by id, which are renamed as those are.
+Future<Blob> _resealFile(
+  String collection,
+  Uint8List bytes,
+  FieldSealer destination, {
+  required String id,
+  required String sourceUid,
+  required String destinationUid,
+}) async {
   if (destination is! FileSealer) {
     throw StateError('The destination key cannot seal a file envelope');
   }
@@ -404,15 +430,109 @@ Future<Blob> _resealFile(
               sourceUid: sourceUid,
               destinationUid: destinationUid,
             )
+          : collection == mealsCollection
+          ? _restoredMeal(bytes, _Renames(sourceUid, destinationUid))
           : bytes,
       context: sealContext(collection, id),
     ),
   );
 }
 
+List<int> _restoredMeal(List<int> bytes, _Renames to) {
+  final Map<String, dynamic>? json = _jsonIn(bytes);
+  if (json == null) return bytes;
+  to.meal(json);
+  return utf8.encode(jsonEncode(json));
+}
+
+// Renames in place, as [restoredID] renames the documents, the ids one
+// document's JSON holds of others (docs/fitness/one-event.md). A habit or an
+// entry the backup does not hold stays a name of nothing.
+class _Renames {
+  const _Renames(this.sourceUid, this.destinationUid);
+
+  final String sourceUid;
+  final String destinationUid;
+
+  String id(String collection, String old) => restoredID(
+    collection,
+    (id: old, data: const <String, dynamic>{}),
+    sourceUid: sourceUid,
+    destinationUid: destinationUid,
+  );
+
+  void _field(Object? json, String field, String collection) {
+    if (json is! Map<String, dynamic>) return;
+    if (json[field] case final String old) json[field] = id(collection, old);
+  }
+
+  static List<dynamic> _list(Object? json, String field) =>
+      switch (json is Map<String, dynamic> ? json[field] : null) {
+        final List<dynamic> l => l,
+        _ => const <dynamic>[],
+      };
+
+  void meal(Object? json) {
+    for (final Object? item in _list(json, 'items')) {
+      for (final Object? count in _list(item, 'counts')) {
+        _field(count, 'habit', 'vices');
+        _field(count, 'entry', 'activities');
+      }
+    }
+  }
+
+  void food(Object? json) {
+    if (json is! Map<String, dynamic>) return;
+    for (final Object? h in _list(json['counts'], 'habits')) {
+      _field(h, 'habit', 'vices');
+    }
+  }
+
+  void undo(Object? json) {
+    if (json is! Map<String, dynamic>) return;
+    if (json['changes'] case {'foods': final Object? foods}) {
+      _list(foods, 'add').forEach(food);
+      for (final Object? dropped in _list(foods, 'drop')) {
+        if (dropped is Map<String, dynamic>) food(dropped['v']);
+      }
+    }
+    final Object? of = json['meal'];
+    if (of is! Map<String, dynamic>) return;
+    _field(of, 'doc', _isTap(of['was']) ? 'activities' : mealsCollection);
+    meal(of['was']);
+    for (final Object? entry in _list(of, 'entries')) {
+      if (entry is! Map<String, dynamic>) continue;
+      for (final String side in <String>['was', 'now']) {
+        _field(entry[side], 'id', 'activities');
+        _field(entry[side], 'habit', 'vices');
+      }
+    }
+    for (final Object? tap in _list(of, 'taps')) {
+      _field(tap, 'doc', 'activities');
+      if (tap is Map<String, dynamic>) meal(tap['was']);
+    }
+  }
+
+  void state(Map<String, dynamic> json) {
+    _list(json, 'foods').forEach(food);
+    if (json['usuals'] case final Map<String, dynamic> usuals) {
+      json['usuals'] = <String, dynamic>{
+        for (final MapEntry<String, dynamic> e in usuals.entries)
+          id('vices', e.key): e.value,
+      };
+    }
+    if (json['unshared'] case final List<dynamic> unshared) {
+      json['unshared'] = <dynamic>[
+        for (final Object? h in unshared) h is String ? id('vices', h) : h,
+      ];
+    }
+    _list(json, 'undos').forEach(undo);
+  }
+}
+
 /// The coach state's JSON [bytes] with each verdict's and commendation's
-/// `messageId`, and the meal each undo names, renamed as [restoredID] renames
-/// the document, and `rev` 1. The photo album goes, with the undos that name
+/// `messageId`, and every habit, entry and meal named, renamed as
+/// [restoredID] renames the document, and `rev` 1. The photo album goes, with the undos that name
 /// a photo: a backup holds no photos. Bytes that are not a JSON map pass on
 /// unchanged.
 List<int> restoredStateBytes(
@@ -420,13 +540,8 @@ List<int> restoredStateBytes(
   required String sourceUid,
   required String destinationUid,
 }) {
-  final Object? json;
-  try {
-    json = jsonDecode(utf8.decode(bytes));
-  } on FormatException {
-    return bytes;
-  }
-  if (json is! Map<String, dynamic>) {
+  final Map<String, dynamic>? json = _jsonIn(bytes);
+  if (json == null) {
     return bytes;
   }
   for (final String records in <String>['verdicts', 'commendations']) {
@@ -453,19 +568,8 @@ List<int> restoredStateBytes(
           u['changes'] is Map<String, dynamic> &&
           (u['changes'] as Map<String, dynamic>).containsKey('album'),
     );
-    for (final Object? u in undos) {
-      final Object? meal = u is Map<String, dynamic> ? u['meal'] : null;
-      if (meal is! Map<String, dynamic>) continue;
-      final Object? doc = meal['doc'];
-      if (doc is! String) continue;
-      meal['doc'] = restoredID(
-        'meals',
-        (id: doc, data: const <String, dynamic>{}),
-        sourceUid: sourceUid,
-        destinationUid: destinationUid,
-      );
-    }
   }
+  _Renames(sourceUid, destinationUid).state(json);
   if (json.containsKey('rev')) {
     json['rev'] = 1;
   }

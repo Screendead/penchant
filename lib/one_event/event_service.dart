@@ -158,7 +158,6 @@ class EventService implements OneEvent {
   // ---------------------------------------------------------------- writes
 
   void _refuseUnwritable(EventChange c) {
-    if (c.isEmpty) return;
     if (_uid == null || !_writes.canCreate) {
       throw const CoachStateRefused('no_key');
     }
@@ -171,6 +170,7 @@ class EventService implements OneEvent {
   Future<void> write(EventChange change) => _next(() => _write(change));
 
   Future<void> _write(EventChange c, {bool quiet = false}) async {
+    if (c.isEmpty) return;
     _refuseUnwritable(c);
     for (final EntryChange e in c.entries) {
       unawaited(_follow(_entry(e), _what(e), quiet: quiet));
@@ -392,7 +392,21 @@ class EventService implements OneEvent {
     );
   }
 
+  // Never an error: the log is made, and this only adds to what is said of it.
   Future<CoachHas?> _coachHas(
+    String id,
+    Set<String> habits,
+    DateTime at,
+  ) async {
+    try {
+      return await _findCoachs(id, habits, at);
+    } on Object catch (e, stack) {
+      reportError(e, stack, context: 'while looking for the coach’s own');
+      return null;
+    }
+  }
+
+  Future<CoachHas?> _findCoachs(
     String id,
     Set<String> habits,
     DateTime at,
@@ -615,7 +629,14 @@ class EventService implements OneEvent {
     return sent;
   }
 
-  Future<EventChange> _rest(String entry) async {
+  Future<EventChange> _rest(String entry, {DateTime? at}) async {
+    if (at != null &&
+        _state.joins &&
+        _book.meal(entry) == null &&
+        daysBetween(at, clock.now()) >= mealLogDays) {
+      final LoggedMeal? old = await _ref.read(mealStoreProvider).read(entry);
+      if (old != null) _just[entry] = (clock.now(), old);
+    }
     final (EventChange, EventDesk)? done = await _step(
       (EventBook b) => <String>{..._named(b[entry]?.meal)}..remove(entry),
       (EventDesk desk, _) {
@@ -628,8 +649,8 @@ class EventService implements OneEvent {
   }
 
   @override
-  EventEdit deleteRest(String entry) {
-    final Future<EventChange> rest = _rest(entry).catchError((
+  EventEdit deleteRest(String entry, {DateTime? at}) {
+    final Future<EventChange> rest = _rest(entry, at: at).catchError((
       Object e,
       StackTrace stack,
     ) {

@@ -7,6 +7,7 @@ import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/queued_log.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/widget_bridge/widget_bridge.dart';
@@ -40,6 +41,8 @@ typedef FlushLeft = ({DateTime? next, bool refused, bool unacknowledged});
 /// for a flush that has it, and counts as unacknowledged.
 ///
 /// [writeNow] names logs to write inside their Undo hold (readyLogs).
+/// [onDeleted] hears of each entry deleted and [onLogged] of any made: what was
+/// eaten with them is the app's to change, never a background engine's.
 Future<FlushLeft> flushQueuedLogs({
   required WidgetBridge bridge,
   required TrackerWrites writes,
@@ -48,6 +51,8 @@ Future<FlushLeft> flushQueuedLogs({
   required DateTime now,
   bool inBackground = false,
   Set<String> writeNow = const <String>{},
+  void Function(String activityID)? onDeleted,
+  VoidCallback? onLogged,
 }) async {
   final ({List<QueuedLog> ready, List<QueuedLog> cancelled, DateTime? next})
   batch = readyLogs(
@@ -71,6 +76,7 @@ Future<FlushLeft> flushQueuedLogs({
         switch (written) {
           case _Written.done:
             done.add(log);
+            if (log.op == QueuedLogOp.delete) onDeleted?.call(log.id);
           case _Written.refused:
             refused = true;
           case _Written.unacknowledged:
@@ -80,6 +86,11 @@ Future<FlushLeft> flushQueuedLogs({
   ]);
   if (done.isNotEmpty) {
     await bridge.removeLogs(done);
+  }
+  if (done.any(
+    (QueuedLog l) => l.op == QueuedLogOp.log && !batch.cancelled.contains(l),
+  )) {
+    onLogged?.call();
   }
   return (next: batch.next, refused: refused, unacknowledged: unacknowledged);
 }
@@ -192,6 +203,17 @@ class WidgetLogFlusher {
   void _dispose() => _disposed = true;
 }
 
+/// Counts the app's flushes that wrote a log, for what is done after one.
+final NotifierProvider<WidgetLogsWritten, int> widgetLogsWrittenProvider =
+    NotifierProvider<WidgetLogsWritten, int>(WidgetLogsWritten.new);
+
+class WidgetLogsWritten extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void add() => state++;
+}
+
 /// Writes the widgets' queued logs while someone is signed in with the journal
 /// key loaded: at once, on every resume, when a held-back log comes due, and
 /// when native asks (a log queued while the app runs, or a background
@@ -229,6 +251,8 @@ final widgetLogFlushProvider = Provider<WidgetLogFlusher?>((ref) {
         uid: uid,
         now: DateTime.now(),
         writeNow: writeNow,
+        onDeleted: (String id) => ref.read(oneEventProvider).deleteRest(id),
+        onLogged: () => ref.read(widgetLogsWrittenProvider.notifier).add(),
       )).next;
       due?.cancel();
       if (next != null && !disposed) {
