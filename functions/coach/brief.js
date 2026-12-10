@@ -5,7 +5,7 @@
 // cache, and the bulky rest in PARTS for look_up and the guides. The
 // server's checks read the request itself, never this.
 
-const { KEYS, LABEL, nutrientWords } = require('./food.js');
+const { KEYS, LABEL, LEAVES_OUT, nutrientWords, totalsOf } = require('./food.js');
 
 const DAY_MS = 86400000;
 const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
@@ -27,9 +27,12 @@ const block = (title, lines) => {
 
 // Whether the app, by its caps, takes photos and food (coach-food-photos.md).
 const train3 = (input) => (input.caps || []).includes('train3');
+// And what was logged since the coach last spoke (one-event.md).
+const train4 = (input) => train3(input) && input.caps.includes('train4');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
 const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
+const MORE_TALK = /\b(another|one more|a second)\b/i;
 const PHOTO_TALK = /\b(photos?|pictures?|pics?)\b|\[Photos: /i;
 
 // Whether a message is about [words] in itself or in the last few said, which
@@ -47,9 +50,12 @@ function about(words, input) {
 const aboutFood = (input) => {
   if (!train3(input)) return false;
   const names = (input.food?.foods || []).flatMap((f) => f.name.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
-  return about({ test: (t) => FOOD_TALK.test(t) || (t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).some((w) => names.includes(w)) }, input);
+  return about({ test: (t) => FOOD_TALK.test(t) || (freshMeals(input).length > 0 && MORE_TALK.test(t)) || (t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).some((w) => names.includes(w)) }, input);
 };
 const aboutPhotos = (input) => train3(input) && about(PHOTO_TALK, input);
+
+// The meals logged since the coach's last message, oldest first.
+const freshMeals = (input) => (input.food?.new ? input.food.meals.filter((m) => input.food.new.includes(m.id)) : []);
 
 // The ids of the photos this message brought. A turn sent `again` has others
 // from the album beside them, which its own line in the chat does not name.
@@ -229,9 +235,10 @@ const workoutWords = (w) => join([
 // The food log (coach-food-photos.md), its totals worked out by the device.
 const partly = (d) => new Set(Object.keys(d.known || {}));
 const HEADLINE = ['kcal', 'proteinG'];
-const foodDay = (d, keys) => `${dated(d.date)}: ${nutrientWords(d.totals, keys, partly(d)) || 'nothing logged'}`;
+const DRUGS = ['caffeineMg', 'alcoholG'];
+const foodDay = (d, keys) => `${dated(d.date)}: ${nutrientWords(d.totals, keys, partly(d)) || 'nothing logged'}${d.partial ? `, which ${LEAVES_OUT}` : ''}`;
 const itemWords = (i) => {
-  const figures = join([i.est && 'estimate', nutrientWords(i, HEADLINE)], ', ');
+  const figures = join([i.tap && 'tapped', i.est && 'estimate', nutrientWords(i, [...HEADLINE, ...DRUGS])], ', ');
   return `${i.amount} ${i.unit} ${flat(i.name)}${figures ? ` (${figures})` : ''}`;
 };
 const loggedWords = (m) => `${m.id} ${dated(m.day)}${m.time ? ` ${m.time}` : ''} "${flat(m.text)}"${m.items.length ? `: ${m.items.map(itemWords).join(', ')}` : ''}`;
@@ -239,6 +246,35 @@ const savedWords = (f, keys) => `${join([
   `${flat(f.name)}${f.brand ? ` (${flat(f.brand)})` : ''}, per 100 ${f.unit}: ${nutrientWords(f.per100, keys) || 'no figures'}`,
   f.serving != null && `serving ${f.serving} ${f.unit}`, f.pack != null && `pack ${f.pack} ${f.unit}`, f.source === 'estimate' && 'estimate',
 ], ', ')}`;
+
+// [meals] in one line's figures: what is eaten, and caffeine and alcohol
+// where there is any.
+function sumWords(meals) {
+  const { sum, known } = totalsOf(meals.flatMap((m) => m.items));
+  return nutrientWords(sum, [...HEADLINE, ...DRUGS.filter((k) => sum[k] > 0)], new Set(HEADLINE.filter((k) => known[k] < 1)));
+}
+
+const MAX_FRESH = 12;
+
+// What was logged since the coach last spoke. Its title carries the rule, so
+// that a turn with nothing new holds no word of it: a standing rule or an
+// empty line had the coach bring food up unasked. [ids]: the turn is about
+// food, where a meal may need correcting.
+function freshWords(input, ids) {
+  const fresh = freshMeals(input);
+  const shown = fresh.slice(-MAX_FRESH);
+  const rest = fresh.slice(0, -MAX_FRESH);
+  const when = (m) => join([m.day === input.now.date ? 'today' : dated(m.day), m.time], ' ');
+  return block('In their food log since you last spoke, counted already. Background, not news: leave it out of your message unless it changes what you are ' +
+    'telling them anyway', [
+    rest.length > 0 && `${rest.length} more before these: ${sumWords(rest) || 'no figures'}`,
+    ...shown.map((m) => join([
+      `${ids ? `${m.id} ` : ''}${when(m)} ${m.items.length ? m.items.map((i) => `${i.amount} ${i.unit} ${flat(i.name)}`).join(' + ') : flat(m.text)}`,
+      m.items.some((i) => i.tap) && 'tapped', sumWords([m]),
+    ], ', ')),
+    fresh.length > 0 && input.food.today.partial && `Today's log ${LEAVES_OUT}.`,
+  ]);
+}
 
 // What the brief leaves out: {holds (for look_up's description, so never
 // varying), title, words(input): the part, or null when there is none}.
@@ -518,12 +554,13 @@ function liveWords(live) {
 
 function foodWords(input) {
   const { food } = input;
+  const above = freshMeals(input).slice(-MAX_FRESH);
   if (food == null) return 'Their food log could not be read for this turn: what they ate and their saved foods are missing.';
   return join([
     block('What they ate, kcal and protein (look_up meals has every figure)', [
       ...food.days.map((d) => foodDay(d, HEADLINE)), `${foodDay(food.today, LABEL)} so far today`,
     ]),
-    block('Meals logged yesterday and today, by id', food.meals.filter((m) => daysApart(m.day, input.now.date) <= 1).map(loggedWords)),
+    block(`${above.length ? 'Other meals' : 'Meals'} logged yesterday and today, by id`, food.meals.filter((m) => daysApart(m.day, input.now.date) <= 1 && !above.includes(m)).map(loggedWords)),
     block('Their saved foods, the last used first', food.foods.map((f) => savedWords(f, HEADLINE))),
   ], '\n\n');
 }
@@ -571,6 +608,7 @@ const TURN_WORDS = {
 
 function turn(input) {
   const said = input.text != null ? input.text.trim() : null;
+  const turns = [...input.triggers, input.retryOf];
   let chat = input.chat || [];
   const last = chat.at(-1);
   // A photo message ends in a line of its photos' ids, which this turn names.
@@ -585,6 +623,7 @@ function turn(input) {
     block('The conversation so far', chat.map((c) => `[${join([c.at, who[c.role]], ' ')}] ${flat(c.text)}`)),
     block('Applied last turn', (input.applied || []).map((a) => `${a.type}${a.summary ? `: ${flat(a.summary)}` : ''}`)),
     block('Refused last turn, so it did not happen', (input.refused || []).map((a) => `${a.type}: ${a.reason}`)),
+    !turns.includes('breach') && input.live == null && freshWords(input, aboutFood(input)),
     aboutFood(input) && foodWords(input),
     (aboutPhotos(input) || aboutFood(input)) && albumWords(input),
     liveWords(input.live),
@@ -596,4 +635,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, turn };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, turn };

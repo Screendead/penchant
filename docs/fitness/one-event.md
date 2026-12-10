@@ -77,8 +77,18 @@ the bar or the chat row. The tracker's entry sheet and Saved foods change all of
   since its last message (capability `train4`; without it the request is as it was).
 - A tap's item is left out, and out of the totals, when any habit it counts as is in `unshared`; that day then has
   `partial: true`. What the person told the coach is always there.
-- An item sent has `tap?: true`. No habit's name, id or count goes with it: "Share habits with your coach" still decides
-  that alone.
-- The server shows the new ones in the brief of every turn but a breach or a live one, at most 12 lines and then a count,
-  as things to know. The coach speaks of them only where they bear on what it is saying. `partial` is said as "leaves
-  something out", never guessed at.
+- An item sent has `tap?: true`, and `caffeineMg?` and `alcoholG?` where it has any: `food.meals` gave kcal and protein
+  alone, so the coach could not have known. No habit's name, id or count goes with it: "Share habits with your coach"
+  still decides that alone.
+- `new` sits in `food`, at most 60, and each is the `e<n>` of a meal in `food.meals`; `partial` sits on `food.today` or
+  an entry of `food.days`, whose `totals` may then be `{}`. All of these are refused as a request without both `train3`
+  and `train4`, and any other value of a flag than `true` is too.
+- `another` is an item's of `log_meal` alone: on `fix_meal`, or as anything but `true`, it is `shape`.
+- The server shows the new ones in the brief of every turn but a breach or a live one: the newest 12, a line each (when,
+  what, kcal, protein, caffeine and alcohol), and any before them as a count with their totals. They are background: the
+  coach speaks of them only where they bear on what it is saying. Nothing new, no line, and the rule is in the lines' own
+  title, so no other turn holds a word of it. `partial` is said as "leaves something out" wherever the day is shown or
+  totalled, with the rule beside it: never guessed at, never asked about.
+- A meal the coach was shown is never logged again: told about one, or sent its photo, it corrects that meal (`fix_meal`,
+  by its `e<n>`) or says it is in already. The match above is for what it could not see: a tap kept from it, or one that
+  landed while it was answering.
