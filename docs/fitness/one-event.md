@@ -48,7 +48,7 @@ usual whose food is gone is no usual, until the food is back. A restore re-point
 | A tap in the app (tile, fan, sheet, menu, Say it, Catch up) on a habit with a usual | The entry, its meal (`guess`), and an entry for each other habit the food counts as |
 | A widget, control, Siri, the Watch, the menu bar | The entry. The rest is completed when the app is next open |
 | The coach's `log_meal` with a saved food that has `counts` | The meal, and an entry for each habit |
-| Food picked from the Log button | The meal and its entries, offline too |
+| Food picked from the Log button, or a meal had again | The meal and its entries, offline too; a meal's items count as their foods do, or as they did then |
 
 - **No cost.** Nothing above calls Claude except what the person tells the coach. A tap never does.
 - **Completing** runs on open and on resume, for entries of a habit with a usual, made after the usual was set and in the
@@ -83,10 +83,11 @@ goes with that tap: it is never a candidate alone. Picking a food from the Log b
 ## Asked once
 
 A food with no `counts` is asked about the first time it is logged, on the device: what it counts as (the person's
-unarchived habits, preselected by category when one serving has 20 mg of caffeine or more, or 1 g of alcohol or more),
-how much of it is one, whether it is the usual for each habit (on when that habit has none), and whether the coach may
-see each tap (on). "None of these" is an answer. Never a blocking step: the log is already made, and the sheet opens from
-the bar or the chat row. The tracker's entry sheet and Saved foods change all of it later.
+unarchived habits: the one tapped, and one of a category when a serving has 20 mg of caffeine or more, or 1 g of alcohol
+or more, chosen by name where the category has several, never two of one category), how much of it is one, whether it is
+the usual for each habit (on only for the habit that was tapped or, from the coach, the one its name settled, and only
+when that habit has none; every other starts off), and whether the coach may see each tap (on). "None of these" is an
+answer. Never a blocking step: the log is already made, and the sheet opens from the bar or the chat row. The tracker's entry sheet and Saved foods change all of it later.
 
 ## What the coach gets
 
@@ -110,7 +111,9 @@ the bar or the chat row. The tracker's entry sheet and Saved foods change all of
   what, kcal, protein, caffeine and alcohol), and any before them as a count with their totals. They are background: the
   coach speaks of them only where they bear on what it is saying. Nothing new, no line, and the rule is in the lines' own
   title, so no other turn holds a word of it. `partial` is said as "leaves something out" wherever the day is shown or
-  totalled, with the rule beside it: never guessed at, never asked about.
+  totalled, its figures "at least", with the rule beside it: never guessed at, never asked about. Today's total is with
+  the lines only where they ask how they are doing: on every turn it had the coach talk of protein when they moved a run
+  (`functions/tools/coach-fresh-trial.js`, which to run again after a change to those words).
 - A meal the coach was shown is never logged again: told about one, or sent its photo, it corrects that meal (`fix_meal`,
   by its `e<n>`) or says it is in already. The match above is for what it could not see: a tap kept from it, or one that
   landed while it was answering.

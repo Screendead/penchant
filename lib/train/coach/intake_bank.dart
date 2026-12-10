@@ -708,9 +708,9 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     section: IntakeSection.habits,
     kind: IntakeKind.yesNo,
     text:
-        'Let the coach see your habits? It gets each habit’s name and daily '
-        'totals for 28 days, and what Insights found about how they go with '
-        'your sleep, heart and sessions. Never notes, tags, times or urges.',
+        'Let the coach see each habit’s name, 28 days of totals and what '
+        'Insights found? Not notes, tags, times or urges. Food and drink you '
+        'tap goes with your meals, with its time, and has its own switches.',
   ),
   IntakeQuestion(
     id: 'habits.worst',

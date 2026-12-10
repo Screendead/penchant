@@ -19,18 +19,19 @@ class CountsAnswer {
     this.unshared = const <String>{},
   });
 
-  /// What [state] holds for [food]. With nothing answered yet, [habits] are
-  /// ticked, each as its usual where the habit has none.
+  /// What [state] holds for [food]. With nothing answered yet, [ticked] gives
+  /// the habits, and the one whose usual it may start as.
   factory CountsAnswer.of(
     CoachState state,
     Food food, {
-    Iterable<String> habits = const <String>[],
+    Ticked ticked = const (habits: <String>{}, lead: null),
   }) {
     final FoodCounts? now = food.counts;
     final List<HabitAmount> counted =
         now?.habits ??
         <HabitAmount>[
-          for (final String h in habits.take(maxFoodHabits)) HabitAmount(h, 1),
+          for (final String h in ticked.habits.take(maxFoodHabits))
+            HabitAmount(h, 1),
         ];
     return CountsAnswer(
       size: now?.size ?? usualSize(food),
@@ -39,7 +40,7 @@ class CountsAnswer {
         for (final HabitAmount h in counted)
           if (switch (state.usualOf(h.habit)) {
             (usual: _, food: final Food f) => f.name == food.name,
-            null => now == null,
+            null => now == null && h.habit == ticked.lead,
           })
             h.habit,
       },
@@ -72,16 +73,17 @@ class CountsAnswer {
         );
 }
 
-/// The habits to tick before the person says: [known], then those its
+/// The habits ticked before the person says, and the one that led to the
+/// food: it alone starts as that habit's usual, where it has none.
+typedef Ticked = ({Set<String> habits, String? lead});
+
+/// What to tick before the person says: [tapped], which led here, then those its
 /// figures suggest ([likelyHabits]). Two habits of one kind are told apart by
 /// name, and neither is ticked when that says nothing, or one drink would
-/// count twice.
-Set<String> tickedFor(
-  Food food,
-  List<Vice> habits, {
-  Iterable<String> known = const <String>[],
-}) {
-  final Set<String> ticked = <String>{...known};
+/// count twice. With none tapped, the one habit the name settled leads.
+Ticked tickedFor(Food food, List<Vice> habits, {String? tapped}) {
+  final Set<String> ticked = <String>{?tapped};
+  final Set<String> byName = <String>{};
   final Set<ViceCategory> settled = <ViceCategory>{
     for (final Vice v in habits)
       if (ticked.contains(v.id)) v.category,
@@ -102,13 +104,19 @@ Set<String> tickedFor(
       for (final Vice v in likely)
         if (v.category == c) v,
     ];
-    final List<Vice> named = of.length == 1
-        ? of
-        : <Vice>[
-            for (final Vice v in of)
-              if (words(v.name).intersection(name).isNotEmpty) v,
-          ];
-    if (named.length == 1) ticked.add(named.single.id);
+    final List<Vice> named = <Vice>[
+      for (final Vice v in of)
+        if (words(v.name).intersection(name).isNotEmpty) v,
+    ];
+    if (named.length == 1) {
+      ticked.add(named.single.id);
+      byName.add(named.single.id);
+    } else if (of.length == 1) {
+      ticked.add(of.single.id);
+    }
   }
-  return ticked;
+  return (
+    habits: ticked,
+    lead: tapped ?? (byName.length == 1 ? byName.single : null),
+  );
 }

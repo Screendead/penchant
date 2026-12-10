@@ -97,7 +97,7 @@ class _CountsSheetState extends ConsumerState<CountsSheet> {
       return;
     }
     _amounts[v.id] = 1;
-    if (!widget.usuals.containsKey(v.id)) _usual.add(v.id);
+    if (widget.initial.usual.contains(v.id)) _usual.add(v.id);
   });
 
   void _save() {

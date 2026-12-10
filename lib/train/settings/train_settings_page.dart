@@ -154,9 +154,7 @@ class TrainSettingsPage extends ConsumerWidget {
   static const String notNow = 'Not now';
   static const String coachFoot =
       'When you message your coach, the same goes with your words. Never your '
-      'name, email, urges, check-ins or day notes. The weekly note on Train '
-      'sends your plan, the last two weeks’ sessions with your notes, the '
-      'meal guide and your question, only when you tap.';
+      'name, email, urges, check-ins or day notes.';
 
   /// Pushes the settings page.
   static Future<void> open(BuildContext context) => Navigator.of(

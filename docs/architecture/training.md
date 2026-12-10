@@ -441,10 +441,13 @@ intakes are `reference_intakes.dart`, from `evidence.md` §6.4. On the server `f
 arithmetic and checks and the totals each tool result gives, `guides/{food,photos}.md` the rules for reading a label and
 talking about a photo. After a change to either guide or to a food tool, draw the labels
 (`functions/tools/coach-food-photos.py`) and run `functions/tools/coach-food-trial.js`: it checks every saved figure.
+With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged since the coach last spoke, and
+`freshWords` in `functions/coach/brief.js` puts them in the turn as background. Its words decide whether the coach brings
+food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
-and `decide`, the second photos and food; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+`caps: ["train2", "train3", "train4"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+and `decide`, the second photos and food, the third the meals logged since the coach last spoke; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the callable 120 s,
@@ -608,10 +611,10 @@ Change, or "Your coach has one at 14:10" and Same one, or Add food for a habit o
 usual), `changeEntryFood` and `changeMealFood` the sheet that changes a food, `askCounts` the question asked once
 (`CountsSheet`), `sayEdit` one change with one Undo. `showFoodSheet(context)` (`food_sheet.dart`) logs food from
 anywhere: Photo and Say or type it go to the coach (`tellCoach`), a food had before is one tap, the last had first; a
-meal of several things is offered again only when none of it counts as a habit, since each entry needs a tap or a food of
-its own. `CoachMealRow` reads the meal as the log has it now, so a row follows a change made elsewhere, and "It was
+meal of several things is offered again whole (`OneEvent.logAgain`, with entries of its own). `CoachMealRow` reads the meal as the log has it now, so a row follows a change made elsewhere, and "It was
 another" goes once nothing names the tap. `tickedFor` ticks what a food probably counts as: with two habits of one kind
-it goes by name, else ticks neither, or one drink would count twice. The entry's sheet, a saved food, the habit form
+it goes by name, else ticks neither, or one drink would count twice; only the habit that led there
+starts with it as its usual. The entry's sheet, a saved food, the habit form
 (held until Save) and Settings' Coach page ("Each tap your coach sees", `tap_shares.dart`) change the answers later.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's

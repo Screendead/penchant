@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +18,7 @@ import 'package:tracker/train/food/ui/event_words.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_list.dart';
+import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/train/food/ui/pick_food.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
@@ -39,7 +39,15 @@ Future<void> showFoodSheet(BuildContext context) => showModalBottomSheet<void>(
 class FoodSheet extends ConsumerWidget {
   const FoodSheet({super.key});
 
-  Future<void> _pick(BuildContext context, WidgetRef ref, FoodAmount a) async {
+  // [ask] is a food never asked about, which the bar then offers to.
+  Future<void> _log(
+    BuildContext context,
+    WidgetRef ref,
+    Future<LoggedEvent> Function(OneEvent events) log, {
+    required String title,
+    required String figures,
+    Food? ask,
+  }) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final NavigatorState navigator = Navigator.of(context);
     final OneEvent events = ref.read(oneEventProvider);
@@ -49,16 +57,15 @@ class FoodSheet extends ConsumerWidget {
     }
 
     try {
-      final LoggedEvent event = await events.pickFood(a.food, a.amount, a.unit);
+      final LoggedEvent event = await log(events);
       if (!messenger.mounted || !navigator.mounted) return;
       final LoggedMeal? meal = event.meal;
-      final String figures = a.figures().replaceAll(' · ', ', ');
       final String counted = countedText(navigator.context, <CountedHabit>[
         for (final ItemCount c in event.also)
           (habit: c.habit, amount: c.amount),
       ]);
       final String detail = <String>[
-        if (figures.isNotEmpty) '$figures.',
+        if (figures.isNotEmpty) '${figures.replaceAll(' · ', ', ')}.',
         if (counted.isNotEmpty) 'Counts as $counted.',
       ].join(' ');
       showUndoBar(
@@ -66,23 +73,30 @@ class FoodSheet extends ConsumerWidget {
         TextSpan(
           children: <InlineSpan>[
             const TextSpan(text: 'Logged '),
-            TextSpan(text: a.title, style: undoBarBold),
+            TextSpan(text: title, style: undoBarBold),
           ],
         ),
         detail: detail.isEmpty ? null : detail,
         onUndo: () => unawaited(event.undo()),
         steps: <BarStep>[
-          if (a.food.counts == null)
+          if (ask != null)
             (
               label: countsAsLabel,
               onPressed: () =>
-                  unawaited(askCounts(navigator.context, a.food, meal: meal)),
+                  unawaited(askCounts(navigator.context, ask, meal: meal)),
             )
           else if (meal != null)
             (
               label: changeFoodLabel,
-              onPressed: () =>
-                  unawaited(changeMealFood(navigator.context, meal)),
+              onPressed: () => unawaited(
+                meal.entry.items.length == 1
+                    ? changeMealFood(navigator.context, meal)
+                    : FoodPage.open(
+                        navigator.context,
+                        day: meal.entry.day,
+                        meal: meal.id,
+                      ),
+              ),
             ),
         ],
       );
@@ -115,11 +129,16 @@ class FoodSheet extends ConsumerWidget {
             name: m.entry.text,
             amount: asBefore(m.entry, today),
             figures: mealFigures(m.entry.totals.sum, est: m.entry.est),
-            onTap: () {
-              final FoodEdits edits = FoodEdits(ref, context);
-              Navigator.of(context).pop();
-              unawaited(edits.repeat(m, clock.now()));
-            },
+            counts: habitsOfMeal(m.entry, foods),
+            onTap: () => unawaited(
+              _log(
+                context,
+                ref,
+                (OneEvent events) => events.logAgain(m.entry),
+                title: m.entry.text,
+                figures: mealFigures(m.entry.totals.sum, est: m.entry.est),
+              ),
+            ),
           ),
         ),
       for (final Food f in foods)
@@ -127,7 +146,16 @@ class FoodSheet extends ConsumerWidget {
           lastEaten(f, log),
           choiceOf(
             usualAmountOf(f, log),
-            onTap: (FoodAmount a) => unawaited(_pick(context, ref, a)),
+            onTap: (FoodAmount a) => unawaited(
+              _log(
+                context,
+                ref,
+                (OneEvent events) => events.pickFood(a.food, a.amount, a.unit),
+                title: a.title,
+                figures: a.figures(),
+                ask: a.food.counts == null ? a.food : null,
+              ),
+            ),
           ),
         ),
     ];

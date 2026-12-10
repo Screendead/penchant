@@ -70,7 +70,7 @@ const ALCOHOL_DENSITY = 0.789;
 
 // What is said of a day the person keeps something of to themselves
 // (one-event.md): the rule goes with the fact, wherever the day is shown.
-const LEAVES_OUT = 'leaves something out (their choice: say so if you quote the day, never ask or guess what)';
+const LEAVES_OUT = 'leaves something out (their choice: quote no figure for the day without saying so, and never ask or guess what)';
 
 const figure = (v) => Number(v.toPrecision(5));
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -432,7 +432,7 @@ class FoodState {
     const d = this.days?.get(day);
     if (d == null) return null;
     const keys = (d.only ?? LABEL).filter((k) => d.sum[k] != null);
-    return `Their total for ${day} with that${d.partial ? `, which ${LEAVES_OUT}` : ''}: ${keys.length ? nutrientWords(d.sum, keys, d.part) : 'nothing logged'}.`;
+    return `Their total for ${day} with that${d.partial ? `, which ${LEAVES_OUT}` : ''}: ${keys.length ? nutrientWords(d.sum, keys, d.partial ? new Set(keys) : d.part) : 'nothing logged'}.`;
   }
 }
 

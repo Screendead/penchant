@@ -190,12 +190,15 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       foods: <Food>[drinkFood],
       usuals: const <String, Usual>{},
     ),
-    act: (WidgetTester t) => _over(
-      t,
-      (BuildContext c) => unawaited(
-        askCounts(c, drinkFood, habits: <String>['energy', 'junk']),
-      ),
-    ),
+    act: (WidgetTester t) async {
+      await _over(
+        t,
+        (BuildContext c) =>
+            unawaited(askCounts(c, drinkFood, tapped: 'energy')),
+      );
+      await t.tap(find.text('Junk food').last);
+      await _settle(t);
+    },
   ),
   'ask-later': _Scene(
     const Homepage(),

@@ -3,6 +3,7 @@ import WidgetKit
 
 #if os(macOS)
   import FlutterMacOS
+  import os
 #else
   import BackgroundTasks
   import Flutter
@@ -32,6 +33,16 @@ enum WidgetBridge {
         return
       }
       switch call.method {
+      #if os(macOS)
+        // Dart's own prints go to stdout on a Mac, which an app opened from
+        // Finder, or PenchantSync, has nobody reading.
+        case "log":
+          if let line = call.arguments as? String {
+            Logger(subsystem: channelName, category: "log").notice("\(line, privacy: .public)")
+          }
+          result(nil)
+          return
+      #endif
       case "save":
         guard let snapshot = call.arguments as? String else {
           result(FlutterError(code: "bad-arguments", message: "save takes the snapshot as a string", details: nil))

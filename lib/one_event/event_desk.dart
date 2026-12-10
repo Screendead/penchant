@@ -429,7 +429,7 @@ class EventDesk {
       for (final (int i, MealItem x) in entry.items.indexed)
         _count(
           x,
-          _asFood(x),
+          _asFood(x) ?? _asBefore(x),
           at: at,
           known: known,
           match: entry.via == null && !another.contains(i),
@@ -447,6 +447,19 @@ class EventDesk {
     final FoodCounts? c = food?.counts;
     final double? of = food?.amountOf(x.amount, x.unit);
     return c == null || of == null ? null : _wanted(c, of);
+  }
+
+  // What [x], had again, counted as the last time.
+  List<HabitAmount>? _asBefore(MealItem x) {
+    if (x.counts == null) return null;
+    final Map<String, double> by = <String, double>{};
+    for (final ItemCount c in x.counts!) {
+      if (_live(c.habit)) by[c.habit] = (by[c.habit] ?? 0) + c.amount;
+    }
+    return <HabitAmount>[
+      for (final MapEntry<String, double> e in by.entries)
+        HabitAmount(e.key, countOf(e.value)),
+    ];
   }
 
   // When a meal was eaten, for its entries, and whether that was said.

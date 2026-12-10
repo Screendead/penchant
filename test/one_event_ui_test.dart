@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/one_event/one_event.dart';
+import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/ui/count_edits.dart';
@@ -19,6 +20,7 @@ import 'package:tracker/train/intake/intake_store.dart';
 
 import 'fakes.dart';
 import 'one_event_fixtures.dart';
+import 'one_event_fixtures.dart' as fixture;
 import 'train_food_ui_fixtures.dart' show foodOverrides;
 
 class _Saving extends FakeOneEvent {
@@ -63,13 +65,37 @@ Future<void> _host(WidgetTester tester, Widget home, {OneEvent? events}) async {
 
 void main() {
   test('one drink is not ticked as two habits of a kind', () {
-    expect(tickedFor(drinkFood, habits), <String>{'energy'});
-    expect(tickedFor(flatWhite, habits), isEmpty);
-    expect(tickedFor(flatWhite, <Vice>[coffee, alcohol]), <String>{'coffee'});
-    expect(tickedFor(flatWhite, habits, known: <String>['coffee']), <String>{
-      'coffee',
+    Set<String> ticked(Food f, List<Vice> of, {String? tapped}) =>
+        tickedFor(f, of, tapped: tapped).habits;
+    expect(ticked(drinkFood, habits), <String>{'energy'});
+    expect(ticked(flatWhite, habits), isEmpty);
+    expect(ticked(flatWhite, <Vice>[coffee, alcohol]), <String>{'coffee'});
+    expect(ticked(flatWhite, habits, tapped: 'coffee'), <String>{'coffee'});
+    expect(ticked(wrap, habits), isEmpty);
+  });
+
+  test('only the habit that led to a food starts with it as its usual', () {
+    Set<String> usual(Food f, {String? tapped, CoachState? state}) =>
+        CountsAnswer.of(
+          state ?? const CoachState(),
+          f,
+          ticked: tickedFor(f, habits, tapped: tapped),
+        ).usual;
+    expect(usual(drinkFood), <String>{'energy'});
+    expect(tickedFor(drinkFood, habits, tapped: 'junk').habits, <String>{
+      'junk',
+      'energy',
     });
-    expect(tickedFor(wrap, habits), isEmpty);
+    expect(usual(drinkFood, tapped: 'junk'), <String>{'junk'});
+    expect(
+      usual(
+        drinkFood,
+        state: eventState(
+          usuals: <String, Usual>{'energy': fixture.usual(countedFlatWhite)},
+        ),
+      ),
+      isEmpty,
+    );
   });
 
   testWidgets('changing how much is one keeps each habit’s share of it', (

@@ -212,7 +212,7 @@ Future<void> addEntryFood(
       navigator.context,
       picked.food,
       meal: made.meal,
-      habits: <String>[habit],
+      tapped: habit,
     );
   }
 }
@@ -349,21 +349,22 @@ Future<void> _change(
   }
 }
 
-/// Asks what [food] counts as, or changes the answer. [habits] are ticked
-/// the first time, beside those its figures suggest; [meal], just logged,
+/// Asks what [food] counts as, or changes the answer. [tapped], the habit
+/// that led here, is ticked the first time, beside those its figures
+/// suggest; [meal], just logged,
 /// takes the answer too.
 Future<void> askCounts(
   BuildContext context,
   Food food, {
   LoggedMeal? meal,
-  Iterable<String> habits = const <String>[],
+  String? tapped,
 }) async {
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   final CountsAnswer? answer = await showModalBottomSheet<CountsAnswer>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => AskCounts(food: food, ticked: <String>{...habits}),
+    builder: (_) => AskCounts(food: food, tapped: tapped),
   );
   if (answer == null || !messenger.mounted) return;
   final IntakeSave saved =
@@ -398,14 +399,10 @@ void saySave(
 
 /// [CountsSheet] on what is stored; closes with the answer.
 class AskCounts extends ConsumerWidget {
-  const AskCounts({
-    super.key,
-    required this.food,
-    this.ticked = const <String>{},
-  });
+  const AskCounts({super.key, required this.food, this.tapped});
 
   final Food food;
-  final Set<String> ticked;
+  final String? tapped;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -434,7 +431,7 @@ class AskCounts extends ConsumerWidget {
       initial: CountsAnswer.of(
         state,
         food,
-        habits: tickedFor(food, habits, known: ticked),
+        ticked: tickedFor(food, habits, tapped: tapped),
       ),
       onSave: (CountsAnswer a) => Navigator.of(context).pop(a),
     );

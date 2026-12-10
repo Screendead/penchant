@@ -755,9 +755,6 @@ class CoachState {
     return u == null || f == null ? null : (usual: u, food: f);
   }
 
-  /// Whether an entry may have a food: one is saved.
-  bool get joins => foods.isNotEmpty;
-
   /// The album with each of [docs] in it, new ones numbered on from the
   /// last. One already there keeps its id.
   CoachState withPhotos(Iterable<String> docs, DateTime at) {
