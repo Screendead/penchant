@@ -5,6 +5,8 @@
 // cache, and the bulky rest in PARTS for look_up and the guides. The
 // server's checks read the request itself, never this.
 
+const { KEYS, LABEL, nutrientWords } = require('./food.js');
+
 const DAY_MS = 86400000;
 const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
 const daysApart = (a, b) => Math.round((dayMs(b) - dayMs(a)) / DAY_MS);
@@ -22,6 +24,20 @@ const block = (title, lines) => {
   const kept = lines.filter(Boolean);
   return kept.length ? `${title}\n${kept.join('\n')}` : null;
 };
+
+// Whether the app, by its caps, takes photos and food (coach-food-photos.md).
+const train3 = (input) => (input.caps || []).includes('train3');
+const hasPhotos = (input) => (input.photos || []).length > 0;
+
+// The ids of the photos this message brought. A turn sent `again` has others
+// from the album beside them, which its own line in the chat does not name.
+function newPhotos(input) {
+  const ids = (input.photos || []).map((p) => p.id);
+  if (!input.again) return ids;
+  const line = /\[Photos: ([^\]]*)\]$/.exec((input.chat || []).findLast((m) => m.role === 'person')?.text ?? '');
+  const own = line ? line[1].split(', ') : [];
+  return ids.filter((id) => own.includes(id));
+}
 
 // ------------------------------------------------------------- sessions
 
@@ -155,6 +171,20 @@ const workoutWords = (w) => join([
   w.planned ? 'a logged session' : 'outside the plan', w.credit && `credited: ${w.credit}${w.creditRef ? ` for ${w.creditRef}` : ''}`,
 ], ', ');
 
+// The food log (coach-food-photos.md), its totals worked out by the device.
+const partly = (d) => new Set(Object.keys(d.known || {}));
+const HEADLINE = ['kcal', 'proteinG'];
+const foodDay = (d, keys) => `${dated(d.date)}: ${nutrientWords(d.totals, keys, partly(d)) || 'nothing logged'}`;
+const itemWords = (i) => {
+  const figures = join([i.est && 'estimate', nutrientWords(i, HEADLINE)], ', ');
+  return `${i.amount} ${i.unit} ${flat(i.name)}${figures ? ` (${figures})` : ''}`;
+};
+const loggedWords = (m) => `${m.id} ${dated(m.day)}${m.time ? ` ${m.time}` : ''} "${flat(m.text)}"${m.items.length ? `: ${m.items.map(itemWords).join(', ')}` : ''}`;
+const savedWords = (f, keys) => `${join([
+  `${flat(f.name)}${f.brand ? ` (${flat(f.brand)})` : ''}, per 100 ${f.unit}: ${nutrientWords(f.per100, keys) || 'no figures'}`,
+  f.serving != null && `serving ${f.serving} ${f.unit}`, f.pack != null && `pack ${f.pack} ${f.unit}`, f.source === 'estimate' && 'estimate',
+], ', ')}`;
+
 // What the brief leaves out: {holds (for look_up's description, so never
 // varying), title, words(input): the part, or null when there is none}.
 const PARTS = {
@@ -179,7 +209,11 @@ const PARTS = {
   meals: {
     holds: 'every recent meal they logged',
     title: 'Recent meals',
-    words: (r) => block(PARTS.meals.title, byDay(r.meals?.recent).map(mealWords)),
+    words: (r) => join([
+      block(PARTS.meals.title, [...byDay(r.meals?.recent).map(mealWords), ...(r.food?.meals || []).map(loggedWords)]),
+      r.food && block('Totals by day', [...r.food.days.map((d) => foodDay(d, LABEL)), foodDay(r.food.today, KEYS)]),
+      block('Saved foods, every label figure', (r.food?.foods || []).map((f) => savedWords(f, LABEL))),
+    ], '\n\n') || null,
   },
   health: {
     holds: 'daily steps and workout minutes for two weeks, and weekly mean weight for twelve',
@@ -427,6 +461,34 @@ function liveWords(live) {
   ]);
 }
 
+function foodWords(input) {
+  const { food } = input;
+  if (food == null) return 'Their food log could not be read for this turn: what they ate and their saved foods are missing.';
+  return join([
+    block('What they ate, kcal and protein (look_up meals has every figure)', [
+      ...food.days.map((d) => foodDay(d, HEADLINE)), `${foodDay(food.today, LABEL)} so far today`,
+    ]),
+    block('Meals logged yesterday and today, by id', food.meals.filter((m) => daysApart(m.day, input.now.date) <= 1).map(loggedWords)),
+    block('Their saved foods, the last used first', food.foods.map((f) => savedWords(f, HEADLINE))),
+  ], '\n\n');
+}
+
+function albumWords(input) {
+  const here = (input.photos || []).map((p) => p.id);
+  return block('Their photo album, oldest first', (input.album || []).filter((p) => !here.includes(p.id)).map((p) =>
+    `${p.id} ${dated(p.day)}${p.kind ? `, ${p.kind}` : ''}${p.note ? `: ${flat(p.note)}` : ''}`));
+}
+
+function photoWords(input) {
+  const ids = (input.photos || []).map((p) => p.id);
+  const fresh = newPhotos(input);
+  return join([
+    fresh.length > 0 && `New photos with this turn, above: ${fresh.join(', ')}.`,
+    input.again && `You asked to see photos from their album again. ${ids.length > fresh.length
+      ? `Above: ${ids.filter((id) => !fresh.includes(id)).join(', ')}. Any other could not be opened.` : 'None could be opened.'}`,
+  ], ' ');
+}
+
 const TURN_WORDS = {
   message: 'they wrote to you',
   afterSession: 'a session has just been logged: the debrief',
@@ -442,7 +504,10 @@ function turn(input) {
   const said = input.text != null ? input.text.trim() : null;
   let chat = input.chat || [];
   const last = chat.at(-1);
-  if (said && last?.role === 'person' && last.text.trim() === said) chat = chat.slice(0, -1);
+  // A photo message ends in a line of its photos' ids, which this turn names.
+  const before = last?.role === 'person' ? last.text.replace(hasPhotos(input) ? /\n?\[Photos: [^\]]*\]$/ : '', '').trim() : null;
+  if (before != null && before === (said ?? '')) chat = chat.slice(0, -1);
+  const tracks = train3(input) && !input.triggers.includes('breach') && input.retryOf !== 'breach';
   const who = { person: 'them', coach: 'you', event: 'event' };
   const triggers = input.triggers.map((t) => (t === 'retry'
     ? `your last try at this failed; again: ${TURN_WORDS[input.retryOf] ?? input.retryOf}` : TURN_WORDS[t]));
@@ -452,11 +517,14 @@ function turn(input) {
     block('The conversation so far', chat.map((c) => `[${join([c.at, who[c.role]], ' ')}] ${flat(c.text)}`)),
     block('Applied last turn', (input.applied || []).map((a) => `${a.type}${a.summary ? `: ${flat(a.summary)}` : ''}`)),
     block('Refused last turn, so it did not happen', (input.refused || []).map((a) => `${a.type}: ${a.reason}`)),
+    tracks && foodWords(input),
+    tracks && albumWords(input),
     liveWords(input.live),
     `Now: ${input.now.weekday} ${input.now.date}, ${input.now.time}`,
     `This turn: ${triggers.join('; ')}${input.checkInTopic ? ` (about: ${input.checkInTopic})` : ''}`,
+    photoWords(input),
     said && `They say:\n${said}`,
   ], '\n\n');
 }
 
-module.exports = { PARTS, lookUps, person, state, turn };
+module.exports = { PARTS, hasPhotos, lookUps, newPhotos, person, state, train3, turn };

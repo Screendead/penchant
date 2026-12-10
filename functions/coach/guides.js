@@ -18,6 +18,9 @@
 //   the plan guide however that arrives.
 // - asked: words of theirs that all but always lead to it, which saves the
 //   call that would open it. A miss costs only that call.
+// - photos: it comes with a turn that carries photos.
+// An app without train3 (photos and food) has GUIDES, one with it GUIDES3: each
+// is a cached prefix of its own.
 // A guide whose tools grow the tool list past about 10k tokens can bring its
 // own: mark them defer_loading: true in TOOLS and add a tool_reference block
 // for each to open_guide's tool_result.
@@ -25,7 +28,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PARTS, lookUps } = require('./brief.js');
+const { PARTS, hasPhotos, lookUps, train3 } = require('./brief.js');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8').trim();
 
@@ -132,6 +135,28 @@ const GUIDES = {
 };
 for (const [name, g] of Object.entries(GUIDES)) g.rules = read('guides', `${name}.md`);
 
+// food.md is in three parts: for every app, for one without train3, for one
+// with it.
+const [eating, untracked, tracked] = GUIDES.food.rules.split(/\n<!-- .* -->\n/);
+GUIDES.food.rules = `${eating}\n${untracked}`;
+const GUIDES3 = {
+  ...GUIDES,
+  food: {
+    ...GUIDES.food,
+    when: 'before save_food, log_meal or fix_meal, to answer about food, weight, drink or supplements, and to change how they eat',
+    rules: `${eating}\n\n${tracked}`,
+    photos: true,
+    asked: /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i,
+  },
+  photos: {
+    when: 'before see_photos, and to talk about a photo (it comes with one)',
+    rules: read('guides', 'photos.md'),
+    photos: true,
+    asked: /\b(photos?|pictures?|pics?)\b/i,
+  },
+};
+const guidesFor = (input) => (train3(input) ? GUIDES3 : GUIDES);
+
 // ------------------------------------------------------------ the evidence
 
 // coach_evidence.md by section: {id, title, text, parent}. A numbered heading's id is
@@ -184,10 +209,14 @@ function evidenceWords() {
 
 // ------------------------------------------------------------- the prompt
 
-const SYSTEM = read('core.md').replace(
+const core = read('core.md');
+const systemOf = (guides) => core.replace(
   '{{guides}}',
-  () => Object.entries(GUIDES).map(([name, g]) => `- ${name}: ${g.when}`).join('\n'),
+  () => Object.entries(guides).map(([name, g]) => `- ${name}: ${g.when}`).join('\n'),
 );
+const SYSTEM = systemOf(GUIDES);
+const SYSTEM3 = systemOf(GUIDES3);
+const systemFor = (input) => (train3(input) ? SYSTEM3 : SYSTEM);
 
 const list = (names) => ({ type: 'array', items: { type: 'string', ...(names ? { enum: names } : {}) } });
 const tool = (name, description, key, items) => ({
@@ -196,11 +225,11 @@ const tool = (name, description, key, items) => ({
 });
 
 // Served inside the turn: never an action, never sent to the device.
-const READ_TOOLS = [
+const readTools = (caps) => [
   tool(
     'open_guide',
     'Open guides by name: their rules, their evidence and the data they need. Ask for every guide the turn needs in one call.',
-    'names', list(Object.keys(GUIDES)),
+    'names', list(Object.keys(guidesFor({ caps }))),
   ),
   tool(
     'read_evidence',
@@ -213,34 +242,38 @@ const READ_TOOLS = [
     'parts', list(Object.keys(PARTS)),
   ),
 ];
-const READS = READ_TOOLS.map((t) => t.name);
+const READS = readTools([]).map((t) => t.name);
 
 // ------------------------------------------------------------- the reading
 
 // [names], and with the plan guide the ones that bind this person's plan.
 function withPlan(names, input) {
   if (!names.includes('plan')) return names;
-  return [...new Set([...names, ...Object.keys(GUIDES).filter((n) => GUIDES[n].plans?.(input))])];
+  const guides = guidesFor(input);
+  return [...new Set([...names, ...Object.keys(guides).filter((n) => guides[n].plans?.(input))])];
 }
 
 // The guides that come with [input] unasked.
 function preload(input) {
   if (isTurn(input, ['breach'])) return ['breach', ...(GUIDES.body.applies(input) ? ['body'] : [])];
-  return withPlan(Object.keys(GUIDES).filter((name) => {
-    const g = GUIDES[name];
+  const guides = guidesFor(input);
+  return withPlan(Object.keys(guides).filter((name) => {
+    const g = guides[name];
     return isTurn(input, g.triggers || []) || g.applies?.(input) === true;
   }), input);
 }
 
-// The guides their words ask for. They go with the turn, not with what
-// stays the same from one message to the next.
+// The guides their words or photos ask for. They go with the turn, not with
+// what stays the same from one message to the next.
 function askedFor(input) {
-  if (isTurn(input, ['breach']) || input.live != null || !input.text) return [];
-  return Object.keys(GUIDES).filter((name) => GUIDES[name].asked?.test(input.text));
+  if (isTurn(input, ['breach'])) return [];
+  const words = input.live == null && input.text ? input.text : '';
+  const guides = guidesFor(input);
+  return Object.keys(guides).filter((name) => (guides[name].photos && hasPhotos(input)) || guides[name].asked?.test(words));
 }
 
 function sectionsOf(name, input) {
-  const s = GUIDES[name].sections;
+  const s = guidesFor(input)[name].sections;
   return typeof s === 'function' ? s(input) : s || [];
 }
 
@@ -249,6 +282,8 @@ class Reading {
   constructor(input) {
     this.input = input;
     this.given = new Set();
+    // The guides given without their evidence and data.
+    this.bare = new Set();
     // The guides the model asked for, in order, for the log.
     this.opened = [];
     // Every read it asked for, for the trial.
@@ -271,22 +306,31 @@ class Reading {
       .map((p) => PARTS[p].words(this.input) ?? `${PARTS[p].title}: none sent.`).join('\n\n');
   }
 
-  guides(names) {
-    return withPlan(names, this.input).filter((n) => this.once('guide', n)).map((n) => {
+  // [light]: a food or photos guide that comes with the turn leaves its
+  // evidence and data until it is opened, since logging a meal needs neither.
+  guides(names, { light = false } = {}) {
+    const all = guidesFor(this.input);
+    return withPlan(names, this.input).map((n) => {
+      const first = this.once('guide', n);
+      if (light && all[n].photos) {
+        if (first) this.bare.add(n);
+        return first ? `<guide name="${n}">\n${all[n].rules}\n</guide>` : '';
+      }
+      if (!first && !this.bare.delete(n)) return '';
       const evidence = this.evidence(sectionsOf(n, this.input));
-      const data = this.data((GUIDES[n].data || []).filter((p) => lookUps(this.input).includes(p)));
+      const data = this.data((all[n].data || []).filter((p) => lookUps(this.input).includes(p)));
       return [
-        `<guide name="${n}">\n${GUIDES[n].rules}`,
+        `<guide name="${n}">${first ? `\n${all[n].rules}` : ''}`,
         evidence && `Evidence for it:\n${evidence}`,
         data && `Their data for it:\n${data}`,
       ].filter(Boolean).join('\n\n') + '\n</guide>';
-    }).join('\n\n');
+    }).filter(Boolean).join('\n\n');
   }
 
   // One call of a read tool: {content, is_error?}.
   serve(name, raw) {
     const [key, known] = {
-      open_guide: ['names', (n) => Object.hasOwn(GUIDES, n)],
+      open_guide: ['names', (n) => Object.hasOwn(guidesFor(this.input), n)],
       read_evidence: ['sections', (n) => EVIDENCE.has(n)],
       look_up: ['parts', (n) => Object.hasOwn(PARTS, n)],
     }[name];
@@ -304,4 +348,6 @@ class Reading {
   }
 }
 
-module.exports = { EVIDENCE, GUIDES, READS, READ_TOOLS, Reading, SYSTEM, askedFor, preload, sectionsOf };
+module.exports = {
+  EVIDENCE, GUIDES, GUIDES3, READS, Reading, SYSTEM, askedFor, preload, readTools, sectionsOf, systemFor,
+};

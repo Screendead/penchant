@@ -413,10 +413,8 @@ exports.coachTrain = onCall({ ...CALLABLE, timeoutSeconds: 20 }, async (request)
 });
 
 // Train's coach in conversation: one turn over what the device sends
-// (coach_talk.js says what that may hold). Logs the triggers, the reason
-// code, the model, the model calls and searches, the guides the model opened
-// (names only), the action types and how many the checks refused, and whether
-// Health and habits were present: never the uid, the request, the reply or the search queries.
+// (coach_talk.js says what that may hold, and logFields what is logged: never
+// the uid, the request, the reply or the search queries).
 exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 120 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to talk to your coach.');
   requireVerified('coachTalk', request.auth);
@@ -425,22 +423,11 @@ exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 120 }, async (request)
   const client = configuredClient('coachTalk', COACH_TALK_SDK_TIMEOUT_MS);
   takeCap('coachTalk', coachTalkCap, request.auth.uid);
   const turn = await coachTalk.coachTalk(client, input);
-  logger.info('coachTalk', {
-    triggers: input.triggers,
-    reason: turn.reason,
-    model: turn.model,
-    calls: turn.rounds,
-    searches: turn.searches,
-    guides: turn.guides || [],
-    types: turn.types || [],
-    refused: turn.refused || 0,
-    health: input.health != null,
-    habits: input.habits != null,
-    ...(turn.reason === 'api_error' ? { apiStatus: turn.apiStatus, apiError: turn.apiError } : {}),
-  });
+  logger.info('coachTalk', coachTalk.logFields(input, turn));
+  const cost = coachTalk.turnCost(turn.usage, turn.model);
   return turn.reason === 'ok'
-    ? { reason: 'ok', reply: turn.reply, cost: coachTalk.turnCost(turn.usage, turn.model) }
-    : { reason: turn.reason };
+    ? { reason: 'ok', reply: turn.reply, cost }
+    : turn.reason === 'photos' ? { reason: 'photos', want: turn.want, cost } : { reason: turn.reason };
 });
 
 // A question about the journal turned into SQL the device runs. Logs the

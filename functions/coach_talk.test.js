@@ -8,7 +8,8 @@ const path = require('node:path');
 const fixture = require('./coach_talk_fixture.json');
 const talk = require('./coach_talk.js');
 const { PARTS } = require('./coach/brief.js');
-const { EVIDENCE, GUIDES, READS, askedFor, preload, sectionsOf } = require('./coach/guides.js');
+const { FoodState, totalsOf } = require('./coach/food.js');
+const { EVIDENCE, GUIDES, GUIDES3, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
 
 const request = () => JSON.parse(JSON.stringify({
@@ -59,20 +60,25 @@ const turns = () => [
   told('body.menopause', 'Past it'), told('health.hrMeds', 'Yes'), train2(),
 ];
 
-test('the tools and system prompt are byte-identical for every turn of a model', () => {
+test('the tools and system prompt are byte-identical for every turn of a model from one kind of app', () => {
   const prefix = (input) => JSON.stringify([talk.messageRequest(input).system, talk.messageRequest(input).tools]);
-  for (const input of turns()) assert.equal(prefix(input), prefix(request()));
+  for (const input of turns()) {
+    assert.equal(prefix(input), prefix(request()));
+    assert.equal(prefix({ ...input, caps: ['train2', 'train3'] }), prefix(food()));
+  }
+  assert.ok(!/save_food|see_photos|note_photo/.test(prefix(request())));
 });
 
 test('every guide is in the index, and its rules, evidence and data resolve', () => {
-  for (const [name, g] of Object.entries(GUIDES)) {
-    assert.ok(g.rules.length > 100, name);
-    assert.ok(talk.SYSTEM.includes(`- ${name}: ${g.when}`), name);
+  for (const [name, g] of [...Object.entries(GUIDES), ...Object.entries(GUIDES3)]) {
+    assert.ok(g.rules.length > 100 && !g.rules.includes('<!--'), name);
+    assert.ok((GUIDES[name] === g ? talk.SYSTEM : systemFor(food())).includes(`- ${name}: ${g.when}`), name);
     for (const part of g.data || []) assert.ok(Object.hasOwn(PARTS, part), `${name}: ${part}`);
-    for (const input of turns()) for (const id of sectionsOf(name, input)) assert.ok(EVIDENCE.has(id), `${name}: ${id}`);
+    const caps = GUIDES[name] === g ? ['train2'] : ['train2', 'train3'];
+    for (const input of turns()) for (const id of sectionsOf(name, { ...input, caps })) assert.ok(EVIDENCE.has(id), `${name}: ${id}`);
   }
   const files = fs.readdirSync(path.join(__dirname, 'coach', 'guides')).map((f) => path.parse(f).name);
-  assert.deepEqual(files.sort(), Object.keys(GUIDES).sort());
+  assert.deepEqual(files.sort(), Object.keys(GUIDES3).sort());
   // Every line of the bundle but its rules is in some section.
   const kept = [...EVIDENCE.values()].map((e) => e.text).join('\n');
   for (const line of buildEvidence().split('\n')) assert.ok(line === '---' || kept.includes(line), line);
@@ -255,8 +261,8 @@ test('the reply schema is a union of one closed object per action', () => {
   assert.deepEqual(
     union.map((a) => a.properties.type.const),
     [
-      'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'remember', 'forget',
-      'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in', 'notify',
+      'set_week', 'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'log_meal', 'fix_meal', 'save_food',
+      'note_photo', 'remember', 'forget', 'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in', 'notify',
       'credit_workout', 'commit',
       'set_block', 'record_retest',
       'end_session', 'decide',
@@ -266,12 +272,12 @@ test('the reply schema is a union of one closed object per action', () => {
 });
 
 test('the tools are one per action the model may take, the reads, and web search, standing alone', () => {
-  const names = talk.TOOLS.map((t) => t.name);
-  assert.ok(!names.includes('schedule_check_in'));
-  assert.equal(names.at(-1), 'web_search');
+  const names = talk.TOOLS3.map((t) => t.name);
   const actions = talk.REPLY_SCHEMA.properties.actions.items.anyOf.map((a) => a.properties.type.const);
-  assert.deepEqual(names.slice(0, -1), [...actions.filter((t) => t !== 'schedule_check_in'), ...READS]);
-  for (const t of talk.TOOLS.slice(0, -1)) {
+  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in'), ...READS, 'see_photos', 'web_search']);
+  const food = ['fix_meal', 'save_food', 'note_photo', 'see_photos'];
+  assert.deepEqual(talk.TOOLS.map((t) => t.name), names.filter((n) => !food.includes(n)));
+  for (const t of [...talk.TOOLS, ...talk.TOOLS3].filter((x) => x.name !== 'web_search')) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
     assert.ok(!('type' in t.input_schema.properties), t.name);
@@ -648,4 +654,193 @@ test('turnCost prices every call of a turn, cache and searches included', () => 
   assert.equal(talk.turnCost(calls, 'claude-sonnet-5-5').toFixed(6), '0.081200');
   assert.equal(talk.turnCost(calls, 'claude-opus-5-5').toFixed(6), '0.142400');
   assert.equal(talk.turnCost(calls, 'claude-unpriced'), null);
+});
+
+// ------------------------------------------------------- photos and food
+
+const f3 = fixture.train3;
+const food = (over = {}) => JSON.parse(JSON.stringify({ ...request(), ...f3.request, ...over }));
+
+test('the food actions give the fixture\'s outcome for every case, as the device does', () => {
+  for (const c of f3.cases) {
+    const state = new FoodState({ foods: f3.foods, album: f3.album.map((p) => p.id), meals: f3.meals });
+    const apply = state.apply.bind(state);
+    const done = [];
+    state.apply = (a) => {
+      const did = apply(a);
+      if (did.why == null) done.push(did);
+      return did;
+    };
+    const got = talk.checkTurnReply({ message: 'Done.', actions: c.actions }, fixture.menu, fixture.now, {
+      caps: ['train2', 'train3'], food: state,
+    });
+    assert.deepEqual(got.actions, c.expect, c.name);
+    const meals = done.filter((d) => d.entry !== undefined).map(({ entry: e }) => {
+      if (e == null) return null;
+      const { sum, known } = totalsOf(e.items.map((i) => i.nutrients));
+      const part = Object.fromEntries(Object.entries(known).filter(([, v]) => v < 1));
+      return {
+        day: e.day, ...(e.time ? { time: e.time } : {}), items: e.items, totals: sum, ...(Object.keys(part).length ? { known: part } : {}),
+      };
+    });
+    assert.deepEqual(meals, c.meals ?? [], c.name);
+    for (const f of c.foods ?? []) {
+      const saved = state.foods.filter((x) => x.name.toLowerCase() === f.name.toLowerCase());
+      assert.deepEqual(saved.map(({ name, per100 }) => ({ name, per100 })), [f], c.name);
+    }
+    if (c.album) assert.deepEqual(done.map((d) => d.note), [c.album], c.name);
+  }
+});
+
+const jpeg = (bytes) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(bytes - 3, 7)]).toString('base64');
+const photo = (n, data = jpeg(90)) => ({ id: `f${n}`, day: '2026-12-09', data });
+
+test('validInput takes the device\'s photos and food, and six photos of the full size', () => {
+  const whole = { ...JSON.parse(JSON.stringify(fixture.request)), ...f3.request };
+  assert.deepEqual(talk.validInput(whole), whole);
+  const six = food({ photos: [1, 2, 3, 4, 5, 6].map((n) => photo(n, jpeg(520000))) });
+  assert.equal(talk.validInput(six), six);
+  const alone = food();
+  delete alone.text;
+  assert.equal(talk.validInput(alone), alone);
+});
+
+test('validInput refuses what is no photo, too many or too large, and any of it without train3', () => {
+  const bad = [
+    (r) => { r.photos = [photo(1, jpeg(520001))]; },
+    (r) => { r.photos = [1, 2, 3, 4, 5, 6, 7].map((n) => photo(n)); },
+    (r) => { r.photos = [photo(1), photo(1)]; },
+    (r) => { r.photos[0].data = Buffer.from('GIF89a').toString('base64'); },
+    (r) => { r.photos[0].data = '/9j/4AA!'; },
+    (r) => { r.photos[0].data = '/9j/4A'; },
+    (r) => { r.photos[0].doc = 'photo-two'; },
+    (r) => { r.photos[0].id = 'photo-two'; },
+    (r) => { r.album = Array(61).fill(r.album[0]); },
+    (r) => { r.again = false; },
+    (r) => { r.food.today.totals.proteins = 1; },
+    (r) => { r.food.meals[0].id = 'meal-one'; },
+    (r) => { r.food.foods = Array(81).fill(r.food.foods[0]); },
+    (r) => { delete r.text; delete r.photos; },
+    (r) => { r.caps = ['train2']; },
+  ];
+  for (const change of bad) {
+    const r = food();
+    change(r);
+    assert.equal(talk.validInput(r), null, change.toString());
+  }
+  for (const key of ['food', 'album', 'photos', 'again']) {
+    assert.equal(talk.validInput({ ...request(), caps: ['train2'], [key]: f3.request[key] ?? true }), null, key);
+  }
+});
+
+const turnOf = async (input, ...rounds) => {
+  const client = scripted([
+    ...rounds.map((content) => ({ stop_reason: 'tool_use', usage, content })),
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Logged.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, input);
+  return { turn, sent: client.sent, results: (call) => client.sent[call].messages.at(-1).content.map((r) => r.content) };
+};
+
+const granola = {
+  name: 'Granola', unit: 'g', basis: 100, source: 'label', photo: 'f2', serving: 40,
+  nutrients: { kcal: 450, proteinG: 9, carbG: 60, sugarG: 12, fatG: 18, satFatG: 2.5, fibreG: 7, saltG: 0.5, ironMg: 4 },
+};
+
+test('an app without train3 is refused the food actions', async () => {
+  const { turn, results } = await turnOf(request(), [
+    use('a', 'save_food', granola),
+    use('b', 'log_meal', { day: '2026-12-08', text: 'Granola', items: [{ food: 'Granola', amount: 40, unit: 'g' }] }),
+    use('c', 'log_meal', { day: '2026-12-08', text: 'Granola', kcal: 180 }),
+  ]);
+  assert.deepEqual(turn.types, ['log_meal']);
+  assert.match(results(1)[0], /^Refused: needs_update/);
+  assert.equal(results(1)[2], 'Accepted.');
+});
+
+test('a food saved and eaten in one turn gives the totals, the meal\'s and the day\'s', async () => {
+  const { turn, results } = await turnOf(food(), [
+    use('a', 'save_food', granola),
+    use('b', 'log_meal', { day: '2026-12-08', text: 'Granola', items: [{ food: 'granola', amount: 40, unit: 'g' }] }),
+    use('c', 'log_meal', { day: '2026-12-08', text: 'More', items: [{ food: 'Quark', amount: 40, unit: 'g' }] }),
+  ]);
+  assert.deepEqual(turn.types, ['save_food', 'log_meal']);
+  assert.match(results(1)[0], /per 100 g: 450 kcal, .*4 mg iron; a serving is 40 g\.$/);
+  assert.match(results(1)[1], /This meal: 180 kcal, 3\.6 g protein, 24 g carbohydrate/);
+  assert.match(results(1)[1], /2026-12-08 with that: 380 kcal, at least 20\.1 g protein, at least 24 g carbohydrate/);
+  assert.match(results(1)[2], /^Refused: no_food \(Quark is not/);
+});
+
+test('a corrected meal replaces its kcal and protein in the day, and says no more than it knows', async () => {
+  const r = food();
+  r.food.today.totals.fibreG = 4;
+  const { results } = await turnOf(r, [use('a', 'fix_meal', { meal: 'e2', items: [{ food: 'Skyr', amount: 300, unit: 'g' }] })]);
+  assert.match(results(1)[0], /The meal is now: 186 kcal, 33 g protein\. Their total for 2026-12-08 with that: 186 kcal, at least 33 g protein\.$/);
+});
+
+test('a US label\'s total carbohydrate and a drink\'s % vol reach the device as its own figures', async () => {
+  const { turn, results } = await turnOf(food(), [
+    use('a', 'save_food', { name: 'Bran', unit: 'g', basis: 40, source: 'label', nutrients: { kcal: 110, totalCarbG: 32, fibreG: 12, proteinG: 4, fatG: 1.5, sodiumMg: 160 } }),
+    use('b', 'save_food', { name: 'Red wine', unit: 'ml', basis: 100, source: 'label', nutrients: { kcal: 83, carbG: 2.6, proteinG: 0.1, fatG: 0, abv: 13 } }),
+    use('c', 'save_food', { ...granola, nutrients: { ...granola.nutrients, kcal: 150 } }),
+  ]);
+  assert.deepEqual(turn.reply.actions.map((a) => a.nutrients), [
+    { kcal: 110, carbG: 20, fibreG: 12, proteinG: 4, fatG: 1.5, sodiumMg: 160 }, { kcal: 83, carbG: 2.6, proteinG: 0.1, fatG: 0, alcoholG: 10.257 },
+  ]);
+  assert.match(results(1)[2], /^Refused: energy \(Granola: the macros add up to 452 kcal per 100 g, not 150; /);
+  assert.equal(f3.cases.find((c) => c.name === 'kcal misread by a digit').hint, 'Granola: the macros add up to 452 kcal per 100 g, not 150');
+});
+
+test('photos come labelled before this turn\'s words, after the parts a follow-up reads from the cache', () => {
+  const r = food({ text: 'What is this?' });
+  r.chat = [{ role: 'person', text: 'What is this?\n[Photos: f2]' }];
+  const { content } = talk.messageRequest(r).messages[0];
+  assert.deepEqual(content.map((b) => b.type), ['text', 'text', 'text', 'image', 'text']);
+  assert.equal(content[2].text, 'Photo f2, sent 2026-12-08:');
+  assert.deepEqual(content[3].source, { type: 'base64', media_type: 'image/jpeg', data: '/9j/4AAQ' });
+  assert.deepEqual(content.map((b) => b.cache_control != null), [true, true, false, false, true]);
+  const now = content[4].text;
+  assert.ok(now.includes(GUIDES3.photos.rules) && now.includes(GUIDES3.food.rules) && !now.includes('[Photos: f2]'));
+  const next = food({ text: 'Thanks.' });
+  delete next.photos;
+  const after = talk.messageRequest(next).messages[0].content;
+  assert.deepEqual(after.slice(0, 2), content.slice(0, 2));
+  assert.ok(!after[2].text.includes('<guide'));
+});
+
+test('a guide that came with the words alone gives its evidence when opened', async () => {
+  const { results } = await turnOf(food({ text: 'I ate nothing.' }), [use('a', 'open_guide', { names: ['food'] })]);
+  assert.ok(results(1)[0].includes(EVIDENCE.get('6.3').text) && !results(1)[0].includes(GUIDES3.food.rules));
+});
+
+test('a photo from the album stops the turn with nothing applied, once', async () => {
+  const look = (...photos) => use('s', 'see_photos', { photos });
+  const meal = use('m', 'remember', { note: 'Likes skyr.', topic: 'food' });
+  const asked = await turnOf(food(), [meal], [look('f2', 'f1')]);
+  assert.deepEqual([asked.turn.reason, asked.turn.want, asked.turn.reply], ['photos', ['f1'], undefined]);
+  assert.equal(asked.turn.usage.length, 2);
+  const here = await turnOf(food(), [look('f2')]);
+  assert.deepEqual([here.turn.reason, here.results(1)[0]], ['ok', 'Above, in this turn.']);
+  assert.match((await turnOf(food(), [look('f9')])).results(1)[0], /no photo with that id/);
+  const gone = await turnOf(food({ again: true }), [look('f1')]);
+  assert.equal(gone.turn.reason, 'ok');
+  assert.match(gone.results(1)[0], /^f1 cannot be opened/);
+  const seen = food({ again: true, chat: [{ role: 'person', text: 'This one?\n[Photos: f2]' }], photos: [photo(2), photo(1)] });
+  const { content } = talk.messageRequest(seen).messages[0];
+  assert.match(content[4].text, /^Photo f1, .*asked to see again/);
+  assert.match(content.at(-1).text, /New photos with this turn, above: f2\. You asked .* Above: f1\./);
+  const r = { ...train2(), ...f3.request, triggers: ['breach'] };
+  const breach = await turnOf(r, [look('f1'), use('d', 'decide', { verdict: 'rest', why: 'Breathe.', restSec: 60 })]);
+  assert.equal(breach.turn.reason, 'ok');
+});
+
+test('the log says how many photos there were and nothing else of them', async () => {
+  const r = food({ photos: [photo(2, jpeg(90))] });
+  const { turn } = await turnOf(r, [use('n', 'note_photo', { photo: 'f2', kind: 'body', note: 'Front, relaxed' }), use('a', 'save_food', granola)]);
+  const fields = talk.logFields(r, turn);
+  assert.equal(fields.photos, 1);
+  assert.deepEqual(fields.types, ['note_photo', 'save_food']);
+  const line = JSON.stringify(fields);
+  for (const secret of [r.photos[0].data, 'f2', 'body', 'relaxed', 'Granola', 'Skyr', r.text]) assert.ok(!line.includes(secret), secret);
+  assert.deepEqual(Object.keys(talk.logFields(r, { ...turn, reason: 'photos', want: ['f1'] })).filter((k) => !(k in fields)), ['want']);
 });
