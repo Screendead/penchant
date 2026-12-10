@@ -62,7 +62,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Penchant turns what you say into words on this device only, in Say it to log or when you talk to your coach. The recording never leaves it; only the words are sent, as a typed message would be.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Penchant reads the strength and volume printed on a drink's label, on this device, to fill in a habit's strength. The photo is not kept and is sent nowhere.</string>
+	<string>Penchant reads a drink's label on this device to fill in a habit's strength; that photo is not kept or sent. A photo you take for Train's coach goes to Claude with your message when you send it, and is kept encrypted with the chat.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Penchant uses Face ID to open your journal when App lock is on.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -70,7 +70,9 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Penchant learns the places you spend time, such as home and work, to see which habits you log more at each. Places and visits stay on this device, encrypted, and are sent nowhere unless you ask to see a place on a map. Always lets Penchant note a visit while the app is closed.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Penchant reads when and where your photos and videos were taken, to add the places you spent time before Places was on, and shows you the photos taken at a place when you name it. What it finds stays on this device, encrypted, and nothing from your photos is sent anywhere.</string>
+	<string>Penchant reads when and where your photos and videos were taken, to add the places you spent time before Places was on, and shows you the photos taken at a place when you name it. What it finds stays on this device, encrypted, and is sent nowhere. Photos you choose for Train's coach are picked one by one and need no access.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Penchant adds a photo from your chat with Train's coach to your library when you save it from the share sheet.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
