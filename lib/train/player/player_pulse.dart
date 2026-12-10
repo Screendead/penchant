@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -8,6 +6,7 @@ import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/live/live_heart.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_words.dart';
+import 'package:tracker/train/ui/train_heart_chart.dart' as chart;
 import 'package:tracker/train/ui/train_ui.dart';
 
 /// Where the workout on the Watch stands for the session in the player.
@@ -25,7 +24,10 @@ enum WatchLink {
   unsupported,
 
   /// The Watch was asked and did not start.
-  failed;
+  failed,
+
+  /// The workout on the Watch stopped while the session went on here.
+  lost;
 
   /// The one quiet line for a session whose heart rate is not live; null
   /// while it is, and where no Watch could ever follow.
@@ -36,6 +38,7 @@ enum WatchLink {
     WatchLink.noApp => 'Penchant isn’t on your Watch, so heart rate isn’t live',
     WatchLink.unsupported => 'Heart rate isn’t live on this iPhone',
     WatchLink.failed => 'Your Watch didn’t start, so heart rate isn’t live',
+    WatchLink.lost => 'Your Watch stopped, so heart rate isn’t live',
   };
 }
 
@@ -52,6 +55,7 @@ class PlayerPulse {
     this.startedAt,
     this.timeline = const <StepMark>[],
     this.phases = const <int, TrainPhase>{},
+    this.hrMax,
     this.stopBpm,
   });
 
@@ -78,7 +82,56 @@ class PlayerPulse {
 
   /// Each spec step's phase, for the graph's shading.
   final Map<int, TrainPhase> phases;
+
+  /// The maximum the zones are cut from; no graph without it.
+  final int? hrMax;
   final int? stopBpm;
+
+  double _seconds(DateTime at) {
+    final DateTime from = startedAt ?? readings.first.at;
+    final double s = at.difference(from).inMilliseconds / 1000;
+    return s < 0 ? 0 : s;
+  }
+
+  /// Whether there is a line to draw.
+  bool get hasGraph => hrMax != null && readings.length > 1;
+
+  /// The session so far as the kit's live chart takes it: [shaded] by step,
+  /// the step under way carrying its range.
+  Widget graph({required double height, bool shaded = false}) {
+    final double end = _seconds(now);
+    final List<chart.HeartSpan> spans = <chart.HeartSpan>[];
+    if (shaded) {
+      for (final (int i, StepMark m) in timeline.indexed) {
+        final double from = m.atSec.toDouble();
+        final double to = i + 1 < timeline.length
+            ? timeline[i + 1].atSec.toDouble()
+            : end;
+        if (to <= from) continue;
+        final bool last = i + 1 == timeline.length;
+        spans.add(
+          chart.HeartSpan(
+            start: from,
+            end: to,
+            phase: m.rest ? TrainPhase.rest : phases[m.step] ?? TrainPhase.work,
+            low: last ? range?.low?.toDouble() : null,
+            high: last ? range?.high?.toDouble() : null,
+          ),
+        );
+      }
+    }
+    return chart.TrainHeartChart.live(
+      readings: <chart.HeartReading>[
+        for (final HeartReading r in readings)
+          chart.HeartReading(_seconds(r.at), r.bpm.toDouble()),
+      ],
+      hrMax: hrMax!,
+      spans: spans,
+      stopBpm: stopBpm?.toDouble(),
+      end: end,
+      height: height,
+    );
+  }
 
   /// -1 below the range, 1 above it, 0 inside it or with nothing to judge.
   int get side {
@@ -189,12 +242,8 @@ class PlayerPulseBar extends StatelessWidget {
                     ),
                   ),
                 if (bpm != null) const Spacer() else const SizedBox(width: 12),
-                if (pulse.readings.length > 1)
-                  PlayerHeartGraph(
-                    pulse: pulse,
-                    hue: hue,
-                    size: const Size(112, 32),
-                  ),
+                if (pulse.hasGraph)
+                  SizedBox(width: 112, child: pulse.graph(height: 32)),
               ],
             ),
           ),
@@ -319,17 +368,9 @@ class PlayerHeartCard extends StatelessWidget {
                 ),
               ],
             ),
-          if (pulse.readings.length > 1) ...<Widget>[
+          if (pulse.hasGraph) ...<Widget>[
             const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints box) =>
-                  PlayerHeartGraph(
-                    pulse: pulse,
-                    hue: hue,
-                    size: Size(box.maxWidth, 72),
-                    shaded: true,
-                  ),
-            ),
+            pulse.graph(height: 72, shaded: true),
             const SizedBox(height: 6),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -349,142 +390,4 @@ class PlayerHeartCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The session's heart rate so far as a small line: the step's range as a
-/// band and, [shaded], each step's span in its phase's wash.
-class PlayerHeartGraph extends StatelessWidget {
-  const PlayerHeartGraph({
-    super.key,
-    required this.pulse,
-    required this.hue,
-    required this.size,
-    this.shaded = false,
-  });
-
-  final PlayerPulse pulse;
-  final TrainHue hue;
-  final Size size;
-  final bool shaded;
-
-  @override
-  Widget build(BuildContext context) {
-    final TrainColors train = TrainColors.of(context);
-    return CustomPaint(
-      size: size,
-      painter: _GraphPainter(
-        pulse: pulse,
-        line: Theme.of(context).colorScheme.onSurface,
-        band: hue.fill.withValues(alpha: 0.22),
-        dot: hue.fill,
-        washes: shaded
-            ? <TrainPhase, Color>{
-                for (final TrainPhase p in TrainPhase.values)
-                  p: train.phase(p).wash,
-              }
-            : const <TrainPhase, Color>{},
-      ),
-    );
-  }
-}
-
-class _GraphPainter extends CustomPainter {
-  _GraphPainter({
-    required this.pulse,
-    required this.line,
-    required this.band,
-    required this.dot,
-    required this.washes,
-  });
-
-  final PlayerPulse pulse;
-  final Color line;
-  final Color band;
-  final Color dot;
-  final Map<TrainPhase, Color> washes;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final List<HeartReading> readings = pulse.readings;
-    if (readings.length < 2) return;
-    final DateTime from = pulse.startedAt ?? readings.first.at;
-    final DateTime start = readings.first.at.isBefore(from)
-        ? readings.first.at
-        : from;
-    final double span = math.max(
-      pulse.now.difference(start).inMilliseconds.toDouble(),
-      1,
-    );
-    final num? low = pulse.range?.low;
-    final num? high = pulse.range?.high;
-    double floor = readings.first.bpm.toDouble();
-    double ceiling = floor;
-    for (final HeartReading r in readings) {
-      floor = math.min(floor, r.bpm.toDouble());
-      ceiling = math.max(ceiling, r.bpm.toDouble());
-    }
-    floor = math.min(floor, (low ?? high ?? floor).toDouble()) - 4;
-    ceiling = math.max(ceiling, (high ?? low ?? ceiling).toDouble()) + 4;
-    final double right = size.width - 4;
-    double x(DateTime at) =>
-        (right * at.difference(start).inMilliseconds / span).clamp(0, right);
-    double y(num v) =>
-        size.height - (v - floor) / (ceiling - floor) * size.height;
-
-    if (washes.isNotEmpty && pulse.startedAt != null) {
-      final List<StepMark> marks = pulse.timeline;
-      for (int i = 0; i < marks.length; i++) {
-        final StepMark m = marks[i];
-        final TrainPhase phase = m.rest
-            ? TrainPhase.rest
-            : pulse.phases[m.step] ?? TrainPhase.work;
-        final double l = x(pulse.startedAt!.add(Duration(seconds: m.atSec)));
-        final double r = i + 1 < marks.length
-            ? x(pulse.startedAt!.add(Duration(seconds: marks[i + 1].atSec)))
-            : size.width;
-        if (r <= l) continue;
-        canvas.drawRect(
-          Rect.fromLTRB(l, 0, r, size.height),
-          Paint()..color = washes[phase]!,
-        );
-      }
-    }
-    if (low != null || high != null) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTRB(
-            0,
-            high == null ? 0 : y(high),
-            size.width,
-            low == null ? size.height : y(low),
-          ),
-          const Radius.circular(4),
-        ),
-        Paint()..color = band,
-      );
-    }
-    final Path path = Path();
-    for (final (int i, HeartReading r) in readings.indexed) {
-      i == 0 ? path.moveTo(x(r.at), y(r.bpm)) : path.lineTo(x(r.at), y(r.bpm));
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..color = line,
-    );
-    if (pulse.bpm != null) {
-      canvas.drawCircle(
-        Offset(x(readings.last.at), y(readings.last.bpm)),
-        4,
-        Paint()..color = dot,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GraphPainter old) => true;
 }

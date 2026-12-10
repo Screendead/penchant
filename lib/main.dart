@@ -63,6 +63,7 @@ import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart';
 import 'package:tracker/train/train_nudges.dart';
+import 'package:tracker/train/player/player_follow.dart';
 import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
@@ -249,6 +250,10 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(dailyNudgeStartupProvider, (_, _) {});
     ref.listen(trainNudgesProvider, (_, _) {});
     ref.listen(trainWatchProvider, (_, _) {});
+    ref.listen<WatchStarted?>(watchStartedProvider, (_, WatchStarted? next) {
+      final NavigatorState? navigator = navigatorKey.currentState;
+      if (navigator != null) openWatchStarted(navigator, next);
+    });
     ref.listen(sessionHeartFillProvider, (_, _) {});
     ref.listen<bool>(pendingTrainOpenProvider, (_, _) => _openPendingTrain());
     ref.listen(quitWhenSyncedProvider, (_, _) {});

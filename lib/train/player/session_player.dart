@@ -1,243 +1,443 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tracker/design/dial_icons.dart';
-import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
-import 'package:tracker/reminder/daily_nudge.dart' show nudgeSchedulerProvider;
-import 'package:tracker/train/coach/actions.dart';
-import 'package:tracker/train/coach/menu.dart';
-import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/providers/tracker_writes_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/reminder/daily_nudge.dart';
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
+import 'package:tracker/train/heart.dart';
+import 'package:tracker/train/home/home_sheets.dart' show showTrainSheet;
+import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/player/live_coach.dart';
+import 'package:tracker/train/player/breach_flow.dart';
+import 'package:tracker/train/player/breach_overlay.dart';
 import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/player_effects.dart';
+import 'package:tracker/train/player/player_frame.dart';
+import 'package:tracker/train/player/player_pulse.dart';
+import 'package:tracker/train/player/player_views.dart';
+import 'package:tracker/train/player/player_words.dart';
+import 'package:tracker/train/player/session_engine.dart';
 import 'package:tracker/train/player/session_run.dart';
-import 'package:tracker/train/train_actions.dart' show servedInPlayer;
-import 'package:tracker/train/widgets/train_words.dart';
-import 'package:tracker/widgets/circle_button.dart';
+import 'package:tracker/train/progress/set_fix_sheet.dart'
+    show SetFixAnswer, SetFixSheet, SetFixed, SetNotDone;
+import 'package:tracker/train/train_actions.dart';
+import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/settle_write.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
-/// The last reps and load done of a variant, to fill a set in with.
-typedef LastSet = ({int? reps, double? kg});
-
-/// What the player hands back: how far the session went and its sets.
-typedef PlayerResult = ({SessionOutcome outcome, List<SetLog> results});
-
-/// Today's session, one step at a time: the figure doing it, how to do it, a
-/// countdown for timed steps and rests, Done for strength sets, each set's
-/// reps and load filled in from last time. Pops [SessionOutcome.done] at the
-/// end, [SessionOutcome.partial] when ended early, and null when left without
-/// logging; [onResults] gets the sets first.
-class SessionPlayerPage extends StatefulWidget {
+/// One session, step by step, drawn from a [SessionEngine]: the page builds
+/// the engine as it opens, ticks it, forwards each tap, starts and follows
+/// the workout on the Watch, and at the end saves the session's log itself
+/// and hands over to the debrief.
+class SessionPlayerPage extends ConsumerStatefulWidget {
   const SessionPlayerPage({
     super.key,
-    required this.plan,
-    this.hrMax,
+    required this.session,
+    this.makesUp,
+    this.watchStart,
     this.now,
     this.effects = const PlayerEffects(),
-    this.lastSets = const <String, LastSet>{},
-    this.inPounds = false,
-    this.onResults,
-    this.coach = false,
     this.cues = const PlayerCues(),
-    this.onStart,
+    this.askToNotify = false,
   });
 
-  final SessionPlan plan;
+  /// The session to run. Its plan is the object the log's snapshot is
+  /// taken from, with whatever the coach changes on the way.
+  final ScheduledSession session;
 
-  /// Whether the coach can be asked from inside the session: its button
-  /// shows where the coach can answer. Needs a ProviderScope.
-  final bool coach;
+  /// The owed session this one stands in for (its ref), for a make-up.
+  final String? makesUp;
 
-  /// For heart-rate targets in beats per minute.
-  final int? hrMax;
+  /// When the workout was started on the wrist: the player opens already
+  /// running from then, following the Watch.
+  final DateTime? watchStart;
 
-  /// The clock every timer reads; [clock.now] when null.
+  /// The clock; the app's when null.
   final DateTime Function()? now;
   final PlayerEffects effects;
   final PlayerCues cues;
 
-  /// Called when Start is tapped: asks for notification permission, without
-  /// which the step alerts set while the app is in the background never show.
-  final VoidCallback? onStart;
+  /// Start asks once for leave to notify, for the step alerts.
+  final bool askToNotify;
 
-  /// By variant id: what was done last time, which fills each set in.
-  final Map<String, LastSet> lastSets;
+  static const String routeName = '/train/player';
 
-  /// Loads shown in pounds; results are kilograms either way.
-  final bool inPounds;
-
-  /// The sets confirmed with Done and the holds timed, in order, at most
-  /// [maxSetResults]; called before the page pops an outcome.
-  final ValueChanged<List<SetLog>>? onResults;
-
-  static const String repsLabel = 'Reps';
-  static String setDoneLine(int set) => 'Set $set: as done';
-  static const String fewerReps = 'One rep fewer';
-  static const String moreReps = 'One rep more';
-  static const String lighter = 'Lighter';
-  static const String heavier = 'Heavier';
-
-  static const String startLabel = 'Start';
-  static const String doneLabel = 'Done';
-  static const String skipRestLabel = 'Skip rest';
-  static const String addRestLabel = '+15 s';
-  static const String endEarlyLabel = 'End early';
-  static const String logLabel = 'Log it';
-  static const String howToLabel = 'How to do it';
-  static const String restTitle = 'Rest';
-  static const String upNext = 'Up next';
-  static const String getReady = 'Get ready';
-  static const String pausedLabel = 'Paused';
-  static const String finishedTitle = 'Session done';
-  static const String endedTitle = 'Ended early';
-  static const String coachTooltip = 'Talk to your coach';
-  static const String closeTooltip = 'Close';
-  static const String pauseTooltip = 'Pause';
-  static const String resumeTooltip = 'Resume';
-  static const String previousTooltip = 'Previous step';
-  static const String nextTooltip = 'Next step';
   static const String leaveTitle = 'Leave this session?';
-  static const String leaveLog = 'Log what I did';
-  static const String leaveDiscard = 'Leave without logging';
+  static const String leaveBody =
+      'You can save what you have done so far, or discard the session.';
+  static const String leaveBodyNothing =
+      'Nothing is done yet, so there is nothing to save.';
   static const String leaveStay = 'Keep going';
+  static const String leaveSave = 'End and save';
+  static const String leaveDiscard = 'Discard';
+  static const String unsavedTitle = 'Leave without saving?';
+  static const String unsavedBody =
+      'This session has not been saved. Leaving now discards it.';
+  static const String startsOnWatch = 'Starts the workout on your Watch too';
+  static const String allSetsTitle = 'Sets so far';
+  static const String notSaved = 'Not saved: a training session';
 
-  static Future<PlayerResult?> open(
-    BuildContext context, {
-    required SessionPlan plan,
-    int? hrMax,
-    Map<String, LastSet> lastSets = const <String, LastSet>{},
-    bool inPounds = false,
-  }) async {
-    List<SetLog> results = const <SetLog>[];
-    final SessionOutcome? outcome = await Navigator.of(context)
-        .push<SessionOutcome>(
-          MaterialPageRoute<SessionOutcome>(
-            fullscreenDialog: true,
-            builder: (BuildContext context) => SessionPlayerPage(
-              plan: plan,
-              hrMax: hrMax,
-              coach: true,
-              lastSets: lastSets,
-              inPounds: inPounds,
-              onResults: (List<SetLog> r) => results = r,
-              onStart: () => unawaited(_askToNotify(context)),
-            ),
-          ),
-        );
-    return outcome == null ? null : (outcome: outcome, results: results);
-  }
+  /// How long the finished screen waits for the server before it hands
+  /// over; the write is on the device by then and syncs as any other.
+  static const Duration savePatience = Duration(seconds: 2);
 
-  static Future<void> _askToNotify(BuildContext context) async {
-    try {
-      await ProviderScope.containerOf(
-        context,
-        listen: false,
-      ).read(nudgeSchedulerProvider).requestPermission();
-    } catch (e, stack) {
-      reportError(e, stack, context: 'while asking to notify for the player');
-    }
-  }
+  /// Ended early with less than this done and no set kept, a session
+  /// leaves no log.
+  static const Duration worthSaving = Duration(minutes: 1);
+
+  static final Set<String> _open = <String>{};
+
+  /// Whether a player is on screen for the session with this id.
+  static bool isOpenFor(String sessionId) => _open.contains(sessionId);
+
+  /// Whether any player is on screen.
+  static bool get anyOpen => _open.isNotEmpty;
+
+  /// The player's route for [session]; [makesUp] names the owed session it
+  /// stands in for, and [watchStart] when its workout began on the wrist.
+  static Route<void> route(
+    ScheduledSession session, {
+    String? makesUp,
+    DateTime? watchStart,
+  }) => MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    settings: const RouteSettings(name: routeName),
+    builder: (BuildContext context) => SessionPlayerPage(
+      session: session,
+      makesUp: makesUp,
+      watchStart: watchStart,
+      askToNotify: true,
+    ),
+  );
+
+  /// Opens the player for [session]; [makesUp] names the owed session it
+  /// stands in for. The player saves the log and opens the debrief itself;
+  /// the future completes when the player has gone.
+  static Future<void> open(
+    BuildContext context,
+    ScheduledSession session, {
+    String? makesUp,
+  }) => Navigator.of(context).push<void>(route(session, makesUp: makesUp));
 
   @override
-  State<SessionPlayerPage> createState() => _SessionPlayerPageState();
+  ConsumerState<SessionPlayerPage> createState() => _SessionPlayerPageState();
 }
 
-typedef _Shown = ({
+typedef _Seen = ({
   int index,
   PlayerPhase phase,
   bool paused,
   int? seconds,
+  int? move,
+  bool breach,
+  int? bpm,
+  int? fixing,
+  WatchLink link,
+  int steps,
   int elapsed,
 });
 
-class _SessionPlayerPageState extends State<SessionPlayerPage>
-    with WidgetsBindingObserver
-    implements LiveTurn {
-  late final SessionRun _run = SessionRun(
-    playerSteps(widget.plan),
-    now: widget.now ?? clock.now,
-  );
+class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
+    with WidgetsBindingObserver {
+  late final SessionEngine _engine;
+  late final DateTime _openedAt;
+  late final CardioActivity _cardio;
+  LiveWorkout? _live;
+  LiveAvailability? _available;
+  WatchLink _link = WatchLink.none;
+  ModalRoute<Object?>? _route;
+
+  // Holds the clock at a moment: a workout begun on the wrist is started
+  // here as of then.
+  DateTime? _pin;
+
   Timer? _timer;
-  late _Shown _shown;
-  bool _howToOpen = true;
+  Timer? _fillTimer;
+  late _Seen _seen;
   SessionCue? _cue;
 
-  // By player step index: each set as filled in, and those confirmed.
-  final Map<int, SetLog> _sets = <int, SetLog>{};
-  final Set<int> _confirmed = <int>{};
-  final Set<int> _passed = <int>{};
+  // The set whose arc is filling, and how many were confirmed with Done.
+  int? _filled;
+  int _fills = 0;
 
-  /// The session as served now: the plan, or the coach's change to it.
-  late SessionPlan _served = widget.plan;
-  bool _endedEarly = false;
-  late final DateTime _openedAt;
+  // Reaching a step's range is marked once for the step, and only after
+  // the heart rate was outside it.
+  int _reached = 0;
+  int? _outsideAt;
+  int? _reachedAt;
+
+  int? _fixShown;
+
+  // The page is leaving: nothing more is drawn, saved or sent.
+  bool _left = false;
+  bool _ending = false;
+  PlayerSaving _saving = PlayerSaving.none;
+  String? _saveError;
+  String? _logId;
+
+  SessionRun get _run => _engine.run;
+  String get _id => widget.session.id;
+
+  DateTime _now() => _pin ?? (widget.now ?? clock.now)();
 
   @override
   void initState() {
     super.initState();
-    _openedAt = (widget.now ?? clock.now)();
-    servedInPlayer[widget.plan] = null;
-    _shown = _snapshot();
+    _openedAt = _now();
+    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    final List<SessionLog> logs =
+        ref.read(sessionLogsProvider).value ?? const <SessionLog>[];
+    final CoachState? coach = ref.read(coachStateProvider).value;
+    final ({bool pregnant, bool hrMeds}) answers = boundsAnswers(
+      coach?.intake ?? const IntakeState(),
+    );
+    _cardio = profile?.cardio ?? CardioActivity.walking;
+    _engine = SessionEngine(
+      plan: widget.session.plan,
+      now: _now,
+      hrMax: profile == null ? null : hrMax(profile.birthYear, _openedAt),
+      kit: profile?.kit,
+      lastSets: lastSetsOf(logs),
+      inPounds: profile?.liftsInPounds ?? false,
+      pregnant: answers.pregnant,
+      hrMeds: answers.hrMeds,
+      heartShared:
+          profile != null &&
+          profile.coachSeesHealth &&
+          profile.coachHealthSeen >= coachHealthLiveWords,
+      onChange: _changed,
+    );
+    if (ref.read(coachCallProvider) != null) {
+      _engine.talk = (TurnAsk ask) => ref.read(coachTalkProvider).turn(ask);
+    }
+    _seen = _snapshot();
     WidgetsBinding.instance.addObserver(this);
     widget.effects.keepAwake(true);
+    SessionPlayerPage._open.add(_id);
+
+    final LiveWorkout? live = _live = ref.read(liveWorkoutProvider);
+    if (live == null) return;
+    final bool running =
+        live.sessionId == _id &&
+        (live.state == LiveWorkoutState.running ||
+            live.state == LiveWorkoutState.paused);
+    final DateTime? from =
+        widget.watchStart ?? (running ? live.startedAt ?? _now() : null);
+    if (from != null) {
+      _beginFrom(from, live);
+    } else {
+      unawaited(_lookForWatch(live));
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
   }
 
   @override
   void dispose() {
+    _left = true;
     _timer?.cancel();
+    _fillTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.effects.keepAwake(false);
     if (_cue != null) widget.cues.end();
+    SessionPlayerPage._open.remove(_id);
+    // A page taken off the stack from outside leaves no workout running.
+    _engine.close(save: false);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_left) return;
     if (state == AppLifecycleState.resumed) {
       if (_cue != null) widget.cues.alerts(const <StepAlert>[]);
-      _refresh();
+      if (_run.started) _tick();
     } else if (state == AppLifecycleState.paused && _cue != null) {
-      _run.tick();
-      widget.cues.alerts(stepAlerts(_run, _served.title));
+      _engine.tick();
+      widget.cues.alerts(stepAlerts(_run, _engine.plan.title));
     }
   }
 
-  _Shown _snapshot() {
+  // --- The Watch ----------------------------------------------------------
+
+  Future<void> _lookForWatch(LiveWorkout live) async {
+    try {
+      final LiveAvailability found = await live.availability();
+      if (!mounted || _left) return;
+      setState(() => _available = found);
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while looking for a Watch');
+    }
+  }
+
+  // The workout is already running on the Watch: the session runs here
+  // from when it began there.
+  void _beginFrom(DateTime from, LiveWorkout live) {
+    final DateTime now = _now();
+    _pin = from.isAfter(now) ? now : from;
+    _engine.start();
+    _pin = null;
+    _engine.attach(live, sessionId: _id);
+    _link = WatchLink.live;
+    _engine.tick();
+    if (live.state == LiveWorkoutState.paused) {
+      _engine.watchState(LiveWorkoutState.paused);
+    }
+    _seen = _snapshot();
+    _showCue();
+    _startTicker();
+  }
+
+  WatchLink _linkOf(LiveAvailability found) => switch (found) {
+    LiveAvailability.ready => WatchLink.starting,
+    LiveAvailability.noWatch => WatchLink.noWatch,
+    LiveAvailability.noApp => WatchLink.noApp,
+    LiveAvailability.unsupported => WatchLink.unsupported,
+  };
+
+  // Start does not wait for the Watch: the session runs here at once and
+  // is attached when the Watch answers.
+  Future<void> _startWatch() async {
+    final LiveWorkout? live = _live;
+    if (live == null) return;
+    bool started = false;
+    try {
+      final LiveAvailability found = _available ?? await live.availability();
+      if (_left) return;
+      _available = found;
+      if (mounted) setState(() => _link = _linkOf(found));
+      if (found != LiveAvailability.ready) return;
+      started = await live.start(
+        widget.session,
+        cardio: _cardio,
+        hrMax: _engine.hrMax,
+        stopBpm: _engine.stopBpm,
+      );
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while starting the Watch workout');
+    }
+    if (_left || !mounted || _run.finished) {
+      // The session was left, or ended, while the Watch was starting.
+      if (started) {
+        unawaited(
+          live
+              .end(save: _saving != PlayerSaving.none)
+              .catchError((Object _) {}),
+        );
+      }
+      return;
+    }
+    if (started) _engine.attach(live, sessionId: _id);
+    setState(() => _link = started ? WatchLink.live : WatchLink.failed);
+  }
+
+  WatchLink get _linkNow {
+    final LiveWorkout? live = _live;
+    if (_link != WatchLink.live || live == null) return _link;
+    final bool mine =
+        live.sessionId == _id &&
+        live.state != LiveWorkoutState.idle &&
+        live.state != LiveWorkoutState.unavailable;
+    return mine ? WatchLink.live : WatchLink.lost;
+  }
+
+  PlayerPulse? _pulse() {
+    final LiveWorkout? live = _live;
+    if (live == null || _linkNow != WatchLink.live) return null;
+    if (!_run.started || _run.finished) return null;
+    final DateTime now = _now();
+    final int? bpm = _engine.heart.at(now);
+    return PlayerPulse(
+      now: now,
+      readings: _engine.heart.readings,
+      bpm: bpm,
+      zone: bpm == null ? null : _engine.heart.zoneOf(bpm),
+      range: _engine.watch.bounds?.hr,
+      reached: live.linked,
+      startedAt: _run.startedAt,
+      timeline: _run.timeline,
+      phases: <int, TrainPhase>{
+        for (final PlayerStep s in _run.steps)
+          if (s.kind != PlayerStepKind.rest) s.specStep: phaseOf(s),
+      },
+      hrMax: _engine.hrMax,
+      stopBpm: _engine.stopBpm,
+    );
+  }
+
+  // --- The clock ----------------------------------------------------------
+
+  _Seen _snapshot() {
     final Duration? left = _run.remaining;
     return (
       index: _run.index,
       phase: _run.phase,
       paused: _run.paused,
-      seconds: left == null ? null : (left.inMilliseconds + 999) ~/ 1000,
+      seconds: left == null ? null : secondsUp(left),
+      move: _run.move?.index,
+      breach: _engine.breach != null,
+      bpm: _engine.heart.at(_now()),
+      fixing: _engine.fixing,
+      link: _linkNow,
+      steps: _run.steps.length,
       elapsed: _run.elapsed.inSeconds,
     );
   }
 
-  // Ticks only while something counts; repaints only when what is shown
-  // changes, so a stopped clock schedules no frames.
-  void _refresh() {
-    _run.tick();
-    final SessionCue? cue = sessionCue(_run, _served.title);
+  void _startTicker() {
+    _timer ??= Timer.periodic(
+      const Duration(milliseconds: 200),
+      (_) => _tick(),
+    );
+  }
+
+  void _tick() {
+    if (_left) return;
+    _engine.tick();
+    _changed();
+  }
+
+  void _showCue() {
+    final SessionCue? cue = sessionCue(_run, _engine.plan.title);
     if (cue != null && cue != _cue) widget.cues.show(cue);
     _cue = cue ?? _cue;
-    final _Shown before = _shown;
-    final _Shown now = _snapshot();
-    if (now == before) return;
-    final int reached = _run.finished ? _run.steps.length : now.index;
-    for (int i = before.index; i < reached; i++) {
-      if (!_passed.contains(i)) _holdDone(i, _run.steps[i].duration);
-    }
-    final bool moved = now.index != before.index || now.phase != before.phase;
-    if (moved) {
+  }
+
+  // Something may have changed in the engine: by a tap, the clock, the
+  // Watch or the coach. Marks what the eye is not on, opens what the engine
+  // asks for, ends the session when it is over, and repaints.
+  void _changed() {
+    if (_left) return;
+    _showCue();
+    final _Seen before = _seen;
+    final _Seen now = _seen = _snapshot();
+
+    if (now.breach && !before.breach) {
+      widget.effects.breach();
+      _popAbove();
+    } else if (now.index != before.index || now.phase != before.phase) {
       widget.effects.transition();
+    } else if (now.move != before.move && now.move != null) {
+      widget.effects.move();
     } else if (!now.paused &&
         now.seconds != before.seconds &&
         (now.seconds ?? 0) >= 1 &&
@@ -245,987 +445,470 @@ class _SessionPlayerPageState extends State<SessionPlayerPage>
         (now.phase == PlayerPhase.running || now.phase == PlayerPhase.leadIn)) {
       widget.effects.countdown();
     }
-    if (_run.finished) {
-      _timer?.cancel();
-      _timer = null;
+    _markReached();
+
+    final int? fixing = _engine.fixing;
+    if (fixing == null) {
+      _fixShown = null;
+    } else if (fixing != _fixShown && !now.breach) {
+      _fixShown = fixing;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_left) unawaited(_fix(fixing));
+      });
     }
-    setState(() => _shown = now);
+
+    if (_run.finished && !now.breach && !_ending) {
+      _finish();
+      return;
+    }
+    final bool counting = !now.paused || now.breach;
+    if (mounted && (counting || now != before)) setState(() {});
   }
+
+  void _markReached() {
+    final PlayerPulse? pulse = _pulse();
+    if (pulse == null || pulse.bpm == null || pulse.range == null) return;
+    if (_run.phase != PlayerPhase.running) return;
+    final int at = _run.index;
+    if (pulse.side != 0) {
+      _outsideAt = at;
+    } else if (_outsideAt == at && _reachedAt != at) {
+      _reachedAt = at;
+      _reached++;
+      widget.effects.reached();
+    }
+  }
+
+  // --- What the person does -------------------------------------------------
 
   void _act(void Function() action) {
+    if (_left) return;
     action();
-    if (_run.started && !_run.finished) {
-      _timer ??= Timer.periodic(
-        const Duration(milliseconds: 200),
-        (_) => _refresh(),
-      );
+    _changed();
+    if (mounted && !_left) setState(() {});
+  }
+
+  void _start() {
+    if (_run.started || _left) return;
+    _engine.start();
+    _startTicker();
+    if (widget.askToNotify) unawaited(_askToNotify());
+    unawaited(_startWatch());
+    _changed();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _askToNotify() async {
+    try {
+      await ref.read(nudgeSchedulerProvider).requestPermission();
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while asking to notify for the player');
     }
-    _refresh();
   }
 
-  // A hold timed to [held]; none for a lead-in skipped through.
-  void _holdDone(int i, Duration? held) {
-    final PlayerStep step = _run.steps[i];
-    if (!step.recordable || step.kind != PlayerStepKind.timed) return;
-    if (_confirmed.contains(i) || held == null || held.inSeconds < 1) return;
-    _sets[i] = SetLog(step: step.stepIndex!, seconds: held.inSeconds);
-    _confirmed.add(i);
+  void _done() {
+    final int at = _run.index;
+    final bool set =
+        _run.phase == PlayerPhase.waiting &&
+        !_run.paused &&
+        _run.step.kind == PlayerStepKind.set;
+    final bool still = MediaQuery.disableAnimationsOf(context);
+    _act(_engine.done);
+    if (!set || _left || !mounted || _run.finished || still) return;
+    if (!_run.isConfirmed(at) || _engine.breach != null) return;
+    _fillTimer?.cancel();
+    setState(() {
+      _filled = at;
+      _fills++;
+    });
+    _fillTimer = Timer(TrainMotion.targetReached, () {
+      if (mounted) setState(() => _filled = null);
+    });
   }
 
-  // Next during a hold keeps the seconds held so far; in its lead-in, none.
-  void _next() {
+  // An arrow moves on from a paused step too; the Watch is told the
+  // session runs again.
+  void _step(void Function() move) => _act(() {
+    if (_run.paused) _engine.resume();
+    _fillTimer?.cancel();
+    _filled = null;
+    move();
+  });
+
+  void _setLoad(double? kg) =>
+      _act(() => _run.fill(_run.index, kg: kg, noLoad: kg == null));
+
+  void _setReps(int reps) => _act(() => _run.fill(_run.index, reps: reps));
+
+  Future<void> _coach() async {
+    await PlayerCoachSheet.show(context, live: _engine, since: _openedAt);
+    _changed();
+  }
+
+  Future<void> _howTo() async {
+    if (!_run.started || _run.finished) return;
     final PlayerStep step = _run.step;
-    if (_run.phase == PlayerPhase.running && step.duration != null) {
-      final Duration left = _run.remaining ?? Duration.zero;
-      _holdDone(_run.index, step.duration! - left);
-    }
-    _passed.add(_run.index);
-    _run.next();
-  }
-
-  // Back to a hold times it afresh.
-  void _previous() {
-    _run.previous();
-    for (int i = _run.index; i < _run.steps.length; i++) {
-      if (_run.steps[i].kind != PlayerStepKind.timed) continue;
-      _passed.remove(i);
-      if (_confirmed.remove(i)) _sets.remove(i);
-    }
-  }
-
-  void _setDone() {
-    final int i = _run.index;
-    if (_run.step.recordable) {
-      _sets[i] = _draft(i);
-      _confirmed.add(i);
-    }
-    _run.done();
-  }
-
-  bool _weighted(Block b) => b.needs.any(
-    (Equipment e) =>
-        e == Equipment.dumbbells ||
-        e == Equipment.kettlebell ||
-        e == Equipment.gym,
-  );
-
-  static final RegExp _firstNumber = RegExp(r'\d+');
-
-  // A set as filled in: its own entry, else this block's last set today,
-  // else the variant's last time, else the bottom of its rep range.
-  SetLog _draft(int i) {
-    final SetLog? had = _sets[i];
-    if (had != null) return had;
-    final PlayerStep step = _run.steps[i];
-    for (int j = i - 1; j >= 0; j--) {
-      if (_run.steps[j].stepIndex == step.stepIndex && _confirmed.contains(j)) {
-        final SetLog before = _sets[j]!;
-        if (before.reps != null) {
-          return SetLog(
-            step: step.stepIndex!,
-            reps: before.reps,
-            kg: before.kg,
-          );
-        }
-      }
-    }
-    final LastSet? last = widget.lastSets[step.block.variant];
-    final int reps =
-        last?.reps ??
-        int.tryParse(_firstNumber.stringMatch(step.block.reps ?? '') ?? '') ??
-        10;
-    return SetLog(
-      step: step.stepIndex!,
-      reps: reps,
-      kg: _weighted(step.block) ? last?.kg : null,
-    );
-  }
-
-  // A load as shown: pounds or kilograms, to the half.
-  double? _shownLoad(double? kg) => kg == null
-      ? null
-      : ((widget.inPounds ? kg / kgPerPound : kg) * 2).round() / 2;
-
-  // One step of reps, or of load (2.5 kg or 5 lb), from the set as it is
-  // now: two taps inside one frame both count.
-  void _bump(int i, {int reps = 0, int load = 0}) {
-    final SetLog set = _draft(i);
-    final double? shown = _shownLoad(set.kg);
-    double? kg = set.kg;
-    if (load != 0) {
-      final double next = (shown ?? 0) + load * (widget.inPounds ? 5 : 2.5);
-      kg = next <= 0 ? null : (widget.inPounds ? next * kgPerPound : next);
-    }
-    setState(
-      () => _sets[i] = SetLog(
-        step: set.step,
-        reps: ((set.reps ?? 0) + reps).clamp(0, 500),
-        kg: kg,
+    final BlockMove? move = _run.move?.move;
+    final List<String> lines = howToOf(step.block, move: move);
+    if (lines.isEmpty) return;
+    final TrainHue hue = TrainColors.of(context).phase(phaseOf(step));
+    await showTrainSheet<void>(
+      context,
+      _HowToSheet(
+        title: move?.name ?? stepName(step.block),
+        figure: move?.figure ?? step.block.figure,
+        hue: hue,
+        lines: lines,
       ),
     );
   }
 
-  void _pop(SessionOutcome? outcome) {
-    if (outcome != null) {
-      widget.onResults?.call(
-        <SetLog>[
-          for (final int i in _confirmed.toList()..sort()) _sets[i]!,
-        ].take(maxSetResults).toList(),
-      );
-    }
-    Navigator.of(context).pop(outcome);
+  Future<void> _allSets() async {
+    final int? at = await showTrainSheet<int>(
+      context,
+      _SetsSheet(run: _run, inPounds: _engine.inPounds),
+    );
+    if (at != null && mounted && !_left) await _fix(at);
+  }
+
+  Future<void> _fix(int at) async {
+    if (at < 0 || at >= _run.steps.length) return;
+    final PlayerStep step = _run.steps[at];
+    final DoneSet? done = _run.doneSets
+        .where((DoneSet s) => s.at == at)
+        .firstOrNull;
+    if (done == null || step.kind != PlayerStepKind.set) return;
+    final SetFixAnswer? answer = await SetFixSheet.show(
+      context,
+      exercise: stepName(step.block),
+      set: step.set ?? 1,
+      loads: _run.loadsOf(step.block),
+      loaded: _run.weighted(step.block),
+      kg: done.log.kg,
+      reps: done.log.reps,
+      pounds: _engine.inPounds,
+      phase: phaseOf(step),
+      canSkip: !done.struck,
+    );
+    if (answer == null || !mounted || _left) return;
+    _act(() {
+      switch (answer) {
+        case SetFixed(:final double? kg, :final int? reps):
+          _run
+            ..restore(at)
+            ..fill(at, reps: reps, kg: kg, noLoad: kg == null);
+        case SetNotDone():
+          _run.strike(at);
+      }
+    });
+  }
+
+  // --- Leaving ------------------------------------------------------------
+
+  bool get _somethingDone =>
+      _run.sets.isNotEmpty || _run.elapsed >= SessionPlayerPage.worthSaving;
+
+  // Takes off whatever is open over the player: a sheet or a dialog.
+  void _popAbove() {
+    final ModalRoute<Object?>? route = _route;
+    if (route == null || !route.isActive || route.isCurrent) return;
+    Navigator.of(context).popUntil((Route<Object?> r) => r == route);
   }
 
   Future<void> _close() async {
+    if (_left) return;
     if (!_run.started) {
-      Navigator.of(context).pop();
+      _discard();
       return;
     }
     if (_run.finished) {
-      _pop(_finishedAs);
+      if (_saving == PlayerSaving.failed) await _leaveUnsaved();
       return;
     }
-    final SessionOutcome? choice = await showDialog<SessionOutcome?>(
+    final bool worth = _somethingDone;
+    final _Leave? choice = await showDialog<_Leave>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
         title: const Text(SessionPlayerPage.leaveTitle),
+        content: Text(
+          worth
+              ? SessionPlayerPage.leaveBody
+              : SessionPlayerPage.leaveBodyNothing,
+        ),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.of(context).pop(SessionOutcome.skipped),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(_Leave.discard),
             child: const Text(SessionPlayerPage.leaveDiscard),
           ),
+          if (worth)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(_Leave.save),
+              child: const Text(SessionPlayerPage.leaveSave),
+            ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(SessionPlayerPage.leaveStay),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(SessionOutcome.partial),
-            child: const Text(SessionPlayerPage.leaveLog),
-          ),
         ],
       ),
     );
-    if (!mounted || choice == null) return;
-    _pop(choice == SessionOutcome.skipped ? null : SessionOutcome.partial);
-  }
-
-  void _endEarly() {
-    _run.finish();
-    _pop(SessionOutcome.partial);
-  }
-
-  SessionOutcome get _finishedAs =>
-      _endedEarly ? SessionOutcome.partial : SessionOutcome.done;
-
-  @override
-  SessionPlan get plan => _served;
-
-  @override
-  Map<String, Object?>? toJson(String ref) =>
-      mounted ? liveJson(ref: ref, plan: _served, run: _run) : null;
-
-  @override
-  ActionOutcome apply(CoachAction action, CoachMenu menu) {
-    ActionOutcome refused(String reason) =>
-        ActionOutcome(type: action.type, applied: false, reason: reason);
-    if (!mounted || _run.finished) return refused('ended');
-    final String? stateless = checkAction(action, menu, clock.now());
-    if (stateless != null) return refused(stateless);
-    if (action is EndSession) {
-      if (!_run.started) return refused('not_started');
-      _endedEarly = true;
-      _act(_run.finish);
-      return ActionOutcome(
-        type: action.type,
-        applied: true,
-        summary: 'Ended the session early',
-      );
+    if (!mounted || _left || choice == null || _run.finished) return;
+    switch (choice) {
+      case _Leave.save:
+        _act(_engine.endEarly);
+      case _Leave.discard:
+        _discard();
     }
-    final LiveEdit edit = editLive(
-      plan: _served,
-      action: action,
-      menu: menu,
-      ahead: <int>{
-        for (final PlayerStep s in _run.steps.skip(_run.index))
-          if (s.kind != PlayerStepKind.rest) s.slot,
-      },
-    );
-    final SessionPlan? next = edit.plan;
-    if (next == null) return refused(edit.reason ?? 'shape');
-    _served = next;
-    servedInPlayer[widget.plan] = next;
-    final List<PlayerStep> revised = playerSteps(next);
-    // A set logged names its step, which now reads as the new exercise: sets
-    // done before a swap would count towards its bests.
-    final Map<int, String?> was = <int, String?>{
-      for (final PlayerStep s in _run.steps)
-        if (s.stepIndex case final int k) k: s.block.variant,
-    };
-    final Set<int> swapped = <int>{
-      for (final PlayerStep s in revised)
-        if (s.stepIndex case final int k
-            when was.containsKey(k) && was[k] != s.block.variant)
-          k,
-    };
-    // Drafts from here on were filled in for the steps being replaced.
-    _sets.removeWhere(
-      (int i, SetLog set) =>
-          (i >= _run.index && !_confirmed.contains(i)) ||
-          swapped.contains(set.step),
-    );
-    _confirmed.retainWhere(_sets.containsKey);
-    _act(() => _run.revise(revised));
-    return ActionOutcome(
-      type: action.type,
-      applied: true,
-      summary: edit.summary,
-    );
   }
 
-  Future<void> _openCoach() =>
-      PlayerCoachSheet.show(context, live: this, since: _openedAt);
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DialColors colors = DialColors.of(context);
-    final DialType type = DialType.of(context);
-
-    if (_run.steps.isEmpty) {
-      return Scaffold(
-        appBar: AppBar(title: Text(widget.plan.title)),
-        body: const SizedBox.shrink(),
-      );
-    }
-
-    final Widget top = MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.4,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          DialSpace.xs,
-          DialSpace.xs,
-          DialSpace.xs,
-          DialSpace.xs,
-        ),
-        child: Row(
-          children: <Widget>[
-            CircleButton(
-              icon: DialGlyph.close,
-              tooltip: SessionPlayerPage.closeTooltip,
-              onPressed: _close,
-            ),
-            const SizedBox(width: DialSpace.xs),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    widget.plan.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    _clock(_run.elapsed),
-                    style: type.monoS.copyWith(color: colors.muted),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.coach && !_run.finished)
-              Consumer(
-                builder: (BuildContext context, WidgetRef ref, _) =>
-                    ref.watch(coachCallProvider) == null
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.only(right: DialSpace.xxs),
-                        child: CircleButton(
-                          icon: DialGlyph.mic,
-                          tooltip: SessionPlayerPage.coachTooltip,
-                          onPressed: _openCoach,
-                        ),
-                      ),
-              ),
-            // Timed steps pause from the main button; a set or rest keeps
-            // its own buttons there.
-            if (_run.started &&
-                !_run.finished &&
-                !_run.paused &&
-                _run.step.kind != PlayerStepKind.timed) ...<Widget>[
-              CircleButton(
-                icon: DialGlyph.pause,
-                tooltip: SessionPlayerPage.pauseTooltip,
-                onPressed: () => _act(_run.pause),
-              ),
-              const SizedBox(width: DialSpace.xxs),
-            ],
-            if (_run.started && !_run.finished)
-              TextButton(
-                onPressed: _endEarly,
-                child: const Text(SessionPlayerPage.endEarlyLabel),
-              ),
-          ],
-        ),
-      ),
-    );
-
-    final Widget progress = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: DialSpace.gutter),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(DialRadius.pill),
-        child: LinearProgressIndicator(
-          value: _run.progress,
-          minHeight: 4,
-          backgroundColor: colors.line,
-          semanticsLabel:
-              'Step ${math.min(_run.index + 1, _run.steps.length)} of '
-              '${_run.steps.length}',
-        ),
-      ),
-    );
-
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            top,
-            progress,
-            Expanded(
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints box) {
-                  final bool wide = box.maxWidth >= 700;
-                  if (wide) {
-                    final double ring = math.min(
-                      math.min(box.maxWidth * 0.38, 420),
-                      box.maxHeight - 160,
-                    );
-                    return Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Center(
-                            child: _Dial(run: _run, size: math.max(ring, 200)),
-                          ),
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(
-                              0,
-                              DialSpace.xxl,
-                              DialSpace.xxl,
-                              DialSpace.xxl,
-                            ),
-                            child: _details(context),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  final bool bigText =
-                      MediaQuery.textScalerOf(context).scale(10) > 13;
-                  final double ring = math.min(
-                    box.maxWidth * (bigText ? 0.56 : 0.72),
-                    300,
-                  );
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      DialSpace.gutter,
-                      DialSpace.l,
-                      DialSpace.gutter,
-                      DialSpace.l,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Center(
-                          child: _Dial(run: _run, size: ring),
-                        ),
-                        const SizedBox(height: DialSpace.l),
-                        _details(context),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            _controls(context),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _details(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DialColors colors = DialColors.of(context);
-    final DialType type = DialType.of(context);
-    final PlayerStep step = _run.step;
-    final bool rest = step.kind == PlayerStepKind.rest;
-    // A rest shows what comes after it, to get ready for.
-    final PlayerStep? next = _run.nextStep;
-    final PlayerStep shownStep = rest && next != null ? next : step;
-    final Block block = shownStep.block;
-    final TextStyle eyebrow = theme.textTheme.labelMedium!.copyWith(
-      color: colors.muted,
-    );
-
-    if (_run.finished) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Semantics(
-            header: true,
-            child: Text(
-              _endedEarly
-                  ? SessionPlayerPage.endedTitle
-                  : SessionPlayerPage.finishedTitle,
-              style: type.displayL,
-            ),
+  Future<void> _leaveUnsaved() async {
+    final bool? sure = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text(SessionPlayerPage.unsavedTitle),
+        content: const Text(SessionPlayerPage.unsavedBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
           ),
-          const SizedBox(height: DialSpace.xs),
-          Text(
-            '${_served.title} · ${_clock(_run.elapsed)}',
-            style: theme.textTheme.bodyLarge!.copyWith(color: colors.muted),
-          ),
-        ],
-      );
-    }
-
-    final String? dose = rest ? null : _dose(step);
-    final String upNext = nextLine(rest ? _after(next) : next);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          <String>[
-            if (_run.paused) SessionPlayerPage.pausedLabel,
-            if (rest)
-              SessionPlayerPage.upNext
-            else if (stepLabel(step, withSet: step.kind != PlayerStepKind.set)
-                case final String label when label != stepName(block))
-              label,
-          ].join(' · '),
-          style: eyebrow,
-        ),
-        const SizedBox(height: DialSpace.xxs),
-        Semantics(
-          header: true,
-          child: Text(stepName(block), style: type.displayL),
-        ),
-        if (rest && next != null)
-          if (stepLabel(next) case final String label)
-            Text(
-              label,
-              style: theme.textTheme.bodyLarge!.copyWith(color: colors.muted),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
             ),
-        if (dose != null) ...<Widget>[
-          const SizedBox(height: DialSpace.xs),
-          Text(dose, style: theme.textTheme.bodyLarge),
-        ],
-        ?_entry(context),
-        if (block.cue case final String cue) ...<Widget>[
-          const SizedBox(height: DialSpace.xs),
-          Text(
-            cue,
-            style: theme.textTheme.bodyMedium!.copyWith(color: colors.muted),
-          ),
-        ],
-        if (block.howTo.isNotEmpty) ...<Widget>[
-          const SizedBox(height: DialSpace.m),
-          _HowTo(
-            steps: block.howTo,
-            open: _howToOpen,
-            onToggle: () => setState(() => _howToOpen = !_howToOpen),
-          ),
-        ],
-        const SizedBox(height: DialSpace.m),
-        Text(upNext, style: eyebrow),
-      ],
-    );
-  }
-
-  // The set being done, or during its rest the set just done: reps and
-  // load to confirm or correct.
-  Widget? _entry(BuildContext context) {
-    if (_run.finished || !_run.started) return null;
-    final int i = _run.step.kind == PlayerStepKind.rest
-        ? _run.index - 1
-        : _run.index;
-    if (i < 0) return null;
-    final PlayerStep step = _run.steps[i];
-    if (!step.recordable || step.kind != PlayerStepKind.set) return null;
-    if (_run.step.kind == PlayerStepKind.rest && !_confirmed.contains(i)) {
-      return null;
-    }
-    final SetLog set = _draft(i);
-    final bool pounds = widget.inPounds;
-    final double? load = _shownLoad(set.kg);
-    return Padding(
-      padding: const EdgeInsets.only(top: DialSpace.m),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (_run.step.kind == PlayerStepKind.rest)
-            Padding(
-              padding: const EdgeInsets.only(bottom: DialSpace.xs),
-              child: Text(
-                SessionPlayerPage.setDoneLine(step.set ?? 1),
-                style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                  color: DialColors.of(context).muted,
-                ),
-              ),
-            ),
-          Wrap(
-            spacing: DialSpace.l,
-            runSpacing: DialSpace.s,
-            children: <Widget>[
-              _Stepper(
-                label: SessionPlayerPage.repsLabel,
-                lessTip: SessionPlayerPage.fewerReps,
-                moreTip: SessionPlayerPage.moreReps,
-                value: '${set.reps ?? 0}',
-                onLess: (set.reps ?? 0) <= 0 ? null : () => _bump(i, reps: -1),
-                onMore: (set.reps ?? 0) >= 500 ? null : () => _bump(i, reps: 1),
-              ),
-              if (_weighted(step.block))
-                _Stepper(
-                  label: pounds ? 'lb' : 'kg',
-                  lessTip: SessionPlayerPage.lighter,
-                  moreTip: SessionPlayerPage.heavier,
-                  value: load == null ? '–' : _weight(load),
-                  onLess: load == null || load <= 0
-                      ? null
-                      : () => _bump(i, load: -1),
-                  onMore: () => _bump(i, load: 1),
-                ),
-            ],
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(SessionPlayerPage.leaveDiscard),
           ),
         ],
       ),
     );
+    if ((sure ?? false) && mounted && !_left) _discard();
   }
 
-  Widget _controls(BuildContext context) {
-    final DialColors colors = DialColors.of(context);
-    final PlayerStep step = _run.step;
-    final Widget primary;
-    if (!_run.started) {
-      primary = FilledButton(
-        onPressed: () {
-          widget.onStart?.call();
-          _act(_run.start);
-        },
-        child: const Text(SessionPlayerPage.startLabel),
-      );
-    } else if (_run.finished) {
-      primary = FilledButton(
-        onPressed: () => _pop(_finishedAs),
-        child: const Text(SessionPlayerPage.logLabel),
-      );
-    } else if (_run.paused) {
-      // Done and the countdowns wait while paused, so Resume is the way on.
-      primary = FilledButton(
-        onPressed: () => _act(_run.resume),
-        child: const Text(SessionPlayerPage.resumeTooltip),
-      );
-    } else if (_run.phase == PlayerPhase.waiting) {
-      primary = FilledButton(
-        onPressed: () => _act(_setDone),
-        child: const Text(SessionPlayerPage.doneLabel),
-      );
-    } else if (step.kind == PlayerStepKind.rest) {
-      primary = Row(
-        children: <Widget>[
-          Expanded(
-            flex: 2,
-            child: OutlinedButton(
-              onPressed: () => _act(_run.addRest),
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(SessionPlayerPage.addRestLabel, maxLines: 1),
-              ),
-            ),
-          ),
-          const SizedBox(width: DialSpace.xs),
-          Expanded(
-            flex: 3,
-            child: FilledButton(
-              onPressed: () => _act(_next),
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(SessionPlayerPage.skipRestLabel, maxLines: 1),
-              ),
-            ),
-          ),
-        ],
-      );
+  // Nothing is saved, and the Watch's workout is discarded. Left before
+  // the engine closes: a workout that ends there ends the run here.
+  void _discard() {
+    if (_left) return;
+    _left = true;
+    _timer?.cancel();
+    _engine.close(save: false);
+    final NavigatorState navigator = Navigator.of(context);
+    _popAbove();
+    final ModalRoute<Object?>? route = _route;
+    if (route != null && route.isActive) {
+      navigator.removeRoute(route);
     } else {
-      primary = FilledButton(
-        onPressed: () => _act(_run.pause),
-        child: const Text(SessionPlayerPage.pauseTooltip),
-      );
+      unawaited(navigator.maybePop());
     }
-    final bool stepping = _run.started && !_run.finished;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.line)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          DialSpace.m,
-          DialSpace.s,
-          DialSpace.m,
-          DialSpace.s,
-        ),
-        child: Row(
-          children: <Widget>[
-            if (stepping)
-              CircleButton(
-                icon: DialGlyph.left,
-                tooltip: SessionPlayerPage.previousTooltip,
-                onPressed: _run.index == 0 ? null : () => _act(_previous),
-              ),
-            if (stepping) const SizedBox(width: DialSpace.s),
-            Expanded(child: primary),
-            if (stepping) const SizedBox(width: DialSpace.s),
-            if (stepping)
-              CircleButton(
-                icon: DialGlyph.right,
-                tooltip: SessionPlayerPage.nextTooltip,
-                onPressed: () => _act(_next),
-              ),
-          ],
-        ),
-      ),
-    );
   }
 
-  String? _dose(PlayerStep step) {
-    final Block b = step.block;
-    final ({String before, String figure, String after}) t = targetWords(
-      b.target,
-      hrMax: widget.hrMax,
-    );
-    final String target = '${t.before}${t.figure}${t.after}';
-    final String amount = switch (step.kind) {
-      PlayerStepKind.timed => durationWords(step.duration!),
-      PlayerStepKind.set => _reps(b.reps),
-      PlayerStepKind.rest => '',
-    };
-    final String out = <String>[
-      if (amount.isNotEmpty) amount,
-      if (target.isNotEmpty) target,
-    ].join(' · ');
-    return out.isEmpty ? null : out;
-  }
-
-  // A rest's next step is the one after the step it leads to, for "then".
-  PlayerStep? _after(PlayerStep? step) {
-    if (step == null) return null;
-    final int i = _run.steps.indexOf(step);
-    return i >= 0 && i + 1 < _run.steps.length ? _run.steps[i + 1] : null;
-  }
-}
-
-String _clock(Duration d) {
-  final int s = d.inSeconds;
-  final String ss = (s % 60).toString().padLeft(2, '0');
-  if (s >= 3600) {
-    final String mm = ((s ~/ 60) % 60).toString().padLeft(2, '0');
-    return '${s ~/ 3600}:$mm:$ss';
-  }
-  return '${s ~/ 60}:$ss';
-}
-
-String _reps(String? reps) {
-  if (reps == null || reps.isEmpty) return '';
-  if (reps.endsWith(' each side')) {
-    return '${reps.replaceFirst(' each side', '')} reps each side';
-  }
-  return '$reps reps';
-}
-
-// The figure inside a ring: a countdown's time gone, or a strength block's
-// sets done, with the time or set below.
-class _Dial extends StatelessWidget {
-  const _Dial({required this.run, required this.size});
-
-  final SessionRun run;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DialColors colors = DialColors.of(context);
-    final DialType type = DialType.of(context);
-    final PlayerStep step = run.step;
-    final bool rest = step.kind == PlayerStepKind.rest;
-    final PlayerStep shown = rest && run.nextStep != null
-        ? run.nextStep!
-        : step;
-    final bool still = MediaQuery.disableAnimationsOf(context);
-
-    final double sweep;
-    int segments = 1;
-    int filled = 0;
-    if (run.finished) {
-      sweep = 1;
-    } else if (step.kind == PlayerStepKind.set) {
-      segments = step.sets ?? 1;
-      filled = (step.set ?? 1) - 1;
-      sweep = 0;
-    } else {
-      sweep = run.stepDone;
-    }
-
-    final Duration? left = run.remaining;
-    final String big;
-    final String? small;
-    if (run.finished) {
-      big = _clock(run.elapsed);
-      small = null;
-    } else if (!run.started) {
-      big = step.duration != null ? _clock(step.duration!) : '';
-      small = null;
-    } else if (run.phase == PlayerPhase.leadIn && left != null) {
-      big = '${(left.inMilliseconds + 999) ~/ 1000}';
-      small = SessionPlayerPage.getReady;
-    } else if (left != null) {
-      big = _clock(Duration(seconds: (left.inMilliseconds + 999) ~/ 1000));
-      small = rest ? SessionPlayerPage.restTitle : null;
-    } else if (step.set case final int set) {
-      big = '$set/${step.sets}';
-      small = 'Set';
-    } else {
-      big = '';
-      small = null;
-    }
-
-    final Color fill = rest
-        ? theme.colorScheme.onSurfaceVariant
-        : theme.colorScheme.primary;
-    final String label = <String>[?small, if (big.isNotEmpty) big].join(' ');
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        SizedBox.square(
-          dimension: size,
-          child: CustomPaint(
-            painter: _RingPainter(
-              sweep: sweep,
-              segments: segments,
-              filled: filled,
-              track: colors.line,
-              fill: fill,
-              width: math.max(6, size / 36),
-            ),
-            child: Center(
-              child: ExerciseFigure(
-                key: ValueKey<String>(shown.block.figure ?? 'generic'),
-                figure: shown.block.figure ?? 'generic',
-                size: size * 0.62,
-                animate: !still && !rest && run.started && !run.paused,
-              ),
-            ),
-          ),
-        ),
-        if (big.isNotEmpty) ...<Widget>[
-          const SizedBox(height: DialSpace.s),
-          Semantics(
-            liveRegion: true,
-            label: label,
-            child: ExcludeSemantics(
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.4,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (small != null)
-                      Text(
-                        small,
-                        style: theme.textTheme.labelMedium!.copyWith(
-                          color: colors.muted,
-                        ),
-                      ),
-                    Text(
-                      big,
-                      style: type.monoXL.copyWith(
-                        fontSize: 56,
-                        height: 1.05,
-                        color: run.paused ? colors.muted : null,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter({
-    required this.sweep,
-    required this.segments,
-    required this.filled,
-    required this.track,
-    required this.fill,
-    required this.width,
-  });
-
-  final double sweep;
-  final int segments;
-  final int filled;
-  final Color track;
-  final Color fill;
-  final double width;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Rect rect = (Offset.zero & size).deflate(width / 2);
-    final Paint paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round;
-    const double start = -math.pi / 2;
-    if (segments <= 1) {
-      canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
-      if (sweep > 0) {
-        canvas.drawArc(
-          rect,
-          start,
-          math.pi * 2 * sweep,
-          false,
-          paint..color = fill,
-        );
-      }
+  void _finish() {
+    _ending = true;
+    _timer?.cancel();
+    _fillTimer?.cancel();
+    _filled = null;
+    _popAbove();
+    if (_run.endedEarly && !_somethingDone) {
+      _discard();
       return;
     }
-    // One arc per set, a gap between each, the done ones filled.
-    final double gap = math.min(0.18, math.pi / segments / 2);
-    final double each = math.pi * 2 / segments;
-    for (int i = 0; i < segments; i++) {
-      canvas.drawArc(
-        rect,
-        start + i * each + gap / 2,
-        each - gap,
-        false,
-        paint..color = i < filled ? fill : track,
+    unawaited(_save());
+  }
+
+  // The log is one document however often saving is tried.
+  Future<void> _save() async {
+    if (_left || !mounted) return;
+    setState(() {
+      _saving = PlayerSaving.saving;
+      _saveError = null;
+    });
+    final TrackerWrites writes = ref.read(trackerWritesProvider);
+    if (!writes.canCreate) {
+      setState(() {
+        _saving = PlayerSaving.failed;
+        _saveError = noJournalKeyMessage;
+      });
+      return;
+    }
+    final String id = _logId ??= writes.newSessionLogID();
+    final SessionLog log = loggedRun(
+      id: id,
+      session: widget.session,
+      run: _engine.log,
+      now: _now(),
+      makesUp: widget.makesUp,
+    );
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    void say(String words) =>
+        messenger.showSnackBar(SnackBar(content: Text(words)));
+    final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
+    try {
+      final SentWrite sent = await writes.recordSessionLog(log);
+      final Future<bool> settled = rejected.settle(
+        sent,
+        SessionPlayerPage.notSaved,
       );
+      final bool? taken = await Future.any<bool?>(<Future<bool?>>[
+        settled,
+        Future<bool?>.delayed(SessionPlayerPage.savePatience),
+      ]);
+      if (taken == false) {
+        say(queuedMessage);
+      } else if (taken == null) {
+        unawaited(
+          settled.then<void>(
+            (bool ok) {
+              if (!ok) say(queuedMessage);
+            },
+            onError: (Object e, StackTrace stack) {
+              reportError(e, stack, context: 'while saving a session');
+              say('Not saved. ${firestoreErrorMessage(e)}');
+            },
+          ),
+        );
+      }
+    } on FirebaseException catch (e, stack) {
+      reportError(e, stack, context: 'while saving a training session');
+      if (!mounted || _left) return;
+      setState(() {
+        _saving = PlayerSaving.failed;
+        _saveError = 'Not saved. ${firestoreErrorMessage(e)}';
+      });
+      return;
+    }
+    if (!mounted || _left) return;
+    _left = true;
+    _engine.close(save: true);
+    final NavigatorState navigator = Navigator.of(context);
+    _popAbove();
+    final MaterialPageRoute<void> debrief = MaterialPageRoute<void>(
+      settings: RouteSettings(name: '/train/debrief/$id'),
+      builder: (BuildContext context) =>
+          DebriefPage(logId: id, celebrate: true),
+    );
+    final ModalRoute<Object?>? route = _route;
+    if (route != null && route.isActive) {
+      unawaited(navigator.pushReplacement<void, void>(debrief));
+    } else {
+      unawaited(navigator.push<void>(debrief));
     }
   }
 
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.sweep != sweep ||
-      old.segments != segments ||
-      old.filled != filled ||
-      old.track != track ||
-      old.fill != fill ||
-      old.width != width;
-}
+  // --- The page -----------------------------------------------------------
 
-// The numbered steps, folded away under their heading on a tap.
-class _HowTo extends StatelessWidget {
-  const _HowTo({
-    required this.steps,
-    required this.open,
-    required this.onToggle,
-  });
+  String? get _quiet {
+    if (_run.finished) return null;
+    if (!_run.started) {
+      return _available == LiveAvailability.ready
+          ? SessionPlayerPage.startsOnWatch
+          : null;
+    }
+    return _linkNow.words;
+  }
 
-  final List<String> steps;
-  final bool open;
-  final VoidCallback onToggle;
+  Widget _strip() {
+    final List<TrainStepSegment> segments = stripSegments(_run.steps);
+    if (!_run.started) {
+      return TrainStepStrip(
+        segments: segments,
+        semanticsLabel: '${segments.length} steps',
+      );
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) => TrainStepStrip(
+        segments: segments,
+        progress: _run.finished
+            ? 1
+            : stripProgress(
+                segments,
+                index: _run.index,
+                within: _run.stepDone,
+                width: box.maxWidth,
+              ),
+        semanticsLabel: _run.finished
+            ? 'All ${segments.length} steps done'
+            : 'Step ${_run.index + 1} of ${segments.length}',
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DialColors colors = DialColors.of(context);
-    final DialType type = DialType.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface2,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+    final BreachFlow? breach = _engine.breach;
+    final bool running = _run.started && !_run.finished;
+    final PlayerPulse? pulse = _pulse();
+    final bool heartCard =
+        pulse != null &&
+        pulse.range != null &&
+        _run.step.kind == PlayerStepKind.timed &&
+        _run.step.set == null;
+    final PlayerView view = PlayerViews(
+      context: context,
+      engine: _engine,
+      pulse: pulse,
+      heartCard: heartCard,
+      filled: _filled,
+      fills: _fills,
+      reached: _reached,
+      saving: _saving,
+      saveError: _saveError,
+      hands: PlayerHands(
+        start: _start,
+        done: _done,
+        next: () => _step(_engine.next),
+        previous: () => _step(_engine.previous),
+        pause: () => _act(_engine.pause),
+        resume: () => _act(_engine.resume),
+        addRest: () => _act(_engine.addRest),
+        howTo: _howTo,
+        leave: _close,
+        fix: _fix,
+        allSets: _allSets,
+        setLoad: _setLoad,
+        setReps: _setReps,
+        retrySave: _save,
+        leaveUnsaved: _leaveUnsaved,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    ).build();
+
+    final Widget page = PlayerFrame(
+      view: view,
+      title: _engine.plan.title,
+      clock: _run.started
+          ? clockWords(_run.elapsed)
+          : '${_engine.plan.minutes} min',
+      strip: _strip(),
+      pulse: pulse != null && !heartCard ? PlayerPulseBar(pulse: pulse) : null,
+      quiet: _quiet,
+      onClose: _saving == PlayerSaving.saving ? null : _close,
+      onCoach: !_run.finished && ref.watch(coachCallProvider) != null
+          ? _coach
+          : null,
+      onPause: running
+          ? () => _act(_run.paused ? _engine.resume : _engine.pause)
+          : null,
+      paused: _run.paused,
+    );
+
+    return PopScope<void>(
+      canPop: !_run.started || _left,
+      onPopInvokedWithResult: (bool didPop, void _) {
+        if (!didPop) unawaited(_close());
+      },
+      child: Stack(
         children: <Widget>[
-          Semantics(
-            button: true,
-            expanded: open,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(DialRadius.tile),
-              onTap: onToggle,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: DialSize.minTapTarget,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          SessionPlayerPage.howToLabel,
-                          style: theme.textTheme.labelLarge,
-                        ),
-                      ),
-                      ExcludeSemantics(
-                        child: AnimatedRotation(
-                          turns: open ? 0.5 : 0,
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 200),
-                          child: StrokeIcon(
-                            DialGlyph.down,
-                            size: 18,
-                            color: colors.muted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          IgnorePointer(
+            ignoring: breach != null,
+            child: ExcludeSemantics(excluding: breach != null, child: page),
           ),
-          if (open)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  for (int i = 0; i < steps.length; i++)
-                    Padding(
-                      padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          SizedBox(
-                            width: 22,
-                            child: Text(
-                              '${i + 1}',
-                              style: type.monoM.copyWith(
-                                fontSize: 14,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              steps[i],
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+          if (breach != null)
+            Positioned.fill(
+              child: BreachOverlay(
+                flow: breach,
+                onEnd: () => _act(_engine.endEarly),
               ),
             ),
         ],
@@ -1234,75 +917,149 @@ class _HowTo extends StatelessWidget {
   }
 }
 
-String _weight(double v) =>
-    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+enum _Leave { save, discard }
 
-/// A count with a button either side, for a set's reps or load.
-class _Stepper extends StatelessWidget {
-  const _Stepper({
-    required this.label,
-    required this.lessTip,
-    required this.moreTip,
-    required this.value,
-    required this.onLess,
-    required this.onMore,
+class _HowToSheet extends StatelessWidget {
+  const _HowToSheet({
+    required this.title,
+    required this.figure,
+    required this.hue,
+    required this.lines,
   });
 
-  final String label;
-  final String lessTip;
-  final String moreTip;
-  final String value;
-  final VoidCallback? onLess;
-  final VoidCallback? onMore;
+  final String title;
+  final String? figure;
+  final TrainHue hue;
+  final List<String> lines;
 
   @override
   Widget build(BuildContext context) {
-    final DialType type = DialType.of(context);
-    return Semantics(
-      label: label,
-      value: value,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          ExcludeSemantics(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                color: DialColors.of(context).muted,
-              ),
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              CircleButton(
-                icon: DialGlyph.minus,
-                tooltip: lessTip,
-                onPressed: onLess,
-              ),
-              Container(
-                constraints: const BoxConstraints(minWidth: 56),
-                padding: const EdgeInsets.symmetric(horizontal: DialSpace.xs),
-                child: ExcludeSemantics(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.center,
-                    style: type.monoS.copyWith(
-                      fontSize: 24,
-                      color: Theme.of(context).colorScheme.onSurface,
+    final ThemeData theme = Theme.of(context);
+    return TrainSheet(
+      title: title,
+      children: <Widget>[
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: hue.wash,
+                    borderRadius: BorderRadius.circular(DialRadius.card),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Center(
+                      child: ExerciseFigure(
+                        figure: figure ?? 'generic',
+                        size: 150,
+                        accent: hue.fill,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              CircleButton(
-                icon: DialGlyph.plus,
-                tooltip: moreTip,
-                onPressed: onMore,
-              ),
-            ],
+                const SizedBox(height: 16),
+                for (final (int i, String line) in lines.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            '${i + 1}',
+                            style: DialTypeScale.label.copyWith(color: hue.ink),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            line,
+                            style: DialTypeScale.body.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+}
+
+// Every strength set confirmed so far, by exercise, each one tap from the
+// set-fix sheet; it answers with the set's player step.
+class _SetsSheet extends StatelessWidget {
+  const _SetsSheet({required this.run, required this.inPounds});
+
+  final SessionRun run;
+  final bool inPounds;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    String? heading;
+    final List<Widget> rows = <Widget>[];
+    for (final DoneSet s in run.doneSets) {
+      final PlayerStep step = run.steps[s.at];
+      if (step.kind != PlayerStepKind.set) continue;
+      final String name = <String>[
+        stepName(step.block),
+        if (step.section.startsWith('Round')) step.section.toLowerCase(),
+      ].join(' · ');
+      if (name != heading) {
+        heading = name;
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 12),
+            child: TrainSectionLabel(name),
+          ),
+        );
+      }
+      rows.add(
+        Row(
+          children: <Widget>[
+            TrainSessionMark(
+              s.struck ? TrainSessionState.skipped : TrainSessionState.done,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                doneSetWords(step, s, inPounds: inPounds),
+                style: DialTypeScale.body.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+            TrainButton(
+              label: PlayerViews.fixLabel,
+              kind: TrainButtonKind.quiet,
+              expand: false,
+              onPressed: () => Navigator.of(context).pop(s.at),
+            ),
+          ],
+        ),
+      );
+    }
+    return TrainSheet(
+      title: SessionPlayerPage.allSetsTitle,
+      children: <Widget>[
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
