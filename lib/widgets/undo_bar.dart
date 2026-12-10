@@ -31,80 +31,104 @@ void showUndoBar(
       behavior: SnackBarBehavior.floating,
       duration: onUndo == null && all.isEmpty ? noticeDuration : undoDuration,
       padding: EdgeInsets.fromLTRB(18, 6, onUndo == null ? 18 : 6, 6),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: detail == null && all.isEmpty
-                  ? Text.rich(message)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text.rich(message),
-                        ),
-                        if (detail != null)
-                          Padding(
-                            padding: EdgeInsets.only(
-                              top: 2,
-                              bottom: all.isEmpty ? 6 : 0,
-                            ),
-                            child: _BarDetail(detail),
-                          ),
-                        if (all.isNotEmpty)
-                          Wrap(
-                            spacing: 18,
-                            children: <Widget>[
-                              for (final BarStep step in all)
-                                _BarAction(
-                                  label: step.label,
-                                  onPressed: () {
-                                    messenger.hideCurrentSnackBar();
-                                    step.onPressed();
-                                  },
-                                ),
-                            ],
-                          ),
-                      ],
-                    ),
+      content: _BarContent(
+        message: message,
+        detail: detail,
+        steps: <BarStep>[
+          for (final BarStep step in all)
+            (
+              label: step.label,
+              onPressed: () {
+                messenger.hideCurrentSnackBar();
+                step.onPressed();
+              },
             ),
-            if (onUndo != null) ...<Widget>[
-              const SizedBox(width: 10),
-              UndoCountdownButton(
-                window: undoDuration,
-                onPressed: () {
-                  messenger.hideCurrentSnackBar();
-                  onUndo();
-                },
-              ),
-            ],
-          ],
-        ),
+        ],
+        onUndo: onUndo == null
+            ? null
+            : () {
+                messenger.hideCurrentSnackBar();
+                onUndo();
+              },
       ),
     ),
   );
 }
 
+// The words, the steps under them and Undo at the end; at large text Undo
+// goes under the words too, which would otherwise be left half the width.
+class _BarContent extends StatelessWidget {
+  const _BarContent({
+    required this.message,
+    required this.detail,
+    required this.steps,
+    required this.onUndo,
+  });
+
+  final InlineSpan message;
+  final String? detail;
+  final List<BarStep> steps;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool plain = detail == null && steps.isEmpty;
+    final bool stacked =
+        !plain && MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final Widget? undo = onUndo == null
+        ? null
+        : UndoCountdownButton(window: undoDuration, onPressed: onUndo!);
+    final List<Widget> under = <Widget>[
+      for (final BarStep step in steps)
+        _BarAction(label: step.label, onPressed: step.onPressed),
+      if (stacked) ?undo,
+    ];
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: plain
+                ? Text.rich(message)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text.rich(message),
+                      ),
+                      if (detail case final String words)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: 2,
+                            bottom: under.isEmpty ? 6 : 0,
+                          ),
+                          child: Text(
+                            words,
+                            style: DialTypeScale.bodyS.copyWith(
+                              color: _barInk(context).withValues(alpha: 0.78),
+                            ),
+                          ),
+                        ),
+                      if (under.isNotEmpty) Wrap(spacing: 18, children: under),
+                    ],
+                  ),
+          ),
+          if (undo != null && !stacked) ...<Widget>[
+            const SizedBox(width: 10),
+            undo,
+          ],
+          if (stacked) const SizedBox(width: 12),
+        ],
+      ),
+    );
+  }
+}
+
 Color _barInk(BuildContext context) =>
     Theme.of(context).snackBarTheme.actionTextColor ??
     Theme.of(context).colorScheme.onInverseSurface;
-
-class _BarDetail extends StatelessWidget {
-  const _BarDetail(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: DialTypeScale.bodyS.copyWith(
-      color: _barInk(context).withValues(alpha: 0.78),
-    ),
-  );
-}
 
 // A text button in the snack bar's action colour, as tall as a tap target.
 class _BarAction extends StatelessWidget {
@@ -124,7 +148,7 @@ class _BarAction extends StatelessWidget {
         minimumSize: const Size(DialSize.minTapTarget, DialSize.minTapTarget),
         padding: EdgeInsets.zero,
         alignment: AlignmentDirectional.centerStart,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        textStyle: DialTypeScale.label.copyWith(fontSize: 14),
       ),
       child: Text(label),
     );
