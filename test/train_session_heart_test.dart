@@ -79,6 +79,8 @@ class _FakeHeart implements WorkoutHeartSource {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('sessionHeartFrom', () {
     test('counts each minute against the step its middle falls in', () {
       final SessionHeart heart = sessionHeartFrom(
