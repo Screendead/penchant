@@ -18,6 +18,7 @@ import 'package:tracker/train/player/player_pulse.dart';
 import 'package:tracker/train/player/player_views.dart';
 import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/player/session_run.dart';
+import 'package:tracker/train/train_actions.dart';
 
 import 'fake_writes.dart';
 import 'train_player_harness.dart';
@@ -243,17 +244,32 @@ void main() {
   testWidgets('with no Watch to start, the session runs and saves the same', (
     WidgetTester tester,
   ) async {
-    final PlayerRig rig = PlayerRig(plan: coachedPlan(kg: null))
-      ..live.available = LiveAvailability.noWatch;
+    final DateTime before = playerT0.subtract(const Duration(days: 2));
+    final PlayerRig rig = PlayerRig(
+      plan: coachedPlan(kg: null),
+      logs: <SessionLog>[
+        loggedRun(
+          id: 'earlier',
+          session: ScheduledSession(plan: coachedPlan(kg: null), at: before),
+          run: (
+            outcome: SessionOutcome.done,
+            results: const <SetLog>[SetLog(step: 1, reps: 10, kg: 12)],
+            breaches: const <BreachRecord>[],
+            startedAt: before,
+            timeline: const <StepMark>[],
+          ),
+          now: before,
+        ),
+      ],
+    )..live.available = LiveAvailability.noWatch;
     await rig.open(tester);
     await rig.tap(tester, PlayerViews.startLabel);
     expect(rig.live.started, isEmpty);
     expect(find.text(WatchLink.noWatch.words!), findsOneWidget);
 
-    // The load stepper offers the rack's loads: two up from none is 12 kg.
+    // The set starts as last time's, 10 at 12 kg, and the load stepper
+    // offers the rack's loads: one up is 16 kg.
     await rig.after(tester, 64);
-    await tester.tap(find.byTooltip(PlayerViews.heavier));
-    await tester.pump();
     await tester.tap(find.byTooltip(PlayerViews.heavier));
     await rig.tap(tester, PlayerViews.doneLabel);
     await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
@@ -264,7 +280,7 @@ void main() {
 
     final SessionLog log = rig.writes.sessionLogs.values.single;
     expect(log.outcome, SessionOutcome.partial);
-    expect(log.results.single.kg, 12);
+    expect((log.results.single.reps, log.results.single.kg), (10, 16));
     expect(rig.live.ended, isEmpty);
     expect(find.byType(DebriefPage), findsOneWidget);
   });

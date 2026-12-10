@@ -119,6 +119,16 @@ String? targetLine(Block block, {int? hrMax}) {
   return out.isEmpty ? null : out;
 }
 
+/// A cue for a step whose heart rate is live: the table's "No heart rate?
+/// Go by feel: ..." sentence, which closes a cardio step's cue, is left
+/// off. Null when nothing else was said.
+String? withHeartLive(String? cue) {
+  if (cue == null) return null;
+  final int at = cue.indexOf('No heart rate?');
+  final String kept = (at < 0 ? cue : cue.substring(0, at)).trim();
+  return kept.isEmpty ? null : kept;
+}
+
 /// The line under a step's name: what to do and how hard.
 String? stepDose(PlayerStep step, {int? hrMax}) {
   final String amount = switch (step.kind) {
@@ -129,9 +139,12 @@ String? stepDose(PlayerStep step, {int? hrMax}) {
     PlayerStepKind.set => repsWords(step.block.reps),
     PlayerStepKind.rest => '',
   };
+  // A hold has no reps to stop short of.
+  final bool hold = step.kind == PlayerStepKind.timed && step.set != null;
+  final bool byReps = step.block.target.type == TargetType.rir;
   final String out = <String>[
     if (amount.isNotEmpty) amount,
-    ?targetLine(step.block, hrMax: hrMax),
+    if (!(hold && byReps)) ?targetLine(step.block, hrMax: hrMax),
   ].join(' · ');
   return out.isEmpty ? null : out;
 }

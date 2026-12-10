@@ -21,14 +21,14 @@ import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
-import 'package:tracker/train/player/player_effects.dart';
-import 'package:tracker/train/player/session_player.dart';
+import 'package:tracker/train/player/player_views.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/standing_widget.dart';
 
 import 'fake_sealer.dart';
 import 'fakes.dart';
+import 'train_player_harness.dart';
 
 const SessionPlan _strength = SessionPlan(
   key: 'n-w05-str-a',
@@ -175,19 +175,10 @@ void main() {
         calls.add(call);
         return null;
       });
-      DateTime now = t0;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: SessionPlayerPage(
-            plan: _intervals,
-            now: () => now,
-            effects: PlayerEffects.none,
-            cues: const PlayerCues(channel),
-          ),
-        ),
-      );
+      final PlayerRig rig = PlayerRig(plan: _intervals)..t = t0;
+      await rig.open(tester, cues: const PlayerCues(channel));
       expect(calls, isEmpty);
-      await tester.tap(find.text(SessionPlayerPage.startLabel));
+      await tester.tap(find.text(PlayerViews.startLabel));
       await tester.pump();
       expect(calls.map((MethodCall c) => c.method), <String>['sessionCue']);
       final Map<Object?, Object?> shown =
@@ -212,7 +203,7 @@ void main() {
       expect((alerts.last! as Map<Object?, Object?>)['title'], 'Session done');
 
       calls.clear();
-      now = t0.add(const Duration(seconds: 70));
+      rig.t = t0.add(const Duration(seconds: 70));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

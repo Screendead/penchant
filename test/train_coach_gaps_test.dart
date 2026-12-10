@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/training.dart';
@@ -21,8 +20,6 @@ import 'package:tracker/train/coach/store.dart' show maxStateBytes;
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
-import 'package:tracker/train/player/player_effects.dart';
-import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart' show applyReadiness;
@@ -396,76 +393,6 @@ void main() {
           (PlayerStepKind.timed, 2),
         ],
       );
-    });
-
-    testWidgets('Done keeps the set as filled in, steppers and all', (
-      WidgetTester tester,
-    ) async {
-      final SessionPlan plan = planFromSnapshot(
-        SessionSnapshot(
-          key: 'c-x',
-          minutes: 10,
-          spec: SessionSpec.fromJson(<String, Object?>{
-            'kind': 'strength',
-            'title': 'Squats',
-            'groups': <Object?>[
-              <String, Object?>{
-                'steps': <Object?>[
-                  <String, Object?>{
-                    'variant': 'goblet-squat-db',
-                    'sets': 1,
-                    'reps': '8-12',
-                  },
-                ],
-              },
-            ],
-          })!,
-        ),
-        coachMenu(Equipment.values.toSet()),
-      );
-      List<SetLog>? results;
-      SessionOutcome? outcome;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (BuildContext context) => TextButton(
-              onPressed: () async {
-                outcome = await Navigator.of(context).push<SessionOutcome>(
-                  MaterialPageRoute<SessionOutcome>(
-                    builder: (_) => SessionPlayerPage(
-                      plan: plan,
-                      now: () => d(1),
-                      effects: PlayerEffects.none,
-                      lastSets: const <String, LastSet>{
-                        'goblet-squat-db': (reps: 10, kg: 16),
-                      },
-                      onResults: (List<SetLog> r) => results = r,
-                    ),
-                  ),
-                );
-              },
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(SessionPlayerPage.startLabel));
-      await tester.pump();
-      expect(find.text('10'), findsOneWidget);
-      expect(find.text('16'), findsOneWidget);
-      await tester.tap(find.byTooltip(SessionPlayerPage.moreReps));
-      await tester.tap(find.byTooltip(SessionPlayerPage.heavier));
-      await tester.pump();
-      await tester.tap(find.text(SessionPlayerPage.doneLabel));
-      await tester.pump();
-      await tester.tap(find.text(SessionPlayerPage.logLabel));
-      await tester.pumpAndSettle();
-      expect(outcome, SessionOutcome.done);
-      expect(results!.map((SetLog s) => s.toJson()), <Object?>[
-        <String, Object?>{'step': 0, 'reps': 11, 'kg': 18.5},
-      ]);
     });
 
     test('a personal best fires from logged sets, after two sessions', () {

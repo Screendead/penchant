@@ -130,6 +130,7 @@ class PlayerRig {
     SessionPlan? plan,
     TrainingProfile? profile,
     this.logs = const <SessionLog>[],
+    this.coach = false,
     this.more = const <Override>[],
   }) : plan = plan ?? coachedPlan(),
        profile = profile ?? playerProfile();
@@ -140,7 +141,11 @@ class PlayerRig {
   /// Earlier sessions: what "last time" reads.
   final List<SessionLog> logs;
 
-  /// Overrides after the rig's own, so they win.
+  /// The caller brings the coach: [more] overrides `coachCallProvider` and
+  /// `coachMessagesProvider`, which the rig then leaves alone.
+  final bool coach;
+
+  /// Overrides beside the rig's own.
   final List<Override> more;
 
   DateTime t = playerT0;
@@ -174,11 +179,13 @@ class PlayerRig {
         AsyncData<List<ScheduledSession>>(<ScheduledSession>[session]),
       ),
       coachStateProvider.overrideWithValue(const AsyncData<CoachState?>(null)),
-      coachMessagesProvider.overrideWithValue(
-        const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
-      ),
+      if (!coach) ...<Override>[
+        coachMessagesProvider.overrideWithValue(
+          const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
+        ),
+        coachCallProvider.overrideWithValue(null),
+      ],
       coachStoreProvider.overrideWithValue(_Store()),
-      coachCallProvider.overrideWithValue(null),
       readinessProvider.overrideWithValue(const Readiness.unknown()),
       claudeAllowedProvider.overrideWithValue(false),
       watchWorkoutsProvider.overrideWithValue(null),
@@ -204,13 +211,14 @@ class PlayerRig {
     );
   }
 
-  /// The player, opened as home opens it but on this clock.
+  /// The player, opened as home opens it but on this clock, or on [now].
   Future<void> open(
     WidgetTester tester, {
     String? makesUp,
     PlayerCues cues = const PlayerCues(),
     Size size = const Size(390, 844),
     double pixelRatio = 3,
+    DateTime Function()? now,
   }) async {
     tester.view
       ..physicalSize = size * pixelRatio
@@ -223,7 +231,7 @@ class PlayerRig {
         builder: (_) => SessionPlayerPage(
           session: session,
           makesUp: makesUp,
-          now: () => t,
+          now: now ?? () => t,
           effects: effects,
           cues: cues,
         ),

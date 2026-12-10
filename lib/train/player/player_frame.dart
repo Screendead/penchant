@@ -379,28 +379,41 @@ class PlayerActions extends StatelessWidget {
   static const String skipTooltip = 'Skip this step';
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: <Widget>[
-      if (arrows) ...<Widget>[
-        TrainRoundButton(
-          icon: const StrokeIcon(DialGlyph.left),
-          tooltip: backTooltip,
-          size: 48,
-          onPressed: onBack,
-        ),
-        const SizedBox(width: 12),
+  Widget build(BuildContext context) {
+    // At large text two buttons do not fit between the arrows.
+    final bool stacked =
+        second != null && MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final Widget row = Row(
+      children: <Widget>[
+        if (arrows) ...<Widget>[
+          TrainRoundButton(
+            icon: const StrokeIcon(DialGlyph.left),
+            tooltip: backTooltip,
+            size: 48,
+            onPressed: onBack,
+          ),
+          const SizedBox(width: 12),
+        ],
+        if (second != null && !stacked) ...<Widget>[
+          second!,
+          const SizedBox(width: 10),
+        ],
+        Expanded(child: main),
+        if (arrows) ...<Widget>[
+          const SizedBox(width: 12),
+          TrainRoundButton(
+            icon: const StrokeIcon(DialGlyph.right),
+            tooltip: skipTooltip,
+            size: 48,
+            onPressed: onSkip,
+          ),
+        ],
       ],
-      if (second != null) ...<Widget>[second!, const SizedBox(width: 10)],
-      Expanded(child: main),
-      if (arrows) ...<Widget>[
-        const SizedBox(width: 12),
-        TrainRoundButton(
-          icon: const StrokeIcon(DialGlyph.right),
-          tooltip: skipTooltip,
-          size: 48,
-          onPressed: onSkip,
-        ),
-      ],
-    ],
-  );
+    );
+    if (!stacked) return row;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[second!, const SizedBox(height: 8), row],
+    );
+  }
 }

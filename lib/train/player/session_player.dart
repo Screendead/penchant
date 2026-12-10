@@ -742,8 +742,11 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
       makesUp: widget.makesUp,
     );
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    void say(String words) =>
-        messenger.showSnackBar(SnackBar(content: Text(words)));
+    void say(String words) {
+      if (!messenger.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(words)));
+    }
+
     final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
     try {
       final SentWrite sent = await writes.recordSessionLog(log);
@@ -843,7 +846,8 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
         pulse != null &&
         pulse.range != null &&
         _run.step.kind == PlayerStepKind.timed &&
-        _run.step.set == null;
+        _run.step.set == null &&
+        _run.move == null;
     final PlayerView view = PlayerViews(
       context: context,
       engine: _engine,

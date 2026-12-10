@@ -12,6 +12,7 @@ import 'package:tracker/train/player/session_engine.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/progress/set_fix_sheet.dart' show setFixLoads;
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/widgets/train_words.dart' show durationWords;
 
 /// What the person can do in the player; the page carries each out.
 @immutable
@@ -144,10 +145,8 @@ class PlayerViews {
     return PlayerView(
       id: view.id,
       ringId: _setsRingId(was),
-      hue: view.hue,
-      ring: _pausable(
-        _setsRing(was, _train.phase(phaseOf(was)), done: was.set ?? 1),
-      ),
+      hue: _train.phase(phaseOf(was)),
+      ring: _setsRing(was, _train.phase(phaseOf(was)), done: was.set ?? 1),
       body: view.body,
       actions: view.actions,
     );
@@ -163,38 +162,43 @@ class PlayerViews {
         animate: !_run.paused,
       );
 
-  // A ring with the word Paused over it while the session is.
-  Widget _pausable(Widget ring) {
-    final bool paused = _run.paused && _run.started && !_run.finished;
-    return Stack(
-      alignment: Alignment.center,
-      children: <Widget>[
-        AnimatedOpacity(
-          opacity: paused ? 0.28 : 1,
-          duration: trainDuration(context, TrainMotion.stepChange),
-          child: ring,
-        ),
-        if (paused)
-          Semantics(
-            liveRegion: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                StrokeIcon(
-                  DialGlyph.pause,
-                  size: 40,
-                  color: _theme.colorScheme.onSurface,
-                ),
-                Text(
-                  pausedLabel,
-                  style: DialTypeScale.displayM.copyWith(
-                    color: _theme.colorScheme.onSurface,
-                  ),
-                ),
-              ],
+  bool get _paused => _run.paused && _run.started && !_run.finished;
+
+  // What a ring holds: [running], or while the session is paused the word,
+  // over the stopped [time] where the ring's centre is a clock.
+  Widget _centre(Widget running, {required TrainHue hue, String? time}) {
+    if (!_paused) return running;
+    return Semantics(
+      liveRegion: true,
+      label: time == null ? pausedLabel : '$pausedLabel, $time',
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            StrokeIcon(
+              DialGlyph.pause,
+              size: time == null ? 44 : 26,
+              color: hue.ink,
             ),
-          ),
-      ],
+            const SizedBox(height: 4),
+            Text(
+              pausedLabel.toUpperCase(),
+              style: TrainTypeScale.eyebrow.copyWith(color: hue.ink),
+            ),
+            if (time != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: TrainNumeral(
+                  time,
+                  size: TrainNumeralSize.l,
+                  color: _dial.muted,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -215,7 +219,7 @@ class PlayerViews {
               semanticsLabel: 'Set ${step.set ?? 1} of ${step.sets ?? 1}',
               child: child,
             ),
-        child: _figure(step.block.figure, hue),
+        child: _centre(_figure(step.block.figure, hue), hue: hue),
       );
 
   Object _setsRingId(PlayerStep step) =>
@@ -395,7 +399,7 @@ class PlayerViews {
       id: ('step', at),
       ringId: _setsRingId(step),
       hue: hue,
-      ring: _pausable(_setsRing(step, hue, done: (step.set ?? 1) - 1)),
+      ring: _setsRing(step, hue, done: (step.set ?? 1) - 1),
       body: <Widget>[
         PlayerStepHead(
           hue: hue,
@@ -461,22 +465,26 @@ class PlayerViews {
       size: ringSize,
       pulse: pulse,
       semanticsLabel: 'Rest, ${spokenTime(left)} left',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            restTitle.toUpperCase(),
-            style: TrainTypeScale.eyebrow.copyWith(color: hue.ink),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: TrainNumeral(
-              clockWords(Duration(seconds: secondsUp(left))),
-              size: TrainNumeralSize.xl,
-              color: lastThree ? hue.ink : _theme.colorScheme.onSurface,
+      child: _centre(
+        time: clockWords(Duration(seconds: secondsUp(left))),
+        hue: hue,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              restTitle.toUpperCase(),
+              style: TrainTypeScale.eyebrow.copyWith(color: hue.ink),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: TrainNumeral(
+                clockWords(Duration(seconds: secondsUp(left))),
+                size: TrainNumeralSize.xl,
+                color: lastThree ? hue.ink : _theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
       ),
     );
     final Widget ring = TrainBreath(
@@ -496,7 +504,7 @@ class PlayerViews {
       id: ('step', at),
       ringId: ('rest', at),
       hue: hue,
-      ring: _pausable(ring),
+      ring: ring,
       body: <Widget>[
         if (next != null) _upNext(next, at + 1),
         if (setAt != null && _run.isConfirmed(setAt)) ...<Widget>[
@@ -659,12 +667,18 @@ class PlayerViews {
 
     final String name = move?.move.name ?? stepName(step.block);
     final String? figure = move?.move.figure ?? step.block.figure;
-    final String? cue = move?.move.cue ?? step.block.cue;
+    // With the heart rate live, its card holds the range, and what to go by
+    // without one has nothing to say.
+    final String? cue = heart
+        ? withHeartLive(step.block.cue)
+        : move?.move.cue ?? step.block.cue;
     final String? dose = move != null
         ? null
+        : heart
+        ? durationWords(whole)
         : stepDose(step, hrMax: engine.hrMax);
 
-    final Widget inside = lead
+    final Widget running = lead
         ? Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -680,18 +694,30 @@ class PlayerViews {
             ],
           )
         : heart
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _figure(figure, hue, size: 92),
-              TrainNumeral(
-                clock,
-                size: TrainNumeralSize.l,
-                color: _theme.colorScheme.onSurface,
-              ),
-            ],
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _figure(figure, hue, size: 92),
+                TrainNumeral(
+                  clock,
+                  size: TrainNumeralSize.l,
+                  color: _theme.colorScheme.onSurface,
+                ),
+              ],
+            ),
           )
         : _figure(figure, hue);
+    final Widget inside = _centre(
+      running,
+      hue: hue,
+      time: lead
+          ? '${secondsUp(_run.remaining ?? Duration.zero)}'
+          : heart
+          ? clock
+          : null,
+    );
 
     const Duration tick = Duration(milliseconds: 200);
     final String ringWords = lead ? '$getReady, $name' : '$name, $spoken';
@@ -752,9 +778,7 @@ class PlayerViews {
 
     final Widget head = PlayerStepHead(
       hue: hue,
-      eyebrow: lead
-          ? '$getReady · ${stepEyebrow(step, move: move)}'
-          : stepEyebrow(step, move: move),
+      eyebrow: stepEyebrow(step, move: move),
       name: name,
       dose: dose,
     );
@@ -769,7 +793,7 @@ class PlayerViews {
       id: ('step', at, move?.index),
       ringId: ringId,
       hue: hue,
-      ring: _pausable(ring),
+      ring: ring,
       body: <Widget>[
         if (heart)
           head

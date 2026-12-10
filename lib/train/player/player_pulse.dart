@@ -97,8 +97,12 @@ class PlayerPulse {
   bool get hasGraph => hrMax != null && readings.length > 1;
 
   /// The session so far as the kit's live chart takes it: [shaded] by step,
-  /// the step under way carrying its range.
-  Widget graph({required double height, bool shaded = false}) {
+  /// the step under way carrying its range as a [band].
+  Widget graph({
+    required double height,
+    bool shaded = false,
+    bool band = true,
+  }) {
     final double end = _seconds(now);
     final List<chart.HeartSpan> spans = <chart.HeartSpan>[];
     if (shaded) {
@@ -114,8 +118,8 @@ class PlayerPulse {
             start: from,
             end: to,
             phase: m.rest ? TrainPhase.rest : phases[m.step] ?? TrainPhase.work,
-            low: last ? range?.low?.toDouble() : null,
-            high: last ? range?.high?.toDouble() : null,
+            low: last && band ? range?.low?.toDouble() : null,
+            high: last && band ? range?.high?.toDouble() : null,
           ),
         );
       }
@@ -243,7 +247,10 @@ class PlayerPulseBar extends StatelessWidget {
                   ),
                 if (bpm != null) const Spacer() else const SizedBox(width: 12),
                 if (pulse.hasGraph)
-                  SizedBox(width: 112, child: pulse.graph(height: 32)),
+                  SizedBox(
+                    width: 112,
+                    child: pulse.graph(height: 32, shaded: true, band: false),
+                  ),
               ],
             ),
           ),
@@ -288,7 +295,7 @@ class PlayerHeartCard extends StatelessWidget {
             ),
           );
     final Widget words = Text(
-      bpm == null ? pulse.quiet! : PlayerHeartCard.live,
+      PlayerHeartCard.live,
       style: DialTypeScale.bodyS.copyWith(color: dial.muted),
     );
     final Widget aside = Column(
@@ -311,11 +318,33 @@ class PlayerHeartCard extends StatelessWidget {
       ],
     );
     final Widget numeral = TrainNumeral(
-      bpm == null ? '––' : '$bpm',
+      '${bpm ?? 0}',
       size: TrainNumeralSize.xl,
       unit: 'bpm',
-      color: bpm == null ? dial.muted : hue.ink,
-      semanticsLabel: bpm == null ? 'No heart rate' : '$bpm beats a minute',
+      color: hue.ink,
+      semanticsLabel: '$bpm beats a minute',
+    );
+    // With no reading, the words for why stand where the rate would.
+    final Widget quiet = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            pulse.quiet ?? '',
+            style: DialTypeScale.displayM.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+        ),
+        if (range != null) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            '$range bpm',
+            style: DialTypeScale.body.copyWith(color: dial.muted),
+          ),
+        ],
+      ],
     );
 
     return TrainCard(
@@ -323,13 +352,13 @@ class PlayerHeartCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (big) ...<Widget>[
+          if (bpm == null)
+            quiet
+          else if (big) ...<Widget>[
             Row(
               children: <Widget>[
-                if (bpm != null) ...<Widget>[
-                  TrainLiveDot(hue: hue),
-                  const SizedBox(width: 4),
-                ],
+                TrainLiveDot(hue: hue),
+                const SizedBox(width: 4),
                 Expanded(child: words),
               ],
             ),
@@ -344,16 +373,16 @@ class PlayerHeartCard extends StatelessWidget {
           ] else
             Row(
               children: <Widget>[
-                if (bpm != null) ...<Widget>[
-                  TrainLiveDot(hue: hue),
-                  const SizedBox(width: 4),
-                ],
+                TrainLiveDot(hue: hue),
+                const SizedBox(width: 4),
                 Expanded(child: words),
                 if (tag != null) ...<Widget>[const SizedBox(width: 8), tag],
               ],
             ),
           const SizedBox(height: 6),
-          if (big) ...<Widget>[
+          if (bpm == null)
+            const SizedBox.shrink()
+          else if (big) ...<Widget>[
             Align(alignment: AlignmentDirectional.centerStart, child: numeral),
             aside,
           ] else
