@@ -202,7 +202,7 @@ exist; raise the cap only with Jack's say-so.
 | `ask-and-analyst.md` | `lib/ask/`, `lib/analyst/`, `functions/ask_journal.js`, `functions/analyst.js`, Siri's `AskJournalIntent` |
 | `urges-and-check-ins.md` | `lib/widgets/urge_sheet.dart`, `lib/reminder/`, urges, check-ins, the heavy-day prompt |
 | `insights.md` | `lib/insights/`, Health, Calendar and Reminders, places, photos, experiments, daylight, note search |
-| `today-and-trends.md` | Navigation, `ViceTracker`, the Day Dial, `lib/trends/`, the split view, reduce motion |
+| `today-and-trends.md` | Navigation, the shell (bar, rail, places), `ViceTracker`, the Day Dial, the Log fan, `lib/trends/`, the split view, reduce motion |
 | `iphone-extras.md` | `lib/label/`, `lib/night_out/`, `ios/PenchantWidgets/`, `ios/PenchantWatch*/` |
 | `platform.md` | Mac helpers (`PenchantMenuBar`, `PenchantSync`), Swift packages, `lib/firebase_init.dart`, API key, macOS auth fields |
 | `server.md` | `functions/index.js`, `monthlySummaries`, `dailyOrphanCleanup`, the callables' shared limits |
@@ -265,9 +265,11 @@ workouts Train's watch app runs.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
 types. Comparisons share the page's false-discovery family.
 
-**Today and Trends** (`today-and-trends.md`). `ViceTracker` is Today: the Day Dial (`lib/widgets/day_dial.dart`, pure
-geometry in `lib/data/dial_layout.dart`), tally tiles and the Log button; `TrendsSheet` (`lib/trends/`) over it, a
-split view from 900 pt. Habits list oldest first everywhere; tests override both habit lists (`habitOverrides`). Under
+**Today and Trends** (`today-and-trends.md`). `Homepage` is the shell: Today, Plan, Progress, Coach and one Log button in
+a bar, or a rail from 840 pt, hidden places mounted and inert; go to one with `showPlace`. `ViceTracker` is Today: the Day
+Dial (`lib/widgets/day_dial.dart`, pure geometry in `lib/data/dial_layout.dart`) with meals and sessions in ink on its rim
+(colour means habits only), the day's line, tally tiles, the session card, and `TrendsStrip`, which opens `TrendsSheet`; a
+split view beside the rail. Habits list oldest first everywhere; tests override both habit lists (`habitOverrides`). Under
 reduce motion the dial's motion is a 150 ms fade, so tests of pending entries cannot `pumpAndSettle` with animations on.
 
 **iPhone and Watch extras** (`iphone-extras.md`). Read a label (Vision on the device; nothing kept or sent), Night out
@@ -283,8 +285,8 @@ keeps nothing of the user's after a run.
 **Server side** (`server.md`). `functions/index.js`: the scheduled `monthlySummaries` (reads only `viceID` and
 `quantity`) and `dailyOrphanCleanup` (dry while `DELETE_ORPHANED_DATA` is false), and the Claude callables.
 
-**Train** (`training.md`; the coach's interface is `docs/fitness/coach-contract.md`). Four places (Today, Plan,
-Progress, Coach). The plan is the table programme from `docs/fitness/evidence.md`, started at the week the person
+**Train** (`training.md`; the coach's interface is `docs/fitness/coach-contract.md`). Its card is on Today, its inbox at
+the top of Coach; launching into Today never opens the coach (`TrainHost`). The plan is the table programme from `docs/fitness/evidence.md`, started at the week the person
 picks (`TrainingProfile.startWeek`; choosing one restamps `weekSetAt` and never wipes logs), or, while "Let the coach run my plan" is on, the weeks the coach writes in `coachState` (sealed, `rev`-checked
 transactions; `coachStateVersion` 2: a build reading a higher one never writes it). Every step has bounds (the coach's,
 else `defaultBounds`); `SessionEngine` checks them and on a breach asks the coach (`decide`) or answers alone, though

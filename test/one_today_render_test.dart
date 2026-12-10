@@ -366,6 +366,12 @@ Future<void> _openFan(WidgetTester tester) async {
   await _settle(tester);
 }
 
+Future<void> _openFood(WidgetTester tester) async {
+  await _openFan(tester);
+  await tester.tap(find.text(LogButton.food));
+  await _settle(tester);
+}
+
 Future<void> _openTrends(WidgetTester tester) async {
   await tester.ensureVisible(find.byType(TrendsStrip));
   await _settle(tester);
@@ -475,6 +481,10 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'fan-large': const _Scene(then: _openFan, scale: 2),
   'fan-mac': const _Scene(size: _mac, then: _openFan),
   'fan-880': const _Scene(size: Size(880, 720), then: _openFan),
+  'fan-food': _Scene(
+    then: _openFood,
+    coach: _settled.copyWith(foods: <Food>[_drink, _flatWhite, _wrap]),
+  ),
   'trends': const _Scene(then: _openTrends, looks: Brightness.values),
   'menu': const _Scene(then: _openMenu),
   'menu-mac': const _Scene(size: _mac, then: _openMenu),

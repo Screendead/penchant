@@ -8,14 +8,48 @@ fullscreen dialogs; an entry's route opens its editor as the amount sheet (`Vice
 `ModalBottomSheetRoute`), so deep links and bead taps both reach it by name. On a user change `MyApp` pops every pushed route, since swapping `home` alone
 leaves the old session's pages on the stack.
 
-**Today and Trends.** `ViceTracker` is Today: one day as the Day Dial (`DayDial`, `lib/widgets/day_dial.dart`), a
-24-hour face with a bead per entry at its local wall-clock time, a tally row per unarchived habit (`TallyRow`), and
-the Log button (`LogButton`, `lib/widgets/log_fan.dart`). Dial geometry is pure functions in
+**The shell** (Jack, 2026-12-10, round 26 design B). `Homepage` holds the app's four places, `TrainPlace`: Today, Plan,
+Progress and Coach, with the one Log button. Below `trainWideFrom` (840 pt) they are a bar with Log in its middle
+(`PlaceBar`, `lib/widgets/place_bar.dart`); from there a rail down the left (`PlaceRail`) with the Penchant menu over
+the places, Log under them and Settings at the foot: icons with their names at 80 pt wide, without them on a phone on
+its side, and in full at 196 pt from a 1100 pt window. The place shown is ink on `surface2`, since Train's pink belongs
+to training. `trainPlaceProvider` holds the place and resets with the person. A place is built when first shown and then
+stays mounted offstage with its state and scroll, its tickers off and its focus excluded, so anything in one that must
+wait for the screen checks `TickerMode` as well as `ModalRoute.isCurrent` (the coach's voice and photo drops do). Today
+is mounted from the start, since it answers notices. `/train`, `/train/plan`, `/train/progress` and `/train/coach` are
+`TrainPage`, which draws nothing, hands its place to the shell and takes itself off the stack; code that goes to a place
+calls `showPlace` (`lib/train/home/train_place.dart`), which closes the pages over the shell but never a session under
+way. `TrainPage.isHome` is true of the shell's own route alone. `TrainHost` (`lib/train/home/train_host.dart`) answers
+what training asks of the shell. Logs from the button, the keys (`HabitKeys`: Cmd-1 to Cmd-9 on any place) and the Mac's
+Log menu go through `TodayLogTarget`, which Today registers on; a bead flies only while its dial is in sight.
+
+**Today.** `ViceTracker` is Today, top to bottom: the menu and the day picker in one row that stays; the Day Dial; the
+day's line; a tally row per unarchived habit (`TallyRow`); the day's note; the session card; and Trends' strip. A past
+day shows its own figures, meals and sessions. With no habit the hub keeps to the time and one tile offers to add one;
+with Train never set up the session card is one quiet line into Plan. `DayLine` (`lib/train/home/day_line.dart`) is the
+energy, protein and caffeine the day's meals give, opens the Food page on that day, and is not there when nothing is
+logged. `TodaySession` (`training.md`) is the card. Training and the food log reach Today through `trainHomeProvider` and
+`foodDayProvider`; without the journal key both say nothing.
+
+`DayDial` (`lib/widgets/day_dial.dart`) is a 24-hour face with a bead per entry at its local wall-clock time. On its rim,
+in ink because colour means habits, `RimMark`s: a dot for each timed meal holding something with no bead of its own
+(`mealMarks`), and an arc for each session at its time and length, hollow until it is done (`sessionMarks`), filling in
+when it is. A session's arc is drawn at least 12 minutes long and stops at midnight; dots move apart only as far as
+they need to be told apart, and one eaten during a session is cut out of its arc. Each mark is a `Semantics` button, a
+tap goes to whichever bead or mark is nearest within 44 pt, and marks pop in with the sweep as beads do. The beads of one
+meal item's entries at one minute (`DialEntry.event`, from `mealEvents`) stack outward at one angle, touching, and move as
+one (`stackTracks`); the innermost carries the time. Dial geometry is pure functions in
 `lib/data/dial_layout.dart`: angle from the wall-clock minute (a DST day's 15:00 sits at 15); bead radius
 7.5·√(quantity ÷ typical) clamped to 5–14, typical being the habit's stored typical (Server side, `server.md`) or else the median
 of its entries that day; a habit's later entries in one hour step out to the other tracks; neighbours on a track move
-apart along the arc, never off it. Fan geometry is in `lib/data/fan_layout.dart` (up to eight wedges, then seven and
-More). Face, hand and beads are `CustomPainter`s; each bead is also a `Semantics` button opening its entry's editor,
+apart along the arc, never off it. The dial's side follows the window, never the space a keyboard leaves
+(`ViceTracker.dialSide`).
+
+The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) has up to eight wedges: the
+habits, More when they do not fit, then Food in ink, which opens `showFoodSheet`; Say it is the hub. Over a button at the
+foot of the screen it opens above, beside one in the rail (`fanPlace`). With no habit Log opens the food sheet at once.
+
+Face, hand and beads are `CustomPainter`s; each bead is also a `Semantics` button opening its entry's editor,
 and a pointer tap goes to the nearest bead within 44 pt. Above 48 entries a day (`DialFace.mergeAbove`), each hour
 with more than one becomes one `HourArc` on the first track, split by habit in proportion to entry count and labelled
 with its count. `layoutBeads` holds arcs still and pushes the hour's lone beads clear (a bead wider than the gap
@@ -31,8 +65,9 @@ widget tests of pending entries cannot `pumpAndSettle` with animations on. Day n
 day, no future one. Habits list oldest first everywhere, the order colours are given in, so Today reads
 `viceListProvider` as well as the unarchived list and tests override both (`habitOverrides`, `test/fakes.dart`).
 
-The Trends sheet (`TrendsSheet`, `lib/trends/`), a `DraggableScrollableSheet` over Today, replaced the Graph tab. Its
-peek below the tallies is the chosen habit's sparkline; opened over the dial, it shows that habit over 7, 30 or 90
+Trends is a strip at the end of Today (`TrendsStrip`, `lib/trends/`): the chosen habit's sparkline under the sheet's
+handle. A tap, or a pull up once the page is at its end, puts `TrendsSheet` over Today, a `DraggableScrollableSheet` that
+rises from where the strip is and is taken away once it is back there. It shows that habit over 7, 30 or 90
 days or a year, by day or by week (counted back from today, range rounded down to whole weeks: `r4-weekly` B, so 30
 days shows 28 and no week is short), a moving average (stepper up to 30 buckets, starting at 7 days or 4 weeks), the
 range's total, average and peak, when in the day it happens, and an average week as a weekday-by-hour grid
@@ -52,24 +87,23 @@ the day the night ended), scaled to its own low and high, named in the summary, 
 kept. What set it off (`TriggerBars`, `lib/trends/trigger_bars.dart`) splits each bucket's tagged entries by
 top-level trigger area (`triggerShares`: an entry in several areas counts an equal part to each, free text as Own
 words, past four areas the least merged into Other), sharing the chart's cursor, adjust and arrow keys. It reads the range through the graph query alone, one per habit drawn
-(hour profile, week and stats come from the same entries), builds its panel only once out of the peek, and a tap on a day point opens that day's dial and read-only tallies in the sheet (`TrendsDay`). The chart is one
+(hour profile, week and stats come from the same entries), builds its panel only once it leaves the strip, and a tap on a day point opens that day's dial and read-only tallies in the sheet (`TrendsDay`). The chart is one
 `Semantics` node labelled `TrendsChart.summary`, valued with the cursor's readout; arrow keys and a screen reader's
 adjust move the cursor, Enter or activate opens its day. fl_chart paints titles outside the widget tree, so tests read
-them from the chart's data. Today's list ends at the peek; the Log button rides the sheet's edge and shrinks away as
-it opens.
+them from the chart's data. The open sheet covers Today, which takes no focus and is not read out; the bar stays.
 
-From `ViceTracker.splitWidth` (900 pt) wide on any device (iPad on its side too), the same `ViceTracker` state lays
-out a split view: Today's column (`ViceTracker.splitColumnWidth`), Log button at its foot, beside `TrendsSheet.pane`,
-the panel always open with no peek or Close, whose day points move Today's dial via its day picker instead of opening
-`TrendsDay` (and announce `TrendsSheet.shownOnDial`, since a screen reader's focus stays on the chart). Both forms
-share one `PageStorage` entry: a resize across 900 pt keeps day and habit (the chart's cursor resets). Left and Right
+Beside the rail, from `ViceTracker.splitWidth` (760 pt, so any window of 840 pt but a small phone on its side), the same
+`ViceTracker` state lays out a split view: Today's column (`ViceTracker.splitColumnWidth`) beside `TrendsSheet.pane`, the
+panel always open with no strip or Close, whose day points move Today's dial via its day picker instead of opening
+`TrendsDay` (and announce `TrendsSheet.shownOnDial`, since a screen reader's focus stays on the chart). Strip, sheet and
+pane share one `PageStorage` entry: a resize across the split keeps day and habit (the chart's cursor resets). Left and Right
 step Today's day (`_stepDay`, from state, so presses within one frame each count) via a `CallbackShortcuts` around the
 whole split view, or around Today alone under the sheet; the chart's own `Focus` takes them first. The Mac window
 opens at 1200×780 (`r8-mac-window` B) to show the split view, minimum 390×600, frame saved as `MainWindow`
 (`macos/Runner/MainFlutterWindow.swift`). On Quit the app delegate hides every window at once; Dart answers the exit request once every write
 is acknowledged or after 3 s (`lib/writes/quit_when_synced.dart`), and the process exits half a second after that
 rather than wait out Flutter's and Firebase's shutdown (it took seconds). Widget tests run at 800×600 (phone layout); `test/split_view_test.dart`
-resizes the view to reach the split at 900, 1200 and 1600 pt. The e2e suite follows whichever layout it gets
+resizes the view to reach the split at 840, 900, 1200 and 1600 pt. The e2e suite follows whichever layout it gets
 (`splitLayout`, `integration_test/support.dart`).
 
 Reduce motion (Settings: Follow system / Reduce / Full, `reduceMotionProvider`) reaches widgets through

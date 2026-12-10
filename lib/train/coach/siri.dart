@@ -16,7 +16,6 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_page.dart' show TrainPage;
 import 'package:tracker/train/ui/train_ui.dart' show TrainPlace;
 import 'package:tracker/widgets/undo_bar.dart';
@@ -209,7 +208,7 @@ void openCoachWords(
     case CoachWordsOutcome.verifyEmail:
       navigator.pushNamed('/settings/account');
     case CoachWordsOutcome.setUp:
-      navigator.pushNamed(trainRoute);
+      navigator.pushNamed(TrainPage.routeOf(TrainPlace.plan));
     case CoachWordsOutcome.noService:
     case CoachWordsOutcome.send:
       break;

@@ -14,7 +14,7 @@ pull request titles (`gh pr list --state merged`).
   read. It also looks at meals without a label, your kit, and how you look against an earlier photo.
 - Your coach keeps the foods you have shown it, so next time "the same granola, 50 g" is enough, and a wrong amount is put
   right when you say so.
-- Food, in Train: what you ate each day, with energy, protein against your aim, the rest of the label, and vitamins and
+- Food: what you ate each day, with energy, protein against your aim, the rest of the label, and vitamins and
   minerals against recommended daily intakes; trends over 7, 30 and 90 days; and your saved foods, whose figures you can
   correct. An estimate is marked as one, and a figure nobody gave is never counted as zero.
 - Progress photos: put two side by side.
@@ -23,6 +23,14 @@ pull request titles (`gh pr list --state merged`).
 
 ### Changed
 
+- One app instead of two: Today, Plan, Progress and Coach are in one bar, with one Log button in the middle of it, and
+  down the left of a Mac or iPad window. Train is no longer behind the menu.
+- One Today: your dial also shows the meals that are not habits, as ink dots on its rim, and your session, as a bar as
+  long as it lasts that fills in when it is done. Two habits logged by one thing sit together. Under the dial is the
+  day's energy, protein and caffeine, then your tallies, and then your session with your coach's latest line.
+- Food is in the Log button, beside your habits.
+- What your coach is waiting to hear from you is at the top of Coach, with its count on the bar.
+- Trends is at the end of Today, and opens as before.
 - Your coach costs less to talk to and answers sooner: it looks up the rules and the parts of your history a message
   calls for, rather than reading everything each time.
 - When your coach suggests something to buy, it looks for a shop in your own currency.

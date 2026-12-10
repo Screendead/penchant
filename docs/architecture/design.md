@@ -135,13 +135,14 @@ needs motion to be understood.
 A timed sweep (the ring through a timed step, a rest) is linear and moves every frame. The kit's `TrainLoop` and
 `TrainOnce` run these and take a fixed `t` so a still can show any moment.
 
-**Structure.** Train has four places, chosen from one bar: Today (the session and what is waiting on an answer), Plan
-(the week, the programme, changing either), Progress (standing, trends, medals, history), Coach (the conversation).
-`TrainScaffold` draws the bar at the bottom of a phone and as a rail on the left from `trainWideFrom` (840 pt), where
-`TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt). A count on a place is
-what waits there. Settings is the gear: Kit and loads, Schedule, Coach, Units, Watch, About you, Programme. Everything that waits on the
-person (a morning check, an owed session, a promise made to the coach, a finished Watch workout, the intake) is a
-row of one inbox card on Today; there is no other card, banner or sheet for them. Four ways to leave a place:
+**Structure.** Training lives in the app's four places (`today-and-trends.md`, The shell): its session card on Today,
+Plan (the week, the programme, changing either), Progress (standing, trends, medals, history) and Coach (what waits on
+the person, then the conversation). `TrainScaffold` is the last three's frame inside the shell: the name, the gear and the
+content. Wide, `TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt). The gear is
+Train's settings: Kit and loads, Schedule, Coach, Units, Watch, About you, Programme; the app's Settings has them too, as
+Training. Everything that waits on the person (a morning check, an owed session, a promise made to the coach, a finished
+Watch workout, the intake) is a row of one inbox card at the top of Coach, its count on the bar; there is no other card,
+banner or sheet for them. On Today pink is the Start button and the coach's mark, nothing else. Four ways to leave a place:
 
 - a **route** (`TrainRoute`, full screen, content to 640 pt) for a thing with its own content or more than one
   decision: a session's page, the player, the debrief, settings, the loads editor. A task to finish or leave closes
