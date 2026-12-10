@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/live/live_workout.dart';
-import 'package:tracker/train/loads.dart' hide loadWords;
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/session_run.dart';
@@ -874,7 +874,7 @@ void main() {
     test('loads and reps in words', () {
       expect(loadWords(16), '16 kg');
       expect(loadWords(12.5), '12.5 kg');
-      expect(loadWords(35 * kgPerPound, inPounds: true), '35 lb');
+      expect(loadWords(35 * kgPerPound, pounds: true), '35 lb');
       expect(repsWords('8–12'), '8–12 reps');
       expect(repsWords('10 each side'), '10 reps each side');
       expect(repsWords('AMRAP'), 'As many as you can');

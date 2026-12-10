@@ -37,6 +37,7 @@ import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/player/session_player.dart';
+import 'package:tracker/train/player/session_run.dart' show LastDone;
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
@@ -211,28 +212,9 @@ class TrainActions {
     );
   }
 
-  /// The player, then the session's log, then its debrief.
-  Future<void> start(ScheduledSession session, {String? makesUp}) async {
-    final ScaffoldMessengerState messenger = _messenger;
-    final PlayerResult? result = await SessionPlayerPage.open(
-      context,
-      plan: session.plan,
-      hrMax: _hrMax,
-      lastSets: lastSetsOf(
-        ref.read(sessionLogsProvider).value ?? const <SessionLog>[],
-      ),
-      inPounds: ref.read(trainingProfileProvider).value?.liftsInPounds ?? false,
-    );
-    if (result == null || !context.mounted) return;
-    await _record(
-      messenger,
-      session,
-      result.outcome,
-      results: result.results,
-      makesUp: makesUp,
-      celebrate: true,
-    );
-  }
+  /// The player, which saves the session's log and opens its debrief.
+  Future<void> start(ScheduledSession session, {String? makesUp}) =>
+      SessionPlayerPage.open(context, session, makesUp: makesUp);
 
   /// A session done away from the player: how much of it, its log as today,
   /// then its debrief.
@@ -520,7 +502,7 @@ class TrainActions {
 Map<int, double> plannedLoads(
   SessionPlan plan,
   KitLoads? kit,
-  Map<String, LastSet> lastSets,
+  Map<String, LastDone> lastSets,
 ) {
   final List<Block> steps = <Block>[
     ...plan.warmup,

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/live/live_workout.dart';
-import 'package:tracker/train/model.dart';
+import 'package:tracker/train/loads.dart' show loadWords;
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/widgets/train_words.dart';
 
@@ -224,18 +224,6 @@ extension on String {
 
 int _secondsUp(Duration d) => (d.inMilliseconds + 999) ~/ 1000;
 
-/// A load as a person reads it: "16 kg", "12.5 kg", "35 lb" (pounds to the
-/// half).
-String loadWords(double kg, {bool inPounds = false}) {
-  final double shown = inPounds
-      ? (kg / kgPerPound * 2).round() / 2
-      : (kg * 100).round() / 100;
-  final String number = shown == shown.roundToDouble()
-      ? '${shown.round()}'
-      : '$shown';
-  return '$number ${inPounds ? 'lb' : 'kg'}';
-}
-
 /// "8–12 reps", "10 reps each side"; empty when a block names none.
 String repsWords(String? reps) {
   if (reps == null || reps.isEmpty) return '';
@@ -290,7 +278,7 @@ LiveCue? liveCue(SessionRun run, {LiveBounds? bounds, bool inPounds = false}) {
           if (step.section.isNotEmpty) step.section,
           if (repsWords(step.block.reps) case final String r when r.isNotEmpty)
             r,
-          if (kg != null) loadWords(kg, inPounds: inPounds),
+          if (kg != null) loadWords(kg, pounds: inPounds),
         ].join(' · ').emptyToNull,
         set: step.set,
         sets: step.sets,

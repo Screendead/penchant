@@ -19,8 +19,6 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
-import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/say_it/speech.dart';
@@ -34,12 +32,14 @@ import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/coach/voice/coach_voice.dart';
+import 'package:tracker/train/debrief/debrief_page.dart';
+import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/live_coach.dart';
 import 'package:tracker/train/player/player_coach_sheet.dart';
-import 'package:tracker/train/player/player_effects.dart';
-import 'package:tracker/train/player/session_player.dart';
+import 'package:tracker/train/player/player_frame.dart';
+import 'package:tracker/train/player/player_views.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
@@ -48,6 +48,7 @@ import 'package:tracker/train/train_actions.dart';
 
 import 'fakes.dart';
 import 'render_fonts.dart';
+import 'train_player_harness.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
@@ -763,11 +764,11 @@ void main() {
     ) async {
       final _Rig rig = _Rig();
       await rig.pump(tester);
-      await tester.tap(find.text(SessionPlayerPage.startLabel));
+      await rig.player.tap(tester, PlayerViews.startLabel);
       await tester.pump(const Duration(seconds: 64));
-      expect(find.text('1/3'), findsOneWidget);
+      expect(find.text('WORK · SET 1 OF 3'), findsOneWidget);
 
-      await tester.tap(find.byTooltip(SessionPlayerPage.coachTooltip));
+      await tester.tap(find.byTooltip(PlayerFrame.coachTooltip));
       await _settle(tester);
       expect(find.byType(PlayerCoachSheet), findsOneWidget);
       expect(rig.speech.listens, <bool>[true]);
@@ -789,7 +790,7 @@ void main() {
       ]);
       expect(rig.speech.spoken, hasLength(3));
 
-      await tester.tap(find.byTooltip(PlayerCoachSheet.closeTooltip));
+      await tester.tap(_closeSheet);
       await _settle(tester);
       expect(find.text('Split squat'), findsOneWidget);
       final StepSpec served = snapshotOf(
@@ -799,32 +800,34 @@ void main() {
         (served.variant, served.sets, served.reps),
         ('split-squat', 4, '10'),
       );
-      expect(find.text('1/4'), findsOneWidget);
+      expect(find.text('WORK · SET 1 OF 4'), findsOneWidget);
       expect(find.textContaining('10 reps'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('the coach ending it leaves a partial session to log', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('the coach ending it saves the partial session and opens '
+        'its debrief', (WidgetTester tester) async {
       final _Rig rig = _Rig()
         ..script = <CoachAction>[const EndSession(why: 'Enough.')];
-      SessionOutcome? popped;
-      await rig.pump(tester, onPop: (SessionOutcome? o) => popped = o);
-      await tester.tap(find.text('open'));
+      await rig.pump(tester);
+      await rig.player.tap(tester, PlayerViews.startLabel);
+      await tester.pump(const Duration(seconds: 64));
+      await tester.tap(find.byTooltip(PlayerFrame.coachTooltip));
       await _settle(tester);
-      await tester.tap(find.text(SessionPlayerPage.startLabel));
+      await tester.ensureVisible(find.text('Something hurts'));
       await tester.pump();
-      await tester.tap(find.byTooltip(SessionPlayerPage.coachTooltip));
-      await _settle(tester);
       await tester.tap(find.text('Something hurts'));
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.byTooltip(PlayerCoachSheet.closeTooltip));
+      // The player's clock sees the session over and takes the sheet down.
       await _settle(tester);
-      expect(find.text(SessionPlayerPage.endedTitle), findsOneWidget);
-      await tester.tap(find.text(SessionPlayerPage.logLabel));
-      await _settle(tester);
-      expect(popped, SessionOutcome.partial);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerCoachSheet), findsNothing);
+      expect(
+        rig.player.writes.sessionLogs.values.single.outcome,
+        SessionOutcome.partial,
+      );
+      expect(find.byType(DebriefPage), findsOneWidget);
     });
 
     for (final (String name, Brightness b, bool wide)
@@ -837,11 +840,10 @@ void main() {
         WidgetTester tester,
       ) async {
         final _Rig rig = _Rig();
-        final GlobalKey frame = GlobalKey();
-        await rig.pump(tester, frame: frame, brightness: b, wide: wide);
-        await tester.tap(find.text(SessionPlayerPage.startLabel));
+        await rig.pump(tester, brightness: b, wide: wide);
+        await rig.player.tap(tester, PlayerViews.startLabel);
         await tester.pump(const Duration(seconds: 64));
-        await tester.tap(find.byTooltip(SessionPlayerPage.coachTooltip));
+        await tester.tap(find.byTooltip(PlayerFrame.coachTooltip));
         await _settle(tester);
         rig.speech.hear('My knee hurts on these');
         await tester.pump(const Duration(milliseconds: 1600));
@@ -856,13 +858,20 @@ void main() {
           findsOneWidget,
         );
         if (_dir.isNotEmpty) {
-          await _shoot(tester, frame, 'player-coach-$name');
+          await _shoot(tester, rig.player.frame, 'player-coach-$name');
         }
         expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
       });
     }
   });
 }
+
+// The coach sheet's own Close, not the player's behind it.
+final Finder _closeSheet = find.descendant(
+  of: find.byType(PlayerCoachSheet),
+  matching: find.byTooltip('Close'),
+);
 
 class _Live implements LiveTurn {
   _Live(this.plan, {this.breach});
@@ -954,6 +963,8 @@ class _Talk extends CoachTalk {
     CoachTrigger? retryOf,
     CoachState? written,
   }) async {
+    // The debrief's own turn, after the session: nothing to script.
+    if (ask.live == null) return const TalkResult.ok();
     final _Thread thread = ref.read(_thread.notifier);
     final String text = ask.text!;
     rig.asked.add(text);
@@ -998,18 +1009,27 @@ class _Rig {
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   List<CoachAction>? script;
   final SessionPlan opened = _plan();
+  late final PlayerRig player = PlayerRig(
+    plan: opened,
+    coach: true,
+    more: <Override>[
+      coachSpeechProvider.overrideWithValue(speech),
+      coachCanListenProvider.overrideWith((Ref ref) async => true),
+      coachMessagesProvider.overrideWith(
+        (Ref ref) => AsyncData<List<StoredMessage>>(ref.watch(_thread)),
+      ),
+      coachTalkProvider.overrideWith((Ref ref) => _Talk(ref, this)),
+      coachCallProvider.overrideWithValue(
+        (Map<String, Object?> _, Duration _) async => null,
+      ),
+    ],
+  )..live.available = LiveAvailability.noWatch;
 
   Future<void> pump(
     WidgetTester tester, {
-    GlobalKey? frame,
     Brightness brightness = Brightness.light,
-    void Function(SessionOutcome?)? onPop,
     bool wide = false,
   }) async {
-    tester.view
-      ..physicalSize = wide ? const Size(2560, 1600) : const Size(1170, 2532)
-      ..devicePixelRatio = wide ? 2 : 3;
-    addTearDown(tester.view.reset);
     tester.binding.platformDispatcher.platformBrightnessTestValue = brightness;
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
@@ -1017,49 +1037,12 @@ class _Rig {
     addTearDown(
       tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
     );
-    final Widget player = SessionPlayerPage(
-      plan: opened,
-      effects: PlayerEffects.none,
-      coach: true,
+    await player.open(
+      tester,
+      now: clock.now,
+      size: wide ? const Size(1280, 800) : const Size(390, 844),
+      pixelRatio: wide ? 2 : 3,
     );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          coachSpeechProvider.overrideWithValue(speech),
-          coachCanListenProvider.overrideWith((Ref ref) async => true),
-          coachMessagesProvider.overrideWith(
-            (Ref ref) => AsyncData<List<StoredMessage>>(ref.watch(_thread)),
-          ),
-          coachTalkProvider.overrideWith((Ref ref) => _Talk(ref, this)),
-          coachCallProvider.overrideWithValue(
-            (Map<String, Object?> _, Duration _) async => null,
-          ),
-          offlineProvider.overrideWith((Ref ref) => Stream<bool>.value(false)),
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: appTheme(Brightness.light),
-          darkTheme: appTheme(Brightness.dark),
-          builder: (BuildContext context, Widget? child) =>
-              RepaintBoundary(key: frame, child: child),
-          home: onPop == null
-              ? player
-              : Builder(
-                  builder: (BuildContext context) => TextButton(
-                    onPressed: () async => onPop(
-                      await Navigator.of(context).push<SessionOutcome>(
-                        MaterialPageRoute<SessionOutcome>(
-                          builder: (_) => player,
-                        ),
-                      ),
-                    ),
-                    child: const Text('open'),
-                  ),
-                ),
-        ),
-      ),
-    );
-    await tester.pump();
   }
 }
 

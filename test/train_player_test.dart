@@ -1,9 +1,27 @@
+// The run's clock, and what the player does that no render shows: the log
+// it saves at the end and the debrief it opens, what a discarded session
+// leaves, the workout it starts and follows on the Watch, and a workout
+// started on the wrist bringing the phone into step.
+
+import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/debrief/debrief_page.dart';
+import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/player/player_effects.dart';
+import 'package:tracker/train/player/player_follow.dart';
+import 'package:tracker/train/player/player_frame.dart';
+import 'package:tracker/train/player/player_pulse.dart';
+import 'package:tracker/train/player/player_views.dart';
 import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/player/session_run.dart';
+import 'package:tracker/train/train_actions.dart';
+
+import 'fake_writes.dart';
+import 'train_player_harness.dart';
 
 const SessionPlan _strength = SessionPlan(
   key: 'n-w05-str-a',
@@ -60,6 +78,8 @@ const SessionPlan _intervals = SessionPlan(
 );
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
   test('a strength block becomes its sets, a rest after each but the last', () {
     final List<PlayerStep> steps = playerSteps(_strength);
     expect(steps.map((PlayerStep s) => s.kind), <PlayerStepKind>[
@@ -127,149 +147,193 @@ void main() {
     expect(run.phase, PlayerPhase.waiting);
   });
 
-  Future<Future<SessionOutcome?> Function()> pumpPlayer(
-    WidgetTester tester,
-    SessionPlan plan,
-    DateTime Function() now,
-  ) async {
-    SessionOutcome? result;
-    bool popped = false;
-    await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(
-          size: Size(390, 844),
-          disableAnimations: true,
-        ),
-        child: MaterialApp(
-          home: Builder(
-            builder: (BuildContext context) => TextButton(
-              onPressed: () async {
-                result = await Navigator.of(context).push<SessionOutcome>(
-                  MaterialPageRoute<SessionOutcome>(
-                    builder: (_) => SessionPlayerPage(
-                      plan: plan,
-                      now: now,
-                      effects: PlayerEffects.none,
-                    ),
-                  ),
-                );
-                popped = true;
-              },
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      ),
+  testWidgets('the log saved at the end holds the run, the Watch saves its '
+      'workout and the debrief opens on the log', (WidgetTester tester) async {
+    final PlayerRig rig = PlayerRig();
+    await rig.open(tester, makesUp: '2026-12-06/1');
+    await rig.tap(tester, PlayerViews.startLabel);
+    // Through the lead-in and the warm-up to the first set.
+    await rig.after(tester, 64);
+    await tester.tap(find.byTooltip(PlayerViews.moreReps));
+    await rig.tap(tester, PlayerViews.doneLabel);
+
+    // The Watch stops the session at its ceiling: a breach, marked, which
+    // the device answers itself with no coach and the wrist accepts.
+    await rig.after(tester, 10);
+    rig.live.send(RemoteCommand.stopCeiling(185, at: rig.t));
+    await rig.after(tester, 1);
+    expect(rig.effects.calls, contains('breach'));
+    rig.live.send(const RemoteCommand(RemoteCommandKind.resume));
+    await rig.after(tester, 1);
+
+    // The cool-down it was sent to runs out, and the session saves itself.
+    expect(rig.writes.sessionLogs, isEmpty);
+    await rig.after(tester, 70);
+    await tester.pumpAndSettle();
+
+    final SessionLog log = rig.writes.sessionLogs.values.single;
+    expect(log.outcome, SessionOutcome.partial);
+    // A make-up is logged against the session it makes up, not its own slot.
+    expect((log.ref, log.makesUp), (null, '2026-12-06/1'));
+    expect(log.startedAt, playerT0);
+    expect(log.results.map((SetLog s) => s.toJson()), <Object?>[
+      <String, Object?>{'step': 1, 'reps': 9, 'kg': 16.0},
+    ]);
+    expect(
+      log.breaches.map((BreachRecord r) => (r.kind, r.verdict, r.by)),
+      <Object?>[(BreachKind.hrStop, BreachVerdict.cooldown, BreachBy.device)],
     );
-    return () async {
-      expect(popped, isTrue);
-      return result;
-    };
-  }
-
-  Future<void> step(WidgetTester tester) async {
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-  }
-
-  Future<void> tap(WidgetTester tester, String text) async {
-    final Finder f = find.text(text);
-    await tester.ensureVisible(f);
-    await tester.tap(f);
-    await step(tester);
-  }
-
-  testWidgets('steps through sets, rests that start themselves, and done', (
-    WidgetTester tester,
-  ) async {
-    DateTime t = DateTime(2026, 12, 8, 18);
-    final Future<SessionOutcome?> Function() result = await pumpPlayer(
-      tester,
-      _strength,
-      () => t,
+    // The warm-up, the set and its rest, and the cool-down it was cut to.
+    expect(log.timeline.map((StepMark m) => m.step), <int>[0, 1, 1, 2]);
+    expect(
+      rig.writes.writes.where((Write w) => w.op == 'recordSessionLog'),
+      hasLength(1),
     );
-    await tester.pump();
-    await tap(tester, 'open');
-    await tester.pump(const Duration(seconds: 1));
+    expect(rig.live.ended, <bool>[true]);
 
-    expect(find.text('Goblet squat'), findsOneWidget);
-    expect(find.text('Sit down between your heels.'), findsOneWidget);
-    await tap(tester, SessionPlayerPage.startLabel);
-    expect(find.text('1/2'), findsOneWidget);
-    expect(find.text('8–12 reps'), findsOneWidget);
-
-    await tap(tester, SessionPlayerPage.doneLabel);
-    expect(find.text('1:00'), findsOneWidget);
-    expect(find.text(SessionPlayerPage.skipRestLabel), findsOneWidget);
-
-    t = t.add(const Duration(seconds: 61));
-    await step(tester);
-    expect(find.text('2/2'), findsOneWidget);
-    expect(find.text(SessionPlayerPage.doneLabel), findsOneWidget);
-
-    await tap(tester, SessionPlayerPage.doneLabel);
-    await tester.tap(find.byTooltip(SessionPlayerPage.pauseTooltip));
-    await step(tester);
-    t = t.add(const Duration(minutes: 2));
-    await step(tester);
-    expect(find.text('1:00'), findsOneWidget);
-    expect(find.text(SessionPlayerPage.skipRestLabel), findsNothing);
-    await tap(tester, SessionPlayerPage.resumeTooltip);
-    await tap(tester, SessionPlayerPage.addRestLabel);
-    expect(find.text('1:15'), findsOneWidget);
-    await tap(tester, SessionPlayerPage.skipRestLabel);
-    expect(find.text('Side plank'), findsOneWidget);
-    expect(find.text(SessionPlayerPage.getReady), findsOneWidget);
-
-    t = t.add(const Duration(seconds: 3));
-    await step(tester);
-    expect(find.text('0:30'), findsOneWidget);
-    t = t.add(const Duration(seconds: 33));
-    await step(tester);
-    expect(find.text('Set 1 of 1 · Side 2 of 2'), findsOneWidget);
-    t = t.add(const Duration(seconds: 30));
-    await step(tester);
-
-    expect(find.text(SessionPlayerPage.finishedTitle), findsOneWidget);
-    await tap(tester, SessionPlayerPage.logLabel);
-    await tester.pump(const Duration(seconds: 1));
-    expect(await result(), SessionOutcome.done);
+    expect(find.byType(SessionPlayerPage), findsNothing);
+    final DebriefPage debrief = tester.widget(find.byType(DebriefPage));
+    expect((debrief.logId, debrief.celebrate), (log.id, true));
   });
 
-  testWidgets(
-    'a cardio session counts down its rounds; ending early is partial',
-    (WidgetTester tester) async {
-      DateTime t = DateTime(2026, 12, 8, 18);
-      final Future<SessionOutcome?> Function() result = await pumpPlayer(
-        tester,
-        _intervals,
-        () => t,
-      );
-      await tester.pump();
-      await tap(tester, 'open');
-      await tester.pump(const Duration(seconds: 1));
+  testWidgets('a discarded session saves nothing and discards the Watch’s '
+      'workout', (WidgetTester tester) async {
+    final PlayerRig rig = PlayerRig();
+    await rig.open(tester);
+    await rig.tap(tester, PlayerViews.startLabel);
+    await rig.after(tester, 64);
+    await rig.tap(tester, PlayerViews.doneLabel);
 
-      await tap(tester, SessionPlayerPage.startLabel);
-      expect(find.text('Warm-up'), findsWidgets);
-      t = t.add(const Duration(seconds: 96));
-      await step(tester);
-      expect(find.text('Hard pace'), findsOneWidget);
-      expect(find.text('Round 1 of 2'), findsOneWidget);
-      expect(find.text('0:30'), findsOneWidget);
+    await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await rig.tap(tester, SessionPlayerPage.leaveDiscard);
+    await tester.pump(const Duration(seconds: 1));
 
-      await tap(tester, SessionPlayerPage.pauseTooltip);
-      t = t.add(const Duration(minutes: 5));
-      await step(tester);
-      expect(find.text('0:30'), findsOneWidget);
-      await tap(tester, SessionPlayerPage.resumeTooltip);
+    expect(find.byType(SessionPlayerPage), findsNothing);
+    expect(find.byType(DebriefPage), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+    expect(rig.writes.writes, isEmpty);
+    expect(rig.live.ended, <bool>[false]);
+  });
 
-      t = t.add(const Duration(seconds: 33));
-      await step(tester);
-      expect(find.text('Easy pace'), findsOneWidget);
+  testWidgets('Start starts the workout on the Watch with the stop ceiling '
+      'and follows it', (WidgetTester tester) async {
+    final PlayerRig rig = PlayerRig();
+    await rig.open(tester);
+    expect(rig.live.started, isEmpty);
+    await rig.tap(tester, PlayerViews.startLabel);
 
-      await tap(tester, SessionPlayerPage.endEarlyLabel);
-      await tester.pump(const Duration(seconds: 1));
-      expect(await result(), SessionOutcome.partial);
-    },
-  );
+    expect(rig.live.started.single.id, rig.session.id);
+    expect(rig.live.startedStopBpm, <int?>[stopBpmOf(rig.plan, 180)]);
+    expect(rig.live.startedStopBpm.single, 180);
+    // Attached: the Watch is sent the step, and a pause there pauses here.
+    expect(rig.live.cues, isNotEmpty);
+    await rig.after(tester, 20);
+    rig.live.send(const RemoteCommand(RemoteCommandKind.pause));
+    await rig.after(tester, 1);
+    expect(find.text(PlayerViews.resumeLabel), findsOneWidget);
+
+    await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await rig.tap(tester, SessionPlayerPage.leaveDiscard);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('with no Watch to start, the session runs and saves the same', (
+    WidgetTester tester,
+  ) async {
+    final DateTime before = playerT0.subtract(const Duration(days: 2));
+    final PlayerRig rig = PlayerRig(
+      plan: coachedPlan(kg: null),
+      logs: <SessionLog>[
+        loggedRun(
+          id: 'earlier',
+          session: ScheduledSession(plan: coachedPlan(kg: null), at: before),
+          run: (
+            outcome: SessionOutcome.done,
+            results: const <SetLog>[SetLog(step: 1, reps: 10, kg: 12)],
+            breaches: const <BreachRecord>[],
+            startedAt: before,
+            timeline: const <StepMark>[],
+          ),
+          now: before,
+        ),
+      ],
+    )..live.available = LiveAvailability.noWatch;
+    await rig.open(tester);
+    await rig.tap(tester, PlayerViews.startLabel);
+    expect(rig.live.started, isEmpty);
+    expect(find.text(WatchLink.noWatch.words!), findsOneWidget);
+
+    // The set starts as last time's, 10 at 12 kg, and the load stepper
+    // offers the rack's loads: one up is 16 kg.
+    await rig.after(tester, 64);
+    await tester.tap(find.byTooltip(PlayerViews.heavier));
+    await rig.tap(tester, PlayerViews.doneLabel);
+    await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await rig.tap(tester, SessionPlayerPage.leaveSave);
+    await tester.pumpAndSettle();
+
+    final SessionLog log = rig.writes.sessionLogs.values.single;
+    expect(log.outcome, SessionOutcome.partial);
+    expect((log.results.single.reps, log.results.single.kg), (10, 16));
+    expect(rig.live.ended, isEmpty);
+    expect(find.byType(DebriefPage), findsOneWidget);
+  });
+
+  for (final bool atLaunch in <bool>[true, false]) {
+    testWidgets('a workout started on the wrist '
+        '${atLaunch ? 'before the app opened' : 'while the app is open'} '
+        'opens the player in step', (WidgetTester tester) async {
+      final PlayerRig rig = PlayerRig();
+      DateTime now = playerT0.add(const Duration(seconds: 90));
+      await withClock(Clock(() => now), () async {
+        if (atLaunch) rig.live.startFromWatch(rig.session.id, at: playerT0);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: rig.overrides,
+            child: Consumer(
+              builder: (BuildContext context, WidgetRef ref, _) {
+                ref.listen<WatchStarted?>(watchStartedProvider, (
+                  _,
+                  WatchStarted? next,
+                ) {
+                  openWatchStarted(rig.navigator.currentState!, next);
+                });
+                return MaterialApp(
+                  navigatorKey: rig.navigator,
+                  home: const Scaffold(body: Text('home')),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        if (!atLaunch) rig.live.startFromWatch(rig.session.id, at: playerT0);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        // One player, already at the set the 90 s since the wrist's start
+        // reach, following the Watch's workout and starting no other.
+        expect(find.byType(SessionPlayerPage), findsOneWidget);
+        expect(find.text(PlayerViews.doneLabel), findsOneWidget);
+        expect(rig.live.started, isEmpty);
+        expect(rig.live.cues, isNotEmpty);
+
+        await tester.tap(find.text(PlayerViews.doneLabel));
+        await tester.pump();
+        now = now.add(const Duration(seconds: 5));
+        rig.live.finish();
+        await tester.pump();
+        await tester.pumpAndSettle();
+      });
+
+      expect(rig.writes.sessionLogs.values.single.startedAt, playerT0);
+      expect(find.byType(DebriefPage), findsOneWidget);
+    });
+  }
 }
