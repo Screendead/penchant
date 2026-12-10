@@ -403,8 +403,10 @@ Each goal is clear or follows from Jack's calls below. Subagents write PR bodies
 files: the scratchpad is shared, and a generic `pr-body.md` once put one PR's description on another.
 
 **First: App Check** (Jack, 2026-12-10: "plan in setting up app check as the next task when this is all done", once the
-coach's photos and food log are on his devices). The plan, with Jack's two console steps, is in
-`ideas/release-blockers/backend-hardening.md`. Not started.
+coach's photos and food log are on his devices). The app's side is built (2026-12-10): the iPhone's App Attest
+entitlement, DeviceCheck on the Mac, and a log line at each launch saying whether the device passes. Enforced nowhere.
+Next: install it on both devices, Jack's console steps, three days of `VALID`, then the functions' switch, then
+Firestore's. All of it, with what could lock a device out, is in `ideas/release-blockers/backend-hardening.md`.
 
 **Then, also before the numbered items: what round 24 left unbuilt** (Jack, 2026-11-16: "put the unstarted tasks in the
 handover to do next rather than starting them yourself"; none is started). Each feature's card in
@@ -1601,8 +1603,10 @@ call is picked.
 - **Still open:** the main checkout still shows `macos/Runner.xcodeproj/project.pbxproj` modified (the 2026-11-04
   signing attempt; #47 carries the team). `git checkout -- macos/Runner.xcodeproj/project.pbxproj` in
   `~/development/tracker` discards it; Claude leaves it, as it is Jack's working tree.
-- **No longer waits on the signing team** (Jack, 2026-12-10): App Check (first in the queue above; his steps are a
-  DeviceCheck key, registering the app and turning Firestore's enforcement on), TestFlight, Sign in with Apple and the
+- **App Check, six console steps** ("Jack's steps" in `ideas/release-blockers/backend-hardening.md`): a DeviceCheck key,
+  the Team ID, registering the app with App Attest and with DeviceCheck, `com.screendead.penchant.sync` on the client
+  API key, then reopening both apps. Firestore's Enforce comes later, after three clean days.
+- **No longer waits on the signing team** (Jack, 2026-12-10): App Check (above), TestFlight, Sign in with Apple and the
   App Store.
 - **Waits on a release:** the domain variant (`penchant.com` is held, `penchant.app` parked) and the support and
   legal pages it addresses, an App Store search for Penchant, and the privacy-policy and support details

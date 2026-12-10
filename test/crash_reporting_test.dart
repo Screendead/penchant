@@ -109,4 +109,31 @@ void main() {
     forward(FlutterErrorDetails(exception: StateError('boom')), fatal: false);
     await pumpEventQueue();
   });
+
+  // The line goes to the device log, and the SDK's message also carries the
+  // app's ID and the attestation's hash.
+  test('an App Check failure is logged by its codes alone', () {
+    expect(
+      appCheckFailure(
+        'unknown',
+        'The server responded with an error: \n'
+            ' - URL: https://example.com/projects/p/apps/1:2:ios:3:exchange \n'
+            ' - HTTP status code: 403 \n - Response body: {"error": '
+            '{"code": 403, "message": "Blocked for com.example.app", '
+            '"status": "PERMISSION_DENIED", "details": '
+            '[{"reason": "API_KEY_IOS_APP_BLOCKED"}]}}',
+      ),
+      'unknown, HTTP status code: 403, PERMISSION_DENIED, '
+      'API_KEY_IOS_APP_BLOCKED',
+    );
+    expect(
+      appCheckFailure(
+        'unknown',
+        'Failed to attest; keyId.length = 44, clientDataHash = q1B/Zz+A=, '
+            'systemVersion = 27.1; DCErrorInvalidKey - An error.',
+      ),
+      'unknown, DCErrorInvalidKey',
+    );
+    expect(appCheckFailure('code-keychain', null), 'code-keychain');
+  });
 }
