@@ -9,6 +9,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/read.dart' show dayKey;
+import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart';
@@ -23,12 +24,15 @@ class TrainState {
   final bool lighterWeek;
 }
 
-/// What one session's check-ins call for. Feeling unwell or wiped out
-/// straight after, or drained or worse the next morning, eases the plan back
-/// a week; ordinary tiredness straight after does not. Soreness only in the
-/// trained muscles is not a trigger, so it has no Felt.
+/// What one session's check-ins call for. Calling the whole session too
+/// hard in its feedback, feeling unwell or wiped out straight after (the
+/// answer logs made before the feedback form carry), or drained or worse
+/// the next morning, eases the plan back a week; ordinary tiredness does
+/// not. Soreness only in the trained muscles is not a trigger, so it has no
+/// Felt.
 CheckInVerdict checkInVerdict(SessionLog log) =>
     log.feltAfter == Felt.worse ||
+        log.feedback?.load == LoadFeel.hard ||
         log.feltNextDay == Felt.drained ||
         log.feltNextDay == Felt.worse
     ? CheckInVerdict.dropBack

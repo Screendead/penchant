@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/ledger_engine.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart' show SessionKind, SessionOutcome;
+import 'package:tracker/train/rewards/rewards_page.dart' show standingRuleWords;
 
 SessionSnapshot snap(String key, {String title = 'Strength A', int min = 30}) =>
     SessionSnapshot(
@@ -32,6 +35,7 @@ LedgerEntry entry(
   SkipKind? skip,
   DateTime? closedAt,
   DateTime? writtenOff,
+  MissCost miss = MissCost.full,
 }) => LedgerEntry(
   ref: ref(day, n),
   snapshot: snap(key),
@@ -39,6 +43,7 @@ LedgerEntry entry(
   skip: skip,
   writtenOffAt: writtenOff,
   writeOffWhy: writtenOff == null ? null : 'Ill',
+  miss: miss,
 );
 
 LogFact done(
@@ -95,6 +100,22 @@ List<LedgerEntry> threeAWeek(int weeks) => <LedgerEntry>[
 ];
 
 void main() {
+  test('the record page states the rule each miss cost scores by', () {
+    expect(
+      standingRuleWords(MissCost.full),
+      'A kept session adds 20 and a kept week 20 more. A missed session '
+      'takes 40 and stays owed; making it up wins back 10.',
+    );
+    expect(standingRuleWords(MissCost.light), contains('takes 10'));
+    expect(
+      standingRuleWords(MissCost.none),
+      contains('costs nothing and is not owed; making one up still adds 10'),
+    );
+    expect((standingKept, standingFullWeek, standingMissed), (20, 20, -40));
+    expect((standingMissedLight, standingMadeUp), (-10, 10));
+    expect(missCostFor(const IntakeState()), MissCost.light);
+  });
+
   group('closeDays', () {
     PlannedSession planned(DateTime day, [int n = 1, String key = 'k']) =>
         PlannedSession(ref(day, n), snap(key));
@@ -470,6 +491,130 @@ void main() {
       // Kept Monday (20), skip on Tuesday (-40), floored at 0.
       expect(r.stats.points, 0);
       expect(r.stats.owed, 1);
+    });
+  });
+
+  group('what a miss costs', () {
+    IntakeState said(Map<String, Object> answers) => IntakeState(
+      answers: <String, IntakeAnswer>{
+        for (final MapEntry<String, Object> a in answers.entries)
+          a.key: a.value is bool
+              ? IntakeAnswer(at: mon, yes: a.value as bool)
+              : IntakeAnswer(at: mon, choices: <String>[a.value as String]),
+      },
+    );
+
+    test('style.skip decides, then being held hard; else the middle', () {
+      expect(missCostFor(const IntakeState()), MissCost.light);
+      expect(missCostFor(said({'style.skip': skipOwe})), MissCost.full);
+      expect(
+        missCostFor(said({'style.skip': skipLetGo, 'push.noExcuses': true})),
+        MissCost.none,
+      );
+      expect(missCostFor(said({'push.noExcuses': true})), MissCost.full);
+      expect(missCostFor(said({'push.noExcuses': false})), MissCost.light);
+      expect(
+        missCostFor(said({'style.excuses': excusesCallOut})),
+        MissCost.full,
+      );
+      expect(
+        missCostFor(said({'style.skip': 'Ask what happened first'})),
+        MissCost.light,
+      );
+    });
+
+    test('an entry stored before costs read as held hard; each keeps its '
+        'own', () {
+      final Map<String, Object?> old = entry(d(0)).toJson();
+      expect(old.containsKey('miss'), isFalse);
+      expect(LedgerEntry.fromJson(old)!.miss, MissCost.full);
+      final LedgerEntry light = entry(d(0), miss: MissCost.none);
+      expect(LedgerEntry.fromJson(light.toJson())!.miss, MissCost.none);
+      expect(light.withoutSnapshot().miss, MissCost.none);
+      expect(light.writtenOff(d(2), 'Away').miss, MissCost.none);
+    });
+
+    test('closeDays stamps the cost asked now; a later answer re-prices '
+        'nothing', () {
+      List<PlannedSession> plan(DateTime day) => <PlannedSession>[
+        PlannedSession(ref(day), snap('k')),
+      ];
+      final r = closeDays(
+        CoachState(intake: said({'style.skip': skipLetGo})),
+        plan,
+        DateTime(2026, 11, 4, 8),
+        createdAt: d(0),
+      );
+      expect(r.ledger.map((LedgerEntry e) => e.miss).toSet(), <MissCost>{
+        MissCost.none,
+      });
+      // Asked to be held hard afterwards: the misses already closed stay
+      // free, and the next day closed costs in full.
+      final CoachState after = CoachState(
+        ledger: r.ledger,
+        closedThrough: r.closedThrough,
+        intake: said({'style.skip': skipOwe}),
+      );
+      final next = closeDays(
+        after,
+        plan,
+        DateTime(2026, 11, 5, 8),
+        createdAt: d(0),
+      );
+      expect(next.ledger.map((LedgerEntry e) => e.miss).toList(), <MissCost>[
+        MissCost.none,
+        MissCost.none,
+        MissCost.full,
+      ]);
+      expect(
+        report(next.ledger, const <LogFact>[], through: d(2)).stats.points,
+        0,
+      );
+    });
+
+    test('the middle: a miss costs half a session, a make-up wins it '
+        'back, and it is still owed', () {
+      final List<LedgerEntry> ledger = <LedgerEntry>[
+        entry(d(0), miss: MissCost.light),
+        entry(d(1), miss: MissCost.light),
+        entry(d(2), miss: MissCost.light),
+      ];
+      final List<LogFact> logs = <LogFact>[done(d(0)), done(d(1))];
+      final RewardsReport r = report(ledger, logs, through: d(2));
+      expect(r.stats.points, 2 * standingKept + standingMissedLight);
+      expect(r.stats.owed, 1);
+      final RewardsReport later = report(ledger, <LogFact>[
+        ...logs,
+        done(d(4), makesUp: ref(d(2))),
+      ], through: d(4));
+      expect(later.stats.points, 2 * standingKept);
+    });
+
+    test('not chased: nothing lost or owed, the run unbroken, the doing '
+        'still earned', () {
+      final List<LedgerEntry> ledger = <LedgerEntry>[
+        for (final LedgerEntry e in threeAWeek(3))
+          entry(e.ref.day, miss: MissCost.none),
+      ];
+      // Every session kept but the second week's Wednesday.
+      final List<LogFact> logs = <LogFact>[
+        for (final LedgerEntry e in ledger)
+          if (e.ref.day != d(9)) done(e.ref.day),
+      ];
+      final RewardsReport r = report(ledger, logs, through: d(20));
+      expect(r.stats.points, 8 * standingKept + 2 * standingFullWeek);
+      expect(r.stats.owed, 0);
+      expect(r.owed, isEmpty);
+      expect(r.keptWeeks, <DateTime>[d(0), d(14)]);
+      expect(r.stats.streak, 2);
+      final RewardsReport madeUp = report(ledger, <LogFact>[
+        ...logs,
+        done(d(15), makesUp: ref(d(9))),
+      ], through: d(20));
+      expect(
+        madeUp.stats.points,
+        8 * standingKept + standingMadeUp + 2 * standingFullWeek,
+      );
     });
   });
 

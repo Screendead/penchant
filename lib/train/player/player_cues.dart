@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/live/live_workout.dart';
+import 'package:tracker/train/loads.dart' show loadWords;
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/widgets/train_words.dart';
 
@@ -218,3 +221,122 @@ List<StepAlert> stepAlerts(SessionRun run, String title) => <StepAlert>[
 extension on String {
   String? get emptyToNull => isEmpty ? null : this;
 }
+
+int _secondsUp(Duration d) => (d.inMilliseconds + 999) ~/ 1000;
+
+/// "8–12 reps", "10 reps each side"; empty when a block names none.
+String repsWords(String? reps) {
+  if (reps == null || reps.isEmpty) return '';
+  if (reps.endsWith(' each side')) {
+    return '${reps.replaceFirst(' each side', '')} reps each side';
+  }
+  return reps == 'AMRAP' ? 'As many as you can' : '$reps reps';
+}
+
+/// What the Watch shows for where [run] is; null before Start. [bounds]
+/// are the step's as they are judged now (`BoundsWatch.bounds`), whose
+/// heart-rate range the Watch draws. A countdown is its end on the wall
+/// clock, so the Watch ticks alone, and while paused the seconds held. A
+/// step of several moves is cued move by move: send the cue again whenever
+/// it differs from the last ([sameLiveCue]).
+LiveCue? liveCue(SessionRun run, {LiveBounds? bounds, bool inPounds = false}) {
+  if (!run.started) return null;
+  if (run.finished) {
+    return LiveCue(title: run.endedEarly ? 'Ended early' : 'Session done');
+  }
+  final PlayerStep step = run.step;
+  final PlayerStep? next = run.nextStep;
+  final String? after = next == null
+      ? null
+      : next.kind == PlayerStepKind.rest
+      ? 'Rest'
+      : stepName(next.block);
+  final Duration? left = run.remaining;
+  final int? low = bounds?.hr?.low?.round();
+  final int? high = bounds?.hr?.high?.round();
+  switch (step.kind) {
+    case PlayerStepKind.rest:
+      return LiveCue(
+        title: 'Rest',
+        label: next == null
+            ? null
+            : <String>[
+                stepName(next.block),
+                if (next.set case final int set) 'set $set of ${next.sets}',
+              ].join(', '),
+        endsAt: run.endsAt,
+        secondsLeft: run.paused && left != null ? _secondsUp(left) : null,
+        totalSeconds: step.duration?.inSeconds,
+        next: after,
+        paused: run.paused,
+      );
+    case PlayerStepKind.set:
+      final double? kg = run.draft(run.index)?.kg;
+      return LiveCue(
+        title: stepName(step.block),
+        label: <String>[
+          if (step.section.isNotEmpty) step.section,
+          if (repsWords(step.block.reps) case final String r when r.isNotEmpty)
+            r,
+          if (kg != null) loadWords(kg, pounds: inPounds),
+        ].join(' · ').emptyToNull,
+        set: step.set,
+        sets: step.sets,
+        bpmLow: low,
+        bpmHigh: high,
+        next: after,
+        paused: run.paused,
+      );
+    case PlayerStepKind.timed:
+      final Duration d = step.duration!;
+      final MoveNow? move = run.move;
+      final bool leadIn = run.phase == PlayerPhase.leadIn;
+      final DateTime? end = run.endsAt;
+      final String? label = stepLabel(step);
+      return LiveCue(
+        title: move?.move.name ?? stepName(step.block),
+        label: move != null
+            ? '${stepName(step.block)} · ${move.index + 1} of ${move.count}'
+            : label == stepName(step.block)
+            ? null
+            : label,
+        endsAt: move != null
+            ? move.endsAt
+            : end == null
+            ? null
+            : leadIn
+            ? end.add(d)
+            : end,
+        secondsLeft: !run.paused
+            ? null
+            : move != null
+            ? _secondsUp(move.left)
+            : leadIn || left == null
+            ? d.inSeconds
+            : _secondsUp(left),
+        totalSeconds: (move?.length ?? d).inSeconds,
+        bpmLow: low,
+        bpmHigh: high,
+        next: move?.next?.name ?? after,
+        paused: run.paused,
+      );
+  }
+}
+
+/// Whether two cues would show the same thing, so the second need not be
+/// sent.
+bool sameLiveCue(LiveCue? a, LiveCue? b) =>
+    identical(a, b) ||
+    (a != null &&
+        b != null &&
+        a.title == b.title &&
+        a.label == b.label &&
+        a.endsAt == b.endsAt &&
+        a.secondsLeft == b.secondsLeft &&
+        a.totalSeconds == b.totalSeconds &&
+        a.set == b.set &&
+        a.sets == b.sets &&
+        a.bpmLow == b.bpmLow &&
+        a.bpmHigh == b.bpmHigh &&
+        a.next == b.next &&
+        a.paused == b.paused);

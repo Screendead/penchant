@@ -63,6 +63,7 @@ class IntakeQuestion {
     this.highWord,
     this.unit,
     this.reask = false,
+    this.askIf,
   });
 
   final String id;
@@ -73,7 +74,8 @@ class IntakeQuestion {
   final String text;
 
   /// 2 to 8 choices of up to 60 characters, for [IntakeKind.choice] and
-  /// [IntakeKind.multi].
+  /// [IntakeKind.multi]. Never more than 8: [IntakeAnswer.fromJson] keeps 8
+  /// choices, here and in builds already installed.
   final List<String> choices;
   final int? low;
   final int? high;
@@ -83,6 +85,12 @@ class IntakeQuestion {
 
   /// Asked again every [intakeReaskWeeks] ("where you are now").
   final bool reask;
+
+  /// Whether the question applies, from the answers so far and the person's
+  /// age when known; null asks it of everyone. Never stored or sent.
+  final bool Function(IntakeState state, int? age)? askIf;
+
+  bool asks(IntakeState state, {int? age}) => askIf?.call(state, age) ?? true;
 
   static const int maxText = 1000;
 

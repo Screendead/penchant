@@ -5,10 +5,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/training.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -17,15 +17,15 @@ import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart' show maxStateBytes;
+import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
-import 'package:tracker/train/player/player_effects.dart';
-import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart' show applyReadiness;
 import 'package:tracker/train/rewards/ledger_engine.dart';
-import 'package:tracker/train/rewards/rewards_source.dart' show logFact;
+import 'package:tracker/train/rewards/rewards_source.dart'
+    show healthWorkoutsFrom, logFact;
 import 'package:tracker/train/train_actions.dart' show lastSetsOf;
 
 import 'fake_sealer.dart';
@@ -195,6 +195,184 @@ void main() {
       expect(back.note!.runes.every((int r) => r == 0x1F600), isTrue);
     });
 
+    test('a Train 2 log at every bound fits 4000 bytes: the timeline goes '
+        'first, then the breaches, and the bounds are never kept', () async {
+      const StepBounds bounds = StepBounds(
+        hr: Range(low: 40, high: 110),
+        kg: Range(low: 123.45, high: 499.99),
+        reps: Range(low: 1, high: 100),
+      );
+      final StepSpec lift = StepSpec(
+        variant: 'v' * 40,
+        name: 'n' * 60,
+        sets: 6,
+        reps: '8-12',
+        restSec: 600,
+        zone: const Zone(ZoneType.rir, 1, 2),
+        cue: 'c' * 120,
+        kg: 499.99,
+        bounds: bounds,
+      );
+      final StepSpec sequence = StepSpec(
+        variant: 'w' * 40,
+        name: 'n' * 60,
+        seconds: 4800,
+        zone: const Zone(ZoneType.rpe, 9, 11),
+        cue: 'c' * 120,
+        moves: <MoveSpec>[
+          for (int i = 0; i < 8; i++) MoveSpec(id: 'm' * 40, seconds: 600),
+        ],
+        bounds: const StepBounds(hr: Range(low: 40, high: 110)),
+      );
+      SessionLog log(StepSpec step, {String? note}) => SessionLog(
+        id: 'l',
+        sessionKey: 'c-20261209-1',
+        plannedFor: d(2),
+        outcome: SessionOutcome.done,
+        loggedAt: d(2),
+        effort: 15,
+        feltAfter: Felt.good,
+        feltNextDay: Felt.fine,
+        note: note,
+        served: SessionSnapshot(
+          key: 'c-20261209-1',
+          spec: SessionSpec(
+            kind: SessionKind.strength,
+            title: 't' * 40,
+            warmup: <StepSpec>[for (int i = 0; i < 4; i++) step],
+            groups: <GroupSpec>[
+              GroupSpec(steps: <StepSpec>[for (int i = 0; i < 8; i++) step]),
+              GroupSpec(steps: <StepSpec>[for (int i = 0; i < 4; i++) step]),
+            ],
+            cooldown: <StepSpec>[for (int i = 0; i < 4; i++) step],
+            why: 'w' * 300,
+            hrStop: 115,
+          ),
+          minutes: 240,
+        ),
+        ref: '2026-12-09/1',
+        results: <SetLog>[
+          for (int i = 0; i < 24; i++)
+            SetLog(step: 19, reps: 500, kg: 999.99, seconds: 3600),
+        ],
+        heart: const SessionHeart(
+          minutes: 600,
+          avgBpm: 250,
+          maxBpm: 250,
+          below: 200,
+          within: 200,
+          above: 200,
+        ),
+        feedback: SessionFeedback(
+          enjoy: 5,
+          load: LoadFeel.right,
+          steps: <StepFeedback>[
+            for (int i = 0; i < 12; i++) (step: 19, feel: StepFeel.right),
+          ],
+          pain: PainArea.values.take(6).toList(),
+          blockers: Blocker.values.skip(4).take(6).toList(),
+          next: NextWish.same,
+        ),
+        breaches: <BreachRecord>[
+          for (int i = 0; i < 8; i++)
+            const BreachRecord(
+              kind: BreachKind.repsHigh,
+              step: 19,
+              value: 999.99,
+              verdict: BreachVerdict.cooldown,
+              by: BreachBy.device,
+            ),
+        ],
+        startedAt: d(2),
+        timeline: <StepMark>[
+          for (int i = 0; i < 80; i++)
+            const StepMark(step: 19, atSec: 14400, rest: true),
+        ],
+      );
+      Future<Map<String, Object?>> stored(SessionLog l) async {
+        final Map<String, Object?> content = SessionLogContent(
+          l,
+          zone: 'America/Argentina/ComodRivadavia',
+          feltNextDayAt: d(3),
+        ).toMap();
+        expect(
+          utf8.encode(jsonEncode(content)).length,
+          lessThanOrEqualTo(maxLogContentBytes),
+        );
+        // firestore.rules bounds `sealed` to 4125 bytes.
+        final Uint8List sealed = await FakeSealer().seal(
+          content,
+          context: 'trainingSessions/l',
+        );
+        expect(sealed.length, lessThanOrEqualTo(4125));
+        expect(jsonEncode(content), isNot(contains('bounds')));
+        return content;
+      }
+
+      for (final StepSpec step in <StepSpec>[lift, sequence]) {
+        final Map<String, Object?> content = await stored(
+          log(step, note: '😀' * 500),
+        );
+        expect(content.containsKey('tl'), isFalse);
+        expect(content.containsKey('t0'), isFalse);
+        expect(content.containsKey('br'), isFalse);
+        final SessionLog back = SessionLogContent.read('l', content)!.log;
+        expect(back.results, hasLength(24));
+        expect(back.feedback!.steps, hasLength(12));
+        expect(back.feedback!.blockers, hasLength(6));
+        expect(back.served!.spec.steps, hasLength(20));
+        expect(back.served!.spec.hrStop, 115);
+      }
+    });
+
+    test('a log keeps its timeline and breaches while it fits', () {
+      final SessionLog l = SessionLog(
+        id: 'l',
+        sessionKey: 'c-20261209-1',
+        plannedFor: d(2),
+        outcome: SessionOutcome.done,
+        served: snapOf('c-20261209-1'),
+        breaches: const <BreachRecord>[
+          BreachRecord(
+            kind: BreachKind.hrStop,
+            step: 1,
+            value: 181,
+            verdict: BreachVerdict.end,
+            by: BreachBy.device,
+          ),
+        ],
+        startedAt: DateTime.utc(2026, 12, 9, 18),
+        timeline: const <StepMark>[
+          StepMark(step: 0, atSec: 0),
+          StepMark(step: 1, atSec: 300),
+          StepMark(step: 1, atSec: 340, rest: true),
+        ],
+        feedback: const SessionFeedback(next: NextWish.more),
+      );
+      final Map<String, Object?> content = SessionLogContent(l).toMap();
+      expect(content['tl'], <int>[0, 0, 1, 300, 101, 340]);
+      expect(content['fb'], <String, Object?>{'n': 'more'});
+      final SessionLog back = SessionLogContent.read('l', content)!.log;
+      expect(back.startedAt!.isAtSameMomentAs(l.startedAt!), isTrue);
+      expect(
+        <(int, int, bool)>[
+          for (final StepMark m in back.timeline) (m.step, m.atSec, m.rest),
+        ],
+        <(int, int, bool)>[(0, 0, false), (1, 300, false), (1, 340, true)],
+      );
+      expect(back.breaches.single.toJson(), l.breaches.single.toJson());
+      expect(back.feedback!.next, NextWish.more);
+      // A correction keeps everything else the log holds.
+      final SessionLog fixed = back.withResults(const <SetLog>[
+        SetLog(step: 1, reps: 8, kg: 12.5),
+      ]);
+      expect(fixed.results.single.kg, 12.5);
+      expect(fixed.timeline, hasLength(3));
+      expect(fixed.breaches, hasLength(1));
+      expect(fixed.feedback!.next, NextWish.more);
+      expect(fixed.startedAt, back.startedAt);
+    });
+
     test('the player names each set by its snapshot step', () {
       final SessionPlan plan = planFromSnapshot(
         snapOf('c-x'),
@@ -216,76 +394,6 @@ void main() {
           (PlayerStepKind.timed, 2),
         ],
       );
-    });
-
-    testWidgets('Done keeps the set as filled in, steppers and all', (
-      WidgetTester tester,
-    ) async {
-      final SessionPlan plan = planFromSnapshot(
-        SessionSnapshot(
-          key: 'c-x',
-          minutes: 10,
-          spec: SessionSpec.fromJson(<String, Object?>{
-            'kind': 'strength',
-            'title': 'Squats',
-            'groups': <Object?>[
-              <String, Object?>{
-                'steps': <Object?>[
-                  <String, Object?>{
-                    'variant': 'goblet-squat-db',
-                    'sets': 1,
-                    'reps': '8-12',
-                  },
-                ],
-              },
-            ],
-          })!,
-        ),
-        coachMenu(Equipment.values.toSet()),
-      );
-      List<SetLog>? results;
-      SessionOutcome? outcome;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (BuildContext context) => TextButton(
-              onPressed: () async {
-                outcome = await Navigator.of(context).push<SessionOutcome>(
-                  MaterialPageRoute<SessionOutcome>(
-                    builder: (_) => SessionPlayerPage(
-                      plan: plan,
-                      now: () => d(1),
-                      effects: PlayerEffects.none,
-                      lastSets: const <String, LastSet>{
-                        'goblet-squat-db': (reps: 10, kg: 16),
-                      },
-                      onResults: (List<SetLog> r) => results = r,
-                    ),
-                  ),
-                );
-              },
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(SessionPlayerPage.startLabel));
-      await tester.pump();
-      expect(find.text('10'), findsOneWidget);
-      expect(find.text('16'), findsOneWidget);
-      await tester.tap(find.byTooltip(SessionPlayerPage.moreReps));
-      await tester.tap(find.byTooltip(SessionPlayerPage.heavier));
-      await tester.pump();
-      await tester.tap(find.text(SessionPlayerPage.doneLabel));
-      await tester.pump();
-      await tester.tap(find.text(SessionPlayerPage.logLabel));
-      await tester.pumpAndSettle();
-      expect(outcome, SessionOutcome.done);
-      expect(results!.map((SetLog s) => s.toJson()), <Object?>[
-        <String, Object?>{'step': 0, 'reps': 11, 'kg': 18.5},
-      ]);
     });
 
     test('a personal best fires from logged sets, after two sessions', () {
@@ -353,6 +461,22 @@ void main() {
           jsonDecode(jsonEncode(s.toJson())),
         ).workouts.single.toJson(),
         s.workouts.single.toJson(),
+      );
+    });
+
+    test('a workout the watch app saved for a session is not recorded', () {
+      final List<HealthWorkout> read = healthWorkoutsFrom(<Object?>[
+        <Object?, Object?>{
+          'start': swim.start.millisecondsSinceEpoch,
+          'end': swim.end.millisecondsSinceEpoch,
+          'activity': 'strength',
+          'own': true,
+        },
+      ]);
+      expect(read.single.own, isTrue);
+      expect(
+        recordWorkouts(const CoachState(), read, since: d(0)).workouts,
+        isEmpty,
       );
     });
 

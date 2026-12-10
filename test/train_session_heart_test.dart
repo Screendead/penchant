@@ -3,32 +3,21 @@
 // given RENDER_DIR, the after-session sheet and log lines as PNGs:
 //   flutter test test/train_session_heart_test.dart --dart-define=RENDER_DIR=<dir>
 import 'dart:convert';
-import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/training.dart';
-import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/watch_workouts.dart';
-import 'package:tracker/train/widgets/session_check_in_sheet.dart';
-import 'package:tracker/train/widgets/session_heart_line.dart';
 
 import 'fake_writes.dart';
-import 'render_fonts.dart';
-
-const String _dir = String.fromEnvironment('RENDER_DIR');
 
 // hrMax 180: 60-70 % is 108-126 bpm, 90-95 % is 162-171.
 const Target _z2 = Target(TargetType.hrPctMax, 0.6, 0.7);
@@ -81,9 +70,17 @@ class _FakeHeart implements WorkoutHeartSource {
 
   @override
   Future<List<HeartMinute>?> byMinute(WorkoutSpan span) async => minutes;
+
+  @override
+  Future<List<HeartBucket>?> series(
+    WorkoutSpan span, {
+    Duration bucket = const Duration(seconds: 10),
+  }) async => minutes;
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('sessionHeartFrom', () {
     test('counts each minute against the step its middle falls in', () {
       final SessionHeart heart = sessionHeartFrom(
@@ -129,12 +126,11 @@ void main() {
       )!;
       expect(heart.targeted, 0);
       expect(heart.toJson().keys.toSet(), <String>{'m', 'a', 'x'});
-      expect(heartLine(heart), '31 min · avg 110 bpm');
     });
 
     test('a workout ending mid-minute keeps its summary', () async {
       final DateTime start = DateTime(2026, 12, 8, 18);
-      final WorkoutSpan span = (
+      final WorkoutSpan span = WorkoutSpan(
         start: start,
         end: start.add(const Duration(minutes: 30, seconds: 40)),
       );
@@ -181,9 +177,20 @@ void main() {
   });
 
   test('matchWorkout takes the planned day’s workout nearest in length', () {
-    WorkoutSpan span(int day, int hour, int minutes) {
+    WorkoutSpan span(
+      int day,
+      int hour,
+      int minutes, {
+      bool own = false,
+      String? session,
+    }) {
       final DateTime start = DateTime(2026, 12, day, hour);
-      return (start: start, end: start.add(Duration(minutes: minutes)));
+      return WorkoutSpan(
+        start: start,
+        end: start.add(Duration(minutes: minutes)),
+        own: own,
+        sessionId: session,
+      );
     }
 
     final List<WorkoutSpan> all = <WorkoutSpan>[
@@ -196,24 +203,48 @@ void main() {
     // Started well after the log was saved at 19:00: another workout.
     expect(matchWorkout(<WorkoutSpan>[span(8, 20, 16)], _log(), 16), isNull);
     expect(matchWorkout(<WorkoutSpan>[span(8, 7, 3)], _log(), 16), isNull);
+
+    // The Watch app's own workout for this session beats a Workout-app run
+    // nearer the plan's length; one it saved for another session is never
+    // this log's; one of its own with no session named beats another app's.
+    final String id = sessionIdOfLog(_log());
+    final WorkoutSpan mine = span(8, 17, 40, own: true, session: id);
+    expect(matchWorkout(<WorkoutSpan>[...all, mine], _log(), 16), mine);
+    final WorkoutSpan other = span(8, 12, 16, own: true, session: 'x');
+    expect(matchWorkout(<WorkoutSpan>[other], _log(), 16), isNull);
+    expect(matchWorkout(<WorkoutSpan>[...all, other], _log(), 16), all.last);
+    final WorkoutSpan unnamed = span(8, 12, 45, own: true);
+    expect(matchWorkout(<WorkoutSpan>[...all, unnamed], _log(), 16), unnamed);
   });
 
-  test('heartLine says the minutes off target first', () {
-    SessionHeart h(int b, int i, int o) => SessionHeart(
-      minutes: 31,
-      avgBpm: 142,
-      maxBpm: 170,
-      below: b,
-      within: i,
-      above: o,
-    );
+  test('workout rows from the channel: marks read, malformed rows dropped', () {
     expect(
-      heartLine(h(4, 16, 11)),
-      '31 min: 11 above target, 4 below · avg 142 bpm',
+      workoutSpansFrom(<Object?>[
+        <Object?, Object?>{'start': 1000.0, 'end': 61000.0},
+        <Object?, Object?>{
+          'start': 2000.0,
+          'end': 62000.0,
+          'own': true,
+          'session': '2026-12-08_k',
+        },
+        <Object?, Object?>{'start': 5000.0, 'end': 1.0},
+        <Object?, Object?>{'start': 'soon', 'end': 2.0},
+        'nonsense',
+        null,
+      ]),
+      <WorkoutSpan>[
+        WorkoutSpan(
+          start: DateTime.fromMillisecondsSinceEpoch(1000),
+          end: DateTime.fromMillisecondsSinceEpoch(61000),
+        ),
+        WorkoutSpan(
+          start: DateTime.fromMillisecondsSinceEpoch(2000),
+          end: DateTime.fromMillisecondsSinceEpoch(62000),
+          own: true,
+          sessionId: '2026-12-08_k',
+        ),
+      ],
     );
-    expect(heartLine(h(0, 20, 11)), '31 min: 11 above target · avg 142 bpm');
-    expect(heartLine(h(4, 26, 0)), '31 min: 4 below target · avg 142 bpm');
-    expect(heartLine(h(0, 30, 0)), '31 min: all in target · avg 142 bpm');
   });
 
   group('stored', () {
@@ -335,7 +366,10 @@ void main() {
       final DateTime start = DateTime(2026, 12, 8, 18);
       final _FakeHeart source = _FakeHeart(
         <WorkoutSpan>[
-          (start: start, end: start.add(const Duration(minutes: 17))),
+          WorkoutSpan(
+            start: start,
+            end: start.add(const Duration(minutes: 17)),
+          ),
         ],
         <HeartMinute>[_m(120), _m(165)],
       );
@@ -363,100 +397,5 @@ void main() {
       expect(source.reads, 0);
       expect(writes.sessionLogs, isEmpty);
     });
-  });
-
-  group('renders', () {
-    setUpAll(loadRenderFonts);
-    final ScheduledSession session = ScheduledSession(
-      plan: _intervals,
-      at: DateTime(2026, 12, 8, 18),
-    );
-    const List<SessionHeart> lines = <SessionHeart>[
-      SessionHeart(
-        minutes: 31,
-        avgBpm: 142,
-        maxBpm: 171,
-        below: 4,
-        within: 16,
-        above: 11,
-      ),
-      SessionHeart(minutes: 45, avgBpm: 121, maxBpm: 133, within: 35),
-      SessionHeart(minutes: 38, avgBpm: 104, maxBpm: 131),
-    ];
-    for (final (String look, Brightness brightness) in <(String, Brightness)>[
-      ('light', Brightness.light),
-      ('dark', Brightness.dark),
-    ]) {
-      testWidgets('the sheet and log lines, $look', (
-        WidgetTester tester,
-      ) async {
-        tester.view.devicePixelRatio = 2;
-        tester.view.physicalSize = const Size(390 * 2, 1200 * 2);
-        tester.platformDispatcher.platformBrightnessTestValue = brightness;
-        addTearDown(tester.view.reset);
-        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-        final GlobalKey frame = GlobalKey();
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: <Override>[
-              pendingSessionHeartProvider.overrideWith(
-                (Ref ref, ScheduledSession s) async => lines.first,
-              ),
-            ],
-            child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: appTheme(Brightness.light),
-              darkTheme: appTheme(Brightness.dark),
-              home: Builder(
-                builder: (BuildContext context) => Scaffold(
-                  body: RepaintBoundary(
-                    key: frame,
-                    child: ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          SessionCheckInSheet(
-                            plan: _intervals,
-                            session: session,
-                            onSubmit: (SessionCheckInAnswer _) {},
-                            onClose: () {},
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(DialSpace.gutter),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: DialSpace.s,
-                              children: <Widget>[
-                                for (final SessionHeart h in lines)
-                                  SessionHeartText(h),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.textContaining('11 above target'), findsNWidgets(2));
-        await tester.runAsync(() async {
-          final ui.Image image =
-              await (frame.currentContext!.findRenderObject()!
-                      as RenderRepaintBoundary)
-                  .toImage(pixelRatio: 2);
-          final ByteData? png = await image.toByteData(
-            format: ui.ImageByteFormat.png,
-          );
-          await File(
-            '$_dir/session-heart-$look.png',
-          ).writeAsBytes(png!.buffer.asUint8List());
-        });
-      }, skip: _dir.isEmpty);
-    }
   });
 }

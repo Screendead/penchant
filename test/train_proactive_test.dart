@@ -18,6 +18,8 @@ import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/coach/turn.dart';
+import 'package:tracker/train/debrief/debrief_ask.dart';
+import 'package:tracker/train/debrief/debrief_facts.dart' show debriefFreshFor;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
@@ -113,10 +115,46 @@ void main() {
             plannedFor: _at(1, 0),
             outcome: SessionOutcome.done,
             loggedAt: _at(1, 19),
+            effort: 13,
           ),
         ],
       );
       expect(t?.triggers, <CoachTrigger>[CoachTrigger.afterSession]);
+    });
+
+    test('while a session waits for the person\'s answers, only a tap', () {
+      final SessionLog unanswered = SessionLog(
+        id: 'l',
+        sessionKey: 'k',
+        plannedFor: _at(1, 0),
+        outcome: SessionOutcome.done,
+        loggedAt: _at(1, 19),
+      );
+      // Quiet for 48 hours at the training time: due, but held back.
+      expect(
+        due(runs, _at(3, 18), messages: spoke, logs: <SessionLog>[unanswered]),
+        isNull,
+      );
+      expect(
+        due(
+          runs,
+          _at(1, 20),
+          messages: spoke,
+          logs: <SessionLog>[unanswered],
+          tapped: CoachTrigger.quiet,
+        )?.triggers,
+        <CoachTrigger>[CoachTrigger.quiet],
+      );
+      // Two days on it asks nothing more, and the turn goes.
+      expect(
+        due(
+          runs,
+          _at(1, 19).add(debriefFreshFor),
+          messages: spoke,
+          logs: <SessionLog>[unanswered],
+        )?.triggers,
+        contains(CoachTrigger.afterSession),
+      );
     });
 
     test('Sunday evening joins the verdict and next week in one turn', () {
@@ -467,46 +505,10 @@ void main() {
           outcome: SessionOutcome.done,
           loggedAt: _at(0, 19),
           ref: '${SessionRef(_monday, 1)}',
+          effort: 13,
         ),
       ];
-      final ProviderContainer c = ProviderContainer(
-        overrides: <Override>[
-          userProvider.overrideWith(
-            (ref) => Stream<User?>.value(FakeUser('someone')),
-          ),
-          coachStoreProvider.overrideWithValue(store),
-          coachStateProvider.overrideWithValue(
-            AsyncData<CoachState?>(store.state),
-          ),
-          coachMessagesProvider.overrideWithValue(
-            const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
-          ),
-          trainingProfileProvider.overrideWithValue(
-            AsyncData<TrainingProfile?>(_profile),
-          ),
-          sessionLogsProvider.overrideWithValue(
-            AsyncData<List<SessionLog>>(logs),
-          ),
-          everySessionLogProvider.overrideWithValue(
-            AsyncData<List<SessionLog>>(logs),
-          ),
-          readinessProvider.overrideWithValue(const Readiness.unknown()),
-          workoutDistanceSourceProvider.overrideWithValue(_NoDistance()),
-          coachCallProvider.overrideWithValue((
-            Map<String, Object?> data,
-            Duration _,
-          ) async {
-            sent.add(data);
-            return <String, Object?>{
-              'reason': 'ok',
-              'reply': <String, Object?>{
-                'message': 'Good. Again Wednesday.',
-                'actions': <Object?>[],
-              },
-            };
-          }),
-        ],
-      );
+      final ProviderContainer c = _openContainer(store, sent, logs);
       addTearDown(c.dispose);
       c.listen(userProvider, (_, _) {});
       await c.read(userProvider.future);
@@ -545,6 +547,84 @@ void main() {
       expect(reply.trigger, CoachTrigger.weekStart);
       expect(c.read(proactiveCoachProvider).failure, isNull);
     },
+  );
+
+  test(
+    'an open while the debrief waits to ask closes the days, no turn',
+    () async {
+      final _Store store = _Store(
+        CoachState(runsPlan: true, takenOverAt: _monday),
+      );
+      final List<Map<String, Object?>> sent = <Map<String, Object?>>[];
+      final List<SessionLog> logs = <SessionLog>[
+        SessionLog(
+          id: 'l',
+          sessionKey: 'k',
+          plannedFor: _monday,
+          outcome: SessionOutcome.done,
+          loggedAt: _at(0, 19),
+          ref: '${SessionRef(_monday, 1)}',
+          effort: 13,
+        ),
+      ];
+      final ProviderContainer c = _openContainer(
+        store,
+        sent,
+        logs,
+        extra: <Override>[debriefAsksProvider.overrideWith(_AskRunning.new)],
+      );
+      addTearDown(c.dispose);
+      c.listen(userProvider, (_, _) {});
+      await c.read(userProvider.future);
+      await withClock(Clock.fixed(_at(2, 9)), () async {
+        await c.read(proactiveCoachProvider.notifier).open();
+      });
+      expect(store.state.closedThrough, addDays(_monday, 1));
+      expect(sent, isEmpty);
+    },
+  );
+}
+
+ProviderContainer _openContainer(
+  _Store store,
+  List<Map<String, Object?>> sent,
+  List<SessionLog> logs, {
+  List<Override> extra = const <Override>[],
+}) {
+  return ProviderContainer(
+    overrides: <Override>[
+      userProvider.overrideWith(
+        (ref) => Stream<User?>.value(FakeUser('someone')),
+      ),
+      coachStoreProvider.overrideWithValue(store),
+      coachStateProvider.overrideWithValue(AsyncData<CoachState?>(store.state)),
+      coachMessagesProvider.overrideWithValue(
+        const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
+      ),
+      trainingProfileProvider.overrideWithValue(
+        AsyncData<TrainingProfile?>(_profile),
+      ),
+      sessionLogsProvider.overrideWithValue(AsyncData<List<SessionLog>>(logs)),
+      everySessionLogProvider.overrideWithValue(
+        AsyncData<List<SessionLog>>(logs),
+      ),
+      readinessProvider.overrideWithValue(const Readiness.unknown()),
+      workoutDistanceSourceProvider.overrideWithValue(_NoDistance()),
+      coachCallProvider.overrideWithValue((
+        Map<String, Object?> data,
+        Duration _,
+      ) async {
+        sent.add(data);
+        return <String, Object?>{
+          'reason': 'ok',
+          'reply': <String, Object?>{
+            'message': 'Good. Again Wednesday.',
+            'actions': <Object?>[],
+          },
+        };
+      }),
+      ...extra,
+    ],
   );
 }
 
@@ -592,4 +672,11 @@ class _Store implements CoachStore {
 
   @override
   Future<void> forget(String uid) async {}
+}
+
+class _AskRunning extends DebriefAsks {
+  @override
+  Map<String, DebriefAsk> build() => const <String, DebriefAsk>{
+    'l': DebriefAsk(running: true),
+  };
 }

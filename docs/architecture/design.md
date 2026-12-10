@@ -56,3 +56,114 @@ Mac does not (it turns inactive on every focus change). The lock screen asks onc
 A device with no passcode left opens and turns the lock off. The macOS Log menu drops its habits while covered. Native
 side: `DeviceAuth` (LocalAuthentication's device-owner policy) in `ios/Runner/AppDelegate.swift` and
 `macos/Runner/MainFlutterWindow.swift`, channel `com.screendead.penchant/device_auth`; no plugin.
+
+## Train
+
+Train is one product inside Penchant: the same paper and ink, the same three Red Hat families and the same tokens
+file, plus a palette, a numeral face, a motion table and a kit of components that only Train uses. Everything below
+is in `tokens.json` under `train` (mirrored by `TrainPalette`, `TrainTypeScale` and `TrainMotion` in `tokens.dart`,
+checked by the Train group of `test/design_tokens_test.dart`), reaches widgets through the `TrainColors` theme
+extension (`lib/design/train_theme.dart`, added by `appTheme`), and is drawn by the kit in `lib/train/ui/`
+(`train_ui.dart` exports it all). A Train screen is built from the kit; a screen that needs something twice adds it to
+the kit, never beside it. Every Train 2 screen is drawn as a still by `test/train_design_render_test.dart`
+(`flutter test test/train_design_render_test.dart --dart-define=RENDER_DIR=<dir>`: light and dark at 390x844, the
+dense screens at twice the text size, Today and the player on a 1280x800 window; mock screens and invented data in
+`test/train_design/`), and the real screens are built to those pictures.
+
+**Palette.** Five hues, cool to hot: `dusk` (violet), `tide` (teal), `leaf` (green), `sun` (amber), `flare` (pink).
+None is a habit colour (`data1`-`data5` mean habits only; a test checks no hex is shared), and no `ColorScheme` role
+takes one. Each hue is a `TrainHue` of three tones: `fill` for marks, arcs, bars and filled buttons (3:1 on background
+and surface; `onFill` on it is 4.5:1), `ink` for text and icons (4.5:1 on background, surface, surface2 and its own
+wash), `wash` for grounds (the player's stage, a tinted card or tile). A colour means one thing everywhere:
+
+| Meaning | Hue | From |
+| --- | --- | --- |
+| Heart-rate zones 1 to 5 | dusk, tide, leaf, sun, flare | `TrainColors.zone(n)`; `trainZoneOf(fraction of HRmax)` |
+| Warm-up, work, rest, cool-down | sun, flare, tide, dusk | `TrainColors.phase(TrainPhase)` |
+| Start, live, selected, the coach | flare | `TrainColors.accent` |
+| Done, on target, standing | leaf | `TrainColors.done` |
+| Refused, over the ceiling, delete | the app's `error` | `ColorScheme.error` |
+
+The scale is one temperature: the easy end of a session and the low zones are cool, the hard end hot, so a strip, a
+graph's shading and a zone tag agree without a legend. A session kind has no colour of its own (its strip shows what
+it is made of). A figure's working limbs take the hue of the phase it is shown in.
+
+**Numerals.** A number that is the subject of a screen (a countdown, a load, a heart rate, a stat) is a `TrainNumeral`:
+Red Hat Display Black with tabular figures at 88, 52 or 30 pt, its unit beside it in the Text face. A clock or a count
+that changes in a row stays Mono; a value with its unit in a row or caption ("12.5 kg") is the Text face in bold,
+since Mono sets a full cell around the point. Numerals follow the text size to 1.3 times and then hold, and shrink to
+fit their box, so none is clipped; a screen's title (`TrainTitle`, Display Black at 34 pt) follows it to 1.5 times,
+so one long word still fits a phone. All other Train text scales in full and rows wrap. Past 1.3 times, what sat
+side by side stacks: a row of stats becomes a column, even chips wrap as pills, an inbox row's action word moves
+under its text, and the zone bar's key wraps. Section labels and eyebrows are Text 700 at 12 pt, tracked, upper case.
+
+**Motion.** Every state change in the player moves; elsewhere motion marks an answer given or a thing earned. Each
+duration is a `TrainMotion` token. Under reduce motion (`trainStill(context)`, which is
+`MediaQuery.disableAnimationsOf`) a change is one 150 ms fade (`trainDuration`), a loop holds still, and nothing
+needs motion to be understood.
+
+| What | Token, ms | Curve | With reduce motion |
+| --- | --- | --- | --- |
+| A button pressed dips to 97 % | `press` 110 | enter | no dip |
+| A chip or a place in the bar chosen: its fill crosses in | `chipSelect` 160 | enter | 150 ms fade |
+| The stepper's value: the old one leaves the way it was pushed, the new one follows, with a selection click | `stepperSnap` 200 | enter in, exit out | swaps in place |
+| An inbox row answered: it folds away and the rows below close up | `inboxResolve` 260 | travel | removed with a fade |
+| A step changes: the stage's wash and the ring cross to the new phase's hue, the strip's marker moves, the title fades through | `stepChange` 420 | travel | 150 ms fade |
+| A set confirmed: its arc fills; a meter moves to a new value | `setDone` 480 | enter | fills at once |
+| A target reached (the last set, a range held): one halo leaves the ring | `targetReached` 700 | enter | none |
+| The last three seconds of a timed step: the numeral swells once a second | `lastThree` 1000 | enter | none (the count and the sound remain) |
+| A rest: the disc inside the ring breathes, in and out | `restBreath` 5000, loop | a sine, in and out | holds at its resting size |
+| Live data (heart rate, waiting on the coach): the dot throws a ring | `liveDot` 1400, loop | enter | a still dot |
+| A stat first shown: it counts up to its value | `countUp` 900 | enter | shows the value |
+| A graph first shown: the line draws from the left | `graphDraw` 700 | travel | drawn whole |
+| A session finished: the burst, then the stats count up | `complete` 1600 | enter out, falling | the shapes lie where they land |
+
+A timed sweep (the ring through a timed step, a rest) is linear and moves every frame. The kit's `TrainLoop` and
+`TrainOnce` run these and take a fixed `t` so a still can show any moment.
+
+**Structure.** Train has four places, chosen from one bar: Today (the session and what is waiting on an answer), Plan
+(the week, the programme, changing either), Progress (standing, trends, medals, history), Coach (the conversation).
+`TrainScaffold` draws the bar at the bottom of a phone and as a rail on the left from `trainWideFrom` (840 pt), where
+`TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt). A count on a place is
+what waits there. Settings is the gear: Kit and loads, Schedule, Coach, Units, Watch, About you, Programme. Everything that waits on the
+person (a morning check, an owed session, a promise made to the coach, a finished Watch workout, the intake) is a
+row of one inbox card on Today; there is no other card, banner or sheet for them. Three ways to leave a place:
+
+- a **route** (`TrainRoute`, full screen, content to 640 pt) for a thing with its own content or more than one
+  decision: a session's page, the player, the debrief, settings, the loads editor. A task to finish or leave closes
+  with a cross; the rest go back.
+- a **sheet** (`TrainSheet`) for one quick answer that returns to where you were: fixing a set, moving a session,
+  the morning check.
+- a **dialog** only to confirm what cannot be undone (ending a session early, deleting one).
+
+The player is a route with no bar: the phase's wash fills its stage (the whole screen behind the header, the strip
+and the ring), the heart rate sits on the stage's lower edge, the step's detail is on paper below, and the action is
+pinned. On a wide window the stage and the detail sit side by side. A breach covers the whole screen in the wash of
+the zone the heart rate is in, or the danger tone when the ceiling ended the session.
+
+**One of each.**
+
+| Thing | The one | Its rule |
+| --- | --- | --- |
+| Ring | `TrainRing` | Arcs with gaps; a sweep for time, an arc a set, an arc a move. Nothing else in Train is a ring. |
+| Session shape | `TrainStepStrip` | Segments by share of time in phase hues; with progress, what is done is solid. |
+| Session state | `TrainSessionMark` | Rest, planned, today, done, partial, skipped, owed: told apart by shape as well as hue. |
+| Card | `TrainCard` | Surface with a line rim, radius `DialRadius.card`; with a hue, that hue's wash and no rim. Cards do not nest. |
+| Notice | `TrainNotice` | A tile that states something and may offer one action; never a card, never stacked. |
+| Inbox row | `TrainInboxRow` in `TrainRows` | A round mark, what it is, a line of detail, the one action's word. Without the word, a settings row. |
+| Button | `TrainButton`, `TrainRoundButton` | One filled button a screen (60 pt, the phase's hue in the player, flare for Start, else ink); outline for the second; quiet for the rest. |
+| Stepper | `TrainSnapStepper` | Steps through a list of values and can show nothing else; drag, tap or the two buttons; compact inside a row. |
+| Choice | `TrainChoiceChips`, `TrainScale` | Named answers as pills (one or many is the caller's rule); a one-to-five level as numbered discs. |
+| Number and title | `TrainNumeral`, `TrainCountUp`, `TrainStat`, `TrainStatRow`, `TrainTitle` | The numeral rule above; stats side by side at one height; one title a screen. |
+| Tag | `TrainTag` | A small word on a hue's wash; `TrainTag.zone` for "Z3". |
+| Measure | `TrainMeter`, `TrainRangeBar`, `TrainZoneBar` | Progress toward something; a value against its range and ceiling; time in each zone. |
+| Sequence | `TrainMoveSequence`, `trainMoveArcs` | The moves of one timed step: the ring's arcs and the list under it. |
+| Live | `TrainLiveDot`, `TrainBreath` | Data arriving now; a rest. |
+| Celebration | `TrainBurst` | Once, when a session ends. Medals keep their own award moment. |
+| Icons | `TrainGlyph` through `TrainIcon` | 24-unit stroke glyphs beside `DialGlyph`; no Material icons. |
+| Load picture | `TrainLoadGlyph` | A handle with its plates, in the loads editor. |
+
+Kit widgets take every colour from the theme (no hue is passed as a literal; `test/theme_test.dart` covers the
+folder), read out as one thing to a screen reader where they are one thing (the ring, the strip, a meter, a stepper
+as a slider), and keep 44 pt targets (a smaller round button is hit over 44 pt); the one exception is a dense chip
+inside a row, 36 pt high.

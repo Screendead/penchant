@@ -8,36 +8,54 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/data/usage_series.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart'
+    show intakeQuestion, weekdayChoices;
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
+import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/train_actions.dart' show planForKey;
 
 const int requestVersion = 1;
+
+/// What this build reads beyond the first contract, so the server sends
+/// newer shapes only to a build that takes them.
+const List<String> requestCaps = <String>['train2'];
 const int logDays = 28;
 const int chatTurns = 20;
 
-const List<String> _weekdays = <String>[
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
+const List<String> _months = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
-String weekdayName(DateTime d) => _weekdays[d.weekday - 1];
+/// "Monday": a weekday as the coach's words and the chat give it.
+String weekdayName(DateTime d) => weekdayChoices[d.weekday - 1];
+
+/// "9 December".
+String dateWords(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -119,7 +137,7 @@ class CoachHealthShare {
 
   /// [words] is the Health wording the person last agreed to: the daily
   /// series go from [coachHealthSeriesWords], the weight trend from
-  /// [coachHealthWords].
+  /// [coachHealthDetailWords].
   Map<String, Object?> toJson({int words = coachHealthWords}) =>
       <String, Object?>{
         'hrvMs': <String, Object?>{
@@ -142,7 +160,7 @@ class CoachHealthShare {
           'steps': _series(steps),
           'workoutMinutes': _series(workoutMinutes),
         },
-        if (words >= coachHealthWords)
+        if (words >= coachHealthDetailWords)
           'bodyKg': <Map<String, Object?>>[
             for (final DateTime w
                 in (bodyKg.keys.toList()..sort()).reversed
@@ -411,6 +429,21 @@ String _answerText(IntakeAnswer a) {
 
 String _outcome(SessionOutcome o) => o.name;
 
+/// [live] as it may leave the device: its heart rate, and a breach whose
+/// measured value is one, only with [heart].
+Map<String, Object?>? _liveShared(
+  Map<String, Object?>? live, {
+  required bool heart,
+}) {
+  if (live == null || heart) return live;
+  final bool heartBreach =
+      BreachKind.read(mapIn(live['breach'])['kind'])?.heart ?? true;
+  return <String, Object?>{
+    for (final MapEntry<String, Object?> e in live.entries)
+      if (e.key != 'hr' && (e.key != 'breach' || !heartBreach)) e.key: e.value,
+  };
+}
+
 Map<String, Object?>? _specJson(SessionPlan plan) =>
     snapshotOf(plan)?.spec.toJson();
 
@@ -419,7 +452,9 @@ Map<String, Object?>? _specJson(SessionPlan plan) =>
 /// [questions] are the intake bank's and the coach's questions by id, for
 /// their wording. [health] goes only while the profile shares Health, and its
 /// day-by-day series only once the person agreed to words naming them;
-/// [habits] only while the coach state shares habits.
+/// [habits] only while the coach state shares habits. [live] is the session
+/// under way as `liveJson` gives it: its heart rate, and a heart-rate
+/// breach, go only while Health is shared under the words that name them.
 Map<String, Object?> coachTurnRequest({
   required List<CoachTrigger> triggers,
   required DateTime now,
@@ -456,9 +491,14 @@ Map<String, Object?> coachTurnRequest({
   };
   final DateTime logsFrom = addDays(today, -logDays);
   final bool heart =
-      profile.coachSeesHealth && profile.coachHealthSeen >= coachHealthWords;
+      profile.coachSeesHealth &&
+      profile.coachHealthSeen >= coachHealthDetailWords;
+  final bool liveHeart =
+      profile.coachSeesHealth &&
+      profile.coachHealthSeen >= coachHealthLiveWords;
   return <String, Object?>{
     'v': requestVersion,
+    'caps': requestCaps,
     'triggers': <String>[for (final CoachTrigger t in triggers) t.name],
     'retryOf': ?retryOf?.name,
     'text': ?coachText(text, maxPersonMessage, lines: true),
@@ -475,7 +515,8 @@ Map<String, Object?> coachTurnRequest({
       if (profile.restingHr case final int hr when hr >= 20 && hr <= 150)
         'restingHr': hr,
       'weekdays': <String>[
-        for (final int d in profile.weekdays.toList()..sort()) _weekdays[d - 1],
+        for (final int d in profile.weekdays.toList()..sort())
+          weekdayChoices[d - 1],
       ],
       'time':
           '${_two(profile.trainAtMinute ~/ 60)}:${_two(profile.trainAtMinute % 60)}',
@@ -483,21 +524,28 @@ Map<String, Object?> coachTurnRequest({
       'cardio': profile.cardio.name,
       'week': ?week,
       'weeks': ?weeks,
+      'loads': ?coachLoads(profile.kit)?.toJson(),
     },
     'intake': <String, Object?>{
       'answers': <Map<String, Object?>>[
         for (final MapEntry<String, IntakeAnswer> e
             in state.intake.answers.entries)
-          if (asked[e.key] case final IntakeQuestion? q)
-            <String, Object?>{
-              'id': e.key,
-              'section': (q?.section ?? _sectionOf(e.key)).name,
-              'q': ?coachText(q?.text, 200),
-              if (e.value.skipped)
-                'skipped': true
-              else
-                'a': coachText(_answerText(e.value), 1000, lines: true),
-            },
+          // An answer whose question no longer applies (a cycle answered
+          // before a change of sex) stays on the device.
+          if (intakeQuestion(
+                e.key,
+              )?.asks(state.intake, age: now.year - profile.birthYear) ??
+              true)
+            if (asked[e.key] case final IntakeQuestion? q)
+              <String, Object?>{
+                'id': e.key,
+                'section': (q?.section ?? _sectionOf(e.key)).name,
+                'q': ?coachText(q?.text, 200),
+                if (e.value.skipped)
+                  'skipped': true
+                else
+                  'a': coachText(_answerText(e.value), 1000, lines: true),
+              },
       ],
       'coachQuestions': <Map<String, Object?>>[
         for (final IntakeQuestion q in state.intake.coachQuestions)
@@ -583,6 +631,13 @@ Map<String, Object?> coachTurnRequest({
               for (final SetLog r in l.results.take(maxSetResults)) r.toJson(),
             ],
           if (heart) 'heart': ?_heartJson(l.heart),
+          if (l.feedback case final SessionFeedback f when !f.isEmpty)
+            'feedback': f.toRequest(),
+          if (l.breaches.isNotEmpty)
+            'breaches': <Map<String, Object?>>[
+              for (final BreachRecord b in l.breaches.take(maxLogBreaches))
+                b.toJson(value: liveHeart || !b.kind.heart),
+            ],
         },
     ],
     'ledger': <Map<String, Object?>>[
@@ -701,8 +756,7 @@ Map<String, Object?> coachTurnRequest({
     'menu': menu.toJson(),
     if (profile.coachSeesHealth && health != null)
       'health': health.toJson(words: profile.coachHealthSeen),
-    if (profile.coachSeesHealth && profile.coachHealthSeen >= coachHealthWords)
-      'workouts': _workouts(state, logs, today),
+    if (heart) 'workouts': _workouts(state, logs, today),
     if (state.seesHabits && habits != null)
       'habits': <Map<String, Object?>>[
         for (final CoachHabitShare h in habits.take(20)) h.toJson(),
@@ -730,7 +784,7 @@ Map<String, Object?> coachTurnRequest({
       },
     if (state.block != null || state.retestResults.isNotEmpty)
       'block': coachBlockJson(state, upcoming, today),
-    'live': ?live,
+    'live': ?_liveShared(live, heart: liveHeart),
   };
 }
 
@@ -838,5 +892,6 @@ String _status(LedgerEntry e, List<SessionLog> logs) {
     return 'madeUp';
   }
   if (e.writtenOffAt != null) return 'writtenOff';
+  if (e.miss == MissCost.none && e.skip != SkipKind.owed) return 'missed';
   return 'owed';
 }

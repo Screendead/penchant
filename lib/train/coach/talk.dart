@@ -24,10 +24,12 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/rewards.dart' show LedgerEntry;
-import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
+import 'package:tracker/train/coach/session_spec.dart'
+    show SessionRef, StepSpec;
 import 'package:tracker/train/coach/shares.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/turn.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
@@ -39,6 +41,10 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 /// The device waits this long; the callable gives up at 120 s.
 const Duration coachTalkTimeout = Duration(seconds: 125);
 
+/// A breach turn's wait: the session is paused on it, and past this the
+/// device answers the breach itself.
+const Duration coachBreachTimeout = Duration(seconds: 30);
+
 /// What a turn that failed shows under the person's words, with Retry.
 enum TalkFailure {
   enough('That’s enough for today'),
@@ -46,6 +52,9 @@ enum TalkFailure {
   noKey('This device has no journal key'),
   busy('The plan changed on another device; try again'),
   full('Your coach’s notes are full'),
+
+  /// No answer within the turn's wait.
+  timeout('Your coach took too long to answer'),
   other('Something went wrong');
 
   const TalkFailure(this.words);
@@ -53,11 +62,21 @@ enum TalkFailure {
 }
 
 class TalkResult {
-  const TalkResult.ok() : failure = null;
-  const TalkResult.failed(TalkFailure this.failure);
+  const TalkResult.ok({this.message, this.outcomes = const <ActionOutcome>[]})
+    : failure = null;
+  const TalkResult.failed(TalkFailure this.failure)
+    : message = null,
+      outcomes = const <ActionOutcome>[];
 
   final TalkFailure? failure;
   bool get ok => failure == null;
+
+  /// The coach's words, for a screen that shows the reply itself (the
+  /// breach panel, the debrief).
+  final String? message;
+
+  /// What became of each of the reply's actions, in the reply's order.
+  final List<ActionOutcome> outcomes;
 }
 
 /// The session under way in the player, for a turn asked from inside it.
@@ -69,7 +88,8 @@ abstract interface class LiveTurn {
   Map<String, Object?>? toJson(String ref);
 
   /// One of the coach's changes to the session (a swap or dose change naming
-  /// its ref, or `end_session`), made to the run in place.
+  /// its ref, `end_session`, or a `decide` that passed its checks against
+  /// the breach the turn carried), made to the run in place.
   ActionOutcome apply(CoachAction action, CoachMenu menu);
 }
 
@@ -109,7 +129,7 @@ String liveRef(LiveTurn live, List<ScheduledSession> plan, DateTime now) {
 
 /// Whether [a] is for the session under way, ref [ref], not the plan.
 bool isLiveAction(CoachAction a, String ref) => switch (a) {
-  EndSession() => true,
+  EndSession() || Decide() => true,
   SwapExercise(:final SessionRef session) ||
   AdjustDose(:final SessionRef session) => '$session' == ref,
   _ => false,
@@ -259,6 +279,7 @@ class CoachTalk {
       menu: menu,
       mealGuide: nutritionFor(
         profile,
+        intake: state.intake,
         strengthDay: plan.any(
           (ScheduledSession s) =>
               s.plan.kind == SessionKind.strength &&
@@ -280,16 +301,27 @@ class CoachTalk {
       busy: busy,
       live: live?.toJson(liveAt!),
     );
+    // Read from the request, not the player: a heart-rate breach the
+    // request may not carry is one the coach was not told of.
+    final LiveContext? context = LiveContext.fromJson(request['live']);
+    final bool breachTurn = ask.triggers.contains(CoachTrigger.breach);
+    if (breachTurn && context?.breach == null) {
+      return const TalkResult.failed(TalkFailure.other);
+    }
+    final Duration wait = breachTurn ? coachBreachTimeout : coachTalkTimeout;
 
     final Object? answer;
     try {
-      answer = await call(request, coachTalkTimeout).timeout(coachTalkTimeout);
+      answer = await call(request, wait).timeout(wait);
     } on FirebaseFunctionsException catch (e) {
       return TalkResult.failed(switch (e.code) {
         'resource-exhausted' => TalkFailure.enough,
         'unavailable' => TalkFailure.offline,
+        'deadline-exceeded' => TalkFailure.timeout,
         _ => TalkFailure.other,
       });
+    } on TimeoutException {
+      return const TalkResult.failed(TalkFailure.timeout);
     } catch (_) {
       return const TalkResult.failed(TalkFailure.other);
     }
@@ -297,10 +329,19 @@ class CoachTalk {
         ? CoachReply.fromJson(answer['reply'])
         : null;
     if (reply == null) return const TalkResult.failed(TalkFailure.other);
+    final List<CoachAction> actions = turnActions(reply.actions, context);
+    final CoachLoads? loads = coachLoads(profile.kit);
+    final List<String?> refusals = checkReply(
+      actions,
+      menu,
+      now,
+      loads: loads,
+      live: context,
+    );
 
     // The session under way takes its own changes; the store, the rest.
     final List<CoachAction> forPlan = <CoachAction>[
-      for (final CoachAction a in reply.actions)
+      for (final CoachAction a in actions)
         if (liveAt == null || !isLiveAction(a, liveAt)) a,
     ];
     Applied? applied;
@@ -321,6 +362,9 @@ class CoachTalk {
             for (final CoachHabitShare h in habits ?? const <CoachHabitShare>[])
               h.name,
           ],
+          loads: loads,
+          live: context,
+          inPounds: profile.liftsInPounds,
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -350,9 +394,27 @@ class CoachTalk {
     final Applied done = applied!;
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
     final List<ActionOutcome> merged = <ActionOutcome>[
-      for (final CoachAction a in reply.actions)
+      for (final (int i, CoachAction a) in actions.indexed)
         if (liveAt != null && isLiveAction(a, liveAt))
-          live!.apply(a, menu)
+          refusals[i] == null
+              ? live!.apply(a, menu)
+              : ActionOutcome(
+                  type: a.type,
+                  applied: false,
+                  reason: refusals[i],
+                  summary: a is AdjustDose && refusals[i] == 'load'
+                      ? loadHint(
+                          <StepSpec>[
+                            for (final (int k, StepSpec x)
+                                in (context?.spec?.steps ?? const <StepSpec>[])
+                                    .indexed)
+                              if (k == a.step) adjusted(x, a),
+                          ],
+                          menu,
+                          loads,
+                        )
+                      : null,
+                )
         else if (planned.moveNext())
           planned.current,
     ];
@@ -387,7 +449,7 @@ class CoachTalk {
         if (m.message.commendation case final String title)
           AwardMomentData.commendation(title, m.message.text),
     ]);
-    return const TalkResult.ok();
+    return TalkResult.ok(message: reply.message, outcomes: merged);
   }
 
   /// Takes back the applied action behind undo record [id] and tells the

@@ -2,7 +2,7 @@
 # extension inside it) to ios/Runner.xcodeproj, embeds the watch app in Runner ("Embed Watch Content")
 # and adds Runner's side of the link. Every step finds what is already there before adding it, so a
 # second run changes nothing; run it again after adding a file to a list below:
-#   GEM_HOME=/opt/homebrew/Cellar/cocoapods/1.16.2_2/libexec ruby tools/add-watch-target.rb
+#   GEM_HOME=$(echo /opt/homebrew/Cellar/cocoapods/*/libexec) ruby tools/add-watch-target.rb
 # Flutter's tool finds the companion by WKCompanionAppBundleIdentifier in ios/<target name>/Info.plist
 # (IosProject.containsWatchCompanion), so the watch app's folder must keep the target's name.
 require 'xcodeproj'
@@ -12,12 +12,16 @@ WATCHOS = '10.0'
 APP = 'PenchantWatch'
 EXT = 'PenchantWatchWidgets'
 # Compiled into Runner too: what the iPhone sends and receives.
-MODEL = %w[WatchModel.swift].freeze
+MODEL = %w[WatchModel.swift TrainModel.swift].freeze
+# In Runner and the watch app: what both need of HealthKit for a Train workout.
+HEALTH = %w[TrainHealth.swift].freeze
 # The watch app and its complications both read the watch's copy of the snapshot.
 ON_WATCH = %w[WatchStore.swift WatchTheme.swift].freeze
-APP_SOURCES = %w[PenchantWatchApp.swift WatchSession.swift HabitList.swift].freeze
+APP_SOURCES = %w[
+  PenchantWatchApp.swift WatchSession.swift HabitList.swift TrainRoot.swift TrainViews.swift TrainWorkout.swift
+].freeze
 EXT_SOURCES = %w[Complications.swift].freeze
-RUNNER_SOURCES = %w[WatchLink.swift].freeze
+RUNNER_SOURCES = %w[WatchLink.swift LiveWorkoutChannel.swift].freeze
 FONTS = %w[RedHatDisplay-Variable.ttf RedHatMono-Variable.ttf RedHatText-Variable.ttf].freeze
 
 project = Xcodeproj::Project.open(File.expand_path('../ios/Runner.xcodeproj', __dir__))
@@ -65,7 +69,8 @@ app_group = group.call(APP)
 ext_group = group.call(EXT)
 model = MODEL.map { |f| ref.call(app_group, f) }
 on_watch = ON_WATCH.map { |f| ref.call(app_group, f) }
-compile.call(app, model + on_watch + APP_SOURCES.map { |f| ref.call(app_group, f) })
+health = HEALTH.map { |f| ref.call(app_group, f) }
+compile.call(app, model + on_watch + health + APP_SOURCES.map { |f| ref.call(app_group, f) })
 compile.call(ext, model + on_watch + EXT_SOURCES.map { |f| ref.call(ext_group, f) })
 bundle.call(app, [ref.call(app_group, 'Assets.xcassets')])
 %w[Info.plist PenchantWatch.entitlements].each { |f| ref.call(app_group, f) }
@@ -76,7 +81,7 @@ abort 'The font references of tools/add-widget-target.rb are missing' unless fon
 bundle.call(app, fonts)
 
 runner_group = project.main_group.find_subpath('Runner', false)
-compile.call(runner, model + RUNNER_SOURCES.map { |f| ref.call(runner_group, f) })
+compile.call(runner, model + health + RUNNER_SOURCES.map { |f| ref.call(runner_group, f) })
 
 runner.build_configurations.each do |runner_config|
   { app => ['com.screendead.penchant.watchkitapp', "#{APP}/Info.plist", "#{APP}/#{APP}.entitlements"],
@@ -125,9 +130,12 @@ watch_content.dst_path = '$(CONTENTS_FOLDER_PATH)/Watch'
 
 attributes = project.root_object.attributes['TargetAttributes'] ||= {}
 [app, ext].each do |t|
+  capabilities = { 'com.apple.ApplicationGroups.iOS' => { 'enabled' => '1' } }
+  # The watch app runs Train's workouts (HKWorkoutSession) and saves them to Health.
+  capabilities['com.apple.HealthKit.watchos'] = { 'enabled' => '1' } if t == app
   (attributes[t.uuid] ||= {}).merge!(
     'CreatedOnToolsVersion' => '27.2', 'ProvisioningStyle' => 'Automatic',
-    'SystemCapabilities' => { 'com.apple.ApplicationGroups.iOS' => { 'enabled' => '1' } },
+    'SystemCapabilities' => capabilities,
   )
 end
 

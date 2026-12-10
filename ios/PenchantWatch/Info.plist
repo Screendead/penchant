@@ -20,6 +20,10 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>During a Train workout Penchant reads your heart rate and active energy to show them on your wrist and on your iPhone, and to stop the session if your heart rate passes its limit.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Penchant saves each Train workout you run from this watch to Health.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>RedHatDisplay-Variable.ttf</string>
@@ -28,6 +32,10 @@
 	</array>
 	<key>WKApplication</key>
 	<true/>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>com.screendead.penchant</string>
 </dict>

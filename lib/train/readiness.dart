@@ -121,6 +121,7 @@ SessionPlan applyReadiness(SessionPlan planned, Readiness readiness) {
     case SessionKind.intervals:
       return _steady(
         key: '${planned.key}$mark',
+        hrStop: planned.hrStop,
         minutes: rest ? math.min(20, planned.minutes) : planned.minutes,
         why: rest
             ? "Your body hasn't recovered overnight, so today's hard spells "
@@ -137,10 +138,8 @@ SessionPlan applyReadiness(SessionPlan planned, Readiness readiness) {
             iterations: g.iterations,
           ),
       ];
-      return SessionPlan(
+      return planned.copyWith(
         key: '${planned.key}$mark',
-        kind: planned.kind,
-        title: planned.title,
         minutes: math.min(
           planned.minutes,
           strengthMinutes(<Block>[
@@ -150,9 +149,7 @@ SessionPlan applyReadiness(SessionPlan planned, Readiness readiness) {
             ...planned.cooldown,
           ]),
         ),
-        warmup: planned.warmup,
         groups: groups,
-        cooldown: planned.cooldown,
         why:
             "Your body hasn't recovered overnight, so today is lighter: one "
             'set fewer of each move, and stop each set with 2 more reps in '
@@ -177,20 +174,12 @@ Block _lighter(Block b) {
           fewer,
           b.name.substring(at + prefix.length),
         );
-  return Block(
+  return b.copyWith(
     name: name,
-    duration: b.duration,
     sets: fewer,
-    reps: b.reps,
-    restSeconds: b.restSeconds,
     target: t.type == TargetType.rir
         ? Target(TargetType.rir, t.low + 2, t.high + 2)
         : t,
-    needs: b.needs,
-    cue: b.cue,
-    figure: b.figure,
-    howTo: b.howTo,
-    variant: b.variant,
   );
 }
 
@@ -198,11 +187,13 @@ SessionPlan _steady({
   required String key,
   required int minutes,
   required String why,
+  int? hrStop,
 }) => SessionPlan(
   key: key,
   kind: SessionKind.easy,
   title: 'Steady cardio',
   minutes: minutes,
+  hrStop: hrStop,
   warmup: const <Block>[
     Block(
       name: 'Warm-up',

@@ -458,6 +458,8 @@ void main() {
           );
           expect(find.text(IntakePage.useThis), findsOneWidget);
           expect(find.text(IntakePage.matches), findsOneWidget);
+          await tester.ensureVisible(find.text(IntakePage.useThis));
+          await tester.pumpAndSettle();
           await tester.tap(find.text(IntakePage.useThis));
           await tester.pumpAndSettle();
         });

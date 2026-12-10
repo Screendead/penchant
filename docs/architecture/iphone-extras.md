@@ -40,7 +40,7 @@ inside it, `ios/PenchantWatchWidgets/`) are targets of `ios/Runner.xcodeproj` (`
 in Runner at `Watch/`. The watch holds no key, token or entry: only the iPhone's last `WatchContext`
 (`WatchModel.swift`, compiled into Runner too: the account's uid, the iPhone's day, the widgets' top 8 habits in the
 app's order with unit words, mark and today's total, and the ids of the watch's logs those totals count) and its own
-outbox, in its App Group. A tap on a row (`HabitList.swift`) logs one: `WatchJournal` (`WatchSession.swift`) hands a
+outbox, in its App Group; Train adds today's sessions and the workout the watch runs (`training.md`). A tap on a row (`HabitList.swift`) logs one: `WatchJournal` (`WatchSession.swift`) hands a
 `WatchMessage` (an entry id made on the watch, the uid, the habit id, the tap time) to `WCSession.transferUserInfo` at
 once, plays the success haptic and shows the context's total plus its own uncounted logs. Undo, for 8 seconds,
 cancels a transfer still waiting and sends an undo after one that has left. On the iPhone `WatchLink`

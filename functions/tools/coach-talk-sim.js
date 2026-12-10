@@ -13,6 +13,8 @@ const MAX_CHECK_INS = 3;
 const MAX_OPEN_QUESTIONS = 10;
 const PURCHASES_PER_WEEK = 2;
 const MAX_WEEKS = 3;
+// A device built to Train 2 (caps train2).
+const MAX_MINUTES = 240;
 
 const dateOf = (key) => new Date(`${key}T00:00:00Z`);
 const keyOf = (d) => d.toISOString().slice(0, 10);
@@ -128,15 +130,21 @@ class CoachSim {
 
   replaced(p, spec) {
     const minutes = estimateMinutes(spec, this.menu);
-    if (minutes < 5 || minutes > 150) throw new Refused('minutes');
+    if (minutes < 5 || minutes > MAX_MINUTES) throw new Refused('minutes');
     p.spec = spec;
     p.minutes = minutes;
   }
 
   // One action that passed the stateless checks: {summary} or a Refused.
-  apply(a, now) {
+  // [live] is the session under way in the player, whose changes stay there.
+  apply(a, now, live = null) {
     const today = now.date;
     const at = `${now.date} ${now.time}`;
+    if (live && (a.type === 'adjust_dose' || a.type === 'swap_exercise') && a.session === live.ref) {
+      return a.type === 'adjust_dose'
+        ? `In the player: step ${a.step} ${JSON.stringify({ ...a, type: undefined, session: undefined, step: undefined })}`
+        : `In the player: ${a.from} for ${a.to}`;
+    }
     switch (a.type) {
       case 'set_week': {
         const old = this.weeks.get(a.weekStart);
@@ -207,7 +215,7 @@ class CoachSim {
         const adjust = (x) => {
           if (index++ !== a.step) return x;
           changed = { ...x };
-          for (const k of ['sets', 'reps', 'restSec', 'seconds', 'zone']) if (a[k] != null) changed[k] = a[k];
+          for (const k of ['sets', 'reps', 'kg', 'restSec', 'seconds', 'zone', 'bounds']) if (a[k] != null) changed[k] = a[k];
           return changed;
         };
         const warmup = (p.spec.warmup || []).map(adjust);
@@ -320,6 +328,12 @@ class CoachSim {
         this.retestResults.push({ retest: a.retest, title: t.title, measure: t.measure, day: a.day, value: a.value });
         return `Recorded: ${t.title}, ${a.value} ${t.measure}`;
       }
+      case 'end_session':
+        if (!live) throw new Refused('no_live');
+        return `Ended the session: ${a.why}`;
+      case 'decide':
+        if (!live?.breach) throw new Refused('no_breach');
+        return `${a.verdict}${a.restSec != null ? ` ${a.restSec} s` : ''}: ${a.why}`;
       default:
         throw new Refused('unknown_type');
     }
@@ -327,12 +341,12 @@ class CoachSim {
 
   // Every action of a reply, with the stateless verdicts [checked] (one
   // reason or null each): [{type, applied, reason?, summary?}].
-  applyAll(actions, checked, now) {
+  applyAll(actions, checked, now, live = null) {
     return actions.map((a, i) => {
       const type = typeof a?.type === 'string' ? a.type : '?';
       if (checked[i] != null) return { type, applied: false, reason: checked[i] };
       try {
-        return { type, applied: true, summary: this.apply(a, now) };
+        return { type, applied: true, summary: this.apply(a, now, live) };
       } catch (e) {
         if (e instanceof Refused) return { type, applied: false, reason: e.reason };
         throw e;

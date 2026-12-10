@@ -5,6 +5,8 @@
 // the logs is lib/train/coach/ledger_engine.dart (PR 3).
 
 import 'package:tracker/train/coach/actions.dart' show Grade;
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 
@@ -15,6 +17,39 @@ enum SkipKind {
 
   /// Excused by the coach: no standing lost, nothing owed.
   excused,
+}
+
+/// What a missed session costs, as the person asked in the intake, frozen on
+/// each ledger entry when it is made so a later answer never re-prices it.
+enum MissCost {
+  /// Standing falls by [standingMissed], the session is owed and the week's
+  /// streak breaks: Train as it was before the intake could ask.
+  full,
+
+  /// Standing falls by [standingMissedLight], which a make-up wins back; owed
+  /// and the streak as [full].
+  light,
+
+  /// Nothing lost: no standing, nothing owed, the week judged on the rest.
+  none,
+}
+
+/// The cost the intake asks for. `style.skip` is the question about exactly
+/// this, so its two ends decide; then a yes to `push.noExcuses`, or wanting
+/// excuses called out, asks to be held hard; anything else, no answer
+/// included, is [MissCost.light].
+MissCost missCostFor(IntakeState intake) {
+  switch (intakeChoice(intake, 'style.skip')) {
+    case skipOwe:
+      return MissCost.full;
+    case skipLetGo:
+      return MissCost.none;
+  }
+  if (intakeYes(intake, 'push.noExcuses') ?? false) return MissCost.full;
+  if (intakeChoice(intake, 'style.excuses') == excusesCallOut) {
+    return MissCost.full;
+  }
+  return MissCost.light;
 }
 
 /// One scheduled session, frozen when its day closed or when it was
@@ -28,6 +63,7 @@ class LedgerEntry {
     this.skipWhy,
     this.writtenOffAt,
     this.writeOffWhy,
+    this.miss = MissCost.full,
   });
 
   final SessionRef ref;
@@ -40,6 +76,10 @@ class LedgerEntry {
   final DateTime? writtenOffAt;
   final String? writeOffWhy;
 
+  /// Stamped when the entry is made; an entry stored without one costs
+  /// [MissCost.full], as every entry did before.
+  final MissCost miss;
+
   LedgerEntry withoutSnapshot() => LedgerEntry(
     ref: ref,
     snapshot: null,
@@ -48,6 +88,7 @@ class LedgerEntry {
     skipWhy: skipWhy,
     writtenOffAt: writtenOffAt,
     writeOffWhy: writeOffWhy,
+    miss: miss,
   );
 
   LedgerEntry writtenOff(DateTime at, String why) => LedgerEntry(
@@ -58,6 +99,7 @@ class LedgerEntry {
     skipWhy: skipWhy,
     writtenOffAt: at,
     writeOffWhy: why,
+    miss: miss,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -68,6 +110,7 @@ class LedgerEntry {
     'skipWhy': ?skipWhy,
     if (writtenOffAt != null) 'writtenOffAt': instantOut(writtenOffAt!),
     'writeOffWhy': ?writeOffWhy,
+    if (miss != MissCost.full) 'miss': miss.name,
   };
 
   static LedgerEntry? fromJson(Object? json) {
@@ -84,6 +127,7 @@ class LedgerEntry {
       skipWhy: textIn(m['skipWhy'], 200),
       writtenOffAt: off,
       writeOffWhy: off == null ? null : textIn(m['writeOffWhy'], 200),
+      miss: byName(MissCost.values, m['miss']) ?? MissCost.full,
     );
   }
 }
@@ -248,13 +292,17 @@ class CommendationRecord {
 
 // ---------------------------------------------------------------------------
 // Standing (Claude's choice): points 0 to 1000, replayed over the ledger in
-// day order. A miss costs twice what a kept session earns, so climbing back
-// takes twice the sessions the fall did.
+// day order. Held hard ([MissCost.full]), a miss costs twice what a kept
+// session earns, so climbing back takes twice the sessions the fall did.
+// By default ([MissCost.light]) it costs half a kept session and a make-up
+// wins it all back: evidence.md §7 finds rewarding a return after a miss
+// among the best-working programmes and nothing showing that a loss works.
 
 const int standingMax = 1000;
 const int standingKept = 20;
 const int standingPartial = 5;
 const int standingMissed = -40;
+const int standingMissedLight = -10;
 const int standingMadeUp = 10;
 const int standingFullWeek = 20;
 
@@ -263,7 +311,8 @@ const int standingFullWeek = 20;
 const int standingOutside = 10;
 const int standingOutsideBonus = 20;
 
-/// A commitment kept or broken: as a session kept or missed.
+/// A commitment kept or broken: as a session kept or missed when held hard,
+/// whatever [MissCost] the person chose, since they gave their word for it.
 const int standingCommitKept = 20;
 const int standingCommitBroken = -40;
 
@@ -273,6 +322,7 @@ enum StandingEvent {
   kept,
   partial,
   missed,
+  missedLight,
   excused,
   madeUp,
   fullWeek,
@@ -287,6 +337,7 @@ int standingStep(int points, StandingEvent event) {
     StandingEvent.kept => standingKept,
     StandingEvent.partial => standingPartial,
     StandingEvent.missed => standingMissed,
+    StandingEvent.missedLight => standingMissedLight,
     StandingEvent.excused => 0,
     StandingEvent.madeUp => standingMadeUp,
     StandingEvent.fullWeek => standingFullWeek,

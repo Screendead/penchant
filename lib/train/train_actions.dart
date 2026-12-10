@@ -3,7 +3,9 @@
 // rules can be tested off the screen.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/session_spec.dart' show StepSpec;
+import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/readiness.dart';
@@ -25,6 +27,10 @@ SessionLog loggedSession({
   Felt? felt,
   String? makesUp,
   List<SetLog> results = const <SetLog>[],
+  SessionFeedback? feedback,
+  List<BreachRecord> breaches = const <BreachRecord>[],
+  DateTime? startedAt,
+  List<StepMark> timeline = const <StepMark>[],
 }) {
   final bool happened = outcome != SessionOutcome.skipped;
   return SessionLog(
@@ -35,12 +41,58 @@ SessionLog loggedSession({
     loggedAt: now,
     effort: happened ? effort : null,
     feltAfter: happened ? felt : null,
-    served: snapshotOf(servedInPlayer[session.plan] ?? session.plan),
+    served: snapshotOf(servedInPlayer[session.plan] ?? session.plan)?.forLog,
     ref: makesUp == null ? session.ref : null,
     makesUp: makesUp,
     results: happened ? results.take(maxSetResults).toList() : const <SetLog>[],
+    feedback: happened && feedback?.isEmpty == false ? feedback : null,
+    breaches: happened
+        ? breaches.take(maxLogBreaches).toList()
+        : const <BreachRecord>[],
+    startedAt: happened ? startedAt : null,
+    timeline: happened
+        ? timeline.take(maxTimelineMarks).toList()
+        : const <StepMark>[],
   );
 }
+
+/// What a session in the player leaves for its log (`SessionEngine.log`):
+/// how far it went ([SessionOutcome.partial] when it was ended early or cut
+/// short to its cool-down), the sets as done, the bounds broken and what
+/// was decided, when Start was tapped, and where the session was when.
+typedef RunLog = ({
+  SessionOutcome outcome,
+  List<SetLog> results,
+  List<BreachRecord> breaches,
+  DateTime? startedAt,
+  List<StepMark> timeline,
+});
+
+/// [loggedSession] for a session that ran in the player, from what its run
+/// left.
+SessionLog loggedRun({
+  required String id,
+  required ScheduledSession session,
+  required RunLog run,
+  required DateTime now,
+  int? effort,
+  Felt? felt,
+  String? makesUp,
+  SessionFeedback? feedback,
+}) => loggedSession(
+  id: id,
+  session: session,
+  outcome: run.outcome,
+  now: now,
+  effort: effort,
+  felt: felt,
+  makesUp: makesUp,
+  results: run.results,
+  feedback: feedback,
+  breaches: run.breaches,
+  startedAt: run.startedAt,
+  timeline: run.timeline,
+);
 
 /// Each variant's last set as logged, newest log first in [logs]: what the
 /// player fills a set in with.
@@ -107,24 +159,4 @@ SessionPlan? planForKey(String key, TrainingProfile profile) {
     return served.key == key ? served : plan;
   }
   return null;
-}
-
-/// The sessions logged for [day], as scheduled sessions again, so the week
-/// strip and the hero can show a day's finished work.
-List<ScheduledSession> loggedOn(
-  DateTime day,
-  List<SessionLog> logs,
-  TrainingProfile profile,
-) {
-  final DateTime d = startOfDay(day);
-  final int minute = profile.trainAtMinute.clamp(0, 24 * 60 - 1);
-  return <ScheduledSession>[
-    for (final SessionLog log in logs)
-      if (startOfDay(log.plannedFor) == d)
-        if (planForKey(log.sessionKey, profile) case final SessionPlan plan)
-          ScheduledSession(
-            plan: plan,
-            at: DateTime(d.year, d.month, d.day, minute ~/ 60, minute % 60),
-          ),
-  ];
 }

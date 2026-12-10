@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -199,6 +200,127 @@ void main() {
     expect(DialMotion.landing.mass, 1);
     expect(DialMotion.landing.stiffness, 220);
     expect(DialMotion.landing.damping, 22);
+  });
+
+  group('Train', () {
+    final Map<String, dynamic> train = _json['train'] as Map<String, dynamic>;
+
+    Map<String, Color> byName(TrainPalette p) => <String, Color>{
+      for (final (String name, TrainHue hue) in <(String, TrainHue)>[
+        ('dusk', p.dusk),
+        ('tide', p.tide),
+        ('leaf', p.leaf),
+        ('sun', p.sun),
+        ('flare', p.flare),
+      ]) ...<String, Color>{
+        name: hue.fill,
+        '${name}Ink': hue.ink,
+        '${name}Wash': hue.wash,
+      },
+      'onFill': p.onFill,
+    };
+
+    double luminance(Color c) {
+      double linear(double s) => s <= 0.04045
+          ? s / 12.92
+          : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+      return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+    }
+
+    double contrast(Color a, Color b) {
+      final double la = luminance(a);
+      final double lb = luminance(b);
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    for (final (String name, TrainPalette palette, DialPalette base) in [
+      ('light', TrainPalette.light, DialPalette.light),
+      ('dark', TrainPalette.dark, DialPalette.dark),
+    ]) {
+      test('the $name hues match tokens.json', () {
+        final Map<String, dynamic> json =
+            (train['color'] as Map<String, dynamic>)[name]
+                as Map<String, dynamic>;
+        final Map<String, Color> dart = byName(palette);
+        expect(dart.keys.toSet(), json.keys.toSet());
+        for (final MapEntry<String, Color> entry in dart.entries) {
+          expect(
+            entry.value,
+            hexColor(json[entry.key] as String),
+            reason: '$name ${entry.key}',
+          );
+        }
+      });
+
+      test('no $name hue is a habit colour', () {
+        final Set<Color> habits = <Color>{...base.data, ...base.dataInk};
+        for (final MapEntry<String, Color> entry in byName(palette).entries) {
+          expect(habits, isNot(contains(entry.value)), reason: entry.key);
+        }
+      });
+
+      test('the $name hues hold their contrast floors', () {
+        for (final TrainHue hue in palette.hues) {
+          for (final Color ground in <Color>[base.bg, base.surface]) {
+            expect(contrast(hue.fill, ground), greaterThanOrEqualTo(3));
+          }
+          expect(contrast(palette.onFill, hue.fill), greaterThanOrEqualTo(4.5));
+          for (final Color ground in <Color>[
+            base.bg,
+            base.surface,
+            base.surface2,
+            hue.wash,
+          ]) {
+            expect(contrast(hue.ink, ground), greaterThanOrEqualTo(4.5));
+          }
+          expect(contrast(base.text, hue.wash), greaterThanOrEqualTo(4.5));
+        }
+      });
+    }
+
+    test('numerals, the eyebrow and durations match tokens.json', () {
+      final Map<String, dynamic> type = train['type'] as Map<String, dynamic>;
+      final Map<String, dynamic> families =
+          (_json['type'] as Map<String, dynamic>)['families']
+              as Map<String, dynamic>;
+      final Map<String, TextStyle> dart = <String, TextStyle>{
+        'numeralXL': TrainTypeScale.numeralXL,
+        'numeralL': TrainTypeScale.numeralL,
+        'numeralM': TrainTypeScale.numeralM,
+        'eyebrow': TrainTypeScale.eyebrow,
+      };
+      expect(<String>{...dart.keys, 'numerals', 'scaling'}, type.keys.toSet());
+      for (final MapEntry<String, TextStyle> entry in dart.entries) {
+        final Map<String, dynamic> spec =
+            type[entry.key] as Map<String, dynamic>;
+        final TextStyle style = entry.value;
+        expect(style.fontFamily, families[spec['family']], reason: entry.key);
+        expect(style.fontWeight!.value, spec['weight'], reason: entry.key);
+        expect(style.fontSize, spec['size'], reason: entry.key);
+        expect(
+          style.fontSize! * style.height!,
+          closeTo((spec['line'] as num).toDouble(), 1e-9),
+          reason: entry.key,
+        );
+        expect(style.letterSpacing, spec['tracking'], reason: entry.key);
+      }
+
+      expect(<String, int>{
+        'press': TrainMotion.press.inMilliseconds,
+        'chipSelect': TrainMotion.chipSelect.inMilliseconds,
+        'stepperSnap': TrainMotion.stepperSnap.inMilliseconds,
+        'inboxResolve': TrainMotion.inboxResolve.inMilliseconds,
+        'stepChange': TrainMotion.stepChange.inMilliseconds,
+        'setDone': TrainMotion.setDone.inMilliseconds,
+        'targetReached': TrainMotion.targetReached.inMilliseconds,
+        'lastThree': TrainMotion.lastThree.inMilliseconds,
+        'restBreath': TrainMotion.restBreath.inMilliseconds,
+        'liveDot': TrainMotion.liveDot.inMilliseconds,
+        'countUp': TrainMotion.countUp.inMilliseconds,
+        'graphDraw': TrainMotion.graphDraw.inMilliseconds,
+        'complete': TrainMotion.complete.inMilliseconds,
+      }, (train['motion'] as Map<String, dynamic>)['duration']);
+    });
   });
 
   test('the bundled fonts are the families the tokens name', () {

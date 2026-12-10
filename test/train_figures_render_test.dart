@@ -1,6 +1,7 @@
 // Train's exercise figures (lib/train/figures/). Every id is pumped at several points of its loop and must paint
 // without an exception. With a directory, it also writes a contact sheet of every still pose, light and dark, and a
-// strip of four frames across each loop:
+// strip of four frames across each loop, and drift.txt: how far each hand and foot travels over the loop, for checking
+// that what should be planted stays put:
 //   flutter test test/train_figures_render_test.dart --dart-define=RENDER_DIR=<dir>
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
+import 'package:tracker/train/figures/figures.dart';
 
 import 'render_fonts.dart';
 
@@ -61,6 +63,20 @@ void main() {
     }
   });
 
+  testWidgets('cross-fades a change of figure, even back and forth', (
+    WidgetTester tester,
+  ) async {
+    for (final String id in <String>['squat', 'plank', 'squat', 'run']) {
+      await tester.pumpWidget(
+        _app(Brightness.light, Center(child: ExerciseFigure(figure: id))),
+      );
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.takeException(), isNull, reason: id);
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ExerciseFigureFrame), findsOneWidget);
+  });
+
   testWidgets('holds still without animations', (WidgetTester tester) async {
     await tester.pumpWidget(
       _app(
@@ -79,6 +95,7 @@ void main() {
         const ExerciseFigure(figure: 'run', animate: false),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 400));
     expect(
       tester.widget<ExerciseFigureFrame>(find.byType(ExerciseFigureFrame)).t,
       isNull,
@@ -131,6 +148,35 @@ void main() {
         await _shoot(tester, key, 'figures-${brightness.name}');
       }, skip: _dir.isEmpty);
     }
+
+    test('drift', () {
+      final StringBuffer out = StringBuffer();
+      for (final String id in figureIds) {
+        final FigureDef def = figureDefs[id]!;
+        final List<String> moves = <String>[];
+        for (final String joint in <String>[
+          'toe',
+          'heel',
+          'toe2',
+          'heel2',
+          'wrist',
+          'wrist2',
+        ]) {
+          Rect? span;
+          for (int i = 0; i < 48; i++) {
+            final Offset p = def.rig(i / 48)[joint];
+            span =
+                span?.expandToInclude(Rect.fromLTWH(p.dx, p.dy, 0, 0)) ??
+                Rect.fromLTWH(p.dx, p.dy, 0, 0);
+          }
+          moves.add(
+            '$joint ${(span!.width * 100).round()}x${(span.height * 100).round()}',
+          );
+        }
+        out.writeln('$id: ${moves.join(', ')} (cm)');
+      }
+      File('$_dir/drift.txt').writeAsStringSync(out.toString());
+    }, skip: _dir.isEmpty);
 
     for (final String id in figureIds) {
       testWidgets('frames of $id', (WidgetTester tester) async {

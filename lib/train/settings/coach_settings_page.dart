@@ -1,0 +1,269 @@
+import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/providers/calendar_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
+import 'package:tracker/train/coach/intake_bank.dart';
+import 'package:tracker/train/intake/intake_edits.dart';
+import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
+import 'package:tracker/train/intake/intake_store.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/settings_edits.dart';
+import 'package:tracker/train/settings/settings_widgets.dart';
+import 'package:tracker/train/settings/train_settings_page.dart';
+import 'package:tracker/train/ui/train_settings_rows.dart';
+import 'package:tracker/train/ui/train_ui.dart';
+
+/// The intake's answers this page shows and opens.
+const String coachToneId = 'style.tone';
+const String coachPushId = 'push.overall';
+
+/// Whether the coach runs the plan, how it talks and pushes, and what it may
+/// see. Turning a share on first shows exactly what goes; off needs no
+/// asking. The words are [TrainSettingsPage]'s, unchanged from before.
+class TrainCoachSettingsPage extends ConsumerStatefulWidget {
+  const TrainCoachSettingsPage({super.key});
+
+  static const String title = 'Coach';
+  static const String eyebrow = 'Train settings';
+  static const String toneLabel = 'How your coach talks';
+  static const String pushLabel = 'How hard it pushes';
+  static const String notSet = 'Not set';
+  static const String answersFoot =
+      'Both open your answers to the coach’s questions, where any can be '
+      'changed.';
+  static const String seesLabel = 'What your coach sees';
+  static String pushValue(num n) => '${n.round()} of 10';
+
+  @override
+  ConsumerState<TrainCoachSettingsPage> createState() =>
+      _TrainCoachSettingsPageState();
+}
+
+class _TrainCoachSettingsPageState
+    extends ConsumerState<TrainCoachSettingsPage> {
+  Future<bool> _agree(String title, String disclosure) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) => AlertDialog(
+          scrollable: true,
+          title: Text(title),
+          content: Text(disclosure),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(TrainSettingsPage.notNow),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(TrainSettingsPage.turnOn),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _shareHealth(TrainingProfile p, bool on) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool again = on && p.coachSeesHealth;
+    if (on &&
+        !await _agree(
+          again
+              ? TrainSettingsPage.healthAgainTitle
+              : TrainSettingsPage.healthTitle,
+          TrainSettingsPage.healthDisclosure,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    await saveProfileEdit(ref, messenger, withHealth(on));
+  }
+
+  Future<void> _coachEdit(CoachEdit edit) =>
+      saveCoachEdit(ref, ScaffoldMessenger.of(context), edit);
+
+  Future<void> _runsPlan(bool on) => _coachEdit(runsPlanEdit(on, clock.now()));
+
+  // The intake's habits question and this switch are one answer.
+  Future<void> _shareHabits(bool on, {bool again = false}) async {
+    if (on &&
+        !await _agree(
+          again
+              ? TrainSettingsPage.habitsAgainTitle
+              : TrainSettingsPage.habitsTitle,
+          TrainSettingsPage.habitsDisclosure,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    await _coachEdit(
+      answerEdit(habitsShareId, IntakeAnswer(at: clock.now(), yes: on)),
+    );
+  }
+
+  // Turning it on asks for calendar access where it was never answered.
+  Future<void> _shareCalendar(CalendarSource? source, bool on) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    if (on) {
+      if (source == null) return;
+      if (!await _agree(
+        TrainSettingsPage.calendarTitle,
+        TrainSettingsPage.calendarDisclosure,
+      )) {
+        return;
+      }
+      bool allowed;
+      try {
+        allowed =
+            await source.access() == CalendarAccess.full ||
+            await source.requestAccess();
+      } catch (_) {
+        allowed = false;
+      }
+      if (!allowed) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text(TrainSettingsPage.calendarDenied)),
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
+    await _coachEdit((CoachState c) => c.copyWith(seesCalendar: on));
+  }
+
+  Widget _needsEmail(String label) => TrainSwitchRow(
+    title: label,
+    detail: claudeNeedsEmail,
+    value: false,
+    onChanged: null,
+    onTap: () => Navigator.of(context).pushNamed('/settings/account'),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
+    final bool claude = ref.watch(claudeAllowedProvider);
+    final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
+    final bool coachWritable = coach?.writable ?? false;
+    final CalendarSource? calendar = ref.watch(calendarSourceProvider);
+    if (profile == null) {
+      return const TrainRoute(
+        eyebrow: TrainCoachSettingsPage.eyebrow,
+        title: TrainCoachSettingsPage.title,
+        children: <Widget>[SettingsLoading()],
+      );
+    }
+    final bool healthAgain =
+        profile.coachSeesHealth && profile.coachHealthSeen < coachHealthWords;
+    final bool habitsAgain =
+        coach != null &&
+        coach.seesHabits &&
+        coach.habitsWords < coachHabitsWords;
+    final String? tone = coach == null
+        ? null
+        : intakeChoice(coach.intake, coachToneId)?.split(':').first;
+    final num? push = coach == null
+        ? null
+        : intakeNumber(coach.intake, coachPushId);
+    return TrainRoute(
+      eyebrow: TrainCoachSettingsPage.eyebrow,
+      title: TrainCoachSettingsPage.title,
+      children: <Widget>[
+        TrainCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: !claude
+              ? _needsEmail(TrainSettingsPage.runsPlanLabel)
+              : TrainSwitchRow(
+                  title: TrainSettingsPage.runsPlanLabel,
+                  value: coach?.runsPlan ?? false,
+                  onChanged: coachWritable ? _runsPlan : null,
+                ),
+        ),
+        const SettingsFoot(TrainSettingsPage.runsPlanFoot),
+        settingsGap,
+        TrainCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: TrainRows(
+            children: <Widget>[
+              TrainInboxRow(
+                icon: const TrainIcon(TrainGlyph.coach),
+                title: TrainCoachSettingsPage.toneLabel,
+                detail: tone ?? TrainCoachSettingsPage.notSet,
+                onTap: () =>
+                    Navigator.of(context).pushNamed(IntakePage.answersRoute),
+              ),
+              TrainInboxRow(
+                icon: const TrainIcon(TrainGlyph.bolt),
+                title: TrainCoachSettingsPage.pushLabel,
+                detail: push == null
+                    ? TrainCoachSettingsPage.notSet
+                    : TrainCoachSettingsPage.pushValue(push),
+                onTap: () =>
+                    Navigator.of(context).pushNamed(IntakePage.answersRoute),
+              ),
+            ],
+          ),
+        ),
+        const SettingsFoot(TrainCoachSettingsPage.answersFoot),
+        settingsGap,
+        const TrainSectionLabel(TrainCoachSettingsPage.seesLabel),
+        TrainCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: TrainRows(
+            inset: 16,
+            children: !claude
+                ? <Widget>[
+                    _needsEmail(TrainSettingsPage.healthLabel),
+                    _needsEmail(TrainSettingsPage.habitsLabel),
+                    _needsEmail(TrainSettingsPage.calendarLabel),
+                  ]
+                : <Widget>[
+                    TrainSwitchRow(
+                      title: TrainSettingsPage.healthLabel,
+                      detail: healthAgain
+                          ? TrainSettingsPage.healthAgainSubtitle
+                          : TrainSettingsPage.healthSubtitle,
+                      value: profile.coachSeesHealth,
+                      onChanged: (bool on) => _shareHealth(profile, on),
+                      onTap: healthAgain
+                          ? () => _shareHealth(profile, true)
+                          : null,
+                    ),
+                    TrainSwitchRow(
+                      title: TrainSettingsPage.habitsLabel,
+                      detail: habitsAgain
+                          ? TrainSettingsPage.habitsAgainSubtitle
+                          : TrainSettingsPage.habitsSubtitle,
+                      value: coach?.seesHabits ?? false,
+                      onChanged: coachWritable ? _shareHabits : null,
+                      onTap: habitsAgain && coachWritable
+                          ? () => _shareHabits(true, again: true)
+                          : null,
+                    ),
+                    TrainSwitchRow(
+                      title: TrainSettingsPage.calendarLabel,
+                      detail: calendar == null
+                          ? TrainSettingsPage.calendarMacSubtitle
+                          : TrainSettingsPage.calendarSubtitle,
+                      value: coach?.seesCalendar ?? false,
+                      // Off works anywhere; on only where a calendar can be
+                      // read.
+                      onChanged:
+                          coachWritable &&
+                              (calendar != null ||
+                                  (coach?.seesCalendar ?? false))
+                          ? (bool on) => _shareCalendar(calendar, on)
+                          : null,
+                    ),
+                  ],
+          ),
+        ),
+        const SettingsFoot(TrainSettingsPage.coachFoot),
+      ],
+    );
+  }
+}

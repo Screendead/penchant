@@ -127,7 +127,7 @@ private struct HabitRow: View {
   }
 }
 
-private struct RowPress: ButtonStyle {
+struct RowPress: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .opacity(configuration.isPressed ? 0.6 : 1)
@@ -182,7 +182,7 @@ private struct UndoBar: View {
   }
 }
 
-private struct Footnote: View {
+struct Footnote: View {
   let text: String
 
   init(_ text: String) {
@@ -199,7 +199,7 @@ private struct Footnote: View {
   }
 }
 
-private struct WatchNotice: View {
+struct WatchNotice: View {
   let title: String
   let detail: String
 

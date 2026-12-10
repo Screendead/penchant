@@ -5,7 +5,7 @@
 import 'package:tracker/train/coach/intake.dart';
 
 const String _easy = 'Go easy';
-const String _hard = 'Break me';
+const String _hard = 'As hard as I can take';
 
 const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
   // goals
@@ -23,14 +23,27 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     kind: IntakeKind.multi,
     text: 'Which of these do you want?',
     choices: <String>[
-      'Lose fat',
-      'Build muscle',
-      'Get stronger',
+      goalLoseFat,
+      goalBuildMuscle,
+      goalStronger,
       'Go further or faster',
       'More energy',
       'Look better in clothes',
       'Stay able as I age',
       'A clearer head',
+    ],
+  ),
+  IntakeQuestion(
+    id: 'goals.more',
+    section: IntakeSection.goals,
+    kind: IntakeKind.multi,
+    text: 'Any of these as well?',
+    choices: <String>[
+      'An event or a race',
+      'Moving without pain',
+      'Better health overall',
+      'Getting back to it after a baby',
+      'Something else',
     ],
   ),
   IntakeQuestion(
@@ -46,6 +59,22 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     ],
   ),
   IntakeQuestion(
+    id: 'goals.sport',
+    section: IntakeSection.goals,
+    kind: IntakeKind.multi,
+    text: 'Is there a sport you want to get better at?',
+    choices: <String>[
+      'Running',
+      'Cycling',
+      'Swimming',
+      'Walking or hiking',
+      'A team sport',
+      'A racket sport',
+      'Something else',
+      kitNone,
+    ],
+  ),
+  IntakeQuestion(
     id: 'goals.number',
     section: IntakeSection.goals,
     kind: IntakeKind.text,
@@ -58,8 +87,8 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     section: IntakeSection.goals,
     kind: IntakeKind.text,
     text:
-        'Is there a date that matters? A holiday, an event, a race, a '
-        'birthday. Say what and when.',
+        'Is there a date that matters? A race, an event, a holiday, a '
+        'birthday. Say what and when, and for a race or a ride, how far.',
   ),
   IntakeQuestion(
     id: 'goals.win',
@@ -178,6 +207,15 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
         'appetite?',
   ),
   IntakeQuestion(
+    id: hrMedsId,
+    section: IntakeSection.health,
+    kind: IntakeKind.yesNo,
+    text:
+        'Do you take a medicine that holds your heart rate down, such as a '
+        'beta blocker? Heart-rate zones worked out from age don’t fit then, '
+        'so the coach plans around it.',
+  ),
+  IntakeQuestion(
     id: 'health.stairs',
     section: IntakeSection.health,
     kind: IntakeKind.choice,
@@ -229,6 +267,52 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
   ),
 
   // body
+  IntakeQuestion(
+    id: sexId,
+    section: IntakeSection.body,
+    kind: IntakeKind.choice,
+    text:
+        'Your sex? It changes a few of the coach’s numbers, such as how much '
+        'you burn in a day.',
+    choices: <String>[sexFemale, sexMale, sexNeither],
+  ),
+  IntakeQuestion(
+    id: pregnancyId,
+    section: IntakeSection.body,
+    kind: IntakeKind.choice,
+    text: 'Are you pregnant, or have you had a baby in the last year?',
+    choices: <String>[
+      pregnancyNo,
+      pregnantFirst,
+      pregnantSecond,
+      pregnantThird,
+      hadBaby,
+    ],
+    askIf: _asksPregnancy,
+  ),
+  IntakeQuestion(
+    id: menopauseId,
+    section: IntakeSection.body,
+    kind: IntakeKind.choice,
+    text: 'The menopause: where are you with it?',
+    choices: <String>[menopauseNo, menopauseIn, menopausePast],
+    askIf: _asksMenopause,
+  ),
+  IntakeQuestion(
+    id: cycleId,
+    section: IntakeSection.body,
+    kind: IntakeKind.choice,
+    text:
+        'Your periods, these days? The coach never plans by the phase of your '
+        'cycle; it asks how you are on the day.',
+    choices: <String>[
+      'Regular',
+      'Irregular',
+      'No periods',
+      'On hormonal contraception',
+    ],
+    askIf: _asksCycle,
+  ),
   IntakeQuestion(
     id: 'body.weight',
     section: IntakeSection.body,
@@ -442,6 +526,19 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     low: 1,
     high: 8,
     unit: 'meals',
+  ),
+  IntakeQuestion(
+    id: 'diet.pattern',
+    section: IntakeSection.diet,
+    kind: IntakeKind.choice,
+    text: 'Do you eat to a pattern?',
+    choices: <String>[
+      'No set pattern',
+      'Regular meal times',
+      'Within a time window, e.g. 16:8',
+      'Fasting days, e.g. 5:2',
+      'Little and often through the day',
+    ],
   ),
   IntakeQuestion(
     id: 'diet.protein',
@@ -728,6 +825,20 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     ],
   ),
   IntakeQuestion(
+    id: 'kit.more',
+    section: IntakeSection.kit,
+    kind: IntakeKind.multi,
+    text: 'Anything else you can use?',
+    choices: <String>[
+      'A step or sturdy box',
+      'A mat',
+      'A swimming pool',
+      'A bike to ride outside',
+      'A track, field or court',
+      kitNone,
+    ],
+  ),
+  IntakeQuestion(
     id: 'kit.gym',
     section: IntakeSection.kit,
     kind: IntakeKind.yesNo,
@@ -867,10 +978,11 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     kind: IntakeKind.choice,
     text: 'How should the coach talk to you?',
     choices: <String>[
+      'Warm: encouraging and kind',
+      'Plain: calm and matter-of-fact',
+      'Dry: deadpan, a bit of wit',
       'Blunt: tell it straight',
       'Drill sergeant: loud and relentless',
-      'Dry: deadpan, a bit of wit',
-      'Plain: calm and matter-of-fact',
     ],
   ),
   IntakeQuestion(
@@ -896,10 +1008,11 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     kind: IntakeKind.choice,
     text: 'You skip a session for no good reason. The coach should…',
     choices: <String>[
-      'Call it out and move on',
-      'Make me owe it',
+      skipLetGo,
       'Ask what happened first',
       'Let it go once, never twice',
+      'Call it out and move on',
+      skipOwe,
     ],
   ),
   IntakeQuestion(
@@ -908,9 +1021,9 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     kind: IntakeKind.choice,
     text: 'When you make an excuse, the coach should…',
     choices: <String>[
-      'Tell me it’s an excuse',
-      'Ask whether it’s real',
       'Take my word for it',
+      'Ask whether it’s real',
+      excusesCallOut,
     ],
   ),
   IntakeQuestion(
@@ -919,8 +1032,9 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     kind: IntakeKind.choice,
     text: 'Praise?',
     choices: <String>[
-      'Only when it’s earned',
+      'Often: it helps me',
       'Now and then keeps me going',
+      'Only when it’s earned',
       'Never, I don’t need it',
     ],
   ),
@@ -1122,12 +1236,13 @@ String intakeSectionLead(IntakeSection s) => switch (s) {
   IntakeSection.health =>
     'What the plan has to work around. Share what you choose to.',
   IntakeSection.body =>
-    'Numbers to measure from. Weigh in the morning if you can.',
+    'Numbers to measure from, and anything your body is going through. '
+        'Weigh in the morning if you can.',
   IntakeSection.activity => 'How much you move outside training.',
   IntakeSection.strength =>
     'Do the tests if you can, today. Guesses make a worse plan.',
   IntakeSection.diet =>
-    'Food, honestly. The coach can’t fix what it can’t see.',
+    'Food as it really is: the coach plans from what it can see.',
   IntakeSection.sleep => 'Recovery starts here.',
   IntakeSection.habits => 'What else is pulling on you.',
   IntakeSection.schedule => 'Real time, not hopeful time.',
@@ -1138,3 +1253,107 @@ String intakeSectionLead(IntakeSection s) => switch (s) {
   IntakeSection.motivation => 'What gets you going and what has stopped you.',
   IntakeSection.now => 'Asked again every eight weeks, to see what has moved.',
 };
+
+// The answers other parts of Train read: the bounds' defaults, the meal
+// guide and the standing a miss costs. Each reads an answer only while its
+// question applies, so a cycle answered before a change of sex is ignored.
+
+const String goalLoseFat = 'Lose fat';
+const String goalBuildMuscle = 'Build muscle';
+const String goalStronger = 'Get stronger';
+
+const String sexId = 'body.sex';
+const String pregnancyId = 'body.pregnancy';
+const String menopauseId = 'body.menopause';
+const String cycleId = 'body.cycle';
+const String hrMedsId = 'health.hrMeds';
+
+const String sexFemale = 'Female';
+const String sexMale = 'Male';
+const String sexNeither = 'Neither of these fits me';
+
+const String pregnancyNo = 'No';
+const String pregnantFirst = 'Pregnant: first trimester';
+const String pregnantSecond = 'Pregnant: second trimester';
+const String pregnantThird = 'Pregnant: third trimester';
+const String hadBaby = 'I had a baby in the last year';
+
+const String menopauseNo = 'Not there yet';
+const String menopauseIn = 'Going through it';
+const String menopausePast = 'Past it';
+
+/// `style.skip`'s two ends and `style.excuses`'s hard one.
+const String skipLetGo = 'Let it go, and help me get back to it';
+const String skipOwe = 'Make me owe it';
+const String excusesCallOut = 'Tell me it’s an excuse';
+
+IntakeAnswer? _given(IntakeState s, String id) {
+  final IntakeAnswer? a = s.answers[id];
+  return a == null || a.skipped ? null : a;
+}
+
+/// The chosen choice of a one-choice question, while it applies.
+String? intakeChoice(IntakeState s, String id) {
+  final IntakeQuestion? q = intakeQuestion(id, s);
+  if (q != null && !q.asks(s)) return null;
+  return _given(s, id)?.choices?.firstOrNull;
+}
+
+/// Every choice given to a many-choice question, while it applies.
+List<String> intakeChoices(IntakeState s, String id) {
+  final IntakeQuestion? q = intakeQuestion(id, s);
+  if (q != null && !q.asks(s)) return const <String>[];
+  return _given(s, id)?.choices ?? const <String>[];
+}
+
+/// A number answer, while its question applies.
+num? intakeNumber(IntakeState s, String id) {
+  final IntakeQuestion? q = intakeQuestion(id, s);
+  if (q != null && !q.asks(s)) return null;
+  return _given(s, id)?.number;
+}
+
+/// A yes-or-no answer, while its question applies.
+bool? intakeYes(IntakeState s, String id) {
+  final IntakeQuestion? q = intakeQuestion(id, s);
+  if (q != null && !q.asks(s)) return null;
+  return _given(s, id)?.yes;
+}
+
+bool _male(IntakeState s) => intakeChoice(s, sexId) == sexMale;
+
+bool _asksPregnancy(IntakeState s, int? age) =>
+    !_male(s) && (age == null || age <= 55);
+
+bool _asksMenopause(IntakeState s, int? age) =>
+    !_male(s) && !intakePregnant(s) && (age == null || age >= 35);
+
+bool _asksCycle(IntakeState s, int? age) =>
+    !_male(s) &&
+    !intakePregnant(s) &&
+    intakeChoice(s, menopauseId) != menopausePast;
+
+/// Which trimester they said they are in, 1 to 3, or null.
+int? intakeTrimester(IntakeState s) => switch (intakeChoice(s, pregnancyId)) {
+  pregnantFirst => 1,
+  pregnantSecond => 2,
+  pregnantThird => 3,
+  _ => null,
+};
+
+/// Pregnant now, by their answer: the bounds' defaults drop heart-rate
+/// ranges and stop at 90 % (docs/fitness/coach-contract.md, "Bounds").
+bool intakePregnant(IntakeState s) => intakeTrimester(s) != null;
+
+/// A baby in the last year, by their answer.
+bool intakeHadBaby(IntakeState s) => intakeChoice(s, pregnancyId) == hadBaby;
+
+/// In or past the menopause, by their answer.
+bool intakeMenopause(IntakeState s) => switch (intakeChoice(s, menopauseId)) {
+  menopauseIn || menopausePast => true,
+  _ => false,
+};
+
+/// On a medicine that holds the heart rate down: the bounds' defaults drop
+/// heart-rate ranges and the default stop.
+bool intakeOnHrMeds(IntakeState s) => intakeYes(s, hrMedsId) ?? false;

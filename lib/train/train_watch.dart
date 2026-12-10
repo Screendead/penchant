@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/train/heart.dart';
+import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/watch_workouts.dart';
 
@@ -47,7 +49,9 @@ class TrainWatchState {
 
 /// Keeps the Workout app's scheduled sessions equal to the coming week for
 /// the life of the app (MyApp keeps it alive), and holds what Train's page
-/// shows of the Watch. Does nothing off iOS.
+/// shows of the Watch. It also keeps the Penchant Watch app's list of
+/// today's sessions (lib/train/live/live_workout.dart) equal to today's,
+/// which needs neither WorkoutKit nor its permission. Does nothing off iOS.
 final trainWatchProvider = NotifierProvider<TrainWatch, TrainWatchState>(
   TrainWatch.new,
 );
@@ -62,12 +66,32 @@ class TrainWatch extends Notifier<TrainWatchState> {
   static const Duration completedWindow = Duration(days: 2);
 
   Timer? _timer;
+  Timer? _todayTimer;
   String? _sent;
 
   @override
   TrainWatchState build() {
     final WatchWorkouts? watch = ref.watch(watchWorkoutsProvider);
-    ref.onDispose(() => _timer?.cancel());
+    final LiveWorkout? live = ref.watch(liveWorkoutProvider);
+    ref.onDispose(() {
+      _timer?.cancel();
+      _todayTimer?.cancel();
+    });
+    if (live != null) {
+      ref.listen<AsyncValue<List<ScheduledSession>>>(
+        upcomingSessionsProvider,
+        (_, _) => _todayChanged(),
+      );
+      ref.listen<AsyncValue<TrainingProfile?>>(
+        trainingProfileProvider,
+        (_, _) => _todayChanged(),
+      );
+      ref.listen<int? Function(ScheduledSession, int)>(
+        liveStopBpmProvider,
+        (_, _) => _todayChanged(),
+      );
+      _todayChanged();
+    }
     if (watch == null) return const TrainWatchState();
     ref.listen<AsyncValue<List<ScheduledSession>>>(
       upcomingSessionsProvider,
@@ -140,6 +164,52 @@ class TrainWatch extends Notifier<TrainWatchState> {
     } on PlatformException {
       return false;
     }
+  }
+
+  void _todayChanged() {
+    _todayTimer?.cancel();
+    _todayTimer = Timer(debounce, () => unawaited(_publishToday()));
+  }
+
+  // Nothing is said while either is still loading (as both are with nobody
+  // signed in, when the native side has already cleared the list): a launch
+  // in the background must not empty the Watch's list before the plan has
+  // loaded. With no profile there is nothing to list, and the Watch is told.
+  Future<void> _publishToday() async {
+    final LiveWorkout? live = ref.read(liveWorkoutProvider);
+    if (live == null) return;
+    final AsyncValue<List<ScheduledSession>> upcoming = ref.read(
+      upcomingSessionsProvider,
+    );
+    final AsyncValue<TrainingProfile?> loaded = ref.read(
+      trainingProfileProvider,
+    );
+    if (!upcoming.hasValue || !loaded.hasValue) return;
+    final List<ScheduledSession> sessions = upcoming.value!;
+    final TrainingProfile? profile = loaded.value;
+    final DateTime now = clock.now();
+    final int? max = profile == null ? null : hrMax(profile.birthYear, now);
+    final int? Function(ScheduledSession, int) stop = ref.read(
+      liveStopBpmProvider,
+    );
+    try {
+      await live.publishToday(
+        profile == null ? const <ScheduledSession>[] : sessions,
+        now: now,
+        cardio: profile?.cardio ?? CardioActivity.walking,
+        hrMax: max,
+        stopBpm: max == null ? null : (ScheduledSession s) => stop(s, max),
+      );
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while listing today on the Watch');
+    }
+    if (!ref.mounted) return;
+    // Tomorrow's list, when the app is still running at midnight.
+    _todayTimer?.cancel();
+    _todayTimer = Timer(
+      addDays(startOfDay(now), 1).difference(now) + debounce,
+      () => unawaited(_publishToday()),
+    );
   }
 
   void _changed() {

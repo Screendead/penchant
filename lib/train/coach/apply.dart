@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/block.dart';
+import 'package:tracker/train/coach/change.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
@@ -17,10 +18,11 @@ import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart' show authoredWeekFor;
 import 'package:tracker/train/programme.dart' show snapshotOf;
-import 'package:tracker/train/coach/turn.dart' show weekdayName;
+import 'package:tracker/train/coach/turn.dart' show dateWords, weekdayName;
 
 /// Meals kept, in days.
 const int mealDays = 14;
@@ -47,17 +49,23 @@ class Applied {
 }
 
 class _Refused implements Exception {
-  const _Refused(this.reason);
+  const _Refused(this.reason, [this.hint]);
   final String reason;
+
+  /// What would have been taken, for a refusal that can say.
+  final String? hint;
 }
 
 /// [actions] applied to [state] in order. [table] is the programme's plan
 /// for today and the 13 days after (refs set, no authored week applied),
 /// which a week is copied from the first time an action changes one of its
 /// sessions. [newMessageId] names the messages a verdict or commendation
-/// writes. A notification may name none of [habits]. Each applied action
-/// but a verdict or commendation (those stay, Jack's call) leaves an
-/// [UndoRecord].
+/// writes. A notification may name none of [habits]. A step's load must be
+/// one of [loads], where the person set their kit's up; a `load` refusal's
+/// summary names the two nearest. [live] is the session under way on a turn
+/// from the player, whose own changes the player takes: in a reply to a
+/// breach nothing here applies but a note. Each applied action but a verdict or
+/// commendation (those stay, Jack's call) leaves an [UndoRecord].
 Applied applyActions({
   required CoachState state,
   required List<CoachAction> actions,
@@ -67,19 +75,44 @@ Applied applyActions({
   required List<SessionLog> logs,
   required String Function() newMessageId,
   Iterable<String> habits = const <String>[],
+  CoachLoads? loads,
+  LiveContext? live,
+  bool inPounds = false,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   final List<ExtraMessage> extra = <ExtraMessage>[];
   for (final CoachAction a in actions) {
-    final String? stateless = checkAction(a, menu, now, habits: habits);
+    final String? stateless = checkAction(
+      a,
+      menu,
+      now,
+      habits: habits,
+      loads: loads,
+      live: live,
+    );
     if (stateless != null) {
       outcomes.add(
-        ActionOutcome(type: a.type, applied: false, reason: stateless),
+        ActionOutcome(
+          type: a.type,
+          applied: false,
+          reason: stateless,
+          summary: stateless == 'load' && a is SetWeek
+              ? loadHint(
+                  <StepSpec>[
+                    for (final PlacedSession p in a.sessions)
+                      ...p.session.steps,
+                  ],
+                  menu,
+                  loads,
+                )
+              : null,
+        ),
       );
       continue;
     }
     try {
+      OutcomeChange? change;
       var (CoachState next, String summary, ExtraMessage? message) = _apply(
         s,
         a,
@@ -88,6 +121,9 @@ Applied applyActions({
         table,
         logs,
         newMessageId,
+        loads,
+        inPounds,
+        (OutcomeChange c) => change = c,
       );
       final Map<String, Object?> changes = _changes(s, next);
       String? undo;
@@ -119,11 +155,19 @@ Applied applyActions({
           summary: summary,
           undo: undo,
           link: a is SuggestPurchase ? a.url : null,
+          what: change?.what,
+          was: change?.was,
+          now: change?.now,
         ),
       );
     } on _Refused catch (r) {
       outcomes.add(
-        ActionOutcome(type: a.type, applied: false, reason: r.reason),
+        ActionOutcome(
+          type: a.type,
+          applied: false,
+          reason: r.reason,
+          summary: r.hint,
+        ),
       );
     }
   }
@@ -290,6 +334,9 @@ String _day(DateTime d) => weekdayName(d);
   List<ScheduledSession> table,
   List<SessionLog> logs,
   String Function() newMessageId,
+  CoachLoads? loads,
+  bool inPounds,
+  void Function(OutcomeChange change) tell,
 ) {
   final DateTime today = startOfDay(now);
   switch (a) {
@@ -341,9 +388,17 @@ String _day(DateTime d) => weekdayName(d);
         setAt: now,
         why: why,
       );
+      tell(
+        OutcomeChange(
+          what: 'Week of ${dateWords(weekStart)}',
+          now: sessions.length == 1
+              ? '1 session'
+              : '${sessions.length} sessions',
+        ),
+      );
       return (
         _withWeek(s, week),
-        '${sessions.length} sessions set for the week of ${_dateWord(weekStart)}',
+        '${sessions.length} sessions set for the week of ${dateWords(weekStart)}',
         null,
       );
 
@@ -374,6 +429,13 @@ String _day(DateTime d) => weekdayName(d);
       t = t.copyWith(
         moves: <MoveRecord>[...t.moves, MoveRecord(session, moved, now)],
       );
+      tell(
+        OutcomeChange(
+          what: p.snapshot.spec.title,
+          was: _day(session.day),
+          now: _day(to),
+        ),
+      );
       return (t, 'Moved ${p.snapshot.spec.title} to ${_day(to)}', null);
 
     case SkipSession(
@@ -393,8 +455,16 @@ String _day(DateTime d) => weekdayName(d);
             closedAt: now,
             skip: owed ? SkipKind.owed : SkipKind.excused,
             skipWhy: why,
+            miss: missCostFor(t.intake),
           ),
         ],
+      );
+      tell(
+        OutcomeChange(
+          what: p.snapshot.spec.title,
+          was: _day(session.day),
+          now: owed ? 'Skipped, owed' : 'Excused',
+        ),
       );
       return (
         t,
@@ -414,30 +484,19 @@ String _day(DateTime d) => weekdayName(d);
       if (!spec.steps.any((StepSpec x) => x.variant == from)) {
         throw const _Refused('not_in_session');
       }
-      StepSpec swap(StepSpec x) => x.variant == from
-          ? StepSpec(
-              variant: to,
-              name: menu[to]?.name,
-              sets: x.sets,
-              reps: x.reps,
-              restSec: x.restSec,
-              seconds: x.seconds,
-              zone: x.zone,
-            )
-          : x;
-      final SessionSpec changed = SessionSpec(
-        kind: spec.kind,
-        title: spec.title,
-        warmup: spec.warmup.map(swap).toList(),
-        groups: <GroupSpec>[
-          for (final GroupSpec g in spec.groups)
-            GroupSpec(rounds: g.rounds, steps: g.steps.map(swap).toList()),
-        ],
-        cooldown: spec.cooldown.map(swap).toList(),
-        why: spec.why,
+      final SessionSpec changed = spec.withSteps(
+        (int _, StepSpec x) =>
+            x.variant == from ? x.swappedTo(to, menu[to]?.name) : x,
+      );
+      tell(
+        OutcomeChange(
+          what: spec.title,
+          was: menu[from]?.name ?? from,
+          now: menu[to]?.name ?? to,
+        ),
       );
       return (
-        _replaced(t, p, changed, menu),
+        _replaced(t, p, changed, menu, loads),
         'Swapped ${menu[from]?.name ?? from} for ${menu[to]?.name ?? to} '
             'in ${spec.title}',
         null,
@@ -448,55 +507,47 @@ String _day(DateTime d) => weekdayName(d);
       final PlannedSession p = _find(t, a.session);
       final SessionSpec spec = p.snapshot.spec;
       if (a.step >= spec.steps.length) throw const _Refused('no_step');
-      int index = 0;
       StepSpec? changedStep;
-      StepSpec adjust(StepSpec x) {
-        if (index++ != a.step) return x;
-        return changedStep = StepSpec(
-          variant: x.variant,
-          name: x.name,
-          sets: a.sets ?? x.sets,
-          reps: a.reps ?? x.reps,
-          restSec: a.restSec ?? x.restSec,
-          seconds: a.seconds ?? x.seconds,
-          zone: a.zone ?? x.zone,
-          cue: x.cue,
-        );
-      }
-
-      final List<StepSpec> warmup = spec.warmup.map(adjust).toList();
-      final List<GroupSpec> groups = <GroupSpec>[
-        for (final GroupSpec g in spec.groups)
-          () {
-            final List<StepSpec> steps = g.steps.map(adjust).toList();
-            final bool holds = steps.any(
-              (StepSpec x) => identical(x, changedStep),
-            );
-            return GroupSpec(
-              rounds: holds && a.rounds != null ? a.rounds! : g.rounds,
-              steps: steps,
-            );
-          }(),
-      ];
-      if (a.rounds != null &&
-          changedStep != null &&
-          !groups.any(
-            (GroupSpec g) =>
-                g.steps.any((StepSpec x) => identical(x, changedStep)),
-          )) {
+      final SessionSpec changed = spec.withSteps(
+        (int index, StepSpec x) =>
+            index == a.step ? changedStep = adjusted(x, a) : x,
+        rounds: (int _, GroupSpec g, List<StepSpec> steps) =>
+            a.rounds != null &&
+                steps.any((StepSpec x) => identical(x, changedStep))
+            ? a.rounds!
+            : g.rounds,
+      );
+      // A warm-up step has no group to repeat. A cool-down step's rounds
+      // are passed over, as they always were.
+      if (a.rounds != null && a.step < spec.warmup.length) {
         throw const _Refused('rounds');
       }
-      final List<StepSpec> cooldown = spec.cooldown.map(adjust).toList();
-      final SessionSpec changed = SessionSpec(
-        kind: spec.kind,
-        title: spec.title,
-        warmup: warmup,
-        groups: groups,
-        cooldown: cooldown,
-        why: spec.why,
-      );
+      if (changedStep case final StepSpec after) {
+        final StepSpec before = spec.steps[a.step];
+        int? rounds(SessionSpec x) {
+          int at = a.step - x.warmup.length;
+          for (final GroupSpec g in x.groups) {
+            if (at < 0) break;
+            if (at < g.steps.length) return g.rounds;
+            at -= g.steps.length;
+          }
+          return null;
+        }
+
+        if (doseChange(
+              before,
+              after,
+              name: after.name ?? menu[after.variant]?.name ?? 'A step',
+              roundsWas: rounds(spec),
+              roundsNow: rounds(changed),
+              inPounds: inPounds,
+            )
+            case final OutcomeChange c) {
+          tell(c);
+        }
+      }
       return (
-        _replaced(t, p, changed, menu),
+        _replaced(t, p, changed, menu, loads),
         'Changed ${changedStep?.name ?? menu[changedStep!.variant]?.name ?? 'a step'} '
             'in ${spec.title}',
         null,
@@ -630,7 +681,7 @@ String _day(DateTime d) => weekdayName(d);
             VerdictRecord(week: week, grade: grade, at: now, messageId: id),
           ],
         ),
-        'Week of ${_dateWord(week)}: ${grade.letter}',
+        'Week of ${dateWords(week)}: ${grade.letter}',
         ExtraMessage(
           id,
           CoachMessage(
@@ -815,7 +866,7 @@ String _day(DateTime d) => weekdayName(d);
           ],
           nextCommitment: s.nextCommitment + 1,
         ),
-        'Holding you to: $what, by ${_day(by)} ${_dateWord(by)}',
+        'Holding you to: $what, by ${_day(by)} ${dateWords(by)}',
         null,
       );
 
@@ -847,7 +898,7 @@ String _day(DateTime d) => weekdayName(d);
           ),
           nextRetest: s.nextRetest + numbered.length,
         ),
-        'Block set: $weeks weeks from ${_day(start)} ${_dateWord(start)}',
+        'Block set: $weeks weeks from ${_day(start)} ${dateWords(start)}',
         null,
       );
 
@@ -883,6 +934,9 @@ String _day(DateTime d) => weekdayName(d);
     case EndSession():
       throw const _Refused('no_live');
 
+    case Decide():
+      throw const _Refused('no_breach');
+
     case RefusedAction(:final String reason):
       throw _Refused(reason);
   }
@@ -909,23 +963,6 @@ String _price(double price, String currency) {
   }[currency];
   return sign == null ? '$amount $currency' : '$sign$amount';
 }
-
-const List<String> _months = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-String _dateWord(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
 /// The table's sessions of the week starting [monday], as the coach's.
 List<PlannedSession> _tableWeek(
@@ -1006,9 +1043,15 @@ CoachState _replaced(
   PlannedSession p,
   SessionSpec spec,
   CoachMenu menu,
+  CoachLoads? loads,
 ) {
-  final String? why = checkSession(spec, menu);
-  if (why != null) throw _Refused(why);
+  final String? why = checkSession(spec, menu, loads: loads);
+  if (why != null) {
+    throw _Refused(
+      why,
+      why == 'load' ? loadHint(spec.steps, menu, loads) : null,
+    );
+  }
   final PlannedSession next = PlannedSession(
     p.ref,
     SessionSnapshot(
@@ -1056,26 +1099,8 @@ int _highestOrdinal(
 /// A coach's session placed under [ref], its names filled in from the menu
 /// so the snapshot reads even if a variant is withdrawn.
 PlannedSession _placed(SessionSpec spec, SessionRef ref, CoachMenu menu) {
-  StepSpec named(StepSpec x) => StepSpec(
-    variant: x.variant,
-    name: menu[x.variant]?.name ?? x.name,
-    sets: x.sets,
-    reps: x.reps,
-    restSec: x.restSec,
-    seconds: x.seconds,
-    zone: x.zone,
-    cue: x.cue,
-  );
-  final SessionSpec filled = SessionSpec(
-    kind: spec.kind,
-    title: spec.title,
-    warmup: spec.warmup.map(named).toList(),
-    groups: <GroupSpec>[
-      for (final GroupSpec g in spec.groups)
-        GroupSpec(rounds: g.rounds, steps: g.steps.map(named).toList()),
-    ],
-    cooldown: spec.cooldown.map(named).toList(),
-    why: spec.why,
+  final SessionSpec filled = spec.withSteps(
+    (int _, StepSpec x) => x.copyWith(name: menu[x.variant]?.name),
   );
   final DateTime d = ref.day;
   return PlannedSession(
@@ -1086,4 +1111,38 @@ PlannedSession _placed(SessionSpec spec, SessionRef ref, CoachMenu menu) {
       minutes: estimateMinutes(spec, menu),
     ),
   );
+}
+
+/// [x] with [a]'s doses, load and bounds; a sequence of moves keeps its
+/// shares of a new time (`movesFor`).
+StepSpec adjusted(StepSpec x, AdjustDose a) => x.copyWith(
+  sets: a.sets,
+  reps: a.reps,
+  restSec: a.restSec,
+  seconds: a.seconds,
+  zone: a.zone,
+  kg: a.kg,
+  bounds: a.bounds,
+  moves: a.seconds == null ? null : movesFor(x.moves, a.seconds!),
+);
+
+String _kgWord(double kg) => kg == kg.roundToDouble() ? '${kg.round()}' : '$kg';
+
+/// What a `load` refusal says beside its code: the first of [steps] whose
+/// load the kit cannot be set to, with the two nearest it can. Null when
+/// no step is at fault that way (a load on an exercise that takes none).
+String? loadHint(List<StepSpec> steps, CoachMenu menu, CoachLoads? loads) {
+  for (final StepSpec step in steps) {
+    final double? kg = step.kg;
+    final MenuItem? item = menu[step.variant];
+    final LoadKind? kind = item?.load;
+    final List<double>? list = loads?[kind];
+    if (kg == null || kind == null || list == null) continue;
+    if (loads!.allows(kind, kg)) continue;
+    final List<double> near = nearestLoads(list, kg);
+    if (near.isEmpty) return '${item!.name}: the kit has no load for it';
+    return '${item!.name}: ${_kgWord(kg)} kg is not a load the kit makes; '
+        'nearest ${near.map(_kgWord).join(' or ')} kg';
+  }
+  return null;
 }

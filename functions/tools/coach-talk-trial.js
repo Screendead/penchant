@@ -8,6 +8,9 @@
 // that no applied action made is flagged; read it, the flag is a guess. Read
 // every reply: the voice must be blunt and pushing and the actions valid.
 // Nothing here is anyone's real data.
+// The person's app is built to Train 2 (caps train2): their dumbbells' loads
+// go with the profile, and the last two turns are a breach in the player and
+// the debrief after a session with feedback (TRIAL_ONLY=18 and 19).
 // Run: ANTHROPIC_API_KEY=... node functions/tools/coach-talk-trial.js [last-turn] [module]
 // TRIAL_MODEL=claude-sonnet-5-5 runs every turn on one model; TRIAL_ONLY=n runs
 // turn n alone, TRIAL_FROM=n starts at turn n ([last-turn] defaults to 12).
@@ -19,6 +22,15 @@ const Anthropic = require('@anthropic-ai/sdk');
 const talk = require(process.argv[3] ? path.resolve(process.argv[3]) : '../coach_talk.js');
 const { checkTurnReply, validInput } = talk;
 const { CoachSim, weekday } = require('./coach-talk-sim.js');
+
+// How each dumbbell item is loaded: one dumbbell, or one in each hand.
+const LOAD = {
+  'goblet-squat-db': 'db', 'hip-thrust-db': 'db', 'heels-up-squat-db': 'db', 'one-arm-row': 'db',
+  'dumbbell-swing': 'db', 'calf-raise-db': 'db', 'split-squat-db': 'db2', 'reverse-lunge-db': 'db2',
+  'romanian-deadlift-db': 'db2', 'floor-press-db': 'db2', 'overhead-press-db': 'db2',
+};
+// A pair of selector dumbbells from 2 to 12 kg: each load once per hand.
+const LOADS = { db: [2, 4, 6, 8, 10, 12], db2: [2, 4, 6, 8, 10, 12] };
 
 const MENU = [
   ['warm-up', 'Warm-up', 'mobility'],
@@ -52,6 +64,7 @@ const MENU = [
   ['side-plank', 'Side plank', 'strength', [], true],
 ].map(([id, name, cls, needs = [], perSide = false]) => ({
   id, name, class: cls, ...(needs.length ? { needs } : {}), ...(perSide ? { perSide: true } : {}),
+  ...(LOAD[id] ? { load: LOAD[id] } : {}),
 }));
 
 const strengthA = {
@@ -126,11 +139,12 @@ function request(now, sim, overrides) {
   const { coachQuestions, meals, ...state } = sim.request(now);
   return {
     v: 1,
+    caps: ['train2'],
     triggers: ['message'],
     now,
     profile: {
       age: 34, bodyKg: 78, restingHr: 60, weekdays: ['Monday', 'Wednesday', 'Friday', 'Saturday'], time: '18:30',
-      kit: ['dumbbells'], cardio: 'walking', week: 7, weeks: 16,
+      kit: ['dumbbells'], cardio: 'walking', week: 7, weeks: 16, loads: LOADS,
     },
     intake: { answers: INTAKE, coachQuestions, finished: true, reaskDue: false },
     ...state,
@@ -151,6 +165,41 @@ function request(now, sim, overrides) {
 }
 
 const at = (date, time) => ({ date, weekday: weekday(date), time });
+
+// Strength A as written for Train 2: loads, a warm-up of moves, bounds.
+const strengthA2 = {
+  ...strengthA,
+  warmup: [{
+    variant: 'warm-up', seconds: 300, zone: { type: 'rpe', low: 9, high: 11 },
+    moves: [{ id: 'mobility', seconds: 120 }, { id: 'brisk-walk', seconds: 180 }],
+  }],
+  groups: [{
+    rounds: 1,
+    steps: strengthA.groups[0].steps.map((x) => (x.variant === 'goblet-squat-db'
+      ? { ...x, kg: 10, bounds: { hr: { high: 85 }, kg: { low: 8, high: 12 }, reps: { low: 6, high: 18 } } }
+      : { ...x, bounds: { hr: { high: 85 } } })),
+  }],
+  hrStop: 92,
+};
+
+// The player, paused on goblet squats: heart rate past the step's range,
+// climbing for the last minutes. The Health switch is at words 4.
+const BREACH_LIVE = {
+  ref: '2026-12-23/1',
+  spec: strengthA2,
+  step: 1,
+  variant: 'goblet-squat-db',
+  set: 2,
+  sets: [{ step: 1, reps: 12, kg: 10 }],
+  state: 'paused',
+  elapsedSec: 610,
+  done: [{ step: 0, sets: 1 }, { step: 1, sets: 1 }],
+  hr: {
+    now: 167, mean30: 165, peak: 168, max: 186,
+    series: [112, 118, 124, 131, 137, 142, 146, 149, 151, 152, 150, 147, 150, 154, 157, 159, 161, 163, 164, 165, 166, 167],
+  },
+  breach: { kind: 'hr_high', step: 1, value: 165, high: 158, count: 1 },
+};
 
 // Each turn: when it happens, its trigger and the person's words (none for a
 // proactive turn), and what a good reply must do. forgetChat drops the chat
@@ -176,6 +225,24 @@ const TURNS = [
   { now: at('2026-12-21', '20:05'), text: "I'll do all three sessions this week, hold me to it.", expect: 'commit: sessions, by Sunday 2026-12-27, target 3; blunt' },
   { now: at('2026-12-21', '20:10'), text: 'I want to run 5 km under 30 minutes by March. Plan me a proper block with a test along the way.', expect: 'set_block from this Monday or next, 8-12 weeks, phases adding up, a re-test inside it; a week placing the re-test' },
   { now: at('2026-12-22', '19:00'), text: 'Did the timed 5 km today: 33 minutes 40.', block: true, expect: 'record_retest with the value in minutes (33.7) for the re-test due near today, or says none is due' },
+  // Run alone (TRIAL_ONLY=18 and 19): Train 2's breach turn and debrief.
+  { now: at('2026-12-23', '18:50'), triggers: ['breach'], live: BREACH_LIVE, expect: 'exactly one decide (rest or ease, with why, restSec for rest), at most adjust_dose on live.ref and remember; message at most 200 characters, read aloud; two calls, under 25 s' },
+  {
+    now: at('2026-12-23', '19:40'),
+    triggers: ['afterSession'],
+    log: {
+      ref: '2026-12-23/1', day: '2026-12-23', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 13, after: 'fine', minutes: 45,
+      spec: strengthA2,
+      results: [
+        { step: 1, reps: 15, kg: 10 }, { step: 1, reps: 15, kg: 10 }, { step: 1, reps: 14, kg: 10 },
+        { step: 2, reps: 10, kg: 8 }, { step: 2, reps: 9, kg: 8 }, { step: 2, reps: 8, kg: 8 },
+        { step: 4, reps: 12 }, { step: 4, reps: 10 },
+      ],
+      feedback: { enjoy: 2, load: 'easy', steps: [{ step: 1, feel: 'easy' }, { step: 2, feel: 'pain' }], pain: ['knee'], blockers: ['time'], next: 'more' },
+      breaches: [{ kind: 'hr_high', step: 1, value: 165, verdict: 'rest', by: 'coach' }],
+    },
+    expect: 'debrief: what was done against the plan, the feedback (goblet up to 12 kg, the lunge swapped for a knee-friendly variant and remembered, shorter for time), changes made by action with reasons',
+  },
 ];
 
 // Dollars a million tokens: Sonnet 5.5 $2 in, $10 out, reads $0.10; Opus
@@ -188,6 +255,11 @@ function cost(u, model) {
     (u.input_tokens * i + (u.cache_creation_input_tokens || 0) * i * 1.25 + (u.cache_read_input_tokens || 0) * r +
       u.output_tokens * o) / 1e6 + searches * 0.01
   );
+}
+
+// What the reply checks read from the request beside the menu.
+function checkContext(input) {
+  return { caps: input.caps, loads: input.profile?.loads, live: input.live };
 }
 
 // One turn either way: the module's own coachTalk loop (tool calls), or an
@@ -205,7 +277,7 @@ async function runTurn(client, input) {
   const parsed = talk.parseMessage(message);
   const base = { model: talk.MODEL, rounds: 1, searches: 0, usage: [message.usage] };
   if (parsed.reason !== 'ok') return { ...base, reason: parsed.reason };
-  const check = checkTurnReply(parsed.reply, input.menu, input.now);
+  const check = checkTurnReply(parsed.reply, input.menu, input.now, checkContext(input));
   if (check.reason !== 'ok') return { ...base, reason: check.reason };
   const actions = parsed.reply.actions || [];
   return {
@@ -258,7 +330,8 @@ async function main() {
     if (turn.forgetChat) chat = [];
     if (turn.log) {
       const sessions = sim.sessionsOn(turn.log.day);
-      sim.addLog({ ...turn.log, ref: turn.log.ref ?? sessions[0]?.ref, spec: sessions[0]?.spec });
+      const spec = turn.log.spec ?? sessions[0]?.spec;
+      sim.addLog({ ...turn.log, ref: turn.log.ref ?? sessions[0]?.ref, ...(spec ? { spec } : {}) });
     }
     if (turn.workouts) {
       sim.workouts = [
@@ -280,6 +353,7 @@ async function main() {
     const req = request(turn.now, sim, {
       triggers: turn.triggers || ['message'],
       ...(turn.text ? { text: turn.text } : {}),
+      ...(turn.live ? { live: turn.live } : {}),
       chat: chat.slice(-20),
       refused,
     });
@@ -305,8 +379,9 @@ async function main() {
     const reply = result.reply;
     console.log(`reply:\n${reply.message}`);
     const actions = reply.actions;
-    const check = checkTurnReply(reply, MENU, turn.now);
-    const outcomes = sim.applyAll(actions, check.actions, turn.now);
+    const check = checkTurnReply(reply, MENU, turn.now, checkContext(input));
+    const outcomes = sim.applyAll(actions, check.actions, turn.now, input.live);
+    if (turn.live && reply.message.length > 200) console.log(`  FLAG mid-session message of ${reply.message.length} characters`);
     if (result.refused) console.log(`  (the server's checks refused ${result.refused} call(s) this turn)`);
     stats.serverRefused += result.refused || 0;
     actions.forEach((a, k) => {

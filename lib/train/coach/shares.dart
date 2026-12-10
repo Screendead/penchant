@@ -22,7 +22,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
-import 'package:tracker/train/coach.dart' show CoachHealth, coachHealthProvider;
+import 'package:tracker/train/coach/coach_health.dart';
 import 'package:tracker/train/coach/actions.dart' show mondayOf;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -73,7 +73,7 @@ final coachHealthShareProvider = FutureProvider.autoDispose<CoachHealthShare?>((
     }
   }
   Map<DateTime, double> weight = const <DateTime, double>{};
-  if (words >= coachHealthWords &&
+  if (words >= coachHealthDetailWords &&
       defaultTargetPlatform != TargetPlatform.macOS) {
     final DateTime today = ref.watch(todayProvider);
     final HealthSource source = ref.watch(healthSourceProvider);
