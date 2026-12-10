@@ -67,10 +67,11 @@ class EntryFoodCard extends StatelessWidget {
 /// In place of the card on an entry with no food, of a habit that could have
 /// one.
 class EntryAddFood extends StatelessWidget {
-  const EntryAddFood({super.key, required this.onTap});
+  const EntryAddFood({super.key, required this.onTap, this.label = add});
 
-  static const String label = 'Add the food';
+  static const String add = 'Add the food or drink';
 
+  final String label;
   final VoidCallback? onTap;
 
   @override

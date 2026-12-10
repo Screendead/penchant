@@ -8,28 +8,11 @@ import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
-import 'package:tracker/train/food/ui/count_chips.dart';
+import 'package:tracker/train/food/ui/count_edits.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/widgets/bead_painter.dart';
-
-/// What the person says a food counts as: [size] of it is each of [habits]
-/// by its amount, it is the usual of each in [usual], and the coach may not
-/// see the taps of each in [unshared].
-@immutable
-class CountsAnswer {
-  const CountsAnswer({
-    required this.size,
-    this.habits = const <CountedHabit>[],
-    this.usual = const <String>{},
-    this.unshared = const <String>{},
-  });
-
-  final double size;
-  final List<CountedHabit> habits;
-  final Set<String> usual;
-  final Set<String> unshared;
-}
 
 /// What a food counts as, asked once and changed here later
 /// (docs/fitness/one-event.md, "Asked once").
@@ -57,7 +40,6 @@ class CountsSheet extends ConsumerStatefulWidget {
   final Map<String, String> usuals;
   final ValueChanged<CountsAnswer> onSave;
 
-  static const int most = 4;
   static const String question = 'What does it count as?';
   static const String sizeQuestion = 'How much of it is one?';
   static const String usualQuestion = 'Is it your usual?';
@@ -71,7 +53,7 @@ class CountsSheet extends ConsumerStatefulWidget {
       'told that the day’s total leaves something out.';
   static const String save = 'Save for next time';
   static const String none = 'None of these';
-  static const String mostFoot = 'It can count as up to $most.';
+  static const String mostFoot = 'It can count as up to $maxFoodHabits.';
   static const Key sizeKey = ValueKey<String>('counts-size');
 
   @override
@@ -83,8 +65,8 @@ class _CountsSheetState extends ConsumerState<CountsSheet> {
   // share of it.
   late final double _first = widget.initial.habits.firstOrNull?.amount ?? 1;
   late final Map<String, double> _amounts = <String, double>{
-    for (final CountedHabit c in widget.initial.habits)
-      c.habit: (c.amount ?? 1) / _first,
+    for (final HabitAmount h in widget.initial.habits)
+      h.habit: h.amount / _first,
   };
   late final double _one = widget.initial.size / _first;
   late final TextEditingController _size = TextEditingController(
@@ -124,8 +106,9 @@ class _CountsSheetState extends ConsumerState<CountsSheet> {
     widget.onSave(
       CountsAnswer(
         size: one,
-        habits: <CountedHabit>[
-          for (final Vice v in _chosen) (habit: v.id, amount: _amounts[v.id]!),
+        habits: <HabitAmount>[
+          for (final Vice v in _chosen)
+            HabitAmount(v.id, countOf(_amounts[v.id]!)),
         ],
         usual: _usual,
         unshared: _unshared,
@@ -140,7 +123,7 @@ class _CountsSheetState extends ConsumerState<CountsSheet> {
     final List<Vice> all = ref.watch(viceListProvider).value ?? widget.habits;
     final Map<String, HabitMark> marks = habitMarks(all);
     final List<Vice> chosen = _chosen;
-    final bool full = chosen.length >= CountsSheet.most;
+    final bool full = chosen.length >= maxFoodHabits;
     final TextStyle small = DialTypeScale.bodyS.copyWith(color: colors.muted);
     Widget head(String words) => Semantics(
       header: true,

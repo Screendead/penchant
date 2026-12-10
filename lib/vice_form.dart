@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +18,17 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/health_write/health_write.dart';
 import 'package:tracker/label/label_sheet.dart';
 import 'package:tracker/label/label_source.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/habit_summary_provider.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/ui/count_chips.dart';
+import 'package:tracker/train/food/ui/entry_food.dart';
+import 'package:tracker/train/food/ui/event_flow.dart';
+import 'package:tracker/train/food/ui/event_words.dart';
+import 'package:tracker/train/food/ui/pick_food.dart';
+import 'package:tracker/train/intake/intake_store.dart' show IntakeSave;
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
@@ -30,6 +42,12 @@ import 'package:tracker/widgets/tap_away.dart';
 
 // Adds a vice, or with [vice] edits that one.
 class ViceForm extends ConsumerStatefulWidget {
+  static const String usualFoodLabel = 'Usual food or drink';
+  static const String usualFoodAdd = 'Choose what it usually is';
+  static const String usualFoodHelp =
+      'Goes with each tap of this habit, and into your food log.';
+  static const String usualFoodClear = 'No usual';
+
   const ViceForm({super.key, this.vice});
 
   static const String lockedMessage =
@@ -161,6 +179,10 @@ class _ViceFormState extends ConsumerState<ViceForm> {
   late final ({TextEditingController controller, double? stored}) caffeine =
       _strengthText(opened?.strength?.caffeineMg);
   bool saving = false;
+
+  // The usual food chosen here; null with [usualEdited] for none.
+  FoodAmount? usualPicked;
+  bool usualEdited = false;
 
   static ({TextEditingController controller, double? stored}) _strengthText(
     double? stored,
@@ -376,6 +398,16 @@ class _ViceFormState extends ConsumerState<ViceForm> {
       }
       final String? viceID = vice?.id ?? write?.id;
       if (viceID != null) {
+        if (usualEdited) {
+          unawaited(
+            setHabitUsual(
+              ref.read(oneEventProvider),
+              ref.read(coachStateProvider).value ?? const CoachState(),
+              viceID,
+              usualPicked,
+            ).then((IntakeSave saved) => saySave(messenger, saved)),
+          );
+        }
         await _applyHealthWrite(user.uid, viceID, strength, messenger);
       }
       if (mounted) {
@@ -571,6 +603,10 @@ class _ViceFormState extends ConsumerState<ViceForm> {
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
               const SizedBox(height: 20),
+              if (_usualFood(context) case final Widget usual) ...<Widget>[
+                usual,
+                const SizedBox(height: 20),
+              ],
               _strengthField(context),
               const SizedBox(height: 20),
               _lineField(context),
@@ -767,6 +803,74 @@ class _ViceFormState extends ConsumerState<ViceForm> {
           const SizedBox(height: DialSpace.xs),
           Text(ViceForm.healthWriteFootnote, style: muted),
         ],
+      ],
+    );
+  }
+
+  // Only for what is eaten or drunk, or a habit that already has one.
+  Widget? _usualFood(BuildContext context) {
+    final CoachState? state = ref.watch(coachStateProvider).value;
+    final FoodAmount? shown = usualEdited
+        ? usualPicked
+        : switch (opened == null ? null : state?.usualOf(opened!.id)) {
+            (:final Usual usual, :final Food food) => (
+              food: food,
+              amount: usual.amount,
+              unit: usual.unit,
+            ),
+            null => null,
+          };
+    if (shown == null && !goesWithFood(category)) return null;
+    final DialColors colors = DialColors.of(context);
+    Future<void> pick() async {
+      final FoodAmount? picked = await askForFood(
+        context,
+        title: ViceForm.usualFoodLabel,
+        picked: shown?.food.name,
+      );
+      if (picked == null || !mounted) return;
+      setState(() {
+        usualEdited = true;
+        usualPicked = picked;
+      });
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          ViceForm.usualFoodLabel,
+          style: DialTypeScale.bodyS.copyWith(color: colors.muted),
+        ),
+        const SizedBox(height: DialSpace.xs),
+        if (shown == null)
+          EntryAddFood(label: ViceForm.usualFoodAdd, onTap: pick)
+        else
+          EntryFoodCard(
+            title: shown.title,
+            figures: shown.figures(),
+            also: <CountedHabit>[
+              for (final CountedHabit c in habitsOf(shown.food))
+                if (c.habit != opened?.id) c,
+            ],
+            onTap: pick,
+          ),
+        const SizedBox(height: DialSpace.xs),
+        Text(
+          ViceForm.usualFoodHelp,
+          style: DialTypeScale.bodyS.copyWith(color: colors.muted),
+        ),
+        if (shown != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => setState(() {
+                usualEdited = true;
+                usualPicked = null;
+              }),
+              child: const Text(ViceForm.usualFoodClear),
+            ),
+          ),
       ],
     );
   }

@@ -3,14 +3,17 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
-import 'package:tracker/train/food/ui/food_day.dart';
+import 'package:tracker/train/food/ui/event_flow.dart' show sayEdit;
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/widgets/undo_bar.dart';
@@ -26,12 +29,14 @@ import 'package:tracker/writes/tracker_writes.dart';
 class FoodEdits {
   FoodEdits(WidgetRef ref, BuildContext context)
     : _messenger = ScaffoldMessenger.of(context),
+      _events = ref.read(oneEventProvider),
       _meals = ref.read(mealStoreProvider),
       _rejected = ref.read(rejectedWritesProvider.notifier),
       _state = ref.read(intakeStoreProvider),
       _uid = ref.read(userProvider).value?.uid;
 
   final ScaffoldMessengerState _messenger;
+  final OneEvent _events;
   final MealStore _meals;
   final RejectedWrites _rejected;
   final IntakeStore _state;
@@ -93,24 +98,46 @@ class FoodEdits {
     MealItem was,
     double? to,
   ) async {
-    final MealEntry? entry = withAmountAt(meal.entry, index, was, to);
-    if (entry == null) {
-      _say(changed);
-      return false;
-    }
-    if (!await _meal(meal.replaced(entry))) return false;
-    _say(
-      to == null
+    return sayEdit(
+      _messenger,
+      () => _events.editItem(meal, index, to),
+      done: to == null
           ? 'Took out ${was.name}'
           : '${was.name}: ${amountWords(to, was.unit)}',
-      onUndo: () => _meal(meal.replaced(meal.entry)),
     );
-    return true;
   }
 
-  Future<void> deleteMeal(LoggedMeal meal) async {
-    if (!await _meal(meal.removed, otherwise: notDeleted)) return;
-    _say('Meal deleted', onUndo: () => _meal(meal.restored));
+  Future<void> deleteMeal(LoggedMeal meal) => sayEdit(
+    _messenger,
+    () => _events.deleteMeal(meal),
+    done: 'Meal deleted',
+    failed: notDeleted,
+  );
+
+  /// Logs [meal], of several things, again as it was, at [now].
+  Future<bool> repeat(LoggedMeal meal, DateTime now) async {
+    final String id = _meals.newId();
+    final MealWrite again = MealWrite(
+      id,
+      createdAt: now,
+      creates: true,
+      entry: MealEntry(
+        day: startOfDay(now),
+        time: DateFormat('HH:mm', 'en').format(now),
+        text: meal.entry.text,
+        items: meal.entry.items,
+        at: now,
+        via: MealVia.food,
+      ),
+    );
+    if (!await _meal(again)) return false;
+    _say(
+      'Logged ${meal.entry.text}',
+      onUndo: () => _meal(
+        MealWrite(id, createdAt: now, creates: false, was: again.entry),
+      ),
+    );
+    return true;
   }
 
   Future<IntakeSave> _foods(

@@ -9,6 +9,8 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach/apply.dart' show mealDays;
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/ui/count_chips.dart';
+import 'package:tracker/train/food/ui/event_words.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
@@ -88,10 +90,10 @@ class _Meal extends ConsumerWidget {
     final MealEntry e = meal.entry;
     final Color muted = DialColors.of(context).muted;
     final String figures = mealFigures(e.totals.sum, est: e.est);
-    final bool allEst = e.items.every((MealItem i) => i.est);
+    final List<CountedHabit> counted = countedIn(e.items);
     final String detail = <String>[
       figures.isEmpty ? 'No figures' : figures,
-      if (e.est) allEst ? 'estimate' : 'part estimate',
+      ?restsOn(e.items),
     ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,6 +105,7 @@ class _Meal extends ConsumerWidget {
             ?e.time,
             e.text,
             spokenFigure(detail.replaceAll(' · ', ', ')),
+            ?countedWords(ref, counted),
           ].join(', '),
           excludeSemantics: true,
           onTap: onTap,
@@ -134,6 +137,7 @@ class _Meal extends ConsumerWidget {
                           style: foodTitle(context),
                         ),
                         Text(detail, style: foodSmall(context)),
+                        CountChips(counted, gap: 3),
                       ],
                     ),
                   ),
@@ -209,23 +213,28 @@ class _Items extends ConsumerWidget {
   );
 }
 
-class _Item extends StatelessWidget {
+class _Item extends ConsumerWidget {
   const _Item({required this.item, required this.onTap});
 
   final MealItem item;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final DialColors dial = DialColors.of(context);
     final String figures = mealFigures(item.nutrients, est: item.est);
     final String detail = <String>[
       figures.isEmpty ? 'No figures' : figures,
-      if (item.est) 'estimate',
+      ?restsOn(<MealItem>[item]),
     ].join(' · ');
+    final List<CountedHabit> counted = countedIn(<MealItem>[item]);
     return Semantics(
       button: onTap != null,
-      label: '${item.words}, ${spokenFigure(detail.replaceAll(' · ', ', '))}',
+      label: <String>[
+        item.words,
+        spokenFigure(detail.replaceAll(' · ', ', ')),
+        ?countedWords(ref, counted),
+      ].join(', '),
       hint: onTap == null ? null : 'Changes the amount',
       excludeSemantics: true,
       onTap: onTap,
@@ -248,6 +257,7 @@ class _Item extends StatelessWidget {
                         style: foodTitle(context).copyWith(fontSize: 14),
                       ),
                       Text(detail, style: foodSmall(context)),
+                      CountChips(counted, gap: 3),
                     ],
                   ),
                 ),

@@ -2,18 +2,26 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
 import 'package:tracker/train/coach/intake_bank.dart';
+import 'package:tracker/train/food/counts.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/ui/event_flow.dart' show saySave;
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
+import 'package:tracker/train/settings/tap_shares.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/ui/train_settings_rows.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -133,6 +141,34 @@ class _TrainCoachSettingsPageState
       if (!mounted) return;
     }
     await _coachEdit((CoachState c) => c.copyWith(seesCalendar: on));
+  }
+
+  Future<void> _shareTaps(Vice habit, bool on) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    saySave(
+      messenger,
+      await ref.read(oneEventProvider).setShared(habit.id, shared: on),
+    );
+  }
+
+  // Oldest first, as habits list everywhere: those a food goes with, and any
+  // kept back whose food is gone.
+  static List<Vice> _tapped(CoachState coach, List<Vice>? all) {
+    final Set<String> ids = <String>{
+      ...coach.usuals.keys,
+      ...coach.unshared,
+      for (final Food f in coach.foods)
+        for (final HabitAmount h in f.counts?.habits ?? const <HabitAmount>[])
+          h.habit,
+    };
+    final Map<String, HabitMark> marks = habitMarks(all ?? const <Vice>[]);
+    return <Vice>[
+      for (final Vice v in all ?? const <Vice>[])
+        if (ids.contains(v.id) && !v.archived) v,
+    ]..sort(
+      (Vice a, Vice b) =>
+          marks[a.id]!.creationIndex.compareTo(marks[b.id]!.creationIndex),
+    );
   }
 
   Widget _needsEmail(String label) => TrainSwitchRow(
@@ -263,6 +299,17 @@ class _TrainCoachSettingsPageState
           ),
         ),
         const SettingsFoot(TrainSettingsPage.coachFoot),
+        if (claude && coach != null) ...<Widget>[
+          settingsGap,
+          TapShares(
+            habits: _tapped(coach, ref.watch(viceListProvider).value),
+            marks: habitMarks(
+              ref.watch(viceListProvider).value ?? const <Vice>[],
+            ),
+            unshared: coach.unshared,
+            onChanged: coachWritable ? _shareTaps : null,
+          ),
+        ],
       ],
     );
   }
