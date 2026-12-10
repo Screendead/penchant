@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/read.dart';
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/nutrients.dart';
 
@@ -29,6 +30,8 @@ class MealItem {
     required this.est,
     required this.nutrients,
     this.saved = false,
+    this.counts,
+    this.guess = false,
   });
 
   final String name;
@@ -44,7 +47,14 @@ class MealItem {
   /// For the whole [amount].
   final Nutrients nutrients;
 
-  /// The same item at another amount of the same unit.
+  /// The entries it counts as; null when its food was never asked about.
+  final List<ItemCount>? counts;
+
+  /// Only what the habit usually goes with: nobody has said so.
+  final bool guess;
+
+  /// The same item at another amount of the same unit, its counts as they
+  /// were.
   MealItem withAmount(double to) => MealItem(
     name: name,
     saved: saved,
@@ -52,6 +62,19 @@ class MealItem {
     unit: unit,
     est: est,
     nutrients: nutrients.scaled(to / amount),
+    counts: counts,
+    guess: guess,
+  );
+
+  MealItem counting(List<ItemCount>? counts, {bool guess = false}) => MealItem(
+    name: name,
+    saved: saved,
+    amount: amount,
+    unit: unit,
+    est: est,
+    nutrients: nutrients,
+    counts: counts,
+    guess: guess,
   );
 
   /// "45 g Skyr".
@@ -64,6 +87,9 @@ class MealItem {
     'unit': unit.name,
     'est': est,
     'nutrients': nutrients.toJson(),
+    if (counts case final List<ItemCount> c)
+      'counts': <Object?>[for (final ItemCount x in c) x.toJson()],
+    if (guess) 'guess': true,
   };
 
   static MealItem? fromJson(Object? json) {
@@ -79,9 +105,21 @@ class MealItem {
       unit: unit,
       est: m['est'] != false,
       nutrients: Nutrients.fromJson(m['nutrients']),
+      counts: m['counts'] is List
+          ? listOf<ItemCount>(
+              m['counts'],
+              ItemCount.fromJson,
+              max: maxItemCounts,
+            )
+          : null,
+      guess: m['guess'] == true,
     );
   }
 }
+
+/// How a meal was logged when the person did not tell the coach: a [tap] in
+/// the tracker, or a [food] picked from the Log button.
+enum MealVia { tap, food }
 
 class MealEntry {
   const MealEntry({
@@ -90,6 +128,7 @@ class MealEntry {
     required this.items,
     required this.at,
     this.time,
+    this.via,
   });
 
   final DateTime day;
@@ -103,6 +142,12 @@ class MealEntry {
 
   /// When it was logged.
   final DateTime at;
+
+  /// Null when the person told the coach.
+  final MealVia? via;
+
+  /// A tap's meal that says it had no food, which nothing shows.
+  bool get settled => via == MealVia.tap && items.isEmpty;
 
   NutrientTotals get totals =>
       NutrientTotals.of(items.map((MealItem i) => i.nutrients));
@@ -121,6 +166,7 @@ class MealEntry {
     text: text ?? this.text,
     items: items ?? this.items,
     at: at,
+    via: via,
   );
 
   /// With the item at [index] changed to [item], or taken out when null.
@@ -138,6 +184,7 @@ class MealEntry {
     'text': text,
     'items': <Object?>[for (final MealItem i in items) i.toJson()],
     'at': instantOut(at),
+    'via': ?via?.name,
   };
 
   bool get fits => utf8.encode(jsonEncode(toJson())).length <= maxMealBytes;
@@ -155,6 +202,7 @@ class MealEntry {
       text: text,
       items: listOf<MealItem>(m['items'], MealItem.fromJson, max: maxMealItems),
       at: at,
+      via: byName(MealVia.values, m['via']),
     );
   }
 }
@@ -211,7 +259,7 @@ String _cut(String s, int max) {
 List<LoggedMeal> mealsOn(Iterable<LoggedMeal> meals, DateTime day) =>
     <LoggedMeal>[
       for (final LoggedMeal m in meals)
-        if (daysBetween(m.entry.day, day) == 0) m,
+        if (!m.entry.settled && daysBetween(m.entry.day, day) == 0) m,
     ]..sort((LoggedMeal a, LoggedMeal b) {
       final int byTime = (a.entry.time ?? '~').compareTo(b.entry.time ?? '~');
       return byTime != 0 ? byTime : a.createdAt.compareTo(b.createdAt);
@@ -234,6 +282,7 @@ class MealItemSpec {
     required this.unit,
     this.saved = false,
     this.nutrients,
+    this.another = false,
   });
 
   final String name;
@@ -244,6 +293,9 @@ class MealItemSpec {
   /// The estimate; null on a saved food, and where the one given did not
   /// read, which [refusal] then says.
   final Nutrients? nutrients;
+
+  /// One more than what is logged already: it is matched to nothing.
+  final bool another;
 
   /// What is wrong with it whatever foods are saved.
   String? get refusal {
@@ -262,6 +314,7 @@ class MealItemSpec {
     'amount': numberOut(amount),
     'unit': unit.name,
     if (!saved) 'nutrients': nutrients?.toJson(),
+    if (another) 'another': true,
   };
 
   static MealItemSpec? fromJson(Object? json) {
@@ -272,6 +325,7 @@ class MealItemSpec {
     final double? amount = amountIn(m['amount'], maxFoodAmount);
     final AmountUnit? unit = byName(AmountUnit.values, m['unit']);
     if (name == null || amount == null || unit == null) return null;
+    if (m['another'] != null && m['another'] != true) return null;
     if (saved ? m['nutrients'] != null : m['nutrients'] is! Map) return null;
     return MealItemSpec(
       name: name,
@@ -279,6 +333,7 @@ class MealItemSpec {
       amount: amount,
       unit: unit,
       nutrients: saved ? null : Nutrients.read(m['nutrients']),
+      another: m['another'] == true,
     );
   }
 

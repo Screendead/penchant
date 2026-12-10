@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:tracker/train/coach/read.dart';
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/nutrients.dart';
 
 const int maxFoods = 200;
@@ -50,6 +51,7 @@ class Food {
     this.serving,
     this.pack,
     this.photo,
+    this.counts,
   });
 
   /// Unique among the saved foods, whatever its case.
@@ -68,6 +70,9 @@ class Food {
 
   /// The album id of the photo its figures came from.
   final String? photo;
+
+  /// What it counts as; null until the person has been asked.
+  final FoodCounts? counts;
 
   /// [amount] of [as] in [unit]; null when the food has no such size, or is
   /// measured the other way.
@@ -91,6 +96,7 @@ class Food {
     double? pack,
     FoodSource? source,
     DateTime? at,
+    FoodCounts? counts,
   }) => Food(
     name: name ?? this.name,
     brand: brand,
@@ -101,6 +107,7 @@ class Food {
     source: source ?? this.source,
     at: at ?? this.at,
     photo: photo,
+    counts: counts ?? this.counts,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -113,6 +120,7 @@ class Food {
     'source': source.name,
     'at': instantOut(at),
     'photo': ?photo,
+    'counts': ?counts?.toJson(),
   };
 
   static Food? fromJson(Object? json) {
@@ -132,7 +140,44 @@ class Food {
       source: byName(FoodSource.values, m['source']) ?? FoodSource.estimate,
       at: at,
       photo: photo is String && photoIdPattern.hasMatch(photo) ? photo : null,
+      counts: FoodCounts.fromJson(m['counts']),
     );
+  }
+}
+
+/// What goes with one of a habit when nobody says: [amount] of the food
+/// called [food].
+class Usual {
+  const Usual({
+    required this.food,
+    required this.amount,
+    required this.unit,
+    required this.at,
+  });
+
+  final String food;
+  final double amount;
+  final AmountUnit unit;
+
+  /// When it was set: an entry made before has none.
+  final DateTime at;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'food': food,
+    'amount': numberOut(amount),
+    'unit': unit.name,
+    'at': instantOut(at),
+  };
+
+  static Usual? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final String? food = textIn(m['food'], maxFoodName);
+    final double? amount = amountIn(m['amount'], maxFoodAmount);
+    final AmountUnit? unit = byName(AmountUnit.values, m['unit']);
+    final DateTime? at = instantIn(m['at']);
+    return food == null || amount == null || unit == null || at == null
+        ? null
+        : Usual(food: food, amount: amount, unit: unit, at: at);
   }
 }
 
