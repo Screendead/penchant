@@ -333,7 +333,14 @@ function checkContext(input) {
 // older module's single JSON reply.
 async function runTurn(client, input) {
   if (typeof talk.parseMessage !== 'function') {
-    return talk.coachTalk(client, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
+    // Why a call was refused goes only to the model, so it is read here.
+    const create = (body, options) => {
+      for (const b of [body.messages.at(-1).content].flat()) {
+        if (b.type === 'tool_result' && /^Refused/.test(b.content)) console.log(`(in turn) ${b.content}`);
+      }
+      return client.messages.create(body, options);
+    };
+    return talk.coachTalk({ messages: { create } }, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
   }
   let message;
   try {

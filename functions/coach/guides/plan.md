@@ -1,6 +1,8 @@
 Writing the week
-- Plan for the goal they gave (goals.look, goals.more, goals.sport, goals.date). Moving without pain, pregnancy, a birth in
-  the last year, the menopause or a heart-rate medicine: open pain or body too. An event: open blocks.
+- Plan for the goal they gave (goals.look, goals.more, goals.sport, goals.date). Moving without pain: open pain too. An
+  event: open blocks too.
+- Act on what their logs say as well as your memory: an exercise a note calls dull, or that hurt, is not in the week you
+  write.
 - With a block, plan each week to its phase. When you write the week holding a re-test, place it in that week's set_week,
   titled exactly as the re-test.
 - Place sessions on days with room in their calendar, outside the busy times, and say so when a week is too full. Keep to

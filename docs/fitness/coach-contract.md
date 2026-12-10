@@ -38,7 +38,7 @@ verdict due, quiet, check-in, intake done, breach)
   (never strict: the full union compiled to a grammar the API refused as too large) and the server's web search. The
   server runs the stateless checks on each call and returns "Accepted" or "Refused: <code> (hint)", so the model can
   fix a call in the same turn; the words after the last tool results are the message, and words written beside calls
-  give way to them. The device still receives `{message, actions}` and checks every action again.
+  give way to them. A message past 1500 characters is cut after its last whole sentence, so the turn's changes are kept. The device still receives `{message, actions}` and checks every action again.
 - **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on
   `claude-opus-5-5` at effort medium (`max_tokens` 16000); the rest on `claude-sonnet-5-5` at effort low
   (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them; the
@@ -457,9 +457,9 @@ reaches the model as its rules, the evidence sections it names and the data it n
 
 - **With the turn, unasked**: by trigger (`weekStart` and `intakeDone` bring `plan` and `blocks`, `afterSession`
   `debrief`, `verdictDue` `week-review`, `breach` `breach`), or by what the request holds (`live` mid-session; `body`
-  for a pregnancy, a birth in the last year or a heart-rate medicine on every turn, since those bind every change, and
-  for the menopause or a condition when a week is planned; `pain` after a log with pain, or an injury when a week is
-  planned; `workouts` for one not yet credited).
+  for a pregnancy, a birth in the last year or a heart-rate medicine on every turn, since those bind every change;
+  `pain` after a log with pain; `workouts` for one not yet credited). However `plan` arrives, `body` comes with it for
+  the menopause or a condition, and `pain` for an injury.
 - **With the turn, by their words**: `plan`, `blocks` and `buying` have an `asked` pattern ("set my week", "should I
   buy"), which saves the call that would open them. It is only a head start: what it misses, the model opens.
 - **Opened by the model** with `open_guide`, from the index in the prompt. `read_evidence` gives any other section of

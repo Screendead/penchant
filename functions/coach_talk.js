@@ -30,6 +30,7 @@ const MAX_ROUNDS = 5;
 const MAX_READ_ROUNDS = 3;
 const MAX_SEARCHES = 3;
 const MAX_NOTICE = 120;
+const MAX_MESSAGE = 1500;
 // Every call of one turn, inside the callable's timeout (index.js).
 const TURN_BUDGET_MS = 110000;
 const MAX_REQUEST_CHARS = 200000;
@@ -1454,7 +1455,7 @@ function checkTurnAction(a, menu, now, context = {}) {
 // kept.
 function checkTurnReply(reply, menuList, now, context = {}) {
   if (!isObject(reply)) return { reason: 'shape', actions: [] };
-  const message = text(reply.message, 1500, { lines: true });
+  const message = text(reply.message, MAX_MESSAGE, { lines: true });
   const raw = reply.actions === undefined ? [] : reply.actions;
   if (message == null || !Array.isArray(raw) || LINK.test(message)) return { reason: 'shape', actions: [] };
   const menu = new Map((menuList || []).map((i) => [i.id, i]));
@@ -1595,6 +1596,21 @@ function searchUrls(content) {
   return urls;
 }
 
+// The chat shows markdown's characters as they are, and the model still
+// writes a list now and then.
+function plainWords(words) {
+  return words.replace(/\*\*/g, '').replace(/^[ \t]*[-*•][ \t]+/gm, '');
+}
+
+// [words] within the reply's limit, cut after the last whole sentence that
+// fits: the plan the turn made is worth more than its closing lines.
+function withinMessage(words) {
+  if (words.length <= MAX_MESSAGE) return words;
+  const head = words.slice(0, MAX_MESSAGE);
+  const end = [...head.matchAll(/[.!?…]["”’)]*(?=\s)/g)].at(-1);
+  return end ? head.slice(0, end.index + end[0].length) : head.slice(0, head.lastIndexOf(' '));
+}
+
 // What a turn's calls cost in US dollars, from their usage; null for a model
 // without a price here. A call that failed or timed out reports no usage.
 function turnCost(usage, model) {
@@ -1732,7 +1748,7 @@ async function coachTalk(client, input, options = {}) {
   // which the panel shows anyway, is the message.
   if (said === '' && decision != null) said = decision.why;
   if (said === '') return out('empty', { refused });
-  const message = text(said.replace(/\*\*/g, ''), 1500, { lines: true });
+  const message = text(withinMessage(plainWords(said)), MAX_MESSAGE, { lines: true });
   if (message == null || LINK.test(message)) return out('shape', { refused });
   return out('ok', {
     reply: { message, actions },

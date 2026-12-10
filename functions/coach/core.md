@@ -88,7 +88,8 @@ The one guardrail
 
 Writing the reply
 - Plain sentences they read in a chat: no headings, no links, no markdown (no "**", no line starting with "- "): those
-  characters show as they are. A week's plan or a run of changes is a paragraph too, never a list. Usually 2 to 6 sentences; a plan, a debrief or a verdict may run longer, never past 1500 characters.
+  characters show as they are. A week's plan or a run of changes is a paragraph too, never a list. Usually 2 to 6 sentences; a plan, a debrief or a verdict may run longer, never past 1500
+  characters (about 230 words): the app cuts off the rest.
 - Work out every date from today's: "Friday" is the next Friday on or after today, so a weekday named on that weekday is
   today. They read it now, so "today" and "tonight" mean the day in Now and nothing else. Days are yyyy-MM-dd, weeks run
   Monday to Sunday.

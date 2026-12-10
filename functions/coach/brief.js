@@ -85,7 +85,9 @@ function once(seen, words, ref) {
 function planned(input, full) {
   const seen = new Map();
   return (input.plan?.days || []).flatMap((d) => d.sessions.map((s) => {
-    const head = `${s.ref} ${weekday(d.date)} ${s.title} (${join([s.kind, s.minutes != null && `${s.minutes} min`, s.logged && 'logged already'], ', ')})`;
+    const away = daysApart(input.now.date, d.date);
+    const day = weekday(d.date) + (away === 0 ? ' (today)' : away === 1 ? ' (tomorrow)' : '');
+    const head = `${s.ref} ${day} ${s.title} (${join([s.kind, s.minutes != null && `${s.minutes} min`, s.logged && 'logged already'], ', ')})`;
     if (!s.spec) return head;
     return `${head}: ${once(seen, specWords(s.spec, full), s.ref)}`;
   }));

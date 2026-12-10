@@ -453,6 +453,25 @@ test('a notification never names a habit the request carries', async () => {
   assert.deepEqual(turn.reply.actions, []);
 });
 
+test('a list in the message loses its markers and keeps its words', async () => {
+  const turn = await talk.coachTalk(
+    scripted([{ stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'This week:\n- **Monday**: strength.\n- Friday: a 5-minute walk - easy.' }] }]),
+    request(),
+  );
+  assert.equal(turn.reply.message, 'This week:\nMonday: strength.\nFriday: a 5-minute walk - easy.');
+});
+
+test('a message past the limit is cut after a sentence, and its turn kept', async () => {
+  const long = `${'Push hard this week. '.repeat(90)}End.`;
+  const turn = await talk.coachTalk(
+    scripted([{ stop_reason: 'end_turn', usage, content: [{ type: 'text', text: long }] }]),
+    request(),
+  );
+  assert.equal(turn.reason, 'ok');
+  assert.ok(turn.reply.message.length <= 1500 && turn.reply.message.length > 1450);
+  assert.ok(turn.reply.message.endsWith('Push hard this week.'));
+});
+
 test('coachTalk never throws', async () => {
   assert.equal((await talk.coachTalk(scripted([new Error('down')]), request())).reason, 'api_error');
   assert.equal((await talk.coachTalk(scripted([{ stop_reason: 'end_turn', usage, content: [] }]), request())).reason, 'empty');

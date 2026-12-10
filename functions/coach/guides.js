@@ -14,6 +14,8 @@
 // - data: parts of the request it brings, by their names in brief.js's PARTS.
 // - triggers: the turns it comes with unasked.
 // - applies: for any other turn, whether this request needs it at once.
+// - plans: whether this person's plan is bound by it, so that it comes with
+//   the plan guide however that arrives.
 // - asked: words of theirs that all but always lead to it, which saves the
 //   call that would open it. A miss costs only that call.
 // A guide whose tools grow the tool list past about 10k tokens can bring its
@@ -113,14 +115,14 @@ const GUIDES = {
       return ids.length ? ids : ['9.5', '11.2'];
     },
     // These bind every change to a session, so they never wait to be asked for.
-    applies: (input) => pregnant(input) || newBaby(input) || hrMeds(input) ||
-      (isTurn(input, PLAN_TURNS) && (menopause(input) || said(input, 'health.conditions'))),
+    applies: (input) => pregnant(input) || newBaby(input) || hrMeds(input),
+    plans: (input) => menopause(input) || said(input, 'health.conditions'),
   },
   pain: {
     when: 'when something hurts or an injury limits the plan, beyond one swap',
     sections: ['13.2'],
-    applies: (input) => hurt(input) ||
-      (isTurn(input, PLAN_TURNS) && (said(input, 'health.injuries') || (input.memory || []).some((m) => m.topic === 'injury'))),
+    applies: hurt,
+    plans: (input) => said(input, 'health.injuries') || (input.memory || []).some((m) => m.topic === 'injury'),
   },
   workouts: {
     when: 'when they trained outside the plan, and before credit_workout',
@@ -215,13 +217,19 @@ const READS = READ_TOOLS.map((t) => t.name);
 
 // ------------------------------------------------------------- the reading
 
-// The guides that come with [input] unasked, in GUIDES' order.
+// [names], and with the plan guide the ones that bind this person's plan.
+function withPlan(names, input) {
+  if (!names.includes('plan')) return names;
+  return [...new Set([...names, ...Object.keys(GUIDES).filter((n) => GUIDES[n].plans?.(input))])];
+}
+
+// The guides that come with [input] unasked.
 function preload(input) {
   if (isTurn(input, ['breach'])) return ['breach', ...(GUIDES.body.applies(input) ? ['body'] : [])];
-  return Object.keys(GUIDES).filter((name) => {
+  return withPlan(Object.keys(GUIDES).filter((name) => {
     const g = GUIDES[name];
     return isTurn(input, g.triggers || []) || g.applies?.(input) === true;
-  });
+  }), input);
 }
 
 // The guides their words ask for. They go with the turn, not with what
@@ -264,7 +272,7 @@ class Reading {
   }
 
   guides(names) {
-    return names.filter((n) => this.once('guide', n)).map((n) => {
+    return withPlan(names, this.input).filter((n) => this.once('guide', n)).map((n) => {
       const evidence = this.evidence(sectionsOf(n, this.input));
       const data = this.data((GUIDES[n].data || []).filter((p) => lookUps(this.input).includes(p)));
       return [
