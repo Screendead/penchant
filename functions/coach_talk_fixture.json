@@ -6034,5 +6034,926 @@
         }
       ]
     }
+  },
+  "train4": {
+    "habits": [
+      "energyDrinkHabit0001",
+      "junkFoodHabit0000001",
+      "beerHabit00000000001"
+    ],
+    "foods": [
+      {
+        "name": "Oat bar",
+        "unit": "g",
+        "per100": {
+          "kcal": 450,
+          "proteinG": 8,
+          "carbG": 60,
+          "sugarG": 20,
+          "fatG": 19
+        },
+        "serving": 40,
+        "source": "estimate",
+        "at": 1796716800000,
+        "counts": {
+          "size": 40,
+          "habits": []
+        }
+      },
+      {
+        "name": "Lager",
+        "unit": "ml",
+        "per100": {
+          "kcal": 43,
+          "proteinG": 0.3,
+          "carbG": 3.5,
+          "fatG": 0,
+          "alcoholG": 3.2
+        },
+        "pack": 330,
+        "source": "label",
+        "at": 1796716800000,
+        "counts": {
+          "size": 330,
+          "habits": [
+            {
+              "habit": "beerHabit00000000001",
+              "amount": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "Energy drink",
+        "unit": "ml",
+        "per100": {
+          "kcal": 47,
+          "proteinG": 0,
+          "carbG": 12,
+          "sugarG": 11,
+          "fatG": 0,
+          "saltG": 0.2,
+          "caffeineMg": 32
+        },
+        "pack": 500,
+        "source": "label",
+        "at": 1796716800000,
+        "counts": {
+          "size": 500,
+          "habits": [
+            {
+              "habit": "energyDrinkHabit0001",
+              "amount": 1
+            },
+            {
+              "habit": "junkFoodHabit0000001",
+              "amount": 1
+            }
+          ]
+        }
+      }
+    ],
+    "meals": {
+      "e1": {
+        "v": 1,
+        "day": "2026-12-09",
+        "time": "14:10",
+        "text": "Energy drink",
+        "items": [
+          {
+            "name": "Energy drink",
+            "food": true,
+            "amount": 1,
+            "unit": "pack",
+            "est": false,
+            "nutrients": {
+              "kcal": 235,
+              "proteinG": 0,
+              "carbG": 60,
+              "sugarG": 55,
+              "fatG": 0,
+              "saltG": 1,
+              "caffeineMg": 160
+            },
+            "counts": [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 1,
+                "entry": "entry3"
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 1,
+                "entry": "entry3-junkFood"
+              }
+            ],
+            "guess": true
+          }
+        ],
+        "via": "tap",
+        "at": 1796716800000
+      }
+    },
+    "cases": [
+      {
+        "name": "a further one of a saved food",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "time": "16:00",
+            "text": "Another one",
+            "items": [
+              {
+                "food": "Energy drink",
+                "amount": 1,
+                "unit": "pack",
+                "another": true
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "16:00",
+            "items": [
+              {
+                "name": "Energy drink",
+                "food": true,
+                "amount": 1,
+                "unit": "pack",
+                "est": false,
+                "nutrients": {
+                  "kcal": 235,
+                  "proteinG": 0,
+                  "carbG": 60,
+                  "sugarG": 55,
+                  "fatG": 0,
+                  "saltG": 1,
+                  "caffeineMg": 160
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 235,
+              "proteinG": 0,
+              "carbG": 60,
+              "sugarG": 55,
+              "fatG": 0,
+              "saltG": 1,
+              "caffeineMg": 160
+            }
+          }
+        ],
+        "counts": [
+          [
+            [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 1
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 1
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "a further one of a food that is not saved",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "time": "16:00",
+            "text": "Another one",
+            "items": [
+              {
+                "name": "Cola",
+                "amount": 330,
+                "unit": "ml",
+                "nutrients": {
+                  "kcal": 139,
+                  "proteinG": 0,
+                  "carbG": 35,
+                  "fatG": 0
+                },
+                "another": true
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "16:00",
+            "items": [
+              {
+                "name": "Cola",
+                "amount": 330,
+                "unit": "ml",
+                "est": true,
+                "nutrients": {
+                  "kcal": 139,
+                  "proteinG": 0,
+                  "carbG": 35,
+                  "fatG": 0
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 139,
+              "proteinG": 0,
+              "carbG": 35,
+              "fatG": 0
+            }
+          }
+        ],
+        "counts": [
+          [
+            []
+          ]
+        ]
+      },
+      {
+        "name": "another as false",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "time": "16:00",
+            "text": "Another one",
+            "items": [
+              {
+                "food": "Energy drink",
+                "amount": 1,
+                "unit": "pack",
+                "another": false
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "another in words",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "time": "16:00",
+            "text": "Another one",
+            "items": [
+              {
+                "food": "Energy drink",
+                "amount": 1,
+                "unit": "pack",
+                "another": "yes"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "another on a correction",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "items": [
+              {
+                "food": "Energy drink",
+                "amount": 1,
+                "unit": "pack",
+                "another": true
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a tap corrected to two packs counts twice",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "items": [
+              {
+                "food": "Energy drink",
+                "amount": 2,
+                "unit": "pack"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "14:10",
+            "items": [
+              {
+                "name": "Energy drink",
+                "food": true,
+                "amount": 2,
+                "unit": "pack",
+                "est": false,
+                "nutrients": {
+                  "kcal": 470,
+                  "proteinG": 0,
+                  "carbG": 120,
+                  "sugarG": 110,
+                  "fatG": 0,
+                  "saltG": 2,
+                  "caffeineMg": 320
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 470,
+              "proteinG": 0,
+              "carbG": 120,
+              "sugarG": 110,
+              "fatG": 0,
+              "saltG": 2,
+              "caffeineMg": 320
+            }
+          }
+        ],
+        "counts": [
+          [
+            [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 2
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 2
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "a tap corrected to a smaller can is still one",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "items": [
+              {
+                "food": "Energy drink",
+                "amount": 330,
+                "unit": "ml"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "14:10",
+            "items": [
+              {
+                "name": "Energy drink",
+                "food": true,
+                "amount": 330,
+                "unit": "ml",
+                "est": false,
+                "nutrients": {
+                  "kcal": 155.1,
+                  "proteinG": 0,
+                  "carbG": 39.6,
+                  "sugarG": 36.3,
+                  "fatG": 0,
+                  "saltG": 0.66,
+                  "caffeineMg": 105.6
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 155.1,
+              "proteinG": 0,
+              "carbG": 39.6,
+              "sugarG": 36.3,
+              "fatG": 0,
+              "saltG": 0.66,
+              "caffeineMg": 105.6
+            }
+          }
+        ],
+        "counts": [
+          [
+            [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 1
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 1
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "a tap corrected to another drink keeps what it counts as",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "items": [
+              {
+                "name": "Sugar-free energy drink",
+                "amount": 330,
+                "unit": "ml",
+                "nutrients": {
+                  "kcal": 10,
+                  "proteinG": 0,
+                  "carbG": 2,
+                  "fatG": 0,
+                  "caffeineMg": 100
+                }
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "14:10",
+            "items": [
+              {
+                "name": "Sugar-free energy drink",
+                "amount": 330,
+                "unit": "ml",
+                "est": true,
+                "nutrients": {
+                  "kcal": 10,
+                  "proteinG": 0,
+                  "carbG": 2,
+                  "fatG": 0,
+                  "caffeineMg": 100
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 10,
+              "proteinG": 0,
+              "carbG": 2,
+              "fatG": 0,
+              "caffeineMg": 100
+            }
+          }
+        ],
+        "counts": [
+          [
+            [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 1
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 1
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "a tap corrected with a snack beside it",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "items": [
+              {
+                "food": "Oat bar",
+                "amount": 1,
+                "unit": "serving"
+              },
+              {
+                "food": "Energy drink",
+                "amount": 1,
+                "unit": "pack"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "14:10",
+            "items": [
+              {
+                "name": "Oat bar",
+                "food": true,
+                "amount": 1,
+                "unit": "serving",
+                "est": true,
+                "nutrients": {
+                  "kcal": 180,
+                  "proteinG": 3.2,
+                  "carbG": 24,
+                  "sugarG": 8,
+                  "fatG": 7.6
+                }
+              },
+              {
+                "name": "Energy drink",
+                "food": true,
+                "amount": 1,
+                "unit": "pack",
+                "est": false,
+                "nutrients": {
+                  "kcal": 235,
+                  "proteinG": 0,
+                  "carbG": 60,
+                  "sugarG": 55,
+                  "fatG": 0,
+                  "saltG": 1,
+                  "caffeineMg": 160
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 415,
+              "proteinG": 3.2,
+              "carbG": 84,
+              "sugarG": 63,
+              "fatG": 7.6,
+              "saltG": 1,
+              "caffeineMg": 160
+            },
+            "known": {
+              "saltG": 0.57,
+              "caffeineMg": 0.57
+            }
+          }
+        ],
+        "counts": [
+          [
+            [],
+            [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 1
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 1
+              }
+            ]
+          ]
+        ]
+      }
+    ],
+    "log": [
+      {
+        "id": "entry1",
+        "logged": "2026-12-07 11:00",
+        "v": 1,
+        "day": "2026-12-07",
+        "time": "11:00",
+        "text": "Energy drink",
+        "items": [
+          {
+            "name": "Energy drink",
+            "food": true,
+            "amount": 2,
+            "unit": "pack",
+            "est": false,
+            "nutrients": {
+              "kcal": 470,
+              "proteinG": 0,
+              "carbG": 120,
+              "sugarG": 110,
+              "fatG": 0,
+              "saltG": 2,
+              "caffeineMg": 320
+            },
+            "counts": [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 2,
+                "entry": "entry1"
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 2,
+                "entry": "entry1-junkFood"
+              }
+            ]
+          }
+        ],
+        "via": "tap"
+      },
+      {
+        "id": "entry2",
+        "logged": "2026-12-08 21:00",
+        "v": 1,
+        "day": "2026-12-08",
+        "time": "21:00",
+        "text": "Lager",
+        "items": [
+          {
+            "name": "Lager",
+            "food": true,
+            "amount": 1,
+            "unit": "pack",
+            "est": false,
+            "nutrients": {
+              "kcal": 141.9,
+              "proteinG": 0.99,
+              "carbG": 11.55,
+              "fatG": 0,
+              "alcoholG": 10.56
+            },
+            "counts": [
+              {
+                "habit": "beerHabit00000000001",
+                "amount": 1,
+                "entry": "entry2"
+              }
+            ],
+            "guess": true
+          }
+        ],
+        "via": "tap"
+      },
+      {
+        "id": "meal1",
+        "logged": "2026-12-09 08:01",
+        "v": 1,
+        "day": "2026-12-09",
+        "time": "08:00",
+        "text": "An oat bar",
+        "items": [
+          {
+            "name": "Oat bar",
+            "food": true,
+            "amount": 1,
+            "unit": "serving",
+            "est": true,
+            "nutrients": {
+              "kcal": 180,
+              "proteinG": 3.2,
+              "carbG": 24,
+              "sugarG": 8,
+              "fatG": 7.6
+            }
+          }
+        ]
+      },
+      {
+        "id": "entry3",
+        "logged": "2026-12-09 14:10",
+        "v": 1,
+        "day": "2026-12-09",
+        "time": "14:10",
+        "text": "Energy drink",
+        "items": [
+          {
+            "name": "Energy drink",
+            "food": true,
+            "amount": 1,
+            "unit": "pack",
+            "est": false,
+            "nutrients": {
+              "kcal": 235,
+              "proteinG": 0,
+              "carbG": 60,
+              "sugarG": 55,
+              "fatG": 0,
+              "saltG": 1,
+              "caffeineMg": 160
+            },
+            "counts": [
+              {
+                "habit": "energyDrinkHabit0001",
+                "amount": 1,
+                "entry": "entry3"
+              },
+              {
+                "habit": "junkFoodHabit0000001",
+                "amount": 1,
+                "entry": "entry3-junkFood"
+              }
+            ],
+            "guess": true
+          }
+        ],
+        "via": "tap"
+      },
+      {
+        "id": "entry4",
+        "logged": "2026-12-09 17:00",
+        "v": 1,
+        "day": "2026-12-09",
+        "time": "17:00",
+        "text": "Lager",
+        "items": [
+          {
+            "name": "Lager",
+            "food": true,
+            "amount": 1,
+            "unit": "pack",
+            "est": false,
+            "nutrients": {
+              "kcal": 141.9,
+              "proteinG": 0.99,
+              "carbG": 11.55,
+              "fatG": 0,
+              "alcoholG": 10.56
+            },
+            "counts": [
+              {
+                "habit": "beerHabit00000000001",
+                "amount": 1,
+                "entry": "entry4"
+              }
+            ],
+            "guess": true
+          }
+        ],
+        "via": "tap"
+      }
+    ],
+    "unshared": [
+      "beerHabit00000000001"
+    ],
+    "spoke": "2026-12-09 10:00",
+    "request": {
+      "caps": [
+        "train2",
+        "train3",
+        "train4"
+      ],
+      "food": {
+        "today": {
+          "date": "2026-12-09",
+          "totals": {
+            "kcal": 415,
+            "proteinG": 3.2,
+            "carbG": 84,
+            "sugarG": 63,
+            "fatG": 7.6,
+            "saltG": 1,
+            "caffeineMg": 160
+          },
+          "known": {
+            "saltG": 0.57,
+            "caffeineMg": 0.57
+          },
+          "partial": true
+        },
+        "days": [
+          {
+            "date": "2026-12-07",
+            "totals": {
+              "kcal": 470,
+              "proteinG": 0,
+              "carbG": 120,
+              "sugarG": 110,
+              "fatG": 0,
+              "saltG": 2
+            }
+          },
+          {
+            "date": "2026-12-08",
+            "totals": {},
+            "partial": true
+          }
+        ],
+        "meals": [
+          {
+            "id": "e1",
+            "day": "2026-12-07",
+            "time": "11:00",
+            "text": "Energy drink",
+            "items": [
+              {
+                "name": "Energy drink",
+                "amount": 2,
+                "unit": "pack",
+                "est": false,
+                "kcal": 470,
+                "proteinG": 0,
+                "caffeineMg": 320,
+                "tap": true
+              }
+            ]
+          },
+          {
+            "id": "e2",
+            "day": "2026-12-09",
+            "time": "08:00",
+            "text": "An oat bar",
+            "items": [
+              {
+                "name": "Oat bar",
+                "amount": 1,
+                "unit": "serving",
+                "est": true,
+                "kcal": 180,
+                "proteinG": 3.2
+              }
+            ]
+          },
+          {
+            "id": "e3",
+            "day": "2026-12-09",
+            "time": "14:10",
+            "text": "Energy drink",
+            "items": [
+              {
+                "name": "Energy drink",
+                "amount": 1,
+                "unit": "pack",
+                "est": false,
+                "kcal": 235,
+                "proteinG": 0,
+                "caffeineMg": 160,
+                "tap": true
+              }
+            ]
+          }
+        ],
+        "foods": [
+          {
+            "name": "Energy drink",
+            "unit": "ml",
+            "per100": {
+              "kcal": 47,
+              "proteinG": 0,
+              "carbG": 12,
+              "sugarG": 11,
+              "fatG": 0,
+              "saltG": 0.2
+            },
+            "pack": 500,
+            "source": "label"
+          },
+          {
+            "name": "Lager",
+            "unit": "ml",
+            "per100": {
+              "kcal": 43,
+              "proteinG": 0.3,
+              "carbG": 3.5,
+              "fatG": 0
+            },
+            "pack": 330,
+            "source": "label"
+          },
+          {
+            "name": "Oat bar",
+            "unit": "g",
+            "per100": {
+              "kcal": 450,
+              "proteinG": 8,
+              "carbG": 60,
+              "sugarG": 20,
+              "fatG": 19
+            },
+            "serving": 40,
+            "source": "estimate"
+          }
+        ],
+        "new": [
+          "e3"
+        ]
+      }
+    }
   }
 }

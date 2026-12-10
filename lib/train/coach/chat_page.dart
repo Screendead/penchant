@@ -2072,10 +2072,12 @@ class _CoachOff extends StatelessWidget {
       'Talking to your coach sends Penchant’s server and Anthropic’s Claude '
       'your words and any photos you attach, with your age, weight, training days and kit, your intake '
       'answers, its notes on you, your plan for the next two weeks, the last '
-      'four weeks’ sessions with your notes, your meals for the last week, '
-      'the foods you’ve saved, your last 20 messages, what it noted of your photos and any it '
-      'asks to see again, and Health, habits and calendar busy times '
-      'if they are on in Coach settings.';
+      'four weeks’ sessions with your notes, your meals for the last week '
+      'with the food and drink your taps log and the time of each, '
+      'the foods you’ve saved, your last 20 messages, what it noted of your '
+      'photos and any it asks to see again, and Health, habits and calendar busy times '
+      'if they are on in Coach settings. Taps can be switched off there, habit '
+      'by habit.';
 
   @override
   Widget build(BuildContext context) {
