@@ -18,6 +18,8 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/siri.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
@@ -307,6 +309,9 @@ void main() {
         overrides: <Override>[
           ...ready(),
           coachTalkProvider.overrideWith((ref) => _FakeTalk(ref, asks)),
+          mealsProvider.overrideWithValue(
+            const AsyncData<List<LoggedMeal>>(<LoggedMeal>[]),
+          ),
           coachMessagesProvider.overrideWithValue(
             const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
           ),

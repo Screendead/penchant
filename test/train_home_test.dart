@@ -26,6 +26,8 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/debrief/debrief_ask.dart'
     show debriefLeftForProvider;
@@ -167,6 +169,9 @@ Future<void> _pump(
         ),
         coachStateProvider.overrideWithValue(
           AsyncData<CoachState?>(store?.state),
+        ),
+        mealsProvider.overrideWithValue(
+          const AsyncData<List<LoggedMeal>>(<LoggedMeal>[]),
         ),
         coachMessagesProvider.overrideWithValue(
           const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
