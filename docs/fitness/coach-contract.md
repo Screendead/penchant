@@ -279,7 +279,7 @@ figure, an amount or a digit. Sign-out and deletion cancel them with Train's.
 `validInput` refuses any key it does not list. A Dart test pins the key set at each level, and a Node test feeds a
 request with an extra key and expects a refusal. Never sent: the uid, the email, Firestore ids, the readiness reasons,
 urges, check-ins, day notes, the session timeline and the outcomes' was and now. The only ids sent are variant ids and
-the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`, step indexes).
+the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`, `f<n>`, `e<n>`, step indexes).
 
 **Always:**
 
@@ -300,6 +300,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `refused`, `applied` | the last turn's refused actions, and its applied ones with their summaries |
 | `commitments` | the newest 20: `{id, what, made, by, measure, target, have, status}` |
 | `menu` | as above |
+| `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md` |
 
 **While "Share Health with your coach" is on** (`TrainingProfile.coachSeesHealth`), what goes depends on the version
 of the switch's words the person last agreed to (`coachHealthSeen`, sealed; the switch and Today's inbox ask once

@@ -734,7 +734,7 @@ Annex XIII). Neither gives one for choline, so the app shows its amount alone.
 | Iodine, µg | 140 | 140 | 140 | UK |
 | Chloride, mg | 2500 | 2500 | 2500 | UK |
 
-Fibre is 30 g a day, and salt at most 6 g: a limit, not an aim (PHE 2016, Table 2).
+Fibre is 30 g a day (UK advice; §6.3's 25 g is the floor to coach to), and salt at most 6 g: a limit, not an aim (PHE 2016, Table 2).
 
 - The UK table prints women's iron as 14.8 for "19–50" and 8.7 for "50–64"; the app takes the higher at 50. It adds that
   14.8 mg may not be enough with heavy periods (PHE 2016).

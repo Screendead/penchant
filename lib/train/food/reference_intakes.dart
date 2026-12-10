@@ -1,12 +1,12 @@
 // What a day of each vitamin and mineral is set against: the table of
 // docs/fitness/evidence.md §6.4, figure for figure. UK reference nutrient
-// intakes (PHE 2016) where there is one, else the EU's label values (EU
+// intakes and advice (PHE 2016) where there is one, else the EU's label values (EU
 // 2011). Pure.
 
 import 'package:tracker/train/food/nutrients.dart';
 
 enum ReferenceSource {
-  uk('UK reference nutrient intake'),
+  uk('UK dietary recommendation'),
   eu('EU nutrient reference value');
 
   const ReferenceSource(this.words);
