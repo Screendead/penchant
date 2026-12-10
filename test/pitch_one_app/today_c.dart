@@ -87,6 +87,14 @@ class _Box extends StatelessWidget {
                   style: DialTypeScale.bodyL.copyWith(color: scheme.onSurface),
                 ),
               ),
+              const SizedBox(width: 8),
+              TrainRoundButton(
+                icon: const TrainIcon(TrainGlyph.play),
+                tooltip: 'Start',
+                hue: train.accent,
+                size: 38,
+                onPressed: () {},
+              ),
             ],
           ),
         ),
@@ -120,7 +128,6 @@ class _Box extends StatelessWidget {
                   TrainRoundButton(
                     icon: const StrokeIcon(DialGlyph.mic, size: 22),
                     tooltip: 'Speak',
-                    hue: train.accent,
                     onPressed: () {},
                   ),
                 ],
@@ -143,7 +150,7 @@ class _DialAndCounts extends StatelessWidget {
     final DialType type = DialType.of(context);
     return Row(
       children: <Widget>[
-        const OneDial(side: 204),
+        const OneDial(side: 186),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
@@ -157,12 +164,14 @@ class _DialAndCounts extends StatelessWidget {
                         mark: marks[v.id]!,
                         dim: totalOf(v, afternoon) == 0,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           v.name,
+                          maxLines: 1,
+                          softWrap: false,
                           style: DialTypeScale.body.copyWith(
-                            fontSize: 14,
+                            fontSize: 13.5,
                             color: scheme.onSurface,
                           ),
                         ),
@@ -174,6 +183,24 @@ class _DialAndCounts extends StatelessWidget {
                           color: totalOf(v, afternoon) == 0
                               ? colors.muted
                               : colors.habitInk(marks[v.id]!),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: ShapeDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          shape: CircleBorder(
+                            side: BorderSide(color: colors.line),
+                          ),
+                        ),
+                        child: Center(
+                          child: StrokeIcon(
+                            DialGlyph.plus,
+                            size: 14,
+                            color: scheme.onSurface,
+                          ),
                         ),
                       ),
                     ],
