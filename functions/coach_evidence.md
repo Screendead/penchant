@@ -657,9 +657,8 @@ is given, with a line asking for it). Its lines, in order:
 
 Not built: the guide does not read the weight trend. While gaining, a rate under the target for 3 weeks calls for
 about +150 kcal and one over it about −150 kcal (the step size is *judgement*); that step and §6.3's reset from the
-7-day average are the coach's to apply. The coach's request carries the guide for the
-person's answers; Train's Plan page shows it through `nutritionFor` without the intake, so there it reads as the
-guide for no answers (*keep*).
+7-day average are the coach's to apply. The coach's request and Train's Plan page ("Eating to match")
+both carry the guide for the person's answers.
 
 ### 6.3 Coach rules by goal
 

@@ -33,10 +33,10 @@ leaves the coach's own sessions alone (`upcoming(coachRuns:)`), since the coach 
 `heart.dart` (Tanaka) and `nutrition.dart` (Meal guide) are arithmetic.
 
 **Check-ins.** A `SessionLog` has `feltAfter` and `feltNextDay`, stored as chosen (`lib/train/train_actions.dart`:
-`loggedSession`, `withNextDay`; `test/train_actions_test.dart`). A bad check-in is `worse` straight after or `drained`
-or `worse` the next morning (`checkInVerdict`). Logging no longer asks how a session felt straight after (the debrief's
-feedback does, and does not feed the replay), so on new logs only the next-morning answer, asked from Today's inbox
-12 to 48 hours after a session, can drop the plan back. Logs keep the key of the plan as served.
+`loggedSession`, `withNextDay`; `test/train_actions_test.dart`). A bad check-in is the whole session called
+too hard in its feedback (`SessionFeedback.load`), `worse` straight after, or `drained` or `worse` the next morning
+(`checkInVerdict`). Logging no longer asks how a session felt straight after, so `feltAfter` is on older logs only;
+the next-morning answer is asked from Today's inbox 12 to 48 hours after a session. Logs keep the key of the plan as served.
 
 **Where the plan starts.** `startWeek` (sealed, optional, clamped to the programme) and `weekSetAt` (stored under the
 old `screenedAt` key) say where the replay begins; logs from before `weekSetAt` are history, never wiped.
@@ -73,7 +73,7 @@ before setup, when Today offers first run. Every action is on `TrainActions` (`h
 
 **Today** shows the day's session as a hero, the coach's latest line, and one inbox, `inboxOf` (`home_model.dart`),
 in this order: where to start, Health wording to agree to again, the next-morning check, a finished Watch workout, a
-debrief put off (for `debriefWaits`, 48 hours), owed sessions (one row for all of them), commitments due within
+session still waiting on the person (`debriefWant`, After a session), owed sessions (one row for all of them), commitments due within
 `commitmentDueDays` (1), the intake, a week for the coach to start, and the Workout app's permission.
 `TrainHome.waiting` is the inbox without what the hero already asks, and is what the list and the Today badge count.
 The hero's session opens `SessionPreviewPage`, the session before it starts, each step with its planned load from
@@ -219,8 +219,22 @@ ceiling itself never moves, and carry on or push over it is refused; ease with n
 after the device answered is refused as `late`. Each answered breach is a `BreachRecord` for the log; the person
 ending the session from a panel records `end` by `device` when nothing was decided yet.
 
-**The breach panel** is to be `BreachOverlay` (`lib/train/player/breach_overlay.dart`), drawn from `BreachFlow`'s
-`BreachPanel`; today the file is an empty placeholder. *The breach panel's paragraph is still to come.*
+**The breach panel** (`lib/train/player/breach_overlay.dart`, parts in `breach_cards.dart`;
+`test/train_breach_overlay_test.dart`, renders from real flows in `test/train_breach_render_test.dart`). While
+`engine.breach` is set the player lays `BreachOverlay` over its whole page. It draws `flow.panel` afresh on each
+build, and on its own ticker while a countdown runs (once a second under reduce motion); the flow notifies only of
+changes it did not make itself, so the player rebuilds after the panel's own buttons. The ground is the wash of the
+zone the heart rate is in (`BreachPanel.zone`, from the flow's `hrMax`), the work phase's for a load or a rep count,
+paper while a set waits on "Wrong number? Fix it", the rest's while a rest counts down, and the error tint once a
+stop has ended the session. The measured value is a `TrainNumeral` over a `TrainRangeBar` with the stop ceiling (the
+ceiling alone for a stop, which carries no step range), heard as one sentence. A card says who decided (the coach, or
+"The app's call" with `noCoach.words`), the decision in words, the reason, the coach's message, whether it changed
+the steps ahead, and what a cool-down means from here. There is exactly one main button, in the hue of what it starts
+(flare to go on, dusk for the cool-down, ink to end), and a quiet "End session" (`onEnd`), absent when the main
+button itself ends the session or once it has ended. Stages cross-fade over `stepChange`. The reading is announced as
+the panel opens and each new stage as it arrives, never the countdown; focus moves into the panel and nothing beneath
+it can be touched or heard. Once the flow is over the panel fades out and lets touches through until the player
+removes it.
 
 **The player** (`lib/train/player/session_player.dart`) opens from the session preview's Start. Today it drives a
 `SessionRun` of its own rather than a `SessionEngine`, so no bound is checked in it and no breach is raised: its set steppers start
@@ -410,7 +424,18 @@ days since the last open into the ledger and stores new medals and the high-wate
 transaction, then, only while "Let the coach run my plan" is on, starts one turn with no words from the person for
 whatever is due (after a session, the week's start, the Sunday-evening verdict, a finished intake, a check-in whose
 time came, or 48 hours quiet), at most 6 a day and 4 triggers a turn. Notices 6050 (quiet) and 6051 to 6053
-(check-ins) carry the coach's words or fixed ones, never a figure; a tap opens the Coach place and starts the turn.
+(check-ins) carry the coach's words or fixed ones, never a figure; a tap opens the Coach place and starts the turn. While any log still wants the
+person's answers (`wantsFeedback`) only a tapped turn starts, and none while the debrief's own ask runs; Train's home
+opens the coach only while its route is in front, so the after-session turn never goes out without the answers.
+
+**Was and now, and words.** What the coach changed is stored on the outcome as three strings in the person's units
+(`ActionOutcome.what`, `was`, `now`, made in `lib/train/coach/change.dart` as the action is applied) and drawn by the
+kit's `TrainChangeRow` (`lib/train/ui/train_change.dart`) in the chat, the debrief, a session's detail and Today's
+done card: the old value struck through, then the new; Undone swaps which is struck. Anything that opens Coach ready
+to type calls `coachDraftProvider.request()` and shows the Coach place; the conversation in front takes the draft and
+focuses its field, and the debrief leaves through `debriefLeftForProvider`, which the home follows and clears. Loads
+are put into words only by `lib/train/loads.dart` (`loadWords`), durations by `durationWords`, a planned session's
+time by `sessionWhenWords`, and the coach's weekday and date by `weekdayName` and `dateWords`.
 
 **Coach switches** (Settings' Coach page, `lib/train/coach/shares.dart`, `coachTurnRequest`,
 `test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.
@@ -436,7 +461,7 @@ them.
 **The Coach place** (`lib/train/coach/coach_place.dart`, `chat_page.dart`, `chat_words.dart`,
 `test/train_coach_render_test.dart`). The one place the coach speaks: `CoachConversation`, newest at the foot, grouped
 by local day, 50 messages at a time. Each coach message carries its outcomes as rows in plain words (`outcomeLine`:
-the stored summary, Undo while it lives, a purchase's Copy link; a refusal says why through `refusalWords`, a refused
+the stored summary, what a change replaced and became, Undo while it lives, a purchase's Copy link; a refusal says why through `refusalWords`, a refused
 load adds the stored hint, and `needs_update` asks for an update). A question from `ask_intake` is answered in its row
 when it is a choice or yes or no, otherwise through the intake. From the logs the thread adds, at each log's time, the
 person's structured feedback as what they said (`feedbackSentences`) and each breach the device decided itself
@@ -489,14 +514,14 @@ only. A suggested answer shows filled with its source beneath; Next accepts what
 question drops its suggestion, so nothing is saved or sent unaccepted. The answers page shows the data beside a
 factual answer it differs from noticeably (`prefillDisagrees`), or beside one skipped, with Use this.
 
-**Meal guide** (`lib/train/nutrition.dart`, `widgets/meal_card.dart`; evidence §6.2). `nutritionFor(profile,
+**Meal guide** (`lib/train/nutrition.dart`, `lib/train/home/eating_page.dart`; evidence §6.2). `nutritionFor(profile,
 strengthDay:, intake:)` sets the day's protein in g/kg by goal, then splits it over `diet.meals`. The goal
 (`nutritionGoalOf`) comes from `goals.look`: losing fat is lose, or lose slowly with getting stronger or building
 muscle; building muscle alone is gain; anything else keeps. Energy and weekly-weight lines follow the goal; pregnancy
 drops the deficit, the weight target and creatine; feeding a baby adds 300 to 500 kcal; a vegan diet adds B12 and
 sources by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. At most 10
-lines. The coach's request gets the guide for the person's answers; Plan's "Eating to match" calls `nutritionFor`
-without the intake, so it shows the guide for no answers.
+lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
+lines) both get the guide for the person's answers.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
 time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); the player's
