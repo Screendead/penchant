@@ -25,6 +25,7 @@ class ShownPhoto {
 }
 
 const String photoDeletedWords = 'Photo deleted';
+const String photoUnreadableWords = 'Can’t be opened';
 const String photoFailedWords = 'Didn’t load';
 
 /// A photo filling its box, decoded at about the size shown: a whole one is
@@ -77,10 +78,12 @@ class _CoachPhotoState extends ConsumerState<CoachPhoto> {
               ? const _Blank(words: photoDeletedWords)
               : _image(bytes),
           loading: () => const _Blank(),
-          error: (_, _) => _Blank(
-            words: photoFailedWords,
-            onRetry: () => ref.invalidate(coachPhotoProvider(doc)),
-          ),
+          error: (Object e, _) => e is UnreadablePhoto
+              ? const _Blank(words: photoUnreadableWords)
+              : _Blank(
+                  words: photoFailedWords,
+                  onRetry: () => ref.invalidate(coachPhotoProvider(doc)),
+                ),
         );
   }
 
@@ -253,7 +256,9 @@ class PhotoGrid extends ConsumerWidget {
         ? null
         : ref.watch(coachPhotoProvider(doc));
     final bool gone = read != null && read.hasValue && read.value == null;
-    final bool failed = read != null && read.hasError;
+    // Opened all the same: the viewer is where it can be deleted.
+    final bool unreadable = read?.error is UnreadablePhoto;
+    final bool failed = read != null && read.hasError && !unreadable;
     final String label = photos.length == 1
         ? 'Photo'
         : 'Photo ${i + 1} of ${photos.length}';
@@ -267,6 +272,8 @@ class PhotoGrid extends ConsumerWidget {
       image: true,
       label: gone
           ? '$label, deleted'
+          : unreadable
+          ? '$label, can’t be opened'
           : failed
           ? '$label, didn’t load, try again'
           : label,

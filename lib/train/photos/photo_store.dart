@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 
 /// The most one JPEG may be: the rules' 512 KiB bucket, with room for the
@@ -32,6 +33,11 @@ bool isJpeg(List<int> bytes) =>
     bytes[1] == 0xD8 &&
     bytes[2] == 0xFF;
 
+/// The photo's document is there and will not open with this device's key.
+class UnreadablePhoto implements Exception {
+  const UnreadablePhoto();
+}
+
 abstract interface class PhotoStore {
   /// A fresh document id, for a message that must name its photo.
   String newId();
@@ -41,7 +47,8 @@ abstract interface class PhotoStore {
   /// JPEG of at most [maxPhotoBytes].
   Future<void> add(String uid, String id, Uint8List jpeg);
 
-  /// The JPEG; null when it was deleted or will not open.
+  /// The JPEG; null when there is no such document. Throws
+  /// [UnreadablePhoto] when there is one and it will not open.
   Future<Uint8List?> read(String id);
 
   Future<void> delete(String id);
@@ -94,7 +101,7 @@ class FirestorePhotoStore implements PhotoStore {
       ).open(coachPhotosCollection, id, data);
       return switch (opened?[openedPhotoField]) {
         final Blob jpeg => jpeg.bytes,
-        _ => null,
+        _ => throw const UnreadablePhoto(),
       };
     } on FirebaseException catch (e) {
       // A missing document reads as denied under the rules.
@@ -123,9 +130,12 @@ final Provider<PhotoStore> photoStoreProvider = Provider<PhotoStore>(
   ),
 );
 
-/// One photo's JPEG by document id, kept while something shows it; null when
-/// it was deleted or will not open.
+/// One photo's JPEG by document id, kept while something shows it: what
+/// [PhotoStore.read] gives or throws.
 final coachPhotoProvider = FutureProvider.autoDispose
     .family<Uint8List?, String>(
       (ref, String id) => ref.watch(photoStoreProvider).read(id),
+      // Another key brings another store, which reads again by itself.
+      retry: (int count, Object error) =>
+          error is UnreadablePhoto ? null : firestoreRetry(count, error),
     );

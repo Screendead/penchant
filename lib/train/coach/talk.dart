@@ -229,7 +229,7 @@ class CoachTalk {
         // Sent again, less any the person has deleted since.
         sent = <SentPhoto>[
           for (final SentPhoto p in sent)
-            if (await _jpeg(p.doc) != null) p,
+            if (!await _gone(p.doc)) p,
         ];
         if (sent.isEmpty && text == null) {
           return const TalkResult.failed(TalkFailure.other);
@@ -596,10 +596,24 @@ class CoachTalk {
   static TalkFailure _failure(FirebaseException e) =>
       e.code == 'unavailable' ? TalkFailure.offline : TalkFailure.busy;
 
+  // Whether the person has deleted the photo; one that cannot be read now
+  // has not been, and its bytes are in hand.
+  Future<bool> _gone(String doc) async {
+    try {
+      return await ref.read(photoStoreProvider).read(doc) == null;
+    } on FirebaseException {
+      return false;
+    } on UnreadablePhoto {
+      return false;
+    }
+  }
+
   Future<Uint8List?> _jpeg(String doc) async {
     try {
       return await ref.read(photoStoreProvider).read(doc);
     } on FirebaseException {
+      return null;
+    } on UnreadablePhoto {
       return null;
     }
   }

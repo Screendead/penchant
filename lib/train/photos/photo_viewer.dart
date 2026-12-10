@@ -144,9 +144,11 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
     final List<ShownPhoto> photos = widget.photos;
     final ShownPhoto photo = photos[_at];
     final String? doc = photo.doc;
-    final Uint8List? bytes = doc == null
+    final AsyncValue<Uint8List?>? read = doc == null
         ? null
-        : ref.watch(coachPhotoProvider(doc)).value;
+        : ref.watch(coachPhotoProvider(doc));
+    final Uint8List? bytes = read?.value;
+    final bool there = bytes != null || read?.error is UnreadablePhoto;
     final String? note = doc == null
         ? null
         : ref.watch(albumEntryProvider(doc))?.note;
@@ -320,7 +322,7 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
                                   kind: TrainButtonKind.quiet,
                                   expand: false,
                                   danger: true,
-                                  onPressed: bytes == null || _working
+                                  onPressed: !there || _working
                                       ? null
                                       : () => _delete(doc),
                                 ),

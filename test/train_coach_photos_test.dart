@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/train/photos/photo_view.dart';
+import 'package:tracker/design/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/album.dart';
@@ -25,6 +27,7 @@ Uint8List _jpeg([int length = 100]) =>
 
 class _Photos implements PhotoStore {
   final List<String> deleted = <String>[];
+  final List<String> sealedElsewhere = <String>[];
   int _next = 0;
 
   @override
@@ -34,8 +37,11 @@ class _Photos implements PhotoStore {
   Future<void> add(String uid, String id, Uint8List jpeg) async {}
 
   @override
-  Future<Uint8List?> read(String id) async =>
-      deleted.contains(id) ? null : _jpeg();
+  Future<Uint8List?> read(String id) async => sealedElsewhere.contains(id)
+      ? throw const UnreadablePhoto()
+      : deleted.contains(id)
+      ? null
+      : _jpeg();
 
   @override
   Future<void> delete(String id) async => deleted.add(id);
@@ -173,4 +179,39 @@ void main() {
       },
     );
   }
+
+  testWidgets('a photo that will not open is not called deleted, offers no '
+      'retry, and opens where it can be deleted', (WidgetTester tester) async {
+    final List<int> opened = <int>[];
+    final _Photos photos = _Photos()
+      ..sealedElsewhere.add('a')
+      ..deleted.add('b');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userProvider.overrideWith((Ref ref) => Stream.value(null)),
+          photoStoreProvider.overrideWithValue(photos),
+        ],
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Material(
+            child: PhotoGrid(
+              photos: <ShownPhoto>[
+                ShownPhoto.kept('a', at: DateTime(2026)),
+                ShownPhoto.kept('b', at: DateTime(2026)),
+              ],
+              onOpen: opened.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(photoUnreadableWords), findsOneWidget);
+    expect(find.text(photoDeletedWords), findsOneWidget);
+    expect(find.text('Tap to try again'), findsNothing);
+    await tester.tap(find.text(photoUnreadableWords));
+    await tester.tap(find.text(photoDeletedWords), warnIfMissed: false);
+    expect(opened, <int>[0]);
+  });
 }
