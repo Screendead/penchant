@@ -401,7 +401,11 @@ silently; a key whose publish failed is used unchecked for the session.
 Each goal is clear or follows from Jack's calls below. Subagents write PR bodies to uniquely named scratchpad
 files: the scratchpad is shared, and a generic `pr-body.md` once put one PR's description on another.
 
-**Next, before the numbered items: what round 24 left unbuilt** (Jack, 2026-11-16: "put the unstarted tasks in the
+**First: App Check** (Jack, 2026-12-10: "plan in setting up app check as the next task when this is all done", once the
+coach's photos and food log are on his devices). The plan, with Jack's two console steps, is in
+`ideas/release-blockers/backend-hardening.md`. Not started.
+
+**Then, also before the numbered items: what round 24 left unbuilt** (Jack, 2026-11-16: "put the unstarted tasks in the
 handover to do next rather than starting them yourself"; none is started). Each feature's card in
 `docs/pitch/round-24/next-ideas/pitch.html` is its spec; round 24's state is under "Calls waiting on Jack".
 
@@ -854,7 +858,7 @@ Effort: S under a day, M a day or two, L more.
 
 - **B1.** Read `dailyOrphanCleanup`'s dry-run logs for a few days; then Claude pitches the `DELETE_ORPHANED_DATA`
   flip. S.
-- **B2.** The paid Apple Developer team: Jack is not getting it for now.
+- ~~**B2.** The paid Apple Developer team.~~ Nothing waits on it now (Jack, 2026-12-10).
 - **B3.** Waits on a release: domain, support and legal pages, privacy-policy details, an App Store search.
 - **B4.** The main checkout's modified `macos/Runner.xcodeproj/project.pbxproj`: discard or keep.
 - **B5.** Delete the old `com.screendead.tracker.tracker` install, then its two iOS registrations in the console.
@@ -974,7 +978,7 @@ condensed. `r2-presets`, `r2-brand`, `r2-brand-icon`: round 2; `r2-today`: round
 - **`r2-privacy`**: **no privacy policy for now.** Penchant is for Jack's own use ("I'm not actually going to put it
   on the App Store; it's just for me"): production polish, but store, legal and payment work (privacy-policy
   details, App Store listing, Pro and billing, TestFlight) waits until and unless he decides to sell.
-- **No paid Apple Developer account for now** (Jack, 2026-11-06). What waits on it: For Jack to do.
+- ~~**No paid Apple Developer account for now** (Jack, 2026-11-06).~~ Superseded 2026-12-10: nothing waits on the team. What waits on it: For Jack to do.
 - **`r2-testflight`**: **Production** (no separate beta project). "Just Do It Right." Moot until a paid team.
 - **`r2-signin`**: **guest start, link an account later, plus Sign in with Apple.** Jack's production data, under an
   email-and-password account, must end up on his Apple ID; linking the Apple credential to that user keeps the uid,
@@ -1395,13 +1399,6 @@ The checks, in order:
 
 ## Calls waiting on Jack (UNDECIDED)
 
-**Install Train 2 on Jack's iPhone and Mac** (asked 2026-12-10; the call is issue #402). `master` at #401 raises the
-coach's stored state to version 2, a shape change, so the standing rule on devices asks first. Until he answers both
-run the build before #401, which the deployed server still serves: an app that does not send `train2` has the coach
-told to leave the new fields out, and a call carrying one is refused in the turn (`functions/coach_talk_fixture.json`,
-"an older app"). On a yes: the first iOS build is the `-allowProvisioningUpdates` one, then install on both, then
-the device checks under "Known gaps, Train 2".
-
 Round 25 (`docs/pitch/round-25/index.html`, https://claude.ai/artifact/Pn7BJkeUUjNA3W8urddqi7), sent 2026-11-16.
 Call 1 answered (Jack, 2026-11-16: "Merge and install"): the Watch app is merged (#350) and build 1883 (`master` at
 #350) is on the iPhone and Mac, the watch app and its complications embedded in the iPhone app; nothing of it is
@@ -1572,7 +1569,7 @@ call is picked.
 
 ## For Jack to do (not decisions)
 
-- **Train 2 on the iPhone and Watch** (after the install, #402): one session started from the Watch and one from the
+- **Train 2 on the iPhone and Watch** (installed 2026-12-10): one session started from the Watch and one from the
   iPhone, by the checks under "Known gaps, Train 2". Nothing of the live workout has run on a device.
 - **A second person's iPhone** must be registered with the signing team and have the build installed from this Mac
   before they can use Train; their own sign-in is a separate account, and the intake starts from nothing.
@@ -1607,11 +1604,9 @@ call is picked.
 - **Still open:** the main checkout still shows `macos/Runner.xcodeproj/project.pbxproj` modified (the 2026-11-04
   signing attempt; #47 carries the team). `git checkout -- macos/Runner.xcodeproj/project.pbxproj` in
   `~/development/tracker` discards it; Claude leaves it, as it is Jack's working tree.
-- **Waits on a paid Apple Developer Program team, which Jack is not getting for now** (Jack, 2026-11-06): the App
-  Attest entitlement (a personal team can't sign it; once there is a team Claude adds
-  `com.apple.developer.devicecheck.appattest-environment` = `production` and proves the release build signs),
-  registering the app with App Check (Team ID, a DeviceCheck key) and then enforcing it on Firestore, TestFlight,
-  Sign in with Apple, and the App Store.
+- **No longer waits on the signing team** (Jack, 2026-12-10): App Check (first in the queue above; his steps are a
+  DeviceCheck key, registering the app and turning Firestore's enforcement on), TestFlight, Sign in with Apple and the
+  App Store.
 - **Waits on a release:** the domain variant (`penchant.com` is held, `penchant.app` parked) and the support and
   legal pages it addresses, an App Store search for Penchant, and the privacy-policy and support details
   (`r2-privacy`).

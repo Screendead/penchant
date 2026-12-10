@@ -48,9 +48,8 @@ dart-define it is the original `initializeApp` against production; with it, the 
 options, Firestore persistence is off, Auth and Firestore point at `localhost`, and startup throws if the default app
 resolves to a non-`demo-` project. App Check is activated right after `initializeApp` in production only, with App
 Attest and the DeviceCheck fallback (`r3-attest`: as built), and enforced nowhere; flagged builds never activate it,
-since the emulators check no App Check token (Jack, 2026-11-07). It protects nothing until App Attest tokens are
-accepted and enforcement is on, and App Attest yields no accepted token until the Runner target carries the App Attest
-entitlement, which the current signing team cannot sign (HANDOVER.md). On iOS and macOS, firebase_core configures the
+since the emulators check no App Check token (Jack, 2026-11-07). It protects nothing until a device's
+tokens are accepted and enforcement is on (the plan: `ideas/release-blockers/backend-hardening.md`). On iOS and macOS, firebase_core configures the
 native default app from the bundled `GoogleService-Info.plist` before Dart runs, so each Runner target's "Strip
 Firebase plist for emulators" build phase (`tools/strip-firebase-plist.sh`) moves it out of the bundle for flagged
 builds and sets `FirebaseCrashlyticsCollectionEnabled` false in the built `Info.plist`. Crashlytics has no emulator:
