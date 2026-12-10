@@ -33,6 +33,7 @@ import 'package:tracker/notes/day_note_route.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/homepage.dart' show TodayHeader;
+import 'package:tracker/one_event/event_book.dart';
 import 'package:tracker/data/dial_layout.dart' show DialFace;
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/train/food/meal.dart' show LoggedMeal;
@@ -585,6 +586,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         vicesValue.error ?? (noHabits ? null : activitiesValue.error);
 
     final FoodDay? food = ref.watch(foodDayProvider(day));
+    final EventBook book = ref.watch(eventBookProvider);
     final Map<String, HabitMark> marks = habitMarks(
       allVices ?? listed ?? const <Vice>[],
     );
@@ -600,7 +602,10 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             vices,
             activities,
             markOf,
-            events: food == null ? const <String, String>{} : mealEvents(food),
+            eventOf: (String entry) => switch (book[entry]) {
+              null => null,
+              final EntryFood f => '${f.meal.id}:${f.index}',
+            },
           );
     final Map<String, num> totals = dayTotals(
       vices ?? const <Vice>[],
@@ -774,7 +779,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         DayLine(day: day),
         PendingDayNote(selectedDate: day),
         if (day == today) const LastNightLine(),
-        const SizedBox(height: 6),
+        const SizedBox(height: 3),
         if (noHabits)
           const _AddHabit()
         else if (vices == null)

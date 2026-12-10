@@ -37,7 +37,7 @@ in ink because colour means habits, `RimMark`s: a dot for each timed meal holdin
 when it is. A session's arc is drawn at least 12 minutes long and stops at midnight; dots move apart only as far as
 they need to be told apart, and one eaten during a session is cut out of its arc. Each mark is a `Semantics` button, a
 tap goes to whichever bead or mark is nearest within 44 pt, and marks pop in with the sweep as beads do. The beads of one
-meal item's entries at one minute (`DialEntry.event`, from `mealEvents`) stack outward at one angle, touching, and move as
+meal item's entries at one minute (`DialEntry.event`, from `eventBookProvider`) stack outward at one angle, touching, and move as
 one (`stackTracks`); the innermost carries the time. Dial geometry is pure functions in
 `lib/data/dial_layout.dart`: angle from the wall-clock minute (a DST day's 15:00 sits at 15); bead radius
 7.5·√(quantity ÷ typical) clamped to 5–14, typical being the habit's stored typical (Server side, `server.md`) or else the median

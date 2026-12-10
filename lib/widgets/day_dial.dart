@@ -80,13 +80,13 @@ class RimMark {
 }
 
 // A day's entries of [habits] as the dial draws them. Entries of a habit not
-// listed (archived, or gone) stay off. [events] names, by entry, the meal item
-// that made it, which its other entries share.
+// listed (archived, or gone) stay off. [eventOf] names what an entry was one
+// of, which the others of it share.
 List<DialEntry> dialEntries(
   List<Vice> habits,
   List<ViceActivity> activities,
   HabitMark Function(Vice vice) markOf, {
-  Map<String, String> events = const <String, String>{},
+  String? Function(String entry)? eventOf,
 }) {
   final Map<String, Vice> byID = <String, Vice>{
     for (final Vice vice in habits) vice.id: vice,
@@ -101,7 +101,7 @@ List<DialEntry> dialEntries(
           quantity: a.measure,
           at: a.createdAt.toDate(),
           pending: a.pending,
-          event: events[a.id],
+          event: eventOf?.call(a.id),
         ),
   ];
 }

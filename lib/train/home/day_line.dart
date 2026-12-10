@@ -134,15 +134,6 @@ class DayLine extends ConsumerWidget {
   }
 }
 
-/// The item behind each entry its meals name, by the entry's id: the beads of
-/// one item are one event.
-Map<String, String> mealEvents(FoodDay food) => <String, String>{
-  for (final (int m, LoggedMeal meal) in food.meals.indexed)
-    for (final (int i, MealItem item) in meal.entry.items.indexed)
-      for (final ItemCount c in item.counts ?? const <ItemCount>[])
-        c.entry: '$m:$i',
-};
-
 /// The meals of [food] with something in them that has no bead on the dial,
 /// as the rim's dots: [beads] are its entries. A meal with no time has no place there.
 List<RimMark> mealMarks(

@@ -411,6 +411,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'today-mac-large': const _Scene(size: _mac, scale: 2),
   'today-1728': const _Scene(size: Size(1728, 1050)),
   'nine': _Scene(habits: _nine, entries: _heavy, full: true),
+  'nine-top': _Scene(habits: _nine, entries: _heavy),
   'nine-mac': _Scene(habits: _nine, entries: _heavy, size: _mac),
   'empty': const _Scene(
     entries: <_Entry>[],
@@ -426,6 +427,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   ),
   'no-habits': const _Scene(habits: <Vice>[], entries: <_Entry>[]),
   'no-train': const _Scene(trained: false, full: true),
+  'no-train-top': const _Scene(trained: false),
   'offline': const _Scene(offline: true),
   'done': _Scene(
     logs: _doneToday,
@@ -539,7 +541,7 @@ List<Override> _overrides(_Scene s) {
       AsyncData<List<SessionLog>>(logs),
     ),
     coachStateProvider.overrideWithValue(
-      AsyncData<CoachState?>(s.trained ? s.coach ?? _settled : null),
+      AsyncData<CoachState?>(s.coach ?? _settled),
     ),
     mealsProvider.overrideWithValue(
       AsyncData<List<LoggedMeal>>(<LoggedMeal>[
