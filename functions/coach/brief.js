@@ -34,7 +34,7 @@ const hasPhotos = (input) => (input.photos || []).length > 0;
 const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
 const MORE_TALK = /\b(another|one more|a second)\b/i;
 // "How am I doing today?"
-const DAY_TALK = /\bhow (am i|are we|are things|is (today|my day))\b[^.?!]*\b(doing|going|looking)\b|\bhow'?s (today|my day)\b/i;
+const DAY_TALK = /\bhow (am i|are we|are things)\b[^.?!]*\b(doing|going|looking)\b[^.?!]*\btoday\b|\bhow('?s| is) (today|my day)\b/i;
 const PHOTO_TALK = /\b(photos?|pictures?|pics?)\b|\[Photos: /i;
 
 // Whether a message is about [words] in itself or in the last few said, which

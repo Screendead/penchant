@@ -949,8 +949,11 @@ test('a day that leaves something out says so wherever it is totalled', async ()
   r.food.today.partial = true;
   r.food.meals[0].day = '2026-12-08';
   assert.match(last(r), /All of today, with Skyr and a banana before these: .*: at least 200 kcal, at least 16\.5 g protein, which leaves something out/);
-  r.text = 'Skipping tomorrow.';
-  assert.match(last(r), /Today's log leaves something out/);
+  for (const about of ['Skipping tomorrow.', 'How am I doing on the 10k?']) {
+    r.text = about;
+    assert.match(last(r), /Today's log leaves something out/);
+    assert.ok(!last(r).includes('All of today'));
+  }
   const { results } = await turnOf(r, [
     use('a', 'look_up', { parts: ['meals'] }), use('b', 'log_meal', { day: '2026-12-08', text: 'Skyr', items: [{ food: 'Skyr', amount: 100, unit: 'g' }] }),
   ]);

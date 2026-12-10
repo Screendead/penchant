@@ -57,6 +57,7 @@ const TURNS = {
     at: [THU, '14:40'], text: 'This is the one I had at ten past two.', photo: 'drink',
     meals: [told(THU, '07:50', 'Porridge')], fresh: [tap(THU, '14:10', 'Energy drink')],
   },
+  same: { at: [THU, '14:40'], text: 'Had an energy drink just after two.', fresh: [tap(THU, '14:10', 'Energy drink')] },
   another: {
     at: [THU, '16:45'], text: 'had another one', fresh: [tap(THU, '14:10', 'Energy drink')],
   },
