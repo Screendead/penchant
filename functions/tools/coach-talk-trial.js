@@ -305,11 +305,18 @@ async function costLine(client, input, result) {
   if (!usage.length) return 'cost: none reported';
   const [first, ...rest] = usage;
   const prefix = await prefixTokens(client, input, model);
+  const billed = turnCost(usage, model);
+  // A web search runs inside one call and reads the prompt again each time,
+  // so its tokens are not one prompt's.
+  if (first.server_tool_use?.web_search_requests) {
+    costs.push({ model, billed });
+    return `cost: billed $${billed.toFixed(4)}, searching`;
+  }
   const all = (first.input_tokens || 0) + (first.cache_creation_input_tokens || 0) + (first.cache_read_input_tokens || 0);
   const priced = (read) => turnCost([
     { ...first, input_tokens: 0, cache_read_input_tokens: read, cache_creation_input_tokens: all - read }, ...rest,
   ], model);
-  const cost = { cold: priced(0), warm: priced(prefix), billed: turnCost(usage, model) };
+  const cost = { cold: priced(0), warm: priced(prefix), billed };
   costs.push({ model, ...cost });
   return `cost: cold $${cost.cold.toFixed(4)}, warm $${cost.warm.toFixed(4)}, billed $${cost.billed.toFixed(4)}; first call ${all} tokens, ${prefix} of them tools and prompt` +
     `${result.guides?.length ? `; opened ${result.guides.join(', ')}` : ''}${result.reads?.length ? `; read ${result.reads.join(', ')}` : ''}`;

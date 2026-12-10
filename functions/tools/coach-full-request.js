@@ -68,7 +68,7 @@ const ANSWERS = {
   'health.energy': '5',
   'body.sex': 'Female',
   'body.pregnancy': 'No',
-  'body.menopause': 'Not started',
+  'body.menopause': 'Not there yet',
   'body.cycle': 'Regular',
   'body.weight': '76',
   'body.height': '168',
