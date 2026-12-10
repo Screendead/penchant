@@ -110,21 +110,6 @@ String durationWords(Duration d) {
   return seconds == 0 ? '$minutes min' : '$minutes min $seconds s';
 }
 
-String kindWord(SessionKind kind) => switch (kind) {
-  SessionKind.walk => 'Walk',
-  SessionKind.easy => 'Easy',
-  SessionKind.intervals => 'Intervals',
-  SessionKind.strength => 'Strength',
-  SessionKind.snack => 'Movement snack',
-};
-
-String feltWord(Felt felt) => switch (felt) {
-  Felt.good => 'Good',
-  Felt.fine => 'Fine',
-  Felt.drained => 'Drained',
-  Felt.worse => 'Worse',
-};
-
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 

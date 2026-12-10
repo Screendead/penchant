@@ -1264,23 +1264,6 @@ const Map<_Strength, List<_Exercise>> _exercises = <_Strength, List<_Exercise>>{
   ],
 };
 
-/// Every exercise the programme has, by name, each once, in A, B, C order:
-/// the names functions/coach.js knows (EXERCISES).
-List<String> programmeExercises() => <String>{
-  for (final List<_Exercise> session in _exercises.values)
-    for (final _Exercise e in session)
-      for (final _Variant v in e.variants) v.name,
-}.toList();
-
-/// The exercises [kit] allows, each once: the only ones the coach may suggest
-/// in place of another.
-List<String> exercisesFor(Set<Equipment> kit) => <String>{
-  for (final List<_Exercise> session in _exercises.values)
-    for (final _Exercise e in session)
-      for (final _Variant v in e.variants)
-        if (kit.containsAll(v.needs)) v.name,
-}.toList();
-
 // ---------------------------------------------------------------------------
 // Expanding the table into sessions.
 

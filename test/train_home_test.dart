@@ -26,6 +26,7 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/debrief/debrief_facts.dart' show debriefFreshFor;
 import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_sheets.dart';
@@ -605,10 +606,42 @@ void main() {
           inboxOf(
             profile: _profile,
             logs: <SessionLog>[unanswered],
-            now: _now.add(debriefWaits),
+            now: _now.add(debriefFreshFor),
           ),
         ),
         isNot(contains(InboxKind.debrief)),
+      );
+      // Answered, it waits on the coach's debrief while one can be asked for,
+      // until the coach writes.
+      final SessionLog answered = log(
+        'a',
+        at: unanswered.loggedAt!,
+        effort: 13,
+      );
+      final List<InboxItem> asks = inboxOf(
+        profile: _profile,
+        logs: <SessionLog>[answered],
+        now: _now,
+        coachOn: true,
+      );
+      expect(kinds(asks), <InboxKind>[InboxKind.debrief]);
+      expect(asks.single.title, 'Your coach’s debrief');
+      expect(
+        inboxOf(
+          profile: _profile,
+          logs: <SessionLog>[answered],
+          now: _now,
+          coachOn: true,
+          messages: <CoachMessage>[
+            CoachMessage(
+              role: MessageRole.coach,
+              at: _now.subtract(const Duration(hours: 1)),
+              text: 'Good session.',
+              trigger: CoachTrigger.afterSession,
+            ),
+          ],
+        ),
+        isEmpty,
       );
       // A skipped session has nothing to debrief.
       expect(

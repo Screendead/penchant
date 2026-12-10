@@ -160,23 +160,3 @@ SessionPlan? planForKey(String key, TrainingProfile profile) {
   }
   return null;
 }
-
-/// The sessions logged for [day], as scheduled sessions again, so the week
-/// strip and the hero can show a day's finished work.
-List<ScheduledSession> loggedOn(
-  DateTime day,
-  List<SessionLog> logs,
-  TrainingProfile profile,
-) {
-  final DateTime d = startOfDay(day);
-  final int minute = profile.trainAtMinute.clamp(0, 24 * 60 - 1);
-  return <ScheduledSession>[
-    for (final SessionLog log in logs)
-      if (startOfDay(log.plannedFor) == d)
-        if (planForKey(log.sessionKey, profile) case final SessionPlan plan)
-          ScheduledSession(
-            plan: plan,
-            at: DateTime(d.year, d.month, d.day, minute ~/ 60, minute % 60),
-          ),
-  ];
-}
