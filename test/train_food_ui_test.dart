@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ import 'package:tracker/train/food/ui/food_figures_page.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/train_page.dart';
+import 'package:tracker/writes/rejected_writes.dart';
 
 import 'fake_intake_store.dart';
 import 'train_food_ui_fixtures.dart';
@@ -172,6 +174,59 @@ void main() {
       expect(find.text(FoodEdits.tooLong), findsOneWidget);
       expect(find.text('Undo'), findsNothing);
       await tester.pumpAndSettle();
+    });
+  });
+
+  for (final (String moment, Duration after) in const <(String, Duration)>[
+    ('at once', Duration(milliseconds: 50)),
+    ('after the wait', Duration(seconds: 20)),
+  ]) {
+    testWidgets('a delete the server refuses $moment is in the banner', (
+      WidgetTester tester,
+    ) async {
+      await withClock(Clock.fixed(foodNow), () async {
+        await _pump(
+          tester,
+          const FoodPage(),
+          log: <LoggedMeal>[breakfast],
+          store: FakeMealStore()
+            ..server = () async {
+              await Future<void>.delayed(after);
+              throw FirebaseException(
+                plugin: 'cloud_firestore',
+                code: 'permission-denied',
+              );
+            },
+        );
+        final ProviderContainer container = ProviderScope.containerOf(
+          tester.element(find.byType(FoodPage)),
+        );
+        await tester.tap(find.text('Porridge with skyr'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(DayMeals.deleteMeal));
+        await _beat(tester);
+        await tester.pump(after);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(rejectedWritesProvider).single.what,
+          'Not deleted: a meal on Dec 9, 08:10',
+        );
+        expect(find.text('Undo'), findsNothing);
+      });
+    });
+  }
+
+  testWidgets('a meal opened from the chat is open, on the day it is by now', (
+    WidgetTester tester,
+  ) async {
+    await withClock(Clock.fixed(foodNow), () async {
+      await _pump(
+        tester,
+        FoodPage(day: addDays(foodToday, -3), meal: breakfast.id),
+        log: <LoggedMeal>[lunch, breakfast],
+      );
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('150 g Skyr, plain'), findsOneWidget);
     });
   });
 

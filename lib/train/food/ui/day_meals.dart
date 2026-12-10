@@ -16,9 +16,12 @@ import 'package:tracker/train/ui/train_ui.dart';
 
 /// The day's meals in time order, each opening to its items.
 class DayMeals extends StatefulWidget {
-  const DayMeals({super.key, required this.day});
+  const DayMeals({super.key, required this.day, this.opened});
 
   final FoodDay day;
+
+  /// The meal open and in view at first.
+  final String? opened;
 
   static const String deleteMeal = 'Delete meal';
   static const String olderNote =
@@ -30,7 +33,19 @@ class DayMeals extends StatefulWidget {
 }
 
 class _DayMealsState extends State<DayMeals> {
-  String? _open;
+  late String? _open = widget.opened;
+  final GlobalKey _first = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.opened == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_first.currentContext case final BuildContext c) {
+        unawaited(Scrollable.ensureVisible(c, alignment: 0.2));
+      }
+    });
+  }
 
   static String _keyOf(LoggedMeal m) =>
       m.id ?? 'older ${m.createdAt.microsecondsSinceEpoch} ${m.entry.text}';
@@ -43,7 +58,9 @@ class _DayMealsState extends State<DayMeals> {
       children: <Widget>[
         for (final LoggedMeal m in widget.day.meals)
           _Meal(
-            key: ValueKey<String>(_keyOf(m)),
+            key: m.id != null && m.id == widget.opened
+                ? _first
+                : ValueKey<String>(_keyOf(m)),
             meal: m,
             open: _open == _keyOf(m),
             onTap: () =>

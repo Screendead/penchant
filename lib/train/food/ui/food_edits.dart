@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +14,9 @@ import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/widgets/undo_bar.dart';
+import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 /// What the person changes on the Food page, each said with Undo, and each
 /// failure said plainly.
@@ -23,11 +27,13 @@ class FoodEdits {
   FoodEdits(WidgetRef ref, BuildContext context)
     : _messenger = ScaffoldMessenger.of(context),
       _meals = ref.read(mealStoreProvider),
+      _rejected = ref.read(rejectedWritesProvider.notifier),
       _state = ref.read(intakeStoreProvider),
       _uid = ref.read(userProvider).value?.uid;
 
   final ScaffoldMessengerState _messenger;
   final MealStore _meals;
+  final RejectedWrites _rejected;
   final IntakeStore _state;
   final String? _uid;
 
@@ -45,17 +51,26 @@ class FoodEdits {
   void _say(String words, {VoidCallback? onUndo}) =>
       showUndoBar(_messenger, TextSpan(text: words), onUndo: onUndo);
 
-  Future<bool> _meal(
-    Future<void> Function(String uid) write, {
-    String otherwise = failed,
-  }) async {
+  static int _latest = 0;
+
+  // True once it is made on this device; the banner names one the server
+  // then refuses, and the bar that said it was done goes.
+  Future<bool> _meal(MealWrite change, {String otherwise = failed}) async {
     final String? uid = _uid;
     if (uid == null) {
       _say(otherwise);
       return false;
     }
     try {
-      await write(uid);
+      final SentWrite sent = await _meals.write(uid, change);
+      final int mine = ++_latest;
+      unawaited(
+        settleMeal(_rejected, sent, change).then((bool kept) {
+          if (!kept && mine == _latest && _messenger.mounted) {
+            _messenger.hideCurrentSnackBar();
+          }
+        }),
+      );
       return true;
     } on CoachStateRefused catch (e) {
       _say(switch (e.reason) {
@@ -83,43 +98,27 @@ class FoodEdits {
       _say(changed);
       return false;
     }
-    if (!await _meal((String uid) => _meals.replace(uid, meal, entry))) {
-      return false;
-    }
+    if (!await _meal(meal.replaced(entry))) return false;
     _say(
       to == null
           ? 'Took out ${was.name}'
           : '${was.name}: ${amountWords(to, was.unit)}',
-      onUndo: () =>
-          _meal((String uid) => _meals.replace(uid, meal, meal.entry)),
+      onUndo: () => _meal(meal.replaced(meal.entry)),
     );
     return true;
   }
 
   Future<void> deleteMeal(LoggedMeal meal) async {
-    final bool gone = await _meal(
-      (String uid) => _meals.remove(uid, meal),
-      otherwise: notDeleted,
-    );
-    if (!gone) return;
-    _say(
-      'Meal deleted',
-      onUndo: () => _meal(
-        (String uid) => _meals.write(
-          uid,
-          MealWrite(
-            meal.id!,
-            createdAt: meal.createdAt,
-            creates: true,
-            entry: meal.entry,
-          ),
-        ),
-      ),
-    );
+    if (!await _meal(meal.removed, otherwise: notDeleted)) return;
+    _say('Meal deleted', onUndo: () => _meal(meal.restored));
   }
 
-  Future<IntakeSave> _foods(CoachEdit edit, {String otherwise = failed}) async {
-    final IntakeSave saved = await _state.update(edit);
+  Future<IntakeSave> _foods(
+    CoachEdit edit, {
+    required String what,
+    String otherwise = failed,
+  }) async {
+    final IntakeSave saved = await _state.update(edit, what: what);
     final String? words = switch (saved) {
       IntakeSave.saved => null,
       IntakeSave.offline => offline,
@@ -138,7 +137,7 @@ class FoodEdits {
       final Food? now = foodNamed(s.foods, name);
       found = now != null;
       return now == null ? s : s.copyWith(foods: withFood(s.foods, edit(now)));
-    });
+    }, what: 'Not saved: your change to $name');
     if (saved == IntakeSave.saved && !found) {
       _say(foodGone);
       return false;
@@ -148,10 +147,14 @@ class FoodEdits {
 
   Future<bool> deleteFood(String name) async {
     Food? was;
-    final IntakeSave saved = await _foods((CoachState s) {
-      was = foodNamed(s.foods, name);
-      return s.copyWith(foods: withoutFood(s.foods, name));
-    }, otherwise: notDeleted);
+    final IntakeSave saved = await _foods(
+      (CoachState s) {
+        was = foodNamed(s.foods, name);
+        return s.copyWith(foods: withoutFood(s.foods, name));
+      },
+      what: 'Not deleted: $name',
+      otherwise: notDeleted,
+    );
     if (saved == IntakeSave.offline) return true;
     if (saved != IntakeSave.saved) return false;
     final Food? food = was;
@@ -163,6 +166,7 @@ class FoodEdits {
               (CoachState s) => foodNamed(s.foods, food.name) == null
                   ? s.copyWith(foods: withFood(s.foods, food))
                   : s,
+              what: 'Not saved: $name',
             ),
     );
     return true;

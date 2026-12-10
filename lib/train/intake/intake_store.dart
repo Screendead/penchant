@@ -13,6 +13,8 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/settle_write.dart' show noJournalKeyMessage;
 
 /// How a write went.
 enum IntakeSave {
@@ -28,11 +30,15 @@ enum IntakeSave {
   failed,
 }
 
+/// Names a held edit that was not named.
+const String heldEdit = 'Not saved: what you told your coach';
+
 abstract interface class IntakeStore {
   /// Applies [edit] to a fresh read of `coachState/{uid}` (a missing one is
   /// `const CoachState()`) and writes it with `rev + 1`, in one
-  /// transaction, retried on a stale `rev`.
-  Future<IntakeSave> update(CoachEdit edit);
+  /// transaction, retried on a stale `rev`. [what] is the banner's line if
+  /// this answers [IntakeSave.offline] and the edit is then refused.
+  Future<IntakeSave> update(CoachEdit edit, {String what = heldEdit});
 
   /// The person reached the end of the intake, or of a re-ask round. Starts
   /// an `intakeDone` turn when the coach runs the plan; nothing is sent
@@ -55,66 +61,112 @@ final intakeStoreProvider = Provider<IntakeStore>((ref) {
   return store;
 });
 
+class _Held {
+  _Held(this.edit, this.what);
+
+  final CoachEdit edit;
+  final String what;
+
+  /// How the last try went; one never tried was dropped with its user.
+  IntakeSave outcome = IntakeSave.failed;
+}
+
 /// [IntakeStore] over [CoachStore]: edits are written in order, every held
-/// edit in one transaction, so none is applied twice.
+/// edit in one transaction, so none is applied twice. What is held is in memory
+/// alone and goes when the app does.
 class CoachIntakeStore implements IntakeStore {
   CoachIntakeStore(this._ref);
 
   static const Duration retryEvery = Duration(seconds: 30);
 
   final Ref _ref;
-  final List<CoachEdit> _held = <CoachEdit>[];
+  final List<_Held> _held = <_Held>[];
   String? _heldFor;
   CoachState? _written;
-  Future<IntakeSave> _queue = Future<IntakeSave>.value(IntakeSave.saved);
+  Future<void> _queue = Future<void>.value();
   Timer? _retry;
 
   @override
-  Future<IntakeSave> update(CoachEdit edit) {
+  Future<IntakeSave> update(CoachEdit edit, {String what = heldEdit}) async {
     final String? uid = _ref.read(userProvider).value?.uid;
-    if (uid == null) return Future<IntakeSave>.value(IntakeSave.failed);
+    if (uid == null) return IntakeSave.failed;
     if (_heldFor != uid) {
       _held.clear();
       _heldFor = uid;
       _written = null;
     }
-    _held.add(edit);
-    return _queue = _queue.then((_) => _drain(uid));
+    final _Held held = _Held(edit, what);
+    _held.add(held);
+    await (_queue = _queue.then((_) => _drain(uid)));
+    return held.outcome;
   }
 
-  Future<IntakeSave> _drain(String uid) async {
-    if (_held.isEmpty || _heldFor != uid) return IntakeSave.saved;
-    final List<CoachEdit> edits = List<CoachEdit>.of(_held);
+  Future<void> _drain(String uid) async {
+    if (_held.isEmpty || _heldFor != uid) return;
+    final List<_Held> held = List<_Held>.of(_held);
     try {
       _written = await _ref
           .read(coachStoreProvider)
           .update(
             uid,
             (CoachState s) =>
-                edits.fold(s, (CoachState a, CoachEdit e) => e(a)),
+                held.fold(s, (CoachState a, _Held h) => h.edit(a)),
           );
-      _held.removeRange(0, edits.length);
+      _held.removeWhere(held.contains);
       if (_held.isEmpty) _stopRetry();
-      return IntakeSave.saved;
+      for (final _Held h in held) {
+        h.outcome = IntakeSave.saved;
+      }
     } on CoachStateRefused catch (e) {
-      _drop();
-      return e.reason == 'read_only' ? IntakeSave.readOnly : IntakeSave.failed;
+      _refused(
+        uid,
+        held,
+        e.reason == 'read_only' ? IntakeSave.readOnly : IntakeSave.failed,
+        because: switch (e.reason) {
+          'read_only' => 'A newer Penchant has changed it since. Update first.',
+          'state_full' => 'There’s no room left for it.',
+          'no_key' => noJournalKeyMessage,
+          _ => 'Your coach’s notes won’t open on this device.',
+        },
+      );
     } on FirebaseException catch (e, stack) {
       if (e.code == 'unavailable') {
         _retry ??= Timer.periodic(retryEvery, (_) {
           _queue = _queue.then((_) => _drain(uid));
         });
-        return IntakeSave.offline;
+        for (final _Held h in held) {
+          h.outcome = IntakeSave.offline;
+        }
+        return;
       }
       reportError(e, stack, context: 'while saving the coach intake');
-      _drop();
-      return IntakeSave.failed;
+      _refused(uid, held, IntakeSave.failed, error: e);
     }
   }
 
-  void _drop() {
-    _held.clear();
-    _stopRetry();
+  // Whoever asked just now hears it from [update]; an edit whose page was
+  // told it would save later is named in the banner.
+  void _refused(
+    String uid,
+    List<_Held> held,
+    IntakeSave outcome, {
+    FirebaseException? error,
+    String? because,
+  }) {
+    _held.removeWhere(held.contains);
+    if (_held.isEmpty) _stopRetry();
+    final Set<String> late = <String>{
+      for (final _Held h in held)
+        if (h.outcome == IntakeSave.offline) h.what,
+    };
+    for (final _Held h in held) {
+      h.outcome = outcome;
+    }
+    if (late.isEmpty || _ref.read(userProvider).value?.uid != uid) return;
+    final RejectedWrites rejected = _ref.read(rejectedWritesProvider.notifier);
+    for (final String what in late) {
+      rejected.heldEditRefused(what, error: error, because: because);
+    }
   }
 
   void _stopRetry() {

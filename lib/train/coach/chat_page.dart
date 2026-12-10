@@ -1541,6 +1541,7 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
 
     return TrainChangeRow(
       what: thing ?? outcomeLine(o),
+      spoken: o.est ? o.summary : null,
       was: thing == null ? null : o.was,
       now: thing == null ? null : o.now,
       glyph: _glyphFor(o),
@@ -1551,7 +1552,7 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
       below: below,
       onTap: mealDay == null
           ? null
-          : () => unawaited(FoodPage.open(context, day: mealDay)),
+          : () => unawaited(FoodPage.open(context, day: mealDay, meal: o.meal)),
       actions: <Widget>[
         if (o.link case final String link when o.applied)
           _RowAction(

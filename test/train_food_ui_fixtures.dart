@@ -17,6 +17,8 @@ import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/writes/queued_write_journal.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 import 'fake_intake_store.dart';
 import 'fake_sealer.dart';
@@ -232,10 +234,23 @@ class FakeMealStore implements MealStore {
   final List<MealWrite> writes = <MealWrite>[];
   Object? refuse;
 
+  /// The server's answer to the next writes.
+  Future<void> Function() server = () async {};
+
   @override
-  Future<void> write(String uid, MealWrite change) async {
+  Future<SentWrite> write(String uid, MealWrite change) async {
     if (refuse case final Object e) throw e;
     writes.add(change);
+    return SentWrite(
+      server(),
+      collection: 'meals',
+      id: change.id,
+      op: change.entry == null
+          ? WriteOp.delete
+          : change.creates
+          ? WriteOp.create
+          : WriteOp.update,
+    );
   }
 
   @override
@@ -259,6 +274,7 @@ List<Override> foodOverrides({
   return <Override>[
     userProvider.overrideWith((Ref ref) => Stream<User?>.value(user)),
     offlineProvider.overrideWith((Ref ref) => Stream<bool>.value(false)),
+    memoryJournal(),
     sealerProvider.overrideWithValue(FakeSealer()),
     // Watches the user as the real one does, which keeps the uid to hand.
     mealsProvider.overrideWith((Ref ref) {

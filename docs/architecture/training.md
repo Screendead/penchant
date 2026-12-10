@@ -568,16 +568,20 @@ lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's
 lines) both get the guide for the person's answers.
 
 **Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's food card and the
-chat's rows for a meal logged or changed (`FoodPage.open(day:)`, from `ActionOutcome.day`). Three views. *Day*
+chat's rows for a meal logged or changed (`FoodPage.open(day:)`, from `ActionOutcome.day` and `meal`,
+which opens that meal on whichever day it is by now). Three views. *Day*
 (`food_day.dart` works it out, pure): energy and protein against the guide, the meals, then each nutrient with the share
 of the day's energy whose food gives it; a nutrient nobody gave is named under "Not known" and never shown as 0, and a
 figure with an estimate in it starts with `~`. *Trends*: the average is over days with a meal that give the figure, so
 an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
 correcting, deleting. It goes back `mealLogDays`, all the log follows. Every write goes through `FoodEdits`: an amount
 or a delete through `MealStore`, with Undo (a deleted meal comes back under its own id and `createdAt`), a food through
-`intakeStoreProvider` as an edit to the food as it is by then. Each says when the device refused it, and a food's when
-it waits for a connection; a meal the server refuses later is only reported (`MealStore.write`), and the meal returns to
-what it was without a word. Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
+`intakeStoreProvider` as an edit to the food as it is by then. Each says when the device refused it. A meal the
+server refuses, however late, is named in the app's banner: `MealStore.write` returns a `SentWrite` and `settleMeal`
+takes it to `rejectedWritesProvider`, for the coach's `log_meal`, `fix_meal` and their undo too. The line gives the
+meal's day and time and never its food, since the queued-write journal keeps it in plain text. An edit to a saved food
+made offline is held by `CoachIntakeStore` in memory and retried: refused then, it is named in the same banner
+(`heldEditRefused`); if the app quits first it is lost, which the page says as it is made (`FoodEdits.offline`). Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
 coach's own check, in plain words (`foodTrouble`). Meals from an older build's `coachState.meals` are read-only. Until
 the journal key loads the page shows loading, never an empty day.
 

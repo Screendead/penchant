@@ -173,6 +173,8 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
             summary: 'Logged Chicken wrap: about 560 kcal, 34 g protein',
             undo: 'u1',
             day: foodToday,
+            meal: 'lunch',
+            est: true,
           ),
           ActionOutcome(
             type: 'fix_meal',
@@ -184,6 +186,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
             was: '385 kcal, 30 g protein',
             now: '429 kcal, 37 g protein',
             day: foodToday,
+            meal: 'breakfast',
           ),
         ],
       ),

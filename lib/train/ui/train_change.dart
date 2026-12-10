@@ -26,6 +26,7 @@ class TrainChangeRow extends StatelessWidget {
     this.below = const <Widget>[],
     this.actions = const <Widget>[],
     this.onTap,
+    this.spoken,
   });
 
   final String what;
@@ -44,6 +45,9 @@ class TrainChangeRow extends StatelessWidget {
 
   /// Opens what was changed.
   final VoidCallback? onTap;
+
+  /// [what] for a screen reader, where a mark in it would not be read.
+  final String? spoken;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +90,7 @@ class TrainChangeRow extends StatelessWidget {
       button: onTap != null,
       onTap: onTap,
       label: <String>[
-        what,
+        spoken ?? what,
         if (was != null) 'was $was',
         if (now != null) 'now $now',
         if (undone) 'undone',

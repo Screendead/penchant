@@ -93,6 +93,11 @@ it, so the coach quotes figures and never adds them up. `log_meal` without `item
 a `meals` document too, with one estimated item (1 serving, named by the text cut to 60 characters, holding `kcal` and
 `proteinG`) when either figure is given, and no items when neither is.
 
+On the device, the `ActionOutcome` of an applied `log_meal` or `fix_meal` also holds, all optional and never sent: `day`,
+the meal's day; `meal`, its document id (absent once deleted); and `est: true` when any of its figures is an estimate.
+The chat's row opens that meal and puts `~` for `summary`'s "about". `summary` names the items that fit in 160
+characters and counts the rest ("and 3 more").
+
 Each leaves an undo for 7 days. A meal's undo record carries `meal: {doc, createdAt, was?, now?}`: `was` is the entry
 before (none for a meal logged) and `now` a digest of what the action made (none for one deleted). Undoing deletes the
 logged meal, puts `was` back, or creates it again at its first `createdAt`; a meal edited or deleted since is refused

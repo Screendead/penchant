@@ -43,6 +43,8 @@ import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 /// The device waits this long; the callable gives up at 120 s.
 const Duration coachTalkTimeout = Duration(seconds: 125);
@@ -472,7 +474,7 @@ class CoachTalk {
 
     final Applied done = applied!;
     for (final MealWrite w in done.meals) {
-      await ref.read(mealStoreProvider).write(user.uid, w);
+      await _writeMeal(user.uid, w);
     }
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
     final List<ActionOutcome> merged = <ActionOutcome>[
@@ -566,7 +568,7 @@ class CoachTalk {
         await run();
       }
       if (meal case final MealWrite w) {
-        await ref.read(mealStoreProvider).write(user.uid, w);
+        await _writeMeal(user.uid, w);
       }
     } on UndoRefused catch (e) {
       return e.reason;
@@ -585,6 +587,14 @@ class CoachTalk {
       ),
     );
     return null;
+  }
+
+  // Not waited for past this device: offline, the turn ends here and the meal
+  // reaches the server when the connection returns.
+  Future<void> _writeMeal(String uid, MealWrite w) async {
+    final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
+    final SentWrite sent = await ref.read(mealStoreProvider).write(uid, w);
+    unawaited(settleMeal(rejected, sent, w));
   }
 
   static TalkFailure _refusal(CoachStateRefused e) => switch (e.reason) {

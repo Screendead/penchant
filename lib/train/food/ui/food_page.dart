@@ -42,10 +42,13 @@ enum FoodTab {
 /// What the person ate: a day at a time, a nutrient over many, and the foods
 /// the coach has saved (docs/fitness/coach-food-photos.md, "The Food page").
 class FoodPage extends ConsumerStatefulWidget {
-  const FoodPage({super.key, this.day, this.tab = FoodTab.day});
+  const FoodPage({super.key, this.day, this.meal, this.tab = FoodTab.day});
 
   /// The day to open on; today without one.
   final DateTime? day;
+
+  /// The meal to open, on whichever day it is by now.
+  final String? meal;
   final FoodTab tab;
 
   static const String route = '/train/food';
@@ -59,13 +62,16 @@ class FoodPage extends ConsumerStatefulWidget {
       '$estimateMark marks an estimate, or a total with one in it.';
   static const String failed = 'Your meals didn’t load';
 
-  static Future<void> open(BuildContext context, {DateTime? day}) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: route),
-          builder: (_) => FoodPage(day: day),
-        ),
-      );
+  static Future<void> open(
+    BuildContext context, {
+    DateTime? day,
+    String? meal,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: route),
+      builder: (_) => FoodPage(day: day, meal: meal),
+    ),
+  );
 
   @override
   ConsumerState<FoodPage> createState() => _FoodPageState();
@@ -76,7 +82,13 @@ class _FoodPageState extends ConsumerState<FoodPage> {
 
   /// Null follows today across midnight.
   late DateTime? _day = widget.day == null ? null : startOfDay(widget.day!);
+  late String? _meal = widget.meal;
   Nutrient _nutrient = Nutrient.proteinG;
+
+  void _goTo(DateTime? day) => setState(() {
+    _day = day;
+    _meal = null;
+  });
 
   // The Coach place, ready to type: Train's home under this page goes there;
   // with none under it, one opens there.
@@ -145,10 +157,10 @@ class _FoodPageState extends ConsumerState<FoodPage> {
                 person: _person(today),
                 guide: _guide,
                 onNutrient: (Nutrient n) => setState(() => _nutrient = n),
-                onOpenDay: (DateTime d) => setState(() {
-                  _day = d;
+                onOpenDay: (DateTime d) {
+                  _goTo(d);
                   _tab = FoodTab.day;
-                }),
+                },
               ),
             ],
             FoodTab.foods => <Widget>[
@@ -187,7 +199,12 @@ class _FoodPageState extends ConsumerState<FoodPage> {
     DateTime today,
   ) {
     final DateTime first = addDays(today, 1 - mealLogDays);
-    final DateTime asked = _day ?? today;
+    final LoggedMeal? opened = _meal == null
+        ? null
+        : log.where((LoggedMeal m) => m.id == _meal).firstOrNull;
+    final DateTime asked = opened == null
+        ? _day ?? today
+        : startOfDay(opened.entry.day);
     final DateTime shown = asked.isBefore(first)
         ? first
         : asked.isAfter(today)
@@ -202,7 +219,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         logged: <DateTime>{
           for (final LoggedMeal m in log) startOfDay(m.entry.day),
         },
-        onDay: (DateTime d) => setState(() => _day = d == today ? null : d),
+        onDay: (DateTime d) => _goTo(d == today ? null : d),
       ),
       const SizedBox(height: DialSpace.l),
       if (day.meals.isEmpty)
@@ -220,7 +237,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
             if (day.anyEst) const FoodFoot(FoodPage.estimateNote),
             const SizedBox(height: DialSpace.xl),
             const TrainSectionLabel('Meals'),
-            DayMeals(key: ValueKey<DateTime>(shown), day: day),
+            DayMeals(key: ValueKey<DateTime>(shown), day: day, opened: _meal),
             const SizedBox(height: DialSpace.xl),
           ],
           side: <Widget>[

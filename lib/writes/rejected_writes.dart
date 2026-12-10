@@ -25,21 +25,25 @@ String describeActivity(
 // A change the device had queued and the server later refused. [what] names
 // the entry as it was when written: by the time the refusal arrives the vice
 // may be gone, so it cannot be looked up then. [error] is null for a write
-// an earlier launch queued: the SDK refuses it without saying why.
+// an earlier launch queued: the SDK refuses it without saying why. [because]
+// is the reason where the server was not what refused it.
 @immutable
 class RejectedWrite {
-  const RejectedWrite(this.what, this.error, {this.changed});
+  const RejectedWrite(this.what, this.error, {this.changed, this.because});
 
   final String what;
   final FirebaseException? error;
   final String? changed;
+  final String? because;
 
-  String get reason => switch (error) {
-    null || FirebaseException(code: 'permission-denied') =>
-      'The server refused this change.',
-    final FirebaseException error =>
-      'The server refused this change: ${error.message ?? error.code}',
-  };
+  String get reason =>
+      because ??
+      switch (error) {
+        null || FirebaseException(code: 'permission-denied') =>
+          'The server refused this change.',
+        final FirebaseException error =>
+          'The server refused this change: ${error.message ?? error.code}',
+      };
 }
 
 class RejectedWrites extends Notifier<List<RejectedWrite>> {
@@ -178,6 +182,19 @@ class RejectedWrites extends Notifier<List<RejectedWrite>> {
       }
     };
   }
+
+  /// Shows [what] in the banner when an edit to the coach's state, held here
+  /// until the connection returned, was not taken after all. It goes in a
+  /// transaction, which the SDK never queues, so [settle] has nothing to
+  /// follow.
+  void heldEditRefused(
+    String what, {
+    FirebaseException? error,
+    String? because,
+  }) => state = <RejectedWrite>[
+    ...state,
+    RejectedWrite(what, error, because: because),
+  ];
 
   void _report(
     String what,

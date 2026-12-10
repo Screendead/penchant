@@ -236,9 +236,9 @@ runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, th
 | `decide` | `verdict`, `why` 1–240, `restSec` 15–600 | only in a turn whose `live` has a `breach` (else `no_breach`); A breach, below | Goes to the running session, never to `coachState`. |
 
 **Outcomes.** The applier writes each action's `ActionOutcome {type, applied, reason, summary, undo, link, what, was,
-now}` on the coach message. `summary` is a line for the chat ("Moved Strength A to Thursday"), or a refusal's hint;
+now, day, meal, est}` on the coach message. `summary` is a line for the chat ("Moved Strength A to Thursday"), or a refusal's hint;
 `what`, `was` and `now` name the thing a plan change touched and its value before and after, in the person's units,
-shown on the device and never sent. The next request carries `refused: [{type, reason}]` and `applied: [{type,
+shown on the device and never sent; nor are a meal's `day`, `meal` and `est` (`coach-food-photos.md`). The next request carries `refused: [{type, reason}]` and `applied: [{type,
 summary}]` from the last turn, so the coach knows what took and can correct what did not.
 
 **Undo.** Every applied action except a verdict, a commendation or a `decide` leaves an `UndoRecord` in `coachState`
@@ -490,8 +490,8 @@ document, under its own larger cap.
 ### `coachMessages`: append-only sealed messages (`CoachMessage`, `lib/train/coach/messages.dart`)
 
 - **Plaintext fields**: `ownerID` and `createdAt` (the device clock). **Sealed**: `CoachMessage.toJson` in the
-  ordinary field envelope, at most 4000 bytes (`maxMessageBytes`); the device cuts the outcomes' summaries first, then
-  the chat text. A verdict paragraph is never cut.
+  ordinary field envelope, at most 4000 bytes (`maxMessageBytes`); the device cuts the outcomes' words first, then
+  which meal each was, then the chat text. A verdict paragraph is never cut.
 - **Rules**: read and delete need `ownsExisting()`. Create needs `createsOwn()`, exactly `sealed, ownerID, createdAt`,
   `createdAt is timestamp`, and `validSealed`. No update.
 - **Index**: `ownerID` ascending, `createdAt` descending. The chat reads the newest 50 and pages back.
