@@ -48,7 +48,7 @@ usual whose food is gone is no usual, until the food is back. A restore re-point
 | A tap in the app (tile, fan, sheet, menu, Say it, Catch up) on a habit with a usual | The entry, its meal (`guess`), and an entry for each other habit the food counts as |
 | A widget, control, Siri, the Watch, the menu bar | The entry. The rest is completed when the app is next open |
 | The coach's `log_meal` with a saved food that has `counts` | The meal, and an entry for each habit |
-| Food picked from the Log button | The meal and its entries, offline too |
+| Food picked from the Log button, or a meal had again | The meal and its entries, offline too; a meal's items count as their foods do, or as they did then |
 
 - **No cost.** Nothing above calls Claude except what the person tells the coach. A tap never does.
 - **Completing** runs on open and on resume, for entries of a habit with a usual, made after the usual was set and in the

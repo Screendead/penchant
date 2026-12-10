@@ -439,8 +439,8 @@ With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged s
 food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
-and `decide`, the second photos and food; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+`caps: ["train2", "train3", "train4"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+and `decide`, the second photos and food, the third the meals logged since the coach last spoke; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the callable 120 s,
