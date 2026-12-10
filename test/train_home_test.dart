@@ -136,6 +136,7 @@ Future<void> _pump(
   Size size = const Size(390, 2400),
   double textScale = 1,
   Override? profileSource,
+  bool coach = false,
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -166,9 +167,13 @@ Future<void> _pump(
           const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
         ),
         coachStoreProvider.overrideWithValue(store ?? _Store()),
-        coachCallProvider.overrideWithValue(null),
+        coachCallProvider.overrideWithValue(
+          coach
+              ? (Map<String, Object?> data, Duration timeout) async => null
+              : null,
+        ),
         readinessProvider.overrideWithValue(const Readiness.unknown()),
-        claudeAllowedProvider.overrideWithValue(false),
+        claudeAllowedProvider.overrideWithValue(coach),
         watchWorkoutsProvider.overrideWithValue(null),
         liveWorkoutProvider.overrideWithValue(null),
         nudgeSchedulerProvider.overrideWithValue(_Scheduler()),
@@ -556,6 +561,30 @@ void main() {
     expect(store.state.undos.single.until, addDays(_today, 1));
     expect(store.messages.single.role, MessageRole.event);
     expect(writes.sessionLogs, isEmpty);
+  });
+
+  testWidgets('Plan\'s Ask for changes opens the Coach place ready to type', (
+    WidgetTester tester,
+  ) async {
+    await withClock(Clock.fixed(_now), () async {
+      await _pump(
+        tester,
+        writes: FakeTrackerWrites(),
+        coach: true,
+        home: const TrainPage(place: TrainPlace.plan),
+      );
+      await tester.ensureVisible(find.text(PlanPlace.askLabel));
+      await tester.tap(find.text(PlanPlace.askLabel));
+      await tester.pumpAndSettle();
+    });
+    expect(find.byType(CoachPlace), findsOneWidget);
+    final EditableText field = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byType(CoachPlace),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(field.focusNode.hasFocus, isTrue);
   });
 
   testWidgets('a place opened by name over the home is the same home', (

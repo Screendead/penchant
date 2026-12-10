@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/change.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -18,6 +19,8 @@ import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/train_page.dart' show TrainPage;
+import 'package:tracker/train/ui/train_ui.dart' show TrainPlace;
 
 import 'train_debrief_fixtures.dart';
 import 'train_debrief_harness.dart';
@@ -580,6 +583,53 @@ void main() {
       expect(find.textContaining('journal key'), findsOneWidget);
       expect(harness.writes.writes, isEmpty);
       expect(coach.sent, isEmpty);
+    });
+
+    testWidgets('Reply leaves the debrief for the Coach place, ready to '
+        'type', (WidgetTester tester) async {
+      final DebriefHarness harness = DebriefHarness(
+        logs: <SessionLog>[strengthLog(feedback: someFeedback)],
+        messages: <CoachMessage>[debriefMessage()],
+        call: _Coach().call,
+      );
+      final List<String?> opened = <String?>[];
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 3600);
+      addTearDown(tester.view.reset);
+      addTearDown(harness.container.dispose);
+      await withDebriefClock(() async {
+        await tester.pumpWidget(
+          debriefScope(
+            harness,
+            MaterialApp(
+              theme: appTheme(Brightness.light),
+              onGenerateRoute: (RouteSettings settings) {
+                opened.add(settings.name);
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (BuildContext context) =>
+                      Scaffold(body: Text('${settings.name}')),
+                );
+              },
+            ),
+          ),
+        );
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext context) =>
+                    const DebriefPage(logId: 'log-1'),
+              ),
+            );
+        await _settle(tester);
+        await tester.tap(find.text('Reply'));
+        await _settle(tester);
+      });
+      expect(find.byType(DebriefPage), findsNothing);
+      expect(opened.last, TrainPage.routeOf(TrainPlace.coach));
+      expect(harness.container.read(coachDraftProvider), '');
+      expect(harness.container.read(debriefLeftForProvider), TrainPlace.coach);
     });
 
     testWidgets('two changes to one session show as was and now, and both '
