@@ -1,7 +1,7 @@
 'use strict';
 
-// Builds functions/coach_evidence.md, the evidence bundle in the coach's
-// system prompt, from docs/fitness/evidence.md (docs/ is not deployed). It
+// Builds functions/coach_evidence.md, the evidence the coach's guides
+// draw on, from docs/fitness/evidence.md (docs/ is not deployed). It
 // keeps the Summary, then everything from §1.2 up to
 // §14 (Could not source), less §3.3 (the default track's machine-readable
 // plan, which the §3.2 table already states). It drops the intro, §1.1 (the

@@ -439,7 +439,10 @@ statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fix
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s (the callable 120 s,
 the device 125 s, `coachTalkTimeout`); a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
-waits 30 s. The server's `web_search` (at most 3 a turn) is allowed only before `suggest_purchase`, whose `url` must
+waits 30 s. The model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
+(`functions/coach/core.md`); the rules and evidence for one area are a guide (`functions/coach/guides/`), which comes with
+the turns that need it or is opened with `open_guide`, and `look_up` and `read_evidence` fetch the rest. These reads
+happen inside the turn and never reach the device (the contract's "The system prompt" says how to add a guide). The server's `web_search` (at most 3 a turn) is allowed only before `suggest_purchase`, whose `url` must
 be one of that turn's results. `notify` sets a notification's words (one line of at most 120 characters with no
 digit, link or habit name, `noticeRefusal` on both sides): with `at` a check-in, without it the quiet notice. The
 device reads a reply only when the server's reason is `ok`, checks every action again (`checkAction`, with the kit's
