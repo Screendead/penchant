@@ -1,300 +1,510 @@
 # Train
 
-A training programme inside Penchant: a 16-week plan that starts at the person's own level and only moves on after a
-clean week, and the hand-off to the Apple Watch. There is no safety screen, doctor step or pacing track (Jack,
-2026-12-08). Every rule and number comes from
-`docs/fitness/evidence.md` (cited by section in the code); `docs/fitness/contract.md` is the interface the parts were
-built to. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's View menu.
+A training area inside Penchant: a plan that starts at the person's own level, a coach that talks in plain words and
+runs the plan when asked to, sessions played on the phone with the Apple Watch alongside, and bounds checked during a
+session with the coach called only when one breaks. There is no safety screen, doctor step, pacing track or gate
+(Jack, 2026-12-08 and 2026-12-09). Every rule and number of the training itself comes from `docs/fitness/evidence.md`
+(cited by section in the code); `docs/fitness/coach-contract.md` is the interface between the device, the coach's
+server and the stored data. Train's look (palette, numerals, motion, the kit of components) is the "Train" section of
+`design.md`. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's View menu.
 
-**What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its sealed
-log (below) and what goes through the coach's switches in Train settings, each off by default (Jack, 2026-12-08; Coach switches, below; the Health one sends weekly trends, daily
-steps and workout minutes, each recent workout's type, start, length, distance and average heart rate, each logged
-session's heart rate against its target and the weekly weight; habits sends daily totals and Insights findings;
-calendar sends busy spans only; an intake answer the person accepted from Health or the log goes as any answer does): HRV, resting heart rate and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the
-device, and only its plain sentences are shown; the coach is sent its level alone. The two
-Firestore collections below hold the profile and the session logs, sealed; a log carries its workout's heart-rate
-summary (below). Notifications carry a session's title and
-length, never a Health figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) through
-WorkoutKit on the phone; the Watch app itself holds nothing of Train's.
+**What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its
+sealed log (Heart rate against target) and what goes through the coach's switches in Train's settings, each off by
+default (Jack, 2026-12-08; Coach switches): the Health switch sends weekly trends, daily steps and workout minutes,
+each recent workout's type, start, length, distance and average heart rate, each logged session's heart rate against
+its target, the weekly weight and, at its current words, the heart rate during a session when a bound breaks or the
+person talks to the coach mid-session; habits sends daily totals and Insights findings; calendar sends busy spans
+only; an intake answer the person accepted from Health or the log goes as any answer does. HRV, resting heart rate
+and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the device, and only its plain sentences
+are shown; the coach is sent its level alone. Notifications carry a session's title and length, never a Health
+figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) through WorkoutKit, and the watch app
+holds today's sessions (Live workout) and, while a workout runs, that session's title, kind, stop ceiling and maximum
+heart rate. The watch app saves each workout it runs to Health.
 
 **Engine** (`lib/train/`, pure Dart, `test/train_engine_test.dart`). `programme.dart`: the §3.3 weeks as one table
 (weeks 1 to 4 rebuild from very little, 5 is the base, 7 adds intervals), the exercises with a variant for each kit,
-and movement snacks. `gym_menu.dart` (exported by `programme.dart`): the gym variants the coach may program when the
-kit includes `Equipment.gym` (barbell, machine and cable lifts, each `needs: {gym}`); the table never serves them.
-`plan.dart`: `trainState` replays the logs from `TrainingProfile.startWeek` at `weekSetAt`
-(advance after a clean week: no bad check-in and 80 % done, an unanswered next-morning check counting as fine; drop back
-a week after a bad check-in, at most once in 7 days and never below the start week, so bad days hold the plan rather
-than wind it back) and `upcoming` places the week on the chosen weekdays, serving nothing until a start week exists.
-Nothing pauses or stops the plan. `readiness.dart` only ever eases today's session, and marks the served plan's key
-with `~easy` or `~rest`; while the coach runs the plan it leaves the coach's own sessions alone
-(`upcoming(coachRuns:)`), since the coach is sent readiness and decides. `heart.dart` (Tanaka) and `nutrition.dart` (§6.2) are arithmetic.
+and movement snacks. `plan.dart`: `trainState` replays the logs from `TrainingProfile.startWeek` at `weekSetAt`
+(advance after a clean week: no bad check-in and 80 % done, an unanswered next-morning check counting as fine; drop
+back a week after a bad check-in, at most once in 7 days and never below the start week, so bad days hold the plan
+rather than wind it back) and `upcoming` places the week on the chosen weekdays, serving the coach's authored weeks
+where they exist and nothing until a start week exists. Nothing pauses or stops the plan. `readiness.dart` only ever
+eases today's session, and marks the served plan's key with `~easy` or `~rest`; while the coach runs the plan it
+leaves the coach's own sessions alone (`upcoming(coachRuns:)`), since the coach is sent readiness and decides.
+`heart.dart` (Tanaka) and `nutrition.dart` (Meal guide) are arithmetic.
 
-**The check-in's answers.** A `SessionLog` has `feltAfter` and `feltNextDay`, stored as chosen
-(`lib/train/train_actions.dart`: `loggedSession`, `withNextDay`; `test/train_actions_test.dart`). A bad check-in is
-`worse` straight after (unwell or wiped out) or `drained` or `worse` the next morning; `drained` straight after is
-ordinary tiredness. Logs keep the key of the plan as served.
+**Check-ins.** A `SessionLog` has `feltAfter` and `feltNextDay`, stored as chosen (`lib/train/train_actions.dart`:
+`loggedSession`, `withNextDay`; `test/train_actions_test.dart`). A bad check-in is `worse` straight after or `drained`
+or `worse` the next morning (`checkInVerdict`). Logging no longer asks how a session felt straight after (the debrief's
+feedback does, and does not feed the replay), so on new logs only the next-morning answer, asked from Today's inbox
+12 to 48 hours after a session, can drop the plan back. Logs keep the key of the plan as served.
 
 **Where the plan starts.** `startWeek` (sealed, optional, clamped to the programme) and `weekSetAt` (stored under the
 old `screenedAt` key) say where the replay begins; logs from before `weekSetAt` are history, never wiped.
-`movedToWeek` restamps both, and is what setup's placement question (`widgets/placement.dart`), the settings page's
-"Move to week" picker, the Train page's "Too easy? Move up a week" and the placement card use. A profile saved before
-placement (no `startWeek`) is asked once by `PlacementCard` at the top of the page, and nothing is scheduled until it
-answers. Profiles and logs from the removed screen still read: `gate`, `pacingFrom` and `pacingSeen` are read past
-(`gate` is still written, for builds that need it to read a profile), and pacing's `p-` keys neither anchor the replay
-nor count as done, and show as "Session" in the last logs (`test/train_placement_test.dart`).
+`movedToWeek` restamps both, and is what first run's "where to start", the settings' Programme page, "Start the
+programme again", Plan's "Too easy? Move up a week" and the placement question use. A profile saved before placement
+(no `startWeek`) is asked once, in Today's hero, and nothing is scheduled until it answers. Profiles and logs from the
+removed screen still read: `gate`, `pacingFrom` and `pacingSeen` are read past (`gate` is still written, for builds
+that need it to read a profile), and pacing's `p-` keys neither anchor the replay nor count as done
+(`test/train_placement_test.dart`).
 
 **Data** (`lib/data/training.dart`, `data-model.md` conventions). `trainingProfiles/{uid}` and `trainingSessions`,
 both born sealed with plaintext `ownerID` and `createdAt` only; rules as `urges`; days stored as `yyyy-MM-dd` keys.
 The profile is read by query (a get of a missing document is denied). Both are in `Account.ownedCollections`,
-`OWNED_COLLECTIONS`, export and restore. Providers in `lib/providers/train_provider.dart`; writes through
-`TrackerWrites` (`saveTrainingProfile`, `recordSessionLog`, `updateSessionLog`, `deleteSessionLog`).
+`OWNED_COLLECTIONS`, export and restore, as are the coach's `coachState` and `coachMessages` (Coach). Providers in
+`lib/providers/train_provider.dart`; writes through `TrackerWrites` (`saveTrainingProfile`, `recordSessionLog`,
+`updateSessionLog`, `deleteSessionLog`). Every key below is optional and older documents read as before. The profile
+may hold `kit` (Loads). A log may hold `served` (the session as it ended, without its steps' bounds), `results` (at
+most 24 sets, always in kg), `hr` (Heart rate against target), `fb` (feedback), `br` (at most 8 breaches with their
+verdicts), and `t0` and `tl` (when Start was tapped, and a `StepMark` for each step or rest entered from then, at most
+80, a rest stored as its step plus 100; never sent). A log's content must encode to 4000 bytes
+(`maxLogContentBytes`); past it `SessionLogContent.toMap` drops, in turn, the timeline with its start, the breaches,
+the snapshot's cues, its step names (the ids stay), its why, its steps' moves, then cuts the note, and with no note
+left the steps' planned loads, zones and rests.
 
-**Screen** (`train_page.dart`, `train_setup.dart`, `widgets/`). Before a profile: setup, with the placement question.
-After: a card for anything to act on (the placement card, the next-morning check, a workout the Watch finished),
-today's session with its steps, the week, progress with "Too easy? Move up a week", the coach, the last logs (tap to
-delete) and the meal guide. A day's logged sessions are rebuilt from their keys (`planForKey`) since `upcoming` drops
-them. `test/train_render_test.dart` renders the pieces and the page's states.
+**Home** (`lib/train/train_page.dart`, `lib/train/home/`, `test/train_home_test.dart` and its render test). `TrainPage`
+is one page of four places in `TrainScaffold`: Today, Plan, Progress, Coach. `trainPlaceProvider` holds the place for
+the life of the app and resets when the signed-in person changes. `/train/plan`, `/train/progress` and `/train/coach`
+open the home at that place; opened over a home already on the navigator, a route hands the place over and removes
+itself, so the stack holds one home. `/train/settings`, `/train/session/<logId>`, `/train/debrief/<logId>`,
+`/train/record`, `/train/intake`, `/train/intake/now` and `/train/answers` are pushed pages. `trainHomeProvider`
+(`home_providers.dart`) composes what Today and Plan show from the profile, the logs, the coming sessions, the coach's
+state and messages, the rewards record and the Watch hand-off; it is loading until profile and logs answer and null
+before setup, when Today offers first run. Every action is on `TrainActions` (`home_actions.dart`).
 
-**Session player** (`lib/train/player/`, `test/train_player_test.dart`). "Start session" on today's card opens
-`SessionPlayerPage`: `playerSteps` flattens the plan (warm-up, each group's rounds, each strength block as its sets with
-a rest after each but the session's last, cool-down; a hold such as "20–40 s" is timed at the top of its range, each
-side in turn); `SessionRun` keeps every countdown as a wall-clock end time from an injected clock, so a tick after the
-screen locks catches up through whatever ended. Every step pauses (a timed step from its main button, a set or rest
-from a pause button beside End early); while paused the countdown and the session clock hold and the main button is Resume. Each step shows its figure (`Block.figure`, drawn by
-`lib/train/figures/exercise_figure.dart`), dose, cue and `Block.howTo` steps. A tap and a chime mark each change of
-step and a countdown's last three seconds; on iOS the `keepAwake` and `chime` methods of the Watch channel
-(`WorkoutChannel.swift`, answered before its iOS 17 check) hold the screen on while the player is open. It pops done
-or partial, and the page logs that through the same check-in sheet and `loggedSession` as "Log it". Each set screen,
-and the rest after it, has reps and load steppers filled from the last time for that variant (`lastSetsOf`), so Done
-confirms them in one tap; a timed hold records its seconds. They are stored as `SessionLog.results` (24 at most, the
-log's content within 4000 bytes, `lib/data/training.dart`), always in kg; Train settings' "Weights in pounds"
-(`TrainingProfile.liftsInPounds`) changes only what the player shows.
+**Today** shows the day's session as a hero, the coach's latest line, and one inbox, `inboxOf` (`home_model.dart`),
+in this order: where to start, Health wording to agree to again, the next-morning check, a finished Watch workout, a
+debrief put off (for `debriefWaits`, 48 hours), owed sessions (one row for all of them), commitments due within
+`commitmentDueDays` (1), the intake, a week for the coach to start, and the Workout app's permission.
+`TrainHome.waiting` is the inbox without what the hero already asks, and is what the list and the Today badge count.
+The hero's session opens `SessionPreviewPage`, the session before it starts, each step with its planned load from
+`plannedLoads` (the coach's figure, else the last set logged, snapped to the kit), with Start, "Log it without the
+player" (`LogOutcomeSheet`) and sending it to the Watch. A session played ends in its log and then `DebriefPage` with
+`celebrate: true`; one logged without the player opens it without; a skipped one has no debrief. Owed sessions offer
+"Make it up", which opens the owed snapshot and logs it with `makesUp`.
 
-**Player outside the app** (iPhone, iOS 17+ for the Live Activity; `lib/train/player/player_cues.dart`, `PlayerCues`
-in `WorkoutChannel.swift`, `ios/PenchantWidgets/TrainCues.swift` and `TrainWidgets.swift`; `test/train_cues_test.dart`).
-Once Start is tapped the player pushes a `SessionCue` (`sessionCue`, pure) whenever it changes: the step's name (or
-"Rest"), its label (round, set, side; "Get ready" in a lead-in, "Paused"), the next line, and the countdown as a
-wall-clock `from` and `ends` (a lead-in counts the step that follows it), or the seconds left while paused. The Live
-Activity draws it with the system's timer text, so it ticks with no update; its stale date is the step's end, after
-which it shows the cue's `over` line ("Now: Squat, set 2 of 3 · open Penchant", or "Session done"), because a
-suspended app cannot advance it (no push token). On
-going to the background (`paused`) it sets an alert with sound for each step change the clock alone will make in the
-next 15 minutes (`SessionRun.changesAhead`: each timed step's 3 s lead-in counted, stopping at a set, which waits for
-Done, and none while paused), at most 12, titled with the step that starts and its label; on `resumed` it cancels them.
-They are scheduled natively, not through flutter_local_notifications, under identifiers 7000 to 7011 (7000 to 7099
-kept for them), so a tap only opens the app. Closing the player ends the activity and cancels the alerts; a launch
-does both too, for an app killed mid-session. Exercise names and counts only. Notification permission is the app's
-existing one; the player asks for nothing.
+**Plan** shows the week through `planWeek`. A past day shows its logs and what the ledger holds against it; with
+neither, it replays what the plan had that day, as not logged. Moving a session (any of the next seven days, at most
+two a day) writes the coach's own `MoveSession` through `applyActions` into the coach's state, for people the coach
+does not run too: the table's week is materialised into the coach's weeks (stamped at the epoch, so it does not read
+as written by the coach), the move can be undone until midnight, and the chat gets an event. Today's plan-touching
+undos show as "Changed today" with Undo. Next week shows the coach's sessions where written, else the table's days at
+this week's level. The programme card says "The block" when the coach has set one; "Too easy? Move up a week" shows
+only for the table programme. "Eating to match" opens the meal guide.
 
-**Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the
-profile's time and one 09:00 check the morning after a done session. The player's step alerts keep 7000 to 7099 (Player outside the
-app). A tap opens `/train`; a check's tap also sets
-`pendingTrainCheckProvider`, which the page answers with the sheet once the logs and the journal key are there. Setup
-asks for permission; sign-out cancels them.
+**First run** (`TrainFirstRun`, `lib/train/train_setup.dart`) asks one question a screen: year of birth; where and
+with what; loads (only with dumbbells or kettlebells, and skippable); cardio; days; time, length and notifications;
+where to start (week 1, 3, 5 or 7); and whether the coach runs the plan (only where Claude is allowed and the coach
+state is writable). It saves once. Only the year holds a step; every other answer has `TrainingProfile`'s default
+(Monday, Wednesday and Friday at 18:00, walking, notifications on, no kit, week 1). The profile's arrival replaces
+the page with Today, so the coach answers are written through a store read before the save.
 
-**Watch** (`watch_workouts.dart`, `ios/Runner/WorkoutChannel.swift`, `train_watch.dart`). iOS 17 and later.
-`trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`
-(debounced, skipped when nothing sent would change), reading finished workouts first because scheduling drops their
-marks. Access is asked once from a card on the page (`trainWatchAsked` in preferences: iOS cannot tell a refusal from
-never asked). Sign-out schedules an empty week.
+**Settings** (`TrainSettingsPage`, `lib/train/settings/`, behind the gear). Rows that each push a page, each saving as
+it changes through one pure `ProfileEdit` per setting (`settings_edits.dart`) applied to the profile as it is at save
+time (`test/train_settings_edits_test.dart`): Kit and loads (Home or a gym, the kit, the loads, cardio); Schedule
+(days, a quarter-hour time, session length as the intake's `schedule.minutes` answer, notifications); Coach (the three
+switches, and the intake's tone and push answers at `/train/answers`); Units (weights in pounds); Watch; About you;
+Programme (move to a week). "Start the programme again" confirms in a dialog and is `movedToWeek` from today: logs
+kept.
 
-**Coach** (`lib/train/coach.dart`, `widgets/coach_card.dart`, `functions/coach.js`; Jack, 2026-12-08: "Opt-in switch,
-off by default"). A card under the progress ring, hidden in emulator builds: "Review my
-week" asks for a short note (what went well, what to watch, one focus, an optional meal nudge), kept sealed on the
-device as `coach-week` among the kept sealed files; "Ask your coach" opens a sheet for one question (300 characters)
-and a few sentences back, with an optional swap. Both send only on a tap through the callable `coachTrain` (Claude
-Sonnet 5.5, a cached static system prompt, structured output, 10 a day shared by both modes). The prompt asks for the
-best training advice for the person as they are, without added caution. `coachRequest` builds all that is sent: the
-week and the programme's length, lighter week, readiness as `go`, `easy` or `rest`, the
-coming sessions' titles, minutes and steps, the last 14 days' logs (title, outcome, effort, both check-ins, the note),
-the meal guide's lines, the menu (the exercise variants the kit allows and the cardio activities) and the question.
-Never the readiness reasons, birth year, weight, resting heart rate, a bpm, an id or a date
-(`test/train_coach_test.dart`). The Health switch is Train settings' "Share Health with your coach"
-(`TrainingProfile.coachSeesHealth`, sealed, absent reads as off), which says first exactly what goes; while on, each
-request adds `health`: the 7-day means of HRV, resting heart rate and sleep for this week and last, and the median
-VO2max of the last 4 weeks and the 4 before (`coachHealthFrom`; VO2max is read for the coach alone, never an Insights
-outcome). This card's note changes nothing and nothing it says is applied; the coach agent (below) is what changes the plan. Server and device check
-every reply alike (`functions/coach_fixture.json`): numbers and
-number words must come from the request, no diagnosis, medication or promised results, and no exercise outside the
-menu; a failed check is no answer. `functions/tools/coach-trial.js` runs 14 cases against the real API.
+**Loads** (`lib/train/loads.dart`, pure, `test/train_loads_test.dart`). A profile's `kit` (sealed) holds a dumbbell
+and a kettlebell rack, each plates on handles (`PlateRack`: a handle weight, one or two handles, up to 12 plate sizes
+and 40 plates of a size) or fixed weights (`ListRack`: up to 40, with one count for all of them), in kg to 0.01,
+whatever unit is shown. `rackLoads` lists what a rack can be set to, ascending, at most 200 kg: plates go on in pairs,
+one each end, and two implements at one load share them. Each weighted menu item says how it is loaded
+(`MenuItem.load`: `db` one dumbbell, `db2` one in each hand, `kb`, `bar`, `machine`); `loadsFor` gives the list that
+holds its loads, and with no list any load goes. `coachLoads` sends the `db`, `db2` and `kb` lists as `profile.loads`,
+at most 40 each, thinned evenly keeping both ends. `startingLoad` is the step's `kg`, else the last logged load moved
+to the nearest in the list; `nextLoad` steps through the list, and without one the player steps 2.5 kg or 5 lb.
+`LoadsEditorPage` sets a rack without typing: handles and a count of each plate size stepped in pairs, or fixed
+weights from chips or a dial-set preset, with "Loads you can make" (`rackLoads` itself, a pair and one alone) and one
+sheet, `askForWeight`, for a size the lists lack. "Use any load instead" clears the rack; taking the kit away keeps it
+for when it returns.
 
-**Exercise figures** (`lib/train/figures/`). `ExerciseFigure(figure:)` draws a stick figure looping through
-an exercise at its own tempo, for each id in `figureIds` (an unknown id draws `generic`). A pose is a set of absolute
+**Exercise menu** (`lib/train/programme.dart`, `home_menu.dart`, `gym_menu.dart`, `timed_menu.dart`;
+`test/train_how_to_test.dart`, sheets from `test/train_menu_render_test.dart`). `coachMenu(kit, cardio:)` is what
+the coach authors from: the table's strength variants the kit allows; the home accessories (`homeVariants`: bridges,
+wall sit, clamshell, side leg raise, band walk and pull-apart, knee and incline push-ups, lateral raise, curl,
+triceps extension, plank, dead bug, bird dog, superman, Russian twist, bicycle crunch); with `Equipment.gym`, its 17
+lifts (`needs: {gym}`; a gym does not imply the home kit); and every timed move (`timedMoves`) except the bike, rower
+and elliptical when they are not the person's own activity. Timed moves are cardio (the activities, swimming,
+skipping, and jumping jacks, high knees, mountain climbers and burpees) or mobility (breathing and the warm-up,
+mobility and stretching moves). Each item has a name, a figure, a one-line cue and two to four how-to lines; a
+strength item also has its default range and rest, `needs`, and a `LoadKind` when weighted. The fullest menu holds 100
+items, under the server's 120. The table never serves the home accessories. Its strength warm-ups and "Breathe and
+stretch" are sequences of moves; its cardio warm-ups stay one step of the activity at an easy pace. A coach's
+`warm-up`, `mobility` or `stretch` step written without moves is shown as a default sequence (as many moves as fit at
+30 s or more, at most 8, scaled to the step); one under 60 s, or so long a move would pass 600 s, keeps one figure.
+
+**Exercise figures** (`lib/train/figures/`). `ExerciseFigure(figure:)` draws a stick figure looping through an
+exercise at its own tempo, for each id in `figureIds` (an unknown id draws `generic`). A pose is a set of absolute
 segment angles held at one anchor joint, with planted hands or feet solved by two-bone IK (`pose.dart`). Most ids are
-side views; a move whose arms work out to the sides (overhead press, breathe, stretch) is a front view
-(`resolveFront`, `FigureDef.frontView`), both sides at full strength. Each id in
-`figures.dart` is two to four eased keyframes or, for gait, cycling, stairs and the elliptical, a function of the loop
-position, plus props (floor, bench, box, bar, bike, rower, dumbbells, kettlebell, a barbell's plate end on, seats,
-pads, cable stations and the leg-press sled) and an optional faint path of one
-joint. Colours come from the theme: the working segments in `primary` at full strength, the rest of the body in
-`onSurface` blended toward the surface, far limbs fainter, props in `outline`. With animations disabled or
-`animate: false` it shows the id's most telling pose. `ExerciseFigureFrame` paints one frame.
-`test/train_figures_render_test.dart` pumps every id across its loop and, given `RENDER_DIR`, writes a contact sheet
-(light and dark) and a four-frame strip per id: look at those after changing a pose, since a wrong pose passes every test.
+side views; a move whose arms work out to the sides (overhead and band press, breathe, stretch) is a front view
+(`resolveFront`, `FigureDef.frontView`), both sides at full strength. Each id in `figures.dart` is two to four eased
+keyframes or, for gait, cycling, stairs, the elliptical and other rhythmic moves, a function of the loop position,
+plus props (floor, bench or sofa, box, stairs, step, wall, door and towel, band and its anchor, a book under the heels,
+bar, bike, rower, dumbbells, kettlebell, a barbell's plate end on, seats, pads, cable stations, the leg-press sled,
+the assisted pull-up machine, a mat, a rope, a water line) and an optional faint path of one joint. A grip on
+something that moves with the body is placed by `_keys(adjust:)`, which re-solves the pose from the first solve's
+joints so it never drifts. Every variant draws its own movement and kit: a figure that would show a different
+exercise or the wrong weight gets its own id, sharing keyframes with its kin through one builder. Bodyweight, band and
+accessory moves are in `figures_home.dart` and warm-up and mobility moves in `figures_warmup.dart` (both parts of
+`figures.dart`); poses `Pose` cannot carry (a front view whose pelvis moves, side-lying seen from the front, a
+twisting V-sit, a spine bent in two segments, open book seen from above) are keyframed as plain numbers and built
+into a `Rig` directly. Held positions breathe on a 4.6 s loop and their working segments glow with each breath out
+(`FigureDef.pulse`). Colours come from the theme: the working segments in `ExerciseFigure.accent` (the theme's
+`primary` by default) at full strength, the rest of the body in `onSurface` blended toward the surface, far limbs
+fainter, props in `outline`. A change of `figure` cross-fades (320 ms, 150 ms under reduce motion), so one widget
+steps through a step's moves. With animations disabled or `animate: false` it shows the id's most telling pose.
+`ExerciseFigureFrame` paints one frame. `test/train_figures_render_test.dart` pumps every id across its loop and,
+given `RENDER_DIR`, writes a contact sheet (light and dark), a four-frame strip per id and `drift.txt` (how far each
+hand and foot moves over its loop): look at those after changing a pose, since a wrong pose passes every test.
 
-**Coach agent** (`lib/train/coach/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md`; Jack, 2026-12-08).
-Jack's calls: the coach owns the plan while "Let the coach run my plan" is on (one switch is the consent for its turns
-going without a tap); it gives the go-ahead plainly, with no doctor caveats or "check with a professional"; its
-feedback is blunt; it may suggest a purchase only with a cost and the data it rests on; the ~100-question intake;
-rewards, standing, owed sessions and weekly verdicts, where a sting (a miss, a falling standing, a low grade) never
-removes a medal, commendation, verdict or high-water mark; gym exercises (`Equipment.gym`, `lib/train/gym_menu.dart`);
-distance medals read on the device from Health. The coach talks in the chat (`/train/coach`) and changes the plan by
-actions the device checks and applies (`apply.dart`), writing weeks into `coachState`; the table programme serves any
-week it has not written. The older week card ("Review my week", "Ask your coach") changes nothing; its foot says the plan is the table programme's, or the coach's while it runs the plan. The device strips the control and format characters the server refuses (`coachText` in `turn.dart`) from every text it sends, and "Start a new journal" deletes `coachState` and `coachMessages` (`CoachStore.forget`), since a state sealed under the old key refuses every write. Claude's choices,
-not Jack's: Sonnet 5.5 with 60 turns a day; at most 6 proactive turns a day and 4 triggers a turn; quiet after 48
-hours; the verdict from Sunday 17:00; the last 20 messages, 80 memory notes, 14 days of Health series and 28 days of
-habit totals sent; at most 2 purchase suggestions a week; standing 0 to 1000 with +20 kept, -40 missed, +10 made up,
-+20 a full week; the one line for chest pain, fainting, palpitations or disproportionate breathlessness, said once
-and remembered.
+**A session's steps** (`lib/train/model.dart`, `lib/train/coach/session_spec.dart`). A `Block` may carry `kg` (a
+strength step's planned load of one implement), `bounds` and `moves` (`BlockMove`: 2 to 8 mobility or cardio moves of
+10 to 600 s adding up to a timed step's seconds, each with its name, figure, length and cue; never a step of its own,
+so set and step indexes keep their meaning). A `SessionPlan` may carry `hrStop`. `StepBounds` (`lib/train/bounds.dart`)
+holds `hr` (whole percent of the maximum heart rate, 40 to 110), `kg` and `reps` ranges; `hrStop` is 60 to 115 percent.
+`checkStep` and `checkSession` refuse in the server's order, with `load` (a `kg` the kit cannot make, the outcome
+naming the two nearest), `moves` or `bounds`. Sessions run to 240 minutes, a cardio step to 14400 s, any other to
+7200 s. A swap drops the step's cue, load and load range and keeps its heart and rep ranges; a new length rescales a
+sequence's moves, and if any would leave 10 to 600 s the step becomes one move.
 
-**Coach turns on the server** (`functions/coach_talk.js`; Jack, 2026-12-08: actions as tool calls, Opus for the plan,
-web search for purchases, notification words, undo). Each action is a tool call; the server runs the stateless checks
-on each and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes the
-message last: the words after the last tool results are the message, and words written beside the calls give way
-to them (a trial turn sent its message twice that way); a search paused mid-turn keeps both. The device still gets `{message, actions}` and checks again. Turns
-triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on Opus 5.5 at effort medium; the rest
-on Sonnet 5.5 at effort low, both with adaptive thinking (with thinking off Sonnet once wrote its plan as the message).
-The server's `web_search` tool (at most 3 a turn) is offered every turn and the prompt allows it only before
-`suggest_purchase`, whose `url` must be one of that turn's search results and comes with `price`; queries name the
-product only. `notify` sets a notification's words: with `at` a check-in (a time already pending is replaced), without
-it the quiet notice (`CoachState.quietNotice`); `noticeRefusal` on both sides allows one line of at most 120
-characters with no digit, link or habit name (the request's habits on the server, every habit on the device). Every
-applied action except a verdict or commendation leaves an `UndoRecord` in `coachState` (field diffs as JSON, at most
-24); the chat shows **Undo** under its line while the record lives (plan changes until midnight, others 7 days) and
-nothing it made has changed since; undoing writes the event "Undid: ..." that the coach reads next turn. A purchase
-line has **Copy link** (no URL opener in the app). A turn has 110 s for all its calls; the callable 120 s, the device
-125 s. Claude's choices: those numbers, and the Opus triggers.
+**Bounds** (`lib/train/bounds.dart`, `bounds_watch.dart`, `test/train_bounds_test.dart`). Every step of a session
+under way is held to the coach's bounds, else `defaultBounds` for its `StepKind` (`stepKind` reads the session's kind,
+the step's place and its target): a step with a heart-rate target is held to it; other cardio to its kind's row
+(warm-up 50 to 70 %, easy 57 to 70, steady 64 to 76, tempo 77 to 87, interval work 80 to 95, recovery at most 70,
+cool-down at most 65); breathing, mobility and stretching to the row's high end in a warm-up or cool-down and nothing in
+the main part; a strength step to 2 reps either side of its range and 10 % either side of a planned load, with no
+heart-rate range. The stop ceiling is the coach's `hrStop`, else 105 % (`stopBpmOf`). Two intake answers, read through
+`boundsAnswers`, change the defaults: pregnant removes the heart-rate ranges and stops at 90 %; a medicine that holds
+the heart rate down removes them and sets no default stop. Percentages become bpm at the edges (`liveBounds`,
+`bpmOfPct`) with the maximum Train uses for every target. `BoundsWatch` is the pure judge. Readings pass `HeartGate`
+first (a jump over 30 bpm within 5 s is dropped; out-of-order readings too). A range is not judged in a step's first
+30 s (60 s for the top of interval work) and breaks once every reading has stayed outside it for the kind's window
+(warm-up and easy 90 s, steady and tempo 60, interval work 20, recovery 30, cool-down 120, a coach's range on a
+strength step 60 across its sets and rests), on at least 3 readings with no gap over 20 s, reported as the stretch's
+mean, once per step and kind. A load or rep count breaks when its set is confirmed (load judged before reps; one
+breach a set). The stop breaks after 20 s at or over the ceiling, whatever the step, and again only once a reading is
+10 bpm under; the Watch checks the same ceiling and its report (`watchStop`) is the same stop, counted once. Nothing is
+judged while paused.
 
-**Coach switches** (`TrainSettingsPage`, `lib/train/coach/shares.dart`, `coachTurnRequest` in `turn.dart`,
+**Session engine** (`lib/train/player/session_engine.dart`, `session_run.dart`, `breach_flow.dart`,
+`test/train_session_engine_test.dart`). `SessionEngine` is one session with no screen: a `SessionRun`, the
+`BoundsWatch`, a `HeartLog` and the breach under way. A page forwards taps, a tick a few times a second and what the
+Watch says (`attach`), and draws what it reads there. `playerSteps` flattens the plan (warm-up, each group's rounds,
+each strength block as its sets with a rest after each but the session's last, cool-down); `SessionRun` keeps every
+countdown as a wall-clock end time from an injected clock, so a tick after the screen locks catches up. It keeps each
+strength set as a draft (`draft`: what was entered, else today's last set of the step, else last time's from
+`lastSetsOf`, else the plan), stepped through the kit's loads (`loadAfter`), confirmed by `confirm` and editable or
+struck afterwards; holds record their seconds. `timeline` is a `StepMark` per step or rest entered, in wall-clock
+seconds since Start, pauses included; past 80 marks it drops rests and collapses repeats. `engine.log` (a `RunLog`)
+and `loggedRun` make the `SessionLog`: outcome, results (the first 24 sets; the coach is sent the last 24), breaches,
+`startedAt` and the timeline. `servedInPlayer` gives the log the session as it ended.
+
+**A breach** (`BreachFlow`, `BreachBook`). A breach holds the run (`SessionRun.hold`, which Resume cannot lift) and
+opens one panel at a time; a second breach while one is open is dropped (it can break again), except a stop the Watch
+reports, which waits its turn. A breach on the session's very last set gets no panel and no record. A load or rep
+count first offers 8 s of "Wrong number? Fix it" (fixed, it was never a breach, and the corrected set is judged again
+when the session moves on). Then the coach is asked on a `breach` turn, with 30 s to answer (`coachBreachTimeout`);
+the engine is that turn's `LiveTurn`, so the reply's `decide` and changes reach the run. The device answers itself,
+with one of three lines (`NoCoach`), when the coach cannot be called or does not answer in time, is not sent the heart
+rate for a heart-rate breach, or has answered six this session (`maxBreachAsks`). Its answers: above the range, a 60 s
+rest, and the second time the cool-down; over the stop ceiling, the cool-down, and the second time the end; anything
+else carries on, each with its own one-line reason. The coach's seven verdicts are operations on the run: carry on
+(`release`, with `BoundsWatch.loosen` moving the broken bound to what was measured, for this session only), rest (a
+countdown, then on), ease and push (the reply's changes to what is ahead, then on; with no change, as carry on), skip
+(`skipExercise`, in every remaining round), cooldown (`toCooldown`: the outcome becomes partial; with no cool-down
+ahead it ends the session, already in it it carries on) and end (`endEarly`, "Ended early", not resumable). The
+ceiling itself never moves, and carry on or push over it is refused; ease with no change resumes. A reply landing
+after the device answered is refused as `late`. Each answered breach is a `BreachRecord` for the log; the person
+ending the session from a panel records `end` by `device` when nothing was decided yet.
+
+**The breach panel** is to be `BreachOverlay` (`lib/train/player/breach_overlay.dart`), drawn from `BreachFlow`'s
+`BreachPanel`; today the file is an empty placeholder. *The breach panel's paragraph is still to come.*
+
+**The player** (`lib/train/player/session_player.dart`) opens from the session preview's Start. Today it drives a
+`SessionRun` of its own rather than a `SessionEngine`, so no bound is checked in it and no breach is raised: its set steppers start
+from the last set logged and step 2.5 kg or 5 lb, not through the kit's loads. *The player's paragraph is still to
+come.*
+
+**The player outside the app** (iPhone, iOS 17+ for the Live Activity; `lib/train/player/player_cues.dart`,
+`PlayerCues` in `WorkoutChannel.swift`, `ios/PenchantWidgets/TrainCues.swift` and `TrainWidgets.swift`;
+`test/train_cues_test.dart`). From the run, `sessionCue` (pure) gives the step's name (or "Rest"), its label (round,
+set, side; "Get ready" in a lead-in, "Paused"), the next line, and the countdown as a wall-clock `from` and `ends`, or
+the seconds left while paused. The Live Activity draws it with the system's timer text, so it ticks with no update;
+past its stale date it shows the cue's `over` line ("Now: Squat, set 2 of 3 · open Penchant", or "Session done"),
+since a suspended app cannot advance it. In the background the player sets an alert with sound for each step change
+the clock alone will make in the next 15 minutes (`stepAlerts` over `SessionRun.changesAhead`, stopping at a set,
+which waits for Done, and none while paused), at most 12, scheduled natively under identifiers 7000 to 7011 (7000 to
+7099 kept for them), cancelled on return, on closing the player and at launch. `liveCue` is what the Watch shows, move
+by move inside a timed step. On iOS the Watch channel's `keepAwake` and `chime` hold the screen on and sound each step
+change (`player_effects.dart`). Exercise names and counts only; the player asks for no permission of its own.
+
+**Coach in a session** (`lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
+`test/train_player_coach_test.dart`). Where the coach can answer, a sheet over the session holds this session's part
+of the chat, Talk on at once where the device can listen, quick replies ("Too heavy", "Too easy", "Add a set",
+"Something hurts") and a composer; the timers run on under it. Each turn's `TurnAsk.live` is the running session
+(`LiveTurn`, which `SessionEngine` implements): the request carries `live` (the session as served, the step, the
+confirmed sets, the heart rate while Health is shared at its current words, and a breach under way), and
+`swap_exercise` or `adjust_dose` naming its ref, `end_session`, or a `decide` go to the run instead of the coach's
+state. A change touches only the steps ahead: `editLive` rebuilds the changed blocks with `blockForStep`, and
+`SessionRun.revise` keeps the steps done and maps the person's place by part, round, slot, set and side. The ref is
+today's session with the served key, or `<today>/99` when readiness changed it since.
+
+**Live workout** (iPhone and Apple Watch, iOS and watchOS 17+; `ios/PenchantWatch/TrainWorkout.swift`,
+`ios/Runner/LiveWorkoutChannel.swift`, `lib/train/live/`). A session can run as a workout on the Watch, started from
+either device, each following the other. The watch app owns it: `TrainWorkout` runs an `HKWorkoutSession` and its live
+builder (strength as traditional strength training indoors; elliptical, rowing and stairs indoors; other cardio with
+location unknown), and saves the workout to Health with the brand name Penchant and the session's id
+(`PenchantSession`) in its metadata. It mirrors the session to the iPhone only once prepared, and the iPhone's
+`LiveMirror` holds it from `workoutSessionMirroringStartHandler`, set in `didFinishLaunching` because the system
+launches the app for a start at the wrist. Every message is small JSON (`LiveMessage`,
+`ios/PenchantWatch/TrainModel.swift`; Dart's side `live_wire.dart`; `test/train_live_fixture.json` is read by both
+sides' tests) sent with `sendToRemoteWorkoutSession` and never waited on: the watch sends heart rate and active energy
+at most every 3 s, each stamped with the session, its state and its start, so a lost message costs nothing; the iPhone
+sends the step to show (`TrainCue`) and may pause, resume or end. The link returns with a new session object each
+time, so the iPhone sends its begin and last cue again, and what the watch said while no Flutter engine listened is
+held natively (720 readings) and replayed when Dart attaches. Pause and resume are not replayed after a drop. The
+watch checks the stop ceiling itself (`StopCeiling`: 20 s at or over it on at least 3 readings with no gap over 20 s,
+re-armed 10 bpm under, not while paused), fills its screen with a stop, haptics included, and tells the iPhone; it
+never ends the workout by itself. An end is `stopActivity`, then `endCollection` and `finishWorkout` (or
+`discardWorkout`: an end at the wrist under 60 s is a mis-tap) once stopped, then the ended message with the summary,
+then `end()`; the ended message also goes as a WatchConnectivity user info, so the iPhone learns of an end made out of
+its reach. Dart sees all of it as `LiveWorkout` (`live_workout.dart`, `liveWorkoutProvider`, null off iOS,
+`unavailable` before iOS 17; `FakeLiveWorkout` for tests), with readings kept in `HeartLog` (`live_heart.dart`: a
+reading stands 10 s on screen and is fresh for the coach for 30 s; zones split at 60, 70, 80 and 90 % of maximum).
+`liveStopBpmProvider` gives the Watch its ceiling in bpm. The watch's list of today's sessions (`TrainToday`: id,
+title, kind, minutes, start, activity, stop ceiling and the maximum heart rate; at most 6, 4096 bytes, snacks left
+out) rides in the WatchConnectivity application context under the key `train`, beside the habits' `context`, whose
+version stays 1; `TrainWatch` publishes it when the coming sessions change and after local midnight. Both apps ask to
+share workouts and read heart rate and active energy at the first start from Train, never at launch.
+`tools/watch-model.test.sh` covers Train's model too (not run by CI). None of it is yet proven on a device.
+
+**After a session** (`DebriefPage(logId:, celebrate:)`, `lib/train/debrief/`, `test/train_debrief_test.dart`). One
+route in three parts over one saved log, read from `everySessionLogProvider`. *Done* is celebrated once per log and
+launch (`DebriefAsks.takeCelebration`): the ring closes, a `TrainBurst` runs, the figures count up, and average and
+peak heart rate join when `debriefVitalsProvider` finds them (the log's own heart, else the Watch's summary, else
+Health, looked for again over 25 s; shown, never written). Bests come from `sessionBests`, a pure comparison with
+earlier logs that never counts a first go at an exercise; medals from `medalsOf`. As the celebration starts the page
+stores the session's medals without a coach turn (`ProactiveCoach.open(turn: false)`) and shows each award once the
+burst lands. A partial log gets a part-closed ring and one neutral line. *Feedback* is six optional questions (the
+whole session, enjoyment, each exercise, where it hurt, what got in the way, next time) and a free line of 300
+characters, saved with the note in one `updateSessionLog` of `log.withFeedback(f).withNote(n)` made from the latest
+copy, so a heart summary written meanwhile is kept. *Debrief* is the `afterSession` turn: `DebriefAsks.afterFeedback`
+asks once, once the answers are saved or the page is left, while the coach runs the plan, the coach can be called,
+the log is within the request's days and no coach message is newer than the log; first it waits up to 8 s for the
+answers to reach `sessionLogsProvider`, so the request carries them. Otherwise the page offers "Ask for your
+debrief". The reply is `debriefOf(log, messages)`: the first coach message after the log from an `afterSession`
+turn, else the first after it the coach opened itself. Its applied plan changes show as was-and-now rows from
+`ActionOutcome.what`, `was` and `now`, and "Undo these changes" undoes them newest first (`undoOrder`). Today reads
+`debriefWant`: feedback while a log is under `debriefFreshFor` (48 hours) old and nothing was said, a debrief while
+something was said and the coach has not answered since.
+
+**Structured feedback** (`SessionFeedback`, `lib/train/feedback.dart`; sealed log key `fb` with one-letter keys and
+enum names): `enjoy` 1 to 5; `load` easy, right or hard; up to 12 `[step, feel]` pairs (easy, right, hard, pain); up
+to 6 pain areas of 10; up to 6 blockers of 10; `next` more, same or less. The request sends it as `logs[].feedback`
+with long keys. It cannot record "nothing hurt" as an answer, nor be cleared once given.
+
+**Progress** (`ProgressPlace`, `lib/train/progress/`, arithmetic pure in `progress_data.dart`,
+`test/train_progress_test.dart`). Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
+distance once Health gives a kilometre), trends, medals and history. `totals` counts a session done or partly done,
+with its minutes as it went (Health's, else the planned). `progressTrends` gives sessions and minutes per whole week
+since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and the top load per session, up
+to 12 sessions, for the 3 exercises logged in most sessions, each needing two. `historyWeeks` lists every log, plus
+the ledger's sessions owed, excused or written off and never logged, newest first under their Monday's week; history
+reads `everySessionLogProvider` once and lays out 4 more weeks (`ProgressPlace.weeksAtATime`) as the scroll nears its
+end. The standing and medals cards open the record, `RewardsPage` (`/train/record`): the standing chart and its rule
+(`standingRuleWords`, worded from the ledger's constants), streaks, the block, the medal cabinet, commendations,
+verdicts and settled commitments. Owed sessions and making one up belong to Today.
+
+**A session's detail** (`SessionDetailPage(logId)`). It watches `sessionLogByIdProvider` and, on iOS,
+`sessionWorkoutHeartProvider`, which matches the log to a Health workout (`matchWorkout`, taking the one Penchant's
+watch app saved for that session before any other on the day) and reads its series in 10-second buckets
+(`WorkoutHeartSource.series`); nothing read is stored. `sessionGraph` (`session_chart.dart`) puts the series and the
+log's timeline on one clock: the origin is the earlier of the workout's start and `startedAt`, each mark runs to the
+next, and a rest carries no range. A log without a timeline draws unshaded and says why; a log without Health data
+says which of four reasons applies (`HeartMissing`) and still shows the stored `SessionHeart` figures. The session's
+length is Health's workout, else the timeline's span, else the stored heart minutes, else the plan's. A heart-rate
+breach is placed on the line only where a reading within 3 bpm of its recorded value lies in its step's spans
+(`markOf`); the stop line is the session's authored ceiling (`authoredStopBpm`). Sets are corrected through
+`SetFixSheet` (plain values in and out); the page applies the answer with `withSetFixed`, checks `fitsSealedLog` and
+writes `SessionLog.withResults` through `updateSessionLog`; "I didn't do this set" removes it. Timed steps are
+read-only. The coach's debrief is `debriefOf`; Delete asks in a dialog.
+
+**The heart-rate chart** (`TrainHeartChart`, `lib/train/ui/train_heart_chart.dart`, imported directly, not through
+the kit's barrel). It takes readings as seconds and beats, spans as start, end, phase and an optional range, marks,
+and a stop line, and knows nothing of logs or Health. Zones come from `trainZoneOf` over the maximum. Readings more
+than `gap` apart are separate runs (`heartRuns`: 15 s by default, 1.5 buckets for Health's series), and
+`heartZoneMinutes` counts a reading for the time until the next. The whole-session form has axes, a key, a touch
+cursor and a peak label (the bucket holding the workout's highest reading shows that reading, so tile, label and
+`SessionHeart.maxBpm` agree); `.live` is the compact form for the player. Both draw in once over
+`TrainMotion.graphDraw`, are whole at once under reduce motion, and are one semantics node saying `heartSummary`.
+
+**Heart rate against target** (`lib/train/session_heart.dart`, `test/train_session_heart_test.dart`; Jack's call
+2026-12-08). For a session that happened, other than a snack, the device finds the Health workout that started on its
+planned day, no later than 30 minutes after the log was saved, nearest the plan's length (`workouts` in
+`HealthChannel.swift`, which also finds the Watch's workouts), reads its heart rate minute by minute
+(`heartRateByMinute`, at most 600 minutes) and counts each minute's mean against the target of the step its middle
+falls in, timing the plan from the workout's start up to its first untimed step. `SessionHeart` (minutes, mean and
+peak bpm, minutes below, in and above) is stored on the sealed log under `hr` with one-letter keys (`fitsSealedLog`
+skips one that would not fit). `SessionHeartFill` (kept alive by `MyApp`, iOS only, only while the journal key exists)
+fills logs of the last 2 days that have none, retrying after 10 minutes when the logs, the profile or the Watch's
+finished set change.
+
+**Standing, misses and medals** (`lib/train/rewards/`, `lib/train/coach/rewards.dart`, `test/train_ledger_test.dart`,
+`test/train_rewards_render_test.dart`; the rules are in `docs/fitness/coach-contract.md`). `ledger_engine.dart` is
+pure: it closes days into the coach's ledger, reads each entry's status from the logs (never the current plan), and
+derives owed sessions, streaks, standing (replayed in day order, clamped 0 to 1000) and the medals due. What a miss
+costs comes from the intake (`missCostFor`): `style.skip` "Make me owe it" is full, "Let it go, and help me get back
+to it" is none, then a yes to `push.noExcuses` or excuses called out (`style.excuses`) is full, and anything else, no
+answer included, is light. `closeDays` (and a coach's `skip_session`) stamps it on each new `LedgerEntry` as `miss`,
+so a later answer never re-prices a past miss. Full: −40, owed, and the week's streak breaks. Light: −10, owed, the
+streak breaks, and a make-up's +10 wins it back. None: the entry reads missed, costs nothing, is not owed and leaves
+its week neither kept nor broken, though it counts in the done share and block medals and a make-up still earns +10.
+A broken commitment costs −40 whatever the setting. Medals, commendations, verdicts and the two high-water marks are
+never taken away. Distance medals read workout distance from Health on the device (`workoutDistance` in
+`HealthChannel.swift`), never sent. Medal glyphs are drawn in `medal_glyph.dart` from theme colours, tiers told apart
+by rim shape. Health workouts the plan did not cover, the coach's credits for them and its commitments also score
+standing (`outside.dart`).
+
+**Standing widget** (iPhone; `lib/train/rewards/standing_widget.dart`, `TrainStandingWidget` in
+`ios/PenchantWidgets/TrainWidgets.swift`). `standingWidgetSyncProvider`, kept alive by `MyApp`, rewrites the App Group
+key `train.standing` (through the Watch channel's `standing`) whenever what it holds changes, and removes it when
+there is no coach state or on sign-out. The file is unsealed, so it holds only the level's name, the bar, the text to
+the next level, the week streak, the owed count and the next session's title, time and minutes. The widget reloads at
+each midnight. Not yet seen rendered.
+
+**Coach** (`lib/train/coach/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md`; Jack, 2026-12-08). The
+coach talks in the Coach place and changes the plan by actions the device checks and applies (`apply.dart`), writing
+weeks into `coachState`; the table programme serves any week it has not written. Jack's calls: it owns the plan while
+"Let the coach run my plan" is on (one switch is the consent for its turns going without a tap); it gives the
+go-ahead plainly, with no doctor caveats; it may suggest a purchase only with a cost and the data it rests on; the
+intake; rewards, standing, owed sessions and weekly verdicts, where a sting never removes a reward; gym exercises;
+distance medals read on the device. Its state (`CoachState`, `coach_state.dart`) is one sealed `coachState/{uid}`
+document written in transactions through `CoachStore`; its messages are append-only sealed `coachMessages`. The
+state's content version is `coachStateVersion`, 2: authored steps may carry loads, moves and bounds and a ledger entry
+its miss cost, which a version-1 build would drop, so an older build shows the state (the coach's plan included) but
+never writes it (`CoachState.writable`) until updated. "Start a new journal" deletes `coachState` and `coachMessages`
+(`CoachStore.forget`), since a state sealed under the old key refuses every write. The device strips the control and
+format characters the server refuses (`coachText` in `turn.dart`) from every text it sends.
+
+**A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
+`caps: ["train2"]` (`requestCaps`), which lets the server accept the loads, bounds, moves, longer sessions and
+`decide`; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
+the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
+rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s (the callable 120 s,
+the device 125 s, `coachTalkTimeout`); a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
+waits 30 s. The server's `web_search` (at most 3 a turn) is allowed only before `suggest_purchase`, whose `url` must
+be one of that turn's results. `notify` sets a notification's words (one line of at most 120 characters with no
+digit, link or habit name, `noticeRefusal` on both sides): with `at` a check-in, without it the quiet notice. The
+device reads a reply only when the server's reason is `ok`, checks every action again (`checkAction`, with the kit's
+loads and the live session) and applies the accepted ones in one transaction. Each applied action's `ActionOutcome`
+carries a summary and, for a change to the plan, `what`, `was` and `now` (in the person's units, kept on the device,
+never sent); every applied action except a verdict, commendation or `decide` leaves an `UndoRecord` (at most 24),
+shown as Undo while it lives (plan changes until midnight, others 7 days) and nothing it made has changed since;
+undoing writes the event "Undid: ..." that the coach reads next turn. A purchase line has Copy link.
+
+**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each Train open closes the
+days since the last open into the ledger and stores new medals and the high-water marks in one `coachState`
+transaction, then, only while "Let the coach run my plan" is on, starts one turn with no words from the person for
+whatever is due (after a session, the week's start, the Sunday-evening verdict, a finished intake, a check-in whose
+time came, or 48 hours quiet), at most 6 a day and 4 triggers a turn. Notices 6050 (quiet) and 6051 to 6053
+(check-ins) carry the coach's words or fixed ones, never a figure; a tap opens the Coach place and starts the turn.
+
+**Coach switches** (Settings' Coach page, `lib/train/coach/shares.dart`, `coachTurnRequest`,
 `test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.
 "Let the coach run my plan" (`coachState.runsPlan`, written through `intakeStoreProvider`, which holds offline edits)
 lets the coach send its turns unasked; it changes when a request goes, never what it holds. "Share Health with your
-coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary; the day-by-day `steps` and `workoutMinutes`
-(14 days) go once `coachHealthSeen` reaches `coachHealthSeriesWords` (2), and the last 14 days' workouts (type, start,
-minutes, distance, average heart rate) once it reaches `coachHealthWords` (3), the wording that names them, as do each log's `heart`
-and the weekly weight; until then
-the row asks once inline. Medal distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the
-same answer as the intake's `habits.share`) sends `habits`: each unarchived, readable habit's name, unit and daily
-totals for 28 days from its creation (`coachHabitShares`, counted as Trends counts), never notes, tags, triggers,
-times, urges or check-ins, and never in a notification. `coachTurnRequest` gates every block on its switch itself.
-The all-on request is `request` in `functions/coach_talk_fixture.json`, which `coach_talk.test.js` feeds `validInput`;
-`UPDATE_COACH_REQUEST=1` rewrites it from the Dart test after a deliberate change.
+coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary (7-day means of HRV, resting heart rate and sleep
+for this week and last, VO2max medians); what else goes depends on the words last agreed to (`coachHealthSeen`): at
+`coachHealthSeriesWords` (2) the daily `steps` and `workoutMinutes` for 14 days; at `coachHealthDetailWords` (3) the
+last 14 days' workouts (type, start, minutes, distance, average heart rate), each log's `heart` and 12 weekly means of
+body mass; at `coachHealthLiveWords` (4, `coachHealthWords`, the current words) `live.hr` and the value of a
+heart-rate breach, live or on a log. Until the person agrees to the current words, the row and Today's inbox ask once.
+Medal distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the same answer as the intake's
+`habits.share`) sends each unarchived, readable habit's name, unit and daily totals for 28 days (`coachHabitShares`),
+never notes, tags, triggers, times, urges or check-ins, and never in a notification; under the words that name them
+(`habitsWords` 2) it adds Insights' findings on sleep, heart and skipped sessions (`coachFindingsProvider` reads the
+kept report and never runs the engine; Health-derived ones need Health too). "Share calendar busy times with your
+coach" (`seesCalendar`, iPhone only) sends 14 days of busy spans (`busySpans`). `coachTurnRequest` gates every block
+on its switch itself. The all-on request is `request` in `functions/coach_talk_fixture.json`, which
+`coach_talk.test.js` feeds `validInput`; `UPDATE_COACH_REQUEST=1` rewrites it from the Dart test after a deliberate
+change. `set_block` and `record_retest` keep a block and append-only re-test results in `coachState`; the record shows
+them.
 
-**Coach inputs and blocks** (Jack, 2026-12-08; `docs/fitness/coach-contract.md`, "What is sent" and "Blocks"). Under
-the habits switch, at `habitsWords` 2, the coach gets Insights' findings on sleep, heart and skipped sessions
-(`coachFindingsProvider` reads the kept report, never runs the engine; Health-derived ones need Health too).
-`trainMissed` is an Insights outcome (`lib/insights/training_outcomes.dart`, `insightsTrainingProvider`): the share of
-a day's logged sessions skipped or cut short. "Share calendar busy times with your coach" (`seesCalendar`, iPhone only)
-sends 14 days of busy spans (`coachBusyProvider`, `busySpans`). The Health switch at words 3 adds 12 weekly means of
-body mass (`HealthMetric.bodyMass`, the coach's alone, never an Insights outcome). `set_block` and `record_retest` keep a
-block and append-only re-test results in `coachState`; `BlockCard` shows them on the record.
+**The Coach place** (`lib/train/coach/coach_place.dart`, `chat_page.dart`, `chat_words.dart`,
+`test/train_coach_render_test.dart`). The one place the coach speaks: `CoachConversation`, newest at the foot, grouped
+by local day, 50 messages at a time. Each coach message carries its outcomes as rows in plain words (`outcomeLine`:
+the stored summary, Undo while it lives, a purchase's Copy link; a refusal says why through `refusalWords`, a refused
+load adds the stored hint, and `needs_update` asks for an update). A question from `ask_intake` is answered in its row
+when it is a choice or yes or no, otherwise through the intake. From the logs the thread adds, at each log's time, the
+person's structured feedback as what they said (`feedbackSentences`) and each breach the device decided itself
+(`deviceDecisionLine`); an after-session message links to the log it speaks of (`debriefedLog`). A turn the person
+starts lives in `coachTurnProvider`, one for the app, reset for a new person and at local midnight; a failed turn keeps
+the words marked "Not sent", with Try again except at the daily limit. Offline, Send is disabled. With no coach
+callable (`coachCallProvider` null: no verified email, or an emulator build) the thread ends in a card saying what
+talking to the coach sends. Quick replies: "Skipping today", "Too easy", "Too hard" send; "Log a meal" fills the
+composer. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s transcript.
 
-**Coach chat** (`lib/train/coach/chat_page.dart`, `/train/coach`; `functions/coach_talk.js`): bubbles newest at the
-bottom, the person's in ink, each coach reply's actions as one compact card of lines (refusals in words, not codes),
-verdicts and commendations as cards of their own, day labels, a still "writing" bubble (a live region, no animation),
-an error row with Retry, an empty state that invites the first message, and quick replies ("Skipping today", "Too
-easy", "Too hard" send; "Log a meal" fills the composer). The column stops at 720 pt on a Mac. Renders:
-`test/coach_chat_render_test.dart`. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s
-transcript; the contract's "Where PR 1 departs" says what the prompt carries that no check does.
-
-**Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`; Jack, 2026-12-08: "I want to be able
-to actually *talk* to the coach, not just type"). The chat's composer has a microphone where the device can recognise
-speech for the person's language on the device (`coachCanListenProvider`): the live words fill the field and nothing is
-sent until Send. "Talk" in the header is hands-free: `CoachVoice` listens, and after 1.5 s with no new words puts what
-was said through the composer's own Send, the same `TurnAsk` as typed words, so the coach receives only the transcript,
-never audio. A coach message that reaches the thread while Talk is on is read aloud (`speak` on the speech channel,
-the best premium or enhanced voice installed for the language); it keeps listening while it speaks, so the person can
-talk over it: words that are all the reply's own (the microphone hearing the speaker) do not count, any other word
-stops the voice and starts the next message without those echoed words. After the reply it listens afresh; a failed
-turn leaves it idle until Listen. Leaving the page stops both. Action cards still land in the thread. The strip above
-the composer says listening, answering or speaking, with a glyph that moves only without reduce motion. On a Mac
-without an on-device model for the language, Talk reads replies aloud and the person types. Whether the phone's voice
-processing keeps the loudspeaker out of the microphone needs a run on a device; the echo check is the fallback.
-
-**Coach in the player** (`lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
-`test/train_player_coach_test.dart`; Jack, 2026-12-08). Where the coach can answer, the player's header has a
-microphone that opens a sheet over the session: this session's part of the chat, Talk on at once where the device can
-listen, quick replies ("Too heavy", "Too easy", "Add a set", "Something hurts") and a composer. The timers run on
-under it. Each turn's `TurnAsk.live` is the player itself (`LiveTurn`): the request carries `live` (the session as
-served, the step, set and sets done; `docs/fitness/coach-contract.md`, "What is sent"), and `swap_exercise` or
-`adjust_dose` naming its ref, or `end_session`, go to the run instead of `coachState`. A change touches only the
-steps ahead: `editLive` rebuilds the changed blocks with `blockForStep`, and `SessionRun.revise` keeps the steps done
-and maps the person's place by part, round, slot, set and side; the step under way keeps its clock unless it changed.
-`end_session` finishes the run as "Ended early" and Log it pops partial. The log's snapshot is the session as it
-ended: `servedInPlayer` (an `Expando` keyed by the plan the page opened) is read by `loggedSession`, so a swap mid-
-block logs the new variant for all of that step's sets. The ref is today's session with the served key, or
-`<today>/99` when readiness changed it since. Renders: `flutter test test/train_player_coach_test.dart
---dart-define=RENDER_DIR=<dir>`.
-
-**Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`,
-`test/train_intake_render_test.dart`). About 100 questions in 15 sections, one section to a full-screen page, every
-question skippable, each answer saved as given into `coachState`'s `intake` through `IntakeStore` (wired by the
-coach's store), and a last page listing every answer with the "Let the coach run my plan" switch. Routes
-`/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask) and `/train/answers`. Ids are stable:
-answers and their history are keyed by them. Weight, resting heart rate, kit, days and time also update the profile.
-`docs/fitness/coach-contract.md`, "Intake", has the rules. **Suggested answers** (`intake_prefill.dart`, pure, `test/train_intake_prefill_test.dart`;
-`intake_suggestions_provider.dart` reads): each time the intake opens it reads Health (weight, height, resting heart
-rate, steps, sleep, two years of workouts) and the last 4 weeks of the habit log on the device, whatever the coach's
-switches, and keeps the result in memory only. A question it answers shows the answer already filled, its source
-beneath ("From Apple Health, last 30 days"), with a count on the first page; Next (or Back to answers) accepts what a
-page still shows, and a touched question drops its suggestion, so nothing is saved, and nothing sent, unaccepted.
-Habits match by category and unit (drinks only for alcohol; cups, drinks or items for caffeine; any nicotine habit),
-and a habit in another unit stops that question's suggestion. The answers page shows the data beside a factual
-answer it differs from noticeably (`prefillDisagrees`: weight or height by over 2, resting heart rate by over 5,
-sleep or coffees by 1, drinks by over 3 and 30 %, a different steps, smoking or longest-run choice), or beside a
-question skipped or unanswered, with Use this.
-
-**Rewards and standing** (`lib/train/rewards/`, `test/train_ledger_test.dart`, `test/train_rewards_render_test.dart`;
-the rules are in `docs/fitness/coach-contract.md`). `ledger_engine.dart` is pure: it closes days into the coach's
-ledger, reads each entry's status from the logs (never the current plan), and derives owed sessions, streaks,
-standing (replayed in day order, clamped 0 to 1000) and the medals due. Medals, commendations, verdicts and the two
-high-water marks are never taken away. Distance medals read workout distance from Health on the device
-(`workoutDistance` in `HealthChannel.swift`), never sent. The UI draws medals in `medal_glyph.dart` from theme colours,
-tiers told apart by rim shape; the award moment fades in still under reduce motion. Health workouts the plan did
-not cover, the coach's credits for them and its commitments also score standing (`outside.dart`; the numbers are in
-the contract), and Train shows owed sessions with "Make it up" and open commitments under today's session. Render with
-`flutter test test/train_rewards_render_test.dart --dart-define=RENDER_DIR=<dir>` and look after changing a glyph.
-
-**Proactive coaching** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`,
-`test/train_proactive_render_test.dart`). Each Train open closes the days since the last open into the ledger and
-stores new medals and the high-water marks in one `coachState` transaction, then, only while "Let the coach run my
-plan" is on, starts one turn with no words from the person for whatever is due (after a session, the week's start,
-the Sunday-evening verdict, a finished intake, a check-in whose time came, or 48 hours quiet), at most 6 a day.
-Notices 6050 (quiet) and 6051 to 6053 (check-ins) carry fixed words and no figures; a tap opens the chat and starts
-the turn. Details in `docs/fitness/coach-contract.md`, "Where PR 1 departs".
-
-**Heart rate against target** (`lib/train/session_heart.dart`, `lib/train/widgets/session_heart_line.dart`,
-`test/train_session_heart_test.dart`; Jack's call 2026-12-08, the matching rule, the words version and storage are
-Claude's). For a session that happened, other than a snack, the device finds the Health workout that started on its
-planned day, no later than 30 minutes after the log was saved, nearest the plan's length (`workouts` in `HealthChannel.swift`, which also
-finds the Watch's WorkoutKit workouts), reads its heart rate minute by minute (`heartRateByMinute`, at most 600
-minutes) and counts each minute's mean against the target of the step its middle falls in, timing the plan from the
-workout's start up to its first untimed step. `SessionHeart` (minutes, mean and peak bpm, minutes below, in and above)
-is stored on the sealed log under `hr` with one-letter keys, about 50 bytes of the field's 4 KiB (`fitsSealedLog`
-skips one that would not fit; a test checks every programme session with a 500-character note fits). `SessionHeartFill`
-(kept alive by MyApp, iOS only, only while the journal key exists) fills logs of the last 2 days that have none,
-retrying after 10 minutes when the logs, the profile or the Watch's finished set change. Two logs on one day may both
-take the same workout. The after-session sheet shows it before logging when given `session`
-(`PendingSessionHeart`); a log row shows `SessionHeartText(log.heart!)`. Heart rate was already in `readTypes`, so
-`healthReadTypesVersion` is unchanged. A build from before this field rewrites a log without it when it saves the
-next-day answer.
-
-**Standing widget** (iPhone; `lib/train/rewards/standing_widget.dart`, `TrainStandingWidget` in
-`ios/PenchantWidgets/TrainWidgets.swift`, small, medium and Lock Screen rectangular). `standingWidgetSyncProvider`,
-kept alive by `MyApp`, rewrites the App Group key `train.standing` (`TrainStanding` in `TrainCues.swift`, through the
-Watch channel's `standing`) whenever `rewardsViewProvider` or `upcomingSessionsProvider` changes what it holds, and
-removes it when there is no coach state. The file is unsealed, so it holds only the level's name, the bar, the text to
-the next level, the week streak, the owed count and the next session's title, time and minutes: never a medal (the
-distance medals come from Health), a habit or a note. WidgetBridge's `clear` (sign-out) removes it too. The widget
-reloads at each midnight, so "Today" and "Tomorrow" stay true and a past session drops. Not yet seen rendered.
+**Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`; Jack, 2026-12-08). The composer has
+a microphone where the device can recognise speech for the person's language on the device
+(`coachCanListenProvider`): the live words fill the field and nothing is sent until Send. "Talk" is hands-free:
+`CoachVoice` listens, and after 1.5 s with no new words puts what was said through the composer's own Send, so the
+coach receives only the transcript, never audio. A coach message that arrives while Talk is on is read aloud with the
+best voice installed for the language; it keeps listening while it speaks, and words that are all the reply's own (the
+microphone hearing the speaker) do not count, while any other word stops the voice and starts the next message. A
+failed turn leaves it idle until Listen. Leaving stops both. On a Mac without an on-device model, Talk reads replies
+aloud and the person types. Whether the phone's voice processing keeps the loudspeaker out of the microphone needs a
+run on a device; the echo check is the fallback.
 
 **Tell my coach** (iPhone, iOS 17+; `lib/train/coach/siri.dart`, `TellCoachIntent` and `CoachWords` in
-`ios/Runner/AppShortcuts.swift`). As Ask from Siri (`ask-and-analyst.md`): "Tell my coach in Penchant" (a phrase
-cannot carry free text, so Siri then asks for the words), up to 1000 characters (`maxPersonMessage`), opens the app
-(`openAppWhenRun`; `.foreground(.immediate)` on iOS 26), since the journal key that seals the message is there. Native
-holds the words in memory until Dart takes them over `com.screendead.penchant/coach_words`;
-`pendingCoachWordsProvider` keeps them in memory, dropped on sign-out or a change of account. Once signed in, past
-the lock and the key, and with the profile read, `MyApp` brings `/train/coach` to the top or pushes it, and the chat
-page fills the composer and sends them as if typed (left in the composer if a turn is running). It waits for what the
-turn reads (the training profile and the session logs). Without a verified email it opens Account Settings, without
-Train set up it opens Train, and in an emulator build it stays put, each saying nothing was sent. The words are never logged.
+`ios/Runner/AppShortcuts.swift`). "Tell my coach in Penchant" (Siri then asks for the words), up to 1000 characters,
+opens the app, since the journal key that seals the message is there. Native holds the words in memory until Dart
+takes them over `com.screendead.penchant/coach_words`; `pendingCoachWordsProvider` keeps them in memory, dropped on
+sign-out or a change of account. Once signed in, past the lock and the key, and with the profile read, `MyApp` opens
+`/train/coach` and the conversation sends them as if typed (left in the composer if a turn is running). Without a
+verified email it opens Account Settings, without Train set up it opens Train, and in an emulator build it stays put,
+each saying nothing was sent. The words are never logged.
+
+**Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`). 110 questions in
+15 sections, one section to a full-screen page, every question skippable, each answer saved as given into
+`coachState`'s `intake` through `IntakeStore`, and a last page listing every answer with the "Let the coach run my
+plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask) and
+`/train/answers`. Ids are stable, and answers store the choice text, so the bank only ever adds choices; a question
+keeps at most 8 (older builds cut there), wider lists going in sibling questions (`goals.more`, `kit.more`).
+`IntakeQuestion.askIf` says whether a question applies, from the answers so far and the age from the profile's birth
+year; `askedIn` lists only those (or all with `all: true`), and the page filters against the draft, so answering
+`body.sex` shows or hides its neighbours at once. `body.pregnancy`, `body.menopause` and `body.cycle` are never asked
+of someone who answered Male; pregnancy only at 55 or under, menopause from 35 and not while pregnant, the cycle not
+while pregnant or past the menopause; an unanswered sex hides nothing, and an unknown age asks both. An answer whose
+question no longer applies stays on the device, is not sent, and is ignored by the readers (`intakePregnant`,
+`intakeOnHrMeds`, `intakeMenopause`, `intakeChoice` and others). What the answers change on the device: weight,
+resting heart rate, kit, days and time update the profile; pregnancy and a heart-rate-limiting medicine change the
+default bounds; the style answers set what a miss costs; goal, height, meals, way of eating, pregnancy and the
+menopause shape the meal guide. **Suggested answers** (`intake_prefill.dart`, pure; `intake_suggestions_provider.dart`
+reads): each time the intake opens it reads Health (weight, height, resting heart rate, steps, sleep, two years of
+workouts) and the last 4 weeks of the habit log on the device, whatever the switches, and keeps the result in memory
+only. A suggested answer shows filled with its source beneath; Next accepts what a page still shows, and a touched
+question drops its suggestion, so nothing is saved or sent unaccepted. The answers page shows the data beside a
+factual answer it differs from noticeably (`prefillDisagrees`), or beside one skipped, with Use this.
+
+**Meal guide** (`lib/train/nutrition.dart`, `widgets/meal_card.dart`; evidence §6.2). `nutritionFor(profile,
+strengthDay:, intake:)` sets the day's protein in g/kg by goal, then splits it over `diet.meals`. The goal
+(`nutritionGoalOf`) comes from `goals.look`: losing fat is lose, or lose slowly with getting stronger or building
+muscle; building muscle alone is gain; anything else keeps. Energy and weekly-weight lines follow the goal; pregnancy
+drops the deficit, the weight target and creatine; feeding a baby adds 300 to 500 kcal; a vegan diet adds B12 and
+sources by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. At most 10
+lines. The coach's request gets the guide for the person's answers; Plan's "Eating to match" calls `nutritionFor`
+without the intake, so it shows the guide for no answers.
+
+**Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
+time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); the player's
+step alerts keep 7000 to 7099. A tap opens `/train`; a check's tap also sets `pendingTrainCheckProvider`, which Train
+answers once the logs and the journal key are there. Sign-out cancels them.
+
+**Watch scheduling** (`watch_workouts.dart`, `ios/Runner/WorkoutChannel.swift`, `train_watch.dart`). iOS 17 and later.
+`trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`
+(debounced, skipped when nothing sent would change), reading finished workouts first because scheduling drops their
+marks, and publishes today's sessions to the watch app (Live workout). Access is asked once from Today's inbox
+(`trainWatchAsked` in preferences: iOS cannot tell a refusal from never asked). Sign-out schedules an empty week.

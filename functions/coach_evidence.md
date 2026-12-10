@@ -17,8 +17,9 @@
    < 6 h sleep or alcohol > 0.25 g/kg turns an interval day into an easy one.
 9. Other goals (strength, muscle, an endurance event, fat loss, health in later life, pregnancy and the year after
    birth) get weeks the coach writes from §4 and §9 to §13, checked against the device's Session bounds.
-10. Nutrition goes by goal and body weight (§6). The device's default guide: protein 1.6–2.2 g/kg, about +10 %
-    energy (gain 0.25–0.5 % of body weight a week), creatine 3–5 g, over any number of meals.
+10. Nutrition goes by goal and body weight (§6). The device's guide sets protein in g/kg by goal and age (1.6 with an
+    aim of 1.85–2.15 for building muscle, getting stronger or losing fat), energy by goal (about +10 % to gain, a
+    deficit to lose, maintenance otherwise), creatine 3–5 g, over the person's own number of meals (§6.2).
 11. Pings at one daily time and cue the person chooses; walking-break nudges only while idle (§7).
 12. Progress: Watch VO2max as a trend only (it reads about 6 mL/kg/min low), resting HR, and HR drop in the first
     minute after the last 4×4 rep (§8).
@@ -88,8 +89,8 @@ Rules:
    equations: 207 − 0.7 × age (Gellish 2007), 206 − 0.88 × age for women (Gulati 2010), 211 − 0.64 × age (Nes 2013).
    Each misses a person's true maximum by about ±11 bpm (Session bounds). *Example: age 30 gives HRmax 187.*
 2. **Correcting the estimate:** if HR above the predicted HRmax is held for at least 10 s in a hard interval, and this
-   happens again in a second session within 14 days, the app replaces HRmax with the lower of the two peaks. One
-   spurious wrist reading must not raise every target. *Judgement.*
+   happens again in a second session within 14 days, replace HRmax with the lower of the two peaks. One spurious
+   wrist reading must not raise every target. *Judgement.* Not built: the device always uses the predicted maximum.
 3. **Heart-rate reserve:** target = HRrest + p × (HRmax − HRrest). Optional and off by default. %HRR tracks %VO2
    reserve, not %VO2max (Swain 1997). The engine stores **%HRmax**, because the 4×4 evidence is written in %HRmax.
 4. **Intensity bands**, ACSM 2018 as tabulated by Fahey 2022 **[sec]**:
@@ -429,9 +430,12 @@ knee-height step or bench. Each session takes 35–45 min with 2 min rest on com
 3. If reps drop by more than 2 across sessions at the same load, hold for a week. If they drop again, cut one set for
    that exercise for a week.
 4. Sets rise only on the calendar in section 3.3, and only if the week was clean.
-5. The person logs reps and RIR for each set; the app works out the next session's load.
+5. The person logs reps and load for each set (the device records no RIR). The device does not work out the next
+   session's load: a set starts from the step's own load or the last one logged for the exercise, and the coach sets
+   loads in the weeks it writes.
 
-The engine applies these as written. §4.4's finer rules (large load steps, reps against target) are for weeks the
+The table programme's sets and reps follow §3.3 as written; rules 1 to 3 are applied by the person and the coach, not
+by the device. §4.4's finer rules (large load steps, reps against target) are for weeks the
 coach writes; where they differ from rule 3, both are judgement.
 
 ### 4.4 Weeks the coach writes
@@ -620,19 +624,41 @@ Holds for any eating pattern and number of meals. Numbers are per kg of body wei
 
 ### 6.2 What the app suggests
 
-The device's meal guide is for building or keeping muscle, scaled to the person's body weight (65 kg until one is
-given, with a line asking for it):
-- **Protein:** a floor of 1.6 g/kg (Morton 2018), aiming for about 1.85–2.15 g/kg, from two or more sources such as meat
-  or fish, eggs and dairy (skyr, Greek yoghurt or milk). The app adds it up from labels.
-  - *Gram values for specific foods were not sourced, so the app must use label data, not built-in numbers.*
-- **Fat and carbohydrate** make intake about 10 % above maintenance, with fat at 0.5–1.5 g/kg (Iraki 2019).
-- **Optional on strength days:** 0.4–0.55 g/kg of protein (e.g. whey) within 2 h after training (Iraki 2019;
+The device's meal guide (`nutritionFor`, `lib/train/nutrition.dart`) follows the goal in the intake's `goals.look`:
+losing fat is *lose* (0.5–1 % of body weight a week; Helms 2014a), or *lose slowly* when getting stronger or building
+muscle is chosen too (0.5–0.7 %; Garthe 2011); otherwise building muscle is *gain* (about 10 % above maintenance,
+0.25–0.5 % a week; Iraki 2019); anything else, or no answer, is *keep*. It is scaled to body weight (65 kg until one
+is given, with a line asking for it). Its lines, in order:
+- **Protein**, a daily floor and aim in g/kg, per kg of body weight (not of fat-free mass):
+  - any goal but *keep*, or getting stronger: floor 1.6 (Morton 2018), aim 1.85–2.15;
+  - anyone else: floor 1.4, aim 1.6–2.0 (Jäger 2017);
+  - aged 65 or over with neither: floor 1.2, aim 1.2–1.6 (Bauer 2013; Nunes 2022);
+  - losing fat with a BMI of 30 or more (from the given weight and `body.height`): floor 1.2, aim 1.2–1.6
+    (Mozaffarian 2025);
+  - in or past the menopause the top of the aim is 2.2 (Sims 2023); pregnant, the floor is at least 1.2 to the end of
+    the second trimester and 1.5 in the third (Stephens 2015).
+- **Over the meals** the person eats (`diet.meals`, 1 to 8): the aim per meal; with one meal, all of it there; with no
+  answer, a line to split it over the meals they eat. Aims and per-meal figures are rounded to 5 g.
+- **Sources** by the way they eat (`diet.way`: vegan, vegetarian, pescatarian, or anything else), two or more, added
+  up from labels. A vegan diet adds vitamin B12.
+  - *Gram values for specific foods were not sourced, so the app uses label data, not built-in numbers.*
+- **Energy** by goal: *gain*, fat (0.5–1.5 g/kg; Iraki 2019) and carbohydrate make about 10 % above maintenance;
+  *lose*, below maintenance with fat at 0.5 g/kg or more; *lose slowly*, a small deficit with the same fat floor;
+  *keep*, about maintenance with fat at 0.5–1.5 g/kg. Pregnant: eat to appetite, no deficit.
+- **After a birth in the last year**: feeding a baby takes about 300–500 kcal a day more (Woodroffe 2024).
+- **Creatine:** 3–5 g a day, optional; not shown in pregnancy.
+- **Optional on strength days:** 0.4–0.55 g/kg of protein (e.g. whey or soya) within 2 h after training (Iraki 2019;
   Macnaughton 2016), framed as "probably helps a little, not essential", because Trommelen and Areta point opposite
   ways.
-- **Creatine:** 3–5 g a day.
-- **Weekly weight check** (same conditions, 7-day average): aim to gain 0.25–0.5 % of body weight a week. Under that
-  for 3 weeks: suggest about +150 kcal; over it: about −150 kcal. The step size is *judgement*.
-- The guide fits any number of meals; eaten once a day, the whole total goes in that meal.
+- **Weekly weight**, weighed under the same conditions: the goal's rate in kg a week, or "holding steady" for *keep*;
+  none in pregnancy.
+- With one meal a day and a goal of *gain* or *lose slowly*, a caveat says no trial has tested it.
+
+Not built: the guide does not read the weight trend. While gaining, a rate under the target for 3 weeks calls for
+about +150 kcal and one over it about −150 kcal (the step size is *judgement*); that step and §6.3's reset from the
+7-day average are the coach's to apply. The coach's request carries the guide for the
+person's answers; Train's Plan page shows it through `nutritionFor` without the intake, so there it reads as the
+guide for no answers (*keep*).
 
 ### 6.3 Coach rules by goal
 
