@@ -7,6 +7,8 @@ const path = require('node:path');
 
 const fixture = require('./coach_talk_fixture.json');
 const talk = require('./coach_talk.js');
+const { PARTS } = require('./coach/brief.js');
+const { EVIDENCE, GUIDES, READS, askedFor, preload, sectionsOf } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
 
 const request = () => JSON.parse(JSON.stringify({
@@ -40,7 +42,123 @@ test('the committed evidence bundle is the tool\'s output from evidence.md', () 
 test('the evidence bundle and the prompt hold none of the removed screen\'s words', () => {
   for (const banned of ['DSQ', 'Safety gate', 'PAR-Q', 'PACING', 'post-exertional', 'see a doctor', 'GP visit']) {
     assert.ok(!talk.SYSTEM.includes(banned), banned);
+    for (const [name, g] of Object.entries(GUIDES)) assert.ok(!g.rules.includes(banned), `${name}: ${banned}`);
+    for (const e of EVIDENCE.values()) assert.ok(!e.text.includes(banned), `${e.id}: ${banned}`);
   }
+});
+
+// Turns of every kind, and people whose answers change what a guide brings.
+const told = (id, a) => {
+  const r = request();
+  r.intake.answers = [...(r.intake.answers || []), { id, section: 'body', q: 'Asked.', a }];
+  return r;
+};
+const turns = () => [
+  ...['message', 'afterSession', 'weekStart', 'verdictDue', 'quiet', 'checkIn', 'intakeDone'].map((t) => ({ ...request(), triggers: [t] })),
+  told('body.pregnancy', 'Pregnant: second trimester'), told('body.pregnancy', 'I had a baby in the last year'),
+  told('body.menopause', 'Past it'), told('health.hrMeds', 'Yes'), train2(),
+];
+
+test('the tools and system prompt are byte-identical for every turn of a model', () => {
+  const prefix = (input) => JSON.stringify([talk.messageRequest(input).system, talk.messageRequest(input).tools]);
+  for (const input of turns()) assert.equal(prefix(input), prefix(request()));
+});
+
+test('web search is in the request only while the buying guide is open', async () => {
+  const names = (body) => body.tools.map((t) => t.name);
+  const asked = talk.messageRequest({ ...request(), text: 'Should I buy a kettlebell?' });
+  assert.deepEqual(names(asked), [...names(talk.messageRequest(request())), 'web_search']);
+  assert.ok(!names(talk.messageRequest({ ...train2(), text: 'Should I buy one?' })).includes('web_search'));
+  const client = scripted([
+    { stop_reason: 'tool_use', usage, content: [{ type: 'thinking', thinking: '', signature: 's' }, use('a', 'open_guide', { names: ['buying'] })] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'No. You have not outgrown the dumbbells.' }] },
+  ]);
+  await talk.coachTalk(client, request());
+  const [first, second] = client.sent;
+  assert.ok(!names(first).includes('web_search'));
+  assert.deepEqual(names(second), [...names(first), 'web_search']);
+  // The API refuses thinking written under another set of tools.
+  assert.deepEqual(second.messages[1].content.map((b) => b.type), ['tool_use']);
+});
+
+test('every guide is in the index, and its rules, evidence and data resolve', () => {
+  for (const [name, g] of Object.entries(GUIDES)) {
+    assert.ok(g.rules.length > 100, name);
+    assert.ok(talk.SYSTEM.includes(`- ${name}: ${g.when}`), name);
+    for (const part of g.data || []) assert.ok(Object.hasOwn(PARTS, part), `${name}: ${part}`);
+    for (const input of turns()) for (const id of sectionsOf(name, input)) assert.ok(EVIDENCE.has(id), `${name}: ${id}`);
+  }
+  const files = fs.readdirSync(path.join(__dirname, 'coach', 'guides')).map((f) => path.parse(f).name);
+  assert.deepEqual(files.sort(), Object.keys(GUIDES).sort());
+  // Every line of the bundle but its rules is in some section.
+  const kept = [...EVIDENCE.values()].map((e) => e.text).join('\n');
+  for (const line of buildEvidence().split('\n')) assert.ok(line === '---' || kept.includes(line), line);
+});
+
+test('a turn comes with its guides, and a breach turn with no other', () => {
+  const on = (triggers, extra = {}) => preload({ ...request(), triggers, ...extra });
+  assert.deepEqual(on(['message']), []);
+  assert.deepEqual(on(['message'], { live: live() }), ['live']);
+  assert.deepEqual(on(['weekStart']), ['plan', 'blocks', 'pain']);
+  assert.deepEqual(on(['intakeDone']), ['plan', 'blocks', 'pain']);
+  assert.deepEqual(on(['afterSession']), ['debrief']);
+  assert.deepEqual(on(['verdictDue']), ['week-review']);
+  assert.deepEqual(on(['retry'], { retryOf: 'weekStart' }), ['plan', 'blocks', 'pain']);
+  assert.deepEqual(preload(train2()), ['breach']);
+  const asks = (text) => askedFor({ ...request(), text });
+  assert.deepEqual(asks('Set my first week properly.'), ['plan']);
+  assert.deepEqual(asks('Plan me a proper block with a test.'), ['plan', 'blocks']);
+  assert.deepEqual(asks('Should I buy a kettlebell?'), ['buying']);
+  assert.deepEqual(asks('Skipping today. Slept badly.'), []);
+  assert.deepEqual(askedFor({ ...train2(), text: 'Plan my week.' }), []);
+  assert.deepEqual(preload(told('health.hrMeds', 'Yes')), ['body']);
+  assert.deepEqual(preload(told('body.menopause', 'Past it')), []);
+  assert.ok(preload({ ...told('body.menopause', 'Past it'), triggers: ['weekStart'] }).includes('body'));
+});
+
+test('the plan in the brief shows each step\'s number, dose and bounds', () => {
+  const stands = talk.messageRequest(train2()).messages[0].content[1].text;
+  assert.match(stands, /1 goblet-squat-db 3x8-12 @10 kg, bounds kg 7\.5-12\.5, reps from 5/);
+});
+
+const lunges = (note) => {
+  const spec = { groups: [{ steps: ['goblet-squat-db', 'reverse-lunge-db', 'split-squat-db'].map((variant) => ({ variant, sets: 2, reps: '8-12' })) }] };
+  const r = request();
+  r.menu = [['goblet-squat-db', 'Goblet squat'], ['reverse-lunge-db', 'Reverse lunge'], ['split-squat-db', 'Split squat']].map(([id, name]) => ({ id, name }));
+  r.plan.days[0].sessions[0].spec = spec;
+  r.logs = [{
+    ref: '2026-12-09/2', day: r.now.date, title: 'Strength B', kind: 'strength', outcome: 'done', note,
+    feedback: { pain: ['knee'], blockers: ['time'] },
+    breaches: [{ kind: 'hr_high', step: 1, value: 165, verdict: 'rest', by: 'coach' }],
+  }];
+  return r;
+};
+
+test('a planned exercise their log calls dull says so, and no other does', () => {
+  const steps = (note) => PARTS.sessions.words(lunges(note)).match(/\d [a-z-]+-db [^;\n]*/g);
+  const flagged = (note) => steps(note).filter((s) => s.includes('leave it out')).map((s) => s.split(' ')[1]);
+  assert.deepEqual(flagged('Lunges are dull. Squats were fine.'), ['reverse-lunge-db']);
+  assert.deepEqual(flagged('Goblet squats bored me, lunges good'), ['goblet-squat-db']);
+  assert.deepEqual(flagged('Lunges not dull this time.'), []);
+  assert.deepEqual(flagged('Dull day.'), []);
+  const planning = (text) => JSON.stringify(talk.messageRequest({ ...lunges('Lunges are dull.'), text }).messages);
+  assert.match(planning('Write next week for me.'), /leave it out/);
+  assert.doesNotMatch(planning('Remind me on Friday.'), /leave it out/);
+});
+
+test('the debrief is told what its message must answer, and no other turn is', () => {
+  const now = (triggers) => talk.messageRequest({ ...lunges('Lunges are dull.'), triggers }).messages[0].content[2].text;
+  assert.match(now(['afterSession']), /Just logged: 2026-12-09\/2 Strength B.*\npain in the knee\ntime got in the way.*\na bound broke: hr_high on step 1, at 165\n"Lunges are dull"/);
+  assert.doesNotMatch(now(['message']), /Just logged/);
+});
+
+test('a first message holds its guides and stays within the breakpoints the API takes', () => {
+  const body = talk.messageRequest({ ...request(), triggers: ['weekStart'] });
+  const [who, stands, now] = body.messages[0].content;
+  assert.ok(stands.text.includes(GUIDES.plan.rules) && stands.text.includes(EVIDENCE.get('default-bounds').text));
+  assert.ok(!who.text.includes('<guide') && !now.text.includes('<guide'));
+  assert.equal(body.system.length + body.messages[0].content.length, 4);
+  assert.ok([...body.system, ...body.messages[0].content].every((b) => b.cache_control));
 });
 
 test('validInput takes a request in the contract\'s shape', () => {
@@ -195,13 +313,12 @@ test('the reply schema is a union of one closed object per action', () => {
   for (const a of union) assert.equal(a.additionalProperties, false);
 });
 
-test('the tools are one per action the model may take, standing alone, and web search', () => {
+test('the tools are one per action the model may take, and the reads, standing alone', () => {
   const names = talk.TOOLS.map((t) => t.name);
   assert.ok(!names.includes('schedule_check_in'));
-  assert.equal(names.at(-1), 'web_search');
   const actions = talk.REPLY_SCHEMA.properties.actions.items.anyOf.map((a) => a.properties.type.const);
-  assert.deepEqual(names.slice(0, -1), actions.filter((t) => t !== 'schedule_check_in'));
-  for (const t of talk.TOOLS.slice(0, -1)) {
+  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in'), ...READS]);
+  for (const t of talk.TOOLS) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
     assert.ok(!('type' in t.input_schema.properties), t.name);
@@ -264,6 +381,38 @@ test('coachTalk takes the calls, tells the model which the checks refused, and k
   assert.equal(results[0].content, 'Accepted.');
   assert.match(results[1].content, /^Refused: past/);
   assert.equal(results[1].is_error, true);
+});
+
+test('reads are served in the turn, are no actions, and take no round from them', async () => {
+  const read = (...calls) => ({ stop_reason: 'tool_use', usage, content: calls });
+  const client = scripted([
+    read(use('a', 'open_guide', { names: ['food', 'nope'] }), use('b', 'look_up', { parts: ['logs'] })),
+    read(use('c', 'read_evidence', { sections: ['6.3', '6.1'] })),
+    read(use('d', 'open_guide', { names: ['secret'] })),
+    read(use('e', 'open_guide', { names: ['buying'] })),
+    ...['Monday', 'Wednesday', 'Friday'].map((x, i) => read(use(`r${i}`, 'remember', { note: `Trains on ${x}.`, topic: 'schedule' }))),
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Eat more protein.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, request());
+  assert.equal(turn.reason, 'ok');
+  assert.equal(turn.reply.message, 'Eat more protein.');
+  assert.deepEqual(turn.types, ['remember', 'remember', 'remember']);
+  assert.equal(turn.refused, 0);
+  assert.deepEqual(turn.guides, ['food']);
+  const results = (call) => client.sent[call].messages.at(-1).content;
+  assert.ok(results(1)[0].content.includes(GUIDES.food.rules) && results(1)[0].content.includes(EVIDENCE.get('6.3').text));
+  assert.match(results(1)[0].content, /1 of the names asked for do not exist/);
+  assert.equal(results(1)[1].is_error, undefined);
+  // 6.3 came with the guide, so only 6.1 is given.
+  assert.equal(results(2)[0].content, EVIDENCE.get('6.1').text);
+  assert.equal(results(3)[0].is_error, true);
+  // The fourth reading call is past the cap: it is refused and takes a round.
+  assert.match(results(4)[0].content, /^No more reading/);
+  for (const { system, messages } of client.sent) {
+    const marks = [...system, ...messages.flatMap((m) => m.content)].filter((b) => b.cache_control);
+    assert.ok(marks.length <= 4);
+  }
+  assert.ok(results(2)[0].cache_control);
 });
 
 test('words written beside the calls give way to the message after their results', async () => {
@@ -352,6 +501,25 @@ test('a notification never names a habit the request carries', async () => {
   const turn = await talk.coachTalk(client, r);
   assert.equal(turn.refused, 1);
   assert.deepEqual(turn.reply.actions, []);
+});
+
+test('a list in the message loses its markers and keeps its words', async () => {
+  const turn = await talk.coachTalk(
+    scripted([{ stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'This week:\n- **Monday**: strength.\n- Friday: a 5-minute walk - easy.' }] }]),
+    request(),
+  );
+  assert.equal(turn.reply.message, 'This week:\nMonday: strength.\nFriday: a 5-minute walk - easy.');
+});
+
+test('a message past the limit is cut after a sentence, and its turn kept', async () => {
+  const long = `${'Push hard this week. '.repeat(90)}End.`;
+  const turn = await talk.coachTalk(
+    scripted([{ stop_reason: 'end_turn', usage, content: [{ type: 'text', text: long }] }]),
+    request(),
+  );
+  assert.equal(turn.reason, 'ok');
+  assert.ok(turn.reply.message.length <= 1500 && turn.reply.message.length > 1450);
+  assert.ok(turn.reply.message.endsWith('Push hard this week.'));
 });
 
 test('coachTalk never throws', async () => {
@@ -444,6 +612,7 @@ test('a breach turn is Sonnet, two calls and 25 s at most', async () => {
   assert.equal(turn.rounds, 2);
   assert.ok(timeouts.every((t) => t <= 25000));
   assert.match(client.sent[1].messages.at(-1).content[0].content, /^Refused: stop_verdict/);
+  assert.ok(client.sent[0].messages[0].content[1].text.includes(GUIDES.breach.rules));
   // The second call fixed the decide and had no call left for words.
   assert.deepEqual(turn.reply, {
     message: 'Sit and breathe for a minute.',

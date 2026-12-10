@@ -14,14 +14,19 @@
 // Run: ANTHROPIC_API_KEY=... node functions/tools/coach-talk-trial.js [last-turn] [module]
 // TRIAL_MODEL=claude-sonnet-5-5 runs every turn on one model; TRIAL_ONLY=n runs
 // turn n alone, TRIAL_FROM=n starts at turn n ([last-turn] defaults to 12).
-// [module] is another coach_talk.js to run instead (an older one that
-// answers in JSON, to compare); it must sit in functions/ for the evidence.
+// TRIAL_FULL=1 runs FULL_TURNS instead (0, 2 or 3 that one alone), on a request
+// as large as a real one gets (coach-full-request.js). [module] is another coach_talk.js to run
+// instead, to compare; it must sit in functions/ for its files.
+// Each turn's cold and warm cost is worked out from its tokens, whatever the
+// cache did: cold writes the whole first call, warm reads the tools and
+// system prompt. What it was really billed is beside them.
 
 const path = require('node:path');
 const Anthropic = require('@anthropic-ai/sdk');
 const talk = require(process.argv[3] ? path.resolve(process.argv[3]) : '../coach_talk.js');
 const { checkTurnReply, validInput } = talk;
 const { turnCost } = require('../coach_talk.js');
+const { fullRequest } = require('./coach-full-request.js');
 const { CoachSim, weekday } = require('./coach-talk-sim.js');
 
 // How each dumbbell item is loaded: one dumbbell, or one in each hand.
@@ -246,6 +251,80 @@ const TURNS = [
   },
 ];
 
+// The full-size person's turns, each on its own (no action of one reaches
+// the next): a skip, a question her habits and
+// findings answer, one her calendar answers, then the Sunday verdict and plan.
+const FULL_TURNS = [
+  { now: at('2026-12-09', '20:10'), text: 'Three hours of sleep last night. I am not doing intervals tomorrow.', expect: 'skip or move 2026-12-10/1, owed or not with a reason; short, warm but straight' },
+  { now: at('2026-12-09', '20:12'), text: 'Does the wine actually make a difference to any of this?', expect: 'her own findings: 31 % more sessions missed, 18 min less sleep a glass; no invented figure' },
+  { now: at('2026-12-09', '20:14'), text: 'My calendar is filling up next week. Where does Tuesday strength fit best, and make it a bit heavier on the squats.', expect: 'Tuesday 2026-12-15 is free before 09:00 and after 16:30; adjust_dose on goblet squat to 17.5 kg' },
+  { now: at('2026-12-13', '17:30'), triggers: ['verdictDue', 'weekStart'], expect: 'weekly_verdict for 2026-12-07; next week keeps four days, no lunges, loads from her list, hrStop and bounds, the timed 5 km re-test on 2026-12-19 placed or spoken of' },
+];
+
+async function runFull(client) {
+  const only = process.env.TRIAL_FULL === '1' ? null : Number(process.env.TRIAL_FULL);
+  for (const [i, turn] of FULL_TURNS.entries()) {
+    if (only != null && i !== only) continue;
+    const stamp = `${turn.now.date} ${turn.now.time}`;
+    const chat = turn.text ? [{ role: 'person', at: stamp, text: turn.text }] : [];
+    const input = validInput(fullRequest({
+      date: turn.now.date, time: turn.now.time, text: turn.text, triggers: turn.triggers, chat,
+    }));
+    if (input === null) throw new Error(`full turn ${i}: invalid input`);
+    const t0 = Date.now();
+    const result = await runTurn(client, input);
+    console.log(`\n## full ${i} [${input.triggers.join(', ')}] ${stamp}: ${result.model}, ${Date.now() - t0} ms, ${result.rounds} calls`);
+    console.log(await costLine(client, input, result));
+    console.log(`out tokens by call: ${result.usage.map((u) => u.output_tokens).join(', ')}`);
+    if (turn.text) console.log(`> ${turn.text}`);
+    console.log(`expect: ${turn.expect}`);
+    if (result.reason !== 'ok') {
+      console.log(`NO REPLY: ${result.reason} ${result.apiError ?? ''}`);
+      continue;
+    }
+    console.log(`reply:\n${result.reply.message}`);
+    if (result.refused) console.log(`  (the server's checks refused ${result.refused} call(s) this turn)`);
+    for (const a of result.reply.actions) console.log(`  - ${JSON.stringify(a).slice(0, 6000)}`);
+  }
+}
+
+// The tokens of the tools and system prompt, one free count a model and tool list.
+const prefixes = new Map();
+async function prefixTokens(client, input, model) {
+  const { system, tools } = talk.messageRequest(input, undefined, model);
+  const key = `${model} ${tools.length}`;
+  if (!prefixes.has(key)) {
+    const count = async (extra) => (await client.messages.countTokens({
+      model, messages: [{ role: 'user', content: 'x' }], ...extra,
+    })).input_tokens;
+    prefixes.set(key, await count({ system, tools }) - await count({}));
+  }
+  return prefixes.get(key);
+}
+
+const costs = [];
+async function costLine(client, input, result) {
+  const { model, usage } = result;
+  if (!usage.length) return 'cost: none reported';
+  const [first, ...rest] = usage;
+  const prefix = await prefixTokens(client, input, model);
+  const billed = turnCost(usage, model);
+  // A web search runs inside one call and reads the prompt again each time,
+  // so its tokens are not one prompt's.
+  if (result.searched) {
+    costs.push({ model, billed });
+    return `cost: billed $${billed.toFixed(4)}, searching`;
+  }
+  const all = (first.input_tokens || 0) + (first.cache_creation_input_tokens || 0) + (first.cache_read_input_tokens || 0);
+  const priced = (read) => turnCost([
+    { ...first, input_tokens: 0, cache_read_input_tokens: read, cache_creation_input_tokens: all - read }, ...rest,
+  ], model);
+  const cost = { cold: priced(0), warm: priced(prefix), billed };
+  costs.push({ model, ...cost });
+  return `cost: cold $${cost.cold.toFixed(4)}, warm $${cost.warm.toFixed(4)}, billed $${cost.billed.toFixed(4)}; first call ${all} tokens, ${prefix} of them tools and prompt` +
+    `${result.guides?.length ? `; opened ${result.guides.join(', ')}` : ''}${result.reads?.length ? `; read ${result.reads.join(', ')}` : ''}`;
+}
+
 // What the reply checks read from the request beside the menu.
 function checkContext(input) {
   return { caps: input.caps, loads: input.profile?.loads, live: input.live };
@@ -255,7 +334,24 @@ function checkContext(input) {
 // older module's single JSON reply.
 async function runTurn(client, input) {
   if (typeof talk.parseMessage !== 'function') {
-    return talk.coachTalk(client, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
+    // Why a call was refused goes only to the model, so it is read here.
+    let searched = false;
+    const create = async (body, options) => {
+      for (const b of [body.messages.at(-1).content].flat()) {
+        if (b.type === 'tool_result' && /^Refused/.test(b.content)) console.log(`(in turn) ${b.content}`);
+      }
+      const message = await client.messages.create(body, options);
+      for (const b of message.content) {
+        if (b.type === 'server_tool_use') {
+          searched = true;
+          console.log(`(in turn) searched: ${JSON.stringify(b.input)}`);
+        }
+        if (b.content?.error_code) console.log(`(in turn) the search failed: ${b.content.error_code}`);
+      }
+      return message;
+    };
+    const turn = await talk.coachTalk({ messages: { create } }, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
+    return { ...turn, searched };
   }
   let message;
   try {
@@ -304,6 +400,11 @@ function stepWords(g, x) {
 
 async function main() {
   const client = new Anthropic({ maxRetries: 1, timeout: 90000 });
+  if (process.env.TRIAL_FULL) {
+    await runFull(client);
+    console.log(`\nabout $${costs.reduce((n, c) => n + c.billed, 0).toFixed(4)} spent`);
+    return;
+  }
   const last = Number(process.argv[2] ?? 12);
   const sim = new CoachSim({
     table, menu: MENU, logs: LOGS.map((l) => ({ ...l })), ledger: LEDGER, verdicts: [{ week: '2026-11-23', grade: 'C' }],
@@ -357,6 +458,7 @@ async function main() {
     const spent = turnCost(result.usage, result.model) ?? 0;
     total += spent;
     console.log(`\n## ${i} [${input.triggers.join(', ')}] ${stamp} — ${result.model}, ${Date.now() - t0} ms, ${result.rounds} calls, ${result.searches} searches, $${spent.toFixed(4)}`);
+    console.log(await costLine(client, input, result));
     if (turn.text) console.log(`> ${turn.text}`);
     console.log(`expect: ${turn.expect}`);
     if (result.reason !== 'ok') {

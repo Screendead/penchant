@@ -25,7 +25,8 @@ verdict due, quiet, check-in, intake done, breach)
                                                            cap 60 a day per uid
                                                            model calls with one tool per action,
                                                            each call checked and answered
-                                                           "Accepted" or "Refused: <code> (hint)"
+                                                           "Accepted" or "Refused: <code> (hint)",
+                                                           guides and data read on demand
   <------- { reason, reply: {message, actions}, cost } <--
   CoachReply.fromJson, checkAction (stateless, again)
   applier: stateful checks, then a transaction on coachState
@@ -34,23 +35,40 @@ verdict due, quiet, check-in, intake done, breach)
 ```
 
 - **Actions are tool calls** (Jack, 2026-12-08). `TOOLS` in `functions/coach_talk.js` has one tool per action type
-  (never strict: the full union compiled to a grammar the API refused as too large) and the server's web search. The
+  (never strict: the full union compiled to a grammar the API refused as too large), the reads below, and the server's web search while the buying guide is open. The
   server runs the stateless checks on each call and returns "Accepted" or "Refused: <code> (hint)", so the model can
   fix a call in the same turn; the words after the last tool results are the message, and words written beside calls
-  give way to them. The device still receives `{message, actions}` and checks every action again.
+  give way to them. A message past 1500 characters is cut after its last whole sentence, so the turn's changes are kept. The device still receives `{message, actions}` and checks every action again.
 - **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on
   `claude-opus-5-5` at effort medium (`max_tokens` 16000); the rest on `claude-sonnet-5-5` at effort low
   (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them; the
   callable has 120 s and the device waits 125 s. A `breach` turn runs on Sonnet with at most 2 model calls in 25 s,
-  and the device waits 30 s. The system prompt is one cached block (`cache_control: ephemeral`), as is the request,
-  which goes in one user turn as JSON.
+  and the device waits 30 s. Calls that only read (below) come on top of the 5, at most 3 of them, within the same
+  110 s.
+- **The model reads a brief, not the request** (`functions/coach/brief.js`). The checks use the request as sent; the
+  model gets it as plain lines in three blocks, slowest-changing first: who they are (profile, loads, intake, meal
+  guide, menu); the guides the turn comes with and where things stand (memory, block, plan, calendar, logs, ledger,
+  standing, Health and habits in short, findings); this turn (chat, applied and refused, the live session, the time,
+  the trigger and their words). The brief says what was not shared and what `look_up` still holds: planned sessions
+  and logs in full, the intake's wording, every recent meal, Health and habits day by day, every workout.
+  After a session the last block lists what the log reported (pain, what got in the way, broken bounds, an exercise called
+  dull) as lines the message must answer, and the plan guide's full sessions mark each exercise a log calls dull.
+- **Caching.** The tools and system prompt are one cached prefix, byte-identical for every turn of a model, and each of
+  the three blocks ends at a breakpoint (four is the API's limit), so a second message within five minutes re-reads
+  all that has not changed. When the model reads something, the last breakpoint moves to it. Nothing that varies may go
+  in `TOOLS`, `core.md` or a guide's `when`. The one other prefix is a turn whose buying guide is open: `web_search` joins
+  the tools, from the next call on when the model opened the guide itself, and the thinking written before it is dropped,
+  since the API ties thinking to the tools it was written under.
+- **Reads are not actions.** `open_guide`, `read_evidence` and `look_up` are served inside the turn: they never reach the
+  device, never count toward the 12 actions, and are never in the refusal count. A breach turn is given all it needs and
+  may not read.
 - **Bounds live in code.** Lengths, numeric ranges and array sizes are checked in code on both sides, since the API's
   tool schemas do not enforce them.
 - **Daily cap 60** turns per uid, shared by the person's messages and proactive turns. The device makes at most 6
   proactive turns a day.
 - **The server refuses** a guest or an unverified email (`verifiedCaller`), as every Claude callable does. It logs only
-  the triggers, a reason code, the model, the number of calls and searches, the action types and refusal count, and
-  whether `health` and `habits` were present. Never text.
+  the triggers, a reason code, the model, the number of calls and searches, the names of the guides the model opened,
+  the action types and refusal count, and whether `health` and `habits` were present. Never text.
 - **Failure is never silent.** If the call fails, the reply is refused, or the device times out, the person's message
   stays in the chat marked "Not sent", with Try again (except at the daily limit), which re-sends the same request
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
@@ -430,14 +448,31 @@ fixture (`test/train_coach_apply_test.dart`). Each case gives a reply and a menu
 
 ## The system prompt
 
-The prompt is `SYSTEM` in `functions/coach_talk.js`; read it there, as nothing here copies it. Its sections: how the
-coach works (one tool call per action, the message written last), who the person is (coach the person in the
-request, never assume sex, age, goal or diet; plain and direct when no style was chosen), what the intake's answers
-change (sex, cycle, pregnancy, the menopause, a heart-rate-limiting medicine, goal, diet, style and what a miss
-costs), how it coaches (push as hard as the intake says, area by area; ease off for a reason, and where the person
-asked to be pushed hard a complaint alone is not one; hold them to their word as firmly as they asked; blocks,
-verdicts, commendations, purchases, credits, commitments), loads, moves, bounds, mid-session, a breach, after a
-session, the one health line, and writing the reply. The evidence bundle follows it.
+The prompt is `functions/coach/core.md` with one line a guide added; read it there, as nothing here copies it. It holds
+what every turn needs: how a turn works (one tool call per action, the message written last), who the person is (coach
+the person in the brief, never assume sex, age, goal or diet; plain and direct when no style was chosen), how it coaches
+(push as hard as the intake says, area by area; hold them to their word as firmly as they asked; what a miss costs),
+changing a session and its loads, the one health line, and writing the reply. `notify`'s and `commit`'s limits are in
+their tools' descriptions.
+
+**Guides** (`functions/coach/guides/<name>.md`, registered in `functions/coach/guides.js`) hold the rest, one area each:
+`plan`, `blocks`, `live`, `breach`, `debrief`, `week-review`, `food`, `buying`, `body`, `pain`, `workouts`. A guide
+reaches the model as its rules, the evidence sections it names and the data it needs, in one of three ways:
+
+- **With the turn, unasked**: by trigger (`weekStart` and `intakeDone` bring `plan` and `blocks`, `afterSession`
+  `debrief`, `verdictDue` `week-review`, `breach` `breach`), or by what the request holds (`live` mid-session; `body`
+  for a pregnancy, a birth in the last year or a heart-rate medicine on every turn, since those bind every change;
+  `pain` after a log with pain; `workouts` for one not yet credited). However `plan` arrives, `body` comes with it for
+  the menopause or a condition, and `pain` for an injury.
+- **With the turn, by their words**: `plan`, `blocks` and `buying` have an `asked` pattern ("set my week", "should I
+  buy"), which saves the call that would open them. It is only a head start: what it misses, the model opens.
+- **Opened by the model** with `open_guide`, from the index in the prompt. `read_evidence` gives any other section of
+  the bundle by id, `look_up` a part of the request the brief leaves out. Nothing is given twice in a turn.
+
+**To add a guide**: write `functions/coach/guides/<name>.md` and add its entry to `GUIDES` (when to open it, its
+evidence sections, the data it brings, the turns it comes with); a test checks that each resolves. New data the
+model should be able to ask for is an entry in `PARTS` (`brief.js`). If the tool list passes about 10,000 tokens, a
+guide can bring its own tools (`defer_loading`; the registry says how).
 
 **The one health line.** If this turn's text, or a log from today, reports chest pain or tightness, fainting or
 near-fainting, palpitations, or breathlessness far out of proportion to the effort, the coach says in one line that
@@ -449,7 +484,10 @@ report comes. Nothing on the device or the server checks the prose for it.
 §14, less §3.3 (the default track's machine-readable plan, which the §3.2 table already states). The intro, §1.1,
 §14 and the References stay out. `functions/coach_talk.test.js` checks that the committed bundle equals the tool's output,
 so after a change to `evidence.md` run `node functions/tools/coach-evidence.js` and commit both; `functions.yml` runs
-on a change to `evidence.md`. It also checks the prompt holds none of the removed screen's words (`DSQ`,
+on a change to `evidence.md`. `guides.js` splits it by heading when it loads: a section's id is its number (`4.4`), or
+its title in lower case joined by hyphens where it has none (`default-bounds`), and a "Coach rules" paragraph inside a
+section is `<id>.rules`. Renaming a section a guide names fails the test. It also checks the prompt, the guides and the
+evidence hold none of the removed screen's words (`DSQ`,
 `Safety gate`, `PAR-Q`, `PACING`, `post-exertional`, `see a doctor`, `GP visit`).
 
 ## Storage

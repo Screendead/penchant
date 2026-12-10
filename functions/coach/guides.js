@@ -1,0 +1,313 @@
+'use strict';
+
+// What the coach can open (docs/fitness/coach-contract.md, "The system
+// prompt"). The system prompt is core.md and one line a guide; a guide's
+// rules, evidence and request data reach the model only when the turn calls
+// for them: put in the first user message (preload) or fetched with the
+// tools below.
+//
+// To add a guide: write guides/<name>.md and add its entry to GUIDES.
+// - when: completes "open it ..." in the prompt's index. It is part of the
+//   cached prefix, so it never varies.
+// - sections: evidence section ids (evidenceIndex), or a function of the
+//   request that gives them.
+// - data: parts of the request it brings, by their names in brief.js's PARTS.
+// - triggers: the turns it comes with unasked.
+// - applies: for any other turn, whether this request needs it at once.
+// - plans: whether this person's plan is bound by it, so that it comes with
+//   the plan guide however that arrives.
+// - asked: words of theirs that all but always lead to it, which saves the
+//   call that would open it. A miss costs only that call.
+// A guide whose tools grow the tool list past about 10k tokens can bring its
+// own: mark them defer_loading: true in TOOLS and add a tool_reference block
+// for each to open_guide's tool_result.
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { PARTS, lookUps } = require('./brief.js');
+
+const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8').trim();
+
+// ------------------------------------------------------------ the request
+
+const PLAN_TURNS = ['weekStart', 'intakeDone'];
+const turnOf = (input) => [...input.triggers, input.retryOf];
+const isTurn = (input, names) => turnOf(input).some((t) => names.includes(t));
+
+function answer(input, id) {
+  const found = (input.intake?.answers || []).find((a) => a.id === id);
+  return found && !found.skipped && typeof found.a === 'string' ? found.a.trim() : '';
+}
+
+const said = (input, id) => !/^(|no|none|nothing|n\/a)[.!]?$/i.test(answer(input, id));
+const pregnant = (input) => /pregnant|trimester/i.test(answer(input, 'body.pregnancy'));
+const newBaby = (input) => /baby/i.test(answer(input, 'body.pregnancy'));
+const menopause = (input) => /^(going through|past)/i.test(answer(input, 'body.menopause'));
+const hrMeds = (input) => /^yes/i.test(answer(input, 'health.hrMeds'));
+const hurt = (input) => (input.logs || []).some((l) => l.day === input.now.date &&
+  ((l.feedback?.pain || []).length > 0 || (l.feedback?.steps || []).some((s) => s.feel === 'pain')));
+
+// -------------------------------------------------------------- the guides
+
+const GUIDES = {
+  plan: {
+    when: 'before any set_week, and before setting bounds',
+    sections: (input) => [
+      '4.4', 'default-bounds', '2.rules', '10.6', '1.3.rules',
+      ...(input.profile?.age >= 45 || menopause(input) || /health|able/i.test(answer(input, 'goals.look') + answer(input, 'goals.more'))
+        ? ['9.5'] : []),
+    ],
+    data: ['sessions'],
+    triggers: PLAN_TURNS,
+    asked: /\b(plan|set|write|rewrite|build|redo)\b[^.?!]*\b(weeks?|block|month)\b/i,
+  },
+  blocks: {
+    when: 'before set_block or record_retest, and when they name an event or a target with a date',
+    sections: ['10.6'],
+    triggers: PLAN_TURNS,
+    asked: /\b(training block|proper block|race|marathon|time trial|timed|re-?test)\b/i,
+  },
+  live: {
+    when: 'when they talk to you in the middle of a session (it comes with the brief)',
+    sections: ['strength', 'signs-that-end-a-session-at-once', '13.2'],
+    applies: (input) => input.live != null && input.live.breach == null,
+  },
+  breach: {
+    when: 'when a session bound has broken (it comes with the brief)',
+    sections: [
+      'reading-a-bound', 'default-bounds', 'strength', 'what-the-coach-does-on-a-breach',
+      'signs-that-end-a-session-at-once',
+    ],
+    triggers: ['breach'],
+  },
+  debrief: {
+    when: 'when a session has just been logged (it comes with the brief)',
+    sections: ['4.4', 'default-bounds'],
+    triggers: ['afterSession'],
+  },
+  'week-review': {
+    when: 'before weekly_verdict or commend, and to look back over weeks',
+    sections: ['7.3'],
+    data: ['health', 'habits', 'workouts'],
+    triggers: ['verdictDue'],
+  },
+  food: {
+    when: 'to answer about food, weight, drink or supplements beyond judging one meal, and to change how they eat',
+    sections: ['6.3'],
+    data: ['health', 'meals'],
+  },
+  buying: {
+    when: 'before suggest_purchase, and when they ask what to buy',
+    searches: true,
+    asked: /\b(buy|buying|purchase|worth getting|gym membership)\b/i,
+  },
+  body: {
+    when: 'before planning for pregnancy, a baby in the last year, the cycle, the menopause, a medicine or a condition',
+    sections: (input) => {
+      const ids = [
+        ...(pregnant(input) ? ['12.1', '12.2', '12.4'] : []),
+        ...(newBaby(input) ? ['12.2', '12.3', '12.4'] : []),
+        ...(menopause(input) ? ['9.3', '9.5'] : []),
+        ...(hrMeds(input) ? ['2.rules'] : []),
+        ...(said(input, 'health.conditions') ? ['9.4', '9.5'] : []),
+        ...(said(input, 'body.cycle') || menopause(input) ? ['11.2'] : []),
+      ];
+      return ids.length ? ids : ['9.5', '11.2'];
+    },
+    // These bind every change to a session, so they never wait to be asked for.
+    applies: (input) => pregnant(input) || newBaby(input) || hrMeds(input),
+    plans: (input) => menopause(input) || said(input, 'health.conditions'),
+  },
+  pain: {
+    when: 'when something hurts or an injury limits the plan, beyond one swap',
+    sections: ['13.2'],
+    applies: hurt,
+    plans: (input) => said(input, 'health.injuries') || (input.memory || []).some((m) => m.topic === 'injury'),
+  },
+  workouts: {
+    when: 'when they trained outside the plan, and before credit_workout',
+    applies: (input) => !isTurn(input, ['breach']) && input.live == null &&
+      (input.workouts || []).some((w) => !w.planned && w.credit == null),
+  },
+};
+for (const [name, g] of Object.entries(GUIDES)) g.rules = read('guides', `${name}.md`);
+
+// ------------------------------------------------------------ the evidence
+
+// coach_evidence.md by section: {id, title, text, parent}. A numbered heading's id is
+// its number, another's its title in lower case joined by hyphens; a
+// "Coach rules" paragraph inside a section is <id>.rules.
+function evidenceIndex(text) {
+  const sections = [];
+  let top = null;
+  let at = null;
+  const open = (id, title, parent) => {
+    at = { id, title, parent, lines: [] };
+    sections.push(at);
+  };
+  for (const line of text.split('\n')) {
+    const h = /^(##|###) (?:(\d+(?:\.\d+)?)\.? )?(.+)$/.exec(line);
+    if (h) {
+      const title = h[3].replace(/\s*\(.*\)$/, '').split(':')[0];
+      const id = h[2] ?? title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      if (h[1] === '##') top = id;
+      open(id, title, h[1] === '##' ? null : top);
+    } else if (/^Coach rules\b.*:$/.test(line)) {
+      open(`${at.id}.rules`, 'Coach rules', at.id);
+    } else if (line === '---') {
+      continue;
+    }
+    if (at) at.lines.push(line);
+  }
+  return new Map(sections.map((s) => [s.id, { ...s, text: s.lines.join('\n').trim() }]));
+}
+
+const EVIDENCE = evidenceIndex(read('..', 'coach_evidence.md'));
+
+// [id] and every section under it.
+function evidenceFor(id) {
+  return [...EVIDENCE.values()].filter((s) => {
+    for (let x = s; x; x = EVIDENCE.get(x.parent)) if (x.id === id) return true;
+    return false;
+  });
+}
+
+// "4 Strength and muscle: 4.1 Evidence, 4.2 Home sessions, ..." a line for
+// each top section.
+function evidenceWords() {
+  return [...EVIDENCE.values()].filter((s) => s.parent == null).map((s) => {
+    const under = evidenceFor(s.id).filter((x) => x !== s);
+    const word = (x) => (/^\d/.test(x.id) ? `${x.id} ${x.title}` : x.id);
+    return `${word(s)}${under.length ? `: ${under.map((x) => (x.title === 'Coach rules' ? x.id : word(x))).join(', ')}` : ''}`;
+  }).join('\n');
+}
+
+// ------------------------------------------------------------- the prompt
+
+const SYSTEM = read('core.md').replace(
+  '{{guides}}',
+  () => Object.entries(GUIDES).map(([name, g]) => `- ${name}: ${g.when}`).join('\n'),
+);
+
+const list = (names) => ({ type: 'array', items: { type: 'string', ...(names ? { enum: names } : {}) } });
+const tool = (name, description, key, items) => ({
+  name, description,
+  input_schema: { type: 'object', properties: { [key]: items }, required: [key], additionalProperties: false },
+});
+
+// Served inside the turn: never an action, never sent to the device.
+const READ_TOOLS = [
+  tool(
+    'open_guide',
+    'Open guides by name: their rules, their evidence and the data they need. Ask for every guide the turn needs in one call.',
+    'names', list(Object.keys(GUIDES)),
+  ),
+  tool(
+    'read_evidence',
+    `Read sections of the training, recovery and food evidence by id. A top section's id brings everything under it.\n${evidenceWords()}`,
+    'sections', list(),
+  ),
+  tool(
+    'look_up',
+    `Read parts of their data the brief leaves out. ${Object.entries(PARTS).map(([k, p]) => `${k}: ${p.holds}`).join('. ')}.`,
+    'parts', list(Object.keys(PARTS)),
+  ),
+];
+const READS = READ_TOOLS.map((t) => t.name);
+
+// ------------------------------------------------------------- the reading
+
+// [names], and with the plan guide the ones that bind this person's plan.
+function withPlan(names, input) {
+  if (!names.includes('plan')) return names;
+  return [...new Set([...names, ...Object.keys(GUIDES).filter((n) => GUIDES[n].plans?.(input))])];
+}
+
+// The guides that come with [input] unasked.
+function preload(input) {
+  if (isTurn(input, ['breach'])) return ['breach', ...(GUIDES.body.applies(input) ? ['body'] : [])];
+  return withPlan(Object.keys(GUIDES).filter((name) => {
+    const g = GUIDES[name];
+    return isTurn(input, g.triggers || []) || g.applies?.(input) === true;
+  }), input);
+}
+
+// The guides their words ask for. They go with the turn, not with what
+// stays the same from one message to the next.
+function askedFor(input) {
+  if (isTurn(input, ['breach']) || input.live != null || !input.text) return [];
+  return Object.keys(GUIDES).filter((name) => GUIDES[name].asked?.test(input.text));
+}
+
+function sectionsOf(name, input) {
+  const s = GUIDES[name].sections;
+  return typeof s === 'function' ? s(input) : s || [];
+}
+
+// One turn's reading: what it has been given already is never given twice.
+class Reading {
+  constructor(input) {
+    this.input = input;
+    this.given = new Set();
+    // The guides the model asked for, in order, for the log.
+    this.opened = [];
+    // Every read it asked for, for the trial.
+    this.asked = [];
+  }
+
+  once(kind, id) {
+    const key = `${kind} ${id}`;
+    if (this.given.has(key)) return false;
+    this.given.add(key);
+    return true;
+  }
+
+  // Whether a guide that needs the web search is open.
+  get searches() {
+    return Object.keys(GUIDES).some((n) => GUIDES[n].searches && this.given.has(`guide ${n}`));
+  }
+
+  evidence(ids) {
+    return ids.flatMap((id) => evidenceFor(id)).filter((s) => this.once('evidence', s.id)).map((s) => s.text).join('\n\n');
+  }
+
+  data(parts) {
+    return parts.filter((p) => this.once('data', p))
+      .map((p) => PARTS[p].words(this.input) ?? `${PARTS[p].title}: none sent.`).join('\n\n');
+  }
+
+  guides(names) {
+    return withPlan(names, this.input).filter((n) => this.once('guide', n)).map((n) => {
+      const evidence = this.evidence(sectionsOf(n, this.input));
+      const data = this.data((GUIDES[n].data || []).filter((p) => lookUps(this.input).includes(p)));
+      return [
+        `<guide name="${n}">\n${GUIDES[n].rules}`,
+        evidence && `Evidence for it:\n${evidence}`,
+        data && `Their data for it:\n${data}`,
+      ].filter(Boolean).join('\n\n') + '\n</guide>';
+    }).join('\n\n');
+  }
+
+  // One call of a read tool: {content, is_error?}.
+  serve(name, raw) {
+    const [key, known] = {
+      open_guide: ['names', (n) => Object.hasOwn(GUIDES, n)],
+      read_evidence: ['sections', (n) => EVIDENCE.has(n)],
+      look_up: ['parts', (n) => Object.hasOwn(PARTS, n)],
+    }[name];
+    const asked = Array.isArray(raw?.[key]) ? [...new Set(raw[key].map((n) => String(n).replace(/^§\s*/, '')))] : [];
+    const names = asked.filter(known);
+    const unknown = asked.filter((n) => !known(n));
+    if (names.length === 0) return { content: `Nothing by that name. ${key} takes the names this tool lists.`, is_error: true };
+    this.asked.push(...names.map((n) => `${name} ${n}`));
+    if (name === 'open_guide') this.opened.push(...names.filter((n) => !this.opened.includes(n)));
+    const text = { open_guide: 'guides', read_evidence: 'evidence', look_up: 'data' }[name];
+    return {
+      content: (this[text](names) || 'You already have all of that above.') +
+        (unknown.length ? `\n\n${unknown.length} of the names asked for do not exist.` : ''),
+    };
+  }
+}
+
+module.exports = { EVIDENCE, GUIDES, READS, READ_TOOLS, Reading, SYSTEM, askedFor, preload, sectionsOf };

@@ -8,7 +8,7 @@
 // Run: ANTHROPIC_API_KEY=... node functions/tools/coach-live-trial.js
 
 const Anthropic = require('@anthropic-ai/sdk');
-const { coachTalk, validInput } = require('../coach_talk.js');
+const { coachTalk, turnCost, validInput } = require('../coach_talk.js');
 
 const MENU = [
   ['warm-up', 'Warm-up', 'mobility'],
@@ -92,7 +92,7 @@ async function main() {
     if (!input) throw new Error('request refused by validInput');
     const started = Date.now();
     const turn = await coachTalk(client, input);
-    console.log(`\n> ${text}  [${turn.model}, ${((Date.now() - started) / 1000).toFixed(1)} s]`);
+    console.log(`\n> ${text}  [${turn.model}, ${((Date.now() - started) / 1000).toFixed(1)} s, $${turnCost(turn.usage, turn.model).toFixed(4)}]`);
     if (turn.reason !== 'ok') {
       console.log(`  ${turn.reason}`);
       continue;
