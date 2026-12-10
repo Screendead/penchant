@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/one_event/event_reads.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -264,6 +266,36 @@ class FakeMealStore implements MealStore {
   String newId() => 'new';
 }
 
+/// No entries anywhere, for a log whose meals name none.
+class NoEntries implements EventReads {
+  const NoEntries();
+
+  @override
+  Future<List<ViceActivity>> entries(
+    String uid,
+    Iterable<String> ids, {
+    bool fresh = false,
+  }) async => const <ViceActivity>[];
+
+  @override
+  Future<List<ViceActivity>?> between(
+    String uid,
+    DateTime from,
+    DateTime to, {
+    required bool server,
+  }) async => const <ViceActivity>[];
+
+  @override
+  Future<List<LoggedMeal>?> mealsSince(
+    String uid,
+    DateTime since, {
+    required bool server,
+  }) async => const <LoggedMeal>[];
+
+  @override
+  Future<bool> gone(String uid, String id) async => false;
+}
+
 List<Override> foodOverrides({
   required List<LoggedMeal> log,
   CoachState state = const CoachState(),
@@ -282,6 +314,7 @@ List<Override> foodOverrides({
       return AsyncData<List<LoggedMeal>>(log);
     }),
     mealStoreProvider.overrideWithValue(store ?? FakeMealStore()),
+    eventReadsProvider.overrideWithValue(const NoEntries()),
     intakeStoreProvider.overrideWithValue(foods ?? FakeIntakeStore(state)),
     coachStateProvider.overrideWithValue(AsyncData<CoachState?>(state)),
     trainingProfileProvider.overrideWithValue(

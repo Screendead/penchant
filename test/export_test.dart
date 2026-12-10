@@ -55,11 +55,12 @@ void main() {
       'time,vice,quantity,amount,unit,vice_id,entry_id,triggers,'
       'urge,note,time_zone,written_at,logged_via,'
       'follow_up_question,follow_up_quote,follow_up_answer,'
-      'own_abv,own_caffeine_mg,strength_total,strength_unit\r\n'
+      'own_abv,own_caffeine_mg,strength_total,strength_unit,'
+      'food,food_amount,food_unit,food_kcal,food_is_usual,meal_id\r\n'
       '2026-11-02T09:30:00.000Z,"Coffee, ""flat white""\nlarge",3,,drink,v1,a1,'
       '"work/meeting; Late, ""very""",,kept although no field list names it,'
-      ',,,,,,,,,\r\n'
-      '2026-11-02T11:30:00.000Z,,1,0.5,,gone,a2,,,,,,,,,,,,,\r\n',
+      ',,,,,,,,,,,,,,,\r\n'
+      '2026-11-02T11:30:00.000Z,,1,0.5,,gone,a2,,,,,,,,,,,,,,,,,,,\r\n',
     );
   });
 
@@ -85,7 +86,7 @@ void main() {
     );
     expect(
       csv.split('\r\n')[1],
-      endsWith(',4,,Europe/London,2026-11-02T21:00:00.000Z,sheet,,,,,,,'),
+      endsWith(',4,,Europe/London,2026-11-02T21:00:00.000Z,sheet,,,,,,,,,,,,,'),
     );
   });
 
@@ -119,7 +120,7 @@ void main() {
       ),
     );
     // 6 × 500 ÷ 1000 × 1.5
-    expect(csv.split('\r\n')[1], endsWith(',6.0,,4.5,ukUnit'));
+    expect(csv.split('\r\n')[1], endsWith(',6.0,,4.5,ukUnit,,,,,,'));
   });
 
   test('the JSON holds every stored field, ids, and UTC ISO-8601 times', () {
@@ -187,5 +188,83 @@ void main() {
       'ownerID': 'owner',
       'createdAt': '2026-11-02T09:30:00.000Z',
     });
+  });
+
+  test('an entry says what food it was, and a food what it counted as', () {
+    final Timestamp at = Timestamp.fromDate(_monday);
+    final AccountData data = AccountData(
+      vices: <StoredDocument>[
+        (id: 'v1', data: <String, dynamic>{'name': 'Energy drinks'}),
+      ],
+      activities: <StoredDocument>[
+        for (final String id in <String>['a1', 'a2'])
+          (
+            id: id,
+            data: <String, dynamic>{
+              'viceID': 'v1',
+              'quantity': 1,
+              'createdAt': at,
+            },
+          ),
+      ],
+      meals: <StoredDocument>[
+        (
+          id: 'a1',
+          data: <String, dynamic>{
+            'createdAt': at,
+            'v': 1,
+            'day': '2026-11-02',
+            'time': '09:30',
+            'text': 'Energy drink',
+            'via': 'tap',
+            'at': _monday.millisecondsSinceEpoch,
+            'items': <Object?>[
+              <String, Object?>{
+                'name': 'Energy drink',
+                'food': true,
+                'amount': 1,
+                'unit': 'pack',
+                'est': false,
+                'nutrients': <String, Object?>{'kcal': 235},
+                'guess': true,
+                'counts': <Object?>[
+                  <String, Object?>{'habit': 'v1', 'amount': 1, 'entry': 'a1'},
+                  <String, Object?>{
+                    'habit': 'gone',
+                    'amount': 0.5,
+                    'entry': 'a9',
+                  },
+                ],
+              },
+            ],
+          },
+        ),
+      ],
+    );
+    final List<String> rows = exportCsv(data).split('\r\n');
+    expect(rows[1], endsWith(',Energy drink,1,pack,235,true,a1'));
+    expect(rows[2], endsWith(',,,,,,'));
+    final String food = exportFoodCsv(data).split('\r\n')[1];
+    expect(
+      food,
+      startsWith(
+        '2026-11-02,09:30,Energy drink,Energy drink,1,pack,false,true,'
+        '1 Energy drinks; 0.5 gone,a1; a9,tap,2026-11-02T09:30:00.000Z,a1,235,',
+      ),
+    );
+    final Map<String, dynamic> json =
+        jsonDecode(exportJson(data, _monday)) as Map<String, dynamic>;
+    final List<dynamic> activities = json['activities'] as List<dynamic>;
+    expect((activities.first as Map<String, dynamic>)['food'], <String, Object>{
+      'meal': 'a1',
+      'name': 'Energy drink',
+      'amount': 1,
+      'unit': 'pack',
+      'guess': true,
+    });
+    expect((activities.last as Map<String, dynamic>)['food'], isNull);
+    expect(<String>[
+      for (final ExportFile f in exportFiles(data, _monday)) f.name,
+    ], contains('penchant-food-2026-11-02.csv'));
   });
 }

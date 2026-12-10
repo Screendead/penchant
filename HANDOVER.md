@@ -1396,6 +1396,18 @@ The checks, in order:
 - No `integration_test` file covers Train: the player, the breach panel and the Watch mirror have widget and unit
   tests only.
 
+## Jack's calls, one app instead of two (2026-12-10)
+
+Round 26 (`docs/pitch/round-26/index.html`).
+
+- **Log once, count everywhere: yes.** "Logging should count anywhere. Coach doesn't necessarily need to be invoked for
+  every habit. Maybe the ones it hasn't seen yet get stacked up for it to see next time it's invoked? Keeps the costs
+  down." So a tap never calls Claude, and the coach's next turn carries what it has not seen. Claude's reading: the coach
+  sees linked taps from the start, with a switch per habit, as recommended on the page. Rules: `docs/fitness/one-event.md`.
+- **The experience: B.** "And yes, I choose B." One Today on the dial with meals and the session on its rim, one Log
+  button with Food in it, one bar for the whole app (Today, Plan, Progress, Coach). It replaces two earlier picks: Train
+  having its own Today, and the dial holding habits alone.
+
 ## Calls waiting on Jack (UNDECIDED)
 
 Round 25 (`docs/pitch/round-25/index.html`, https://claude.ai/artifact/Pn7BJkeUUjNA3W8urddqi7), sent 2026-11-16.

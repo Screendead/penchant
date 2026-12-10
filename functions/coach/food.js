@@ -68,6 +68,10 @@ const SALT_PER_SODIUM = 2.5;
 // Grams in a millilitre of alcohol.
 const ALCOHOL_DENSITY = 0.789;
 
+// What is said of a day the person keeps something of to themselves
+// (one-event.md): the rule goes with the fact, wherever the day is shown.
+const LEAVES_OUT = 'leaves something out (their choice: quote no figure for the day without saying so, and never ask or guess what)';
+
 const figure = (v) => Number(v.toPrecision(5));
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isAmount = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -279,12 +283,12 @@ class FoodState {
   static of(input) {
     const { food } = input;
     const days = food && new Map([...(food.days || []), food.today].filter(Boolean)
-      .map((d) => [d.date, { sum: d.totals, part: new Set(Object.keys(d.known || {})), only: null }]));
+      .map((d) => [d.date, { sum: d.totals, part: new Set(Object.keys(d.known || {})), only: null, partial: d.partial === true }]));
     return new FoodState({
       foods: food?.foods,
       album: [...(input.album || []), ...(input.photos || [])].map((p) => p.id),
       meals: Object.fromEntries((food?.meals || []).map((m) => [m.id, {
-        ...m, items: m.items.map(({ name, amount, unit, est, ...n }) => ({ name, amount, unit, est, nutrients: n })),
+        ...m, items: m.items.map(({ name, amount, unit, est, tap: _t, ...n }) => ({ name, amount, unit, est, nutrients: n })),
       }])),
       days,
     });
@@ -428,7 +432,7 @@ class FoodState {
     const d = this.days?.get(day);
     if (d == null) return null;
     const keys = (d.only ?? LABEL).filter((k) => d.sum[k] != null);
-    return `Their total for ${day} with that: ${keys.length ? nutrientWords(d.sum, keys, d.part) : 'nothing logged'}.`;
+    return `Their total for ${day} with that${d.partial ? `, which ${LEAVES_OUT}` : ''}: ${keys.length ? nutrientWords(d.sum, keys, d.partial ? new Set(keys) : d.part) : 'nothing logged'}.`;
   }
 }
 
@@ -455,6 +459,6 @@ function mealWords(head, entry) {
 }
 
 module.exports = {
-  AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, LABEL, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES,
+  AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, LABEL, LEAVES_OUT, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES,
   checkNutrients, figuresRefusal, foodReads, labelled, nutrientWords, readNutrients, totalsOf,
 };

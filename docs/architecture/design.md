@@ -25,6 +25,15 @@ A habit's colour is its creation order, oldest first, archived included (equal `
 `style` is filled for habits 1-5, a ring for 6-10, a dotted ring for 11-15, then repeats. Pass `viceListProvider`'s
 full list, not the unarchived one, or archiving recolours later habits. Computed on device; stores nothing.
 
+**Habits named beside food.** `CountChips` (`lib/train/food/ui/count_chips.dart`) is the one way a food, a meal or a
+coach's row names the habits it counts as: the bead, then "1 Junk food" in the habit's text colour; a habit that is gone
+is left out. Chosen among, habits are pills with their bead and an ink rim. Nothing else on those screens takes a habit
+colour, and nothing there comments on what was had.
+
+**The bar** (`lib/widgets/undo_bar.dart`). One message, at most one quieter line of what went with it, then steps on the
+same change, each closing the bar, and Undo at the end; past 1.3 times the text size Undo goes under the words with the
+steps.
+
 **Report** (`lib/report/`, round 24 "A one-page report for a doctor or partner"). Settings > Make a report
 (`ReportOptionsPage`, `/settings/report`) picks habits (none by default), 1, 3, 6 or 12 calendar months ending today
 (`reportWindow`), and Include notes (off: no entry notes, day notes or free-text tags). Make report reads the journal

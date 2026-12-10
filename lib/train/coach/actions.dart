@@ -510,6 +510,7 @@ final class FixMeal extends CoachAction {
     if ((m['day'] != null && day == null) ||
         (m['text'] != null && text == null) ||
         (m['items'] != null && items == null) ||
+        (items?.any((MealItemSpec i) => i.another) ?? false) ||
         (time != null &&
             (time is! String || !mealTimePattern.hasMatch(time)))) {
       return null;

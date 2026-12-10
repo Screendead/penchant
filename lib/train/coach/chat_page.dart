@@ -34,7 +34,7 @@ import 'package:tracker/train/intake/intake_edits.dart' show answerEdit;
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/food/ui/coach_meal_row.dart';
 import 'package:tracker/train/photos/attach_photos.dart';
 import 'package:tracker/train/photos/photo_source.dart';
 import 'package:tracker/train/photos/photo_store.dart';
@@ -139,6 +139,24 @@ class CoachDraftRequest extends Notifier<String?> {
     final String? text = state;
     state = null;
     return text;
+  }
+}
+
+/// Asks the conversation in front for a photo, once: the food sheet's Photo.
+final coachPhotoAskProvider = NotifierProvider<CoachPhotoAsk, bool>(
+  CoachPhotoAsk.new,
+);
+
+class CoachPhotoAsk extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void request() => state = true;
+
+  bool take() {
+    final bool asked = state;
+    state = false;
+    return asked;
   }
 }
 
@@ -308,6 +326,18 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
           selection: TextSelection.collapsed(offset: draft.length),
         );
         _focus.requestFocus();
+      });
+    }, fireImmediately: true);
+    ref.listenManual<bool>(coachPhotoAskProvider, (_, bool asked) {
+      if (!asked) return;
+      _whenInFront(() {
+        if (!ref.read(coachPhotoAskProvider.notifier).take()) return;
+        final PhotoSource? source = ref.read(photoSourceProvider);
+        if (source == null) {
+          _focus.requestFocus();
+        } else {
+          unawaited(_attach(source));
+        }
       });
     }, fireImmediately: true);
   }
@@ -1539,6 +1569,24 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
         ),
     ];
 
+    final Widget? undo = widget.undo == null
+        ? null
+        : _RowAction(
+            label: 'Undo',
+            flush: mealDay != null,
+            onTap: _working ? null : () => _undo(widget.undo!),
+          );
+    if (mealDay != null) {
+      return CoachMealRow(
+        outcome: o,
+        line: outcomeLine(o),
+        below: below,
+        undo: undo,
+        action: (String label, VoidCallback? onTap) =>
+            _RowAction(label: label, flush: true, onTap: onTap),
+      );
+    }
+
     return TrainChangeRow(
       what: thing ?? outcomeLine(o),
       spoken: o.est ? o.summary : null,
@@ -1550,17 +1598,13 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
           : null,
       quiet: refused,
       below: below,
-      onTap: mealDay == null
-          ? null
-          : () => unawaited(FoodPage.open(context, day: mealDay, meal: o.meal)),
       actions: <Widget>[
         if (o.link case final String link when o.applied)
           _RowAction(
             label: _copied ? 'Link copied' : 'Copy link',
             onTap: () => _copy(link),
           ),
-        if (widget.undo case final String id)
-          _RowAction(label: 'Undo', onTap: _working ? null : () => _undo(id)),
+        ?undo,
       ],
     );
   }
@@ -1568,9 +1612,16 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
 
 /// A row's own small action: Undo, Copy link.
 class _RowAction extends StatelessWidget {
-  const _RowAction({required this.label, required this.onTap});
+  const _RowAction({
+    required this.label,
+    required this.onTap,
+    this.flush = false,
+  });
 
   final String label;
+
+  /// Starts where the text above it does, under a row rather than after it.
+  final bool flush;
   final VoidCallback? onTap;
 
   @override
@@ -1585,9 +1636,13 @@ class _RowAction extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Center(
+            padding: EdgeInsets.symmetric(horizontal: flush ? 0 : 10),
+            child: Align(
+              alignment: flush
+                  ? AlignmentDirectional.centerStart
+                  : Alignment.center,
               widthFactor: 1,
+              heightFactor: 1,
               child: Text(
                 label,
                 style: DialTypeScale.label.copyWith(
@@ -2072,10 +2127,12 @@ class _CoachOff extends StatelessWidget {
       'Talking to your coach sends Penchant’s server and Anthropic’s Claude '
       'your words and any photos you attach, with your age, weight, training days and kit, your intake '
       'answers, its notes on you, your plan for the next two weeks, the last '
-      'four weeks’ sessions with your notes, your meals for the last week, '
-      'the foods you’ve saved, your last 20 messages, what it noted of your photos and any it '
-      'asks to see again, and Health, habits and calendar busy times '
-      'if they are on in Coach settings.';
+      'four weeks’ sessions with your notes, your meals for the last week '
+      'with the food and drink your taps log and the time of each, '
+      'the foods you’ve saved, your last 20 messages, what it noted of your '
+      'photos and any it asks to see again, and Health, habits and calendar busy times '
+      'if they are on in Coach settings. Taps can be switched off there, habit '
+      'by habit.';
 
   @override
   Widget build(BuildContext context) {

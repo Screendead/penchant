@@ -101,4 +101,6 @@ key wrote, so "Start a new journal" deletes the state and every coach message (`
 offline it waits for the connection), with every meal and photo. `meals` and `coachPhotos` hold the file envelope too
 (`fileEnvelopeCollections`; a photo's opens as bytes under `jpeg`). A backup leaves `coachPhotos` out
 (`Account.leftOutOfBackup`), since it is built, sealed and checked in memory; restore then drops the album and renames the
-meal each undo names. The export writes each photo as a JPEG file. Photo documents are read 10 to a page.
+meal each undo names. A tap's meal takes its entry's new id (`restoredID('activities', …)`), and the habits and entries
+that items, saved foods, usuals, unshared habits and undos name are renamed with them (`_Renames`); one the backup lacks
+stays a name of nothing. The export writes each photo as a JPEG file. Photo documents are read 10 to a page.

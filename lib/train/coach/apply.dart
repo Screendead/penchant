@@ -7,6 +7,8 @@
 import 'dart:convert';
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/one_event/event_change.dart';
+import 'package:tracker/one_event/event_desk.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
@@ -51,6 +53,7 @@ class Applied {
     this.outcomes,
     this.extra, [
     this.meals = const <MealWrite>[],
+    this.entries = const <EntryChange>[],
   ]);
 
   final CoachState state;
@@ -59,16 +62,23 @@ class Applied {
 
   /// What the food log takes, in order, once [state] is written.
   final List<MealWrite> meals;
+
+  /// The tracker's entries those meals count as, in order, made before them.
+  final List<EntryChange> entries;
 }
 
 /// The food log as a reply's actions change it: several may fix one meal.
 class _MealLog {
-  _MealLog(Map<String, LoggedMeal> meals, this.newId)
+  _MealLog(Map<String, LoggedMeal> meals, this.newId, this.desk)
     : _meals = <String, LoggedMeal>{...meals};
 
   final Map<String, LoggedMeal> _meals;
   final String Function() newId;
+
+  /// Holds [_meals] as well.
+  final EventDesk desk;
   final List<MealWrite> writes = <MealWrite>[];
+  final List<EntryChange> entries = <EntryChange>[];
   MealUndo? _undo;
 
   /// The day of the last meal touched, and the meal as it then was: no id
@@ -78,41 +88,60 @@ class _MealLog {
 
   LoggedMeal? operator [](String handle) => _meals[handle];
 
-  void add(MealEntry entry, DateTime at) {
+  // What [desk] did for the meal [id], as writes and as how to undo it.
+  MealUndo? _made(String id) {
+    final EventChange c = desk.take();
+    writes.addAll(c.meals);
+    entries.addAll(c.entries);
+    final MealWrite? own = c.meals
+        .where((MealWrite w) => w.id == id)
+        .firstOrNull;
+    if (own == null) return null;
+    final MealEntry? now = own.entry;
+    return MealUndo(
+      doc: id,
+      createdAt: own.createdAt,
+      was: own.was,
+      now: now == null ? null : mealMark(now),
+      beside: EventChange(
+        entries: c.entries,
+        meals: <MealWrite>[
+          for (final MealWrite w in c.meals)
+            if (w.id != id) w,
+        ],
+      ),
+    );
+  }
+
+  /// [another] are the items that are one more than what is logged already.
+  void add(
+    MealEntry entry,
+    List<Food> foods, {
+    Set<int> another = const <int>{},
+  }) {
     day = entry.day;
     final String id = newId();
-    last = LoggedMeal(entry, id: id, createdAt: at);
-    writes.add(MealWrite(id, createdAt: at, creates: true, entry: entry));
-    _undo = MealUndo(doc: id, createdAt: at, now: mealMark(entry));
+    desk.foods = foods;
+    desk.log(id, entry, another: another);
+    last = desk.meal(id);
+    _undo = _made(id);
   }
 
   /// Puts [entry] in place of the meal [handle] names, or deletes it.
-  void change(String handle, MealEntry? entry) {
+  void change(String handle, MealEntry? entry, List<Food> foods) {
     final LoggedMeal m = _meals[handle]!;
+    final String id = m.id!;
     day = (entry ?? m.entry).day;
-    last = entry == null
-        ? null
-        : LoggedMeal(entry, id: m.id, createdAt: m.createdAt);
-    writes.add(
-      MealWrite(
-        m.id!,
-        createdAt: m.createdAt,
-        creates: false,
-        entry: entry,
-        was: m.entry,
-      ),
-    );
-    _undo = MealUndo(
-      doc: m.id!,
-      createdAt: m.createdAt,
-      was: m.entry,
-      now: entry == null ? null : mealMark(entry),
-    );
+    desk.foods = foods;
     if (entry == null) {
+      desk.removeMeal(id);
       _meals.remove(handle);
+      last = null;
     } else {
-      _meals[handle] = LoggedMeal(entry, id: m.id, createdAt: m.createdAt);
+      desk.fix(id, entry);
+      last = _meals[handle] = desk.meal(id)!;
     }
+    _undo = _made(id);
   }
 
   /// What the last action did here.
@@ -141,7 +170,8 @@ class _Refused implements Exception {
 /// from the player, whose own changes the player takes: in a reply to a
 /// breach nothing here applies but a note. [meals] are the food log's by the
 /// handles the request gave them, as stored now; [newMealId] names each new
-/// one's document. Each applied action but a verdict or
+/// one's document. [desk] holds the entries and meals around them, and is
+/// this run's alone. Each applied action but a verdict or
 /// commendation (those stay, Jack's call) leaves an [UndoRecord].
 Applied applyActions({
   required CoachState state,
@@ -157,11 +187,21 @@ Applied applyActions({
   bool inPounds = false,
   Map<String, LoggedMeal> meals = const <String, LoggedMeal>{},
   String Function()? newMealId,
+  EventDesk? desk,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   final List<ExtraMessage> extra = <ExtraMessage>[];
-  final _MealLog log = _MealLog(meals, newMealId ?? newMessageId);
+  final _MealLog log = _MealLog(
+    meals,
+    newMealId ?? newMessageId,
+    desk ??
+        EventDesk(
+          now: now,
+          newEntryId: newMealId ?? newMessageId,
+          meals: meals.values,
+        ),
+  );
   for (final CoachAction a in actions) {
     final String? stateless = checkAction(
       a,
@@ -247,6 +287,7 @@ Applied applyActions({
           day: meal == null ? null : log.day,
           meal: meal == null ? null : log.last?.id,
           est: meal != null && (log.last?.entry.est ?? false),
+          matched: log.desk.takeMatched(),
         ),
       );
     } on _Refused catch (r) {
@@ -260,7 +301,7 @@ Applied applyActions({
       );
     }
   }
-  return Applied(_pruned(s, now), outcomes, extra, log.writes);
+  return Applied(_pruned(s, now), outcomes, extra, log.writes, log.entries);
 }
 
 CoachState _pruned(CoachState s, DateTime now) {
@@ -425,6 +466,13 @@ MealWrite mealUndone(MealUndo undo, LoggedMeal? stored) {
   );
 }
 
+/// What else [undo] takes back, on a [desk] holding its entries and meals as
+/// now stored. Throws [UndoRefused] `changed` as [mealUndone] does.
+EventChange besideUndone(MealUndo undo, EventDesk desk) {
+  if (!desk.undo(undo.beside)) throw const UndoRefused('changed');
+  return desk.take();
+}
+
 /// Why an undo was not made: `gone` (expired or already undone) or
 /// `changed` (something since has changed what it made).
 class UndoRefused implements Exception {
@@ -501,6 +549,11 @@ String? _energyHint(CoachAction a) {
   }
   return (t, out);
 }
+
+// What the coach can see of [m]: not what it counts as.
+MealEntry _bare(MealEntry m) => m.copyWith(
+  items: <MealItem>[for (final MealItem i in m.items) i.counting(null)],
+);
 
 (CoachState, String, ExtraMessage?) _apply(
   CoachState s,
@@ -751,7 +804,15 @@ String? _energyHint(CoachAction a) {
               items: eaten,
               at: now,
             );
-      log.add(entry, now);
+      log.add(
+        entry,
+        t.foods,
+        another: <int>{
+          for (final (int i, MealItemSpec x)
+              in (items ?? const <MealItemSpec>[]).indexed)
+            if (x.another) i,
+        },
+      );
       return (t, _mealWords('Logged', entry), null);
 
     case FixMeal(:final String meal, :final List<MealItemSpec>? items):
@@ -759,7 +820,7 @@ String? _energyHint(CoachAction a) {
       if (found == null || !found.editable) throw const _Refused('no_meal');
       final MealEntry was = found.entry;
       if (a.remove) {
-        log.change(meal, null);
+        log.change(meal, null, s.foods);
         return (s, _mealWords('Deleted', was), null);
       }
       final (CoachState t, List<MealItem> eaten) = _items(
@@ -772,8 +833,10 @@ String? _energyHint(CoachAction a) {
         text: a.text,
         items: items == null ? null : eaten,
       );
-      if (mealMark(entry) == mealMark(was)) throw const _Refused('same');
-      log.change(meal, entry);
+      if (mealMark(_bare(entry)) == mealMark(_bare(was))) {
+        throw const _Refused('same');
+      }
+      log.change(meal, entry, t.foods);
       final String what = textIn(was.text, 80) ?? 'A meal';
       String when(MealEntry m) =>
           '${_day(m.day)}${m.time == null ? '' : ' ${m.time}'}';
@@ -811,6 +874,8 @@ String? _energyHint(CoachAction a) {
               source: a.source,
               at: now,
               photo: photo,
+              // A label read again is the same food.
+              counts: foodNamed(s.foods, name)?.counts,
             ),
           ),
         ),

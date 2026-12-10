@@ -18,6 +18,12 @@ pull request titles (`gh pr list --state merged`).
   minerals against recommended daily intakes; trends over 7, 30 and 90 days; and your saved foods, whose figures you can
   correct. An estimate is marked as one, and a figure nobody gave is never counted as zero.
 - Progress photos: put two side by side.
+- Log a drink or a snack once and it counts everywhere. Tap a habit and its usual food goes into your food log with it, or
+  tell your coach and the habit counts too. One thing can count as several habits, and if you do both, it is matched and
+  counted once. You choose, habit by habit, whether your coach sees each tap.
+- Log a food you have had before with one tap, with or without a connection.
+- Your coach knows what you have logged since you last spoke, caffeine and alcohol included, and brings it up only where it
+  matters to what you are talking about. "Had another one" is enough to log one more.
 - Each message from your coach shows what it cost to write, beside its time.
 - Your coach and the other Claude features are now run from London instead of the United States.
 

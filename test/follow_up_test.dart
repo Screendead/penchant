@@ -343,8 +343,9 @@ void main() {
       ]);
       expect(dayNotesCsvHeader.take(3), <String>['day', 'text', 'triggers']);
       const String tail = ',$_asked,$_quote,"No, Sam texted at five"';
-      // The strength columns follow, blank here.
-      expect(exportCsv(data).split('\r\n')[1], endsWith('$tail,,,,'));
+      // What follows, the strength and food columns, is blank here.
+      final String blank = ',' * (csvHeader.length - asked - 3);
+      expect(exportCsv(data).split('\r\n')[1], endsWith('$tail$blank'));
       expect(exportDayNotesCsv(data).split('\r\n')[1], endsWith(tail));
     });
   });

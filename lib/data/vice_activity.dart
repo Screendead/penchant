@@ -17,6 +17,12 @@ StoredMeasure storedMeasure(num value, {bool keepAmount = false}) =>
     ? (quantity: value, amount: null)
     : (quantity: max(1, value.ceil()), amount: value.toDouble());
 
+// Every write of an amount sets quantity to storedMeasure's rounding of it,
+// so a quantity that disagrees was edited later by a build that knows nothing
+// of amount, and wins.
+num measureOf(int quantity, double? amount) =>
+    amount != null && quantity == max(1, amount.ceil()) ? amount : quantity;
+
 class ViceActivity {
   ViceActivity({
     required this.id,
@@ -66,15 +72,8 @@ class ViceActivity {
   // back. The quantity stays plaintext (Jack, 2026-11-06), so it is real.
   final bool locked;
 
-  // What charts, totals and labels count. Every write of an amount sets
-  // quantity to storedMeasure's rounding of it, so a quantity that disagrees
-  // was edited later by a build that knows nothing of amount, and wins.
-  num get measure {
-    final double? amount = this.amount;
-    return amount != null && quantity == max(1, amount.ceil())
-        ? amount
-        : quantity;
-  }
+  // What charts, totals and labels count.
+  num get measure => measureOf(quantity, amount);
 
   // Everything the envelope holds, to seal again whole when one part changes.
   ActivityContent get content => ActivityContent(

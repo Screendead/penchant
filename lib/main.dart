@@ -15,6 +15,7 @@ import 'package:tracker/say_it/entry_reader.dart';
 import 'package:tracker/say_it/entry_words_page.dart';
 import 'package:tracker/notes/older_notes_page.dart';
 import 'package:tracker/notes/tag_tidy_page.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:tracker/journal_key/recovery_key_screens.dart';
 import 'package:tracker/account_settings.dart';
@@ -248,6 +249,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(healthWriteSyncProvider, (_, _) {});
     ref.listen(nightOutSyncProvider, (_, _) {});
     ref.listen(widgetLogFlushProvider, (_, _) {});
+    ref.listen(oneEventKeeperProvider, (_, _) {});
     ref.listen(entryPromptListenerProvider, (_, _) {});
     ref.listen(askQuestionListenerProvider, (_, _) {});
     ref.listen(coachWordsListenerProvider, (_, _) {});

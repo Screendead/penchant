@@ -44,6 +44,20 @@ enum CoachTrigger {
   breach,
 }
 
+/// An entry the person had tapped that the coach's meal took
+/// (docs/fitness/one-event.md, "The same thing told twice").
+typedef MatchedEntry = ({String entry, String habit, DateTime at});
+
+MatchedEntry? _matchedIn(Object? json) {
+  final Map<String, Object?> m = mapIn(json);
+  final String? entry = textIn(m['entry'], 200);
+  final String? habit = textIn(m['habit'], 128);
+  final DateTime? at = instantIn(m['at']);
+  return entry == null || habit == null || at == null
+      ? null
+      : (entry: entry, habit: habit, at: at);
+}
+
 /// What the device did with one action.
 class ActionOutcome {
   const ActionOutcome({
@@ -59,6 +73,7 @@ class ActionOutcome {
     this.day,
     this.meal,
     this.est = false,
+    this.matched = const <MatchedEntry>[],
   });
 
   final String type;
@@ -92,6 +107,9 @@ class ActionOutcome {
   /// Whether any of that meal's figures is an estimate.
   final bool est;
 
+  /// The taps that meal took. Never sent: the coach may not see them all.
+  final List<MatchedEntry> matched;
+
   /// This without the words, to fit a message: what a screen opens stays.
   ActionOutcome get bare => ActionOutcome(
     type: type,
@@ -99,6 +117,7 @@ class ActionOutcome {
     reason: reason,
     day: day,
     meal: meal,
+    matched: matched,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -114,6 +133,15 @@ class ActionOutcome {
     if (day case final DateTime d) 'day': dayOut(d),
     'meal': ?meal,
     if (est) 'est': true,
+    if (matched.isNotEmpty)
+      'matched': <Object?>[
+        for (final MatchedEntry m in matched)
+          <String, Object?>{
+            'entry': m.entry,
+            'habit': m.habit,
+            'at': instantOut(m.at),
+          },
+      ],
   };
 
   static ActionOutcome? fromJson(Object? json) {
@@ -134,6 +162,7 @@ class ActionOutcome {
       day: dayIn(m['day']),
       meal: textIn(m['meal'], 40),
       est: m['est'] == true,
+      matched: listOf<MatchedEntry>(m['matched'], _matchedIn, max: 12),
     );
   }
 }

@@ -8,13 +8,18 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach/apply.dart' show mealDays;
+import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/ui/count_chips.dart';
+import 'package:tracker/train/food/ui/event_words.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
+import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
-/// The day's meals in time order, each opening to its items.
+/// The day's meals, the latest first and those without a time last, each
+/// opening to its items.
 class DayMeals extends StatefulWidget {
   const DayMeals({super.key, required this.day, this.opened});
 
@@ -56,7 +61,12 @@ class _DayMealsState extends State<DayMeals> {
     child: TrainRows(
       inset: DialSpace.m,
       children: <Widget>[
-        for (final LoggedMeal m in widget.day.meals)
+        for (final LoggedMeal m in <LoggedMeal>[
+          ...widget.day.meals.reversed.where(
+            (LoggedMeal m) => m.entry.time != null,
+          ),
+          ...widget.day.meals.where((LoggedMeal m) => m.entry.time == null),
+        ])
           _Meal(
             key: m.id != null && m.id == widget.opened
                 ? _first
@@ -88,10 +98,10 @@ class _Meal extends ConsumerWidget {
     final MealEntry e = meal.entry;
     final Color muted = DialColors.of(context).muted;
     final String figures = mealFigures(e.totals.sum, est: e.est);
-    final bool allEst = e.items.every((MealItem i) => i.est);
+    final List<CountedHabit> counted = countedIn(e.items);
     final String detail = <String>[
       figures.isEmpty ? 'No figures' : figures,
-      if (e.est) allEst ? 'estimate' : 'part estimate',
+      ?restsOn(e.items),
     ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,6 +113,7 @@ class _Meal extends ConsumerWidget {
             ?e.time,
             e.text,
             spokenFigure(detail.replaceAll(' · ', ', ')),
+            ?countedWords(ref, counted),
           ].join(', '),
           excludeSemantics: true,
           onTap: onTap,
@@ -134,6 +145,7 @@ class _Meal extends ConsumerWidget {
                           style: foodTitle(context),
                         ),
                         Text(detail, style: foodSmall(context)),
+                        CountChips(counted, gap: 3),
                       ],
                     ),
                   ),
@@ -209,23 +221,31 @@ class _Items extends ConsumerWidget {
   );
 }
 
-class _Item extends StatelessWidget {
+class _Item extends ConsumerWidget {
   const _Item({required this.item, required this.onTap});
 
   final MealItem item;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final DialColors dial = DialColors.of(context);
     final String figures = mealFigures(item.nutrients, est: item.est);
+    final String words =
+        '${itemSize(item, ref.watch(savedFoodsProvider).value ?? const <Food>[])} '
+        '${item.name}';
     final String detail = <String>[
       figures.isEmpty ? 'No figures' : figures,
-      if (item.est) 'estimate',
+      ?restsOn(<MealItem>[item]),
     ].join(' · ');
+    final List<CountedHabit> counted = countedIn(<MealItem>[item]);
     return Semantics(
       button: onTap != null,
-      label: '${item.words}, ${spokenFigure(detail.replaceAll(' · ', ', '))}',
+      label: <String>[
+        words,
+        spokenFigure(detail.replaceAll(' · ', ', ')),
+        ?countedWords(ref, counted),
+      ].join(', '),
       hint: onTap == null ? null : 'Changes the amount',
       excludeSemantics: true,
       onTap: onTap,
@@ -244,10 +264,11 @@ class _Item extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        item.words,
+                        words,
                         style: foodTitle(context).copyWith(fontSize: 14),
                       ),
                       Text(detail, style: foodSmall(context)),
+                      CountChips(counted, gap: 3),
                     ],
                   ),
                 ),

@@ -13,15 +13,17 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart' show MealWrite;
 
 /// The content version this build writes. A build that reads a higher one
 /// shows the state but never writes it. 2: authored steps carry loads, moves
 /// and bounds, and a ledger entry what its miss costs, all of which a build
 /// of version 1 would drop on its next write. 3: the saved foods and the
-/// photo album.
-const int coachStateVersion = 3;
+/// photo album. 4: what a food counts as, the usuals and the unshared habits.
+const int coachStateVersion = 4;
 
 const int maxAuthoredWeeks = 3;
 const int maxMemory = 80;
@@ -454,6 +456,7 @@ class MealUndo {
     required this.createdAt,
     this.was,
     this.now,
+    this.beside = EventChange.none,
   });
 
   final String doc;
@@ -465,12 +468,42 @@ class MealUndo {
   /// [mealMark] of what the action made of it; null when it deleted it.
   final String? now;
 
+  /// The entries it made, changed and deleted, and the taps' own meals it
+  /// took away (docs/fitness/one-event.md).
+  final EventChange beside;
+
+  List<EntryChange> get entries => beside.entries;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'doc': doc,
     'createdAt': instantOut(createdAt),
     'was': ?was?.toJson(),
     'now': ?now,
+    if (beside.entries.isNotEmpty)
+      'entries': <Object?>[
+        for (final EntryChange e in beside.entries) e.toJson(),
+      ],
+    if (beside.meals.isNotEmpty)
+      'taps': <Object?>[
+        for (final MealWrite m in beside.meals)
+          if (m.was case final MealEntry was)
+            <String, Object?>{
+              'doc': m.id,
+              'createdAt': instantOut(m.createdAt),
+              'was': was.toJson(),
+            },
+      ],
   };
+
+  static MealWrite? _tapIn(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final String? doc = textIn(m['doc'], 128);
+    final DateTime? at = instantIn(m['createdAt']);
+    final MealEntry? was = MealEntry.fromJson(m['was']);
+    return doc == null || at == null || was == null
+        ? null
+        : MealWrite(doc, createdAt: at, creates: false, was: was);
+  }
 
   static MealUndo? fromJson(Object? json) {
     final Map<String, Object?> m = mapIn(json);
@@ -485,6 +518,10 @@ class MealUndo {
       createdAt: at,
       was: was,
       now: textIn(m['now'], 64),
+      beside: EventChange(
+        entries: listOf<EntryChange>(m['entries'], EntryChange.fromJson),
+        meals: listOf<MealWrite>(m['taps'], _tapIn),
+      ),
     );
   }
 }
@@ -626,6 +663,8 @@ class CoachState {
     this.foods = const <Food>[],
     this.album = const <AlbumPhoto>[],
     this.nextPhoto = 1,
+    this.usuals = const <String, Usual>{},
+    this.unshared = const <String>{},
   });
 
   /// The content version it was written by.
@@ -702,6 +741,20 @@ class CoachState {
   final List<AlbumPhoto> album;
   final int nextPhoto;
 
+  /// By habit id. One whose food is gone is kept, and is no usual until the
+  /// food is back ([usualOf]).
+  final Map<String, Usual> usuals;
+
+  /// The habits whose taps the coach may not see.
+  final Set<String> unshared;
+
+  /// What goes with one of [habit]; null when nothing does.
+  ({Usual usual, Food food})? usualOf(String habit) {
+    final Usual? u = usuals[habit];
+    final Food? f = u == null ? null : foodNamed(foods, u.food);
+    return u == null || f == null ? null : (usual: u, food: f);
+  }
+
   /// The album with each of [docs] in it, new ones numbered on from the
   /// last. One already there keeps its id.
   CoachState withPhotos(Iterable<String> docs, DateTime at) {
@@ -770,6 +823,8 @@ class CoachState {
     List<Food>? foods,
     List<AlbumPhoto>? album,
     int? nextPhoto,
+    Map<String, Usual>? usuals,
+    Set<String>? unshared,
   }) => CoachState(
     version: version ?? this.version,
     rev: rev ?? this.rev,
@@ -808,6 +863,8 @@ class CoachState {
     foods: foods ?? this.foods,
     album: album ?? this.album,
     nextPhoto: nextPhoto ?? this.nextPhoto,
+    usuals: usuals ?? this.usuals,
+    unshared: unshared ?? this.unshared,
   );
 
   /// Whether this build may write it back.
@@ -863,6 +920,12 @@ class CoachState {
     if (album.isNotEmpty)
       'album': <Object?>[for (final AlbumPhoto p in album) p.toJson()],
     if (nextPhoto > 1) 'nextPhoto': nextPhoto,
+    if (usuals.isNotEmpty)
+      'usuals': <String, Object?>{
+        for (final MapEntry<String, Usual> e in usuals.entries)
+          e.key: e.value.toJson(),
+      },
+    if (unshared.isNotEmpty) 'unshared': unshared.toList()..sort(),
   };
 
   /// Never throws; whatever will not read reads as empty.
@@ -950,6 +1013,14 @@ class CoachState {
       foods: listOf<Food>(m['foods'], Food.fromJson, max: maxFoods),
       album: listOf<AlbumPhoto>(m['album'], AlbumPhoto.fromJson, max: maxAlbum),
       nextPhoto: intIn(m['nextPhoto'], 1, 999999) ?? 1,
+      usuals: <String, Usual>{
+        for (final MapEntry<String, Object?> e in mapIn(m['usuals']).entries)
+          e.key: ?Usual.fromJson(e.value),
+      },
+      unshared: listOf<String>(
+        m['unshared'],
+        (Object? id) => textIn(id, 128),
+      ).toSet(),
     );
   }
 }

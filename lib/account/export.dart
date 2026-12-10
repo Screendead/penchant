@@ -16,6 +16,10 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/data/urge.dart';
 import 'package:tracker/notes/follow_up.dart';
+import 'package:tracker/one_event/event_book.dart';
+import 'package:tracker/train/food/counts.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/model.dart';
 
 @immutable
@@ -73,6 +77,12 @@ List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
         mimeType: 'text/csv',
         contents: exportTrainingSessionsCsv(data),
       ),
+    if (data.meals.isNotEmpty)
+      ExportFile(
+        name: 'penchant-food-$stamp.csv',
+        mimeType: 'text/csv',
+        contents: exportFoodCsv(data),
+      ),
     for (final StoredDocument photo in data.coachPhotos)
       if (photo.data[openedPhotoField] case final Blob jpeg)
         ExportFile(
@@ -110,6 +120,12 @@ const List<String> csvHeader = <String>[
   'own_caffeine_mg',
   'strength_total',
   'strength_unit',
+  'food',
+  'food_amount',
+  'food_unit',
+  'food_kcal',
+  'food_is_usual',
+  'meal_id',
 ];
 
 // One row per activity, oldest first. An activity whose vice is gone keeps
@@ -124,6 +140,7 @@ String exportCsv(AccountData data) {
     data.activities,
   )..sort((a, b) => _sortKey(a).compareTo(_sortKey(b)));
 
+  final EventBook foods = _foods(data);
   final StringBuffer csv = StringBuffer()..write(_csvRow(csvHeader));
   for (final StoredDocument activity in activities) {
     final Object? viceID = activity.data['viceID'];
@@ -132,6 +149,7 @@ String exportCsv(AccountData data) {
     final HabitStrength? strength = vice == null
         ? null
         : HabitStrength.read(vice);
+    final EntryFood? food = foods[activity.id];
     // What the entry comes to in its habit's chosen unit, as Trends counts it.
     final double? total = strength?.of(
       ViceActivity.fromJson(
@@ -162,8 +180,97 @@ String exportCsv(AccountData data) {
         content.caffeineMg,
         total,
         total == null ? null : strength?.unit.name,
+        food?.item.name,
+        _number(food?.item.amount),
+        food?.item.unit.name,
+        _number(food?.item.nutrients.kcal),
+        if (food == null) null else food.item.guess,
+        food?.meal.id,
       ]),
     );
+  }
+  return csv.toString();
+}
+
+num? _number(double? v) => v == null ? null : numberOut(v);
+
+// The food log read as the app reads it; one that will not open is left out.
+List<LoggedMeal> _meals(AccountData data) => <LoggedMeal>[
+  for (final StoredDocument m in data.meals)
+    if (MealEntry.fromJson(m.data) case final MealEntry e)
+      LoggedMeal(
+        e,
+        id: m.id,
+        createdAt: switch (m.data['createdAt']) {
+          final Timestamp t => t.toDate(),
+          _ => e.at,
+        },
+      ),
+];
+
+EventBook _foods(AccountData data) => EventBook(_meals(data));
+
+const List<String> foodCsvHeader = <String>[
+  'day',
+  'time',
+  'meal',
+  'food',
+  'amount',
+  'unit',
+  'estimate',
+  'is_usual',
+  'counts_as',
+  'entry_ids',
+  'logged_via',
+  'logged_at',
+  'meal_id',
+];
+
+// One row per thing eaten, by day, with what it counted as ("1 Energy drinks;
+// 1 Junk food") and every nutrient known of it.
+String exportFoodCsv(AccountData data) {
+  final Map<String, Object?> names = <String, Object?>{
+    for (final StoredDocument vice in data.vices) vice.id: vice.data['name'],
+  };
+  final List<LoggedMeal> meals = _meals(data)
+    ..sort(
+      (LoggedMeal a, LoggedMeal b) =>
+          '${dayKey(a.entry.day)} ${a.entry.time ?? '~'}'.compareTo(
+            '${dayKey(b.entry.day)} ${b.entry.time ?? '~'}',
+          ),
+    );
+  final StringBuffer csv = StringBuffer()
+    ..write(
+      _csvRow(<Object?>[
+        ...foodCsvHeader,
+        for (final Nutrient n in Nutrient.values) n.name,
+      ]),
+    );
+  for (final LoggedMeal m in meals) {
+    for (final MealItem i in m.entry.items) {
+      final List<ItemCount> counts = i.counts ?? const <ItemCount>[];
+      csv.write(
+        _csvRow(<Object?>[
+          dayKey(m.entry.day),
+          m.entry.time,
+          m.entry.text,
+          i.name,
+          numberOut(i.amount),
+          i.unit.name,
+          i.est,
+          i.guess,
+          <String>[
+            for (final ItemCount c in counts)
+              '${numberOut(c.amount)} ${names[c.habit] ?? c.habit}',
+          ].join('; '),
+          <String>[for (final ItemCount c in counts) c.entry].join('; '),
+          m.entry.via?.name ?? 'coach',
+          _plain(m.entry.at),
+          m.id,
+          for (final Nutrient n in Nutrient.values) _number(i.nutrients[n]),
+        ]),
+      );
+    }
   }
   return csv.toString();
 }
@@ -321,7 +428,8 @@ String exportTrainingSessionsCsv(AccountData data) {
   return csv.toString();
 }
 
-// Every stored field, unknown ones included, so nothing logged is lost. A
+// Every stored field, unknown ones included, so nothing logged is lost, and
+// on an entry the food it was. A
 // photo that opened is a file of its own beside this one.
 String exportJson(AccountData data, DateTime exportedAt) {
   List<Map<String, Object?>> documents(List<StoredDocument> docs) =>
@@ -334,10 +442,24 @@ String exportJson(AccountData data, DateTime exportedAt) {
           },
       ];
 
+  final EventBook foods = _foods(data);
   return const JsonEncoder.withIndent('  ').convert(<String, Object?>{
     'exportedAt': exportedAt.toUtc().toIso8601String(),
     'vices': documents(data.vices),
-    'activities': documents(data.activities),
+    'activities': <Map<String, Object?>>[
+      for (final Map<String, Object?> a in documents(data.activities))
+        <String, Object?>{
+          ...a,
+          if (foods['${a['id']}'] case final EntryFood f)
+            'food': <String, Object?>{
+              'meal': f.meal.id,
+              'name': f.item.name,
+              'amount': numberOut(f.item.amount),
+              'unit': f.item.unit.name,
+              if (f.item.guess) 'guess': true,
+            },
+        },
+    ],
     'dayNotes': documents(data.dayNotes),
     'urges': documents(data.urges),
     'checkIns': documents(data.checkIns),

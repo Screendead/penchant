@@ -62,10 +62,21 @@ class TrainSettingsPage extends ConsumerWidget {
       'with no tap from you, it sends Penchant’s server and Anthropic’s '
       'Claude your age, weight, training days and kit, your intake answers, '
       'its notes on you, your plan for the next two weeks, the last four '
-      'weeks’ sessions with your notes, your meals for the last week, the '
-      'foods you’ve saved, your last 20 messages, what it noted of your photos and any it asks to see '
-      'again, and Health, habits and calendar busy times if they '
-      'are on below. Off, nothing goes until you message it.';
+      'weeks’ sessions with your notes, your meals for the last week with the '
+      'food and drink your taps log and the time of each (unless you switch '
+      'its habit off below), the foods you’ve saved, your last 20 messages, '
+      'what it noted of your photos and any it asks to see again, and Health, '
+      'habits and calendar busy times if they are on below. Off, nothing goes '
+      'until you message it.';
+  static const String tapsLabel = 'Each tap your coach sees';
+  static const String tapsFoot =
+      'Food or drink you log with a tap, or pick yourself, goes to your coach '
+      'with its time the next time you talk, or it acts on its own: what it '
+      'was and its energy, protein, caffeine and alcohol, never the habit. '
+      'Switch one off and your Food page still adds it up. Your coach is only '
+      'told that the day’s total leaves something out.';
+  static const String tapsNone =
+      'A habit is listed here once a food counts as it, on from the start.';
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =
       'Heart, sleep, VO2max and weight trends, 14 days of steps and workout '
@@ -117,7 +128,9 @@ class TrainSettingsPage extends ConsumerWidget {
       'skipped or cut-short Train sessions: the size of the effect, how sure '
       'it is, and Insights’ sentence for it. Findings on sleep and heart go '
       'only while you share Health too. No times, notes, tags, triggers, '
-      'urges or check-ins, and never in a notification. Anthropic does not use it for training and deletes it '
+      'urges or check-ins, and never in a notification. Food and drink your '
+      'taps log goes with your meals, whatever you choose here, and has its '
+      'own switches. Anthropic does not use this for training and deletes it '
       'within 30 days. Switch this off to stop sending.';
   static const String calendarLabel =
       'Share calendar busy times with your coach';
@@ -141,9 +154,7 @@ class TrainSettingsPage extends ConsumerWidget {
   static const String notNow = 'Not now';
   static const String coachFoot =
       'When you message your coach, the same goes with your words. Never your '
-      'name, email, urges, check-ins or day notes. The weekly note on Train '
-      'sends your plan, the last two weeks’ sessions with your notes, the '
-      'meal guide and your question, only when you tap.';
+      'name, email, urges, check-ins or day notes.';
 
   /// Pushes the settings page.
   static Future<void> open(BuildContext context) => Navigator.of(
