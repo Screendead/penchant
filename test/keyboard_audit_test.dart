@@ -843,7 +843,7 @@ void main() {
               PlayerCoachSheet.show(c, live: _NoLive(), since: DateTime(2026)),
         ),
         fields: <_Field>[_Field('message', _plain(find.byType(TextField)))],
-        action: find.widgetWithText(FilledButton, CoachChatPage.send),
+        action: find.byTooltip(CoachChatPage.send),
       ),
     );
   });
