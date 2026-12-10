@@ -178,27 +178,33 @@ class _SettingsState extends ConsumerState<Settings> {
       await _whileSigningOut(account.deleteAccount);
     } on DeletionIncompleteException catch (e, stack) {
       reportError(e.cause, stack, context: 'while erasing a guest journal');
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            AccountCopy.guestSignOutIncomplete(authErrorMessage(e.cause)),
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              AccountCopy.guestSignOutIncomplete(authErrorMessage(e.cause)),
+            ),
           ),
-        ),
-      );
+        );
+      }
       return;
     } catch (e, stack) {
       reportError(e, stack, context: 'while erasing a guest journal');
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(AccountCopy.guestSignOutFailed(authErrorMessage(e))),
-        ),
-      );
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(AccountCopy.guestSignOutFailed(authErrorMessage(e))),
+          ),
+        );
+      }
       return;
     }
     _popToHome(navigator, route);
-    messenger.showSnackBar(
-      const SnackBar(content: Text(AccountCopy.guestErased)),
-    );
+    if (messenger.mounted) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text(AccountCopy.guestErased)),
+      );
+    }
   }
 
   // MyApp pops every page once the uid changes, which is usually before the
