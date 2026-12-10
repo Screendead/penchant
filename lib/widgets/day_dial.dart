@@ -1568,7 +1568,12 @@ class _RimPainter extends CustomPainter {
     );
     for (final _PlacedMark m in marks) {
       if (m.scale <= 0 || m.opacity <= 0) continue;
-      Color faded(Color c) => c.withValues(alpha: c.a * m.opacity);
+      if (m.opacity < 1) {
+        canvas.saveLayer(
+          rim.inflate(RimArc.halo),
+          Paint()..color = ink.withValues(alpha: m.opacity),
+        );
+      }
       if (m.end case final double end) {
         for (final (double width, Color color) in <(double, Color)>[
           (RimArc.halo, ground),
@@ -1584,23 +1589,16 @@ class _RimPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeCap = StrokeCap.round
               ..strokeWidth = width * m.scale
-              ..color = faded(color),
+              ..color = color,
           );
         }
       } else {
         final Offset at = dialPoint(m.angle, DialFace.disc);
         canvas
-          ..drawCircle(
-            at,
-            RimDot.halo * m.scale,
-            Paint()..color = faded(ground),
-          )
-          ..drawCircle(
-            at,
-            RimDot.radius * m.scale,
-            Paint()..color = faded(ink),
-          );
+          ..drawCircle(at, RimDot.halo * m.scale, Paint()..color = ground)
+          ..drawCircle(at, RimDot.radius * m.scale, Paint()..color = ink);
       }
+      if (m.opacity < 1) canvas.restore();
     }
   }
 
