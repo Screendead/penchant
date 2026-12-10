@@ -14,6 +14,7 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/photos/body_photos_page.dart';
 import 'package:tracker/train/progress/progress_data.dart';
 import 'package:tracker/train/progress/session_chart.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
@@ -255,6 +256,7 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
                 _Medals(view: view.value, onTap: () => _openRecord(today)),
                 const SizedBox(height: DialSpace.xl),
               ],
+              BodyPhotosCard(today: today),
               TrainSectionLabel(
                 'History',
                 trailing: sum.sessions == 0

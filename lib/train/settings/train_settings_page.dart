@@ -63,7 +63,8 @@ class TrainSettingsPage extends ConsumerWidget {
       'Claude your age, weight, training days and kit, your intake answers, '
       'its notes on you, your plan for the next two weeks, the last four '
       'weeks’ sessions with your notes, your meals for the last week and your '
-      'last 20 messages, and Health, habits and calendar busy times if they '
+      'last 20 messages, what it noted of your photos and any it asks to see '
+      'again, and Health, habits and calendar busy times if they '
       'are on below. Off, nothing goes until you message it.';
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =

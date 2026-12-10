@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/train/coach/messages.dart' show maxMessagePhotos;
+import 'package:tracker/train/photos/photo_store.dart'
+    show isJpeg, maxPhotoBytes;
 
 // The Swift sides are ios/Runner/CoachPhotosChannel.swift and
 // macos/Runner/CoachPhotosChannel.swift, with one encoder between them
@@ -10,8 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Bytes cross the channel; nothing is written to disk on either side, and no
 // failure carries any of it.
 
-/// The contract's bounds on one photo (docs/fitness/coach-food-photos.md).
-const int maxPickedPhotoBytes = 520000;
+/// The contract's bound on a photo's long edge
+/// (docs/fitness/coach-food-photos.md); its bytes' is [maxPhotoBytes].
 const int maxPickedPhotoEdge = 2000;
 
 /// A photo as the platform re-encoded it, not yet sent or stored.
@@ -70,9 +73,8 @@ abstract interface class PhotoSource {
   /// The photos on the clipboard, or cancelled when it holds none.
   Future<PhotoPick> paste({required int limit});
 
-  /// Lets a drop on the window add up to [limit] photos, 0 for none.
-  Future<void> allowDrops(int limit);
-
+  /// Photos dropped on the window, which takes them only while this is
+  /// listened to.
   Stream<PhotoPick> get dropped;
 
   /// The system share sheet, from [from] where it is a popover.
@@ -95,8 +97,11 @@ class ChannelPhotoSource implements PhotoSource {
   }
 
   final MethodChannel _channel;
-  final StreamController<PhotoPick> _drops =
-      StreamController<PhotoPick>.broadcast();
+  late final StreamController<PhotoPick> _drops =
+      StreamController<PhotoPick>.broadcast(
+        onListen: () => _allowDrops(maxMessagePhotos),
+        onCancel: () => _allowDrops(0),
+      );
 
   @override
   final bool hasCamera;
@@ -128,8 +133,7 @@ class ChannelPhotoSource implements PhotoSource {
     }
   }
 
-  @override
-  Future<void> allowDrops(int limit) async {
+  Future<void> _allowDrops(int limit) async {
     if (!takesDrops) return;
     try {
       await _channel.invokeMethod<void>('drops', <String, Object?>{
@@ -193,11 +197,8 @@ class ChannelPhotoSource implements PhotoSource {
             height > 0 &&
             width <= maxPickedPhotoEdge &&
             height <= maxPickedPhotoEdge &&
-            bytes.length > 3 &&
-            bytes.length <= maxPickedPhotoBytes &&
-            bytes[0] == 0xFF &&
-            bytes[1] == 0xD8 &&
-            bytes[2] == 0xFF) {
+            bytes.length <= maxPhotoBytes &&
+            isJpeg(bytes)) {
       return PickedPhoto(bytes: bytes, width: width, height: height);
     }
     return null;

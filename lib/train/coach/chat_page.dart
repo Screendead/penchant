@@ -34,6 +34,11 @@ import 'package:tracker/train/intake/intake_edits.dart' show answerEdit;
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/photos/attach_photos.dart';
+import 'package:tracker/train/photos/photo_source.dart';
+import 'package:tracker/train/photos/photo_store.dart';
+import 'package:tracker/train/photos/photo_view.dart';
+import 'package:tracker/train/photos/photo_viewer.dart';
 import 'package:tracker/train/programme.dart' show variantName;
 import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
@@ -94,13 +99,21 @@ class CoachTurns extends Notifier<CoachTurnView> {
     return result;
   }
 
-  /// Sends [words] as the person's message; null when it could not start.
-  Future<TalkResult?> say(String words) async {
-    if (words.isEmpty || !canStart()) return null;
+  /// Sends [words] and [photos] as the person's message; null when it could
+  /// not start.
+  Future<TalkResult?> say(
+    String words, {
+    List<PickedPhoto> photos = const <PickedPhoto>[],
+  }) async {
+    if ((words.isEmpty && photos.isEmpty) || !canStart()) return null;
     return run(
       TurnAsk(
         triggers: const <CoachTrigger>[CoachTrigger.message],
-        text: words,
+        text: words.isEmpty ? null : words,
+        photos: <SentPhoto>[
+          for (final PickedPhoto p in photos)
+            SentPhoto(ref.read(photoStoreProvider).newId(), p.bytes),
+        ],
       ),
     );
   }
@@ -145,6 +158,7 @@ class CoachChatPage extends StatelessWidget {
   static const String title = 'Coach';
   static const String hint = 'Tell your coach';
   static const String send = 'Send';
+  static const String attach = 'Add photos';
   static const String retry = 'Try again';
   static const String thinking = 'Your coach is writing…';
   static const String emptyTitle = 'Talk to your coach';
@@ -236,6 +250,10 @@ class CoachConversation extends ConsumerStatefulWidget {
 class _CoachConversationState extends ConsumerState<CoachConversation> {
   final TextEditingController _text = TextEditingController();
   final FocusNode _focus = FocusNode();
+  final List<PickedPhoto> _photos = <PickedPhoto>[];
+  bool _reading = false;
+  String? _photoTrouble;
+  StreamSubscription<PhotoPick>? _drops;
   int _limit = chatPage;
   List<StoredMessage> _shown = const <StoredMessage>[];
 
@@ -262,6 +280,14 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
       fireImmediately: true,
     );
     _text.addListener(_typed);
+    final PhotoSource? source = ref.read(photoSourceProvider);
+    if (source != null && source.takesDrops) {
+      _drops = source.dropped.listen((PhotoPick pick) {
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+          _take(pick);
+        }
+      });
+    }
     // Words from Siri: prefilled and sent; left in the composer if busy.
     ref.listenManual<CoachWords?>(coachWordsReadyProvider, (_, _) {
       _whenInFront(() {
@@ -297,6 +323,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
 
   @override
   void dispose() {
+    unawaited(_drops?.cancel());
     _text.removeListener(_typed);
     _voice.dispose();
     _text.dispose();
@@ -308,12 +335,56 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
 
   Future<void> _send() async {
     final String words = _text.text.trim();
-    if (words.isEmpty || !ref.read(coachTurnProvider.notifier).canStart()) {
+    final List<PickedPhoto> photos = List<PickedPhoto>.of(_photos);
+    if ((words.isEmpty && photos.isEmpty) ||
+        _reading ||
+        !ref.read(coachTurnProvider.notifier).canStart()) {
       return;
     }
     _voice.sending();
     _text.clear();
-    await ref.read(coachTurnProvider.notifier).say(words);
+    if (photos.isNotEmpty) {
+      unawaited(ref.read(photosToldProvider.notifier).tell());
+    }
+    setState(() {
+      _photos.clear();
+      _photoTrouble = null;
+    });
+    await ref.read(coachTurnProvider.notifier).say(words, photos: photos);
+  }
+
+  int get _room => maxMessagePhotos - _photos.length;
+
+  void _take(PhotoPick pick) => setState(() {
+    _photoTrouble = pick.photos.length > _room
+        ? 'A message takes $maxMessagePhotos photos.'
+        : pickTrouble(pick);
+    _photos.addAll(pick.photos.take(_room).toList());
+  });
+
+  Future<void> _attach(PhotoSource source) async {
+    if (_reading || _room <= 0) return;
+    final PhotoPick? pick = await askForPhotos(
+      context,
+      source,
+      room: _room,
+      onPicking: () {
+        if (mounted) setState(() => _reading = true);
+      },
+    );
+    if (!mounted) return;
+    setState(() => _reading = false);
+    if (pick != null) _take(pick);
+  }
+
+  /// Takes the photos on the clipboard; false when it holds none, so the
+  /// field pastes as ever.
+  Future<bool> _paste(PhotoSource source) async {
+    if (_room <= 0) return false;
+    final PhotoPick pick = await source.paste(limit: _room);
+    if (pick.status == PhotoPickStatus.cancelled) return false;
+    if (mounted) _take(pick);
+    return true;
   }
 
   void _fill(String words) {
@@ -412,7 +483,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
             asking:
                 turn.asking?.triggers.first ??
                 (proactive.running ? proactive.ask?.triggers.first : null),
-            pending: turn.asking?.text ?? turn.failedAsk?.text,
+            pending: turn.asking ?? turn.failedAsk,
             unsent: turn.asking == null,
             fresh: _first ?? const <String>{},
             tail: callable ? null : _CoachOff(allowed: allowed),
@@ -422,6 +493,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
             now: now,
           );
 
+    final PhotoSource? source = ref.watch(photoSourceProvider);
     final bool canSend =
         callable && !busy && !offline && failure != TalkFailure.enough;
     final Widget foot = !callable
@@ -432,13 +504,35 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
             children: <Widget>[
               ?notice,
               CoachVoiceStrip(voice: _voice),
+              AttachedPhotos(
+                photos: _photos,
+                reading: _reading,
+                trouble: _photoTrouble,
+                onRemove: (int i) => setState(() {
+                  _photos.removeAt(i);
+                  _photoTrouble = null;
+                }),
+              ),
               _Composer(
                 controller: _text,
                 focus: _focus,
-                canSend: canSend && _text.text.trim().isNotEmpty,
+                canSend:
+                    canSend &&
+                    !_reading &&
+                    (_text.text.trim().isNotEmpty || _photos.isNotEmpty),
                 enabled: callable && failure != TalkFailure.enough,
                 onSend: _send,
-                quick: _text.text.trim().isEmpty && !busy && canSend
+                canAttach: !_reading && _room > 0,
+                onAttach: source == null ? null : () => _attach(source),
+                onPaste: source == null || !source.takesDrops
+                    ? null
+                    : () => _paste(source),
+                quick:
+                    _text.text.trim().isEmpty &&
+                        _photos.isEmpty &&
+                        !_reading &&
+                        !busy &&
+                        canSend
                     ? _quick
                     : null,
                 voice: _voice,
@@ -454,14 +548,20 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Expanded(child: thread),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DialSpace.gutter,
-                0,
-                DialSpace.gutter,
-                DialSpace.s,
+            // With photos, large text and the keyboard up, the foot can be
+            // taller than what is left: it scrolls, the field in view.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight),
+              child: SingleChildScrollView(
+                reverse: true,
+                padding: const EdgeInsets.fromLTRB(
+                  DialSpace.gutter,
+                  0,
+                  DialSpace.gutter,
+                  DialSpace.s,
+                ),
+                child: foot,
               ),
-              child: foot,
             ),
           ],
         );
@@ -554,7 +654,7 @@ class _Thread extends StatelessWidget {
   final CoachTrigger? asking;
 
   /// What the person just sent, shown until the stored thread holds it.
-  final String? pending;
+  final TurnAsk? pending;
 
   /// [pending] failed to reach the coach.
   final bool unsent;
@@ -602,6 +702,18 @@ class _Thread extends StatelessWidget {
     return items;
   }
 
+  /// Whether the stored thread does not hold [ask] yet. Photos are told by
+  /// their documents, since two messages may have the same words, or none.
+  bool _waits(TurnAsk ask) {
+    if (ask.photos.isNotEmpty) {
+      final String doc = ask.photos.first.doc;
+      return !messages.any((StoredMessage m) => m.message.photos.contains(doc));
+    }
+    final CoachMessage? newest = messages.firstOrNull?.message;
+    return (ask.text ?? '').isNotEmpty &&
+        !(newest?.role == MessageRole.person && newest?.text == ask.text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<_Item> items = _items();
@@ -622,12 +734,7 @@ class _Thread extends StatelessWidget {
       rows.add(_row(item, before));
       before = item;
     }
-    final CoachMessage? newest = messages.isEmpty
-        ? null
-        : messages.first.message;
-    if (pending case final String words
-        when words.isNotEmpty &&
-            !(newest?.role == MessageRole.person && newest?.text == words)) {
+    if (pending case final TurnAsk ask when _waits(ask)) {
       if (day != today) rows.add(_DayHeading(chatDayWords(today, today)));
       rows.add(
         _PersonBubble(
@@ -638,7 +745,10 @@ class _Thread extends StatelessWidget {
               ? null
               : 'You',
           at: now,
-          lines: <String>[words],
+          lines: <String>[?ask.text],
+          photos: <ShownPhoto>[
+            for (final SentPhoto p in ask.photos) ShownPhoto.unsent(p.jpeg),
+          ],
         ),
       );
     }
@@ -923,7 +1033,11 @@ class _MessageView extends StatelessWidget {
       return _PersonBubble(
         eyebrow: joined ? null : 'You',
         at: message.at,
-        lines: <String>[message.text ?? ''],
+        lines: <String>[?message.text],
+        photos: <ShownPhoto>[
+          for (final String doc in message.photos)
+            ShownPhoto.kept(doc, at: message.at),
+        ],
         joined: joined,
       );
     }
@@ -1019,12 +1133,16 @@ class _PersonBubble extends StatelessWidget {
     required this.eyebrow,
     required this.at,
     required this.lines,
+    this.photos = const <ShownPhoto>[],
     this.joined = false,
   });
 
   final String? eyebrow;
   final DateTime at;
   final List<String> lines;
+
+  /// Shown over the words, outside the bubble.
+  final List<ShownPhoto> photos;
   final bool joined;
 
   @override
@@ -1038,33 +1156,40 @@ class _PersonBubble extends StatelessWidget {
         children: <Widget>[
           if (eyebrow != null)
             _Eyebrow(words: '$eyebrow · ${chatClock(at)}', coach: false),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLow,
-              border: Border.all(color: dial.line),
-              borderRadius: _bubble(mine: true, joined: joined),
+          if (photos.isNotEmpty)
+            PhotoGrid(
+              photos: photos,
+              onOpen: (int i) => PhotoViewer.open(context, photos, first: i),
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  for (final (int i, String line) in lines.indexed)
-                    Padding(
-                      padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
-                      child: SelectableText(
-                        line,
-                        style: DialTypeScale.bodyL.copyWith(
-                          fontWeight: FontWeight.w400,
-                          color: theme.colorScheme.onSurface,
+          if (photos.isNotEmpty && lines.isNotEmpty) const SizedBox(height: 6),
+          if (lines.isNotEmpty)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                border: Border.all(color: dial.line),
+                borderRadius: _bubble(mine: true, joined: joined),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final (int i, String line) in lines.indexed)
+                      Padding(
+                        padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+                        child: SelectableText(
+                          line,
+                          style: DialTypeScale.bodyL.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: theme.colorScheme.onSurface,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -1222,6 +1347,7 @@ TrainGlyph _glyphFor(ActionOutcome o) {
     'ask_intake' || 'remember' || 'forget' => TrainGlyph.coach,
     'schedule_check_in' || 'notify' => TrainGlyph.today,
     'log_meal' => TrainGlyph.today,
+    'note_photo' => TrainGlyph.photo,
     _ => TrainGlyph.swap,
   };
 }
@@ -1617,6 +1743,9 @@ class _Composer extends StatelessWidget {
     required this.canSend,
     required this.enabled,
     required this.onSend,
+    required this.canAttach,
+    required this.onAttach,
+    required this.onPaste,
     required this.quick,
     required this.voice,
     required this.micEnabled,
@@ -1627,6 +1756,13 @@ class _Composer extends StatelessWidget {
   final bool canSend;
   final bool enabled;
   final VoidCallback onSend;
+  final bool canAttach;
+
+  /// Null hides the attach button.
+  final VoidCallback? onAttach;
+
+  /// Takes photos off the clipboard, false when it holds none.
+  final Future<bool> Function()? onPaste;
 
   /// Null hides the quick replies.
   final void Function(String? words)? quick;
@@ -1684,44 +1820,57 @@ class _Composer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
             Expanded(
-              child: TextField(
-                controller: controller,
-                focusNode: focus,
-                enabled: enabled,
-                minLines: 1,
-                maxLines: 5,
-                maxLength: maxPersonMessage,
-                textCapitalization: TextCapitalization.sentences,
-                style: DialTypeScale.bodyL.copyWith(
-                  fontWeight: FontWeight.w400,
-                  color: theme.colorScheme.onSurface,
-                ),
-                decoration: InputDecoration(
-                  hintText: CoachChatPage.hint,
-                  hintStyle: DialTypeScale.bodyL.copyWith(
+              child: _PhotoPaste(
+                onPaste: onPaste,
+                child: TextField(
+                  controller: controller,
+                  focusNode: focus,
+                  enabled: enabled,
+                  minLines: 1,
+                  maxLines: 5,
+                  maxLength: maxPersonMessage,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: DialTypeScale.bodyL.copyWith(
                     fontWeight: FontWeight.w400,
-                    color: dial.muted,
+                    color: theme.colorScheme.onSurface,
                   ),
-                  counterText: '',
-                  isDense: true,
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerLow,
-                  contentPadding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
-                  border: rim,
-                  enabledBorder: rim,
-                  disabledBorder: rim,
-                  focusedBorder: rim.copyWith(
-                    borderSide: BorderSide(
-                      color: train.accent.fill,
-                      width: 1.5,
+                  decoration: InputDecoration(
+                    hintText: CoachChatPage.hint,
+                    hintStyle: DialTypeScale.bodyL.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: dial.muted,
+                    ),
+                    counterText: '',
+                    isDense: true,
+                    filled: true,
+                    fillColor: theme.colorScheme.surfaceContainerLow,
+                    contentPadding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
+                    border: rim,
+                    enabledBorder: rim,
+                    disabledBorder: rim,
+                    focusedBorder: rim.copyWith(
+                      borderSide: BorderSide(
+                        color: train.accent.fill,
+                        width: 1.5,
+                      ),
                     ),
                   ),
+                  onSubmitted: (_) {
+                    if (canSend) onSend();
+                  },
                 ),
-                onSubmitted: (_) {
-                  if (canSend) onSend();
-                },
               ),
             ),
+            if (onAttach != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: TrainRoundButton(
+                  icon: const TrainIcon(TrainGlyph.photo, size: 22),
+                  tooltip: CoachChatPage.attach,
+                  size: 46,
+                  onPressed: enabled && canAttach ? onAttach : null,
+                ),
+              ),
             CoachMicButton(voice: voice, enabled: micEnabled),
             const SizedBox(width: 6),
             Semantics(
@@ -1738,6 +1887,38 @@ class _Composer extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Offers a paste to [onPaste] first; with no photo on the clipboard the
+/// field pastes its text as ever.
+class _PhotoPaste extends StatelessWidget {
+  const _PhotoPaste({required this.onPaste, required this.child});
+
+  final Future<bool> Function()? onPaste;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final Future<bool> Function()? onPaste = this.onPaste;
+    if (onPaste == null) return child;
+    return Actions(
+      actions: <Type, Action<Intent>>{PasteTextIntent: _PasteAction(onPaste)},
+      child: child,
+    );
+  }
+}
+
+class _PasteAction extends Action<PasteTextIntent> {
+  _PasteAction(this.onPaste);
+
+  final Future<bool> Function() onPaste;
+
+  @override
+  Future<void> invoke(PasteTextIntent intent) async {
+    // Set only while this runs, so read before the wait.
+    final Action<PasteTextIntent>? field = callingAction;
+    if (!await onPaste()) field?.invoke(intent);
   }
 }
 
@@ -1880,10 +2061,11 @@ class _CoachOff extends StatelessWidget {
 
   static const String shares =
       'Talking to your coach sends Penchant’s server and Anthropic’s Claude '
-      'your words with your age, weight, training days and kit, your intake '
+      'your words and any photos you attach, with your age, weight, training days and kit, your intake '
       'answers, its notes on you, your plan for the next two weeks, the last '
       'four weeks’ sessions with your notes, your meals for the last week '
-      'and your last 20 messages, and Health, habits and calendar busy times '
+      'and your last 20 messages, what it noted of your photos and any it '
+      'asks to see again, and Health, habits and calendar busy times '
       'if they are on in Coach settings.';
 
   @override
