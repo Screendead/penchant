@@ -18,6 +18,8 @@ pull request titles (`gh pr list --state merged`).
   minerals against recommended daily intakes; trends over 7, 30 and 90 days; and your saved foods, whose figures you can
   correct. An estimate is marked as one, and a figure nobody gave is never counted as zero.
 - Progress photos: put two side by side.
+- Your coach knows what you have logged since you last spoke, caffeine and alcohol included, and brings it up only where it
+  matters to what you are talking about. "Had another one" is enough to log one more.
 - Each message from your coach shows what it cost to write, beside its time.
 - Your coach and the other Claude features are now run from London instead of the United States.
 

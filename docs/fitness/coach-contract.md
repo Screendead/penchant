@@ -57,7 +57,8 @@ verdict due, quiet, check-in, intake done, breach)
   the three blocks ends at a breakpoint (four is the API's limit), so a second message within five minutes re-reads
   all that has not changed. When the model reads something, the last breakpoint moves to it. Nothing that varies may go
   in `TOOLS`, `core.md` or a guide's `when`. An app with `train3` has a prefix of its own (`TOOLS3`, and two more lines of
-  index), 11,884 tokens against 10,452 without. The one other prefix is a turn whose buying guide is open: `web_search` joins
+  index), 11,884 tokens against 10,452 without, and one with `train4` too (`TOOLS4`, `another` on a meal's item), 11,924.
+  The one other prefix is a turn whose buying guide is open: `web_search` joins
   the tools, from the next call on when the model opened the guide itself, and the thinking written before it is dropped,
   since the API ties thinking to the tools it was written under.
 - **Reads are not actions.** `open_guide`, `read_evidence` and `look_up` are served inside the turn: they never reach the
@@ -80,7 +81,9 @@ verdict due, quiet, check-in, intake done, breach)
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
-The server checks this per call, so the tool list, and with it the cached prefix, never varies. `v` stays 1.
+The server checks this per call, so the tool list, and with it the cached prefix, never varies. `v` stays 1. `train3` is
+photos and food (`coach-food-photos.md`); `train4`, which counts only beside it, is the meals logged since the coach last
+spoke (`one-event.md`).
 
 ## Variant ids and the menu
 
@@ -320,7 +323,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `refused`, `applied` | the last turn's refused actions, and its applied ones with their summaries |
 | `commitments` | the newest 20: `{id, what, made, by, measure, target, have, status}` |
 | `menu` | as above |
-| `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md` |
+| `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md`; with `train4`, `food.new`, a day's `partial`, and an item's `tap`, `caffeineMg` and `alcoholG`: `one-event.md` |
 
 **While "Share Health with your coach" is on** (`TrainingProfile.coachSeesHealth`), what goes depends on the version
 of the switch's words the person last agreed to (`coachHealthSeen`, sealed; the switch and Today's inbox ask once
@@ -460,7 +463,7 @@ their tools' descriptions.
 
 **Guides** (`functions/coach/guides/<name>.md`, registered in `functions/coach/guides.js`) hold the rest, one area each:
 `plan`, `blocks`, `live`, `breach`, `debrief`, `week-review`, `food`, `buying`, `body`, `pain`, `workouts`, and `photos`
-with `train3`, which also has its own part of `food`. A guide
+with `train3`, which also has its own part of `food`, as `train4` has. A guide
 reaches the model as its rules, the evidence sections it names and the data it needs, in one of three ways:
 
 - **With the turn, unasked**: by trigger (`weekStart` and `intakeDone` bring `plan` and `blocks`, `afterSession`
@@ -470,7 +473,9 @@ reaches the model as its rules, the evidence sections it names and the data it n
   the menopause or a condition, and `pain` for an injury.
 - **With the turn, by their words**: `plan`, `blocks` and `buying` have an `asked` pattern ("set my week", "should I
   buy"), which saves the call that would open them. It is only a head start: what it misses, the model opens. With
-  `train3`, `food` and `photos` come with a photo or talk of either (`about`), without their evidence and data.
+  `train3`, `food` and `photos` come with a photo or talk of either (`about`), without their evidence and data. With `train4`, the
+  meals logged since the coach last spoke come in the last block of every turn but a breach or a live one, as background
+  whose title says when to use it (`one-event.md`, "What the coach gets").
 - **Opened by the model** with `open_guide`, from the index in the prompt. `read_evidence` gives any other section of
   the bundle by id, `look_up` a part of the request the brief leaves out. Nothing is given twice in a turn.
 

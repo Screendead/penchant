@@ -434,6 +434,9 @@ intakes are `reference_intakes.dart`, from `evidence.md` §6.4. On the server `f
 arithmetic and checks and the totals each tool result gives, `guides/{food,photos}.md` the rules for reading a label and
 talking about a photo. After a change to either guide or to a food tool, draw the labels
 (`functions/tools/coach-food-photos.py`) and run `functions/tools/coach-food-trial.js`: it checks every saved figure.
+With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged since the coach last spoke, and
+`freshWords` in `functions/coach/brief.js` puts them in the turn as background. Its words decide whether the coach brings
+food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
 `caps: ["train2", "train3"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
