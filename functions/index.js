@@ -11,7 +11,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 const { oidcFederationProvider } = require('@anthropic-ai/sdk/lib/credentials/oidc-federation');
 
 const { OWNED_COLLECTIONS, runCleanup } = require('./cleanup.js');
-const { summarise } = require('./summary.js');
+const { recentActivities, summarise } = require('./summary.js');
 const { DailyCap, readNote, validNote, wantsQuestion } = require('./note_reader.js');
 const { validFigures, writeWeekly } = require('./weekly_words.js');
 const { askJournal, validInput } = require('./ask_journal.js');
@@ -20,15 +20,13 @@ const tagTidy = require('./tag_tidy.js');
 const { verifiedCaller } = require('./caller.js');
 const letter = require('./letter.js');
 const analyst = require('./analyst.js');
-const coach = require('./coach.js');
 const coachTalk = require('./coach_talk.js');
 
 initializeApp();
 
+const REGION = 'europe-west2';
 const WINDOW_DAYS = 90;
 const PAGE = 500;
-// 20,000 entries a user in 90 days; past it the summary covers the newest.
-const MAX_PAGES_PER_USER = 40;
 const BATCH = 400;
 
 // Every user with at least one habit, read as ownerID alone.
@@ -46,30 +44,6 @@ async function owners(db) {
     if (page.size < PAGE) return uids;
     last = page.docs[page.size - 1];
   }
-}
-
-// One query a user over the window, paged on the activities (ownerID asc,
-// createdAt desc) index the app's day query already uses.
-async function recentActivities(db, uid, since) {
-  const rows = [];
-  let last = null;
-  for (let pages = 0; pages < MAX_PAGES_PER_USER; pages++) {
-    let q = db
-      .collection('activities')
-      .where('ownerID', '==', uid)
-      .where('createdAt', '>=', since)
-      .orderBy('createdAt', 'desc')
-      .select('viceID', 'quantity')
-      .limit(PAGE);
-    if (last) q = q.startAfter(last);
-    const page = await q.get();
-    for (const doc of page.docs) {
-      rows.push({ viceID: doc.get('viceID'), quantity: doc.get('quantity') });
-    }
-    if (page.size < PAGE) return { rows, truncated: false };
-    last = page.docs[page.size - 1];
-  }
-  return { rows, truncated: true };
 }
 
 async function refreshSummaries(db, now = new Date()) {
@@ -111,6 +85,7 @@ async function refreshSummaries(db, now = new Date()) {
 
 exports.monthlySummaries = onSchedule(
   {
+    region: REGION,
     schedule: '0 3 1 * *',
     timeZone: 'Etc/UTC',
     retryCount: 1,
@@ -221,6 +196,7 @@ function cleanupIO(db, auth) {
 // and leaves their Firestore documents behind.
 exports.dailyOrphanCleanup = onSchedule(
   {
+    region: REGION,
     schedule: '30 4 * * *',
     timeZone: 'Etc/UTC',
     retryCount: 1,
@@ -277,10 +253,8 @@ function anthropicClient(timeout = 8000) {
   return anthropic;
 }
 
-// London is where the app calls; us-central1 answers only builds from before
-// it did, and goes once none is left.
 const CALLABLE = {
-  region: ['europe-west2', 'us-central1'],
+  region: REGION,
   serviceAccount: 'note-reader@screendead-vice-tracker.iam.gserviceaccount.com',
   maxInstances: 2,
   timeoutSeconds: 15,
@@ -291,10 +265,6 @@ const noteCap = new DailyCap();
 const askCap = new DailyCap(60);
 const weeklyCap = new DailyCap(10);
 const letterCap = new DailyCap(3);
-// Inside the coach callable's 20 s timeout and the app's 25 s wait.
-const COACH_SDK_TIMEOUT_MS = 15000;
-// Both modes share it.
-const coachCap = new DailyCap(coach.DAILY_CAP);
 const tidyCap = new DailyCap(tagTidy.DAILY_CAP);
 // A turn of the coach's conversation: the person's messages and the device's
 // proactive turns share it. A turn is several model calls inside
@@ -400,22 +370,6 @@ exports.writeWeekly = onCall(CALLABLE, async (request) => {
   const { text, reason } = await writeWeekly(client, figures);
   logger.info('writeWeekly', { reason });
   return { text, reason };
-});
-
-// Train's coach: a note on the last fortnight, or an answer to one question,
-// over the plan, the session logs and (while the person's switch is on) a
-// weekly Health summary. Logs the mode and the reason code up to any colon
-// only: never the uid, the input or the reply.
-exports.coachTrain = onCall({ ...CALLABLE, timeoutSeconds: 20 }, async (request) => {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to ask your coach.');
-  requireVerified('coachTrain', request.auth);
-  const input = coach.validInput(request.data);
-  if (input == null) throw new HttpsError('invalid-argument', 'The request is not in the expected form.');
-  const client = configuredClient('coachTrain', COACH_SDK_TIMEOUT_MS);
-  takeCap('coachTrain', coachCap, request.auth.uid);
-  const answer = await coach.coach(client, input);
-  logger.info('coachTrain', { mode: input.mode, reason: answer.reason.split(':')[0], health: input.health != null });
-  return answer;
 });
 
 // Train's coach in conversation: one turn over what the device sends

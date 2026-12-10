@@ -9,6 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/read_document.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
@@ -142,15 +143,10 @@ class FirestoreMealStore implements MealStore {
 
   @override
   Future<LoggedMeal?> read(String id) async {
-    try {
-      final Map<String, dynamic>? data =
-          (await _firestore.collection('meals').doc(id).get()).data();
-      return data == null ? null : await _open(SealedOpener(_sealer), id, data);
-    } on FirebaseException catch (e) {
-      // A missing document reads as denied under the rules.
-      if (e.code == 'permission-denied' || e.code == 'not-found') return null;
-      rethrow;
-    }
+    final Map<String, dynamic>? data = await readDocument(
+      _firestore.collection('meals').doc(id),
+    );
+    return data == null ? null : _open(SealedOpener(_sealer), id, data);
   }
 
   @override

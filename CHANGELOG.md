@@ -27,6 +27,11 @@ pull request titles (`gh pr list --state merged`).
   calls for, rather than reading everything each time.
 - When your coach suggests something to buy, it looks for a shop in your own currency.
 
+### Fixed
+
+- A photo just sent to your coach no longer reads "Photo deleted" while it is still uploading, and a meal just logged
+  can be undone straight away.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

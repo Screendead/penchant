@@ -9,6 +9,7 @@ import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
+import 'package:tracker/data/read_document.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/firestore_retry.dart';
@@ -92,22 +93,17 @@ class FirestorePhotoStore implements PhotoStore {
 
   @override
   Future<Uint8List?> read(String id) async {
-    try {
-      final Map<String, dynamic>? data =
-          (await _firestore.collection('coachPhotos').doc(id).get()).data();
-      if (data == null) return null;
-      final Map<String, Object?>? opened = await SealedOpener(
-        _sealer,
-      ).open(coachPhotosCollection, id, data);
-      return switch (opened?[openedPhotoField]) {
-        final Blob jpeg => jpeg.bytes,
-        _ => throw const UnreadablePhoto(),
-      };
-    } on FirebaseException catch (e) {
-      // A missing document reads as denied under the rules.
-      if (e.code == 'permission-denied' || e.code == 'not-found') return null;
-      rethrow;
-    }
+    final Map<String, dynamic>? data = await readDocument(
+      _firestore.collection('coachPhotos').doc(id),
+    );
+    if (data == null) return null;
+    final Map<String, Object?>? opened = await SealedOpener(
+      _sealer,
+    ).open(coachPhotosCollection, id, data);
+    return switch (opened?[openedPhotoField]) {
+      final Blob jpeg => jpeg.bytes,
+      _ => throw const UnreadablePhoto(),
+    };
   }
 
   @override

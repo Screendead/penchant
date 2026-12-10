@@ -128,8 +128,8 @@ habit on that day from the comparisons of time of day (last and first use, hours
 after another, after an event, at a place); "What it costs" and "What sets it off" say how many were left out.
 `spoken` entries keep their times.
 
-**Train's coach** (`lib/train/coach.dart`, `functions/coach.js`; sent only on a tap). The callable `coachTrain`; what
-it sends, the opt-in Health trends (Jack, 2026-12-08) and the shared red-flag and reply checks are in `training.md`. Spoken to, the coach's chat
+**Train's coach** (`lib/train/coach/`, `functions/coach_talk.js`). The callable `coachTalk`; what it sends, when it sends
+unasked, its opt-in switches (Jack, 2026-12-08) and the shared reply checks are in `training.md`. Spoken to, the coach's chat
 sends only the transcript, exactly as a typed message; the recording stays on the device and replies are read aloud
 there ("Talking to the coach" in `training.md`).
 
