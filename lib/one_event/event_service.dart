@@ -287,16 +287,42 @@ class EventService implements OneEvent {
     }
   }
 
+  // The meal in document [id] as now stored, null when it is gone: the log's,
+  // or the stored one where the log does not hold it (still loading, or older
+  // than it goes back). [shown] answers where nothing can.
+  Future<LoggedMeal?> _stored(String id, LoggedMeal? shown) async {
+    final EventBook book = _book;
+    if (_just.containsKey(id) || book.meal(id) != null) return book.meal(id);
+    try {
+      return await _ref.read(mealStoreProvider).read(id);
+    } on FirebaseException {
+      return shown;
+    }
+  }
+
+  EventBook _holding(LoggedMeal? meal) => meal == null
+      ? _book
+      : EventBook(<LoggedMeal>[
+          meal,
+          for (final LoggedMeal m in _book.meals)
+            if (m.id != meal.id) m,
+        ]);
+
   // [plan] run on a desk with [ids]' entries, and written. Null when it
-  // returns false, having changed nothing.
+  // returns false, having changed nothing, or when [of], the meal it is for, is
+  // gone.
   Future<(EventChange, EventDesk)?> _step(
     Iterable<String> Function(EventBook book) ids,
     bool Function(EventDesk desk, EventBook book) plan, {
     List<Food>? foods,
     String? exceptEntry,
+    String? of,
+    LoggedMeal? shown,
   }) => _next(() async {
-    final List<ViceActivity> entries = await _read(ids(_book));
-    final EventBook book = _book;
+    final LoggedMeal? meal = of == null ? null : await _stored(of, shown);
+    if (of != null && meal == null) return null;
+    final List<ViceActivity> entries = await _read(ids(_holding(meal)));
+    final EventBook book = _holding(meal);
     final EventDesk desk = _desk(entries, book, foods: foods);
     if (!plan(desk, book)) return null;
     EventChange change = desk.take();
@@ -310,8 +336,16 @@ class EventService implements OneEvent {
     bool Function(EventDesk desk, EventBook book) plan, {
     required String meal,
     List<Food>? foods,
+    String? of,
+    LoggedMeal? shown,
   }) async {
-    final (EventChange, EventDesk)? done = await _step(ids, plan, foods: foods);
+    final (EventChange, EventDesk)? done = await _step(
+      ids,
+      plan,
+      foods: foods,
+      of: of,
+      shown: shown,
+    );
     return done == null
         ? null
         : _Edit(
@@ -475,7 +509,7 @@ class EventService implements OneEvent {
   @override
   Future<LoggedEvent> logAgain(MealEntry meal, {DateTime? at}) => _pick(
     meal.text,
-    <MealItem>[for (final MealItem i in meal.items) i.counting(null)],
+    <MealItem>[for (final MealItem i in meal.items) i.counting(i.counts)],
     at,
   );
 
@@ -556,33 +590,43 @@ class EventService implements OneEvent {
   Future<EventEdit?> editItem(LoggedMeal meal, int index, double? to) {
     final String id = meal.id!;
     final MealItem was = meal.entry.items[index];
-    LoggedMeal now(EventBook b) => b.meal(id) ?? meal;
-    return _edit((EventBook b) => _named(now(b)), (EventDesk desk, _) {
-      final List<MealItem>? items = desk.meal(id)?.entry.items;
-      if (items == null ||
-          index >= items.length ||
-          items[index].name != was.name ||
-          items[index].unit != was.unit ||
-          items[index].amount != was.amount) {
-        return false;
-      }
-      desk.setItem(id, index, to == null ? null : items[index].withAmount(to));
-      return true;
-    }, meal: id);
+    return _edit(
+      (EventBook b) => _named(b.meal(id)),
+      (EventDesk desk, _) {
+        final List<MealItem>? items = desk.meal(id)?.entry.items;
+        if (items == null ||
+            index >= items.length ||
+            items[index].name != was.name ||
+            items[index].unit != was.unit ||
+            items[index].amount != was.amount) {
+          return false;
+        }
+        desk.setItem(
+          id,
+          index,
+          to == null ? null : items[index].withAmount(to),
+        );
+        return true;
+      },
+      meal: id,
+      of: id,
+      shown: meal,
+    );
   }
 
   @override
-  Future<EventEdit> deleteMeal(LoggedMeal meal) async {
+  Future<EventEdit?> deleteMeal(LoggedMeal meal) {
     final String id = meal.id!;
-    final EventEdit? done = await _edit(
-      (EventBook b) => _named(b.meal(id) ?? meal),
+    return _edit(
+      (EventBook b) => _named(b.meal(id)),
       (EventDesk desk, _) {
         desk.removeMeal(id);
         return true;
       },
       meal: id,
+      of: id,
+      shown: meal,
     );
-    return done!;
   }
 
   @override
@@ -645,7 +689,7 @@ class EventService implements OneEvent {
 
   Future<EventChange> _rest(String entry, {DateTime? at}) async {
     if (at != null &&
-        _state.joins &&
+        _ref.read(coachStateProvider).value != null &&
         _book.meal(entry) == null &&
         daysBetween(at, clock.now()) >= mealLogDays) {
       final LoggedMeal? old = await _ref.read(mealStoreProvider).read(entry);
@@ -701,6 +745,7 @@ class EventService implements OneEvent {
       (EventDesk desk, _) =>
           desk.split(meal, before: before, usual: _state.usualOf),
       meal: meal,
+      of: meal,
     );
   }
 
@@ -723,7 +768,8 @@ class EventService implements OneEvent {
         // What it takes is not known before it is read.
         await _next(() async {
           final String? uid = _uid;
-          final LoggedMeal m = _book.meal(id) ?? meal!;
+          final LoggedMeal? m = await _stored(id, meal);
+          if (m == null) return;
           final (DateTime, DateTime) span = mealSpan(m.entry, now);
           final List<ViceActivity> entries = <ViceActivity>[
             ...await _read(<String>[if (m.entry.via == MealVia.tap) id]),
@@ -732,10 +778,12 @@ class EventService implements OneEvent {
                   .read(eventReadsProvider)
                   .between(uid, span.$1, span.$2, server: false),
           ];
-          final EventDesk desk = _desk(entries, _book, foods: after.foods);
-          for (final (int i, MealItem x)
-              in desk.meal(id)?.entry.items.indexed ??
-                  const <(int, MealItem)>[]) {
+          final EventDesk desk = _desk(
+            entries,
+            _holding(m),
+            foods: after.foods,
+          );
+          for (final (int i, MealItem x) in m.entry.items.indexed) {
             if (x.saved && x.name.toLowerCase() == food.name.toLowerCase()) {
               desk.countItem(id, i, counts);
             }
@@ -803,7 +851,7 @@ class EventService implements OneEvent {
       _ref,
       coachStateProvider,
     );
-    if (state == null || !state.joins || !_ref.mounted) return;
+    if (state == null || !_ref.mounted) return;
     // A partner is refused for a habit that is gone, so the list comes first.
     if (await settledValue(_ref, viceListProvider) == null) return;
     final EventReads reads = _ref.read(eventReadsProvider);

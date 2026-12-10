@@ -126,7 +126,7 @@ entry that may be food goes through `OneEvent` (`oneEventProvider`), never `Trac
   `EventService` writes one, entries before meals, one step at a time. `applyActions` plans on a desk too, a fresh one for
   each run of the transaction (`OneEvent.coachDesk`), and returns `Applied.entries` beside `Applied.meals`.
 - An entry's food is read the other way round, from `eventBookProvider`: one map, built once for each change to the food
-  log and empty while no food is saved. A row asks it by id (`entryFoodProvider`) and reads nothing.
+  log and empty until the coach was first used. A row asks it by id (`entryFoodProvider`) and reads nothing.
 - `oneEventKeeperProvider` (listened in `main.dart`, so never by the headless flush) holds the coach state and the food log
   open for the next tap, and runs `complete` on open, on resume and after a flush. `complete` looks on the device first, so
   an ordinary open reads nothing from the server; a tap from elsewhere it finishes only on the server's word, because a

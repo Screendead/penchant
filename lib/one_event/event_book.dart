@@ -47,17 +47,16 @@ class EventBook {
 }
 
 /// Built once for each change to the food log. Empty, and nothing is read,
-/// while no food is saved.
+/// for someone who has never used the coach, through which the first food comes.
+/// A food deleted since leaves its meals here.
 final Provider<EventBook> eventBookProvider = Provider.autoDispose<EventBook>((
   Ref ref,
 ) {
-  final bool joins = ref.watch(
-    coachStateProvider.select(
-      (AsyncValue<CoachState?> s) => s.value?.joins ?? false,
-    ),
+  final bool eats = ref.watch(
+    coachStateProvider.select((AsyncValue<CoachState?> s) => s.value != null),
   );
   return EventBook(
-    joins
+    eats
         ? ref.watch(mealsProvider).value ?? const <LoggedMeal>[]
         : const <LoggedMeal>[],
   );

@@ -34,6 +34,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 
+import 'fake_writes.dart' show Write;
 import 'one_event_world.dart';
 
 final Map<String, Object?> _train4 =
@@ -511,6 +512,35 @@ void main() {
       expect(server.meals, isEmpty);
     });
 
+    test('of several things had again makes entries of its own, as their '
+        'foods say or as they counted then', () async {
+      final MealItem then = eatenOf(drink(name: 'Old'), 1, AmountUnit.pack)!
+          .counting(<ItemCount>[
+            ItemCount(habit: energy.id, amount: 1, entry: 'before'),
+          ]);
+      final LoggedEvent e = await atTime(
+        at(16),
+        () => phone.events.logAgain(
+          MealEntry(
+            day: at(0).subtract(const Duration(days: 1)),
+            text: 'Lunch',
+            items: <MealItem>[then, eatenOf(crisps, 2, AmountUnit.serving)!],
+            at: at(0),
+          ),
+        ),
+      );
+      expect(phone.amounts(energy), <num>[1]);
+      expect(phone.amounts(junk), <num>[2]);
+      final MealEntry m = phone.meals[e.id]!.entry;
+      expect(m.day, at(0));
+      expect(m.time, '16:00');
+      expect(m.via, MealVia.food);
+      expect(m.items.first.counts!.single.entry, isNot('before'));
+      await e.undo();
+      expect(phone.entries, isEmpty);
+      expect(phone.meals, isEmpty);
+    });
+
     test('had again counts afresh, whatever it counted as then', () async {
       final LoggedEvent first = await atTime(
         at(9),
@@ -618,9 +648,9 @@ void main() {
           );
         }
 
-        final EventEdit meal = await phone.events.deleteMeal(
+        final EventEdit meal = (await phone.events.deleteMeal(
           phone.meals[e.id]!,
-        );
+        ))!;
         await check(meal.undo);
         final EventEdit item = (await phone.events.editItem(
           phone.meals[e.id]!,
@@ -641,6 +671,37 @@ void main() {
         }
       },
     );
+
+    test('with no saved food left, and before the log has loaded, a meal is '
+        'changed and deleted as it is stored, and one that is gone is never '
+        'said to be', () async {
+      final LoggedEvent e = await tapped(phone);
+      phone.coach.set(joined(foods: const <Food>[]));
+      await phone.settle();
+      // The entry still says what it was.
+      expect(phone.book[e.id]!.item.name, 'Energy drink');
+      final Device cold = Device(server, state: joined());
+      opened.add(cold);
+      cold
+        ..entries.addAll(server.entries)
+        ..meals.addAll(server.meals);
+      await cold.settle();
+      expect(cold.book.meals, isEmpty);
+      final LoggedMeal shown = cold.meals[e.id]!;
+      final EventEdit edit = (await cold.events.editItem(shown, 0, 2))!;
+      expect(cold.amounts(energy), <num>[2]);
+      expect(cold.amounts(junk), <num>[2]);
+      expect(await cold.events.editItem(shown, 0, 3), isNull);
+      expect(await cold.events.deleteMeal(edit.meal!), isNotNull);
+      expect(cold.entries, isEmpty);
+      expect(server.meals, isEmpty);
+      expect(await cold.events.deleteMeal(shown), isNull);
+      expect(await cold.events.editItem(shown, 0, 3), isNull);
+      expect(
+        cold.writes.writes.where((Write w) => w.op == 'deleteActivity'),
+        hasLength(2),
+      );
+    });
 
     test('taking an item out of a bigger meal leaves the rest', () async {
       await _reply(phone, <Map<String, Object?>>[

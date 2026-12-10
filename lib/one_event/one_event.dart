@@ -30,7 +30,7 @@ import 'package:tracker/writes/tracker_writes.dart';
 typedef CoachHas = ({String entry, String habit, DateTime at});
 
 /// Something just logged.
-abstract interface class LoggedEvent {
+abstract interface class LoggedEvent implements EventEdit {
   /// The entry's id for a tap, the meal's for a food.
   String get id;
 
@@ -39,6 +39,7 @@ abstract interface class LoggedEvent {
   SentWrite? get sent;
 
   /// The food that went with it; null when none did.
+  @override
   LoggedMeal? get meal;
 
   /// The entries made beside a tap's own, or all of a food's.
@@ -49,6 +50,7 @@ abstract interface class LoggedEvent {
   Future<CoachHas?> get coachHas;
 
   /// Takes back every document of the event, whatever was changed here since.
+  @override
   Future<void> undo();
 }
 
@@ -61,7 +63,8 @@ abstract interface class EventEdit {
 
 /// Read at each call, so it may be held past the page that asked. A call that
 /// changes a meal throws as [MealStore.write] does: `CoachStateRefused`
-/// `no_key` or `too_long`, having written nothing.
+/// `no_key` or `too_long`, having written nothing, and answers for the meal as
+/// it is stored, not as it was handed in.
 abstract interface class OneEvent {
   /// A tap in the tracker, whatever it was made with: the entry, and the
   /// food the habit usually goes with. The caller has checked
@@ -87,7 +90,8 @@ abstract interface class OneEvent {
     DateTime? at,
   });
 
-  /// [meal] eaten again now, or at [at]: each item counts as its food does.
+  /// [meal] eaten again now, or at [at]: each item counts as its food does, or
+  /// as it did then where the food does not say.
   Future<LoggedEvent> logAgain(MealEntry meal, {DateTime? at});
 
   /// The food entry [entry] was: another, or with no [food] none. Null when
@@ -103,8 +107,8 @@ abstract interface class OneEvent {
   /// null, with the entries it counts as. Null when the meal has changed.
   Future<EventEdit?> editItem(LoggedMeal meal, int index, double? to);
 
-  /// [meal] and every entry it counts as.
-  Future<EventEdit> deleteMeal(LoggedMeal meal);
+  /// [meal] and every entry it counts as. Null when it is gone already.
+  Future<EventEdit?> deleteMeal(LoggedMeal meal);
 
   /// [TrackerWrites.updateActivity] on [was], with its food kept in step. The
   /// caller settles the entry's own write, which this returns.
