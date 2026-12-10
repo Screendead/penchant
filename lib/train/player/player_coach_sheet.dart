@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/coach/chat_page.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -12,7 +11,8 @@ import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/coach/voice/voice_widgets.dart';
-import 'package:tracker/widgets/circle_button.dart';
+import 'package:tracker/train/home/home_sheets.dart' show showTrainSheet;
+import 'package:tracker/train/ui/train_ui.dart';
 
 /// The coach from inside a session: this session's part of the chat, Talk
 /// on from the start where the device can listen, and a composer. Each turn
@@ -33,7 +33,6 @@ class PlayerCoachSheet extends ConsumerStatefulWidget {
   final VoidCallback? onClose;
 
   static const String title = 'Your coach';
-  static const String closeTooltip = 'Back to the session';
   static const String empty =
       'Say what’s going on and your coach changes the session as you go.';
 
@@ -49,16 +48,8 @@ class PlayerCoachSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     required LiveTurn live,
     required DateTime since,
-  }) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (BuildContext context) => PlayerCoachSheet(
-      live: live,
-      since: since,
-      onClose: () => Navigator.of(context).pop(),
-    ),
-  );
+  }) =>
+      showTrainSheet<void>(context, PlayerCoachSheet(live: live, since: since));
 
   @override
   ConsumerState<PlayerCoachSheet> createState() => _PlayerCoachSheetState();
@@ -148,8 +139,9 @@ class _PlayerCoachSheetState extends ConsumerState<PlayerCoachSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme type = Theme.of(context).textTheme;
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
     final List<StoredMessage> messages = <StoredMessage>[
       for (final StoredMessage m
           in ref.watch(coachMessagesProvider).value ?? const <StoredMessage>[])
@@ -159,6 +151,8 @@ class _PlayerCoachSheetState extends ConsumerState<PlayerCoachSheet> {
     final TurnAsk? failedAsk = _failedAsk;
     final TalkFailure? failure = _failure;
     _voice.canListen = ref.watch(coachCanListenProvider).value ?? false;
+    final bool canSend = !busy && _text.text.trim().isNotEmpty;
+    final bool quick = _text.text.trim().isEmpty && !busy;
 
     final List<Widget> items = <Widget>[
       if (failure != null && failedAsk != null)
@@ -177,127 +171,124 @@ class _PlayerCoachSheetState extends ConsumerState<PlayerCoachSheet> {
               messages[i + 1].message.role == m.message.role,
         ),
     ];
+    final OutlineInputBorder rim = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(DialRadius.tile + 4),
+      borderSide: BorderSide(color: dial.line),
+    );
 
-    final double height = MediaQuery.sizeOf(context).height;
-    return Material(
-      type: MaterialType.transparency,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: height * 0.62),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              DialSpace.gutter,
-              DialSpace.xs,
-              DialSpace.gutter,
-              math.max(MediaQuery.paddingOf(context).bottom, DialSpace.s),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          PlayerCoachSheet.title,
-                          style: type.titleMedium,
-                        ),
-                      ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.66,
+      ),
+      child: TrainSheet(
+        title: PlayerCoachSheet.title,
+        onClose: widget.onClose,
+        children: <Widget>[
+          Flexible(
+            child: items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: DialSpace.s),
+                    child: Text(
+                      PlayerCoachSheet.empty,
+                      style: DialTypeScale.body.copyWith(color: dial.muted),
                     ),
-                    CoachTalkToggle(voice: _voice),
-                    const SizedBox(width: DialSpace.xs),
-                    CircleButton(
-                      icon: DialGlyph.close,
-                      tooltip: PlayerCoachSheet.closeTooltip,
-                      onPressed:
-                          widget.onClose ??
-                          () => Navigator.of(context).maybePop(),
-                    ),
-                  ],
-                ),
-                Flexible(
-                  child: items.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: DialSpace.m,
-                          ),
-                          child: Text(
-                            PlayerCoachSheet.empty,
-                            style: type.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      : ListView(
-                          reverse: true,
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.only(bottom: DialSpace.s),
-                          children: items,
-                        ),
-                ),
-                CoachVoiceStrip(voice: _voice),
-                if (_text.text.trim().isEmpty && !busy)
-                  Padding(
-                    padding: const EdgeInsets.only(top: DialSpace.xs),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
-                      child: Row(
-                        children: <Widget>[
-                          for (final (int i, (String label, String words))
-                              in PlayerCoachSheet.quickReplies.indexed)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                left: i == 0 ? 0 : DialSpace.xs,
-                              ),
-                              child: ActionChip(
-                                label: Text(label),
-                                onPressed: () => unawaited(_say(words)),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                  )
+                : ListView(
+                    reverse: true,
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.only(bottom: DialSpace.s),
+                    children: items,
                   ),
-                Padding(
-                  padding: const EdgeInsets.only(top: DialSpace.xs),
+          ),
+          CoachVoiceStrip(voice: _voice),
+          ListenableBuilder(
+            listenable: _voice,
+            builder: (BuildContext context, _) {
+              final bool talk = _voice.speech != null;
+              if (!talk && !quick) return const SizedBox(height: 8);
+              return Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 8),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
-                      Expanded(
-                        child: TextField(
-                          controller: _text,
-                          minLines: 1,
-                          maxLines: 3,
-                          maxLength: maxPersonMessage,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(
-                            hintText: CoachChatPage.hint,
-                            counterText: '',
+                      if (talk) CoachTalkToggle(voice: _voice),
+                      if (quick)
+                        for (final (int i, (String label, String words))
+                            in PlayerCoachSheet.quickReplies.indexed)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              left: i == 0 && !talk ? 0 : 8,
+                            ),
+                            child: TrainChoiceChips<int>(
+                              options: <(int, String)>[(i, label)],
+                              selected: const <int>{},
+                              dense: true,
+                              onTap: (_) => unawaited(_say(words)),
+                            ),
                           ),
-                          onSubmitted: (_) => _send(),
-                        ),
-                      ),
-                      const SizedBox(width: DialSpace.xs),
-                      CoachMicButton(voice: _voice, enabled: !busy),
-                      FilledButton(
-                        onPressed: busy || _text.text.trim().isEmpty
-                            ? null
-                            : _send,
-                        child: const Text(CoachChatPage.send),
-                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              );
+            },
           ),
-        ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: _text,
+                  minLines: 1,
+                  maxLines: 3,
+                  maxLength: maxPersonMessage,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: DialTypeScale.bodyL.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: CoachChatPage.hint,
+                    hintStyle: DialTypeScale.bodyL.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: dial.muted,
+                    ),
+                    counterText: '',
+                    isDense: true,
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
+                    contentPadding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
+                    border: rim,
+                    enabledBorder: rim,
+                    disabledBorder: rim,
+                    focusedBorder: rim.copyWith(
+                      borderSide: BorderSide(
+                        color: train.accent.fill,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                  onSubmitted: (_) {
+                    if (canSend) unawaited(_send());
+                  },
+                ),
+              ),
+              CoachMicButton(voice: _voice, enabled: !busy),
+              const SizedBox(width: 6),
+              Semantics(
+                label: CoachChatPage.send,
+                child: TrainRoundButton(
+                  icon: const TrainIcon(TrainGlyph.up),
+                  tooltip: CoachChatPage.send,
+                  hue: canSend ? train.accent : null,
+                  size: 46,
+                  onPressed: canSend ? () => unawaited(_send()) : null,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

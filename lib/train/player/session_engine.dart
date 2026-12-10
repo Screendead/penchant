@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/bounds_watch.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/chat_words.dart' show decideSummary;
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/talk.dart';
@@ -638,7 +639,15 @@ class SessionEngine implements LiveTurn, BreachDoer {
         return refused('stop_verdict');
       }
       _taken = action;
-      return ActionOutcome(type: action.type, applied: true);
+      return ActionOutcome(
+        type: action.type,
+        applied: true,
+        summary: decideSummary(
+          action.verdict,
+          action.why,
+          restSec: action.restSec,
+        ),
+      );
     }
     final String? stateless = checkAction(
       action,

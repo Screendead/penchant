@@ -186,6 +186,7 @@ void main() {
               _menu,
             );
             expect(taken.applied, isTrue);
+            expect(taken.summary, 'Carry on: You have it.');
             // One decision a turn.
             expect(
               engine

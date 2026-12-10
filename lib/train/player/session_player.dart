@@ -751,10 +751,9 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
         sent,
         SessionPlayerPage.notSaved,
       );
-      final bool? taken = await Future.any<bool?>(<Future<bool?>>[
-        settled,
-        Future<bool?>.delayed(SessionPlayerPage.savePatience),
-      ]);
+      final bool? taken = await settled
+          .then<bool?>((bool ok) => ok)
+          .timeout(SessionPlayerPage.savePatience, onTimeout: () => null);
       if (taken == false) {
         say(queuedMessage);
       } else if (taken == null) {
