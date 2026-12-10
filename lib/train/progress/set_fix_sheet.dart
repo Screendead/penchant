@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
@@ -21,18 +22,6 @@ class SetNotDone extends SetFixAnswer {
   const SetNotDone();
 }
 
-/// A load as shown: pounds or kilograms, to the half.
-double shownLoad(double kg, {required bool pounds}) =>
-    ((pounds ? kg / kgPerPound : kg) * 2).round() / 2;
-
-/// "12.5", "15".
-String loadWords(double kg, {required bool pounds}) {
-  final double shown = shownLoad(kg, pounds: pounds);
-  return shown == shown.roundToDouble()
-      ? shown.round().toString()
-      : shown.toStringAsFixed(1);
-}
-
 /// The loads the stepper walks, ascending, in kilograms: [loads] when the
 /// kit lists them, else every 2.5 kg to 200 (every 5 lb to 440). [kg], the
 /// set's load as logged, is always among them, so a load the kit no longer
@@ -50,7 +39,7 @@ List<double> setFixLoads(
   if (kg != null &&
       !out.any(
         (double l) =>
-            loadWords(l, pounds: pounds) == loadWords(kg, pounds: pounds),
+            loadNumber(l, pounds: pounds) == loadNumber(kg, pounds: pounds),
       )) {
     out.add(kg);
   }
@@ -185,7 +174,7 @@ class _SetFixSheetState extends State<SetFixSheet> {
           TrainSnapStepper(
             values: <String>[
               for (final double l in _loads)
-                loadWords(l, pounds: widget.pounds),
+                loadNumber(l, pounds: widget.pounds),
             ],
             index: _load,
             unit: unit,

@@ -179,20 +179,6 @@ class TrainHome {
           item,
     ];
   }
-
-  /// The coach's words after [log], if it has spoken since.
-  CoachMessage? debriefOf(SessionLog log) {
-    final DateTime? at = log.loggedAt;
-    if (at == null) return null;
-    return messages
-        .where(
-          (CoachMessage m) =>
-              m.role == MessageRole.coach &&
-              m.trigger == CoachTrigger.afterSession &&
-              !m.at.isBefore(at),
-        )
-        .lastOrNull;
-  }
 }
 
 // The state fields a change to the plan touches (apply.dart's own list).
@@ -353,6 +339,8 @@ final trainHomeProvider = Provider.autoDispose<AsyncValue<TrainHome?>>((ref) {
             p.startWeek != null &&
             authoredWeekFor(authored, weekToPlanAt(now)) == null,
         watchAsk: watch.available && !watch.asked,
+        messages: messages,
+        coachOn: coachUsable,
       ),
       programme: _programme(p, state, coach, today),
       coachUsable: coachUsable,

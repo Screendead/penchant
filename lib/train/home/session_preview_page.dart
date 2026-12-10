@@ -8,6 +8,7 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/session_bits.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -49,18 +50,6 @@ class SessionPreviewPage extends ConsumerWidget {
   static const String logLabel = 'Log it without the player';
   static const String watchLabel = 'Send to Watch';
   static const String watchLine = 'Starts the workout on your Watch too';
-
-  static String whenWords(DateTime at, DateTime today, {required bool h24}) {
-    final DateTime day = startOfDay(at);
-    final int ahead = daysBetween(today, day);
-    final String name = switch (ahead) {
-      0 => 'Today',
-      1 => 'Tomorrow',
-      -1 => 'Yesterday',
-      _ => '${formatWeekdayShort(day)} ${day.day}',
-    };
-    return '$name · ${formatTime(at, alwaysUse24HourFormat: h24)}';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,7 +98,7 @@ class SessionPreviewPage extends ConsumerWidget {
                   said: said,
                   load: loads[from + i] == null
                       ? null
-                      : loadWords(loads[from + i]!, inPounds: inPounds),
+                      : loadWords(loads[from + i]!, pounds: inPounds),
                 ),
             ],
           ),
@@ -123,7 +112,7 @@ class SessionPreviewPage extends ConsumerWidget {
           ? 'Owed from ${formatWeekdayShort(session.at)} ${session.at.day}'
           : readOnly
           ? '${formatWeekdayShort(session.at)} ${session.at.day}'
-          : whenWords(
+          : sessionWhenWords(
               session.at,
               today,
               h24: MediaQuery.alwaysUse24HourFormatOf(context),

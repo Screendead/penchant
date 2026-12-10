@@ -7,33 +7,10 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/talk.dart' show TalkFailure;
+import 'package:tracker/train/coach/turn.dart' show dateWords, weekdayName;
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
-
-const List<String> _months = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-const List<String> _weekdays = <String>[
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
+import 'package:tracker/train/widgets/train_words.dart' show durationWords;
 
 /// A day heading in the thread: "Today", "Yesterday", "Monday 7 December",
 /// "2 November", "2 November 2025".
@@ -41,27 +18,14 @@ String chatDayWords(DateTime day, DateTime today) {
   final int ago = daysBetween(startOfDay(day), startOfDay(today));
   if (ago == 0) return 'Today';
   if (ago == 1) return 'Yesterday';
-  final String date = '${day.day} ${_months[day.month - 1]}';
-  if (ago > 0 && ago < 7) return '${_weekdays[day.weekday - 1]} $date';
+  final String date = dateWords(day);
+  if (ago > 0 && ago < 7) return '${weekdayName(day)} $date';
   return day.year == today.year ? date : '$date ${day.year}';
-}
-
-/// When a promise falls due: "Due today", "By Saturday", "By 2 January".
-String dueWords(DateTime by, DateTime today) {
-  final int ahead = daysBetween(startOfDay(today), startOfDay(by));
-  if (ahead == 0) return 'Due today';
-  if (ahead == 1) return 'Due tomorrow';
-  if (ahead > 1 && ahead < 7) return 'By ${_weekdays[by.weekday - 1]}';
-  final String date = '${by.day} ${_months[by.month - 1]}';
-  return 'By ${by.year == today.year ? date : '$date ${by.year}'}';
 }
 
 String chatClock(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:'
     '${at.minute.toString().padLeft(2, '0')}';
-
-String weekWords(DateTime week) =>
-    'Week of ${week.day} ${_months[week.month - 1]}';
 
 /// An action's name in the thread, for one that has no line of its own.
 const Map<String, String> actionWords = <String, String>{
@@ -192,7 +156,9 @@ String decideSummary(BreachVerdict verdict, String why, {int? restSec}) {
   final String call = switch (verdict) {
     BreachVerdict.carryOn => 'Carry on',
     BreachVerdict.rest =>
-      restSec == null ? 'Rest' : 'Rest ${_restWords(restSec)}',
+      restSec == null
+          ? 'Rest'
+          : 'Rest ${durationWords(Duration(seconds: restSec))}',
     BreachVerdict.ease => 'Ease off',
     BreachVerdict.push => 'Push on',
     BreachVerdict.skip => 'Skip the rest of this exercise',
@@ -201,23 +167,6 @@ String decideSummary(BreachVerdict verdict, String why, {int? restSec}) {
   };
   final String line = '$call: ${why.trim()}';
   return line.length <= 160 ? line : '${line.substring(0, 159)}…';
-}
-
-String _restWords(int seconds) {
-  if (seconds < 60) return '$seconds s';
-  final int m = seconds ~/ 60;
-  final int s = seconds % 60;
-  return s == 0 ? '$m min' : '$m min $s s';
-}
-
-/// A load in the person's unit, to a sensible step: "12.5 kg", "25 lb".
-String loadWords(double kg, {bool pounds = false}) {
-  if (!pounds) {
-    final double v = (kg * 100).round() / 100;
-    return '${v == v.roundToDouble() ? v.round() : v} kg';
-  }
-  final double lb = (kg / kgPerPound * 2).round() / 2;
-  return '${lb == lb.roundToDouble() ? lb.round() : lb} lb';
 }
 
 /// The person's feedback on a session, as they would have said it.

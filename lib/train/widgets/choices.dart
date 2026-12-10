@@ -235,32 +235,6 @@ class _ChoiceTile<T> extends StatelessWidget {
   }
 }
 
-/// A small muted heading over a group of choices.
-class QuestionLabel extends StatelessWidget {
-  const QuestionLabel(this.text, {super.key, this.strong = false});
-
-  final String text;
-
-  /// A full question in ink, not a muted heading.
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: DialSpace.xs),
-      child: Text(
-        text,
-        style: strong
-            ? theme.textTheme.bodyLarge
-            : theme.textTheme.labelMedium!.copyWith(
-                color: DialColors.of(context).muted,
-              ),
-      ),
-    );
-  }
-}
-
 /// A button's label that may run to two lines at large text sizes and still
 /// sit inside its pill.
 class ButtonWords extends StatelessWidget {

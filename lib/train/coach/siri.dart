@@ -12,11 +12,13 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/journal_key/recovery_key_state.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
-import 'package:tracker/train/coach/chat_page.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_notices.dart';
+import 'package:tracker/train/train_page.dart' show TrainPage;
+import 'package:tracker/train/ui/train_ui.dart' show TrainPlace;
 import 'package:tracker/widgets/undo_bar.dart';
 
 // "Tell my coach in Penchant" (TellCoachIntent and CoachWords in
@@ -184,12 +186,16 @@ void openCoachWords(
   CoachWords words,
 ) {
   if (words.outcome == CoachWordsOutcome.send) {
-    bool open = false;
+    bool home = false;
     navigator.popUntil((Route<dynamic> r) {
-      open = r.settings.name == CoachChatPage.route;
-      return open || r.isFirst;
+      home = TrainPage.isHome(r.settings.name);
+      return home || r.isFirst;
     });
-    if (!open) navigator.pushNamed(CoachChatPage.route);
+    if (home) {
+      ref.read(trainPlaceProvider.notifier).go(TrainPlace.coach);
+    } else {
+      navigator.pushNamed(TrainPage.routeOf(TrainPlace.coach));
+    }
     return;
   }
   ref.read(pendingCoachWordsProvider.notifier).clear();

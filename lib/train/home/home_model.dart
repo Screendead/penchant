@@ -6,7 +6,9 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/menu.dart';
+import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/debrief/debrief_facts.dart';
 import 'package:tracker/train/intake/intake_card.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
@@ -14,7 +16,6 @@ import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/train_actions.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/widgets/commitments_card.dart';
 import 'package:tracker/train/widgets/train_words.dart';
 
 // ---------------------------------------------------------------------------
@@ -110,15 +111,6 @@ String? stepAmount(Block b) {
     return '$sets ${pluralWord(sets, one: 'set', other: 'sets')}';
   }
   return b.reps;
-}
-
-/// "12.5 kg", "25 lb": a load to the half unit the player steps in.
-String loadWords(double kg, {required bool inPounds}) {
-  final double shown = ((inPounds ? kg / kgPerPound : kg) * 2).round() / 2;
-  final String figure = shown == shown.roundToDouble()
-      ? '${shown.round()}'
-      : shown.toStringAsFixed(1);
-  return '$figure ${inPounds ? 'lb' : 'kg'}';
 }
 
 /// The session's efforts, each exercise once, in the order they come.
@@ -391,9 +383,6 @@ String _dayPhrase(DateTime day, DateTime today) =>
       _ => dayWord(day, today),
     };
 
-/// How long after a session its unanswered debrief stays in the inbox.
-const Duration debriefWaits = Duration(hours: 48);
-
 /// How close a commitment's day must be to wait in the inbox.
 const int commitmentDueDays = 1;
 
@@ -408,6 +397,8 @@ List<InboxItem> inboxOf({
   IntakeCardState? intake,
   bool weekToStart = false,
   bool watchAsk = false,
+  List<CoachMessage> messages = const <CoachMessage>[],
+  bool coachOn = false,
 }) {
   final DateTime today = startOfDay(now);
   final List<InboxItem> out = <InboxItem>[];
@@ -460,22 +451,24 @@ List<InboxItem> inboxOf({
     );
   }
   for (final SessionLog l in logs.reversed) {
-    final DateTime? at = l.loggedAt;
-    if (l.outcome == SessionOutcome.skipped ||
-        at == null ||
-        l.feedback != null ||
-        l.effort != null ||
-        l.feltAfter != null ||
-        now.difference(at) > debriefWaits) {
-      continue;
-    }
+    final DebriefWant want = debriefWant(
+      l,
+      messages: messages,
+      now: now,
+      coachOn: coachOn,
+    );
+    if (want == DebriefWant.nothing) continue;
     out.add(
       InboxItem(
         kind: InboxKind.debrief,
         id: 'debrief-${l.id}',
-        title: 'How did it go?',
-        detail: '${logTitle(l, profile)} · ${dayWord(startOfDay(at), today)}',
-        action: 'Finish',
+        title: want == DebriefWant.feedback
+            ? 'How did it go?'
+            : 'Your coach’s debrief',
+        detail:
+            '${logTitle(l, profile)} · '
+            '${dayWord(startOfDay(l.loggedAt!), today)}',
+        action: want == DebriefWant.feedback ? 'Finish' : 'Open',
         log: l,
       ),
     );

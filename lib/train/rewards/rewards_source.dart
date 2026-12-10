@@ -135,6 +135,7 @@ class RewardsView {
     required this.commendations,
     this.block,
     this.retestResults = const <RetestResult>[],
+    this.missCost = MissCost.light,
   });
 
   factory RewardsView.of(RewardsInputs inputs) {
@@ -152,6 +153,7 @@ class RewardsView {
       commendations: inputs.state.commendations,
       block: inputs.state.block,
       retestResults: inputs.state.retestResults,
+      missCost: missCostFor(inputs.state.intake),
     );
   }
 
@@ -163,6 +165,9 @@ class RewardsView {
   final List<CommendationRecord> commendations;
   final TrainingBlock? block;
   final List<RetestResult> retestResults;
+
+  /// What a session missed from now costs, as the intake asks.
+  final MissCost missCost;
 
   CoachStats get stats => report.stats;
   List<OwedSession> get owed => report.owed;

@@ -7,6 +7,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/coach/store.dart' show coachStateProvider;
+import 'package:tracker/train/home/eating_page.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
@@ -17,8 +19,7 @@ import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/widgets/commitments_card.dart';
-import 'package:tracker/train/widgets/meal_card.dart';
+import 'package:tracker/train/widgets/train_words.dart';
 
 /// Plan: this week as rows, what comes next week, the programme or block the
 /// person is in and how far through it, moving a session, the changes to
@@ -350,21 +351,17 @@ class PlanPlace extends ConsumerWidget {
             child: TrainInboxRow(
               icon: const TrainIcon(TrainGlyph.heart),
               hue: train.sun,
-              title: 'Eating to match',
+              title: EatingPage.title,
               detail: 'Protein for today, and what else matters',
               onTap: () => unawaited(
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (BuildContext context) => TrainRoute(
-                      title: 'Eating to match',
-                      children: <Widget>[
-                        MealCard(
-                          guide: nutritionFor(
-                            home.profile,
-                            strengthDay: strengthDay,
-                          ),
-                        ),
-                      ],
+                    builder: (BuildContext context) => EatingPage(
+                      guide: nutritionFor(
+                        home.profile,
+                        strengthDay: strengthDay,
+                        intake: ref.read(coachStateProvider).value?.intake,
+                      ),
                     ),
                   ),
                 ),

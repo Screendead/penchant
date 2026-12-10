@@ -4,6 +4,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/model.dart' show kgPerPound;
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/settings/loads_draft.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
@@ -43,8 +44,8 @@ class SettingsLoading extends StatelessWidget {
 
 /// [kg] of body weight in the person's unit: "72.5 kg", "160 lb".
 String bodyWeightWords(double kg, {required bool pounds}) => pounds
-    ? '${numberWords((kg / kgPerPound).roundToDouble())} lb'
-    : '${numberWords(kg)} kg';
+    ? '${weightNumber((kg / kgPerPound).roundToDouble())} lb'
+    : '${weightNumber(kg)} kg';
 
 /// Asks for one weight the quick picks do not hold, in the person's unit:
 /// the only typing in the loads editor. Returns kilograms to 0.01, or null.
@@ -121,7 +122,7 @@ class _WeightEntryState extends State<_WeightEntry> {
             ),
             decoration: InputDecoration(
               labelText: widget.label,
-              suffixText: unitWord(pounds: widget.pounds),
+              suffixText: loadUnit(pounds: widget.pounds),
               errorText: typed && kg == null
                   ? 'Enter a weight, like 3.75.'
                   : why,

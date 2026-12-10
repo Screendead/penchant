@@ -4,7 +4,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/providers/train_provider.dart';
-import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
@@ -103,16 +102,4 @@ Future<bool> saveCoachEditTo(
   };
   if (words != null) messenger.showSnackBar(SnackBar(content: Text(words)));
   return result == IntakeSave.saved || result == IntakeSave.offline;
-}
-
-/// The intake's answer to [id] in [state], when one was given.
-num? intakeNumber(CoachState? state, String id) {
-  final answer = state?.intake.answers[id];
-  return answer == null || answer.skipped ? null : answer.number;
-}
-
-String? intakeChoice(CoachState? state, String id) {
-  final answer = state?.intake.answers[id];
-  if (answer == null || answer.skipped) return null;
-  return answer.choices?.firstOrNull;
 }

@@ -9,6 +9,7 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder_settings.dart' show nudgeTimeLabel;
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
@@ -220,7 +221,9 @@ class _Rows extends ConsumerWidget {
     final int? week = p.startWeek == null
         ? null
         : ref.watch(trainStateProvider).value?.week;
-    final num? minutes = intakeNumber(coach, sessionMinutesId);
+    final num? minutes = coach == null
+        ? null
+        : intakeNumber(coach.intake, sessionMinutesId);
     final String schedule = <String>[
       daysSummary(p.weekdays),
       nudgeTimeLabel(

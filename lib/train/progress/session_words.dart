@@ -1,10 +1,8 @@
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/bounds.dart';
-import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/session_spec.dart';
-import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/progress/set_fix_sheet.dart';
+import 'package:tracker/train/loads.dart';
 
 // The words a logged session is told in, on its detail and its history row.
 
@@ -49,8 +47,7 @@ String setWords(SetLog set, {required bool pounds}) {
   final String count = '$reps ${pluralWord(reps, one: 'rep', other: 'reps')}';
   return set.kg == null
       ? count
-      : '$count at ${loadWords(set.kg!, pounds: pounds)} '
-            '${pounds ? 'lb' : 'kg'}';
+      : '$count at ${loadWords(set.kg!, pounds: pounds)}';
 }
 
 /// An exercise's sets on one line: "10 · 10 · 10 at 12.5 kg", with each
@@ -61,11 +58,11 @@ String setsLine(
   bool eachSide = false,
 }) {
   if (sets.isEmpty) return 'No sets logged';
-  final String unit = pounds ? 'lb' : 'kg';
+  final String unit = loadUnit(pounds: pounds);
   String count(SetLog s) => s.seconds != null ? '${s.seconds} s' : '${s.reps}';
   final Set<String?> loads = <String?>{
     for (final SetLog s in sets)
-      s.kg == null ? null : loadWords(s.kg!, pounds: pounds),
+      s.kg == null ? null : loadNumber(s.kg!, pounds: pounds),
   };
   final String side = eachSide ? ' each side' : '';
   if (loads.length == 1) {
@@ -74,53 +71,8 @@ String setsLine(
         ? '$all$side'
         : '$all at ${loads.single} $unit$side';
   }
-  return '${<String>[for (final SetLog s in sets) s.kg == null ? count(s) : '${count(s)} at ${loadWords(s.kg!, pounds: pounds)}'].join(' · ')} $unit$side';
+  return '${<String>[for (final SetLog s in sets) s.kg == null ? count(s) : '${count(s)} at ${loadNumber(s.kg!, pounds: pounds)}'].join(' · ')} $unit$side';
 }
-
-String stepFeelWords(StepFeel feel) => switch (feel) {
-  StepFeel.easy => 'Easy',
-  StepFeel.right => 'Right',
-  StepFeel.hard => 'Hard',
-  StepFeel.pain => 'Hurt',
-};
-
-String loadFeelWords(LoadFeel feel) => switch (feel) {
-  LoadFeel.easy => 'Load: easy',
-  LoadFeel.right => 'Load: about right',
-  LoadFeel.hard => 'Load: hard',
-};
-
-String painWords(PainArea area) => switch (area) {
-  PainArea.neck => 'neck',
-  PainArea.shoulder => 'shoulder',
-  PainArea.elbow => 'elbow',
-  PainArea.wrist => 'wrist',
-  PainArea.upperBack => 'upper back',
-  PainArea.lowerBack => 'lower back',
-  PainArea.hip => 'hip',
-  PainArea.knee => 'knee',
-  PainArea.ankle => 'ankle',
-  PainArea.foot => 'foot',
-};
-
-String blockerWords(Blocker blocker) => switch (blocker) {
-  Blocker.time => 'short on time',
-  Blocker.energy => 'low energy',
-  Blocker.sleep => 'poor sleep',
-  Blocker.stress => 'stress',
-  Blocker.kit => 'the kit',
-  Blocker.space => 'the space',
-  Blocker.motivation => 'motivation',
-  Blocker.soreness => 'soreness',
-  Blocker.illness => 'feeling ill',
-  Blocker.weather => 'the weather',
-};
-
-String nextWishWords(NextWish wish) => switch (wish) {
-  NextWish.more => 'Next time: more',
-  NextWish.same => 'Next time: the same',
-  NextWish.less => 'Next time: less',
-};
 
 String feltWords(Felt felt) => switch (felt) {
   Felt.good => 'good',
@@ -171,9 +123,8 @@ String breachBody(
     BreachKind.hrHigh ||
     BreachKind.hrLow ||
     BreachKind.hrStop => '${breach.value.round()} bpm',
-    BreachKind.kgHigh || BreachKind.kgLow =>
-      '${loadWords(breach.value.toDouble(), pounds: pounds)} '
-          '${pounds ? 'lb' : 'kg'}',
+    BreachKind.kgHigh ||
+    BreachKind.kgLow => loadWords(breach.value.toDouble(), pounds: pounds),
     BreachKind.repsHigh || BreachKind.repsLow =>
       '${breach.value.round()} '
           '${pluralWord(breach.value.round(), one: 'rep', other: 'reps')}',
@@ -195,36 +146,4 @@ String breachBody(
       'The session’s own rule decided: ${verdictWords(breach.verdict)}.',
   };
   return '$measured in $step$against. $decided';
-}
-
-/// The coach's message that followed [log]: the first it wrote after a
-/// session once the log was saved, unless another session was logged in
-/// between (the message then answers that one). [logs] is every log;
-/// [messages] in any order.
-CoachMessage? debriefOf(
-  SessionLog log,
-  List<SessionLog> logs,
-  List<CoachMessage> messages,
-) {
-  final DateTime? saved = log.loggedAt;
-  if (saved == null) return null;
-  CoachMessage? first;
-  for (final CoachMessage m in messages) {
-    if (m.role != MessageRole.coach ||
-        m.trigger != CoachTrigger.afterSession ||
-        m.at.isBefore(saved)) {
-      continue;
-    }
-    if (first == null || m.at.isBefore(first.at)) first = m;
-  }
-  if (first == null) return null;
-  final DateTime at = first.at;
-  final bool later = logs.any(
-    (SessionLog l) =>
-        l.id != log.id &&
-        l.loggedAt != null &&
-        l.loggedAt!.isAfter(saved) &&
-        !l.loggedAt!.isAfter(at),
-  );
-  return later ? null : first;
 }

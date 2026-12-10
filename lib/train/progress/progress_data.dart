@@ -7,8 +7,9 @@ import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/progress/session_chart.dart';
 import 'package:tracker/train/progress/session_words.dart';
-import 'package:tracker/train/progress/set_fix_sheet.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
+import 'package:tracker/train/widgets/train_words.dart' show weekWords;
 
 // What Progress shows, worked out from the logs: the totals, the trends and
 // the history by week. Arithmetic on plain values.
@@ -165,7 +166,7 @@ List<Trend> progressTrends(
             ? byCount
             : b.value.last.day.compareTo(a.value.last.day);
       });
-  final String unit = pounds ? 'lb' : 'kg';
+  final String unit = loadUnit(pounds: pounds);
   for (final MapEntry<String, List<({DateTime day, double kg})>> e
       in lifts.take(trendLifts)) {
     final List<({DateTime day, double kg})> all = e.value;
@@ -179,17 +180,15 @@ List<Trend> progressTrends(
     final String span = weeks < 1
         ? '${shown.length} sessions'
         : '$weeks ${pluralWord(weeks, one: 'week', other: 'weeks')}';
-    String amount(double v) =>
-        v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
     out.add(
       Trend(
         kind: TrendKind.load,
         name: nameOf(e.key),
-        now: '${loadWords(shown.last.kg, pounds: pounds)} $unit',
+        now: loadWords(shown.last.kg, pounds: pounds),
         change: last == first
             ? 'level over $span'
             : '${last > first ? 'up' : 'down'} '
-                  '${amount((last - first).abs())} $unit in $span',
+                  '${weightNumber((last - first).abs())} $unit in $span',
         values: <double>[for (final s in shown) s.kg],
       ),
     );
@@ -325,5 +324,5 @@ String historyWeekWords(DateTime week, DateTime today) =>
     switch (daysBetween(week, weekOf(today))) {
       0 => 'This week',
       7 => 'Last week',
-      _ => 'Week of ${formatShortDay(week)}',
+      _ => weekWords(week),
     };

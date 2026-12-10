@@ -21,23 +21,3 @@ class TrainPlaceNotifier extends Notifier<TrainPlace> {
 
 final NotifierProvider<TrainPlaceNotifier, TrainPlace> trainPlaceProvider =
     NotifierProvider<TrainPlaceNotifier, TrainPlace>(TrainPlaceNotifier.new);
-
-/// True while the Coach place is asked to open ready to type ("Ask for
-/// changes", "Reply"). The Coach place takes it once it has focused its
-/// field.
-class CoachComposeRequest extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void request() => state = true;
-
-  /// Whether a request was waiting; it is cleared.
-  bool take() {
-    final bool was = state;
-    if (was) state = false;
-    return was;
-  }
-}
-
-final NotifierProvider<CoachComposeRequest, bool> coachComposeProvider =
-    NotifierProvider<CoachComposeRequest, bool>(CoachComposeRequest.new);

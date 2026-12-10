@@ -13,7 +13,8 @@ import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
-import 'package:tracker/train/coach/intake_bank.dart' show intakeQuestion;
+import 'package:tracker/train/coach/intake_bank.dart'
+    show intakeQuestion, weekdayChoices;
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/outside.dart';
@@ -35,17 +36,26 @@ const List<String> requestCaps = <String>['train2'];
 const int logDays = 28;
 const int chatTurns = 20;
 
-const List<String> _weekdays = <String>[
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
+const List<String> _months = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
-String weekdayName(DateTime d) => _weekdays[d.weekday - 1];
+/// "Monday": a weekday as the coach's words and the chat give it.
+String weekdayName(DateTime d) => weekdayChoices[d.weekday - 1];
+
+/// "9 December".
+String dateWords(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -505,7 +515,8 @@ Map<String, Object?> coachTurnRequest({
       if (profile.restingHr case final int hr when hr >= 20 && hr <= 150)
         'restingHr': hr,
       'weekdays': <String>[
-        for (final int d in profile.weekdays.toList()..sort()) _weekdays[d - 1],
+        for (final int d in profile.weekdays.toList()..sort())
+          weekdayChoices[d - 1],
       ],
       'time':
           '${_two(profile.trainAtMinute ~/ 60)}:${_two(profile.trainAtMinute % 60)}',

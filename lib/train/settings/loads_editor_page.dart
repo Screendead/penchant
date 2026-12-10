@@ -105,7 +105,7 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
   double? _lastTop;
 
   bool get _dumbbells => widget.kit == Equipment.dumbbells;
-  String get _unit => unitWord(pounds: _pounds);
+  String get _unit => loadUnit(pounds: _pounds);
   String get _kitWord => LoadsEditorPage.title(widget.kit);
 
   void _set(LoadsDraft next) => setState(() => _draft = next);
@@ -138,14 +138,16 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
   }
 
   String? _refuse(double kg) => kg > maxRackKg
-      ? LoadsEditorPage.tooHeavy(loadWords(maxRackKg, pounds: _pounds))
+      ? LoadsEditorPage.tooHeavy(
+          loadWords(maxRackKg, pounds: _pounds, fine: true),
+        )
       : null;
 
   Future<void> _addPlate() async {
     final List<double> offered = <double>[
       for (final double shown in commonPlates(pounds: _pounds))
         if (!_draft.plateRows.any(
-          (Plates p) => shownOf(p.kg, pounds: _pounds) == shown,
+          (Plates p) => shownLoad(p.kg, pounds: _pounds, fine: true) == shown,
         ))
           shown,
     ];
@@ -158,7 +160,7 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
           TrainChoiceChips<double>(
             options: <(double, String)>[
               for (final double shown in offered)
-                (shown, '${numberWords(shown)} $_unit'),
+                (shown, '${weightNumber(shown)} $_unit'),
             ],
             selected: const <double>{},
             onTap: (double shown) => Navigator.of(context).pop(shown),
@@ -331,7 +333,8 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
             TrainStepperRow(
               label: LoadsEditorPage.eachWeighs(_unit),
               values: <String>[
-                for (final double kg in steps) loadNumber(kg, pounds: _pounds),
+                for (final double kg in steps)
+                  loadNumber(kg, pounds: _pounds, fine: true),
               ],
               index: handleAt,
               onChanged: (int i) => _set(_draft.copyWith(handleKg: steps[i])),
@@ -376,7 +379,7 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
       p.count,
     }.toList()..sort();
     return TrainStepperRow(
-      label: loadWords(p.kg, pounds: _pounds),
+      label: loadWords(p.kg, pounds: _pounds, fine: true),
       leading: TrainLoadGlyph(
         plates: <double>[p.kg],
         hue: train.accent,
@@ -391,7 +394,8 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
   List<Widget> _fixed(TrainColors train) {
     final List<double> common = commonWeights(widget.kit, pounds: _pounds);
     final Set<double> chosen = <double>{
-      for (final double kg in _draft.weights) shownOf(kg, pounds: _pounds),
+      for (final double kg in _draft.weights)
+        shownLoad(kg, pounds: _pounds, fine: true),
     };
     final List<double> shown = <double>{...common, ...chosen}.toList()..sort();
     final List<DialSet> sets = dialSets(pounds: _pounds);
@@ -421,7 +425,7 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
       TrainSectionLabel(LoadsEditorPage.whichLabel(_unit)),
       TrainChoiceChips<double>(
         options: <(double, String)>[
-          for (final double w in shown) (w, numberWords(w)),
+          for (final double w in shown) (w, weightNumber(w)),
         ],
         selected: chosen,
         hue: train.accent,
@@ -478,7 +482,7 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
                 child: TrainCountUp(
                   value: top,
                   from: _countFrom,
-                  format: numberWords,
+                  format: weightNumber,
                   unit: _unit,
                   size: TrainNumeralSize.m,
                 ),
@@ -564,14 +568,14 @@ class _LoadList extends StatelessWidget {
                     for (int i = 0; i < loads.length; i++)
                       TrainTag(
                         i == loads.length - 1
-                            ? '${numberWords(loads[i])} $last'
-                            : numberWords(loads[i]),
+                            ? '${weightNumber(loads[i])} $last'
+                            : weightNumber(loads[i]),
                       ),
                   ]
                 : <Widget>[
                     TrainTag(
-                      '${numberWords(loads.first)} to '
-                      '${numberWords(loads.last)} $unit',
+                      '${weightNumber(loads.first)} to '
+                      '${weightNumber(loads.last)} $unit',
                     ),
                     TrainTag('${loads.length} loads'),
                   ],

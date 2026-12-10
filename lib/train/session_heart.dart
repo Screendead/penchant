@@ -307,20 +307,6 @@ SessionHeart? sessionHeartFrom({
   });
 }
 
-/// The one line a log row and the after-session sheet show:
-/// "31 min: 11 above target, 4 below · avg 142 bpm".
-String heartLine(SessionHeart h) {
-  final String avg = 'avg ${h.avgBpm} bpm';
-  if (h.targeted == 0) return '${h.minutes} min · $avg';
-  final String fit = switch ((h.above, h.below)) {
-    (0, 0) => 'all in target',
-    (final int above, 0) => '$above above target',
-    (0, final int below) => '$below below target',
-    (final int above, final int below) => '$above above target, $below below',
-  };
-  return '${h.minutes} min: $fit · $avg';
-}
-
 /// The plan [log] was served, or null when it cannot be rebuilt.
 SessionPlan? planOfLog(SessionLog log, TrainingProfile profile) =>
     log.served == null
@@ -362,35 +348,6 @@ Future<SessionHeart?> readSessionHeart(
     workoutMinutes: spanMinutes(span),
   );
 }
-
-/// The heart rate of a session not yet logged, for the after-session sheet:
-/// a stand-in log for its day and plan. Null off iOS, without a profile, or
-/// when no workout matches.
-final pendingSessionHeartProvider = FutureProvider.autoDispose
-    .family<SessionHeart?, ScheduledSession>((
-      Ref ref,
-      ScheduledSession s,
-    ) async {
-      final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
-      if (profile == null) return null;
-      try {
-        return await readSessionHeart(
-          ref.watch(workoutHeartSourceProvider),
-          SessionLog(
-            id: '',
-            sessionKey: s.plan.key,
-            plannedFor: startOfDay(s.at),
-            outcome: SessionOutcome.done,
-            loggedAt: clock.now(),
-          ),
-          profile,
-          plan: s.plan,
-        );
-      } catch (e, stack) {
-        reportError(e, stack, context: 'while reading a session heart rate');
-        return null;
-      }
-    });
 
 /// Fills in the heart rate of sessions logged in the last [window] that
 /// happened and have none, once a matching Health workout exists. Kept alive

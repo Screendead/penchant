@@ -5,6 +5,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder_settings.dart' show nudgeTimeLabel;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
@@ -62,7 +63,9 @@ class TrainSchedulePage extends ConsumerWidget {
       );
     }
     final List<int> times = trainTimes(p.trainAtMinute);
-    final int? minutes = intakeNumber(coach, sessionMinutesId)?.round();
+    final int? minutes = coach == null
+        ? null
+        : intakeNumber(coach.intake, sessionMinutesId)?.round();
     final List<int> lengths = minutesWith(minutes);
     String timeWords(int m) =>
         nudgeTimeLabel(context, TimeOfDay(hour: m ~/ 60, minute: m % 60));

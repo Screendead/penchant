@@ -157,7 +157,7 @@ List<String> _answers(SessionFeedback f) => feedbackPhrases(
 
 const DebriefNext _next = DebriefNext(
   title: '4 × 4 intervals',
-  when: 'Friday, 18:00 · 43 min',
+  when: 'Fri 11 · 18:00 · 43 min',
   segments: <TrainStepSegment>[
     TrainStepSegment(TrainPhase.warmUp, 600),
     TrainStepSegment(TrainPhase.work, 240),

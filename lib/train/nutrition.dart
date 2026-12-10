@@ -81,23 +81,16 @@ const _Protein _obesity = (1.2, 1.2, 1.6);
 
 /// The goal the intake's answers ask for; [NutritionGoal.keep] without one.
 NutritionGoal nutritionGoalOf(IntakeState? intake) {
-  final List<String> look = _choices(intake, 'goals.look');
+  final List<String> look = intakeChoices(
+    intake ?? const IntakeState(),
+    'goals.look',
+  );
   final bool lose = look.contains(goalLoseFat);
   final bool build =
       look.contains(goalBuildMuscle) || look.contains(goalStronger);
   if (lose) return build ? NutritionGoal.loseSlowly : NutritionGoal.lose;
   if (look.contains(goalBuildMuscle)) return NutritionGoal.gain;
   return NutritionGoal.keep;
-}
-
-List<String> _choices(IntakeState? s, String id) {
-  final IntakeAnswer? a = s?.answers[id];
-  return a == null || a.skipped ? const <String>[] : a.choices ?? <String>[];
-}
-
-num? _number(IntakeState? s, String id) {
-  final IntakeAnswer? a = s?.answers[id];
-  return a == null || a.skipped ? null : a.number;
 }
 
 /// The guide for [profile]'s weight and age and, when given, what [intake]
@@ -117,12 +110,12 @@ NutritionGuide nutritionFor(
   final int? trimester = intakeTrimester(state);
   final bool pregnant = trimester != null;
 
-  final num? cm = _number(state, 'body.height');
+  final num? cm = intakeNumber(state, 'body.height');
   final bool obese =
       known && cm != null && cm > 0 && kg / ((cm / 100) * (cm / 100)) >= 30;
   final bool training =
       goal != NutritionGoal.keep ||
-      _choices(state, 'goals.look').contains(goalStronger);
+      intakeChoices(state, 'goals.look').contains(goalStronger);
   _Protein p = switch (goal) {
     NutritionGoal.lose || NutritionGoal.loseSlowly when obese => _obesity,
     _ when training => _training,
@@ -147,7 +140,7 @@ NutritionGuide nutritionFor(
   String perWeek(double low, double high) =>
       '${(low * kg).toStringAsFixed(2)}–${(high * kg).toStringAsFixed(2)}';
 
-  final int? meals = switch (_number(state, 'diet.meals')) {
+  final int? meals = switch (intakeNumber(state, 'diet.meals')) {
     final num n when n >= 1 && n <= 8 => n.round(),
     _ => null,
   };
@@ -217,9 +210,10 @@ NutritionGuide nutritionFor(
       if (!pregnant)
         'Creatine: 3–5 g a day, if you like. It adds a little scale weight.',
       if (strengthDay)
-        'If you like, $feedLow–$feedHigh g of protein, such as whey or soya, '
-            'within 2 hours after lifting. It probably helps a little; it is '
-            'not essential.',
+        'If you like, $feedLow–$feedHigh g of protein, such as '
+            '${way == 'Vegan' ? 'soya or pea' : 'whey or soya'}, within 2 '
+            'hours after lifting. It probably helps a little; it is not '
+            'essential.',
       if (!pregnant)
         switch (goal) {
           NutritionGoal.gain =>
@@ -230,7 +224,9 @@ NutritionGuide nutritionFor(
             '$weigh: aim to lose ${perWeek(0.005, 0.007)} kg a week.',
           NutritionGoal.keep => '$weigh: holding steady is the aim.',
         },
-      if (!known) 'Add your weight in setup to fit these numbers to you.',
+      if (!known)
+        'Add your weight under About you in Train’s settings to fit these '
+            'numbers to you.',
     ],
   );
 }

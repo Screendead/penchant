@@ -1299,6 +1299,20 @@ String? intakeChoice(IntakeState s, String id) {
   return _given(s, id)?.choices?.firstOrNull;
 }
 
+/// Every choice given to a many-choice question, while it applies.
+List<String> intakeChoices(IntakeState s, String id) {
+  final IntakeQuestion? q = intakeQuestion(id, s);
+  if (q != null && !q.asks(s)) return const <String>[];
+  return _given(s, id)?.choices ?? const <String>[];
+}
+
+/// A number answer, while its question applies.
+num? intakeNumber(IntakeState s, String id) {
+  final IntakeQuestion? q = intakeQuestion(id, s);
+  if (q != null && !q.asks(s)) return null;
+  return _given(s, id)?.number;
+}
+
 /// A yes-or-no answer, while its question applies.
 bool? intakeYes(IntakeState s, String id) {
   final IntakeQuestion? q = intakeQuestion(id, s);

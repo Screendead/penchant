@@ -7,7 +7,9 @@ import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
+import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
@@ -19,9 +21,6 @@ import 'package:tracker/train/ui/train_ui.dart';
 /// The intake's answers this page shows and opens.
 const String coachToneId = 'style.tone';
 const String coachPushId = 'push.overall';
-
-/// The named route of the intake opened on its answers.
-const String intakeAnswersRoute = '/train/answers';
 
 /// Whether the coach runs the plan, how it talks and pushes, and what it may
 /// see. Turning a share on first shows exactly what goes; off needs no
@@ -164,8 +163,12 @@ class _TrainCoachSettingsPageState
         coach != null &&
         coach.seesHabits &&
         coach.habitsWords < coachHabitsWords;
-    final String? tone = intakeChoice(coach, coachToneId)?.split(':').first;
-    final num? push = intakeNumber(coach, coachPushId);
+    final String? tone = coach == null
+        ? null
+        : intakeChoice(coach.intake, coachToneId)?.split(':').first;
+    final num? push = coach == null
+        ? null
+        : intakeNumber(coach.intake, coachPushId);
     return TrainRoute(
       eyebrow: TrainCoachSettingsPage.eyebrow,
       title: TrainCoachSettingsPage.title,
@@ -191,7 +194,7 @@ class _TrainCoachSettingsPageState
                 title: TrainCoachSettingsPage.toneLabel,
                 detail: tone ?? TrainCoachSettingsPage.notSet,
                 onTap: () =>
-                    Navigator.of(context).pushNamed(intakeAnswersRoute),
+                    Navigator.of(context).pushNamed(IntakePage.answersRoute),
               ),
               TrainInboxRow(
                 icon: const TrainIcon(TrainGlyph.bolt),
@@ -200,7 +203,7 @@ class _TrainCoachSettingsPageState
                     ? TrainCoachSettingsPage.notSet
                     : TrainCoachSettingsPage.pushValue(push),
                 onTap: () =>
-                    Navigator.of(context).pushNamed(intakeAnswersRoute),
+                    Navigator.of(context).pushNamed(IntakePage.answersRoute),
               ),
             ],
           ),

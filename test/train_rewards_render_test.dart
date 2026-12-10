@@ -30,7 +30,7 @@ import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
-import 'package:tracker/train/rewards/rewards_widgets.dart';
+import 'package:tracker/train/widgets/train_words.dart' show weekWords;
 
 import 'render_fonts.dart';
 

@@ -8,7 +8,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart' show programmeWeeks;
-import 'package:tracker/train/settings/loads_draft.dart' show numberWords;
+import 'package:tracker/train/loads.dart' show weightNumber;
 import 'package:tracker/train/settings/settings_edits.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
@@ -277,8 +277,8 @@ class _TrainAboutPageState extends ConsumerState<TrainAboutPage> {
       null => '',
       final double kg =>
         _pounds
-            ? numberWords((kg / kgPerPound).roundToDouble())
-            : numberWords(kg),
+            ? weightNumber((kg / kgPerPound).roundToDouble())
+            : weightNumber(kg),
     },
   );
   bool _saving = false;

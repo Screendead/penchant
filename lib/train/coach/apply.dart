@@ -22,7 +22,7 @@ import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart' show authoredWeekFor;
 import 'package:tracker/train/programme.dart' show snapshotOf;
-import 'package:tracker/train/coach/turn.dart' show weekdayName;
+import 'package:tracker/train/coach/turn.dart' show dateWords, weekdayName;
 
 /// Meals kept, in days.
 const int mealDays = 14;
@@ -390,7 +390,7 @@ String _day(DateTime d) => weekdayName(d);
       );
       tell(
         OutcomeChange(
-          what: 'Week of ${_dateWord(weekStart)}',
+          what: 'Week of ${dateWords(weekStart)}',
           now: sessions.length == 1
               ? '1 session'
               : '${sessions.length} sessions',
@@ -398,7 +398,7 @@ String _day(DateTime d) => weekdayName(d);
       );
       return (
         _withWeek(s, week),
-        '${sessions.length} sessions set for the week of ${_dateWord(weekStart)}',
+        '${sessions.length} sessions set for the week of ${dateWords(weekStart)}',
         null,
       );
 
@@ -681,7 +681,7 @@ String _day(DateTime d) => weekdayName(d);
             VerdictRecord(week: week, grade: grade, at: now, messageId: id),
           ],
         ),
-        'Week of ${_dateWord(week)}: ${grade.letter}',
+        'Week of ${dateWords(week)}: ${grade.letter}',
         ExtraMessage(
           id,
           CoachMessage(
@@ -866,7 +866,7 @@ String _day(DateTime d) => weekdayName(d);
           ],
           nextCommitment: s.nextCommitment + 1,
         ),
-        'Holding you to: $what, by ${_day(by)} ${_dateWord(by)}',
+        'Holding you to: $what, by ${_day(by)} ${dateWords(by)}',
         null,
       );
 
@@ -898,7 +898,7 @@ String _day(DateTime d) => weekdayName(d);
           ),
           nextRetest: s.nextRetest + numbered.length,
         ),
-        'Block set: $weeks weeks from ${_day(start)} ${_dateWord(start)}',
+        'Block set: $weeks weeks from ${_day(start)} ${dateWords(start)}',
         null,
       );
 
@@ -963,23 +963,6 @@ String _price(double price, String currency) {
   }[currency];
   return sign == null ? '$amount $currency' : '$sign$amount';
 }
-
-const List<String> _months = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-String _dateWord(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
 /// The table's sessions of the week starting [monday], as the coach's.
 List<PlannedSession> _tableWeek(

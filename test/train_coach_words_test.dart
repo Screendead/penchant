@@ -66,11 +66,6 @@ void main() {
     );
   });
 
-  test('a load reads in the person’s units', () {
-    expect(loadWords(20, pounds: true), '44 lb');
-    expect(loadWords(12.5), '12.5 kg');
-  });
-
   test('old and new values survive the stored message', () {
     const ActionOutcome o = ActionOutcome(
       type: 'adjust_dose',
@@ -152,16 +147,5 @@ void main() {
     );
     expect(debriefedLog(thread, 1, <SessionLog>[before, later]), isNull);
     expect(debriefedLog(thread, 0, <SessionLog>[match]), isNull);
-  });
-
-  test('days and due dates read plainly', () {
-    final DateTime today = DateTime(2026, 12, 9);
-    expect(chatDayWords(DateTime(2026, 12, 9), today), 'Today');
-    expect(chatDayWords(DateTime(2026, 12, 8), today), 'Yesterday');
-    expect(chatDayWords(DateTime(2026, 12, 7), today), 'Monday 7 December');
-    expect(chatDayWords(DateTime(2025, 12, 7), today), '7 December 2025');
-    expect(dueWords(DateTime(2026, 12, 13), today), 'By Sunday');
-    expect(dueWords(DateTime(2026, 12, 10), today), 'Due tomorrow');
-    expect(dueWords(DateTime(2027, 1, 2), today), 'By 2 January 2027');
   });
 }

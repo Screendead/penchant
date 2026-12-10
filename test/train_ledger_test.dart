@@ -7,6 +7,7 @@ import 'package:tracker/train/coach/ledger_engine.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart' show SessionKind, SessionOutcome;
+import 'package:tracker/train/rewards/rewards_page.dart' show standingRuleWords;
 
 SessionSnapshot snap(String key, {String title = 'Strength A', int min = 30}) =>
     SessionSnapshot(
@@ -99,6 +100,22 @@ List<LedgerEntry> threeAWeek(int weeks) => <LedgerEntry>[
 ];
 
 void main() {
+  test('the record page states the rule each miss cost scores by', () {
+    expect(
+      standingRuleWords(MissCost.full),
+      'A kept session adds 20 and a kept week 20 more. A missed session '
+      'takes 40 and stays owed; making it up wins back 10.',
+    );
+    expect(standingRuleWords(MissCost.light), contains('takes 10'));
+    expect(
+      standingRuleWords(MissCost.none),
+      contains('costs nothing and is not owed; making one up still adds 10'),
+    );
+    expect((standingKept, standingFullWeek, standingMissed), (20, 20, -40));
+    expect((standingMissedLight, standingMadeUp), (-10, 10));
+    expect(missCostFor(const IntakeState()), MissCost.light);
+  });
+
   group('closeDays', () {
     PlannedSession planned(DateTime day, [int n = 1, String key = 'k']) =>
         PlannedSession(ref(day, n), snap(key));

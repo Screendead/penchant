@@ -1,3 +1,7 @@
+import 'package:tracker/data/day.dart';
+import 'package:tracker/formats.dart';
+import 'package:tracker/train/coach/coach_state.dart'
+    show CommitMeasure, Commitment;
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/train/model.dart';
 
@@ -106,21 +110,6 @@ String durationWords(Duration d) {
   return seconds == 0 ? '$minutes min' : '$minutes min $seconds s';
 }
 
-String kindWord(SessionKind kind) => switch (kind) {
-  SessionKind.walk => 'Walk',
-  SessionKind.easy => 'Easy',
-  SessionKind.intervals => 'Intervals',
-  SessionKind.strength => 'Strength',
-  SessionKind.snack => 'Movement snack',
-};
-
-String feltWord(Felt felt) => switch (felt) {
-  Felt.good => 'Good',
-  Felt.fine => 'Fine',
-  Felt.drained => 'Drained',
-  Felt.worse => 'Worse',
-};
-
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
@@ -133,4 +122,41 @@ SessionLog? logFor(ScheduledSession session, List<SessionLog> logs) {
     }
   }
   return null;
+}
+
+/// When a planned session is, in one line: "Today · 6:00 PM",
+/// "Tomorrow · 18:00", "Fri 11 · 6:00 PM".
+String sessionWhenWords(DateTime at, DateTime today, {required bool h24}) {
+  final DateTime day = startOfDay(at);
+  final String name = switch (daysBetween(today, day)) {
+    0 => 'Today',
+    1 => 'Tomorrow',
+    -1 => 'Yesterday',
+    _ => '${formatWeekdayShort(day)} ${day.day}',
+  };
+  return '$name · ${formatTime(at, alwaysUse24HourFormat: h24)}';
+}
+
+/// "Week of 30 Nov".
+String weekWords(DateTime monday) => 'Week of ${formatShortDay(monday)}';
+
+/// What a commitment counts, in words: "2 of 3 sessions".
+String commitmentProgressWords(Commitment c, int have) {
+  final String unit = switch (c.measure) {
+    CommitMeasure.sessions => c.target == 1 ? 'session' : 'sessions',
+    CommitMeasure.workouts => c.target == 1 ? 'workout' : 'workouts',
+    CommitMeasure.minutes => 'min',
+    CommitMeasure.km => 'km',
+  };
+  return '${have.clamp(0, 100000)} of ${c.target} $unit';
+}
+
+/// When a commitment is due, in words: "due today", "due tomorrow",
+/// "by Sunday", "by 3 Jan".
+String commitmentByWords(DateTime by, DateTime today) {
+  final int ahead = daysBetween(startOfDay(today), startOfDay(by));
+  if (ahead == 0) return 'due today';
+  if (ahead == 1) return 'due tomorrow';
+  if (ahead > 1 && ahead < 7) return 'by ${dayWord(by, today)}';
+  return 'by ${formatShortDay(by)}';
 }

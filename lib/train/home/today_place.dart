@@ -13,6 +13,9 @@ import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/debrief/debrief_ask.dart';
+import 'package:tracker/train/debrief/debrief_changes.dart';
+import 'package:tracker/train/debrief/debrief_facts.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
@@ -24,6 +27,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart' show TrainFirstRun;
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/placement.dart' show placementQuestion;
+import 'package:tracker/train/widgets/train_words.dart' show sessionWhenWords;
 
 /// Today: the session, the coach's line, and the one inbox of what waits on
 /// an answer. Every day has a state of its own here: a session to do, one
@@ -686,7 +690,7 @@ class _DoneCardState extends ConsumerState<_DoneCard> {
 }
 
 // The coach's words after the session, what it changed, and the way on.
-class _DebriefCard extends StatelessWidget {
+class _DebriefCard extends ConsumerWidget {
   const _DebriefCard({
     required this.log,
     required this.home,
@@ -698,19 +702,19 @@ class _DebriefCard extends StatelessWidget {
   final TrainActions act;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final DialColors dial = DialColors.of(context);
     final TrainColors train = TrainColors.of(context);
-    final CoachMessage? debrief = home.debriefOf(log);
-    final List<String> changes = <String>[
-      for (final ActionOutcome o
-          in debrief?.outcomes ?? const <ActionOutcome>[])
-        if (o.applied && o.summary != null) o.summary!,
-    ];
-    final bool waiting = home.inbox.any(
-      (InboxItem i) => i.kind == InboxKind.debrief && i.log?.id == log.id,
+    final DebriefAsk? ask = ref.watch(debriefAsksProvider)[log.id];
+    final CoachMessage? debrief =
+        debriefOf(log, home.messages, logs: home.logs) ?? ask?.reply;
+    final DebriefWant want = debriefWant(
+      log,
+      messages: home.messages,
+      now: home.now,
+      coachOn: home.coachUsable,
     );
+    final bool waiting = debrief == null && want != DebriefWant.nothing;
     return TrainCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -731,7 +735,9 @@ class _DebriefCard extends StatelessWidget {
             const SizedBox(height: DialSpace.xs),
             Text(
               debrief?.text ??
-                  (waiting
+                  (ask?.running ?? false
+                      ? 'Your coach is reading your session.'
+                      : want == DebriefWant.feedback
                       ? 'Say how it went and your coach reads the session '
                             'with you.'
                       : 'Your coach has not written about this one yet.'),
@@ -743,42 +749,23 @@ class _DebriefCard extends StatelessWidget {
                     : theme.colorScheme.onSurface,
               ),
             ),
-            for (final String change in changes) ...<Widget>[
-              const SizedBox(height: DialSpace.xs),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: dial.surface2,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      TrainIcon(TrainGlyph.swap, size: 16, color: dial.muted),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          change,
-                          style: DialTypeScale.label.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            if (debrief != null)
+              for (final DebriefChange change in debriefChanges(
+                debrief,
+                messages: home.messages,
+              )) ...<Widget>[
+                const SizedBox(height: DialSpace.xs),
+                DebriefChangeRow(change),
+              ],
             const SizedBox(height: DialSpace.l),
           ],
           Row(
             children: <Widget>[
               if (waiting) ...<Widget>[
                 TrainButton(
-                  label: 'How it went',
+                  label: want == DebriefWant.feedback
+                      ? 'How it went'
+                      : 'Your debrief',
                   kind: TrainButtonKind.outline,
                   expand: false,
                   onPressed: () => act.openDebrief(log.id),
@@ -892,7 +879,7 @@ class _NextCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
-    final String when = SessionPreviewPage.whenWords(
+    final String when = sessionWhenWords(
       session.at,
       today,
       h24: MediaQuery.alwaysUse24HourFormatOf(context),

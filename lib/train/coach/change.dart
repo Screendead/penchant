@@ -6,7 +6,8 @@
 
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/session_spec.dart';
-import 'package:tracker/train/model.dart' show kgPerPound;
+import 'package:tracker/train/loads.dart';
+import 'package:tracker/train/widgets/train_words.dart' show durationWords;
 
 class OutcomeChange {
   const OutcomeChange({required this.what, this.was, required this.now});
@@ -18,34 +19,14 @@ class OutcomeChange {
   final String now;
 }
 
-/// A load as the person reads it: kilograms to two places, or pounds to the
-/// half, without a trailing zero.
-String loadWords(double kg, {bool inPounds = false}) {
-  final double shown = inPounds
-      ? (kg / kgPerPound * 2).round() / 2
-      : (kg * 100).round() / 100;
-  final String number = shown == shown.roundToDouble()
-      ? '${shown.round()}'
-      : '$shown';
-  return '$number ${inPounds ? 'lb' : 'kg'}';
-}
-
 /// A rest between sets, in seconds as a session lists it: "90 s". From five
-/// minutes, as [secondsWords].
+/// minutes, as [durationWords].
 String restWords(int seconds) =>
-    seconds < 300 ? '$seconds s' : secondsWords(seconds);
+    seconds < 300 ? '$seconds s' : durationWords(Duration(seconds: seconds));
 
 /// A step's reps as shown: a range with a dash, "8–12", not the hyphen it is
 /// stored with.
 String repsWords(String reps) => reps.replaceAll('-', '–');
-
-/// "45 s", "20 min", "1 min 30 s".
-String secondsWords(int seconds) {
-  final int minutes = seconds ~/ 60;
-  final int rest = seconds % 60;
-  if (minutes == 0) return '$rest s';
-  return rest == 0 ? '$minutes min' : '$minutes min $rest s';
-}
 
 String _span(num? low, num? high, String Function(num value) word) =>
     low != null && high != null
@@ -72,17 +53,9 @@ String _boundsWords(StepBounds? b, bool inPounds) {
       '${_span(r.low, r.high, (num v) => '${_bare(v)}%')} of max',
     if (b.kg case final Range r)
       _span(
-        r.low == null
-            ? null
-            : inPounds
-            ? (r.low! / kgPerPound * 2).round() / 2
-            : r.low,
-        r.high == null
-            ? null
-            : inPounds
-            ? (r.high! / kgPerPound * 2).round() / 2
-            : r.high,
-        (num v) => '${_bare(v)} ${inPounds ? 'lb' : 'kg'}',
+        r.low == null ? null : shownLoad(r.low!.toDouble(), pounds: inPounds),
+        r.high == null ? null : shownLoad(r.high!.toDouble(), pounds: inPounds),
+        (num v) => '${_bare(v)} ${loadUnit(pounds: inPounds)}',
       ),
     if (b.reps case final Range r)
       _span(r.low, r.high, (num v) => '${_bare(v)} reps'),
@@ -113,14 +86,18 @@ OutcomeChange? doseChange(
   }
   if (was.kg != now.kg) {
     parts.add((
-      was.kg == null ? 'No load' : loadWords(was.kg!, inPounds: inPounds),
-      now.kg == null ? 'No load' : loadWords(now.kg!, inPounds: inPounds),
+      was.kg == null ? 'No load' : loadWords(was.kg!, pounds: inPounds),
+      now.kg == null ? 'No load' : loadWords(now.kg!, pounds: inPounds),
     ));
   }
   if (was.seconds != now.seconds) {
     parts.add((
-      was.seconds == null ? 'None' : secondsWords(was.seconds!),
-      now.seconds == null ? 'None' : secondsWords(now.seconds!),
+      was.seconds == null
+          ? 'None'
+          : durationWords(Duration(seconds: was.seconds!)),
+      now.seconds == null
+          ? 'None'
+          : durationWords(Duration(seconds: now.seconds!)),
     ));
   }
   if (_key(was.zone?.toJson()) != _key(now.zone?.toJson())) {

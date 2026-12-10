@@ -22,6 +22,7 @@ import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/rewards/rewards_widgets.dart';
+import 'package:tracker/train/widgets/train_words.dart' show weekWords;
 import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
