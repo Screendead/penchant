@@ -80,7 +80,7 @@ jobs:
           done > functions/.env.screendead-vice-tracker
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/service-account.json"
           (umask 077 && printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS")
-          # A deploy fails for a region whose build images have no clean-up rule; this is the one us-central1 has.
+          # A deploy fails for a region whose build images have no clean-up rule.
           # Where the rule stands already, or no image store exists yet, it changes nothing.
           tests/firestore-rules/node_modules/.bin/firebase functions:artifacts:setpolicy --location europe-west2 \
             --days 1 --project screendead-vice-tracker --non-interactive --force
