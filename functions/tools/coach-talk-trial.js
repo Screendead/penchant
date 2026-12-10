@@ -21,6 +21,7 @@ const path = require('node:path');
 const Anthropic = require('@anthropic-ai/sdk');
 const talk = require(process.argv[3] ? path.resolve(process.argv[3]) : '../coach_talk.js');
 const { checkTurnReply, validInput } = talk;
+const { turnCost } = require('../coach_talk.js');
 const { CoachSim, weekday } = require('./coach-talk-sim.js');
 
 // How each dumbbell item is loaded: one dumbbell, or one in each hand.
@@ -245,18 +246,6 @@ const TURNS = [
   },
 ];
 
-// Dollars a million tokens: Sonnet 5.5 $2 in, $10 out, reads $0.10; Opus
-// 5.5 $4, $20, $0.20; cache writes 1.25x input. A search is $0.01.
-const PRICES = { 'claude-sonnet-5-5': [2, 10, 0.1], 'claude-opus-5-5': [4, 20, 0.2] };
-function cost(u, model) {
-  const [i, o, r] = PRICES[model] || PRICES['claude-sonnet-5-5'];
-  const searches = u.server_tool_use?.web_search_requests || 0;
-  return (
-    (u.input_tokens * i + (u.cache_creation_input_tokens || 0) * i * 1.25 + (u.cache_read_input_tokens || 0) * r +
-      u.output_tokens * o) / 1e6 + searches * 0.01
-  );
-}
-
 // What the reply checks read from the request beside the menu.
 function checkContext(input) {
   return { caps: input.caps, loads: input.profile?.loads, live: input.live };
@@ -365,7 +354,7 @@ async function main() {
     }
     const t0 = Date.now();
     const result = await runTurn(client, input);
-    const spent = result.usage.reduce((sum, u) => sum + cost(u, result.model), 0);
+    const spent = turnCost(result.usage, result.model) ?? 0;
     total += spent;
     console.log(`\n## ${i} [${input.triggers.join(', ')}] ${stamp} — ${result.model}, ${Date.now() - t0} ms, ${result.rounds} calls, ${result.searches} searches, $${spent.toFixed(4)}`);
     if (turn.text) console.log(`> ${turn.text}`);

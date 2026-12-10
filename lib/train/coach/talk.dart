@@ -329,6 +329,7 @@ class CoachTalk {
         ? CoachReply.fromJson(answer['reply'])
         : null;
     if (reply == null) return const TalkResult.failed(TalkFailure.other);
+    final double? cost = answer is Map ? costIn(answer['cost']) : null;
     final List<CoachAction> actions = turnActions(reply.actions, context);
     final CoachLoads? loads = coachLoads(profile.kit);
     final List<String?> refusals = checkReply(
@@ -427,6 +428,7 @@ class CoachTalk {
         text: reply.message,
         trigger: retryOf ?? ask.triggers.first,
         outcomes: merged,
+        cost: cost,
       ),
     );
     for (final (int i, ExtraMessage m) in done.extra.indexed) {

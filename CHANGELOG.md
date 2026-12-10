@@ -7,6 +7,10 @@ pull request titles (`gh pr list --state merged`).
 
 ## [Unreleased]
 
+### Added
+
+- Each message from your coach shows what it cost to write, beside its time.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

@@ -98,6 +98,7 @@ CoachMessage _coach(
   text: text,
   outcomes: outcomes,
   trigger: trigger,
+  cost: trigger == null ? 0.043 : 0.128,
 );
 
 const IntakeQuestion _asked = IntakeQuestion(

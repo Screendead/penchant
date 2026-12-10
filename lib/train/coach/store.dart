@@ -302,6 +302,7 @@ CoachMessage fitMessage(CoachMessage message) {
     verdictGrade: message.verdictGrade,
     commendation: message.commendation,
     medal: message.medal,
+    cost: message.cost,
   );
   String? text = m.text;
   while (size(m) > maxMessageBytes && text != null && text.length > 1) {
@@ -316,6 +317,7 @@ CoachMessage fitMessage(CoachMessage message) {
       verdictGrade: m.verdictGrade,
       commendation: m.commendation,
       medal: m.medal,
+      cost: m.cost,
     );
   }
   return m;

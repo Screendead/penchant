@@ -437,7 +437,9 @@ exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 120 }, async (request)
     habits: input.habits != null,
     ...(turn.reason === 'api_error' ? { apiStatus: turn.apiStatus, apiError: turn.apiError } : {}),
   });
-  return turn.reason === 'ok' ? { reason: 'ok', reply: turn.reply } : { reason: turn.reason };
+  return turn.reason === 'ok'
+    ? { reason: 'ok', reply: turn.reply, cost: coachTalk.turnCost(turn.usage, turn.model) }
+    : { reason: turn.reason };
 });
 
 // A question about the journal turned into SQL the device runs. Logs the
