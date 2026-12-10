@@ -29,6 +29,8 @@ import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/ui/count_chips.dart';
 import 'package:tracker/train/food/ui/counts_sheet.dart';
+import 'package:tracker/train/food/ui/food_list.dart';
+import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/undo_bar.dart';
 
@@ -121,6 +123,47 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     now: drinkAt,
     act: (WidgetTester t) =>
         _sheet(t, _asked(usuals: const <String, String>{'junk': 'Crisps'})),
+  ),
+  'food-sheet': _Scene(
+    const Homepage(),
+    act: (WidgetTester t) => _sheet(
+      t,
+      FoodSheetView(
+        onPhoto: () {},
+        onSay: () {},
+        foods: <FoodChoice>[
+          FoodChoice(
+            name: 'Energy drink',
+            amount: '500 ml',
+            figures: '235 kcal · 160 mg caffeine',
+            counts: const <CountedHabit>[
+              (habit: 'energy', amount: null),
+              (habit: 'junk', amount: null),
+            ],
+            onTap: () {},
+          ),
+          FoodChoice(
+            name: 'Flat white',
+            amount: '200 ml',
+            figures: '90 kcal · 5.2 g protein · 80 mg caffeine',
+            counts: const <CountedHabit>[(habit: 'coffee', amount: null)],
+            onTap: () {},
+          ),
+          FoodChoice(
+            name: 'Porridge with skyr',
+            amount: 'as this morning',
+            figures: '385 kcal · 30 g protein',
+            onTap: () {},
+          ),
+          FoodChoice(
+            name: 'Chicken wrap',
+            amount: '220 g',
+            figures: '506 kcal · 26 g protein',
+            onTap: () {},
+          ),
+        ],
+      ),
+    ),
   ),
 };
 

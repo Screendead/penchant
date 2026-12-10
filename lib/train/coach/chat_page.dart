@@ -142,6 +142,24 @@ class CoachDraftRequest extends Notifier<String?> {
   }
 }
 
+/// Asks the conversation in front for a photo, once: the food sheet's Photo.
+final coachPhotoAskProvider = NotifierProvider<CoachPhotoAsk, bool>(
+  CoachPhotoAsk.new,
+);
+
+class CoachPhotoAsk extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void request() => state = true;
+
+  bool take() {
+    final bool asked = state;
+    state = false;
+    return asked;
+  }
+}
+
 /// More of the thread than the first page, once the person asks for it.
 final _threadProvider = Provider.autoDispose
     .family<AsyncValue<List<StoredMessage>>, int>(
@@ -308,6 +326,18 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
           selection: TextSelection.collapsed(offset: draft.length),
         );
         _focus.requestFocus();
+      });
+    }, fireImmediately: true);
+    ref.listenManual<bool>(coachPhotoAskProvider, (_, bool asked) {
+      if (!asked) return;
+      _whenInFront(() {
+        if (!ref.read(coachPhotoAskProvider.notifier).take()) return;
+        final PhotoSource? source = ref.read(photoSourceProvider);
+        if (source == null) {
+          _focus.requestFocus();
+        } else {
+          unawaited(_attach(source));
+        }
       });
     }, fireImmediately: true);
   }
