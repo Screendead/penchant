@@ -29,6 +29,7 @@ import 'package:tracker/train/food/ui/pick_food.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/intake/intake_store.dart' show IntakeSave;
 import 'package:tracker/widgets/undo_bar.dart';
+import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 
 const String changeFoodLabel = 'Change';
@@ -129,8 +130,12 @@ ProviderContainer _containerOf(NavigatorState navigator) =>
 OneEvent _events(NavigatorState navigator) =>
     _containerOf(navigator).read(oneEventProvider);
 
-/// Runs [edit] and says [done] with one Undo, or why it was not made.
-Future<bool> sayEdit(
+// For the last edit alone: an earlier one's bar is gone.
+ProviderSubscription<List<RejectedWrite>>? _refusals;
+
+/// Runs [edit] and says [done] with one Undo, or why it was not made, when
+/// this is null.
+Future<EventEdit?> sayEdit(
   ScaffoldMessengerState messenger,
   Future<EventEdit?> Function() edit, {
   required String done,
@@ -143,14 +148,29 @@ Future<bool> sayEdit(
     }
   }
 
+  // The banner names a write the server refuses, so the bar that said it was
+  // made goes: its Undo would undo nothing.
+  final DateTime asked = clock.now();
+  _refusals?.close();
+  _refusals = ProviderScope.containerOf(messenger.context, listen: false)
+      .listen(rejectedWritesProvider, (
+        List<RejectedWrite>? was,
+        List<RejectedWrite> now,
+      ) {
+        if (clock.now().difference(asked) <= undoDuration &&
+            now.length > (was?.length ?? 0) &&
+            messenger.mounted) {
+          messenger.hideCurrentSnackBar();
+        }
+      });
   try {
     final EventEdit? made = await edit();
     if (made == null) {
       say(gone);
-      return false;
+      return null;
     }
     say(done, onUndo: () => unawaited(made.undo()));
-    return true;
+    return made;
   } on CoachStateRefused catch (e) {
     say(switch (e.reason) {
       'no_key' => noJournalKeyMessage,
@@ -161,7 +181,7 @@ Future<bool> sayEdit(
     reportError(e, stack, context: 'while changing a meal');
     say(failed);
   }
-  return false;
+  return null;
 }
 
 /// Chooses the food of entry [entry], of [habit], which has none.
@@ -175,7 +195,7 @@ Future<void> addEntryFood(
   final NavigatorState navigator = Navigator.of(context);
   final FoodAmount? picked = await askForFood(context, title: title);
   if (picked == null || !navigator.mounted) return;
-  final bool made = await sayEdit(
+  final EventEdit? made = await sayEdit(
     messenger,
     () => _events(navigator).setFood(
       entry,
@@ -187,8 +207,13 @@ Future<void> addEntryFood(
     gone: 'That entry is gone.',
   );
   // Asked once, the first time it goes with anything.
-  if (made && picked.food.counts == null && navigator.mounted) {
-    await askCounts(navigator.context, picked.food, habits: <String>[habit]);
+  if (made != null && picked.food.counts == null && navigator.mounted) {
+    await askCounts(
+      navigator.context,
+      picked.food,
+      meal: made.meal,
+      habits: <String>[habit],
+    );
   }
 }
 
@@ -436,7 +461,9 @@ Future<IntakeSave> setHabitUsual(
       usual: counted.usual,
       unshared: counted.unshared,
     );
-    if (saved != IntakeSave.saved) return saved;
+    if (saved == IntakeSave.readOnly || saved == IntakeSave.failed) {
+      return saved;
+    }
   }
   return events.setUsual(
     habit,

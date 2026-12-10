@@ -92,20 +92,18 @@ class FoodEdits {
 
   /// The item at [index] of [meal], which was [was], at [to] of its unit, or
   /// taken out when null.
-  Future<bool> setAmount(
+  Future<void> setAmount(
     LoggedMeal meal,
     int index,
     MealItem was,
     double? to,
-  ) async {
-    return sayEdit(
-      _messenger,
-      () => _events.editItem(meal, index, to),
-      done: to == null
-          ? 'Took out ${was.name}'
-          : '${was.name}: ${amountWords(to, was.unit)}',
-    );
-  }
+  ) => sayEdit(
+    _messenger,
+    () => _events.editItem(meal, index, to),
+    done: to == null
+        ? 'Took out ${was.name}'
+        : '${was.name}: ${amountWords(to, was.unit)}',
+  );
 
   Future<void> deleteMeal(LoggedMeal meal) => sayEdit(
     _messenger,

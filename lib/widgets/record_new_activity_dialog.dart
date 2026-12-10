@@ -203,7 +203,13 @@ class _RecordNewActivityDialogState
       messenger,
       synced: synced,
       onUndo: () => undoLog(messenger, writes, rejected, written, entry),
-      event: tapBar(navigator.context, event, vice: vice, coachHas: coachHas),
+      event: tapBar(
+        navigator.context,
+        event,
+        vice: vice,
+        amount: typed,
+        coachHas: coachHas,
+      ),
     );
   }
 
