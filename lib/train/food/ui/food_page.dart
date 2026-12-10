@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -21,6 +22,7 @@ import 'package:tracker/train/food/ui/day_nutrients.dart';
 import 'package:tracker/train/food/ui/food_calendar.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
+import 'package:tracker/train/food/ui/food_sheet.dart';
 import 'package:tracker/train/food/ui/food_trends.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/food/ui/tell_coach.dart';
@@ -56,6 +58,7 @@ class FoodPage extends ConsumerStatefulWidget {
       'Tell your coach what you ate, with a photo of the label if there is '
       'one.';
   static const String tellCoach = 'Tell your coach';
+  static const String logFood = 'Log food';
   static const String estimateNote =
       '$estimateMark marks an estimate, or a total with one in it.';
   static const String failed = 'Your meals didn’t load';
@@ -202,21 +205,40 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         onDay: (DateTime d) => _goTo(d == today ? null : d),
       ),
       const SizedBox(height: DialSpace.l),
-      if (day.meals.isEmpty)
+      if (day.meals.isEmpty) ...<Widget>[
         TrainNotice(
           icon: const TrainIcon(TrainGlyph.food),
           title: FoodPage.emptyTitle,
           body: FoodPage.emptyBody,
           action: FoodPage.tellCoach,
           onAction: () => tellCoach(Navigator.of(context)),
-        )
-      else
+        ),
+        if (shown == today) ...<Widget>[
+          const SizedBox(height: DialSpace.m),
+          TrainButton(
+            label: FoodPage.logFood,
+            kind: TrainButtonKind.outline,
+            icon: const StrokeIcon(DialGlyph.plus),
+            onPressed: () => unawaited(showFoodSheet(context)),
+          ),
+        ],
+      ] else
         TrainColumns(
           main: <Widget>[
             DayEnergyCard(day: day, guide: _guide),
             if (day.anyEst) const FoodFoot(FoodPage.estimateNote),
             const SizedBox(height: DialSpace.xl),
-            const TrainSectionLabel('Meals'),
+            TrainSectionLabel(
+              'Meals',
+              trailing: shown == today
+                  ? TrainRoundButton(
+                      icon: const StrokeIcon(DialGlyph.plus),
+                      tooltip: FoodPage.logFood,
+                      size: 32,
+                      onPressed: () => unawaited(showFoodSheet(context)),
+                    )
+                  : null,
+            ),
             DayMeals(key: ValueKey<DateTime>(shown), day: day, opened: _meal),
             const SizedBox(height: DialSpace.xl),
           ],

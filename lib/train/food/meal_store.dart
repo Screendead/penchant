@@ -92,14 +92,34 @@ class FirestoreMealStore implements MealStore {
         .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .asyncMap((QuerySnapshot<Map<String, dynamic>> snapshot) async {
-          return <LoggedMeal>[
-            for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                in snapshot.docs)
-              ?await _open(opener, doc.id, doc.data()),
-          ];
-        });
+        .asyncMap(
+          (QuerySnapshot<Map<String, dynamic>> snapshot) =>
+              _openAll(opener, snapshot),
+        );
   }
+
+  /// [watch]'s meals once, from this device or from the server alone.
+  Future<List<LoggedMeal>> since(
+    String uid,
+    DateTime since, {
+    required bool server,
+  }) async => _openAll(
+    SealedOpener(_sealer),
+    await _firestore
+        .collection('meals')
+        .where('ownerID', isEqualTo: uid)
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+        .orderBy('createdAt', descending: true)
+        .get(GetOptions(source: server ? Source.server : Source.cache)),
+  );
+
+  Future<List<LoggedMeal>> _openAll(
+    SealedOpener opener,
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) async => <LoggedMeal>[
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snapshot.docs)
+      ?await _open(opener, doc.id, doc.data()),
+  ];
 
   Future<LoggedMeal?> _open(
     SealedOpener opener,

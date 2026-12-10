@@ -6,11 +6,12 @@ import 'package:tracker/data/free_text_triggers.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
-import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/widgets/amount_fields.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
+import 'package:tracker/one_event/one_event.dart';
+import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
@@ -55,9 +56,12 @@ class RecordNewActivityDialog extends ConsumerStatefulWidget {
     ScaffoldMessengerState messenger, {
     required bool synced,
     required VoidCallback onUndo,
+    EventBar? event,
   }) => undo_bar.showUndoBar(
     messenger,
     TextSpan(text: synced ? recordedMessage : queuedMessage),
+    detail: event?.detail,
+    steps: event?.steps ?? const <undo_bar.BarStep>[],
     onUndo: onUndo,
   );
 
@@ -133,7 +137,6 @@ class _RecordNewActivityDialogState
         ? null
         : StrengthField.typed(strengthController.text);
     final num typed = parseAmount(quantityController.text)!;
-    final StoredMeasure measure = storedMeasure(typed);
     final String entry = describeActivity(
       vice.name,
       vice.unit,
@@ -143,26 +146,24 @@ class _RecordNewActivityDialogState
     );
 
     final FreeTextTriggers freeText = ref.read(freeTextTriggersProvider);
-    final bool synced;
-
-    try {
-      synced = await rejected.settle(
-        writes.recordActivity(
-          activityID,
-          ownerID: user.uid,
-          viceID: vice.id,
-          quantity: measure.quantity,
-          amount: measure.amount,
-          createdAt: date,
+    final LoggedEvent event = ref
+        .read(oneEventProvider)
+        .tap(
+          id: activityID,
+          vice: vice,
+          amount: typed,
+          at: date,
+          via: LoggedVia.sheet,
           triggers: triggers,
           urge: urge,
           note: note,
-          loggedVia: LoggedVia.sheet,
           abv: strength?.unit.alcohol == true ? own : null,
           caffeineMg: strength?.unit.alcohol == false ? own : null,
-        ),
-        'Not saved: $entry',
-      );
+        );
+    final bool synced;
+
+    try {
+      synced = await rejected.settle(event.sent!, 'Not saved: $entry');
       countFreeTextUses(freeText, user.uid, triggers);
     } on FirebaseException catch (e, stack) {
       reportError(e, stack, context: 'while recording an activity');
@@ -189,11 +190,18 @@ class _RecordNewActivityDialogState
     }
 
     final String written = activityID;
-    Navigator.of(context).pop();
+    final NavigatorState navigator = Navigator.of(context)..pop();
+    // Read on this device, so it is there at once or not worth waiting for.
+    final CoachHas? coachHas = await event.coachHas.timeout(
+      const Duration(milliseconds: 400),
+      onTimeout: () => null,
+    );
+    if (!messenger.mounted || !navigator.mounted) return;
     RecordNewActivityDialog.showRecorded(
       messenger,
       synced: synced,
       onUndo: () => undoLog(messenger, writes, rejected, written, entry),
+      event: tapBar(navigator.context, event, vice: vice, coachHas: coachHas),
     );
   }
 

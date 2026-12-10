@@ -7,8 +7,13 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/food/ui/change_food_sheet.dart';
+import 'package:tracker/train/food/ui/count_chips.dart';
+import 'package:tracker/train/food/ui/event_flow.dart';
+import 'package:tracker/train/food/ui/event_words.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_figures_page.dart';
@@ -175,6 +180,7 @@ class _FoodRow extends StatelessWidget {
                     children: <Widget>[
                       Text(food.name, style: foodTitle(context)),
                       Text(detail, style: foodSmall(context)),
+                      CountChips(habitsOf(food), gap: 3),
                     ],
                   ),
                 ),
@@ -300,6 +306,8 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
           ),
         ),
         const SizedBox(height: DialSpace.m),
+        _Counts(food: food),
+        const SizedBox(height: DialSpace.m),
         TrainButton(
           label: FoodDetail.correct,
           kind: TrainButtonKind.outline,
@@ -321,6 +329,83 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
         const FoodFoot(FoodDetail.pastMeals),
         const SizedBox(height: DialSpace.xl),
       ],
+    );
+  }
+}
+
+/// What the food counts as, and the habits it is the usual of; a tap
+/// changes both.
+class _Counts extends ConsumerWidget {
+  const _Counts({required this.food});
+
+  final Food food;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<CountedHabit> counted = <CountedHabit>[
+      for (final HabitAmount h in food.counts?.habits ?? const <HabitAmount>[])
+        (habit: h.habit, amount: h.amount),
+    ];
+    final String names = countedNames(ref, counted);
+    final String usual = countedNames(ref, <CountedHabit>[
+      for (final MapEntry<String, Usual> u
+          in ref.watch(coachStateProvider).value?.usuals.entries ??
+              const <MapEntry<String, Usual>>[])
+        if (u.value.food.toLowerCase() == food.name.toLowerCase())
+          (habit: u.key, amount: null),
+    ]);
+    return TrainCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () => unawaited(askCounts(context, food)),
+        child: MergeSemantics(
+          child: Semantics(
+            button: true,
+            child: Padding(
+              padding: const EdgeInsets.all(DialSpace.m),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          ChangeFoodSheet.countsAs,
+                          style: foodTitle(context),
+                        ),
+                        Text(
+                          food.counts == null
+                              ? 'Not asked yet'
+                              : names.isEmpty
+                              ? ChangeFoodSheet.nothing
+                              : '${amountFigure(food.counts!.size)} '
+                                    '${food.unit.name} is',
+                          style: foodSmall(context),
+                        ),
+                        CountChips(counted, gap: 3),
+                        if (usual.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              'Your usual for $usual',
+                              style: foodSmall(context),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  StrokeIcon(
+                    DialGlyph.pencil,
+                    size: 16,
+                    color: foodSmall(context).color,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
