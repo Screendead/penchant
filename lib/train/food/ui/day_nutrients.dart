@@ -130,9 +130,8 @@ class DayNutrients extends StatelessWidget {
       '“80% known” means that food with 80% of the day’s energy gives the '
       'figure. The rest doesn’t say.';
   static const String referenceNote =
-      'Set against UK reference intakes for a day, enough for nearly '
-      'everyone; EU ones for vitamins E and K, biotin, pantothenic acid and '
-      'manganese.';
+      'Set against the UK’s recommended daily intakes, or the EU’s for '
+      'vitamins E and K, pantothenic acid, biotin and manganese.';
 
   @override
   Widget build(BuildContext context) => Column(

@@ -575,8 +575,9 @@ figure with an estimate in it starts with `~`. *Trends*: the average is over day
 an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
 correcting, deleting. It goes back `mealLogDays`, all the log follows. Every write goes through `FoodEdits`: an amount
 or a delete through `MealStore`, with Undo (a deleted meal comes back under its own id and `createdAt`), a food through
-`intakeStoreProvider` as an edit to the food as it is by then; each says when it was refused or is waiting for a
-connection. Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
+`intakeStoreProvider` as an edit to the food as it is by then. Each says when the device refused it, and a food's when
+it waits for a connection; a meal the server refuses later is only reported (`MealStore.write`), and the meal returns to
+what it was without a word. Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
 coach's own check, in plain words (`foodTrouble`). Meals from an older build's `coachState.meals` are read-only. Until
 the journal key loads the page shows loading, never an empty day.
 

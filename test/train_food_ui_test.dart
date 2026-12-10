@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/food.dart';
@@ -16,6 +17,8 @@ import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_figures_page.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/train_page.dart';
 
 import 'fake_intake_store.dart';
 import 'train_food_ui_fixtures.dart';
@@ -41,7 +44,13 @@ Future<void> _pump(
         store: store,
         foods: foodStore,
       ),
-      child: MaterialApp(theme: appTheme(Brightness.light), home: home),
+      child: MaterialApp(
+        theme: appTheme(Brightness.light),
+        home: home,
+        routes: <String, WidgetBuilder>{
+          TrainPage.routeOf(TrainPlace.coach): (_) => const Text('coach place'),
+        },
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -163,6 +172,32 @@ void main() {
       expect(find.text(FoodEdits.tooLong), findsOneWidget);
       expect(find.text('Undo'), findsNothing);
       await tester.pumpAndSettle();
+    });
+  });
+
+  testWidgets('an empty day leads to the coach, ready to type', (
+    WidgetTester tester,
+  ) async {
+    await withClock(Clock.fixed(foodNow), () async {
+      await _pump(
+        tester,
+        Builder(
+          builder: (BuildContext context) => TextButton(
+            onPressed: () => FoodPage.open(context),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(FoodPage)),
+      );
+      await tester.tap(find.text(FoodPage.tellCoach));
+      await tester.pumpAndSettle();
+      expect(find.byType(FoodPage), findsNothing);
+      expect(find.text('coach place'), findsOneWidget);
+      expect(container.read(coachDraftProvider), isNotNull);
     });
   });
 
