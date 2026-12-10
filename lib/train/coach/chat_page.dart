@@ -1353,54 +1353,19 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
   @override
   Widget build(BuildContext context) {
     final ActionOutcome o = widget.outcome;
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors dial = DialColors.of(context);
-    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final bool refused = !o.applied;
-    final Color glyph = refused
-        ? (refusedForUpdate(o) ? scheme.onSurface : scheme.error)
-        : dial.muted;
     final String? hint = outcomeHint(o);
-    final String? was = o.was;
-    final String? now = o.now;
+    // A change that carries its values names the thing; any other, the
+    // line that says what was done.
+    final String? thing = o.applied && o.was != null && o.now != null
+        ? o.what
+        : null;
     final IntakeQuestion? q = widget.question;
     final IntakeAnswer? answered = q == null ? null : widget.answers[q.id];
 
-    final TextStyle line = DialTypeScale.label.copyWith(
-      fontSize: 14,
-      height: 19 / 14,
-      color: refused ? dial.muted : scheme.onSurface,
-    );
-    final List<Widget> under = <Widget>[
-      if (was != null && now != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                was,
-                semanticsLabel: 'was $was',
-                style: DialTypeScale.bodyS.copyWith(
-                  color: dial.muted,
-                  decoration: TextDecoration.lineThrough,
-                  decorationColor: dial.muted,
-                ),
-              ),
-              Text(
-                now,
-                semanticsLabel: 'now $now',
-                style: DialTypeScale.label.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
+    final List<Widget> below = <Widget>[
       if (hint != null)
         Padding(
           padding: const EdgeInsets.only(top: 2),
@@ -1436,52 +1401,25 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
         ),
     ];
 
-    final List<Widget> actions = <Widget>[
-      if (o.link case final String link when o.applied)
-        _RowAction(
-          label: _copied ? 'Link copied' : 'Copy link',
-          onTap: () => _copy(link),
-        ),
-      if (widget.undo case final String id)
-        _RowAction(label: 'Undo', onTap: _working ? null : () => _undo(id)),
-    ];
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: dial.surface2,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(left: 12, right: actions.isEmpty ? 12 : 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: TrainIcon(_glyphFor(o), size: 16, color: glyph),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: 12,
-                  bottom: stacked && actions.isNotEmpty ? 2 : 12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(outcomeLine(o), style: line),
-                    ...under,
-                    if (stacked && actions.isNotEmpty)
-                      Wrap(spacing: 4, children: actions),
-                  ],
-                ),
-              ),
-            ),
-            if (!stacked && actions.isNotEmpty) ...actions,
-          ],
-        ),
-      ),
+    return TrainChangeRow(
+      what: thing ?? outcomeLine(o),
+      was: thing == null ? null : o.was,
+      now: thing == null ? null : o.now,
+      glyph: _glyphFor(o),
+      glyphColor: refused
+          ? (refusedForUpdate(o) ? scheme.onSurface : scheme.error)
+          : null,
+      quiet: refused,
+      below: below,
+      actions: <Widget>[
+        if (o.link case final String link when o.applied)
+          _RowAction(
+            label: _copied ? 'Link copied' : 'Copy link',
+            onTap: () => _copy(link),
+          ),
+        if (widget.undo case final String id)
+          _RowAction(label: 'Undo', onTap: _working ? null : () => _undo(id)),
+      ],
     );
   }
 }

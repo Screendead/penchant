@@ -22,6 +22,9 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/debrief/debrief_ask.dart'
+    show DebriefAsk, debriefAsksProvider;
+import 'package:tracker/train/debrief/debrief_facts.dart' show wantsFeedback;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart' show snapshotOf, variantName;
@@ -96,6 +99,11 @@ class ProactiveTurn {
 ///
 /// An occasion counts as done once any proactive coach message is written
 /// on or after its start, since one turn answers every trigger due with it.
+///
+/// While a session still waits for the person's word on it
+/// ([wantsFeedback]), only a tapped notice is due: the debrief asks the
+/// session's turn once they have answered, and a turn before then would
+/// answer it unheard.
 ProactiveTurn? dueTurn({
   required CoachState state,
   required List<CoachMessage> messages,
@@ -126,6 +134,9 @@ ProactiveTurn? dueTurn({
   }
 
   final Set<CoachTrigger> due = <CoachTrigger>{?tapped};
+  if (logs.any((SessionLog l) => wantsFeedback(l, now))) {
+    return tapped == null ? null : ProactiveTurn(<CoachTrigger>[tapped]);
+  }
 
   final DateTime? finished = state.intake.reaskedAt ?? state.intake.finishedAt;
   if (finished != null &&
@@ -422,7 +433,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       _failed = 0;
     }
     final ProactiveTurn? turn =
-        !ask || talk.busy || ref.read(coachCallProvider) == null
+        !ask || _turnTaken(talk) || ref.read(coachCallProvider) == null
         ? null
         : dueTurn(
             state: read,
@@ -494,7 +505,9 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       ]);
     }
 
-    if (turn == null || !ref.mounted) return;
+    // Read again after the waits above: a turn that went meanwhile, the
+    // debrief's included, may be the one that answers these occasions.
+    if (turn == null || !ref.mounted || _turnTaken(talk)) return;
     state = ProactiveView(running: true, ask: turn.ask);
     TalkResult result;
     try {
@@ -511,6 +524,11 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       state = ProactiveView(ask: turn.ask, failure: result.failure);
     }
   }
+
+  // A turn is in flight, or the debrief is waiting to ask for one.
+  bool _turnTaken(CoachTalk talk) =>
+      talk.busy ||
+      ref.read(debriefAsksProvider).values.any((DebriefAsk a) => a.running);
 
   Future<List<HealthWorkout>?> _workouts(CoachState s, DateTime now) async {
     try {

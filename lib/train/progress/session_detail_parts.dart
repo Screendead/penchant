@@ -8,6 +8,7 @@ import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/debrief/debrief_changes.dart';
 import 'package:tracker/train/debrief/debrief_words.dart';
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
@@ -839,92 +840,25 @@ class DetailSaid extends StatelessWidget {
   }
 }
 
-/// One thing the coach changed. With [was] and [now] it reads as the old
-/// value struck through beside the new; with only [what], as a line.
-class TrainChangeRow extends StatelessWidget {
-  const TrainChangeRow(this.what, {super.key, this.was, this.now});
-
-  final String what;
-  final String? was;
-  final String? now;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DialColors dial = DialColors.of(context);
-    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final Widget name = Text(
-      what,
-      style: DialTypeScale.label.copyWith(
-        fontSize: 14,
-        color: theme.colorScheme.onSurface,
-      ),
-    );
-    final List<Widget> values = <Widget>[
-      if (was != null)
-        Text(
-          was!,
-          style: DialTypeScale.bodyS.copyWith(
-            color: dial.muted,
-            decoration: TextDecoration.lineThrough,
-          ),
-        ),
-      if (now != null)
-        Text(
-          now!,
-          style: DialTypeScale.label.copyWith(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-    ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: dial.surface2,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: <Widget>[
-            TrainIcon(TrainGlyph.swap, size: 16, color: dial.muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: stacked && values.isNotEmpty
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        name,
-                        Wrap(spacing: 8, children: values),
-                      ],
-                    )
-                  : name,
-            ),
-            if (!stacked)
-              for (final Widget v in values) ...<Widget>[
-                const SizedBox(width: 8),
-                v,
-              ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The coach's words after the session, and what it changed.
 class DetailDebrief extends StatelessWidget {
-  const DetailDebrief({super.key, required this.message});
+  const DetailDebrief({
+    super.key,
+    required this.message,
+    this.messages = const <CoachMessage>[],
+  });
 
   final CoachMessage message;
 
+  /// The chat's messages, to show which changes were undone since.
+  final List<CoachMessage> messages;
+
   @override
   Widget build(BuildContext context) {
-    final List<String> changes = <String>[
-      for (final ActionOutcome o in message.outcomes)
-        if (o.applied && o.summary != null) o.summary!,
-    ];
+    final List<DebriefChange> changes = debriefChanges(
+      message,
+      messages: messages,
+    );
     final String? text = message.text?.trim();
     return TrainCard(
       child: Column(
@@ -932,9 +866,10 @@ class DetailDebrief extends StatelessWidget {
         children: <Widget>[
           if (text != null && text.isNotEmpty)
             Text(text, style: _body(context)),
-          for (final (int i, String change) in changes.indexed) ...<Widget>[
+          for (final (int i, DebriefChange change)
+              in changes.indexed) ...<Widget>[
             SizedBox(height: i == 0 ? 12 : 6),
-            TrainChangeRow(change),
+            DebriefChangeRow(change),
           ],
         ],
       ),

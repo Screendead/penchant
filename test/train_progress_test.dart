@@ -19,7 +19,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/progress/progress_data.dart';
 import 'package:tracker/train/progress/session_chart.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
-import 'package:tracker/train/progress/session_words.dart';
+import 'package:tracker/train/debrief/debrief_facts.dart' show debriefOf;
 import 'package:tracker/train/progress/set_fix_sheet.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/session_heart.dart';
@@ -376,12 +376,12 @@ void main() {
     expect(
       debriefOf(
         first,
-        <SessionLog>[first, second],
         <CoachMessage>[
           coach(DateTime(2026, 12, 9, 17)),
           coach(DateTime(2026, 12, 9, 18, 1), trigger: CoachTrigger.message),
           after,
         ],
+        logs: <SessionLog>[first, second],
       ),
       same(after),
     );
@@ -390,8 +390,8 @@ void main() {
     expect(
       debriefOf(
         first,
-        <SessionLog>[first, second],
         <CoachMessage>[coach(DateTime(2026, 12, 9, 20, 1))],
+        logs: <SessionLog>[first, second],
       ),
       isNull,
     );

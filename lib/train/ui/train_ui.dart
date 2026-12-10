@@ -3,6 +3,7 @@
 export 'package:tracker/design/train_theme.dart';
 export 'train_buttons.dart';
 export 'train_card.dart';
+export 'train_change.dart';
 export 'train_glyphs.dart';
 export 'train_motion.dart';
 export 'train_numbers.dart';

@@ -17,6 +17,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/apply.dart';
+import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -125,7 +126,7 @@ class TrainActions {
   /// The Coach place: ready to type with [compose], and with the turn a tap
   /// asks for with [tapped].
   void openCoach({bool compose = false, CoachTrigger? tapped}) {
-    if (compose) ref.read(coachComposeProvider.notifier).request();
+    if (compose) ref.read(coachDraftProvider.notifier).request();
     go(TrainPlace.coach);
     if (tapped != null) {
       unawaited(ref.read(proactiveCoachProvider.notifier).open(tapped: tapped));

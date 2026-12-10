@@ -14,7 +14,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
-import 'package:tracker/train/coach/coach_place.dart';
+import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -33,14 +33,13 @@ import 'package:tracker/train/debrief/debrief_vitals.dart';
 import 'package:tracker/train/debrief/debrief_words.dart';
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/heart.dart';
-import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/session_heart.dart';
-import 'package:tracker/train/settings/train_settings_page.dart';
+import 'package:tracker/train/train_page.dart' show TrainPage;
 import 'package:tracker/train/ui/train_ui.dart';
 
 enum _Part { done, feedback, coach }
@@ -160,30 +159,22 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
     });
   }
 
+  // The Coach place, ready to type: Train's home under the debrief goes
+  // there; with none under it, one opens there.
   void _reply() {
     final NavigatorState navigator = Navigator.of(context);
     final Route<Object?>? here = ModalRoute.of(context);
-    navigator.push(
-      MaterialPageRoute<void>(
-        builder: (BuildContext context) => CoachPlace(
-          shell: TrainShell(
-            // Another place is Train's home: leave the debrief for it.
-            onPlace: (TrainPlace place) {
-              if (place == TrainPlace.coach) return;
-              ref.read(debriefLeftForProvider.notifier).go(place);
-              navigator.popUntil((Route<Object?> r) => r == here || r.isFirst);
-              if (here != null && here.isCurrent) navigator.maybePop();
-            },
-            onSettings: () => navigator.push(
-              MaterialPageRoute<void>(
-                builder: (BuildContext context) => const TrainSettingsPage(),
-              ),
-            ),
-            onBack: navigator.maybePop,
-          ),
-        ),
-      ),
-    );
+    ref.read(coachDraftProvider.notifier).request();
+    ref.read(debriefLeftForProvider.notifier).go(TrainPlace.coach);
+    bool home = false;
+    navigator.popUntil((Route<Object?> r) {
+      if (r == here) return false;
+      home = TrainPage.isHome(r.settings.name);
+      return home || r.isFirst;
+    });
+    if (!home) {
+      unawaited(navigator.pushNamed(TrainPage.routeOf(TrainPlace.coach)));
+    }
   }
 
   int? _before(RewardsInputs inputs, SessionLog log) {

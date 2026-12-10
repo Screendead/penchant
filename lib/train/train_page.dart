@@ -10,6 +10,8 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
 import 'package:tracker/train/coach/proactive.dart';
+import 'package:tracker/train/debrief/debrief_ask.dart'
+    show debriefLeftForProvider;
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/plan_place.dart';
@@ -71,12 +73,19 @@ class _TrainPageState extends ConsumerState<TrainPage> {
   TrainPlace? _asked;
   bool _awarding = false;
 
+  // The coach's open waits until this home is the page in front, so that it
+  // never starts a turn under a debrief or a session.
+  bool _coachOpened = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
     _navigator = Navigator.maybeOf(context);
-    if (_started) return;
+    if (_started) {
+      if (!_second) _openCoachWhenInFront();
+      return;
+    }
     _started = true;
     final _TrainPageState? open = _open;
     // A home that was popped, or whose navigator was replaced, may not be
@@ -124,8 +133,17 @@ class _TrainPageState extends ConsumerState<TrainPage> {
         setState(() => _asked = null);
       }
       unawaited(ref.read(trainWatchProvider.notifier).refreshCompleted());
-      unawaited(ref.read(proactiveCoachProvider.notifier).open());
+      _openCoachWhenInFront();
     });
+    // A debrief closed over the home: the place it was left for.
+    ref.listenManual<TrainPlace?>(debriefLeftForProvider, (_, TrainPlace? to) {
+      if (to == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(debriefLeftForProvider.notifier).clear();
+        ref.read(trainPlaceProvider.notifier).go(to);
+      });
+    }, fireImmediately: true);
     ref.listenManual<CoachTrigger?>(
       pendingCoachOpenProvider,
       (_, _) => _openPendingCoach(),
@@ -138,6 +156,12 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       ),
       fireImmediately: true,
     );
+  }
+
+  void _openCoachWhenInFront() {
+    if (_coachOpened || !(_route?.isCurrent ?? true)) return;
+    _coachOpened = true;
+    unawaited(ref.read(proactiveCoachProvider.notifier).open());
   }
 
   @override

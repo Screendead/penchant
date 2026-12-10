@@ -1,6 +1,5 @@
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/bounds.dart';
-import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/loads.dart';
@@ -147,36 +146,4 @@ String breachBody(
       'The session’s own rule decided: ${verdictWords(breach.verdict)}.',
   };
   return '$measured in $step$against. $decided';
-}
-
-/// The coach's message that followed [log]: the first it wrote after a
-/// session once the log was saved, unless another session was logged in
-/// between (the message then answers that one). [logs] is every log;
-/// [messages] in any order.
-CoachMessage? debriefOf(
-  SessionLog log,
-  List<SessionLog> logs,
-  List<CoachMessage> messages,
-) {
-  final DateTime? saved = log.loggedAt;
-  if (saved == null) return null;
-  CoachMessage? first;
-  for (final CoachMessage m in messages) {
-    if (m.role != MessageRole.coach ||
-        m.trigger != CoachTrigger.afterSession ||
-        m.at.isBefore(saved)) {
-      continue;
-    }
-    if (first == null || m.at.isBefore(first.at)) first = m;
-  }
-  if (first == null) return null;
-  final DateTime at = first.at;
-  final bool later = logs.any(
-    (SessionLog l) =>
-        l.id != log.id &&
-        l.loggedAt != null &&
-        l.loggedAt!.isAfter(saved) &&
-        !l.loggedAt!.isAfter(at),
-  );
-  return later ? null : first;
 }

@@ -14,6 +14,7 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/debrief/debrief_facts.dart' show debriefOf;
 import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/progress/session_chart.dart';
@@ -234,10 +235,13 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> {
 
     final List<StoredMessage> messages =
         ref.watch(coachMessagesProvider).value ?? const <StoredMessage>[];
+    final List<CoachMessage> said = <CoachMessage>[
+      for (final StoredMessage m in messages) m.message,
+    ];
     final CoachMessage? debrief = debriefOf(
       log,
-      ref.watch(everySessionLogProvider).value ?? <SessionLog>[log],
-      <CoachMessage>[for (final StoredMessage m in messages) m.message],
+      said,
+      logs: ref.watch(everySessionLogProvider).value ?? <SessionLog>[log],
     );
     final bool offline = ref.watch(offlineProvider).value ?? false;
 
@@ -293,7 +297,7 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> {
         if (debrief != null) ...<Widget>[
           const SizedBox(height: DialSpace.xl),
           const TrainSectionLabel('Your coach’s debrief'),
-          DetailDebrief(message: debrief),
+          DetailDebrief(message: debrief, messages: said),
         ],
         const SizedBox(height: DialSpace.xl),
         Center(

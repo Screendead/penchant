@@ -42,6 +42,21 @@ bool saidAnything(SessionLog log) =>
     log.effort != null ||
     log.feltAfter != null;
 
+/// Whether [log] still waits for the person's word on it at [now]: it
+/// happened, it is fresh, and they have said nothing. While one does, the
+/// coach opens no turn of its own (`dueTurn`): the debrief asks for the
+/// session's answer once they have spoken.
+bool wantsFeedback(SessionLog log, DateTime now) =>
+    _fresh(log, now) && !saidAnything(log);
+
+// The session happened and was logged under [debriefFreshFor] ago.
+bool _fresh(SessionLog log, DateTime now) {
+  final DateTime? at = log.loggedAt;
+  return log.outcome != SessionOutcome.skipped &&
+      at != null &&
+      now.difference(at) < debriefFreshFor;
+}
+
 /// Whether the coach has written since [log] was saved: the rule
 /// `dueTurn` asks an `afterSession` turn by, so the page and Train's open
 /// never both ask for one session.
@@ -57,8 +72,13 @@ bool coachSpokeSince(SessionLog log, Iterable<CoachMessage> messages) {
 /// that an `afterSession` turn wrote, or, with none, the first coach message
 /// after it when that came from a turn the coach opened itself (one turn
 /// answers every occasion due with it). Null when there is none among
-/// [messages], which hold only the chat's latest.
-CoachMessage? debriefOf(SessionLog log, Iterable<CoachMessage> messages) {
+/// [messages], which hold only the chat's latest, or when another of [logs]
+/// was saved between the two: the message then answers that session.
+CoachMessage? debriefOf(
+  SessionLog log,
+  Iterable<CoachMessage> messages, {
+  Iterable<SessionLog> logs = const <SessionLog>[],
+}) {
   final DateTime? at = log.loggedAt;
   if (at == null) return null;
   final List<CoachMessage> since = <CoachMessage>[
@@ -66,13 +86,28 @@ CoachMessage? debriefOf(SessionLog log, Iterable<CoachMessage> messages) {
       if (m.role == MessageRole.coach && m.trigger != null && m.at.isAfter(at))
         m,
   ]..sort((CoachMessage a, CoachMessage b) => a.at.compareTo(b.at));
+  CoachMessage? found;
   for (final CoachMessage m in since) {
-    if (m.trigger == CoachTrigger.afterSession) return m;
+    if (m.trigger == CoachTrigger.afterSession) {
+      found = m;
+      break;
+    }
   }
-  final CoachMessage? first = since.firstOrNull;
-  return first != null && proactiveTriggers.contains(first.trigger)
-      ? first
-      : null;
+  if (found == null) {
+    final CoachMessage? first = since.firstOrNull;
+    if (first == null || !proactiveTriggers.contains(first.trigger)) {
+      return null;
+    }
+    found = first;
+  }
+  final DateTime answered = found.at;
+  final bool later = logs.any(
+    (SessionLog l) =>
+        l.id != log.id &&
+        (l.loggedAt?.isAfter(at) ?? false) &&
+        !l.loggedAt!.isAfter(answered),
+  );
+  return later ? null : found;
 }
 
 /// Whether a debrief can still be asked for [log]: it happened, and it is
@@ -92,12 +127,7 @@ DebriefWant debriefWant(
   required DateTime now,
   required bool coachOn,
 }) {
-  final DateTime? at = log.loggedAt;
-  if (log.outcome == SessionOutcome.skipped ||
-      at == null ||
-      now.difference(at) >= debriefFreshFor) {
-    return DebriefWant.nothing;
-  }
+  if (!_fresh(log, now)) return DebriefWant.nothing;
   if (!saidAnything(log)) return DebriefWant.feedback;
   return coachOn && !coachSpokeSince(log, messages)
       ? DebriefWant.debrief
