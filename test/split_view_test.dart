@@ -24,6 +24,7 @@ import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
+import 'package:tracker/widgets/place_bar.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';
@@ -111,19 +112,20 @@ bool _chipSelected(WidgetTester tester, String name) => tester
 Rect _rectOf(WidgetTester tester, Finder finder) => tester.getRect(finder);
 
 void main() {
-  testWidgets('below 900 pt Today is the phone layout, with Trends as a '
+  testWidgets('below 840 pt Today is the phone layout, with Trends as a '
       'sheet', (WidgetTester tester) async {
-    _useWindow(tester, 899);
+    _useWindow(tester, 839);
     await _pump(tester);
 
-    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+    expect(find.byType(TrendsStrip), findsOneWidget);
     expect(find.byType(LineChart), findsNothing);
     await openTrends(tester);
+    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
     expect(find.byTooltip(TrendsSheet.closeLabel), findsOneWidget);
     expect(find.text(TrendsSheet.hint(1)), findsOneWidget);
   });
 
-  for (final double width in <double>[900, 1200, 1600]) {
+  for (final double width in <double>[840, 900, 1200, 1600]) {
     testWidgets('at $width pt Trends is a pane right of the dial and '
         'tallies, open without a tap', (WidgetTester tester) async {
       _useWindow(tester, width);
@@ -139,13 +141,20 @@ void main() {
       final Rect pane = _rectOf(tester, find.byType(TrendsSheet));
       final Rect dial = _rectOf(tester, find.byType(DayDial));
       final Rect log = _rectOf(tester, find.byType(LogButton));
+      final Rect rail = _rectOf(tester, find.byType(PlaceRail));
       final Rect tally = _rectOf(tester, find.text('Sweets').first);
       expect(pane.right, width);
-      expect(pane.left, ViceTracker.splitColumnWidth(width));
+      expect(
+        pane.left,
+        closeTo(
+          rail.right + ViceTracker.splitColumnWidth(width - rail.width),
+          0.01,
+        ),
+      );
       expect(dial.right, lessThanOrEqualTo(pane.left));
       expect(tally.right, lessThanOrEqualTo(pane.left));
-      expect(log.right, lessThanOrEqualTo(pane.left));
-      expect(log.center.dx, closeTo(pane.left / 2, 1));
+      expect(dial.left, greaterThanOrEqualTo(rail.right));
+      expect(log.right, lessThanOrEqualTo(rail.right));
       expect(find.byType(LogButton).hitTestable(), findsOneWidget);
       // The chart keeps to a readable width on a wide window.
       expect(
@@ -155,10 +164,10 @@ void main() {
     });
   }
 
-  testWidgets('at 900 pt with large text nothing overflows', (
+  testWidgets('at 840 pt with large text nothing overflows', (
     WidgetTester tester,
   ) async {
-    _useWindow(tester, 900, textScale: 2);
+    _useWindow(tester, 840, textScale: 2);
     await _pump(tester);
     expect(find.byType(TrendsChart), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -189,7 +198,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('resizing across 900 pt keeps the day and the habit', (
+  testWidgets('resizing across 840 pt keeps the day and the habit', (
     WidgetTester tester,
   ) async {
     _useWindow(tester, 1200);
@@ -205,18 +214,19 @@ void main() {
     expect(_chipSelected(tester, 'Sweets'), isTrue);
 
     await _resize(tester, 800);
-    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+    expect(find.byType(TrendsStrip), findsOneWidget);
     expect(_todaysDay(tester), addDays(_today, -2));
     await openTrends(tester);
     expect(_chipSelected(tester, 'Sweets'), isTrue);
 
     await _resize(tester, 1600);
     expect(find.byType(DraggableScrollableSheet), findsNothing);
+    expect(find.byType(TrendsStrip), findsNothing);
     expect(_todaysDay(tester), addDays(_today, -2));
     expect(_chipSelected(tester, 'Sweets'), isTrue);
   });
 
-  testWidgets('the pane compares habits, and a resize across 900 pt keeps '
+  testWidgets('the pane compares habits, and a resize across 840 pt keeps '
       'the comparison', (WidgetTester tester) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
     _useWindow(tester, 1200);
@@ -253,8 +263,8 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('an open sheet resized into the split view and back is at its '
-      'peek, with the Log button and the arrow keys working', (
+  testWidgets('an open sheet resized into the split view and back is the '
+      'strip again, with the Log button and the arrow keys working', (
     WidgetTester tester,
   ) async {
     _useWindow(tester, 800);
@@ -263,19 +273,8 @@ void main() {
 
     await _resize(tester, 1200);
     await _resize(tester, 800);
-    final DraggableScrollableSheet sheet = tester
-        .widget<DraggableScrollableSheet>(
-          find.byType(DraggableScrollableSheet),
-        );
-    // The Log button rides the sheet's top edge.
-    final Rect today = _rectOf(tester, find.byType(ViceTracker));
-    expect(
-      tester.getCenter(find.byType(LogButton)).dy,
-      moreOrLessEquals(
-        today.top + today.height * (1 - sheet.minChildSize),
-        epsilon: 1,
-      ),
-    );
+    expect(find.byType(DraggableScrollableSheet), findsNothing);
+    expect(find.byType(TrendsStrip), findsOneWidget);
     expect(find.byType(LogButton).hitTestable(), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);

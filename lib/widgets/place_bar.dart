@@ -278,12 +278,15 @@ class PlaceRail extends StatelessWidget {
                           children: <Widget>[
                             gear,
                             const SizedBox(width: 10),
-                            MediaQuery.withClampedTextScaling(
-                              maxScaleFactor: maxTextScale,
-                              child: Text(
-                                'Settings',
-                                style: DialTypeScale.label.copyWith(
-                                  color: dial.muted,
+                            Flexible(
+                              child: MediaQuery.withClampedTextScaling(
+                                maxScaleFactor: maxTextScale,
+                                child: Text(
+                                  'Settings',
+                                  maxLines: 1,
+                                  style: DialTypeScale.label.copyWith(
+                                    color: dial.muted,
+                                  ),
                                 ),
                               ),
                             ),

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
 
@@ -235,42 +233,5 @@ class _UndoCountdownButtonState extends State<UndoCountdownButton>
         ),
       ),
     );
-  }
-}
-
-// Sits in a Scaffold's floating-action-button slot, so that Scaffold alone
-// lays its floating bars [height] higher, re-measured on every layout. It
-// takes no taps, so the button it clears stays usable.
-class SnackBarLift extends StatelessWidget {
-  const SnackBarLift({super.key, required this.height});
-
-  final double Function(BuildContext context, double width) height;
-
-  static const FloatingActionButtonLocation location = _LiftLocation();
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (BuildContext context, BoxConstraints constraints) =>
-        IgnorePointer(
-          child: SizedBox(
-            width: 1,
-            height: height(context, constraints.maxWidth),
-          ),
-        ),
-  );
-}
-
-class _LiftLocation extends FloatingActionButtonLocation {
-  const _LiftLocation();
-
-  // Measured from where an unlifted floating bar would sit, and never above
-  // half of it, so a tall keyboard leaves the bar on screen.
-  @override
-  Offset getOffset(ScaffoldPrelayoutGeometry g) {
-    final double base = min(
-      g.contentBottom,
-      g.scaffoldSize.height - g.minViewPadding.bottom,
-    );
-    return Offset(0, max(base - g.floatingActionButtonSize.height, base / 2));
   }
 }

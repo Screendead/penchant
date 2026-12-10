@@ -40,8 +40,15 @@ AsyncValue<List<ViceActivity>> Function(ViceActivityGraphQuery) inRange(
 Finder inTrends(Finder finder) =>
     find.descendant(of: find.byType(TrendsSheet), matching: finder);
 
-// Opens the sheet from its peek, the way a tap on it does.
+// Opens the sheet from its strip at the end of Today, as a tap on it does.
 Future<void> openTrends(WidgetTester tester) async {
-  await tester.tap(inTrends(find.text(TrendsSheet.title)));
+  await tester.ensureVisible(find.byType(TrendsStrip));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(TrendsStrip),
+      matching: find.text(TrendsSheet.title),
+    ),
+  );
   await tester.pumpAndSettle();
 }

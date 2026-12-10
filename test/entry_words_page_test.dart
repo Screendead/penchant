@@ -372,6 +372,7 @@ void main() {
                         ],
                         onLog: (_, _) {},
                         onRecord: (_) {},
+                        onFood: () {},
                         onSay: () {},
                       ),
                     ),

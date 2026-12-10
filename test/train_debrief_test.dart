@@ -19,7 +19,6 @@ import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
-import 'package:tracker/train/train_page.dart' show TrainPage;
 import 'package:tracker/train/ui/train_ui.dart' show TrainPlace;
 
 import 'train_debrief_fixtures.dart';
@@ -627,7 +626,8 @@ void main() {
         await _settle(tester);
       });
       expect(find.byType(DebriefPage), findsNothing);
-      expect(opened.last, TrainPage.routeOf(TrainPlace.coach));
+      // Back on the app's own route, whose shell goes to the place.
+      expect(opened, <String?>['/']);
       expect(harness.container.read(coachDraftProvider), '');
       expect(harness.container.read(debriefLeftForProvider), TrainPlace.coach);
     });

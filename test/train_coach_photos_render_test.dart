@@ -396,11 +396,9 @@ void main() {
                   darkTheme: appTheme(Brightness.dark),
                   home:
                       s.page ??
-                      CoachPlace(
-                        shell: TrainShell(
-                          onPlace: (_) {},
-                          onSettings: () {},
-                          onBack: () {},
+                      Scaffold(
+                        body: CoachPlace(
+                          shell: TrainShell(onPlace: (_) {}, onSettings: () {}),
                         ),
                       ),
                 ),

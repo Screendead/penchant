@@ -16,8 +16,6 @@ const List<TrainStepSegment> mockEasySteps = <TrainStepSegment>[
   TrainStepSegment(TrainPhase.coolDown, 300),
 ];
 
-const Map<TrainPlace, int> _waiting = <TrainPlace, int>{TrainPlace.today: 4};
-
 TextStyle _body(BuildContext context) =>
     DialTypeScale.body.copyWith(color: Theme.of(context).colorScheme.onSurface);
 
@@ -417,10 +415,7 @@ class MockToday extends StatelessWidget {
   Widget build(BuildContext context) => TrainScaffold(
     place: TrainPlace.today,
     subtitle: 'Wednesday 9 December · week 6 of 16',
-    waiting: _waiting,
-    onPlace: (_) {},
     onSettings: () {},
-    onBack: () {},
     children: <Widget>[
       TrainColumns(
         main: <Widget>[
@@ -454,10 +449,7 @@ class MockTodayDone extends StatelessWidget {
     return TrainScaffold(
       place: TrainPlace.today,
       subtitle: 'Wednesday 9 December · week 6 of 16',
-      waiting: const <TrainPlace, int>{TrainPlace.today: 3},
-      onPlace: (_) {},
       onSettings: () {},
-      onBack: () {},
       children: <Widget>[
         TrainColumns(
           main: <Widget>[
@@ -761,10 +753,7 @@ class MockPlan extends StatelessWidget {
     return TrainScaffold(
       place: TrainPlace.plan,
       subtitle: 'Week 6 of 16 · your coach wrote this week',
-      waiting: _waiting,
-      onPlace: (_) {},
       onSettings: () {},
-      onBack: () {},
       children: <Widget>[
         TrainColumns(
           main: <Widget>[
@@ -1005,10 +994,7 @@ class MockProgress extends StatelessWidget {
     return TrainScaffold(
       place: TrainPlace.progress,
       subtitle: 'Since you started on 2 November',
-      waiting: _waiting,
-      onPlace: (_) {},
       onSettings: () {},
-      onBack: () {},
       children: <Widget>[
         TrainColumns(
           main: <Widget>[

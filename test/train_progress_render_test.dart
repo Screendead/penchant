@@ -768,12 +768,7 @@ class _Scene {
   final TargetPlatform platform;
 }
 
-final TrainShell _shell = TrainShell(
-  onPlace: (_) {},
-  onSettings: () {},
-  waiting: const <TrainPlace, int>{TrainPlace.today: 2},
-  onBack: () {},
-);
+final TrainShell _shell = TrainShell(onPlace: (_) {}, onSettings: () {});
 
 List<HeartReading> _readings(List<HeartBucket> series) => <HeartReading>[
   for (final (int i, HeartBucket b) in series.indexed)
@@ -966,26 +961,26 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'progress': _Scene(
     large: true,
     wide: true,
-    () => ProgressPlace(shell: _shell),
+    () => Scaffold(body: ProgressPlace(shell: _shell)),
   ),
   'progress-new': _Scene(
-    () => ProgressPlace(shell: _shell),
+    () => Scaffold(body: ProgressPlace(shell: _shell)),
     overrides: () => _overrides(logs: _Logs.none, coach: false),
   ),
   'progress-first': _Scene(
-    () => ProgressPlace(shell: _shell),
+    () => Scaffold(body: ProgressPlace(shell: _shell)),
     overrides: () => _overrides(logs: _Logs.one),
   ),
   'progress-loading': _Scene(
-    () => ProgressPlace(shell: _shell),
+    () => Scaffold(body: ProgressPlace(shell: _shell)),
     overrides: () => _overrides(logs: _Logs.loading),
   ),
   'progress-error': _Scene(
-    () => ProgressPlace(shell: _shell),
+    () => Scaffold(body: ProgressPlace(shell: _shell)),
     overrides: () => _overrides(logs: _Logs.error),
   ),
   'progress-offline': _Scene(
-    () => ProgressPlace(shell: _shell),
+    () => Scaffold(body: ProgressPlace(shell: _shell)),
     overrides: () => _overrides(offline: true),
   ),
 };

@@ -1,6 +1,7 @@
-// Train's home as built: Today and Plan in each of their states, the session
+// The training places as built: Plan in each of its states and the inbox at
+// the top of Coach (Today's are in one_today_render_test.dart), the session
 // preview and the home's sheets, at 390x844 in light and dark, the dense
-// ones again at twice the text size, and Today and Plan in a wide window. A
+// ones again at twice the text size, and Plan in a wide window. A
 // page that scrolls is also written at its full height (-full).
 // Skipped unless a directory is given:
 //   flutter test test/train_home_render_test.dart --dart-define=RENDER_DIR=<dir>
@@ -23,6 +24,7 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/homepage.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -42,13 +44,13 @@ import 'package:tracker/train/home/eating_page.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_sheets.dart';
 import 'package:tracker/train/home/session_preview_page.dart';
+import 'package:tracker/train/home/welcome.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
-import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_setup.dart' as setup;
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -59,6 +61,7 @@ import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
 import 'render_fonts.dart';
+import 'shell_harness.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
@@ -303,30 +306,12 @@ CoachState _coachWeek(TrainingProfile p) {
 }
 
 final TrainingProfile _p = _profile();
-final TrainingProfile _restDays = _profile(
-  weekdays: const <int>{1, 2, 4, 5, 6},
-);
 final ScheduledSession _todays = _ahead(_p).first;
 
 final Map<String, _Scene> _scenes = <String, _Scene>{
-  'today': _Scene(
-    profile: _profile(healthAgain: true),
-    logs: _earlier(_p),
-    coach: _coach(_p),
-    chat: _chat(),
-    large: true,
-  ),
-  'today-wide': _Scene(
-    profile: _p,
-    logs: _earlier(_p),
-    coach: _coach(_p),
-    chat: _chat(),
-    size: const Size(1280, 800),
-  ),
-  'today-plain': _Scene(profile: _p, coachUsable: false),
   // Every other row the inbox can hold: a Watch workout to match, a debrief
   // put off from yesterday, the intake, and a week for the coach to start.
-  'today-inbox': _Scene(
+  'coach-inbox': _Scene(
     profile: _p,
     logs: <SessionLog>[
       _logOf(
@@ -345,82 +330,15 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       allowed: true,
       completed: <String>{_todays.id},
     ),
+    place: TrainPlace.coach,
     large: true,
   ),
-  'today-watch-ask': _Scene(
+  'coach-watch-ask': _Scene(
     profile: _p,
+    place: TrainPlace.coach,
     coachUsable: false,
     watch: const TrainWatchState(available: true),
   ),
-  'today-done': _Scene(
-    profile: _p,
-    logs: <SessionLog>[
-      _logOf(
-        _todays,
-        id: 'today',
-        at: _now.subtract(const Duration(minutes: 20)),
-        sets: 21,
-      ),
-      ..._earlier(_p),
-    ],
-    coach: _coach(_p, owed: false),
-    chat: _chat(debrief: true),
-    large: true,
-  ),
-  'today-done-unanswered': _Scene(
-    profile: _p,
-    logs: <SessionLog>[
-      _logOf(
-        _todays,
-        id: 'today',
-        at: _now.subtract(const Duration(minutes: 20)),
-        sets: 21,
-        answered: false,
-      ),
-    ],
-    coach: _coach(_p, owed: false),
-    chat: _chat(),
-  ),
-  'today-skipped': _Scene(
-    profile: _p,
-    logs: <SessionLog>[
-      _logOf(
-        _todays,
-        id: 'today',
-        at: _now.subtract(const Duration(minutes: 20)),
-        outcome: SessionOutcome.skipped,
-      ),
-    ],
-    coach: _coach(_p, owed: false),
-    chat: _chat(),
-  ),
-  'today-rest': _Scene(
-    profile: _restDays,
-    coach: _coach(_restDays, owed: false),
-    chat: _chat(),
-  ),
-  'today-nothing': _Scene(
-    profile: _p,
-    coach: _coach(
-      _p,
-      owed: false,
-      runsPlan: true,
-      weeks: <AuthoredWeek>[
-        AuthoredWeek(
-          weekStart: _monday,
-          sessions: const <PlannedSession>[],
-          setAt: _monday,
-        ),
-        AuthoredWeek(
-          weekStart: addDays(_monday, 7),
-          sessions: const <PlannedSession>[],
-          setAt: _monday,
-        ),
-      ],
-    ),
-  ),
-  'today-placement': _Scene(profile: _profile(startWeek: null)),
-  'today-new': const _Scene(profile: null),
   'plan': _Scene(
     profile: _p,
     logs: _earlier(_p),
@@ -549,6 +467,7 @@ List<Override> _overrides(_Scene scene) {
     offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
     trackerWritesProvider.overrideWithValue(FakeTrackerWrites()),
     memoryJournal(),
+    ...shellOverrides(place: scene.place),
     sealerProvider.overrideWithValue(FakeSealer()),
     trainingProfileProvider.overrideWithValue(
       AsyncData<TrainingProfile?>(scene.profile),
@@ -600,7 +519,7 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: _overrides(scene.value),
-              child: _app(frame, TrainPage(place: scene.value.place)),
+              child: _app(frame, const Homepage()),
             ),
           );
           await tester.pump();
@@ -626,13 +545,13 @@ void main() {
       await withClock(Clock.fixed(_now), () async {
         await tester.pumpWidget(
           ProviderScope(
-            overrides: _overrides(_scenes['today-new']!),
-            child: _app(frame, const TrainPage()),
+            overrides: _overrides(_scenes['plan-new']!),
+            child: _app(frame, const Homepage()),
           ),
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 2));
-        await tester.tap(find.text('Set up Train'));
+        await tester.tap(find.text(TrainWelcome.action));
         await tester.pump();
         await tester.pump(const Duration(seconds: 2));
         await _shoot(tester, frame, 'setup-$look');
@@ -651,7 +570,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: _overrides(_scenes['plan-table']!),
-            child: _app(frame, const TrainPage(place: TrainPlace.plan)),
+            child: _app(frame, const Homepage()),
           ),
         );
         await tester.pump();

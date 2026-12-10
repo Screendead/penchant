@@ -7,6 +7,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/nutrients.dart';
@@ -133,17 +134,31 @@ class DayLine extends ConsumerWidget {
   }
 }
 
+/// The item behind each entry its meals name, by the entry's id: the beads of
+/// one item are one event.
+Map<String, String> mealEvents(FoodDay food) => <String, String>{
+  for (final (int m, LoggedMeal meal) in food.meals.indexed)
+    for (final (int i, MealItem item) in meal.entry.items.indexed)
+      for (final ItemCount c in item.counts ?? const <ItemCount>[])
+        c.entry: '$m:$i',
+};
+
 /// The meals of [food] with something in them that has no bead on the dial,
-/// as the rim's dots. A meal with no time has no place there.
+/// as the rim's dots: [beads] are its entries. A meal with no time has no place there.
 List<RimMark> mealMarks(
   FoodDay food, {
-  required bool Function(MealItem item) hasBead,
+  required Set<String> beads,
   required bool alwaysUse24HourFormat,
   required void Function(LoggedMeal meal) onTap,
 }) => <RimMark>[
   for (final (int i, LoggedMeal m) in food.meals.indexed)
     if (m.entry.time case final String time
-        when m.entry.items.isEmpty || !m.entry.items.every(hasBead))
+        when m.entry.items.isEmpty ||
+            !m.entry.items.every(
+              (MealItem i) =>
+                  i.counts?.any((ItemCount c) => beads.contains(c.entry)) ??
+                  false,
+            ))
       if ((int.parse(time.substring(0, 2)), int.parse(time.substring(3))) case (
         final int hour,
         final int minute,

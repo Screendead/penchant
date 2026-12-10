@@ -19,7 +19,7 @@ import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_figures_page.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/train_page.dart';
+import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 
 import 'fake_intake_store.dart';
@@ -46,13 +46,7 @@ Future<void> _pump(
         store: store,
         foods: foodStore,
       ),
-      child: MaterialApp(
-        theme: appTheme(Brightness.light),
-        home: home,
-        routes: <String, WidgetBuilder>{
-          TrainPage.routeOf(TrainPlace.coach): (_) => const Text('coach place'),
-        },
-      ),
+      child: MaterialApp(theme: appTheme(Brightness.light), home: home),
     ),
   );
   await tester.pumpAndSettle();
@@ -251,7 +245,7 @@ void main() {
       await tester.tap(find.text(FoodPage.tellCoach));
       await tester.pumpAndSettle();
       expect(find.byType(FoodPage), findsNothing);
-      expect(find.text('coach place'), findsOneWidget);
+      expect(container.read(trainPlaceProvider), TrainPlace.coach);
       expect(container.read(coachDraftProvider), isNotNull);
     });
   });

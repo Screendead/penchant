@@ -32,7 +32,9 @@ import 'package:tracker/train/settings/schedule_page.dart'
     show sessionMinutesId;
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/home/session_preview_page.dart';
-import 'package:tracker/train/train_page.dart';
+import 'package:tracker/homepage.dart';
+import 'package:tracker/train/home/welcome.dart';
+import 'package:tracker/train/ui/train_scaffold.dart';
 import 'package:tracker/train/train_setup.dart' show TrainFirstRun;
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/choices.dart';
@@ -42,6 +44,7 @@ import 'fake_intake_store.dart';
 import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
+import 'shell_harness.dart';
 
 final DateTime _now = DateTime(2026, 12, 8, 9, 30);
 
@@ -71,8 +74,9 @@ final List<SessionLog> _oldLogs = <SessionLog>[
 Future<void> _pump(
   WidgetTester tester,
   TrainingProfile? profile,
-  FakeTrackerWrites writes,
-) async {
+  FakeTrackerWrites writes, {
+  TrainPlace place = TrainPlace.today,
+}) async {
   final User user = FakeUser('someone');
   await tester.pumpWidget(
     ProviderScope(
@@ -82,6 +86,7 @@ Future<void> _pump(
         offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
         trackerWritesProvider.overrideWithValue(writes),
         memoryJournal(),
+        ...shellOverrides(place: place),
         sealerProvider.overrideWithValue(FakeSealer()),
         trainingProfileProvider.overrideWithValue(
           AsyncData<TrainingProfile?>(profile),
@@ -107,7 +112,7 @@ Future<void> _pump(
         watchWorkoutsProvider.overrideWithValue(null),
         liveWorkoutProvider.overrideWithValue(null),
       ],
-      child: const MaterialApp(home: TrainPage()),
+      child: const MaterialApp(home: Homepage()),
     ),
   );
   await tester.pumpAndSettle();
@@ -203,8 +208,8 @@ void main() {
     final Finder next = find.text(TrainFirstRun.next);
 
     await withClock(Clock.fixed(_now), () async {
-      await _pump(tester, null, writes);
-      await _tap(tester, find.text('Set up Train'));
+      await _pump(tester, null, writes, place: TrainPlace.plan);
+      await _tap(tester, find.text(TrainWelcome.action));
       expect(find.text(TrainFirstRun.bornTitle), findsOneWidget);
       await tester.enterText(find.byType(TextField), '1990');
       await tester.pumpAndSettle();
@@ -295,10 +300,10 @@ void main() {
     await withClock(Clock.fixed(_now), () async {
       await _pump(tester, placed, writes);
       expect(find.text(placementQuestion), findsNothing);
-      expect(find.textContaining('week 5 of 16'), findsOneWidget);
       // The old logs still read, pacing's under a plain name.
       await tester.tap(find.text('Plan'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('Week 5 of 16'), findsOneWidget);
       expect(find.text('Session'), findsOneWidget);
       expect(find.textContaining('doctor'), findsNothing);
       expect(find.textContaining('Paused'), findsNothing);

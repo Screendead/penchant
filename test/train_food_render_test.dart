@@ -153,8 +153,10 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     },
   ),
   'chat': _Scene(
-    home: CoachPlace(
-      shell: TrainShell(onPlace: (_) {}, onSettings: () {}, onBack: () {}),
+    home: Scaffold(
+      body: CoachPlace(
+        shell: TrainShell(onPlace: (_) {}, onSettings: () {}),
+      ),
     ),
     messages: <CoachMessage>[
       CoachMessage(

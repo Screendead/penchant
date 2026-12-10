@@ -96,9 +96,10 @@ class ViceTracker extends ConsumerStatefulWidget {
   static const double columnMax = 600;
 
   // The dial's side on a phone: the mock-up's 308 at 390 x 844, growing with
-  // the screen, and on a short one still most of its width.
+  // the screen, and on a short one still most of its width. [height] is the
+  // window's, which a keyboard leaves alone.
   static double dialSide(double width, double height) =>
-      min(width * 0.79, max(280.0, height * 0.443)).clamp(0.0, splitDialMax);
+      min(width * 0.79, max(280.0, height * 0.365)).clamp(0.0, splitDialMax);
 
   // The split view's dial grows with the window's height to this.
   static const double splitDialMax = 480;
@@ -289,13 +290,18 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
       final bool keys =
           FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
       setState(() => _trends = null);
-      if (keys) _stripFocus.requestFocus();
+      if (keys) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _stripFocus.requestFocus();
+        });
+      }
     }
   }
 
   void _pullTrends(double dy) {
     if (_trends == null) {
-      _openTrends(pulled: true);
+      // On a page too short to scroll the strip gets every drag.
+      if (dy < 0) _openTrends(pulled: true);
       return;
     }
     final double? height = _sheetArea.currentContext?.size?.height;
@@ -578,6 +584,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     final Object? error =
         vicesValue.error ?? (noHabits ? null : activitiesValue.error);
 
+    final FoodDay? food = ref.watch(foodDayProvider(day));
     final Map<String, HabitMark> marks = habitMarks(
       allVices ?? listed ?? const <Vice>[],
     );
@@ -585,9 +592,16 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     final List<Vice>? vices = listed == null ? null : tallyOrder(listed, marks);
     final List<ViceActivity>? activities = activitiesValue.value;
     // Archived habits' entries stay off Today, as do those of a habit gone.
-    final List<DialEntry>? entries = vices == null || activities == null
+    final List<DialEntry>? entries = noHabits
+        ? const <DialEntry>[]
+        : vices == null || activities == null
         ? null
-        : dialEntries(vices, activities, markOf);
+        : dialEntries(
+            vices,
+            activities,
+            markOf,
+            events: food == null ? const <String, String>{} : mealEvents(food),
+          );
     final Map<String, num> totals = dayTotals(
       vices ?? const <Vice>[],
       entries ?? const <DialEntry>[],
@@ -625,7 +639,6 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
           );
     final bool h24 = MediaQuery.alwaysUse24HourFormatOf(context);
-    final FoodDay? food = ref.watch(foodDayProvider(day));
     final TrainHome? training = ref.watch(trainHomeProvider).value;
     final TrainActions act = TrainActions(ref, context);
     final List<RimMark> rim = <RimMark>[
@@ -635,10 +648,11 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
           alwaysUse24HourFormat: h24,
           onTap: (DaySession s) => openDaySession(act, s, today),
         ),
-      if (food != null)
+      // Until the beads are there, every meal would seem to have none.
+      if (food != null && entries != null)
         ...mealMarks(
           food,
-          hasBead: (_) => false,
+          beads: <String>{for (final DialEntry e in entries) e.id},
           alwaysUse24HourFormat: h24,
           onTap: (LoggedMeal m) =>
               unawaited(FoodPage.open(context, day: day, meal: m.id)),
@@ -717,8 +731,9 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
           },
         )
       else ...<Widget>[
-        // The dial's geometry is drawn for its 320 pt size, so another size
-        // is that one scaled.
+        // The dial's geometry is drawn for its 320 pt size, so a larger dial
+        // is that one scaled; a smaller one lays itself out, which keeps its
+        // tap targets whole.
         // The line below takes the strip under its lowest numeral.
         Align(
           alignment: Alignment.topCenter,
@@ -727,7 +742,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             dimension: side,
             child: FittedBox(
               child: SizedBox.square(
-                dimension: DialFace.side,
+                dimension: min(side, DialFace.side),
                 child: DayDial(
                   day: day,
                   today: today,
@@ -825,6 +840,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     // A wide window has the menu in its rail.
     final bool rail = trainIsWide(context);
     final double top = MediaQuery.paddingOf(context).top;
+    final Size window = MediaQuery.sizeOf(context);
     Widget header(double gutter) => Padding(
       padding: EdgeInsets.only(top: top),
       child: rail
@@ -870,7 +886,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
                             children: content(
                               min(
                                 column - 2 * gutter,
-                                (constraints.maxHeight * 0.46).clamp(
+                                (window.height * 0.46).clamp(
                                   DialSize.dialDiameter,
                                   ViceTracker.splitDialMax,
                                 ),
@@ -931,7 +947,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
                                     ...content(
                                       ViceTracker.dialSide(
                                         width,
-                                        constraints.maxHeight - top,
+                                        window.height,
                                       ),
                                     ),
                                     if (allVices != null &&

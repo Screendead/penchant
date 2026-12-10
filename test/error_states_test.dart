@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/homepage.dart';
 import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/account_settings.dart';
 import 'package:tracker/authenticate.dart';
@@ -24,7 +25,6 @@ import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/vice_activity_history_page.dart';
-import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/vice_form.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 
@@ -208,7 +208,7 @@ void main() {
         viceActivityDayForUserProvider.overrideWith(
           (ref, key) => Stream.value(<ViceActivity>[]),
         ),
-      ], const Scaffold(body: ViceTracker()));
+      ], const Homepage());
 
       expect(find.text(loadErrorMessage('this day', _denied)), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -233,7 +233,7 @@ void main() {
           (ref, uid) => Stream.value([coffee]),
         ),
         viceActivityDayForUserProvider.overrideWith((ref, key) => day.listen()),
-      ], const Scaffold(body: ViceTracker()));
+      ], const Homepage());
 
       expect(find.text(loadErrorMessage('this day', _denied)), findsOneWidget);
 
@@ -258,7 +258,7 @@ void main() {
         viceActivityGraphForUserProvider.overrideWith(
           (ref, key) => range.listen(),
         ),
-      ], const Scaffold(body: ViceTracker()));
+      ], const Homepage());
       await openTrends(tester);
 
       expect(

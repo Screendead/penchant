@@ -142,6 +142,8 @@ void main() {
     final _FakeScheduler scheduler = _FakeScheduler();
     await tester.pumpWidget(_app(scheduler));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Reminder'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reminder'));
     await tester.pumpAndSettle();
 
@@ -158,6 +160,8 @@ void main() {
     expect(find.text('Off'), findsNothing);
     expect(find.text('9:00 PM'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Reminder'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reminder'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(ReminderSettings.switchLabel));

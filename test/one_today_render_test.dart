@@ -42,6 +42,7 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
@@ -165,18 +166,49 @@ final Food _flatWhite = food(
   serving: 200,
 );
 
+final Food _drink = food(
+  'Energy drink',
+  const <Nutrient, double>{
+    Nutrient.kcal: 47,
+    Nutrient.proteinG: 0,
+    Nutrient.caffeineMg: 32,
+  },
+  unit: FoodUnit.ml,
+  serving: 500,
+);
+
+// [item], counted as each of [habits] by the entry at [minute].
+MealItem _counted(MealItem item, List<String> habits, DateTime at) =>
+    item.counting(<ItemCount>[
+      for (final String h in habits)
+        ItemCount(habit: h, amount: 1, entry: fakeActivity(h, 1, at).id),
+    ]);
+
+LoggedMeal _cup(DateTime day, int hour, int minute) =>
+    meal('cup$hour${day.day}', day, 'Flat white', <MealItem>[
+      _counted(of(_flatWhite, 200), <String>[
+        'coffee',
+      ], DateTime(day.year, day.month, day.day, hour, minute)),
+    ], time: '${'$hour'.padLeft(2, '0')}:$minute');
+
+// All of the pitch's five things eaten or drunk: two go unmarked.
 List<LoggedMeal> _meals(DateTime day) => <LoggedMeal>[
+  _cup(day, 7, 40),
   meal('porridge${day.day}', day, 'Porridge with skyr', <MealItem>[
     of(oats, 60),
     of(skyr, 150),
     of(soya, 1, AmountUnit.serving),
   ], time: '08:10'),
+  _cup(day, 10, 45),
   meal('lunch${day.day}', day, 'Chicken wrap', <MealItem>[
     of(_wrap, 220),
   ], time: '13:05'),
-  meal('white${day.day}', day, 'Flat white', <MealItem>[
-    of(_flatWhite, 200),
-  ], time: '15:10'),
+  meal('drink${day.day}', day, 'Energy drink, 500 ml', <MealItem>[
+    _counted(of(_drink, 500), <String>[
+      'energy drinks',
+      'junk food',
+    ], DateTime(day.year, day.month, day.day, 14, 10)),
+  ], time: '14:10'),
 ];
 
 TrainingProfile _profile({

@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/firebase_init.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/widgets/rejected_writes_banner.dart';
 import 'package:tracker/widgets/sync_status.dart';
 import 'package:tracker/writes/queued_write_journal.dart';
@@ -57,8 +56,8 @@ void main() {
     expect(inBanner('The server refused this change.'), findsOneWidget);
     // Settles once the server has answered the delete as well.
     await FirebaseFirestore.instance.waitForPendingWrites();
-    // A refused write leaves the queue too, so the pill comes back to Synced.
-    await pumpUntil(tester, find.text(SyncPill.synced));
+    // A refused write leaves the queue too, so the app is synced again.
+    await pumpUntilSynced(tester);
     await pumpFor(tester, const Duration(seconds: 1));
     expect(inBanner('Not deleted'), findsNothing);
     await screenshot(tester, 'rejected-write-banner');

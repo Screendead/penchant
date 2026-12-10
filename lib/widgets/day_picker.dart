@@ -32,6 +32,9 @@ class DayPicker extends StatelessWidget {
 
   static const String chooseDay = 'Choose a day';
 
+  static bool _narrow(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 360;
+
   Future<void> _openCalendar(BuildContext context) async {
     final DateTime? picked = await showModalBottomSheet<DateTime>(
       context: context,
@@ -54,9 +57,9 @@ class DayPicker extends StatelessWidget {
     final List<Widget> parts = <Widget>[
       Text(dayWord(day, today), style: type.displayM.copyWith(height: 1.2)),
       Text(
-        // The row is shared with the menu on a phone, and Yesterday needs no
-        // weekday.
-        daysBetween(day, today) == 1
+        // The row is shared with the menu on a phone: Yesterday needs no
+        // weekday, and the narrowest has room for none.
+        daysBetween(day, today) == 1 || _narrow(context)
             ? formatShortDay(day)
             : dayPillDate(day, today),
         maxLines: 1,
@@ -133,8 +136,8 @@ class DayPicker extends StatelessWidget {
                         minHeight: DialSize.minTapTarget,
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: _narrow(context) ? 10 : 18,
                           vertical: 6,
                         ),
                         // The day and the date share a baseline, as in the
