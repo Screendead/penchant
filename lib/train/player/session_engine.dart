@@ -510,6 +510,7 @@ class SessionEngine implements LiveTurn, BreachDoer {
       heartShared: heartShared,
       inPounds: inPounds,
       stopBpm: stopBpm,
+      hrMax: hrMax,
       fixable: fixable && set != null,
       onChange: () {
         _after();

@@ -134,6 +134,7 @@ void main() {
       clock.to(90);
       engine.done();
       final BreachPanel panel = engine.breach!.panel;
+      expect(panel.hrMax, 180);
       expect(panel.stage, BreachStage.fixing);
       expect((panel.kind, panel.value), (BreachKind.kgHigh, 61));
       // The set is kept and the session waits in its rest.
