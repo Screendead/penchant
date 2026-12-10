@@ -26,12 +26,9 @@ TextStyle _strong(BuildContext context) => DialTypeScale.label.copyWith(
 /// streak, the coach's block and its re-tests, the medal cabinet, the
 /// coach's commendations, every week's verdict and what was promised.
 class RewardsPage extends ConsumerWidget {
-  const RewardsPage({super.key, required this.today, this.onMakeUp});
+  const RewardsPage({super.key, required this.today});
 
   final DateTime today;
-
-  /// Unused: what is owed is answered from Today, not from the record.
-  final ValueChanged<OwedSession>? onMakeUp;
 
   static const String route = '/train/record';
   static const String title = 'Your record';
@@ -78,11 +75,23 @@ class RewardsPage extends ConsumerWidget {
   }
 }
 
-/// How sessions move standing, in the engine's own figures.
-String standingRuleWords() =>
-    'A kept session adds $standingKept and a kept week $standingFullWeek '
-    'more. A miss takes ${-standingMissed}; making it up wins back '
-    '$standingMadeUp.';
+/// How sessions move standing, in the engine's own figures, for what a
+/// miss costs.
+String standingRuleWords(MissCost miss) {
+  final String kept =
+      'A kept session adds $standingKept and a kept week $standingFullWeek '
+      'more.';
+  final int? takes = switch (miss) {
+    MissCost.full => -standingMissed,
+    MissCost.light => -standingMissedLight,
+    MissCost.none => null,
+  };
+  return takes == null
+      ? '$kept A missed session costs nothing and is not owed; making one up '
+            'still adds $standingMadeUp.'
+      : '$kept A missed session takes $takes and stays owed; making it up '
+            'wins back $standingMadeUp.';
+}
 
 class RewardsBody extends StatelessWidget {
   const RewardsBody({super.key, required this.view, required this.today});
@@ -160,7 +169,7 @@ class RewardsBody extends StatelessWidget {
               ],
               const SizedBox(height: DialSpace.m),
               Text(
-                '${standingRuleWords()} Your best so far: '
+                '${standingRuleWords(view.missCost)} Your best so far: '
                 '${standingLevels[s.bestLevel].name}.',
                 style: _quiet(context),
               ),

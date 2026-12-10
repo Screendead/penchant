@@ -223,7 +223,9 @@ NutritionGuide nutritionFor(
             '$weigh: aim to lose ${perWeek(0.005, 0.007)} kg a week.',
           NutritionGoal.keep => '$weigh: holding steady is the aim.',
         },
-      if (!known) 'Add your weight in setup to fit these numbers to you.',
+      if (!known)
+        'Add your weight under About you in Train’s settings to fit these '
+            'numbers to you.',
     ],
   );
 }
