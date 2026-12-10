@@ -21,6 +21,8 @@ class AccountData {
     this.trainingSessions = const <StoredDocument>[],
     this.coachState = const <StoredDocument>[],
     this.coachMessages = const <StoredDocument>[],
+    this.meals = const <StoredDocument>[],
+    this.coachPhotos = const <StoredDocument>[],
   });
 
   final List<StoredDocument> vices;
@@ -32,6 +34,10 @@ class AccountData {
   final List<StoredDocument> trainingSessions;
   final List<StoredDocument> coachState;
   final List<StoredDocument> coachMessages;
+  final List<StoredDocument> meals;
+
+  /// Each with its JPEG opened under [openedPhotoField].
+  final List<StoredDocument> coachPhotos;
 }
 
 // Thrown by signOut and deleteAccount when entries recorded on this device
@@ -72,10 +78,17 @@ class Account {
   // limit; 500 deletes stay far below it.
   static const int pageSize = 500;
 
+  /// A coach photo's document is half a megabyte, so a page of them is small.
+  static const int photoPageSize = 10;
+
+  static int _pageOf(String collection) =>
+      collection == coachPhotosCollection ? photoPageSize : pageSize;
+
   static const Duration _syncWait = Duration(seconds: 5);
 
   // Every collection of documents carrying the user's ownerID, swept on
-  // deletion and a guest's sign-out, and saved whole by a backup.
+  // deletion and a guest's sign-out, and saved whole by a backup, less
+  // [leftOutOfBackup].
   static const List<String> ownedCollections = <String>[
     'activities',
     'vices',
@@ -86,7 +99,14 @@ class Account {
     'trainingSessions',
     'coachState',
     'coachMessages',
+    'meals',
+    'coachPhotos',
   ];
+
+  /// What a backup leaves out, and so a restore never writes: the file is
+  /// built, sealed and opened again in memory, which half a megabyte a photo
+  /// would exhaust.
+  static const List<String> leftOutOfBackup = <String>['coachPhotos'];
 
   User _signedInUser() {
     final User? user = _auth.currentUser;
@@ -210,11 +230,13 @@ class Account {
       trainingSessions: await _readOwned('trainingSessions', uid),
       coachState: await _readOwned('coachState', uid),
       coachMessages: await _readOwned('coachMessages', uid),
+      meals: await _readOwned('meals', uid),
+      coachPhotos: await _readOwned('coachPhotos', uid),
     );
   }
 
-  /// Every owned document of every collection as the server holds it,
-  /// envelopes unopened, for a backup. Waits for this device's queued writes
+  /// Every owned document of every collection but [leftOutOfBackup] as the
+  /// server holds it, envelopes unopened, for a backup. Waits for this device's queued writes
   /// first, so the backup holds them, and throws [UnsyncedEntriesException]
   /// rather than leave them out.
   Future<Map<String, List<StoredDocument>>> fetchStored() async {
@@ -226,7 +248,8 @@ class Account {
     }
     return <String, List<StoredDocument>>{
       for (final String collection in ownedCollections)
-        collection: await _readOwned(collection, uid, open: false),
+        if (!leftOutOfBackup.contains(collection))
+          collection: await _readOwned(collection, uid, open: false),
     };
   }
 
@@ -300,7 +323,7 @@ class Account {
         .collection(collection)
         .where('ownerID', isEqualTo: uid)
         .orderBy(FieldPath.documentId)
-        .limit(pageSize);
+        .limit(_pageOf(collection));
     while (true) {
       final QuerySnapshot<Map<String, dynamic>> snapshot = await page.get(
         const GetOptions(source: Source.server),
@@ -315,7 +338,7 @@ class Account {
               : json,
         ));
       }
-      if (snapshot.docs.length < pageSize) {
+      if (snapshot.docs.length < _pageOf(collection)) {
         return documents;
       }
       page = page.startAfterDocument(snapshot.docs.last);
@@ -332,7 +355,7 @@ class Account {
     final Query<Map<String, dynamic>> query = _firestore
         .collection(collection)
         .where('ownerID', isEqualTo: uid)
-        .limit(pageSize);
+        .limit(_pageOf(collection));
     while (true) {
       final QuerySnapshot<Map<String, dynamic>> snapshot = await query.get(
         const GetOptions(source: Source.server),

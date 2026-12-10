@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
@@ -24,6 +25,8 @@ class TrainChangeRow extends StatelessWidget {
     this.quiet = false,
     this.below = const <Widget>[],
     this.actions = const <Widget>[],
+    this.onTap,
+    this.spoken,
   });
 
   final String what;
@@ -39,6 +42,12 @@ class TrainChangeRow extends StatelessWidget {
   final bool quiet;
   final List<Widget> below;
   final List<Widget> actions;
+
+  /// Opens what was changed.
+  final VoidCallback? onTap;
+
+  /// [what] for a screen reader, where a mark in it would not be read.
+  final String? spoken;
 
   @override
   Widget build(BuildContext context) {
@@ -78,8 +87,10 @@ class TrainChangeRow extends StatelessWidget {
     final Widget name = Text(what, style: strong);
     final Widget said = Semantics(
       container: true,
+      button: onTap != null,
+      onTap: onTap,
       label: <String>[
-        what,
+        spoken ?? what,
         if (was != null) 'was $was',
         if (now != null) 'now $now',
         if (undone) 'undone',
@@ -122,46 +133,63 @@ class TrainChangeRow extends StatelessWidget {
               ),
       ),
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: dial.surface2,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 12,
-          right: actions.isEmpty || stackActions ? 12 : 4,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: TrainIcon(
-                glyph,
-                size: 16,
-                color: glyphColor ?? dial.muted,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: 10,
-                  bottom: stackActions ? 2 : 10,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    said,
-                    ...below,
-                    if (stackActions) Wrap(spacing: 4, children: actions),
-                  ],
+    return Material(
+      color: dial.surface2,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 12,
+            right: actions.isEmpty || stackActions ? 12 : 4,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TrainIcon(
+                  glyph,
+                  size: 16,
+                  color: glyphColor ?? dial.muted,
                 ),
               ),
-            ),
-            if (actions.isNotEmpty && !stackActions) ...actions,
-          ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: 10,
+                    bottom: stackActions ? 2 : 10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      said,
+                      ...below,
+                      if (stackActions) Wrap(spacing: 4, children: actions),
+                    ],
+                  ),
+                ),
+              ),
+              if (actions.isNotEmpty && !stackActions) ...actions,
+              if (onTap != null)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    2,
+                    13,
+                    actions.isEmpty || stackActions ? 0 : 8,
+                    0,
+                  ),
+                  child: StrokeIcon(
+                    DialGlyph.right,
+                    size: 16,
+                    color: dial.muted,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

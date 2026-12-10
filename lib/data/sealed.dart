@@ -136,7 +136,26 @@ const Map<String, List<String>> contentFields = <String, List<String>>{
 /// [openStateFile]; `coachMessages` is born sealed with the field envelope.
 const String coachStateFileCollection = 'coachState';
 
-/// The decoded JSON in a `coachState` file envelope sealed for [context].
+/// The food log: each document one file envelope of a meal's JSON
+/// (lib/train/food/meal_store.dart).
+const String mealsCollection = 'meals';
+
+/// The photos sent to the coach: each document one file envelope of a JPEG
+/// (lib/train/photos/photo_store.dart).
+const String coachPhotosCollection = 'coachPhotos';
+
+/// Where [SealedOpener.open] puts a `coachPhotos` document's JPEG, as a
+/// [Blob].
+const String openedPhotoField = 'jpeg';
+
+/// The collections whose `sealed` is a file envelope (Sealer.sealFile).
+const Set<String> fileEnvelopeCollections = <String>{
+  coachStateFileCollection,
+  mealsCollection,
+  coachPhotosCollection,
+};
+
+/// The decoded JSON in a file envelope sealed for [context].
 Future<Object?> openStateFile(
   FileSealer sealer,
   List<int> envelope, {
@@ -154,6 +173,8 @@ const Set<String> bornSealedCollections = <String>{
   'trainingSessions',
   'coachState',
   'coachMessages',
+  mealsCollection,
+  coachPhotosCollection,
 };
 
 /// Shown for a vice whose sealed fields this device cannot open.
@@ -191,7 +212,8 @@ class SealedOpener {
 
   /// Null for a plaintext document, and for a sealed one that will not open;
   /// [isSealed] tells them apart. A `coachState` document's state comes back
-  /// whole under `state`, so it cannot overwrite the plaintext `rev`.
+  /// whole under `state`, so it cannot overwrite the plaintext `rev`; a
+  /// `coachPhotos` document's JPEG under [openedPhotoField].
   Future<Map<String, Object?>?> open(
     String collection,
     String id,
@@ -210,17 +232,29 @@ class SealedOpener {
       if (sealer == null) {
         throw StateError('no key on this device');
       }
-      if (collection == coachStateFileCollection) {
+      if (fileEnvelopeCollections.contains(collection)) {
         if (sealer is! FileSealer) {
           throw StateError('this key cannot open a file envelope');
         }
-        return <String, Object?>{
-          'state': await openStateFile(
-            sealer as FileSealer,
-            envelope.bytes,
-            context: context,
-          ),
-        };
+        final FileSealer files = sealer as FileSealer;
+        if (collection == coachPhotosCollection) {
+          return <String, Object?>{
+            openedPhotoField: Blob(
+              await files.openFile(envelope.bytes, context: context),
+            ),
+          };
+        }
+        final Object? json = await openStateFile(
+          files,
+          envelope.bytes,
+          context: context,
+        );
+        if (collection == coachStateFileCollection) {
+          return <String, Object?>{'state': json};
+        }
+        return json is Map<String, dynamic>
+            ? json
+            : throw const FormatException('the file is not a JSON map');
       }
       return await sealer.open(envelope.bytes, context: context);
     } catch (e, stack) {

@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/account/account.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
@@ -72,7 +73,7 @@ abstract interface class CoachStore {
   /// Writes [message] under [id] (or a fresh one) and returns the id.
   Future<String> addMessage(String uid, CoachMessage message, {String? id});
 
-  /// Deletes the state and every message, for a new journal: what the old
+  /// Deletes the state, every message, meal and photo, for a new journal: what the old
   /// key sealed never opens again, and a state that will not open refuses
   /// every write.
   Future<void> forget(String uid);
@@ -268,15 +269,25 @@ class FirestoreCoachStore implements CoachStore {
   @override
   Future<void> forget(String uid) async {
     await _stateDoc(uid).delete();
+    await _forgetAll(coachMessagesCollection, uid, page: 400);
+    await _forgetAll(mealsCollection, uid, page: 400);
+    await _forgetAll(coachPhotosCollection, uid, page: Account.photoPageSize);
+  }
+
+  Future<void> _forgetAll(
+    String collection,
+    String uid, {
+    required int page,
+  }) async {
     while (true) {
-      final QuerySnapshot<Map<String, dynamic>> page = await _firestore
-          .collection(coachMessagesCollection)
+      final QuerySnapshot<Map<String, dynamic>> docs = await _firestore
+          .collection(collection)
           .where('ownerID', isEqualTo: uid)
-          .limit(400)
+          .limit(page)
           .get();
-      if (page.docs.isEmpty) return;
+      if (docs.docs.isEmpty) return;
       final WriteBatch batch = _firestore.batch();
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in page.docs) {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in docs.docs) {
         batch.delete(doc.reference);
       }
       await batch.commit();
@@ -284,41 +295,28 @@ class FirestoreCoachStore implements CoachStore {
   }
 }
 
-/// [message] cut to [maxMessageBytes]: the outcomes' summaries first, then
-/// the text. A verdict paragraph (1500 characters) always fits whole.
+/// [message] cut to [maxMessageBytes]: the outcomes' words first, then which
+/// meal each was, then the text. A verdict paragraph (1500 characters)
+/// always fits whole.
 CoachMessage fitMessage(CoachMessage message) {
   int size(CoachMessage m) => utf8.encode(jsonEncode(m.toJson())).length;
   if (size(message) <= maxMessageBytes) return message;
-  CoachMessage m = CoachMessage(
-    role: message.role,
-    at: message.at,
-    text: message.text,
-    trigger: message.trigger,
+  CoachMessage m = message.copyWith(
+    outcomes: <ActionOutcome>[
+      for (final ActionOutcome o in message.outcomes) o.bare,
+    ],
+  );
+  if (size(m) <= maxMessageBytes) return m;
+  m = message.copyWith(
     outcomes: <ActionOutcome>[
       for (final ActionOutcome o in message.outcomes)
         ActionOutcome(type: o.type, applied: o.applied, reason: o.reason),
     ],
-    verdictWeek: message.verdictWeek,
-    verdictGrade: message.verdictGrade,
-    commendation: message.commendation,
-    medal: message.medal,
-    cost: message.cost,
   );
   String? text = m.text;
   while (size(m) > maxMessageBytes && text != null && text.length > 1) {
     text = text.substring(0, (text.length * 0.9).floor());
-    m = CoachMessage(
-      role: m.role,
-      at: m.at,
-      text: '$text…',
-      trigger: m.trigger,
-      outcomes: m.outcomes,
-      verdictWeek: m.verdictWeek,
-      verdictGrade: m.verdictGrade,
-      commendation: m.commendation,
-      medal: m.medal,
-      cost: m.cost,
-    );
+    m = m.copyWith(text: '$text…');
   }
   return m;
 }

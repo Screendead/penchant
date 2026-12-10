@@ -42,6 +42,8 @@ class MainFlutterWindow: NSWindow {
     SentenceEmbeddingChannel.register(with: flutterViewController.registrar(forPlugin: "SentenceEmbeddingChannel"))
     SpeechChannel.register(with: flutterViewController.registrar(forPlugin: "SpeechChannel"))
     BackupFiles.register(with: flutterViewController.registrar(forPlugin: "BackupFiles").messenger)
+    CoachPhotosChannel.register(with: flutterViewController.registrar(forPlugin: "CoachPhotosChannel"))
+    registerForDraggedTypes(CoachPhotosChannel.dropTypes)
     super.awakeFromNib()
   }
 }

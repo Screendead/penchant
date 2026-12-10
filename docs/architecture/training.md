@@ -419,18 +419,28 @@ go-ahead plainly, with no doctor caveats; it may suggest a purchase only with a 
 intake; rewards, standing, owed sessions and weekly verdicts, where a sting never removes a reward; gym exercises;
 distance medals read on the device. Its state (`CoachState`, `coach_state.dart`) is one sealed `coachState/{uid}`
 document written in transactions through `CoachStore`; its messages are append-only sealed `coachMessages`. The
-state's content version is `coachStateVersion`, 2: authored steps may carry loads, moves and bounds and a ledger entry
-its miss cost, which a version-1 build would drop, so an older build shows the state (the coach's plan included) but
+state's content version is `coachStateVersion`, 3: authored steps may carry loads, moves and bounds, a ledger entry
+its miss cost, and the state the saved foods and the photo album, which an older build would drop, so an older build shows the state (the coach's plan included) but
 never writes it (`CoachState.writable`) until updated. "Start a new journal" deletes `coachState` and `coachMessages`
 (`CoachStore.forget`), since a state sealed under the old key refuses every write. The device strips the control and
 format characters the server refuses (`coachText` in `turn.dart`) from every text it sends.
 
+**Photos and food** (`docs/fitness/coach-food-photos.md`; `lib/train/food/`, `lib/train/photos/`,
+`lib/train/coach/{album,food_request}.dart`). Photos go into `coachPhotos` (`PhotoStore`) before the message that names
+them; meals are `meals` documents (`MealStore`), never state, so an action's meal writes come back from `applyActions` as
+`Applied.meals` and are made after the state's transaction. `nutrients.dart` holds the arithmetic and checks the server
+repeats, pinned for both by the fixture's `train3` cases. A total always says how much of it is known. Daily reference
+intakes are `reference_intakes.dart`, from `evidence.md` §6.4. On the server `functions/coach/food.js` holds the same
+arithmetic and checks and the totals each tool result gives, `guides/{food,photos}.md` the rules for reading a label and
+talking about a photo. After a change to either guide or to a food tool, draw the labels
+(`functions/tools/coach-food-photos.py`) and run `functions/tools/coach-food-trial.js`: it checks every saved figure.
+
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2"]` (`requestCaps`), which lets the server accept the loads, bounds, moves, longer sessions and
-`decide`; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+`caps: ["train2", "train3"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+and `decide`, the second photos and food; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
-rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s (the callable 120 s,
+rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the callable 120 s,
 the device 125 s, `coachTalkTimeout`); a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
 waits 30 s. The model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
 (`functions/coach/core.md`); the rules and evidence for one area are a guide (`functions/coach/guides/`), which comes with
@@ -498,6 +508,20 @@ callable (`coachCallProvider` null: no verified email, or an emulator build) the
 talking to the coach sends. Quick replies: "Skipping today", "Too easy", "Too hard" send; "Log a meal" fills the
 composer. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s transcript.
 
+**Photos in the chat** (`lib/train/photos/`, `docs/fitness/coach-food-photos.md`,
+`test/train_coach_photos_render_test.dart`, `test/train_coach_photos_test.dart`). `PhotoSource` is the platform's
+picker, null where there is none: the camera or the library on iPhone (`ios/Runner/CoachPhotosChannel.swift`; PHPicker
+asks for no library access), the open panel, a paste or a drop on the window on the Mac
+(`macos/Runner/CoachPhotosChannel.swift`). Both encode through `ios/Runner/CoachPhotoEncoder.swift`, which downsamples
+from the source and draws afresh, so no metadata comes along; originals are read one at a time and nothing is written
+to disk, the share sheet included (it takes the image from memory). `readPick` refuses anything outside the contract.
+The composer holds at most 6 and hides the quick replies meanwhile, since a tap would send without them. Each photo
+gets its document id as it is sent, which is how the thread knows the stored message holds a pending one. `CoachPhoto`
+decodes at the size shown and `PhotosKept` keeps the last 40 read in memory, dropped on sign-out. A failed read says
+"Didn’t load", never "Photo deleted". `deleteCoachPhoto` takes the album entry first, in a transaction that needs a
+connection, then the document. Progress opens `BodyPhotosPage`, the album's `body` photos two at a time, once there is
+one.
+
 **Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`; Jack, 2026-12-08). The composer has
 a microphone where the device can recognise speech for the person's language on the device
 (`coachCanListenProvider`): the live words fill the field and nothing is sent until Send. "Talk" is hands-free:
@@ -548,6 +572,24 @@ drops the deficit, the weight target and creatine; feeding a baby adds 300 to 50
 sources by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. At most 10
 lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
 lines) both get the guide for the person's answers.
+
+**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's food card and the
+chat's rows for a meal logged or changed (`FoodPage.open(day:)`, from `ActionOutcome.day` and `meal`,
+which opens that meal on whichever day it is by now). Three views. *Day*
+(`food_day.dart` works it out, pure): energy and protein against the guide, the meals, then each nutrient with the share
+of the day's energy whose food gives it; a nutrient nobody gave is named under "Not known" and never shown as 0, and a
+figure with an estimate in it starts with `~`. *Trends*: the average is over days with a meal that give the figure, so
+an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
+correcting, deleting. It goes back `mealLogDays`, all the log follows. Every write goes through `FoodEdits`: an amount
+or a delete through `MealStore`, with Undo (a deleted meal comes back under its own id and `createdAt`), a food through
+`intakeStoreProvider` as an edit to the food as it is by then. Each says when the device refused it. A meal the
+server refuses, however late, is named in the app's banner: `MealStore.write` returns a `SentWrite` and `settleMeal`
+takes it to `rejectedWritesProvider`, for the coach's `log_meal`, `fix_meal` and their undo too. The line gives the
+meal's day and time and never its food, since the queued-write journal keeps it in plain text. An edit to a saved food
+made offline is held by `CoachIntakeStore` in memory and retried: refused then, it is named in the same banner
+(`heldEditRefused`); if the app quits first it is lost, which the page says as it is made (`FoodEdits.offline`). Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
+coach's own check, in plain words (`foodTrouble`). Meals from an older build's `coachState.meals` are read-only. Until
+the journal key loads the page shows loading, never an empty day.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
 time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); the player's

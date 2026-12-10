@@ -6,11 +6,15 @@
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/loads.dart';
 
 /// The most actions one reply may carry; the rest are refused.
@@ -63,6 +67,9 @@ sealed class CoachAction {
     'swap_exercise',
     'adjust_dose',
     'log_meal',
+    'fix_meal',
+    'save_food',
+    'note_photo',
     'remember',
     'forget',
     'ask_intake',
@@ -94,6 +101,9 @@ sealed class CoachAction {
       'swap_exercise' => SwapExercise._read(m),
       'adjust_dose' => AdjustDose._read(m),
       'log_meal' => LogMeal._read(m),
+      'fix_meal' => FixMeal._read(m),
+      'save_food' => SaveFood._read(m),
+      'note_photo' => NotePhoto._read(m),
       'remember' => Remember._read(m),
       'forget' => Forget._read(m),
       'ask_intake' => AskIntake._read(m),
@@ -388,6 +398,8 @@ final class AdjustDose extends CoachAction {
   }
 }
 
+/// A meal for the food log: either [items], whose figures the device works
+/// out, or the older shape of words and at most two figures.
 final class LogMeal extends CoachAction {
   const LogMeal({
     required this.day,
@@ -395,6 +407,7 @@ final class LogMeal extends CoachAction {
     this.time,
     this.proteinG,
     this.kcal,
+    this.items,
   });
 
   final DateTime day;
@@ -404,6 +417,9 @@ final class LogMeal extends CoachAction {
   final String text;
   final int? proteinG;
   final int? kcal;
+
+  /// 1 to [maxMealItems]; [proteinG] and [kcal] are then null.
+  final List<MealItemSpec>? items;
 
   @override
   String get type => 'log_meal';
@@ -416,31 +432,215 @@ final class LogMeal extends CoachAction {
     'text': text,
     'proteinG': ?proteinG,
     'kcal': ?kcal,
+    if (items case final List<MealItemSpec> list)
+      'items': <Object?>[for (final MealItemSpec i in list) i.toJson()],
   };
-
-  static final RegExp timePattern = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
   static LogMeal? _read(Map<String, Object?> m) {
     final DateTime? day = dayIn(m['day']);
-    final String? text = textIn(m['text'], 300);
+    final String? text = textIn(m['text'], maxMealText);
     final Object? time = m['time'];
     if (day == null || text == null) return null;
-    if (time != null && (time is! String || !timePattern.hasMatch(time))) {
+    if (time != null && (time is! String || !mealTimePattern.hasMatch(time))) {
       return null;
     }
+    final List<MealItemSpec>? items = MealItemSpec.listIn(m['items']);
+    if (m['items'] != null && items == null) return null;
     final int? protein = intIn(m['proteinG'], 0, 400);
     final int? kcal = intIn(m['kcal'], 0, 8000);
-    if ((m['proteinG'] != null && protein == null) ||
-        (m['kcal'] != null && kcal == null)) {
+    if (items == null &&
+        ((m['proteinG'] != null && protein == null) ||
+            (m['kcal'] != null && kcal == null))) {
       return null;
     }
     return LogMeal(
       day: day,
       time: time as String?,
       text: text,
-      proteinG: protein,
-      kcal: kcal,
+      proteinG: items == null ? protein : null,
+      kcal: items == null ? kcal : null,
+      items: items,
     );
+  }
+}
+
+/// Changes parts of a logged meal, or deletes it.
+final class FixMeal extends CoachAction {
+  const FixMeal({
+    required this.meal,
+    this.day,
+    this.time,
+    this.text,
+    this.items,
+    this.remove = false,
+  });
+
+  /// `e<n>`, from the request.
+  final String meal;
+  final DateTime? day;
+  final String? time;
+  final String? text;
+  final List<MealItemSpec>? items;
+  final bool remove;
+
+  static final RegExp idPattern = RegExp(r'^e\d{1,3}$');
+
+  @override
+  String get type => 'fix_meal';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'meal': meal,
+    if (day case final DateTime d) 'day': dayKey(d),
+    'time': ?time,
+    'text': ?text,
+    if (items case final List<MealItemSpec> list)
+      'items': <Object?>[for (final MealItemSpec i in list) i.toJson()],
+    if (remove) 'remove': true,
+  };
+
+  static FixMeal? _read(Map<String, Object?> m) {
+    final Object? meal = m['meal'];
+    if (meal is! String || !idPattern.hasMatch(meal)) return null;
+    final DateTime? day = dayIn(m['day']);
+    final String? text = textIn(m['text'], maxMealText);
+    final Object? time = m['time'];
+    final List<MealItemSpec>? items = MealItemSpec.listIn(m['items']);
+    if ((m['day'] != null && day == null) ||
+        (m['text'] != null && text == null) ||
+        (m['items'] != null && items == null) ||
+        (time != null &&
+            (time is! String || !mealTimePattern.hasMatch(time)))) {
+      return null;
+    }
+    final bool remove = m['remove'] == true;
+    final bool changes =
+        day != null || text != null || time != null || items != null;
+    if (remove == changes) return null;
+    return FixMeal(
+      meal: meal,
+      day: day,
+      time: time as String?,
+      text: text,
+      items: items,
+      remove: remove,
+    );
+  }
+}
+
+/// Saves a food, its figures given for [basis] and kept per 100.
+final class SaveFood extends CoachAction {
+  const SaveFood({
+    required this.name,
+    required this.unit,
+    required this.basis,
+    required this.nutrients,
+    required this.source,
+    this.brand,
+    this.serving,
+    this.pack,
+    this.photo,
+  });
+
+  final String name;
+  final String? brand;
+  final FoodUnit unit;
+
+  /// The amount, in [unit], the figures are for.
+  final double basis;
+
+  /// Null where the figures given did not read: [checkAction] refuses it.
+  final Nutrients? nutrients;
+  final double? serving;
+  final double? pack;
+  final FoodSource source;
+  final String? photo;
+
+  Nutrients? get per100 => nutrients?.scaled(100 / basis);
+
+  @override
+  String get type => 'save_food';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'name': name,
+    'brand': ?brand,
+    'unit': unit.name,
+    'basis': numberOut(basis),
+    'nutrients': nutrients?.toJson(),
+    if (serving case final double v) 'serving': numberOut(v),
+    if (pack case final double v) 'pack': numberOut(v),
+    'source': source.name,
+    'photo': ?photo,
+  };
+
+  static SaveFood? _read(Map<String, Object?> m) {
+    final String? name = textIn(m['name'], maxFoodName);
+    final String? brand = textIn(m['brand'], maxFoodBrand);
+    final FoodUnit? unit = byName(FoodUnit.values, m['unit']);
+    final double? basis = amountIn(m['basis'], maxFoodBasis);
+    final FoodSource? source = byName(FoodSource.values, m['source']);
+    final double? serving = amountIn(m['serving'], maxFoodAmount);
+    final double? pack = amountIn(m['pack'], maxFoodAmount);
+    final Object? photo = m['photo'];
+    if (name == null ||
+        unit == null ||
+        basis == null ||
+        source == null ||
+        m['nutrients'] is! Map ||
+        (m['brand'] != null && brand == null) ||
+        (m['serving'] != null && serving == null) ||
+        (m['pack'] != null && pack == null) ||
+        (photo != null &&
+            (photo is! String || !photoIdPattern.hasMatch(photo)))) {
+      return null;
+    }
+    return SaveFood(
+      name: name,
+      brand: brand,
+      unit: unit,
+      basis: basis,
+      nutrients: Nutrients.read(m['nutrients']),
+      serving: serving,
+      pack: pack,
+      source: source,
+      photo: photo as String?,
+    );
+  }
+}
+
+/// Says what a photo shows, in its album entry.
+final class NotePhoto extends CoachAction {
+  const NotePhoto({
+    required this.photo,
+    required this.kind,
+    required this.note,
+  });
+
+  final String photo;
+  final PhotoKind kind;
+  final String note;
+
+  @override
+  String get type => 'note_photo';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'photo': photo,
+    'kind': kind.name,
+    'note': note,
+  };
+
+  static NotePhoto? _read(Map<String, Object?> m) {
+    final Object? photo = m['photo'];
+    final PhotoKind? kind = byName(PhotoKind.values, m['kind']);
+    final String? note = textIn(m['note'], maxPhotoNote);
+    if (photo is! String || !photoIdPattern.hasMatch(photo)) return null;
+    if (kind == null || note == null) return null;
+    return NotePhoto(photo: photo, kind: kind, note: note);
   }
 }
 
@@ -1281,9 +1481,19 @@ String? checkAction(
           (verdict == BreachVerdict.carryOn || verdict == BreachVerdict.push)) {
         return 'stop_verdict';
       }
-    case LogMeal(:final DateTime day):
-      if (daysBetween(day, today) > 6) return 'too_old';
-      if (daysBetween(today, day) > 0) return 'future';
+    case LogMeal(:final DateTime? day, :final List<MealItemSpec>? items) ||
+        FixMeal(:final DateTime? day, :final List<MealItemSpec>? items):
+      if (day != null) {
+        if (daysBetween(day, today) > 6) return 'too_old';
+        if (daysBetween(today, day) > 0) return 'future';
+      }
+      for (final MealItemSpec i in items ?? const <MealItemSpec>[]) {
+        if (i.refusal case final String why) return why;
+      }
+    case SaveFood(:final Nutrients? per100):
+      return per100 == null ? 'nutrients' : checkNutrients(per100, weight: 100);
+    case NotePhoto():
+      break;
     case WeeklyVerdict(:final DateTime week):
       if (week.weekday != DateTime.monday) return 'week_start';
       // The week must have ended, or be ending: today is its Sunday.

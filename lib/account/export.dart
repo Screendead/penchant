@@ -12,6 +12,7 @@ import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/activity_triggers.dart';
 import 'package:tracker/data/check_in.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/data/urge.dart';
 import 'package:tracker/notes/follow_up.dart';
@@ -22,12 +23,16 @@ class ExportFile {
   const ExportFile({
     required this.name,
     required this.mimeType,
-    required this.contents,
+    this.contents = '',
+    this.bytes,
   });
 
   final String name;
   final String mimeType;
   final String contents;
+
+  /// A photo's, in place of [contents].
+  final Uint8List? bytes;
 }
 
 List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
@@ -68,8 +73,20 @@ List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
         mimeType: 'text/csv',
         contents: exportTrainingSessionsCsv(data),
       ),
+    for (final StoredDocument photo in data.coachPhotos)
+      if (photo.data[openedPhotoField] case final Blob jpeg)
+        ExportFile(
+          name: 'penchant-photo-${_photoDay(photo)}-${photo.id}.jpg',
+          mimeType: 'image/jpeg',
+          bytes: jpeg.bytes,
+        ),
   ];
 }
+
+String _photoDay(StoredDocument photo) => switch (photo.data['createdAt']) {
+  final Timestamp t => dayKey(t.toDate()),
+  _ => 'undated',
+};
 
 const List<String> csvHeader = <String>[
   'time',
@@ -304,7 +321,8 @@ String exportTrainingSessionsCsv(AccountData data) {
   return csv.toString();
 }
 
-// Every stored field, unknown ones included, so nothing logged is lost.
+// Every stored field, unknown ones included, so nothing logged is lost. A
+// photo that opened is a file of its own beside this one.
 String exportJson(AccountData data, DateTime exportedAt) {
   List<Map<String, Object?>> documents(List<StoredDocument> docs) =>
       <Map<String, Object?>>[
@@ -327,6 +345,14 @@ String exportJson(AccountData data, DateTime exportedAt) {
     'trainingSessions': documents(data.trainingSessions),
     'coachState': documents(data.coachState),
     'coachMessages': documents(data.coachMessages),
+    'meals': documents(data.meals),
+    'coachPhotos': documents(<StoredDocument>[
+      for (final StoredDocument photo in data.coachPhotos)
+        (
+          id: photo.id,
+          data: <String, dynamic>{...photo.data}..remove(openedPhotoField),
+        ),
+    ]),
   });
 }
 
@@ -375,7 +401,7 @@ class ExportShare {
         files: <XFile>[
           for (final ExportFile file in files)
             XFile.fromData(
-              utf8.encode(file.contents),
+              file.bytes ?? utf8.encode(file.contents),
               mimeType: file.mimeType,
               name: file.name,
             ),

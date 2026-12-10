@@ -44,6 +44,21 @@ void main() {
     );
   });
 
+  test('a meal’s estimate is marked; an outcome from before says it as '
+      'stored', () {
+    ActionOutcome meal({required bool est}) => ActionOutcome(
+      type: 'log_meal',
+      applied: true,
+      summary: 'Logged Wrap, hot: about 560 kcal, 34 g protein',
+      est: est,
+    );
+    expect(
+      outcomeLine(meal(est: true)),
+      'Logged Wrap, hot: ~560 kcal, ~34 g protein',
+    );
+    expect(outcomeLine(meal(est: false)), meal(est: false).summary);
+  });
+
   test('a refused load shows the stored hint; an unknown action asks for an '
       'update', () {
     const ActionOutcome load = ActionOutcome(

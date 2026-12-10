@@ -8,13 +8,16 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
@@ -24,6 +27,9 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/turn.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
@@ -372,6 +378,80 @@ final List<CoachHabitShare> habits = coachHabitShares(
   today: now,
 );
 
+final List<AlbumPhoto> album = <AlbumPhoto>[
+  AlbumPhoto(
+    id: 'f1',
+    doc: 'doc-never-sent',
+    at: DateTime(2026, 12, 7, 20),
+    kind: PhotoKind.label,
+    note: 'Skyr tub, back label',
+  ),
+  AlbumPhoto(id: 'f2', doc: 'doc-never-sent-2', at: now),
+];
+
+final Food skyr = Food(
+  name: 'Skyr',
+  brand: 'Isey',
+  unit: FoodUnit.g,
+  per100: const Nutrients(<Nutrient, double>{
+    Nutrient.kcal: 62,
+    Nutrient.proteinG: 11,
+    Nutrient.calciumMg: 150,
+  }),
+  serving: 150,
+  pack: 450,
+  source: FoodSource.label,
+  at: DateTime(2026, 12, 7, 20),
+  photo: 'f1',
+);
+
+CoachState withFood(CoachState s, {required bool food}) =>
+    food ? s.copyWith(foods: <Food>[skyr], album: album, nextPhoto: 3) : s;
+
+LoggedMeal _eaten(String id, DateTime day, String time, List<MealItem> items) =>
+    LoggedMeal(
+      MealEntry(
+        day: day,
+        time: time,
+        text: 'Skyr and a banana',
+        items: items,
+        at: day,
+      ),
+      id: id,
+      createdAt: day,
+    );
+
+const MealItem _banana = MealItem(
+  name: 'Banana',
+  amount: 1,
+  unit: AmountUnit.serving,
+  est: true,
+  nutrients: Nutrients(<Nutrient, double>{
+    Nutrient.kcal: 107,
+    Nutrient.potassiumMg: 422,
+  }),
+);
+
+final MealItem _tub = MealItem(
+  name: 'Skyr',
+  saved: true,
+  amount: 1,
+  unit: AmountUnit.serving,
+  est: false,
+  nutrients: skyr.nutrientsFor(1, AmountUnit.serving)!,
+);
+
+// Newest first, as the log is followed.
+final List<LoggedMeal> foodLog = <LoggedMeal>[
+  _eaten('meal-never-sent', startOfDay(now), '08:00', <MealItem>[
+    _tub,
+    _banana,
+  ]),
+  _eaten('meal-never-sent-2', addDays(startOfDay(now), -1), '08:10', <MealItem>[
+    _tub,
+  ]),
+];
+
 Map<String, Object?> request({
   bool shareHealth = false,
   int seen = 0,
@@ -380,6 +460,7 @@ Map<String, Object?> request({
   bool runsPlan = false,
   bool shareCalendar = false,
   bool block = false,
+  bool food = false,
   Map<String, Object?>? live,
 }) {
   final TrainingProfile p = profile(health: shareHealth, seen: seen);
@@ -388,12 +469,15 @@ Map<String, Object?> request({
     text: 'Skipping today, wiped out.',
     now: now,
     profile: p,
-    state: state(
-      habits: shareHabits,
-      habitsWords: habitsWords,
-      runsPlan: runsPlan,
-      calendar: shareCalendar,
-      block: block,
+    state: withFood(
+      state(
+        habits: shareHabits,
+        habitsWords: habitsWords,
+        runsPlan: runsPlan,
+        calendar: shareCalendar,
+        block: block,
+      ),
+      food: food,
     ),
     upcoming: upcoming(
       profile: p,
@@ -429,6 +513,14 @@ Map<String, Object?> request({
     findings: findings,
     busy: busy,
     live: live,
+    meals: food ? foodLog : null,
+    photos: <(AlbumPhoto, Uint8List)>[
+      if (food)
+        (
+          album.last,
+          Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10]),
+        ),
+    ],
   );
   return jsonDecode(jsonEncode(r)) as Map<String, Object?>;
 }
@@ -709,7 +801,7 @@ void main() {
 
   test('it says what this build reads, and the loads the kit makes', () {
     final Map<String, Object?> off = request();
-    expect(off['caps'], <String>['train2']);
+    expect(off['caps'], <String>['train2', 'train3']);
     // One dumbbell may use both pairs of each size; two share them.
     expect(
       (off['profile']! as Map<String, Object?>)['loads'],
@@ -854,13 +946,39 @@ void main() {
     final File file = File(_fixturePath);
     final Map<String, Object?> fixture =
         jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    // `request` is an older build's: this one adds its capability, and what
+    // `train3.request` holds.
+    const List<String> added = <String>['caps', 'food', 'album', 'photos'];
+    all['caps'] = <String>['train2'];
+    final Map<String, Object?> withFood = request(
+      runsPlan: true,
+      shareHealth: true,
+      seen: coachHealthWords,
+      shareHabits: true,
+      shareCalendar: true,
+      block: true,
+      food: true,
+    );
+    final Map<String, Object?> train3 = <String, Object?>{
+      for (final String k in added) k: withFood[k],
+    };
     if (Platform.environment['UPDATE_COACH_REQUEST'] == '1') {
       fixture['request'] = all;
+      (fixture['train3']! as Map<String, Object?>)['request'] = train3;
       file.writeAsStringSync(
         '${const JsonEncoder.withIndent('  ').convert(fixture)}\n',
       );
     }
     expect(all, fixture['request']);
+    expect(train3, (fixture['train3']! as Map<String, Object?>)['request']);
+    expect(
+      <String, Object?>{...withFood, ...all},
+      <String, Object?>{
+        ...all,
+        for (final String k in added.skip(1)) k: withFood[k],
+      },
+    );
+    expect(jsonEncode(withFood), isNot(contains('never-sent')));
   });
 
   group('coachText', () {

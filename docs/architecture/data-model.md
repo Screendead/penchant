@@ -157,4 +157,6 @@ lacks, when a `where` with a Firestore filter argument or an `orderBy` sits outs
 missing document is denied) and `trainingSessions` (`ownerID` and a `createdAt` window newest first, index as `urges`):
 both born sealed, plaintext `ownerID` and `createdAt` only, updates change `sealed` alone, owner-only reads and deletes.
 The coach's `coachState/{uid}` (one sealed file, plaintext `rev` raised by one on each write) and append-only
-`coachMessages` are in `docs/fitness/coach-contract.md`, "Storage".
+`coachMessages` are in `docs/fitness/coach-contract.md`, "Storage". `meals` (the food log, updates change `sealed` alone,
+index as `urges`) and `coachPhotos` (never updated, read one by id) are born sealed in the file envelope with the same
+two plaintext fields; `docs/fitness/coach-food-photos.md`.

@@ -41,7 +41,7 @@ verdict due, quiet, check-in, intake done, breach)
   give way to them. A message past 1500 characters is cut after its last whole sentence, so the turn's changes are kept. The device still receives `{message, actions}` and checks every action again.
 - **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on
   `claude-opus-5-5` at effort medium (`max_tokens` 16000); the rest on `claude-sonnet-5-5` at effort low
-  (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them; the
+  (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them (90 s with photos); the
   callable has 120 s and the device waits 125 s. A `breach` turn runs on Sonnet with at most 2 model calls in 25 s,
   and the device waits 30 s. Calls that only read (below) come on top of the 5, at most 3 of them, within the same
   110 s.
@@ -56,7 +56,8 @@ verdict due, quiet, check-in, intake done, breach)
 - **Caching.** The tools and system prompt are one cached prefix, byte-identical for every turn of a model, and each of
   the three blocks ends at a breakpoint (four is the API's limit), so a second message within five minutes re-reads
   all that has not changed. When the model reads something, the last breakpoint moves to it. Nothing that varies may go
-  in `TOOLS`, `core.md` or a guide's `when`. The one other prefix is a turn whose buying guide is open: `web_search` joins
+  in `TOOLS`, `core.md` or a guide's `when`. An app with `train3` has a prefix of its own (`TOOLS3`, and two more lines of
+  index), 11,884 tokens against 10,452 without. The one other prefix is a turn whose buying guide is open: `web_search` joins
   the tools, from the next call on when the model opened the guide itself, and the thinking written before it is dropped,
   since the API ties thinking to the tools it was written under.
 - **Reads are not actions.** `open_guide`, `read_evidence` and `look_up` are served inside the turn: they never reach the
@@ -68,13 +69,14 @@ verdict due, quiet, check-in, intake done, breach)
   proactive turns a day.
 - **The server refuses** a guest or an unverified email (`verifiedCaller`), as every Claude callable does. It logs only
   the triggers, a reason code, the model, the number of calls and searches, the names of the guides the model opened,
-  the action types and refusal count, and whether `health` and `habits` were present. Never text.
+  the action types and refusal count, whether `health`, `habits` and `food` were present, and how many photos there were
+  (`logFields`). Never text.
 - **Failure is never silent.** If the call fails, the reply is refused, or the device times out, the person's message
   stays in the chat marked "Not sent", with Try again (except at the daily limit), which re-sends the same request
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
   is `ok`.
 
-**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2"]`
+**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
@@ -236,14 +238,14 @@ runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, th
 | `skip_session` | `session`, `owed` bool, `why` ≤200 | not past, ≤ today+13 | Removes it from the plan and appends a `LedgerEntry` with `skip: owed` or `excused`, the snapshot, and the miss cost the intake asks for. |
 | `swap_exercise` | `session`, `from`, `to` variant ids | `to` on the menu; same class as `from`; not equal | `from` is in that session; every matching step swaps, keeping its doses and its heart and rep ranges, dropping its cue, load and load range. |
 | `adjust_dose` | `session`, `step` index, any of `sets reps restSec seconds zone rounds kg bounds` | at least one field; each in bounds | The step exists; the result still passes `checkStep` and `checkSession`. `rounds` sets the step's group. |
-| `log_meal` | `day`, `time` HH:mm?, `text` ≤300, `proteinG` 0–400?, `kcal` 0–8000? | within the last 7 days, not future | Appends a `MealRecord`; meals older than 14 days are dropped. |
+| `log_meal` | `day`, `time` HH:mm?, `text` ≤300, `proteinG` 0–400?, `kcal` 0–8000? | within the last 7 days, not future | Writes a `meals` document; with `items`, and for `fix_meal`, `save_food` and `note_photo`, see `coach-food-photos.md`. |
 | `remember` | `note` ≤200, `topic` | — | Memory not full (80); full is `memory_full`. Gets id `m<n>`. |
 | `forget` | `memory` (`m12`) | — | The note exists. |
 | `ask_intake` | `section`, `kind`, `text` ≤200, `choices`/`low`/`high`/`lowWord`/`highWord`/`unit` by kind, `why` | an `IntakeQuestion` that reads | ≤10 open, ≤40 kept; gets id `c<n>`; asked in the chat and listed in the intake. ≤3 per reply. |
 | `commend` | `title` ≤60, `text` ≤400 | — | None this ISO week yet. Writes the words as the coach message, and a `CommendationRecord`. |
 | `weekly_verdict` | `week` (Monday), `grade` A B C D F, `text` ≤1500 | the week has ended or ends today; not older than the week before last | None yet for that week. Writes the paragraph as its own coach message and a `VerdictRecord {week, grade, messageId}`. |
 | `write_off_owed` | `owed` ref, `why` ≤200 | — | The ledger entry is owed and open. Stamps `writtenOffAt`. |
-| `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200, `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217, `url` (https, ≤500), `price` | `url` one of this turn's search results | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`) shows with Bought it and No; Bought it asks which kit it adds. |
+| `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200, `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217, `url` (https, ≤500), `price` | `url` one of this turn's search results; the prompt asks for a shop in their own currency (the request gives no country: an answer, an earlier buy or their own words do, else the coach asks) | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`) shows with Bought it and No; Bought it asks which kit it adds. |
 | `notify` | `text` ≤120, `at` local `yyyy-MM-ddTHH:mm`?, `topic`? | one line, no digit or link (`noticeRefusal`), no habit's name; `at` ≥15 min ahead, ≤14 days, 07:00–21:59 | With `at`, a check-in notification (≤3 pending; a time already pending is replaced); without, the quiet notice's words (`CoachState.quietNotice`). |
 | `schedule_check_in` | `at`, `topic` | as `notify`'s `at` | Superseded by `notify`; still read. |
 | `credit_workout` | `workout` (`w<n>`), exactly one of `session` ref or `bonus: true`, `why` ≤200 | a `session` not in the future, ≤13 days back | The workout exists, is not credited (`no_workout`, `already_credited`) and is not itself a logged session (`logged_session`). With `session`: the workout is within 6 days of it (`too_far`), no other workout is credited to it, no log keeps or makes it up (`kept`), it is in the ledger or today's plan (`no_session`), and it is not excused or written off (`not_owed`); it then counts as that session done. With `bonus`: +20 standing on top. |
@@ -254,9 +256,9 @@ runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, th
 | `decide` | `verdict`, `why` 1–240, `restSec` 15–600 | only in a turn whose `live` has a `breach` (else `no_breach`); A breach, below | Goes to the running session, never to `coachState`. |
 
 **Outcomes.** The applier writes each action's `ActionOutcome {type, applied, reason, summary, undo, link, what, was,
-now}` on the coach message. `summary` is a line for the chat ("Moved Strength A to Thursday"), or a refusal's hint;
+now, day, meal, est}` on the coach message. `summary` is a line for the chat ("Moved Strength A to Thursday"), or a refusal's hint;
 `what`, `was` and `now` name the thing a plan change touched and its value before and after, in the person's units,
-shown on the device and never sent. The next request carries `refused: [{type, reason}]` and `applied: [{type,
+shown on the device and never sent; nor are a meal's `day`, `meal` and `est` (`coach-food-photos.md`). The next request carries `refused: [{type, reason}]` and `applied: [{type,
 summary}]` from the last turn, so the coach knows what took and can correct what did not.
 
 **Undo.** Every applied action except a verdict, a commendation or a `decide` leaves an `UndoRecord` in `coachState`
@@ -297,7 +299,7 @@ figure, an amount or a digit. Sign-out and deletion cancel them with Train's.
 `validInput` refuses any key it does not list. A Dart test pins the key set at each level, and a Node test feeds a
 request with an extra key and expects a refusal. Never sent: the uid, the email, Firestore ids, the readiness reasons,
 urges, check-ins, day notes, the session timeline and the outcomes' was and now. The only ids sent are variant ids and
-the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`, step indexes).
+the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`, `f<n>`, `e<n>`, step indexes).
 
 **Always:**
 
@@ -318,6 +320,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `refused`, `applied` | the last turn's refused actions, and its applied ones with their summaries |
 | `commitments` | the newest 20: `{id, what, made, by, measure, target, have, status}` |
 | `menu` | as above |
+| `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md` |
 
 **While "Share Health with your coach" is on** (`TrainingProfile.coachSeesHealth`), what goes depends on the version
 of the switch's words the person last agreed to (`coachHealthSeen`, sealed; the switch and Today's inbox ask once
@@ -456,7 +459,8 @@ changing a session and its loads, the one health line, and writing the reply. `n
 their tools' descriptions.
 
 **Guides** (`functions/coach/guides/<name>.md`, registered in `functions/coach/guides.js`) hold the rest, one area each:
-`plan`, `blocks`, `live`, `breach`, `debrief`, `week-review`, `food`, `buying`, `body`, `pain`, `workouts`. A guide
+`plan`, `blocks`, `live`, `breach`, `debrief`, `week-review`, `food`, `buying`, `body`, `pain`, `workouts`, and `photos`
+with `train3`, which also has its own part of `food`. A guide
 reaches the model as its rules, the evidence sections it names and the data it needs, in one of three ways:
 
 - **With the turn, unasked**: by trigger (`weekStart` and `intakeDone` bring `plan` and `blocks`, `afterSession`
@@ -465,7 +469,8 @@ reaches the model as its rules, the evidence sections it names and the data it n
   `pain` after a log with pain; `workouts` for one not yet credited). However `plan` arrives, `body` comes with it for
   the menopause or a condition, and `pain` for an injury.
 - **With the turn, by their words**: `plan`, `blocks` and `buying` have an `asked` pattern ("set my week", "should I
-  buy"), which saves the call that would open them. It is only a head start: what it misses, the model opens.
+  buy"), which saves the call that would open them. It is only a head start: what it misses, the model opens. With
+  `train3`, `food` and `photos` come with a photo or talk of either (`about`), without their evidence and data.
 - **Opened by the model** with `open_guide`, from the index in the prompt. `read_evidence` gives any other section of
   the bundle by id, `look_up` a part of the request the brief leaves out. Nothing is given twice in a turn.
 
@@ -510,14 +515,15 @@ document, under its own larger cap.
   with `rev + 1`, so a write based on a stale copy is refused, never silently merged. Offline, a person's edit (an
   intake answer, a switch, Bought it) is held in memory, shown as saved when back online, and retried every 30 s
   (`intakeStoreProvider`). A device-derived change (closing days, medals) is recomputed at the next open.
-- **Version.** The content carries `v`, written as `coachStateVersion`, now 2: authored steps may carry `kg`, `moves`
-  and `bounds`, and a ledger entry its `miss`, which a version-1 build would drop on its next write. A build that reads
+- **Version.** The content carries `v`, written as `coachStateVersion`, now 3: from 2, authored steps may carry `kg`, `moves`
+  and `bounds`, and a ledger entry its `miss`; from 3, `foods`, `album` and `nextPhoto` (`coach-food-photos.md`). An
+  older build would drop them on its next write. A build that reads
   a `v` above its own shows the state, the coach's plan included, and never writes it (`CoachState.writable`), so an
   older app can read the coach's plan but not change it until updated.
 - **Read** by an `ownerID` query with `limit(1)`. `CoachState.fromJson` never throws, and a list that won't read
   becomes empty.
 - **Caps and pruning.** Authored weeks 3, memory 80, ledger 2000, medals 500, verdicts and commendations 520 each,
-  meals 60, purchases 30, check-ins 3, moves 60, workouts 120, commitments 20 (5 open), undos 24. A ledger entry drops
+  meals 60, purchases 30, check-ins 3, moves 60, workouts 120, commitments 20 (5 open), undos 24, foods 200, album 300. A ledger entry drops
   its snapshot once a done or partial log holds its own; authored weeks older than last week are dropped after their
   days close; meals older than 14 days and moves older than 28 days are dropped. Verdict paragraphs and commendation
   words live in `coachMessages`, never here. If the encoded state will not fit, the write is refused with `state_full`
@@ -526,8 +532,8 @@ document, under its own larger cap.
 ### `coachMessages`: append-only sealed messages (`CoachMessage`, `lib/train/coach/messages.dart`)
 
 - **Plaintext fields**: `ownerID` and `createdAt` (the device clock). **Sealed**: `CoachMessage.toJson` in the
-  ordinary field envelope, at most 4000 bytes (`maxMessageBytes`); the device cuts the outcomes' summaries first, then
-  the chat text. A verdict paragraph is never cut.
+  ordinary field envelope, at most 4000 bytes (`maxMessageBytes`); the device cuts the outcomes' words first, then
+  which meal each was, then the chat text. A verdict paragraph is never cut.
 - **Rules**: read and delete need `ownsExisting()`. Create needs `createsOwn()`, exactly `sealed, ownerID, createdAt`,
   `createdAt is timestamp`, and `validSealed`. No update.
 - **Index**: `ownerID` ascending, `createdAt` descending. The chat reads the newest 50 and pages back.
@@ -553,10 +559,12 @@ left the steps' planned loads, zones and rests. A test encodes a log at every bo
 
 ### Everything a collection needs
 
-`Account.ownedCollections` and `OWNED_COLLECTIONS` in `functions/cleanup.js` both hold `coachState` and
-`coachMessages` (matched by a test). Export, backup, restore and account deletion cover both. Restore re-seals the
+`Account.ownedCollections` and `OWNED_COLLECTIONS` in `functions/cleanup.js` both hold `coachState`,
+`coachMessages`, `meals` and `coachPhotos` (matched by a test). Export, backup, restore and account deletion cover them,
+less the photos in a backup (`Account.leftOutOfBackup`). Restore re-seals the
 state at the new path with `rev` 1 (opening it with `openFile` under the source path, sealing it with `sealFile` under
-the destination's) and rewrites each verdict's and commendation's `messageId` to the restored message's id.
+the destination's) and rewrites each verdict's and commendation's `messageId`, and each undo's meal, to
+the restored document's id.
 
 ## Consent
 

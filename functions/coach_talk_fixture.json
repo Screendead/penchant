@@ -4354,5 +4354,1685 @@
         }
       ]
     }
+  },
+  "train3": {
+    "foods": [
+      {
+        "name": "Flapjack",
+        "unit": "g",
+        "per100": {
+          "kcal": 450,
+          "proteinG": 5.5,
+          "carbG": 55,
+          "fatG": 22
+        },
+        "source": "estimate",
+        "at": 1796716800000
+      },
+      {
+        "name": "Oat drink",
+        "brand": "Barista",
+        "unit": "ml",
+        "per100": {
+          "kcal": 46,
+          "proteinG": 1,
+          "carbG": 6.7,
+          "sugarG": 4.1,
+          "fatG": 1.5,
+          "satFatG": 0.2,
+          "fibreG": 0.8,
+          "saltG": 0.1,
+          "vitDUg": 1.1,
+          "b12Ug": 0.38
+        },
+        "serving": 200,
+        "source": "label",
+        "at": 1796716800000
+      },
+      {
+        "name": "Skyr",
+        "unit": "g",
+        "per100": {
+          "kcal": 62,
+          "proteinG": 11,
+          "carbG": 3.7,
+          "sugarG": 3.7,
+          "fatG": 0.2,
+          "satFatG": 0.1,
+          "saltG": 0.1,
+          "calciumMg": 150
+        },
+        "serving": 150,
+        "pack": 450,
+        "source": "label",
+        "at": 1796716800000,
+        "photo": "f1"
+      }
+    ],
+    "album": [
+      {
+        "id": "f1",
+        "doc": "photo-one",
+        "at": 1796716800000,
+        "kind": "label",
+        "note": "Skyr tub, back label"
+      },
+      {
+        "id": "f2",
+        "doc": "photo-two",
+        "at": 1796716800000
+      }
+    ],
+    "meals": {
+      "e1": {
+        "v": 1,
+        "day": "2026-12-08",
+        "time": "08:10",
+        "text": "Skyr and a banana",
+        "items": [
+          {
+            "name": "Skyr",
+            "food": true,
+            "amount": 150,
+            "unit": "g",
+            "est": false,
+            "nutrients": {
+              "kcal": 93,
+              "proteinG": 16.5,
+              "carbG": 5.55,
+              "sugarG": 5.55,
+              "fatG": 0.3,
+              "satFatG": 0.15,
+              "saltG": 0.15,
+              "calciumMg": 225
+            }
+          },
+          {
+            "name": "Banana",
+            "amount": 1,
+            "unit": "serving",
+            "est": true,
+            "nutrients": {
+              "kcal": 105,
+              "proteinG": 1.3,
+              "carbG": 27,
+              "sugarG": 14,
+              "fatG": 0.4,
+              "fibreG": 3.1,
+              "potassiumMg": 422
+            }
+          }
+        ],
+        "at": 1796716800000
+      }
+    },
+    "cases": [
+      {
+        "name": "45 g of a saved food",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 45,
+                "unit": "g"
+              }
+            ],
+            "time": "07:30"
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "07:30",
+            "items": [
+              {
+                "name": "Skyr",
+                "food": true,
+                "amount": 45,
+                "unit": "g",
+                "est": false,
+                "nutrients": {
+                  "kcal": 27.9,
+                  "proteinG": 4.95,
+                  "carbG": 1.665,
+                  "sugarG": 1.665,
+                  "fatG": 0.09,
+                  "satFatG": 0.045,
+                  "saltG": 0.045,
+                  "calciumMg": 67.5
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 27.9,
+              "proteinG": 4.95,
+              "carbG": 1.665,
+              "sugarG": 1.665,
+              "fatG": 0.09,
+              "satFatG": 0.045,
+              "saltG": 0.045,
+              "calciumMg": 67.5
+            }
+          }
+        ],
+        "summary": "Logged 45 g Skyr: 28 kcal, 5 g protein"
+      },
+      {
+        "name": "a serving, millilitres and an estimate, with shares known",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 1,
+                "unit": "serving"
+              },
+              {
+                "food": "Oat drink",
+                "amount": 250,
+                "unit": "ml"
+              },
+              {
+                "name": "Banana",
+                "amount": 1,
+                "unit": "serving",
+                "nutrients": {
+                  "kcal": 105,
+                  "proteinG": 1.3,
+                  "carbG": 27,
+                  "sugarG": 14,
+                  "fatG": 0.4,
+                  "fibreG": 3.1,
+                  "potassiumMg": 422
+                }
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Skyr",
+                "food": true,
+                "amount": 1,
+                "unit": "serving",
+                "est": false,
+                "nutrients": {
+                  "kcal": 93,
+                  "proteinG": 16.5,
+                  "carbG": 5.55,
+                  "sugarG": 5.55,
+                  "fatG": 0.3,
+                  "satFatG": 0.15,
+                  "saltG": 0.15,
+                  "calciumMg": 225
+                }
+              },
+              {
+                "name": "Oat drink",
+                "food": true,
+                "amount": 250,
+                "unit": "ml",
+                "est": false,
+                "nutrients": {
+                  "kcal": 115,
+                  "proteinG": 2.5,
+                  "carbG": 16.75,
+                  "sugarG": 10.25,
+                  "fatG": 3.75,
+                  "satFatG": 0.5,
+                  "fibreG": 2,
+                  "saltG": 0.25,
+                  "vitDUg": 2.75,
+                  "b12Ug": 0.95
+                }
+              },
+              {
+                "name": "Banana",
+                "amount": 1,
+                "unit": "serving",
+                "est": true,
+                "nutrients": {
+                  "kcal": 105,
+                  "proteinG": 1.3,
+                  "carbG": 27,
+                  "sugarG": 14,
+                  "fatG": 0.4,
+                  "fibreG": 3.1,
+                  "potassiumMg": 422
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 313,
+              "proteinG": 20.3,
+              "carbG": 49.3,
+              "sugarG": 29.8,
+              "fatG": 4.45,
+              "satFatG": 0.65,
+              "fibreG": 5.1,
+              "saltG": 0.4,
+              "vitDUg": 2.75,
+              "b12Ug": 0.95,
+              "calciumMg": 225,
+              "potassiumMg": 422
+            },
+            "known": {
+              "satFatG": 0.66,
+              "fibreG": 0.7,
+              "saltG": 0.66,
+              "vitDUg": 0.37,
+              "b12Ug": 0.37,
+              "calciumMg": 0.3,
+              "potassiumMg": 0.34
+            }
+          }
+        ]
+      },
+      {
+        "name": "half a pack, the food named in another case",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "sKYR",
+                "amount": 0.5,
+                "unit": "pack"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Skyr",
+                "food": true,
+                "amount": 0.5,
+                "unit": "pack",
+                "est": false,
+                "nutrients": {
+                  "kcal": 139.5,
+                  "proteinG": 24.75,
+                  "carbG": 8.325,
+                  "sugarG": 8.325,
+                  "fatG": 0.45,
+                  "satFatG": 0.225,
+                  "saltG": 0.225,
+                  "calciumMg": 337.5
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 139.5,
+              "proteinG": 24.75,
+              "carbG": 8.325,
+              "sugarG": 8.325,
+              "fatG": 0.45,
+              "satFatG": 0.225,
+              "saltG": 0.225,
+              "calciumMg": 337.5
+            }
+          }
+        ]
+      },
+      {
+        "name": "an amount of an estimated food is an estimate",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Flapjack",
+                "amount": 60,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Flapjack",
+                "food": true,
+                "amount": 60,
+                "unit": "g",
+                "est": true,
+                "nutrients": {
+                  "kcal": 270,
+                  "proteinG": 3.3,
+                  "carbG": 33,
+                  "fatG": 13.2
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 270,
+              "proteinG": 3.3,
+              "carbG": 33,
+              "fatG": 13.2
+            }
+          }
+        ],
+        "summary": "Logged 60 g Flapjack: about 270 kcal, 3 g protein"
+      },
+      {
+        "name": "grams of a food measured in ml",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Oat drink",
+                "amount": 250,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "unit"
+        ]
+      },
+      {
+        "name": "a pack of a food with no pack size",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Oat drink",
+                "amount": 1,
+                "unit": "pack"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "unit"
+        ]
+      },
+      {
+        "name": "packs past 5000 g in all",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 12,
+                "unit": "pack"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "unit"
+        ]
+      },
+      {
+        "name": "a food never saved",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Quark",
+                "amount": 100,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "no_food"
+        ]
+      },
+      {
+        "name": "an estimate with more protein than food",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "name": "Stew",
+                "amount": 100,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 480,
+                  "proteinG": 120
+                }
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "an estimate with a key no one knows",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "name": "Stew",
+                "amount": 100,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 100,
+                  "proteins": 12
+                }
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "an estimate whose energy is not its macros",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "name": "Stew",
+                "amount": 300,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 600,
+                  "proteinG": 10,
+                  "carbG": 20,
+                  "fatG": 5
+                }
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "energy"
+        ]
+      },
+      {
+        "name": "an estimate with no figures",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "name": "Stew",
+                "amount": 100,
+                "unit": "g",
+                "nutrients": {}
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "no items at all",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": []
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "13 items",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "an item both saved and not",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "name": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "an amount of nothing",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 0,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a day a week gone",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-02",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 45,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "too_old"
+        ]
+      },
+      {
+        "name": "a day to come",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-10",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 45,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          "future"
+        ]
+      },
+      {
+        "name": "the older shape, words and two figures",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Chicken and rice",
+            "proteinG": 42,
+            "kcal": 650
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Chicken and rice",
+                "amount": 1,
+                "unit": "serving",
+                "est": true,
+                "nutrients": {
+                  "kcal": 650,
+                  "proteinG": 42
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 650,
+              "proteinG": 42
+            }
+          }
+        ]
+      },
+      {
+        "name": "the older shape, words alone",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "A sandwich"
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [],
+            "totals": {}
+          }
+        ]
+      },
+      {
+        "name": "a label given per 30 g serving",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 30,
+            "nutrients": {
+              "kcal": 135,
+              "proteinG": 2.7,
+              "carbG": 18,
+              "sugarG": 3.6,
+              "fatG": 5.4,
+              "satFatG": 0.75,
+              "fibreG": 2.1,
+              "saltG": 0.15
+            },
+            "source": "label",
+            "serving": 30
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "foods": [
+          {
+            "name": "Granola",
+            "per100": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            }
+          }
+        ],
+        "summary": "Saved Granola: 450 kcal, 9 g protein per 100 g"
+      },
+      {
+        "name": "kilojoules and sodium are converted",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kj": 1883,
+              "proteinG": 9,
+              "carbG": 60,
+              "fatG": 18,
+              "sodiumMg": 200
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "foods": [
+          {
+            "name": "Granola",
+            "per100": {
+              "kcal": 450.05,
+              "proteinG": 9,
+              "carbG": 60,
+              "fatG": 18,
+              "saltG": 0.5
+            }
+          }
+        ]
+      },
+      {
+        "name": "both units, agreeing",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5,
+              "kj": 1890,
+              "sodiumMg": 204
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "foods": [
+          {
+            "name": "Granola",
+            "per100": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            }
+          }
+        ]
+      },
+      {
+        "name": "salt and sodium that disagree",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5,
+              "sodiumMg": 500
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "kcal and kilojoules that disagree",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5,
+              "kj": 450
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "kcal misread by a digit",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 150,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          "energy"
+        ],
+        "hint": "Granola: the macros add up to 452 kcal per 100 g, not 150"
+      },
+      {
+        "name": "more than 900 kcal in 100 g",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 901
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "macros that outweigh the food",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "proteinG": 40,
+              "carbG": 50,
+              "fatG": 20
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "more sugar than carbohydrate",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 60.6,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "a serving of nothing",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            },
+            "source": "label",
+            "serving": 0
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a basis past 2000",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 2001,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            },
+            "source": "label"
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a photo that is not in the album",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            },
+            "source": "label",
+            "photo": "f9"
+          }
+        ],
+        "expect": [
+          "no_photo"
+        ]
+      },
+      {
+        "name": "saved and eaten in one reply",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "Granola",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            },
+            "source": "label",
+            "photo": "f2"
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Granola",
+                "amount": 40,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null,
+          null
+        ],
+        "foods": [
+          {
+            "name": "Granola",
+            "per100": {
+              "kcal": 450,
+              "proteinG": 9,
+              "carbG": 60,
+              "sugarG": 12,
+              "fatG": 18,
+              "satFatG": 2.5,
+              "fibreG": 7,
+              "saltG": 0.5
+            }
+          }
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Granola",
+                "food": true,
+                "amount": 40,
+                "unit": "g",
+                "est": false,
+                "nutrients": {
+                  "kcal": 180,
+                  "proteinG": 3.6,
+                  "carbG": 24,
+                  "sugarG": 4.8,
+                  "fatG": 7.2,
+                  "satFatG": 1,
+                  "fibreG": 2.8,
+                  "saltG": 0.2
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 180,
+              "proteinG": 3.6,
+              "carbG": 24,
+              "sugarG": 4.8,
+              "fatG": 7.2,
+              "satFatG": 1,
+              "fibreG": 2.8,
+              "saltG": 0.2
+            }
+          }
+        ]
+      },
+      {
+        "name": "a food saved again replaces the old one",
+        "actions": [
+          {
+            "type": "save_food",
+            "name": "skyr",
+            "unit": "g",
+            "basis": 100,
+            "nutrients": {
+              "kcal": 62,
+              "proteinG": 10,
+              "carbG": 3.7,
+              "sugarG": 3.7,
+              "fatG": 0.2,
+              "satFatG": 0.1,
+              "saltG": 0.1,
+              "calciumMg": 150
+            },
+            "source": "label",
+            "serving": 150
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Breakfast",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 1,
+                "unit": "serving"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null,
+          null
+        ],
+        "foods": [
+          {
+            "name": "skyr",
+            "per100": {
+              "kcal": 62,
+              "proteinG": 10,
+              "carbG": 3.7,
+              "sugarG": 3.7,
+              "fatG": 0.2,
+              "satFatG": 0.1,
+              "saltG": 0.1,
+              "calciumMg": 150
+            }
+          }
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "skyr",
+                "food": true,
+                "amount": 1,
+                "unit": "serving",
+                "est": false,
+                "nutrients": {
+                  "kcal": 93,
+                  "proteinG": 15,
+                  "carbG": 5.55,
+                  "sugarG": 5.55,
+                  "fatG": 0.3,
+                  "satFatG": 0.15,
+                  "saltG": 0.15,
+                  "calciumMg": 225
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 93,
+              "proteinG": 15,
+              "carbG": 5.55,
+              "sugarG": 5.55,
+              "fatG": 0.3,
+              "satFatG": 0.15,
+              "saltG": 0.15,
+              "calciumMg": 225
+            }
+          }
+        ]
+      },
+      {
+        "name": "a photo noted",
+        "actions": [
+          {
+            "type": "note_photo",
+            "photo": "f2",
+            "kind": "kit",
+            "note": "Two adjustable dumbbells"
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "album": {
+          "id": "f2",
+          "kind": "kit",
+          "note": "Two adjustable dumbbells"
+        }
+      },
+      {
+        "name": "a note on no photo",
+        "actions": [
+          {
+            "type": "note_photo",
+            "photo": "f9",
+            "kind": "kit",
+            "note": "Dumbbells"
+          }
+        ],
+        "expect": [
+          "no_photo"
+        ]
+      },
+      {
+        "name": "a note of a kind no one knows",
+        "actions": [
+          {
+            "type": "note_photo",
+            "photo": "f2",
+            "kind": "selfie",
+            "note": "Them"
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a meal’s items replaced",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 200,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-08",
+            "time": "08:10",
+            "items": [
+              {
+                "name": "Skyr",
+                "food": true,
+                "amount": 200,
+                "unit": "g",
+                "est": false,
+                "nutrients": {
+                  "kcal": 124,
+                  "proteinG": 22,
+                  "carbG": 7.4,
+                  "sugarG": 7.4,
+                  "fatG": 0.4,
+                  "satFatG": 0.2,
+                  "saltG": 0.2,
+                  "calciumMg": 300
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 124,
+              "proteinG": 22,
+              "carbG": 7.4,
+              "sugarG": 7.4,
+              "fatG": 0.4,
+              "satFatG": 0.2,
+              "saltG": 0.2,
+              "calciumMg": 300
+            }
+          }
+        ],
+        "summary": "Changed a meal to 200 g Skyr: 124 kcal, 22 g protein"
+      },
+      {
+        "name": "a meal moved a day",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "day": "2026-12-07",
+            "time": "09:00"
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-07",
+            "time": "09:00",
+            "items": [
+              {
+                "name": "Skyr",
+                "food": true,
+                "amount": 150,
+                "unit": "g",
+                "est": false,
+                "nutrients": {
+                  "kcal": 93,
+                  "proteinG": 16.5,
+                  "carbG": 5.55,
+                  "sugarG": 5.55,
+                  "fatG": 0.3,
+                  "satFatG": 0.15,
+                  "saltG": 0.15,
+                  "calciumMg": 225
+                }
+              },
+              {
+                "name": "Banana",
+                "amount": 1,
+                "unit": "serving",
+                "est": true,
+                "nutrients": {
+                  "kcal": 105,
+                  "proteinG": 1.3,
+                  "carbG": 27,
+                  "sugarG": 14,
+                  "fatG": 0.4,
+                  "fibreG": 3.1,
+                  "potassiumMg": 422
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 198,
+              "proteinG": 17.8,
+              "carbG": 32.55,
+              "sugarG": 19.55,
+              "fatG": 0.7,
+              "satFatG": 0.15,
+              "fibreG": 3.1,
+              "saltG": 0.15,
+              "calciumMg": 225,
+              "potassiumMg": 422
+            },
+            "known": {
+              "satFatG": 0.47,
+              "fibreG": 0.53,
+              "saltG": 0.47,
+              "calciumMg": 0.47,
+              "potassiumMg": 0.53
+            }
+          }
+        ]
+      },
+      {
+        "name": "a meal deleted",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "remove": true
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          null
+        ]
+      },
+      {
+        "name": "a meal deleted, then fixed",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "remove": true
+          },
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "time": "09:00"
+          }
+        ],
+        "expect": [
+          null,
+          "no_meal"
+        ],
+        "meals": [
+          null
+        ]
+      },
+      {
+        "name": "a meal that is not there",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e7",
+            "time": "09:00"
+          }
+        ],
+        "expect": [
+          "no_meal"
+        ]
+      },
+      {
+        "name": "a fix of nothing",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1"
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a meal both deleted and changed",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "remove": true,
+            "time": "09:00"
+          }
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a fix that changes nothing",
+        "actions": [
+          {
+            "type": "fix_meal",
+            "meal": "e1",
+            "time": "08:10"
+          }
+        ],
+        "expect": [
+          "same"
+        ]
+      }
+    ],
+    "request": {
+      "caps": [
+        "train2",
+        "train3"
+      ],
+      "food": {
+        "today": {
+          "date": "2026-12-08",
+          "totals": {
+            "kcal": 200,
+            "proteinG": 16.5,
+            "calciumMg": 225,
+            "potassiumMg": 422
+          },
+          "known": {
+            "proteinG": 0.47,
+            "calciumMg": 0.47,
+            "potassiumMg": 0.54
+          }
+        },
+        "days": [
+          {
+            "date": "2026-12-07",
+            "totals": {
+              "kcal": 93,
+              "proteinG": 16.5
+            }
+          }
+        ],
+        "meals": [
+          {
+            "id": "e1",
+            "day": "2026-12-07",
+            "time": "08:10",
+            "text": "Skyr and a banana",
+            "items": [
+              {
+                "name": "Skyr",
+                "amount": 1,
+                "unit": "serving",
+                "est": false,
+                "kcal": 93,
+                "proteinG": 16.5
+              }
+            ]
+          },
+          {
+            "id": "e2",
+            "day": "2026-12-08",
+            "time": "08:00",
+            "text": "Skyr and a banana",
+            "items": [
+              {
+                "name": "Skyr",
+                "amount": 1,
+                "unit": "serving",
+                "est": false,
+                "kcal": 93,
+                "proteinG": 16.5
+              },
+              {
+                "name": "Banana",
+                "amount": 1,
+                "unit": "serving",
+                "est": true,
+                "kcal": 107
+              }
+            ]
+          }
+        ],
+        "foods": [
+          {
+            "name": "Skyr",
+            "brand": "Isey",
+            "unit": "g",
+            "per100": {
+              "kcal": 62,
+              "proteinG": 11
+            },
+            "serving": 150,
+            "pack": 450,
+            "source": "label"
+          }
+        ]
+      },
+      "album": [
+        {
+          "id": "f1",
+          "day": "2026-12-07",
+          "kind": "label",
+          "note": "Skyr tub, back label"
+        },
+        {
+          "id": "f2",
+          "day": "2026-12-08"
+        }
+      ],
+      "photos": [
+        {
+          "id": "f2",
+          "day": "2026-12-08",
+          "data": "/9j/4AAQ"
+        }
+      ]
+    }
   }
 }

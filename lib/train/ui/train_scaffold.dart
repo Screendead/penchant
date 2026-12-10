@@ -486,6 +486,7 @@ class TrainRoute extends StatelessWidget {
     this.trailing,
     this.pinned,
     this.ground,
+    this.maxWidth = 640,
   });
 
   final String title;
@@ -498,6 +499,8 @@ class TrainRoute extends StatelessWidget {
   final Widget? trailing;
   final Widget? pinned;
   final Color? ground;
+  // Wider only for a page that sets two columns.
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -510,7 +513,7 @@ class TrainRoute extends StatelessWidget {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[

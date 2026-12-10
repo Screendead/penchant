@@ -45,7 +45,7 @@ The payload is UTF-8 JSON:
 {"collections": {"vices": [{"id": "…", "data": {…}}], "activities": […], "dayNotes": […], "urges": […]}}
 ```
 
-One entry per collection of `Account.ownedCollections`, each document exactly as the server held it: its plaintext
+One entry per collection of `Account.ownedCollections` but `Account.leftOutOfBackup` (the photos sent to the coach), each document exactly as the server held it: its plaintext
 fields and, for a sealed document, its `sealed` envelope unopened (still bound to its original path). Values: strings,
 booleans, null, ints and doubles as themselves (Dart writes every double with a point or exponent, so an int stays an
 int); a map as `{"$map": {…}}`, a timestamp as `{"$timestamp": [seconds, nanoseconds]}`, bytes as

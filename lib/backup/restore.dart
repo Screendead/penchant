@@ -26,6 +26,7 @@ const List<String> restorableCollections = <String>[
   'trainingSessions',
   'coachState',
   'coachMessages',
+  'meals',
 ];
 
 // The create rules each collection's plaintext fields must pass, beside
@@ -40,6 +41,7 @@ const Map<String, List<String>> _structuralFields = <String, List<String>>{
   'trainingSessions': <String>['createdAt'],
   'coachState': <String>['createdAt', 'rev'],
   'coachMessages': <String>['createdAt'],
+  'meals': <String>['createdAt'],
 };
 
 // Rules allow at most 20 document access calls in a batched write
@@ -56,6 +58,8 @@ const Map<String, int> _batchSize = <String, int>{
   'trainingSessions': 400,
   'coachState': 400,
   'coachMessages': 400,
+  // Up to 16 KiB each, under the 10 MiB a request may be.
+  'meals': 200,
 };
 
 enum SkipReason {
@@ -227,8 +231,9 @@ Future<RestorePlan> planRestore(
           doc.data,
           viceIDs,
         );
-        final Blob sealed = collection == coachStateFileCollection
-            ? await _resealState(
+        final Blob sealed = fileEnvelopeCollections.contains(collection)
+            ? await _resealFile(
+                collection,
                 doc,
                 source,
                 destination,
@@ -320,7 +325,8 @@ Map<String, Object> _structural(
     case 'checkIns' ||
         'trainingProfiles' ||
         'trainingSessions' ||
-        'coachMessages':
+        'coachMessages' ||
+        'meals':
       return <String, Object>{'createdAt': createdAt};
     case 'coachState':
       // The rules create a state only at rev 1.
@@ -362,11 +368,11 @@ Future<Map<String, Object?>> _content(
   };
 }
 
-// The coach state's file envelope, opened at its old path and sealed again for
-// the new one. Its verdicts and commendations name their messages by id, so
-// each id becomes the restored message's. Bytes that are not a JSON map pass
-// on unchanged.
-Future<Blob> _resealState(
+// A file envelope, opened at its old path and sealed again for the new one.
+// The coach state names other documents by id, which [restoredStateBytes]
+// renames; a meal passes on unchanged.
+Future<Blob> _resealFile(
+  String collection,
   StoredDocument doc,
   JournalFieldSealer source,
   FieldSealer destination, {
@@ -382,28 +388,33 @@ Future<Blob> _resealState(
   try {
     bytes = await source.openFile(
       envelope.bytes,
-      context: sealContext(coachStateFileCollection, doc.id),
+      context: sealContext(collection, doc.id),
     );
   } on Object {
     throw const _Skip(SkipReason.earlierKey);
   }
   if (destination is! FileSealer) {
-    throw StateError('The destination key cannot seal the coach state');
+    throw StateError('The destination key cannot seal a file envelope');
   }
   return Blob(
     await (destination as FileSealer).sealFile(
-      restoredStateBytes(
-        bytes,
-        sourceUid: sourceUid,
-        destinationUid: destinationUid,
-      ),
-      context: sealContext(coachStateFileCollection, id),
+      collection == coachStateFileCollection
+          ? restoredStateBytes(
+              bytes,
+              sourceUid: sourceUid,
+              destinationUid: destinationUid,
+            )
+          : bytes,
+      context: sealContext(collection, id),
     ),
   );
 }
 
 /// The coach state's JSON [bytes] with each verdict's and commendation's
-/// `messageId` renamed as [restoredID] renames the message, and `rev` 1.
+/// `messageId`, and the meal each undo names, renamed as [restoredID] renames
+/// the document, and `rev` 1. The photo album goes, with the undos that name
+/// a photo: a backup holds no photos. Bytes that are not a JSON map pass on
+/// unchanged.
 List<int> restoredStateBytes(
   List<int> bytes, {
   required String sourceUid,
@@ -428,6 +439,28 @@ List<int> restoredStateBytes(
       record['messageId'] = restoredID(
         'coachMessages',
         (id: messageId, data: const <String, dynamic>{}),
+        sourceUid: sourceUid,
+        destinationUid: destinationUid,
+      );
+    }
+  }
+  json.remove('album');
+  final Object? undos = json['undos'];
+  if (undos is List<dynamic>) {
+    undos.removeWhere(
+      (Object? u) =>
+          u is Map<String, dynamic> &&
+          u['changes'] is Map<String, dynamic> &&
+          (u['changes'] as Map<String, dynamic>).containsKey('album'),
+    );
+    for (final Object? u in undos) {
+      final Object? meal = u is Map<String, dynamic> ? u['meal'] : null;
+      if (meal is! Map<String, dynamic>) continue;
+      final Object? doc = meal['doc'];
+      if (doc is! String) continue;
+      meal['doc'] = restoredID(
+        'meals',
+        (id: doc, data: const <String, dynamic>{}),
         sourceUid: sourceUid,
         destinationUid: destinationUid,
       );
@@ -517,17 +550,21 @@ class FirestoreRestoreTarget implements RestoreTarget {
   @override
   Future<Set<String>> ownedIDs(String collection, String uid) async {
     final Set<String> ids = <String>{};
+    // No photo is ever this backup's, so one is enough to refuse on.
+    final int size = Account.leftOutOfBackup.contains(collection)
+        ? 1
+        : Account.pageSize;
     Query<Map<String, dynamic>> page = _firestore
         .collection(collection)
         .where('ownerID', isEqualTo: uid)
         .orderBy(FieldPath.documentId)
-        .limit(Account.pageSize);
+        .limit(size);
     while (true) {
       final QuerySnapshot<Map<String, dynamic>> snapshot = await page.get(
         const GetOptions(source: Source.server),
       );
       ids.addAll(snapshot.docs.map((doc) => doc.id));
-      if (snapshot.docs.length < Account.pageSize) {
+      if (size == 1 || snapshot.docs.length < size) {
         return ids;
       }
       page = page.startAfterDocument(snapshot.docs.last);

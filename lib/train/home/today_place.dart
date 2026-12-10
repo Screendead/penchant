@@ -16,6 +16,7 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/debrief/debrief_ask.dart';
 import 'package:tracker/train/debrief/debrief_changes.dart';
 import 'package:tracker/train/debrief/debrief_facts.dart';
+import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
@@ -219,6 +220,8 @@ class TodayPlace extends ConsumerWidget {
           ),
           if (inbox.isNotEmpty) const SizedBox(height: DialSpace.xl),
           if (!afterSession) ...nextUp,
+          const FoodTodayCard(),
+          const SizedBox(height: DialSpace.xl),
           if (data.profile.startWeek != null)
             _WeekGlance(home: data, onTap: () => act.go(TrainPlace.plan)),
         ],

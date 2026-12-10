@@ -337,6 +337,41 @@ service cloud.firestore {
         && validSealed(request.resource.data.sealed);
     }
 
+    // Train's food log: one meal each, born sealed with the file envelope, at
+    // most 16 KiB; lib/train/food/meal.dart is the only guard of what is
+    // inside. A change replaces the envelope and nothing else.
+    match /meals/{mealID} {
+      function validSealedMeal(sealed) {
+        return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+      }
+
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedMeal(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedMeal(request.resource.data.get('sealed', null));
+    }
+
+    // A photo sent to Train's coach: one JPEG in the file envelope, at most
+    // 512 KiB, and never changed.
+    match /coachPhotos/{photoID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.sealed is bytes
+        && request.resource.data.sealed.size() > 29
+        && request.resource.data.sealed.size() <= 524288 + 29;
+    }
+
     // The journal key's id and its copy wrapped under the recovery key; never
     // the key itself. The wrap is Sealer's envelope around 32 bytes: 61.
     match /keys/{uid} {

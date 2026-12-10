@@ -98,4 +98,7 @@ destination path with `rev` 1 and renames each verdict's and commendation's `mes
 (`restoredStateBytes`); a state the backup's key cannot open is skipped under "earlier key". A state that will not
 open on the device shows as blank, and every write to it is refused (`unreadable`) rather than replace what another
 key wrote, so "Start a new journal" deletes the state and every coach message (`CoachStore.forget`, not awaited:
-offline it waits for the connection).
+offline it waits for the connection), with every meal and photo. `meals` and `coachPhotos` hold the file envelope too
+(`fileEnvelopeCollections`; a photo's opens as bytes under `jpeg`). A backup leaves `coachPhotos` out
+(`Account.leftOutOfBackup`), since it is built, sealed and checked in memory; restore then drops the album and renames the
+meal each undo names. The export writes each photo as a JPEG file. Photo documents are read 10 to a page.

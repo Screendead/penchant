@@ -3,18 +3,25 @@
 // remembers, the intake, the ledger and the reward records. Every list has a
 // cap; the reader never throws and drops what it cannot read.
 
+import 'dart:convert';
+
+import 'package:cryptography/dart.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
 
 /// The content version this build writes. A build that reads a higher one
 /// shows the state but never writes it. 2: authored steps carry loads, moves
 /// and bounds, and a ledger entry what its miss costs, all of which a build
-/// of version 1 would drop on its next write.
-const int coachStateVersion = 2;
+/// of version 1 would drop on its next write. 3: the saved foods and the
+/// photo album.
+const int coachStateVersion = 3;
 
 const int maxAuthoredWeeks = 3;
 const int maxMemory = 80;
@@ -210,6 +217,10 @@ class Commitment {
 /// Undo records kept, newest last: each may hold two copies of a week.
 const int maxUndos = 24;
 
+/// Past this size the state drops its oldest undos, which keeps room under
+/// the store's limit (maxStateBytes) for what the person writes next.
+const int undoStateBytes = 200 * 1024;
+
 /// The habits wording the person last agreed to: 2 names Insights'
 /// findings, which go only from there.
 const int coachHabitsWords = 2;
@@ -306,6 +317,8 @@ class MemoryNote {
   }
 }
 
+/// A meal an older build logged. Nothing writes these now: meals are
+/// [MealEntry]s in `meals`.
 class MealRecord {
   const MealRecord({
     required this.day,
@@ -325,6 +338,18 @@ class MealRecord {
   /// When it was logged.
   final DateTime at;
 
+  LoggedMeal get logged => LoggedMeal(
+    plainMeal(
+      day: day,
+      time: time,
+      text: text,
+      at: at,
+      proteinG: proteinG,
+      kcal: kcal,
+    ),
+    createdAt: at,
+  );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'day': dayOut(day),
     'time': ?time,
@@ -343,7 +368,7 @@ class MealRecord {
     final Object? time = m['time'];
     return MealRecord(
       day: day,
-      time: time is String && LogMeal.timePattern.hasMatch(time) ? time : null,
+      time: time is String && mealTimePattern.hasMatch(time) ? time : null,
       text: text,
       proteinG: intIn(m['proteinG'], 0, 400),
       kcal: intIn(m['kcal'], 0, 8000),
@@ -421,6 +446,57 @@ class PendingCheckIn {
   }
 }
 
+/// What one applied action did to one `meals` document, and how to take it
+/// back: an action's meals are outside the state.
+class MealUndo {
+  const MealUndo({
+    required this.doc,
+    required this.createdAt,
+    this.was,
+    this.now,
+  });
+
+  final String doc;
+  final DateTime createdAt;
+
+  /// The meal before; null when the action logged it.
+  final MealEntry? was;
+
+  /// [mealMark] of what the action made of it; null when it deleted it.
+  final String? now;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'doc': doc,
+    'createdAt': instantOut(createdAt),
+    'was': ?was?.toJson(),
+    'now': ?now,
+  };
+
+  static MealUndo? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final String? doc = textIn(m['doc'], 128);
+    final DateTime? at = instantIn(m['createdAt']);
+    final MealEntry? was = MealEntry.fromJson(m['was']);
+    if (doc == null || at == null || (m['was'] != null && was == null)) {
+      return null;
+    }
+    return MealUndo(
+      doc: doc,
+      createdAt: at,
+      was: was,
+      now: textIn(m['now'], 64),
+    );
+  }
+}
+
+/// A short digest of [entry], to tell whether it has changed since.
+String mealMark(MealEntry entry) => base64Url.encode(
+  const DartSha256()
+      .hashSync(utf8.encode(jsonEncode(entry.toJson())))
+      .bytes
+      .sublist(0, 12),
+);
+
 /// How to take back one applied action: what it added to and dropped from
 /// each list in the state, and each other field's value before and after,
 /// as JSON. Undone only while the state still holds what it made.
@@ -431,6 +507,7 @@ class UndoRecord {
     required this.until,
     required this.summary,
     required this.changes,
+    this.meal,
   });
 
   /// `u12`: the id an [ActionOutcome] points at.
@@ -447,6 +524,9 @@ class UndoRecord {
   /// `{was, now}` for any other value (null when absent).
   final Map<String, Object?> changes;
 
+  /// The meal it logged, changed or deleted.
+  final MealUndo? meal;
+
   static final RegExp idPattern = RegExp(r'^u\d{1,6}$');
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -455,6 +535,7 @@ class UndoRecord {
     'until': instantOut(until),
     'summary': summary,
     'changes': changes,
+    'meal': ?meal?.toJson(),
   };
 
   static UndoRecord? fromJson(Object? json) {
@@ -466,13 +547,18 @@ class UndoRecord {
     final Object? changes = m['changes'];
     if (id is! String || !idPattern.hasMatch(id)) return null;
     if (at == null || until == null || summary == null) return null;
-    if (changes is! Map<String, Object?> || changes.isEmpty) return null;
+    final MealUndo? meal = MealUndo.fromJson(m['meal']);
+    if (m['meal'] != null && meal == null) return null;
+    if (changes is! Map<String, Object?> || (changes.isEmpty && meal == null)) {
+      return null;
+    }
     return UndoRecord(
       id: id,
       at: at,
       until: until,
       summary: summary,
       changes: changes,
+      meal: meal,
     );
   }
 }
@@ -537,6 +623,9 @@ class CoachState {
     this.block,
     this.retestResults = const <RetestResult>[],
     this.nextRetest = 1,
+    this.foods = const <Food>[],
+    this.album = const <AlbumPhoto>[],
+    this.nextPhoto = 1,
   });
 
   /// The content version it was written by.
@@ -606,6 +695,43 @@ class CoachState {
   final List<RetestResult> retestResults;
   final int nextRetest;
 
+  /// From the least to the most recently used ([withFood], [usedFood]).
+  final List<Food> foods;
+
+  /// The photos sent, oldest first.
+  final List<AlbumPhoto> album;
+  final int nextPhoto;
+
+  /// The album with each of [docs] in it, new ones numbered on from the
+  /// last. One already there keeps its id.
+  CoachState withPhotos(Iterable<String> docs, DateTime at) {
+    final List<String> fresh = <String>[
+      for (final String d in docs)
+        if (!album.any((AlbumPhoto p) => p.doc == d)) d,
+    ];
+    if (fresh.isEmpty) return this;
+    return copyWith(
+      album: fittingAlbum(<AlbumPhoto>[
+        ...album,
+        for (final (int i, String d) in fresh.indexed)
+          AlbumPhoto(id: 'f${nextPhoto + i}', doc: d, at: at),
+      ]),
+      nextPhoto: nextPhoto + fresh.length,
+    );
+  }
+
+  /// Without the photo in document [doc], nor an undo that holds its note.
+  CoachState withoutPhoto(String doc) => copyWith(
+    album: <AlbumPhoto>[
+      for (final AlbumPhoto p in album)
+        if (p.doc != doc) p,
+    ],
+    undos: <UndoRecord>[
+      for (final UndoRecord u in undos)
+        if (!jsonEncode(u.changes['album']).contains(jsonEncode(doc))) u,
+    ],
+  );
+
   CoachState copyWith({
     int? version,
     int? rev,
@@ -641,6 +767,9 @@ class CoachState {
     TrainingBlock? block,
     List<RetestResult>? retestResults,
     int? nextRetest,
+    List<Food>? foods,
+    List<AlbumPhoto>? album,
+    int? nextPhoto,
   }) => CoachState(
     version: version ?? this.version,
     rev: rev ?? this.rev,
@@ -676,6 +805,9 @@ class CoachState {
     block: block ?? this.block,
     retestResults: retestResults ?? this.retestResults,
     nextRetest: nextRetest ?? this.nextRetest,
+    foods: foods ?? this.foods,
+    album: album ?? this.album,
+    nextPhoto: nextPhoto ?? this.nextPhoto,
   );
 
   /// Whether this build may write it back.
@@ -726,6 +858,11 @@ class CoachState {
         for (final RetestResult r in retestResults) r.toJson(),
       ],
     if (nextRetest > 1) 'nextRetest': nextRetest,
+    if (foods.isNotEmpty)
+      'foods': <Object?>[for (final Food f in foods) f.toJson()],
+    if (album.isNotEmpty)
+      'album': <Object?>[for (final AlbumPhoto p in album) p.toJson()],
+    if (nextPhoto > 1) 'nextPhoto': nextPhoto,
   };
 
   /// Never throws; whatever will not read reads as empty.
@@ -810,6 +947,9 @@ class CoachState {
         max: maxRetestResults,
       ),
       nextRetest: intIn(m['nextRetest'], 1, 999999) ?? 1,
+      foods: listOf<Food>(m['foods'], Food.fromJson, max: maxFoods),
+      album: listOf<AlbumPhoto>(m['album'], AlbumPhoto.fromJson, max: maxAlbum),
+      nextPhoto: intIn(m['nextPhoto'], 1, 999999) ?? 1,
     );
   }
 }

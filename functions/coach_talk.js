@@ -9,8 +9,11 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { person, state, turn } = require('./coach/brief.js');
-const { READS, READ_TOOLS, Reading, SYSTEM, askedFor, preload } = require('./coach/guides.js');
+const { hasPhotos, newPhotos, person, state, train3, turn } = require('./coach/brief.js');
+const {
+  AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
+} = require('./coach/food.js');
+const { READS, Reading, SYSTEM, askedFor, preload, readTools, systemFor } = require('./coach/guides.js');
 
 // Chat on Sonnet; the week's plan and the verdict on Opus.
 const MODEL = 'claude-sonnet-5-5';
@@ -33,7 +36,13 @@ const MAX_NOTICE = 120;
 const MAX_MESSAGE = 1500;
 // Every call of one turn, inside the callable's timeout (index.js).
 const TURN_BUDGET_MS = 110000;
+// With photos, less: the device's one wait covers their upload too.
+const PHOTO_TURN_BUDGET_MS = 90000;
+// Without the photos' own data.
 const MAX_REQUEST_CHARS = 200000;
+const MAX_PHOTOS = 6;
+const MAX_PHOTO_BYTES = 520000;
+const MAX_SEEN_AGAIN = 4;
 
 // ---------------------------------------------------------------- the reply
 
@@ -128,6 +137,8 @@ const LOAD_KINDS = ['db', 'db2', 'kb', 'bar', 'machine'];
 const LOAD_LISTS = ['db', 'db2', 'kb'];
 // The capability a device built to Train 2 sends, and the limits without it.
 const TRAIN2 = 'train2';
+// Photos and food.
+const TRAIN3 = 'train3';
 const OLD_MAX_MINUTES = 150;
 const MAX_MINUTES = 240;
 const OLD_MAX_SECONDS = 7200;
@@ -261,6 +272,36 @@ const ACTIONS = [
   ),
 ];
 
+// What an app with train3 may be sent besides (coach-food-photos.md), its
+// log_meal in place of the one above.
+const FIGURES = { type: 'object', additionalProperties: { type: 'number' } };
+const MEAL_ITEMS = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      food: str, name: str, amount: { type: 'number' }, unit: { type: 'string', enum: AMOUNT_UNITS }, nutrients: FIGURES,
+    },
+    required: ['amount', 'unit'],
+    additionalProperties: false,
+  },
+};
+const FOOD_ACTIONS = [
+  action('log_meal', { day: str, time: str, text: str, items: MEAL_ITEMS }, ['day', 'text', 'items']),
+  action('fix_meal', { meal: str, day: str, time: str, text: str, items: MEAL_ITEMS, remove: { type: 'boolean' } }, ['meal']),
+  action(
+    'save_food',
+    {
+      name: str, brand: str, unit: { type: 'string', enum: FOOD_UNITS }, basis: { type: 'number' }, nutrients: FIGURES,
+      serving: { type: 'number' }, pack: { type: 'number' }, source: { type: 'string', enum: SOURCES }, photo: str,
+    },
+    ['name', 'unit', 'basis', 'nutrients', 'source'],
+  ),
+  action('note_photo', { photo: str, kind: { type: 'string', enum: PHOTO_KINDS }, note: str }, ['photo', 'kind', 'note']),
+];
+const typeOf = (a) => a.properties.type.const;
+const ACTIONS3 = ACTIONS.flatMap((a) => (typeOf(a) === 'log_meal' ? FOOD_ACTIONS : [a]));
+
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
   set_week: 'Replace every session from today on in one Monday-to-Sunday week (weekStart is one of the two weeks the plan says it can write) with these. Open the plan guide first unless it came with the brief.',
@@ -285,6 +326,14 @@ const TOOL_WORDS = {
   decide: 'Answer a broken session bound (only in a breach turn, exactly once): one verdict, why in a sentence they hear, restSec with rest.',
 };
 
+const FOOD_WORDS = {
+  log_meal: 'Log what they ate: day up to 6 days back, text what they said (300 characters), items 1 to 12. An item is food (a saved food\'s name) with amount and unit, or, when it is not saved, name, amount, unit and nutrients: your estimate for that whole amount, keys as in save_food. The result gives the totals.',
+  fix_meal: 'Correct a logged meal by its id (e1): give only what changes (items replaces them all), or remove: true.',
+  save_food: `Save a food by name, replacing one of that name. nutrients are the figures for basis g or ml of it: 100 from a per-100 column, else the serving the label prints them for. Keys, each in the unit it ends in: ${KEYS.join(', ')}; or, as the label prints it, kj, sodiumMg, totalCarbG (US Total Carbohydrate, fibre included), abv (% vol). serving and pack are sizes in the food's unit. photo is the label's id.`,
+  note_photo: 'Say what a photo shows, for their album: 120 characters.',
+  see_photos: 'See up to 4 photos from their album again, by id. Call it before anything else in the turn, and only when the words about a photo are not enough.',
+};
+
 const DEFS = { zone: ZONE, range: RANGE, bounds: BOUNDS, step: STEP, session: SESSION };
 
 // $ref resolved: a tool's schema stands alone.
@@ -298,30 +347,40 @@ function inline(schema, defs) {
 // One tool per action the model may take, the three it reads with
 // (coach/guides.js).
 // Never strict: the set_week grammar is the one the API refused as too large.
-// The list is the same every turn, so it caches with the system prompt.
+// The list is the same every turn for an app's caps, so it caches with the
+// system prompt.
+const actionTools = (actions, words) => actions.filter((a) => words[typeOf(a)]).map((a) => {
+  const name = typeOf(a);
+  const { type: _type, ...properties } = a.properties;
+  return {
+    name,
+    description: words[name],
+    input_schema: inline(
+      {
+        type: 'object',
+        properties,
+        required: a.required.filter((k) => k !== 'type'),
+        additionalProperties: false,
+      },
+      DEFS,
+    ),
+  };
+});
 const TOOLS = [
-  ...ACTIONS.filter((a) => TOOL_WORDS[a.properties.type.const]).map((a) => {
-    const name = a.properties.type.const;
-    const { type: _type, ...properties } = a.properties;
-    return {
-      name,
-      description: TOOL_WORDS[name],
-      input_schema: inline(
-        {
-          type: 'object',
-          properties,
-          required: a.required.filter((k) => k !== 'type'),
-          additionalProperties: false,
-        },
-        DEFS,
-      ),
-    };
-  }),
-  ...READ_TOOLS,
+  ...actionTools(ACTIONS, TOOL_WORDS),
+  ...readTools([]),
 ];
 // Only while a guide that searches is open (Reading.searches): its definition
 // is 2,500 tokens, twice that when called from code instead of directly.
 const SEARCH_TOOL = { type: 'web_search_20260209', name: 'web_search', max_uses: MAX_SEARCHES, allowed_callers: ['direct'] };
+
+const SEE_PHOTOS = {
+  name: 'see_photos',
+  description: FOOD_WORDS.see_photos,
+  input_schema: { type: 'object', properties: { photos: { type: 'array', items: str } }, required: ['photos'], additionalProperties: false },
+};
+const TOOLS3 = [...actionTools(ACTIONS3, { ...TOOL_WORDS, ...FOOD_WORDS }), ...readTools([TRAIN3]), SEE_PHOTOS];
+const toolsFor = (input) => (train3(input) ? TOOLS3 : TOOLS);
 
 // The reply's shape as a JSON schema: a union of one closed object per
 // action. Not sent (messageRequest says why); kept as the shape's one
@@ -331,7 +390,7 @@ const REPLY_SCHEMA = {
   $defs: DEFS,
   properties: {
     message: { type: 'string' },
-    actions: { type: 'array', items: { anyOf: ACTIONS } },
+    actions: { type: 'array', items: { anyOf: ACTIONS3 } },
   },
   required: ['message', 'actions'],
   additionalProperties: false,
@@ -450,6 +509,65 @@ const PAIN_PLACES = [
 const BLOCKERS = [
   'time', 'energy', 'sleep', 'stress', 'kit', 'space', 'motivation', 'soreness', 'illness', 'weather',
 ];
+
+const TOTALS_IN = S.obj(Object.fromEntries(KEYS.map((k) => [k, S.num(0, 1e9)])));
+const SHARES_IN = S.obj(Object.fromEntries(KEYS.map((k) => [k, S.num(0, 1)])));
+const FOOD_DAY_IN = S.obj({ date: S.str(10, { pattern: DAY }), totals: TOTALS_IN, known: SHARES_IN }, ['date', 'totals']);
+const AMOUNT_IN = S.num(0, 5000);
+const FOOD_IN = S.obj(
+  {
+    today: FOOD_DAY_IN,
+    days: S.arr(FOOD_DAY_IN, 7),
+    meals: S.arr(
+      S.obj(
+        {
+          id: S.str(4, { pattern: MEAL_ID }),
+          day: S.str(10, { pattern: DAY }),
+          time: S.str(5, { pattern: TIME }),
+          text: S.str(300),
+          items: S.arr(
+            S.obj(
+              {
+                name: S.str(60),
+                amount: AMOUNT_IN,
+                unit: S.oneOf(AMOUNT_UNITS),
+                est: S.bool(),
+                kcal: S.num(0, 1e6),
+                proteinG: S.num(0, 1e6),
+              },
+              ['name', 'amount', 'unit', 'est'],
+            ),
+            12,
+          ),
+        },
+        ['id', 'day', 'text', 'items'],
+      ),
+      60,
+    ),
+    foods: S.arr(
+      S.obj(
+        {
+          name: S.str(60),
+          brand: S.str(40),
+          unit: S.oneOf(FOOD_UNITS),
+          per100: TOTALS_IN,
+          serving: AMOUNT_IN,
+          pack: AMOUNT_IN,
+          source: S.oneOf(SOURCES),
+        },
+        ['name', 'unit', 'per100', 'source'],
+      ),
+      80,
+    ),
+  },
+  ['today', 'days', 'meals', 'foods'],
+);
+const ALBUM_KEYS = {
+  id: S.str(7, { pattern: PHOTO_ID }),
+  day: S.str(10, { pattern: DAY }),
+  kind: S.oneOf(PHOTO_KINDS),
+  note: S.str(120),
+};
 
 const REQUEST = S.obj(
   {
@@ -810,6 +928,10 @@ const REQUEST = S.obj(
       20,
     ),
     live: LIVE_IN,
+    food: FOOD_IN,
+    album: S.arr(S.obj(ALBUM_KEYS, ['id', 'day']), 60),
+    photos: S.arr(S.obj({ ...ALBUM_KEYS, data: { t: 'jpeg' } }, ['id', 'day', 'data']), MAX_PHOTOS),
+    again: S.oneOf([true]),
   },
   ['v', 'triggers', 'now', 'menu'],
 );
@@ -821,6 +943,13 @@ function isBreachTurn(input) {
 
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Base64 of at most MAX_PHOTO_BYTES that start as a JPEG does.
+function isJpeg(data) {
+  if (typeof data !== 'string' || data.length % 4 !== 0 || !data.startsWith('/9j/')) return false;
+  const bytes = (data.length / 4) * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+  return bytes <= MAX_PHOTO_BYTES && /^[A-Za-z0-9+/]+={0,2}$/.test(data);
 }
 
 // Whether [value] fits [spec]; never throws.
@@ -839,6 +968,8 @@ function fits(spec, value) {
       return typeof value === 'number' && Number.isFinite(value) && value >= spec.min && value <= spec.max;
     case 'bool':
       return typeof value === 'boolean';
+    case 'jpeg':
+      return isJpeg(value);
     case 'either':
       return spec.specs.some((s) => fits(s, value));
     case 'arr':
@@ -861,7 +992,7 @@ function validInput(data) {
   if (!isObject(data)) return null;
   let size;
   try {
-    size = JSON.stringify(data).length;
+    size = JSON.stringify(data, (key, value) => (key === 'data' ? undefined : value)).length;
   } catch {
     return null;
   }
@@ -869,7 +1000,9 @@ function validInput(data) {
   if (!fits(REQUEST, data)) return null;
   if (data.triggers.length === 0) return null;
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
-  if (data.triggers.includes('message') && typeof data.text !== 'string') return null;
+  if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
+  if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
+  if (new Set((data.photos || []).map((p) => p.id)).size !== (data.photos || []).length) return null;
   if (isBreachTurn(data) && data.live?.breach == null) return null;
   const loads = data.profile?.loads;
   if (loads != null && Object.values(loads).some((l) => l.some((kg, i) => i > 0 && kg < l[i - 1]))) return null;
@@ -1184,9 +1317,14 @@ function readsAs(a) {
     }
     case 'log_meal':
       return (
-        dayOf(a.day) != null && text(a.text, 300) != null && (a.time == null || TIME.test(a.time)) &&
-        (a.proteinG == null || intIn(a.proteinG, 0, 400) != null) && (a.kcal == null || intIn(a.kcal, 0, 8000) != null)
+        dayOf(a.day) != null && text(a.text, 300) != null && (a.time == null || TIME.test(a.time)) && (a.items != null
+          ? foodReads(a)
+          : (a.proteinG == null || intIn(a.proteinG, 0, 400) != null) && (a.kcal == null || intIn(a.kcal, 0, 8000) != null))
       );
+    case 'fix_meal':
+    case 'save_food':
+    case 'note_photo':
+      return foodReads(a, (d) => dayOf(d) != null, (t) => typeof t === 'string' && TIME.test(t));
     case 'remember':
       return text(a.note, 200) != null && MEMORY_TOPICS.includes(a.topic);
     case 'forget':
@@ -1282,6 +1420,13 @@ function usesTrain2(a) {
   });
 }
 
+const FOOD_TYPES = FOOD_ACTIONS.map(typeOf);
+
+// Whether [a] carries anything an app without train3 would drop.
+function usesTrain3(a) {
+  return FOOD_TYPES.includes(a.type) && (a.type !== 'log_meal' || a.items != null);
+}
+
 // In a breach turn an end_session is the decide "end" (coach-contract.md).
 function asTurnAction(a, context = {}) {
   if (context.live?.breach != null && isObject(a) && a.type === 'end_session') {
@@ -1309,8 +1454,8 @@ function stepAt(ref, index, context) {
 // plan's specs by ref (specs, a Map).
 function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
-  if (!ACTIONS.some((s) => s.properties.type.const === a.type)) return 'unknown_type';
-  if (!train2(context) && usesTrain2(a)) return 'needs_update';
+  if (!ACTIONS3.some((s) => typeOf(s) === a.type)) return 'unknown_type';
+  if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a))) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -1383,12 +1528,15 @@ function checkTurnAction(a, menu, now, context = {}) {
       if (breach.kind === 'hr_stop' && (a.verdict === 'carry_on' || a.verdict === 'push')) return 'stop_verdict';
       return null;
     }
-    case 'log_meal': {
-      const day = dayOf(a.day);
+    case 'log_meal':
+    case 'fix_meal': {
+      const day = a.day == null ? today : dayOf(a.day);
       if (daysBetween(day, today) > 6) return 'too_old';
       if (daysBetween(today, day) > 0) return 'future';
-      return null;
+      return figuresRefusal(a)?.[0] ?? null;
     }
+    case 'save_food':
+      return figuresRefusal(a)?.[0] ?? null;
     case 'weekly_verdict': {
       const week = dayOf(a.week);
       if (weekdayIndex(week) !== 0) return 'week_start';
@@ -1454,7 +1602,7 @@ function checkTurnAction(a, menu, now, context = {}) {
 
 // The whole reply's check, and one reason (or null) per action. The reply
 // is refused only for its shape; refused actions are marked and the rest
-// kept.
+// kept. [context].food, a FoodState, is changed by each action that applies.
 function checkTurnReply(reply, menuList, now, context = {}) {
   if (!isObject(reply)) return { reason: 'shape', actions: [] };
   const message = text(reply.message, MAX_MESSAGE, { lines: true });
@@ -1472,7 +1620,7 @@ function checkTurnReply(reply, menuList, now, context = {}) {
         if (decided) return 'one_decide';
         decided = true;
       }
-      return why;
+      return why ?? context.food?.apply(a).why ?? null;
     }),
   };
 }
@@ -1500,17 +1648,28 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
     max_tokens: opus ? PLAN_MAX_TOKENS : MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: opus ? 'medium' : 'low' },
-    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    tools: reading.searches ? [...TOOLS, SEARCH_TOOL] : TOOLS,
+    system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],
+    tools: reading.searches ? [...toolsFor(input), SEARCH_TOOL] : toolsFor(input),
     messages: content,
   };
 }
 
 const EPHEMERAL = { cache_control: { type: 'ephemeral' } };
 
+function photoBlocks(input) {
+  const fresh = newPhotos(input);
+  return (input.photos || []).flatMap((p) => [
+    { type: 'text', text: `Photo ${p.id}, sent ${p.day}${fresh.includes(p.id) ? '' : ', which you asked to see again'}:` },
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.data } },
+  ]);
+}
+
 // The request as the model reads it, slowest-changing first: who they are;
 // the guides the turn comes with and where things stand, the same from one
-// message to the next while nothing changes; then this turn.
+// message to the next while nothing changes; then this turn, its photos
+// first. They come after the parts a follow-up without them reads from the
+// cache, and before the last breakpoint, which the turn's own later calls
+// read them from.
 function firstMessage(input, reading = new Reading(input)) {
   const part = (...words) => ({ type: 'text', text: words.filter(Boolean).join('\n\n'), ...EPHEMERAL });
   return {
@@ -1518,7 +1677,8 @@ function firstMessage(input, reading = new Reading(input)) {
     content: [
       part(person(input)),
       part(reading.guides(preload(input)), state(input)),
-      part(reading.guides(askedFor(input)), turn(input)),
+      ...photoBlocks(input),
+      part(reading.guides(askedFor(input), { light: true }), turn(input)),
     ],
   };
 }
@@ -1552,12 +1712,24 @@ const HINTS = {
   rest_sec: 'rest needs restSec, 15 to 600',
   stop_verdict: 'past hrStop the verdict is rest, ease, skip, cooldown or end',
   one_decide: 'one decide a turn, and yours is already taken',
+  no_food: 'use a saved food\'s name, save it first, or give name and nutrients as an estimate',
+  unit: 'give the amount in the food\'s own unit',
+  nutrients: 'read the figure, its unit and its column again; leave out one you cannot read',
+  energy: 'a misread figure, kJ taken for kcal, or two columns mixed: look again; leave out one you cannot read',
+  no_photo: 'no photo in this turn or their album has that id',
+  no_meal: 'no logged meal has that id',
+  same: 'that changes nothing',
   breach_turn: 'a breach turn takes only decide, remember, and adjust_dose or swap_exercise on the session under way',
 };
 
 // The hint for a refused call: for a load, the two of their loads nearest
 // the kg it gave.
 function hintFor(why, a, menu, context) {
+  if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
+  if (train3(context) && FOOD_TYPES.includes(a?.type)) {
+    if (why === 'too_old') return 'more than 6 days back';
+    if (why === 'shape') return FOOD_WORDS[a.type];
+  }
   if (why === 'load' && isObject(a)) {
     const near = (variant, kg) => {
       const item = menu.get(variant);
@@ -1614,6 +1786,45 @@ function withinMessage(words) {
   return end ? head.slice(0, end.index + end[0].length) : head.slice(0, head.lastIndexOf(' '));
 }
 
+// What a see_photos call comes to: {want}, the ids the device must send
+// again, which stops the turn; or the result it is answered with.
+function seePhotos(raw, input) {
+  const no = (content) => ({ content, is_error: true });
+  const ids = Array.isArray(raw?.photos) ? [...new Set(raw.photos)].slice(0, MAX_SEEN_AGAIN) : [];
+  const here = (input.photos || []).map((p) => p.id);
+  const missing = ids.filter((id) => !here.includes(id));
+  if (ids.length === 0) return no('Give 1 to 4 ids from their album.');
+  if (missing.length === 0) return { content: 'Above, in this turn.' };
+  const album = (input.album || []).map((p) => p.id);
+  if (missing.some((id) => !album.includes(id))) return no('Their album has no photo with that id.');
+  if (input.again || isBreachTurn(input)) return no(`${missing.join(', ')} cannot be opened in this turn: go by the words about it.`);
+  if (here.length >= MAX_PHOTOS) return no('This turn holds its six photos already: go by the words about it.');
+  return { want: missing };
+}
+
+// What a turn logs: its triggers, reason code, model, counts, guide names and
+// action types, and whether a kind of data was there. Never the request, the
+// reply, or anything of a photo but how many there were.
+function logFields(input, turn) {
+  return {
+    triggers: input.triggers,
+    reason: turn.reason,
+    model: turn.model,
+    calls: turn.rounds,
+    searches: turn.searches,
+    guides: turn.guides || [],
+    types: turn.types || [],
+    refused: turn.refused || 0,
+    health: input.health != null,
+    habits: input.habits != null,
+    food: input.food != null,
+    photos: (input.photos || []).length,
+    again: input.again === true,
+    ...(turn.reason === 'photos' ? { want: turn.want.length } : {}),
+    ...(turn.reason === 'api_error' ? { apiStatus: turn.apiStatus, apiError: turn.apiError } : {}),
+  };
+}
+
 // What a turn's calls cost in US dollars, from their usage; null for a model
 // without a price here. A call that failed or timed out reports no usage.
 function turnCost(usage, model) {
@@ -1633,10 +1844,13 @@ function turnCost(usage, model) {
 // {reason, reply?, types?, refused?, model, rounds, searches, guides, reads,
 // usage}: guides are the ones the model opened, by name, and reads every
 // read it made; the reply is the turn's words (every round's, in order) and the calls the checks took (the device reads and
-// checks them again); refused counts the calls they did not.
+// checks them again); refused counts the calls they did not. {reason:
+// 'photos', want} asks the device for photos from the album (seePhotos).
 async function coachTalk(client, input, options = {}) {
   const breach = isBreachTurn(input);
-  const { model = modelFor(input), budgetMs = breach ? BREACH_BUDGET_MS : TURN_BUDGET_MS } = options;
+  const {
+    model = modelFor(input), budgetMs = breach ? BREACH_BUDGET_MS : hasPhotos(input) ? PHOTO_TURN_BUDGET_MS : TURN_BUDGET_MS,
+  } = options;
   const maxRounds = breach ? BREACH_ROUNDS : MAX_ROUNDS;
   const deadline = Date.now() + budgetMs;
   const menu = new Map((input.menu || []).map((i) => [i.id, i]));
@@ -1651,6 +1865,7 @@ async function coachTalk(client, input, options = {}) {
     caps: input.caps || [],
     loads: input.profile?.loads,
     specs,
+    food: train3(input) ? FoodState.of(input) : null,
   };
   const reading = new Reading(input);
   const messages = [firstMessage(input, reading)];
@@ -1707,7 +1922,10 @@ async function coachTalk(client, input, options = {}) {
     if (message.stop_reason !== 'tool_use' || calls.length === 0) break;
     afterTools = true;
     messages.push({ role: 'assistant', content });
-    const onlyReads = calls.every((c) => READS.includes(c.name));
+    const seen = new Map(calls.filter((c) => c.name === SEE_PHOTOS.name && train3(input)).map((c) => [c, seePhotos(c.input, input)]));
+    const want = [...new Set([...seen.values()].flatMap((s) => s.want || []))];
+    if (want.length) return out('photos', { want: want.slice(0, MAX_PHOTOS - (input.photos || []).length) });
+    const onlyReads = calls.every((c) => READS.includes(c.name) || seen.has(c));
     const searched = reading.searches;
     // A breach turn has the calls it needs and no time for another.
     const mayRead = !breach && (!onlyReads || readRounds < MAX_READ_ROUNDS);
@@ -1720,9 +1938,12 @@ async function coachTalk(client, input, options = {}) {
             : { content: 'No more reading this turn: act and write with what you have.', is_error: true };
           return { type: 'tool_result', tool_use_id: call.id, ...read };
         }
-        const a = asTurnAction({ ...(isObject(call.input) ? call.input : {}), type: call.name }, context);
+        if (seen.has(call)) return { type: 'tool_result', tool_use_id: call.id, ...seen.get(call) };
+        const a = asTurnAction(labelled({ ...(isObject(call.input) ? call.input : {}), type: call.name }), context);
         let why = actions.length >= 12 ? 'too_many' : checkTurnAction(a, menu, input.now, context);
         if (why == null && a.type === 'decide' && actions.some((x) => x.type === 'decide')) why = 'one_decide';
+        const did = why == null && FOOD_TYPES.includes(a.type) ? context.food?.apply(a) : null;
+        why ??= did?.why;
         if (why == null) {
           actions.push(a);
           if (a.type === 'notify' && a.at != null && !context.pending.includes(a.at)) context.pending.push(a.at);
@@ -1732,7 +1953,8 @@ async function coachTalk(client, input, options = {}) {
         return {
           type: 'tool_result',
           tool_use_id: call.id,
-          content: why == null ? 'Accepted.' : refusal(why, hintFor(why, a, menu, context)),
+          content: why == null ? `Accepted.${did?.words ? ` ${did.words}` : ''}`
+            : refusal(why, [did?.hint, hintFor(why, a, menu, context)].filter(Boolean).join('; ')),
           ...(why == null ? {} : { is_error: true }),
         };
       }),
@@ -1776,10 +1998,12 @@ module.exports = {
   SYSTEM,
   TURN_BUDGET_MS,
   TOOLS,
+  TOOLS3,
   checkTurnAction,
   checkTurnReply,
   coachTalk,
   estimateMinutes,
+  logFields,
   messageRequest,
   modelFor,
   noticeRefusal,

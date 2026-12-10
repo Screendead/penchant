@@ -279,7 +279,14 @@ class _Target implements RestoreTarget {
 
 void main() {
   test('every collection an account owns can be restored', () {
-    expect(restorableCollections, containsAll(Account.ownedCollections));
+    expect(
+      restorableCollections,
+      unorderedEquals(<String>[
+        for (final String c in Account.ownedCollections)
+          if (!Account.leftOutOfBackup.contains(c)) c,
+      ]),
+    );
+    expect(Account.leftOutOfBackup, <String>['coachPhotos']);
   });
 
   test('each document is sealed again for its new path and key', () async {
@@ -723,6 +730,89 @@ void main() {
       expect(
         restoredStateBytes(garbage, sourceUid: _from, destinationUid: _to),
         garbage,
+      );
+    });
+
+    test('a meal is sealed again for its new id, which its undo then names; '
+        'the album and its undos stay behind', () async {
+      const Map<String, Object?> entry = <String, Object?>{
+        'v': 1,
+        'day': '2026-11-16',
+        'text': 'Skyr',
+        'items': <Object?>[],
+      };
+      final Map<String, List<StoredDocument>> stored = await journal();
+      stored['meals'] = <StoredDocument>[
+        (
+          id: 'meal1',
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'sealed': Blob(
+              await _source.sealFile(
+                utf8.encode(jsonEncode(entry)),
+                context: sealContext('meals', 'meal1'),
+              ),
+            ),
+          },
+        ),
+      ];
+      final RestorePlan plan = await planRestore(
+        await _backup(stored),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      final RestoreWrite meal = plan.writes['meals']!.single;
+      expect(
+        jsonDecode(
+          utf8.decode(
+            await destination.openFile(
+              (meal.data['sealed']! as Blob).bytes,
+              context: sealContext('meals', meal.id),
+            ),
+          ),
+        ),
+        entry,
+      );
+      Map<String, Object?> undo(String id, Map<String, Object?> rest) =>
+          <String, Object?>{'id': id, 'changes': <String, Object?>{}, ...rest};
+      final Map<String, dynamic> after =
+          jsonDecode(
+                utf8.decode(
+                  restoredStateBytes(
+                    utf8.encode(
+                      jsonEncode(<String, Object?>{
+                        'album': <Object?>[
+                          <String, Object?>{'id': 'f1', 'doc': 'photo1'},
+                        ],
+                        'nextPhoto': 2,
+                        'undos': <Object?>[
+                          undo('u1', <String, Object?>{
+                            'meal': <String, Object?>{'doc': 'meal1'},
+                          }),
+                          undo('u2', <String, Object?>{
+                            'changes': <String, Object?>{
+                              'album': <String, Object?>{},
+                            },
+                          }),
+                        ],
+                      }),
+                    ),
+                    sourceUid: _from,
+                    destinationUid: _to,
+                  ),
+                ),
+              )
+              as Map<String, dynamic>;
+      expect(after.containsKey('album'), isFalse);
+      expect(after['nextPhoto'], 2);
+      final List<dynamic> undos = after['undos']! as List<dynamic>;
+      expect(undos, hasLength(1));
+      expect(
+        ((undos.single as Map<String, dynamic>)['meal']
+            as Map<String, dynamic>)['doc'],
+        meal.id,
       );
     });
 

@@ -88,6 +88,11 @@ The scale is one temperature: the easy end of a session and the low zones are co
 graph's shading and a zone tag agree without a legend. A session kind has no colour of its own (its strip shows what
 it is made of). A figure's working limbs take the hue of the phase it is shown in.
 
+**Food** (`lib/train/food/ui/`) is `sun` throughout, as the meal guide is. Over a reference intake or the protein band
+a bar is simply full: nothing turns red and no line comments on it. `error` is only on deleting. A refused correction is
+a plain `TrainNotice` above Save. Wide, the day's meals sit beside its nutrients, trends beside the list of nutrients,
+and saved foods beside the one chosen. `test/train_food_render_test.dart` draws every state.
+
 **Numerals.** A number that is the subject of a screen (a countdown, a load, a heart rate, a stat) is a `TrainNumeral`:
 Red Hat Display Black with tabular figures at 88, 52 or 30 pt, its unit beside it in the Text face. A clock or a count
 that changes in a row stays Mono; a value with its unit in a row or caption ("12.5 kg") is the Text face in bold,
@@ -127,13 +132,15 @@ A timed sweep (the ring through a timed step, a rest) is linear and moves every 
 `TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt). A count on a place is
 what waits there. Settings is the gear: Kit and loads, Schedule, Coach, Units, Watch, About you, Programme. Everything that waits on the
 person (a morning check, an owed session, a promise made to the coach, a finished Watch workout, the intake) is a
-row of one inbox card on Today; there is no other card, banner or sheet for them. Three ways to leave a place:
+row of one inbox card on Today; there is no other card, banner or sheet for them. Four ways to leave a place:
 
 - a **route** (`TrainRoute`, full screen, content to 640 pt) for a thing with its own content or more than one
   decision: a session's page, the player, the debrief, settings, the loads editor. A task to finish or leave closes
   with a cross; the rest go back.
 - a **sheet** (`TrainSheet`) for one quick answer that returns to where you were: fixing a set, moving a session,
   the morning check.
+- the **photo viewer** (`PhotoViewer`), over the whole screen in the dark palette whatever the app's, with its words and
+  buttons beside the photo, never on it.
 - a **dialog** only to confirm what cannot be undone (ending a session early, deleting one).
 
 The player is a route with no bar: the phase's wash fills its stage (the whole screen behind the header, the strip

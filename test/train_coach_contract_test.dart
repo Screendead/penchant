@@ -106,6 +106,38 @@ void main() {
         'proteinG': 60,
       },
       <String, Object?>{
+        'type': 'fix_meal',
+        'meal': 'e3',
+        'time': '20:00',
+        'items': <Object?>[
+          <String, Object?>{'food': 'Skyr', 'amount': 45, 'unit': 'g'},
+          <String, Object?>{
+            'name': 'Banana',
+            'amount': 1,
+            'unit': 'serving',
+            'nutrients': <String, Object?>{'kcal': 105, 'potassiumMg': 422},
+          },
+        ],
+      },
+      <String, Object?>{
+        'type': 'save_food',
+        'name': 'Skyr',
+        'brand': 'Isey',
+        'unit': 'g',
+        'basis': 150,
+        'nutrients': <String, Object?>{'kcal': 93, 'proteinG': 16.5},
+        'serving': 150,
+        'pack': 450,
+        'source': 'label',
+        'photo': 'f1',
+      },
+      <String, Object?>{
+        'type': 'note_photo',
+        'photo': 'f1',
+        'kind': 'label',
+        'note': 'Skyr tub, back label',
+      },
+      <String, Object?>{
         'type': 'remember',
         'note': 'Knee clicks on deep squats.',
         'topic': 'injury',

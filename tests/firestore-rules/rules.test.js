@@ -2219,6 +2219,74 @@ describe('coachMessages', () => {
   });
 });
 
+// Train's food log and the photos sent to its coach: the file envelope at two
+// sizes; a meal may be replaced, a photo never.
+for (const [name, bucket, updates] of [['meals', 16384, true], ['coachPhotos', 524288, false]]) {
+  describe(name, () => {
+    const at = new Date('2026-12-08T18:40:00Z');
+    const newDoc = (overrides = {}) => ({ sealed: bytesOf(29 + 4096), ownerID: ALICE, createdAt: at, ...overrides });
+
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        await setDoc(doc(db, `${name}/alice1`), newDoc());
+        await setDoc(doc(db, `${name}/bob1`), newDoc({ ownerID: BOB }));
+      });
+    });
+
+    it('allows the owner to create, get and list theirs by time', async () => {
+      const db = asAlice();
+      await assertSucceeds(addDoc(collection(db, name), newDoc()));
+      await assertSucceeds(getDoc(doc(db, `${name}/alice1`)));
+      await assertSucceeds(
+        getDocs(
+          query(collection(db, name), where('ownerID', '==', ALICE), where('createdAt', '>=', at), orderBy('createdAt', 'desc')),
+        ),
+      );
+    });
+
+    it('denies reading another person\'s', async () => {
+      await assertFails(getDoc(doc(asAlice(), `${name}/bob1`)));
+      await assertFails(getDoc(doc(asGuest(), `${name}/alice1`)));
+      await assertFails(getDocs(collection(asAlice(), name)));
+    });
+
+    it('denies plaintext, a missing or extra field, or someone else as owner', async () => {
+      const db = asAlice();
+      await assertFails(addDoc(collection(db, name), newDoc({ text: 'Skyr' })));
+      await assertFails(addDoc(collection(db, name), newDoc({ ownerID: BOB })));
+      await assertFails(addDoc(collection(asGuest(), name), newDoc()));
+      await assertFails(addDoc(collection(db, name), newDoc({ createdAt: '2026-12-08' })));
+      await assertFails(addDoc(collection(db, name), newDoc({ sealed: 'not bytes' })));
+      for (const key of ['sealed', 'ownerID', 'createdAt']) {
+        await assertFails(addDoc(collection(db, name), without(newDoc(), key)));
+      }
+    });
+
+    it('takes the largest envelope, and nothing bigger', async () => {
+      const db = asAlice();
+      await assertSucceeds(addDoc(collection(db, name), newDoc({ sealed: bytesOf(29 + bucket) })));
+      await assertFails(addDoc(collection(db, name), newDoc({ sealed: bytesOf(29 + bucket + 1) })));
+      await assertFails(addDoc(collection(db, name), newDoc({ sealed: bytesOf(29) })));
+    });
+
+    it(updates ? 'lets only the owner replace the envelope, and nothing else' : 'never allows an update', async () => {
+      const own = doc(asAlice(), `${name}/alice1`);
+      await (updates ? assertSucceeds : assertFails)(updateDoc(own, { sealed: bytesOf(29 + 8192) }));
+      await assertFails(updateDoc(own, { sealed: bytesOf(29 + bucket + 1) }));
+      await assertFails(updateDoc(own, { createdAt: new Date() }));
+      await assertFails(updateDoc(own, { ownerID: BOB }));
+      await assertFails(updateDoc(own, { text: 'Skyr' }));
+      await assertFails(updateDoc(doc(asBob(), `${name}/alice1`), { sealed: bytesOf(29 + 8192) }));
+    });
+
+    it('lets only the owner delete', async () => {
+      await assertFails(deleteDoc(doc(asBob(), `${name}/alice1`)));
+      await assertSucceeds(deleteDoc(doc(asAlice(), `${name}/alice1`)));
+    });
+  });
+}
+
 // The delta read's cursor: an optional server time on every create and update
 // of an entry or a day note, never a client-chosen one.
 describe('updatedAt', () => {
