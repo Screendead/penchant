@@ -32,6 +32,7 @@ import 'package:tracker/train/coach/turn.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
+import 'package:tracker/train/photos/photo_store.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/award_moment.dart';
@@ -101,6 +102,7 @@ class TurnAsk {
     this.checkInTopic,
     this.clears = const <PendingCheckIn>[],
     this.live,
+    this.photos = const <SentPhoto>[],
   });
 
   final List<CoachTrigger> triggers;
@@ -111,6 +113,10 @@ class TurnAsk {
   /// leaves them due.
   final List<PendingCheckIn> clears;
   final LiveTurn? live;
+
+  /// At most [maxMessagePhotos], new with this message. [text] may then be
+  /// null.
+  final List<SentPhoto> photos;
 }
 
 /// The ref of today's session in [plan] served as [live]'s key; one no

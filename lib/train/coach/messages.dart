@@ -17,6 +17,9 @@ const int maxPersonMessage = 1000;
 /// 4096 bytes at most.
 const int maxMessageBytes = 4000;
 
+/// The most photos one message may carry.
+const int maxMessagePhotos = 6;
+
 enum MessageRole { person, coach, event }
 
 /// What opened a coach turn.
@@ -122,12 +125,14 @@ class CoachMessage {
     this.medal,
     this.undid,
     this.cost,
+    this.photos = const <String>[],
   });
 
   final MessageRole role;
   final DateTime at;
 
-  /// The person's words or the coach's; null for a bare event.
+  /// The person's words or the coach's; null for a bare event, and for
+  /// photos sent without words.
   final String? text;
 
   /// On a coach message: what opened the turn.
@@ -151,6 +156,29 @@ class CoachMessage {
   /// Null on one written before the server said.
   final double? cost;
 
+  /// On a person's message: the `coachPhotos` documents sent with it. One
+  /// the person has since deleted is still named here.
+  final List<String> photos;
+
+  CoachMessage copyWith({
+    DateTime? at,
+    String? text,
+    List<ActionOutcome>? outcomes,
+  }) => CoachMessage(
+    role: role,
+    at: at ?? this.at,
+    text: text ?? this.text,
+    trigger: trigger,
+    outcomes: outcomes ?? this.outcomes,
+    verdictWeek: verdictWeek,
+    verdictGrade: verdictGrade,
+    commendation: commendation,
+    medal: medal,
+    undid: undid,
+    cost: cost,
+    photos: photos,
+  );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'v': 1,
     'role': role.name,
@@ -165,10 +193,11 @@ class CoachMessage {
     'medal': ?medal,
     'undid': ?undid,
     'cost': ?cost,
+    if (photos.isNotEmpty) 'photos': photos,
   };
 
   /// Null unless role and time read, and a person's or coach's message has
-  /// text. Never throws.
+  /// text (a person's with photos needs none). Never throws.
   static CoachMessage? fromJson(Object? json) {
     final Map<String, Object?> m = mapIn(json);
     final MessageRole? role = byName(MessageRole.values, m['role']);
@@ -179,7 +208,16 @@ class CoachMessage {
       role == MessageRole.person ? maxPersonMessage : 4000,
       allowNewlines: true,
     );
-    if (role != MessageRole.event && text == null) return null;
+    final List<String> photos = role == MessageRole.person
+        ? listOf<String>(
+            m['photos'],
+            (Object? id) => textIn(id, 128),
+            max: maxMessagePhotos,
+          )
+        : const <String>[];
+    if (role != MessageRole.event && text == null && photos.isEmpty) {
+      return null;
+    }
     final Object? medal = m['medal'];
     return CoachMessage(
       role: role,
@@ -197,6 +235,7 @@ class CoachMessage {
       medal: medal is String && knownMedal(medal) ? medal : null,
       undid: textIn(m['undid'], 8),
       cost: costIn(m['cost']),
+      photos: photos,
     );
   }
 }

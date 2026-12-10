@@ -289,36 +289,16 @@ class FirestoreCoachStore implements CoachStore {
 CoachMessage fitMessage(CoachMessage message) {
   int size(CoachMessage m) => utf8.encode(jsonEncode(m.toJson())).length;
   if (size(message) <= maxMessageBytes) return message;
-  CoachMessage m = CoachMessage(
-    role: message.role,
-    at: message.at,
-    text: message.text,
-    trigger: message.trigger,
+  CoachMessage m = message.copyWith(
     outcomes: <ActionOutcome>[
       for (final ActionOutcome o in message.outcomes)
         ActionOutcome(type: o.type, applied: o.applied, reason: o.reason),
     ],
-    verdictWeek: message.verdictWeek,
-    verdictGrade: message.verdictGrade,
-    commendation: message.commendation,
-    medal: message.medal,
-    cost: message.cost,
   );
   String? text = m.text;
   while (size(m) > maxMessageBytes && text != null && text.length > 1) {
     text = text.substring(0, (text.length * 0.9).floor());
-    m = CoachMessage(
-      role: m.role,
-      at: m.at,
-      text: '$text…',
-      trigger: m.trigger,
-      outcomes: m.outcomes,
-      verdictWeek: m.verdictWeek,
-      verdictGrade: m.verdictGrade,
-      commendation: m.commendation,
-      medal: m.medal,
-      cost: m.cost,
-    );
+    m = m.copyWith(text: '$text…');
   }
   return m;
 }
