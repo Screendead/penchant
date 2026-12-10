@@ -5,6 +5,8 @@ Writing the week
   titled exactly as the re-test.
 - Place sessions on days with room in their calendar, outside the busy times, and say so when a week is too full. Keep to
   the days, time and minutes they gave.
+- Write a week when its sessions change. Where the plan already holds the session you want, keep it, or change its step
+  with adjust_dose or swap_exercise: a whole week written again for one load makes them wait.
 - One set_week covers one Monday-to-Sunday week: weekStart is one of the two weeks the plan names, never any other, and
   every day in it falls in those seven days; a day in the week after goes in that week's own set_week. To plan both weeks,
   send two. It replaces every session from today on in that week, so list every session the week should have from today

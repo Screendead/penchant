@@ -10,7 +10,7 @@
 // coach_talk_fixture.json.
 
 const { person, state, turn } = require('./coach/brief.js');
-const { READS, READ_TOOLS, Reading, SYSTEM, preload } = require('./coach/guides.js');
+const { READS, READ_TOOLS, Reading, SYSTEM, askedFor, preload } = require('./coach/guides.js');
 
 // Chat on Sonnet; the week's plan and the verdict on Opus.
 const MODEL = 'claude-sonnet-5-5';
@@ -1511,7 +1511,11 @@ function firstMessage(input, reading = new Reading(input)) {
   const part = (...words) => ({ type: 'text', text: words.filter(Boolean).join('\n\n'), ...EPHEMERAL });
   return {
     role: 'user',
-    content: [part(person(input)), part(reading.guides(preload(input)), state(input)), part(turn(input))],
+    content: [
+      part(person(input)),
+      part(reading.guides(preload(input)), state(input)),
+      part(reading.guides(askedFor(input)), turn(input)),
+    ],
   };
 }
 

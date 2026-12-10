@@ -14,6 +14,8 @@
 // - data: parts of the request it brings, by their names in brief.js's PARTS.
 // - triggers: the turns it comes with unasked.
 // - applies: for any other turn, whether this request needs it at once.
+// - asked: words of theirs that all but always lead to it, which saves the
+//   call that would open it. A miss costs only that call.
 // A guide whose tools grow the tool list past about 10k tokens can bring its
 // own: mark them defer_loading: true in TOOLS and add a tool_reference block
 // for each to open_guide's tool_result.
@@ -56,11 +58,13 @@ const GUIDES = {
     ],
     data: ['sessions'],
     triggers: PLAN_TURNS,
+    asked: /\b(plan|set|write|rewrite|build|redo)\b[^.?!]*\b(weeks?|block|month)\b/i,
   },
   blocks: {
     when: 'before set_block or record_retest, and when they name an event or a target with a date',
     sections: ['10.6'],
     triggers: PLAN_TURNS,
+    asked: /\b(training block|proper block|race|marathon|time trial|timed|re-?test)\b/i,
   },
   live: {
     when: 'when they talk to you in the middle of a session (it comes with the brief)',
@@ -93,6 +97,7 @@ const GUIDES = {
   },
   buying: {
     when: 'before suggest_purchase, and when they ask what to buy',
+    asked: /\b(buy|buying|purchase|worth getting|gym membership)\b/i,
   },
   body: {
     when: 'before planning for pregnancy, a baby in the last year, the cycle, the menopause, a medicine or a condition',
@@ -219,6 +224,13 @@ function preload(input) {
   });
 }
 
+// The guides their words ask for. They go with the turn, not with what
+// stays the same from one message to the next.
+function askedFor(input) {
+  if (isTurn(input, ['breach']) || input.live != null || !input.text) return [];
+  return Object.keys(GUIDES).filter((name) => GUIDES[name].asked?.test(input.text));
+}
+
 function sectionsOf(name, input) {
   const s = GUIDES[name].sections;
   return typeof s === 'function' ? s(input) : s || [];
@@ -284,4 +296,4 @@ class Reading {
   }
 }
 
-module.exports = { EVIDENCE, GUIDES, READS, READ_TOOLS, Reading, SYSTEM, evidenceIndex, preload, sectionsOf };
+module.exports = { EVIDENCE, GUIDES, READS, READ_TOOLS, Reading, SYSTEM, askedFor, preload, sectionsOf };

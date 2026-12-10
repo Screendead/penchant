@@ -8,7 +8,7 @@ const path = require('node:path');
 const fixture = require('./coach_talk_fixture.json');
 const talk = require('./coach_talk.js');
 const { PARTS } = require('./coach/brief.js');
-const { EVIDENCE, GUIDES, READS, preload, sectionsOf } = require('./coach/guides.js');
+const { EVIDENCE, GUIDES, READS, askedFor, preload, sectionsOf } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
 const { fullRequest } = require('./tools/coach-full-request.js');
 
@@ -90,6 +90,12 @@ test('a turn comes with its guides, and a breach turn with no other', () => {
   assert.deepEqual(on(['verdictDue']), ['week-review']);
   assert.deepEqual(on(['retry'], { retryOf: 'weekStart' }), ['plan', 'blocks', 'pain']);
   assert.deepEqual(preload(train2()), ['breach']);
+  const asks = (text) => askedFor({ ...request(), text });
+  assert.deepEqual(asks('Set my first week properly.'), ['plan']);
+  assert.deepEqual(asks('Plan me a proper block with a test.'), ['plan', 'blocks']);
+  assert.deepEqual(asks('Should I buy a kettlebell?'), ['buying']);
+  assert.deepEqual(asks('Skipping today. Slept badly.'), []);
+  assert.deepEqual(askedFor({ ...train2(), text: 'Plan my week.' }), []);
   const meds = fullRequest({ text: 'Morning.' });
   meds.intake.answers.find((a) => a.id === 'health.hrMeds').a = 'Yes';
   assert.ok(preload(meds).includes('body'));

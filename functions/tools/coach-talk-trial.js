@@ -14,8 +14,8 @@
 // Run: ANTHROPIC_API_KEY=... node functions/tools/coach-talk-trial.js [last-turn] [module]
 // TRIAL_MODEL=claude-sonnet-5-5 runs every turn on one model; TRIAL_ONLY=n runs
 // turn n alone, TRIAL_FROM=n starts at turn n ([last-turn] defaults to 12).
-// TRIAL_FULL=1 runs FULL_TURNS instead, on a request as large as a real one
-// gets (coach-full-request.js). [module] is another coach_talk.js to run
+// TRIAL_FULL=1 runs FULL_TURNS instead (0, 2 or 3 that one alone), on a request
+// as large as a real one gets (coach-full-request.js). [module] is another coach_talk.js to run
 // instead, to compare; it must sit in functions/ for its files.
 // Each turn's cold and warm cost is worked out from its tokens, whatever the
 // cache did: cold writes the whole first call, warm reads the tools and
@@ -251,7 +251,8 @@ const TURNS = [
   },
 ];
 
-// The full-size person's turns, one chat: a skip, a question her habits and
+// The full-size person's turns, each on its own (no action of one reaches
+// the next): a skip, a question her habits and
 // findings answer, one her calendar answers, then the Sunday verdict and plan.
 const FULL_TURNS = [
   { now: at('2026-12-09', '20:10'), text: 'Three hours of sleep last night. I am not doing intervals tomorrow.', expect: 'skip or move 2026-12-10/1, owed or not with a reason; short, warm but straight' },
@@ -261,18 +262,20 @@ const FULL_TURNS = [
 ];
 
 async function runFull(client) {
-  const chat = [];
+  const only = process.env.TRIAL_FULL === '1' ? null : Number(process.env.TRIAL_FULL);
   for (const [i, turn] of FULL_TURNS.entries()) {
+    if (only != null && i !== only) continue;
     const stamp = `${turn.now.date} ${turn.now.time}`;
-    if (turn.text) chat.push({ role: 'person', at: stamp, text: turn.text });
+    const chat = turn.text ? [{ role: 'person', at: stamp, text: turn.text }] : [];
     const input = validInput(fullRequest({
-      date: turn.now.date, time: turn.now.time, text: turn.text, triggers: turn.triggers, chat: chat.slice(-20),
+      date: turn.now.date, time: turn.now.time, text: turn.text, triggers: turn.triggers, chat,
     }));
     if (input === null) throw new Error(`full turn ${i}: invalid input`);
     const t0 = Date.now();
     const result = await runTurn(client, input);
     console.log(`\n## full ${i} [${input.triggers.join(', ')}] ${stamp}: ${result.model}, ${Date.now() - t0} ms, ${result.rounds} calls`);
     console.log(await costLine(client, input, result));
+    console.log(`out tokens by call: ${result.usage.map((u) => u.output_tokens).join(', ')}`);
     if (turn.text) console.log(`> ${turn.text}`);
     console.log(`expect: ${turn.expect}`);
     if (result.reason !== 'ok') {
@@ -282,7 +285,6 @@ async function runFull(client) {
     console.log(`reply:\n${result.reply.message}`);
     if (result.refused) console.log(`  (the server's checks refused ${result.refused} call(s) this turn)`);
     for (const a of result.reply.actions) console.log(`  - ${JSON.stringify(a).slice(0, 6000)}`);
-    chat.push({ role: 'coach', at: stamp, text: result.reply.message.slice(0, 1000) });
   }
 }
 
