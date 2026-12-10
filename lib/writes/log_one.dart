@@ -157,7 +157,11 @@ Future<void> logOne(
 
   try {
     final bool synced = await rejected.settle(write, 'Not saved: $entry');
-    if (!synced && !offline && !undone && log == _latestLog) {
+    if (!synced &&
+        !offline &&
+        !undone &&
+        log == _latestLog &&
+        messenger.mounted) {
       showBar(const TextSpan(text: queuedMessage));
     }
   } on FirebaseException catch (e, stack) {
