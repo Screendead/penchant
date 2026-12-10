@@ -432,7 +432,7 @@ class FoodState {
     const d = this.days?.get(day);
     if (d == null) return null;
     const keys = (d.only ?? LABEL).filter((k) => d.sum[k] != null);
-    return `Their total for ${day} with that${d.partial ? `, which ${LEAVES_OUT}` : ''}: ${keys.length ? nutrientWords(d.sum, keys, d.part) : 'nothing logged'}.`;
+    return `Their total for ${day} with that${d.partial ? `, which ${LEAVES_OUT}` : ''}: ${keys.length ? nutrientWords(d.sum, keys, d.partial ? new Set(keys) : d.part) : 'nothing logged'}.`;
   }
 }
 

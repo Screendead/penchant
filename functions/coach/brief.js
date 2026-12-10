@@ -33,6 +33,8 @@ const hasPhotos = (input) => (input.photos || []).length > 0;
 
 const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
 const MORE_TALK = /\b(another|one more|a second)\b/i;
+// "How am I doing today?"
+const DAY_TALK = /\bhow (am i|are we|are things|is (today|my day))\b[^.?!]*\b(doing|going|looking)\b|\bhow'?s (today|my day)\b/i;
 const PHOTO_TALK = /\b(photos?|pictures?|pics?)\b|\[Photos: /i;
 
 // Whether a message is about [words] in itself or in the last few said, which
@@ -233,7 +235,7 @@ const workoutWords = (w) => join([
 ], ', ');
 
 // The food log (coach-food-photos.md), its totals worked out by the device.
-const partly = (d) => new Set(Object.keys(d.known || {}));
+const partly = (d) => new Set(d.partial ? KEYS : Object.keys(d.known || {}));
 const HEADLINE = ['kcal', 'proteinG'];
 const DRUGS = ['caffeineMg', 'alcoholG'];
 const foodDay = (d, keys) => `${dated(d.date)}: ${nutrientWords(d.totals, keys, partly(d)) || 'nothing logged'}${d.partial ? `, which ${LEAVES_OUT}` : ''}`;
@@ -257,22 +259,26 @@ function sumWords(meals) {
 const MAX_FRESH = 12;
 
 // What was logged since the coach last spoke. Its title carries the rule, so
-// that a turn with nothing new holds no word of it: a standing rule or an
-// empty line had the coach bring food up unasked. [ids]: the turn is about
-// food, where a meal may need correcting.
+// that a turn with nothing new holds no word of it. The day's total only when
+// they ask how they are doing, where these lines alone were taken for the day:
+// on every turn it had the coach talk of protein when they moved a run (trial,
+// 2026-12-10). [ids]: the turn is about food, where a meal may need correcting
+// and the day is shown below.
 function freshWords(input, ids) {
   const fresh = freshMeals(input);
   const shown = fresh.slice(-MAX_FRESH);
   const rest = fresh.slice(0, -MAX_FRESH);
+  const today = !ids && shown.some((m) => m.day === input.now.date);
   const when = (m) => join([m.day === input.now.date ? 'today' : dated(m.day), m.time], ' ');
-  return block('In their food log since you last spoke, counted already. Background, not news: leave it out of your message unless it changes what you are ' +
-    'telling them anyway', [
+  return block('In their food log since you last spoke: part of what they had, counted already (look_up meals has whole days). Background, not ' +
+    'news: leave it out of your message unless it changes what you are telling them anyway, and never reproach them for it', [
     rest.length > 0 && `${rest.length} more before these: ${sumWords(rest) || 'no figures'}`,
     ...shown.map((m) => join([
       `${ids ? `${m.id} ` : ''}${when(m)} ${m.items.length ? m.items.map((i) => `${i.amount} ${i.unit} ${flat(i.name)}`).join(' + ') : flat(m.text)}`,
       m.items.some((i) => i.tap) && 'tapped', sumWords([m]),
     ], ', ')),
-    fresh.length > 0 && input.food.today.partial && `Today's log ${LEAVES_OUT}.`,
+    today && (DAY_TALK.test(input.text ?? '') ? `All they had today, ${foodDay(input.food.today, HEADLINE)}`
+      : input.food.today.partial && `Today's log ${LEAVES_OUT}.`),
   ]);
 }
 

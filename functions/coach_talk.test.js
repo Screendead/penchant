@@ -9,7 +9,7 @@ const fixture = require('./coach_talk_fixture.json');
 const talk = require('./coach_talk.js');
 const { PARTS } = require('./coach/brief.js');
 const { FoodState, totalsOf } = require('./coach/food.js');
-const { EVIDENCE, GUIDES, GUIDES3, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
+const { EVIDENCE, GUIDES, GUIDES3, GUIDES4, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
 
 const request = () => JSON.parse(JSON.stringify({
@@ -96,6 +96,7 @@ test('every guide is in the index, and its rules, evidence and data resolve', ()
   }
   const files = fs.readdirSync(path.join(__dirname, 'coach', 'guides')).map((f) => path.parse(f).name);
   assert.deepEqual(files.sort(), Object.keys(GUIDES3).sort());
+  assert.ok(GUIDES4.food.rules.startsWith(GUIDES3.food.rules) && !GUIDES4.food.rules.includes('<!--'));
   // Every line of the bundle but its rules is in some section.
   const kept = [...EVIDENCE.values()].map((e) => e.text).join('\n');
   for (const line of buildEvidence().split('\n')) assert.ok(line === '---' || kept.includes(line), line);
@@ -869,6 +870,100 @@ test('opening the food guide from a turn about something else brings the log and
   const { sent, results } = await turnOf(r, [use('a', 'open_guide', { names: ['food'] })]);
   assert.match(sent[0].messages[0].content[1].text, /look_up has the rest: .*\bmeals\b/);
   for (const part of ['Reading a label', 'Saved foods', 'Totals by day', r.food.foods[0].name]) assert.ok(results(1)[0].includes(part), part);
+});
+
+// --------------------------------- what was logged since the coach spoke
+
+// The fixture's two meals, the second tapped since, with caffeine.
+const fresh = (over = {}) => {
+  const r = food({ caps: ['train2', 'train3', 'train4'], text: 'Skipping tomorrow.', chat: [], now: { date: '2026-12-08', weekday: 'Tuesday', time: '18:00' }, ...over });
+  delete r.photos;
+  r.food.new = ['e2'];
+  Object.assign(r.food.meals[1].items[0], { tap: true, caffeineMg: 160 });
+  return r;
+};
+const last = (input) => talk.messageRequest(input).messages[0].content.at(-1).text;
+const SINCE = 'In their food log since you last spoke';
+
+test('validInput takes train4\'s keys from an app with it, and from no other', () => {
+  const r = fresh();
+  r.food.today.partial = true;
+  r.food.meals[0].items[0].alcoholG = 14;
+  assert.equal(talk.validInput(r), r);
+  assert.equal(talk.validInput({ ...r, caps: ['train2', 'train4'] }), null);
+  const alone = [
+    (f) => { f.new = ['e2']; }, (f) => { f.today.partial = true; }, (f) => { f.meals[0].items[0].tap = true; },
+    (f) => { f.meals[0].items[0].caffeineMg = 80; }, (f) => { f.meals[0].items[0].alcoholG = 14; },
+  ];
+  for (const change of alone) {
+    const old = food();
+    change(old.food);
+    assert.equal(talk.validInput(old), null, change.toString());
+    assert.notEqual(talk.validInput({ ...old, caps: ['train2', 'train3', 'train4'] }), null, change.toString());
+  }
+  for (const change of [(f) => { f.new = ['e9']; }, (f) => { f.today.partial = false; }, (f) => { f.meals[1].items[0].tap = false; }]) {
+    const bad = fresh();
+    change(bad.food);
+    assert.equal(talk.validInput(bad), null, change.toString());
+  }
+});
+
+test('the meals logged since the coach spoke are in every turn but a breach or a live one', () => {
+  const said = last(fresh());
+  assert.ok(said.includes(`${SINCE}:`) && !said.includes('e2 '), said);
+  assert.match(said, /\ntoday 08:00 1 serving Skyr \+ 1 serving Banana, tapped, 200 kcal, at least 16\.5 g protein, 160 mg caffeine\n/);
+  for (const t of ['afterSession', 'weekStart', 'verdictDue', 'quiet', 'checkIn']) assert.ok(last(fresh({ triggers: [t] })).includes(SINCE), t);
+  assert.ok(!last(fresh({ live: live() })).includes(SINCE));
+  assert.ok(!last({ ...train2(), ...fresh(), live: train2().live, triggers: ['breach'] }).includes(SINCE));
+  const none = fresh();
+  none.food.new = [];
+  assert.ok(!last(none).includes(SINCE));
+  // Nothing before the last block may change with them, or the cache goes.
+  const before = (r) => talk.messageRequest(r).messages[0].content.slice(0, -1);
+  assert.deepEqual(before(fresh()), before(none));
+});
+
+test('a turn about food names each meal once, by id', () => {
+  const said = last(fresh({ text: 'Had half of it.' }));
+  assert.equal(said.match(/\be2\b/g).length, 1);
+  assert.equal(said.match(/\be1\b/g).length, 1);
+  assert.ok(said.includes(GUIDES4.food.rules) && said.includes('Other meals logged yesterday and today'));
+  assert.ok(last(fresh({ text: 'another one' })).includes(GUIDES4.food.rules));
+});
+
+test('past twelve, the oldest are a count and their totals', () => {
+  const r = fresh();
+  const one = r.food.meals[0];
+  r.food.meals = Array.from({ length: 15 }, (_, i) => ({ ...one, id: `e${i + 1}`, time: `08:${10 + i}` }));
+  r.food.new = r.food.meals.map((m) => m.id);
+  const said = last(r);
+  assert.match(said, /\n3 more before these: 279 kcal, 49\.5 g protein\n/);
+  assert.ok(!said.includes('08:12') && said.includes('08:13') && said.includes('08:24'));
+});
+
+test('a day that leaves something out says so wherever it is totalled', async () => {
+  const r = fresh({ text: 'How am I doing today?' });
+  r.food.today.partial = true;
+  assert.match(last(r), /All they had today, .*: at least 200 kcal, at least 16\.5 g protein, which leaves something out/);
+  r.text = 'Skipping tomorrow.';
+  assert.match(last(r), /Today's log leaves something out/);
+  const { results } = await turnOf(r, [
+    use('a', 'look_up', { parts: ['meals'] }), use('b', 'log_meal', { day: '2026-12-08', text: 'Skyr', items: [{ food: 'Skyr', amount: 100, unit: 'g' }] }),
+  ]);
+  for (const said of results(1)) assert.match(said, /at least 2\d\d kcal.*leaves something out|leaves something out.*at least 2\d\d kcal/);
+});
+
+test('another reaches the device as given, on log_meal alone', async () => {
+  const items = [{ food: 'Skyr', amount: 1, unit: 'serving', another: true }];
+  const { turn, results } = await turnOf(fresh(), [
+    use('a', 'log_meal', { day: '2026-12-08', text: 'Another', items }),
+    use('b', 'fix_meal', { meal: 'e2', items }),
+    use('c', 'log_meal', { day: '2026-12-08', text: 'Another', items: [{ ...items[0], another: 'yes' }] }),
+  ]);
+  assert.deepEqual(turn.reply.actions, [{ type: 'log_meal', day: '2026-12-08', text: 'Another', items }]);
+  assert.match(results(1)[1], /^Refused: shape/);
+  assert.match(results(1)[2], /^Refused: shape .*another: true/);
+  assert.ok(!JSON.stringify(talk.TOOLS3).includes('"another"') && JSON.stringify(talk.TOOLS4).includes('"another"'));
 });
 
 test('a photo from the album stops the turn with nothing applied, once', async () => {
