@@ -299,6 +299,9 @@ const tidyCap = new DailyCap(tagTidy.DAILY_CAP);
 // 125 s; each call is cut to what is left.
 const coachTalkCap = new DailyCap(coachTalk.DAILY_CAP);
 const COACH_TALK_SDK_TIMEOUT_MS = coachTalk.TURN_BUDGET_MS;
+// One turn with six photos peaks near 250 MiB and each more at once adds about
+// 50 (tools/coach-photo-memory.js): room for a dozen.
+const COACH_TALK_MEMORY = '1GiB';
 // An investigation counts once, at its first step; later steps carry the
 // transcript from the device, which proves nothing, so steps are capped too.
 const investigationCap = new DailyCap(5);
@@ -415,7 +418,7 @@ exports.coachTrain = onCall({ ...CALLABLE, timeoutSeconds: 20 }, async (request)
 // Train's coach in conversation: one turn over what the device sends
 // (coach_talk.js says what that may hold, and logFields what is logged: never
 // the uid, the request, the reply or the search queries).
-exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 120 }, async (request) => {
+exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 120, memory: COACH_TALK_MEMORY }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to talk to your coach.');
   requireVerified('coachTalk', request.auth);
   const input = coachTalk.validInput(request.data);
