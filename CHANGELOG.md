@@ -14,6 +14,10 @@ pull request titles (`gh pr list --state merged`).
   read. It also looks at meals without a label, your kit, and how you look against an earlier photo.
 - Your coach keeps the foods you have shown it, so next time "the same granola, 50 g" is enough, and a wrong amount is put
   right when you say so.
+- Food, in Train: what you ate each day, with energy, protein against your aim, the rest of the label, and vitamins and
+  minerals against recommended daily intakes; trends over 7, 30 and 90 days; and your saved foods, whose figures you can
+  correct. An estimate is marked as one, and a figure nobody gave is never counted as zero.
+- Progress photos: put two side by side.
 - Each message from your coach shows what it cost to write, beside its time.
 - Your coach and the other Claude features are now run from London instead of the United States.
 

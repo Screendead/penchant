@@ -858,7 +858,7 @@ Effort: S under a day, M a day or two, L more.
 
 - **B1.** Read `dailyOrphanCleanup`'s dry-run logs for a few days; then Claude pitches the `DELETE_ORPHANED_DATA`
   flip. S.
-- ~~**B2.** The paid Apple Developer team.~~ Nothing waits on it now (Jack, 2026-12-10).
+- **B2.** Done: nothing waits on the signing team (Jack, 2026-12-10).
 - **B3.** Waits on a release: domain, support and legal pages, privacy-policy details, an App Store search.
 - **B4.** The main checkout's modified `macos/Runner.xcodeproj/project.pbxproj`: discard or keep.
 - **B5.** Delete the old `com.screendead.tracker.tracker` install, then its two iOS registrations in the console.
@@ -978,7 +978,6 @@ condensed. `r2-presets`, `r2-brand`, `r2-brand-icon`: round 2; `r2-today`: round
 - **`r2-privacy`**: **no privacy policy for now.** Penchant is for Jack's own use ("I'm not actually going to put it
   on the App Store; it's just for me"): production polish, but store, legal and payment work (privacy-policy
   details, App Store listing, Pro and billing, TestFlight) waits until and unless he decides to sell.
-- ~~**No paid Apple Developer account for now** (Jack, 2026-11-06).~~ Superseded 2026-12-10: nothing waits on the team. What waits on it: For Jack to do.
 - **`r2-testflight`**: **Production** (no separate beta project). "Just Do It Right." Moot until a paid team.
 - **`r2-signin`**: **guest start, link an account later, plus Sign in with Apple.** Jack's production data, under an
   email-and-password account, must end up on his Apple ID; linking the Apple credential to that user keeps the uid,
