@@ -7,34 +7,10 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/talk.dart' show TalkFailure;
+import 'package:tracker/train/coach/turn.dart' show dateWords, weekdayName;
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/widgets/train_words.dart' show durationWords;
-
-const List<String> _months = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-const List<String> _weekdays = <String>[
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
 
 /// A day heading in the thread: "Today", "Yesterday", "Monday 7 December",
 /// "2 November", "2 November 2025".
@@ -42,8 +18,8 @@ String chatDayWords(DateTime day, DateTime today) {
   final int ago = daysBetween(startOfDay(day), startOfDay(today));
   if (ago == 0) return 'Today';
   if (ago == 1) return 'Yesterday';
-  final String date = '${day.day} ${_months[day.month - 1]}';
-  if (ago > 0 && ago < 7) return '${_weekdays[day.weekday - 1]} $date';
+  final String date = dateWords(day);
+  if (ago > 0 && ago < 7) return '${weekdayName(day)} $date';
   return day.year == today.year ? date : '$date ${day.year}';
 }
 

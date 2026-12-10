@@ -40,7 +40,7 @@ class DebriefNext {
 
   final String title;
 
-  /// "Friday, 18:00 · 43 min".
+  /// "Fri 11 · 18:00 · 43 min".
   final String when;
   final List<TrainStepSegment> segments;
 }

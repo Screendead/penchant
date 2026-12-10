@@ -124,6 +124,19 @@ SessionLog? logFor(ScheduledSession session, List<SessionLog> logs) {
   return null;
 }
 
+/// When a planned session is, in one line: "Today · 6:00 PM",
+/// "Tomorrow · 18:00", "Fri 11 · 6:00 PM".
+String sessionWhenWords(DateTime at, DateTime today, {required bool h24}) {
+  final DateTime day = startOfDay(at);
+  final String name = switch (daysBetween(today, day)) {
+    0 => 'Today',
+    1 => 'Tomorrow',
+    -1 => 'Yesterday',
+    _ => '${formatWeekdayShort(day)} ${day.day}',
+  };
+  return '$name · ${formatTime(at, alwaysUse24HourFormat: h24)}';
+}
+
 /// "Week of 30 Nov".
 String weekWords(DateTime monday) => 'Week of ${formatShortDay(monday)}';
 

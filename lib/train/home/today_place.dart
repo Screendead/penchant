@@ -27,6 +27,7 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_setup.dart' show TrainFirstRun;
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/placement.dart' show placementQuestion;
+import 'package:tracker/train/widgets/train_words.dart' show sessionWhenWords;
 
 /// Today: the session, the coach's line, and the one inbox of what waits on
 /// an answer. Every day has a state of its own here: a session to do, one
@@ -878,7 +879,7 @@ class _NextCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
-    final String when = SessionPreviewPage.whenWords(
+    final String when = sessionWhenWords(
       session.at,
       today,
       h24: MediaQuery.alwaysUse24HourFormatOf(context),

@@ -51,18 +51,6 @@ class SessionPreviewPage extends ConsumerWidget {
   static const String watchLabel = 'Send to Watch';
   static const String watchLine = 'Starts the workout on your Watch too';
 
-  static String whenWords(DateTime at, DateTime today, {required bool h24}) {
-    final DateTime day = startOfDay(at);
-    final int ahead = daysBetween(today, day);
-    final String name = switch (ahead) {
-      0 => 'Today',
-      1 => 'Tomorrow',
-      -1 => 'Yesterday',
-      _ => '${formatWeekdayShort(day)} ${day.day}',
-    };
-    return '$name · ${formatTime(at, alwaysUse24HourFormat: h24)}';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
@@ -124,7 +112,7 @@ class SessionPreviewPage extends ConsumerWidget {
           ? 'Owed from ${formatWeekdayShort(session.at)} ${session.at.day}'
           : readOnly
           ? '${formatWeekdayShort(session.at)} ${session.at.day}'
-          : whenWords(
+          : sessionWhenWords(
               session.at,
               today,
               h24: MediaQuery.alwaysUse24HourFormatOf(context),

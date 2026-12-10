@@ -41,6 +41,7 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/session_heart.dart';
 import 'package:tracker/train/train_page.dart' show TrainPage;
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/widgets/train_words.dart' show sessionWhenWords;
 
 enum _Part { done, feedback, coach }
 
@@ -449,18 +450,14 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
     final DateTime today = startOfDay(now);
     for (final ScheduledSession s in upcoming) {
       if (startOfDay(s.at).isBefore(today) || logged.contains(s.id)) continue;
-      final String when = switch (daysBetween(today, startOfDay(s.at))) {
-        0 => 'Today',
-        1 => 'Tomorrow',
-        _ => DateFormat.EEEE(formatLocale).format(s.at),
-      };
-      final String time = formatTime(
+      final String when = sessionWhenWords(
         s.at,
-        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+        today,
+        h24: MediaQuery.alwaysUse24HourFormatOf(context),
       );
       return DebriefNext(
         title: s.plan.title,
-        when: '$when, $time · ${s.plan.minutes} min',
+        when: '$when · ${s.plan.minutes} min',
         segments: planSegments(s.plan),
       );
     }
