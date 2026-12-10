@@ -87,9 +87,8 @@ Coach rules (*Judgement*; no tested return rule was found):
 
 ### 1.4 Per-session and next-day check-in
 
-The app asks 12–48 h after a session how the person feels the next morning (Good, Fine, Drained, or Worse: unwell or
-wiped out). Logs from older builds also hold the same answer straight after a session; new logs ask how a session went
-in the debrief's feedback instead, which does not move the plan.
+The app asks how the person feels straight after a session (Good, Fine, Drained, or Worse: unwell or wiped out), and
+12–48 h later how they feel the next morning (the same answers).
 
 Rules:
 - **DROP BACK and repeat for at least 7 days** if the person felt worse straight after, or drained or worse the next
@@ -642,8 +641,8 @@ knee-height step or bench. Each session takes 35–45 min with 2 min rest on com
    that exercise for a week.
 4. Sets rise only on the calendar in section 3.3, and only if the week was clean.
 5. The person logs reps and load for each set (the device records no RIR). The device does not work out the next
-   session's load: the player starts each set from the last load logged for the exercise, and the coach sets loads in
-   the weeks it writes.
+   session's load: a set starts from the step's own load or the last one logged for the exercise, and the coach sets
+   loads in the weeks it writes.
 
 The table programme's sets and reps follow §3.3 as written; rules 1 to 3 are applied by the person and the coach, not
 by the device. §4.4's finer rules (large load steps, reps against target) are for weeks the
@@ -837,7 +836,7 @@ Holds for any eating pattern and number of meals. Numbers are per kg of body wei
 
 The device's meal guide (`nutritionFor`, `lib/train/nutrition.dart`) follows the goal in the intake's `goals.look`:
 losing fat is *lose* (0.5–1 % of body weight a week; Helms 2014a), or *lose slowly* when getting stronger or building
-muscle is chosen too (0.5–0.7 %; Garthe 2011); building muscle alone is *gain* (about 10 % above maintenance,
+muscle is chosen too (0.5–0.7 %; Garthe 2011); otherwise building muscle is *gain* (about 10 % above maintenance,
 0.25–0.5 % a week; Iraki 2019); anything else, or no answer, is *keep*. It is scaled to body weight (65 kg until one
 is given, with a line asking for it). Its lines, in order:
 - **Protein**, a daily floor and aim in g/kg, per kg of body weight (not of fat-free mass):

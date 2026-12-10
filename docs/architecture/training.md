@@ -219,13 +219,13 @@ ceiling itself never moves, and carry on or push over it is refused; ease with n
 after the device answered is refused as `late`. Each answered breach is a `BreachRecord` for the log; the person
 ending the session from a panel records `end` by `device` when nothing was decided yet.
 
-**The breach panel** is `BreachOverlay` (`lib/train/player/breach_overlay.dart`), drawn from `BreachFlow`'s
-`BreachPanel` over the held player, with "End session" at every stage. *The breach panel's paragraph is still to come.*
+**The breach panel** is to be `BreachOverlay` (`lib/train/player/breach_overlay.dart`), drawn from `BreachFlow`'s
+`BreachPanel`; today the file is an empty placeholder. *The breach panel's paragraph is still to come.*
 
-**The player** (`lib/train/player/session_player.dart`) runs one `SessionEngine` from the session preview's Start to
-the log, then hands over to the debrief. Each step shows its figure (`Block.figure`, or each of its moves in turn),
-dose, cue and `Block.howTo`; each set has reps and load steppers filled from the run's draft, in pounds when
-`TrainingProfile.liftsInPounds` is on (stored in kg). *The player's paragraph is still to come.*
+**The player** (`lib/train/player/session_player.dart`) opens from the session preview's Start. Today it drives a
+`SessionRun` of its own rather than a `SessionEngine`, so no bound is checked in it and no breach is raised: its set steppers start
+from the last set logged and step 2.5 kg or 5 lb, not through the kit's loads. *The player's paragraph is still to
+come.*
 
 **The player outside the app** (iPhone, iOS 17+ for the Live Activity; `lib/train/player/player_cues.dart`,
 `PlayerCues` in `WorkoutChannel.swift`, `ios/PenchantWidgets/TrainCues.swift` and `TrainWidgets.swift`;

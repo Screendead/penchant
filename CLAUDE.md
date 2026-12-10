@@ -285,10 +285,10 @@ keeps nothing of the user's after a run.
 
 **Train** (`training.md`; the coach's interface is `docs/fitness/coach-contract.md`). Four places (Today, Plan,
 Progress, Coach). The plan is the table programme from `docs/fitness/evidence.md`, started at the week the person
-picks, or, while "Let the coach run my plan" is on, the weeks the coach writes in `coachState` (sealed, `rev`-checked
+picks (`TrainingProfile.startWeek`; choosing one restamps `weekSetAt` and never wipes logs), or, while "Let the coach run my plan" is on, the weeks the coach writes in `coachState` (sealed, `rev`-checked
 transactions; `coachStateVersion` 2: a build reading a higher one never writes it). Every step has bounds (the coach's,
-else `defaultBounds`); `SessionEngine` runs a session and a broken bound asks the coach (`decide`), or the device
-answers alone. The coach acts only through tool calls that both the server and the device check
+else `defaultBounds`); `SessionEngine` checks them and on a breach asks the coach (`decide`) or answers alone, though
+the player Start opens does not use it yet. The coach acts only through tool calls that both the server and the device check
 (`functions/coach_talk_fixture.json`), and the server refuses Train-only fields to an app that does not send
 `caps: ["train2"]`, so the function deploys before the app. Nothing read from Health or the journal leaves the device
 except through the coach's off-by-default switches (Jack, 2026-12-08): Health by the words agreed to (live heart rate

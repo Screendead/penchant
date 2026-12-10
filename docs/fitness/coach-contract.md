@@ -40,7 +40,7 @@ verdict due, quiet, check-in, intake done, breach)
   give way to them. The device still receives `{message, actions}` and checks every action again.
 - **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on
   `claude-opus-5-5` at effort medium (`max_tokens` 16000); the rest on `claude-sonnet-5-5` at effort low
-  (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls a turn, within 110 s for all of them; the
+  (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them; the
   callable has 120 s and the device waits 125 s. A `breach` turn runs on Sonnet with at most 2 model calls in 25 s,
   and the device waits 30 s. The system prompt is one cached block (`cache_control: ephemeral`), as is the request,
   which goes in one user turn as JSON.
@@ -149,8 +149,10 @@ given when the session is placed, unique on its day, and never reused.
   is the load of one implement. When `profile.loads` holds that item's list, `kg` must be in it (within 0.005), else
   `load` with the two nearest in the hint ("Goblet squat: 8 kg is not a load the kit makes; nearest 7.5 or 10 kg").
   `adjust_dose` takes `kg` too; it is checked against the step itself when the request holds the session.
-- **The player** steps a set's load through the item's list (2.5 kg or 5 lb steps when there is none), starting at the
-  step's `kg`, else the last logged load for the variant moved to the nearest in the list.
+- **In a session** (`SessionRun`, `lib/train/player/session_run.dart`) a set's load steps through the item's list
+  (2.5 kg or 5 lb steps when there is none), starting at the step's `kg`, else the last logged load for the variant
+  moved to the nearest in the list. The player Start opens today does not use it yet and steps 2.5 kg or 5 lb from the
+  last load.
 - **A logged set can be corrected**: `SessionLog.withResults` and `updateSessionLog`.
 
 ## Moves
@@ -226,8 +228,8 @@ runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, th
 | `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200, `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217, `url` (https, ≤500), `price` | `url` one of this turn's search results | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`) shows with Bought it and No; Bought it asks which kit it adds. |
 | `notify` | `text` ≤120, `at` local `yyyy-MM-ddTHH:mm`?, `topic`? | one line, no digit or link (`noticeRefusal`), no habit's name; `at` ≥15 min ahead, ≤14 days, 07:00–21:59 | With `at`, a check-in notification (≤3 pending; a time already pending is replaced); without, the quiet notice's words (`CoachState.quietNotice`). |
 | `schedule_check_in` | `at`, `topic` | as `notify`'s `at` | Superseded by `notify`; still read. |
-| `credit_workout` | `workout` (`w<n>`), exactly one of `session` ref or `bonus: true`, `why` ≤200 | a `session` not in the future, ≤13 days back | The workout exists and is not credited (`no_workout`, `already_credited`). With `session`: no log already covers it (`logged_session`), the workout is within 6 days of it (`too_far`), it is in the ledger or today's plan (`no_session`), not kept (`kept`), excused or written off (`not_owed`); it then counts as that session done. With `bonus`: +20 standing on top. |
-| `commit` | `what` ≤200, `by` day, `measure` sessions workouts minutes km, `target` (sessions and workouts 1–14, minutes 10–1500, km 1–500) | `by` not past, ≤ today+28 | ≤5 open. A `Commitment` (`k<n>`) the ledger checks at each open. |
+| `credit_workout` | `workout` (`w<n>`), exactly one of `session` ref or `bonus: true`, `why` ≤200 | a `session` not in the future, ≤13 days back | The workout exists, is not credited (`no_workout`, `already_credited`) and is not itself a logged session (`logged_session`). With `session`: the workout is within 6 days of it (`too_far`), no other workout is credited to it, no log keeps or makes it up (`kept`), it is in the ledger or today's plan (`no_session`), and it is not excused or written off (`not_owed`); it then counts as that session done. With `bonus`: +20 standing on top. |
+| `commit` | `what` ≤200, `by` day, `measure` sessions workouts minutes km, `target` (sessions and workouts 1–14, minutes 10–1500, km 1–500) | `by` not past, ≤ today+28 | ≤5 open (`too_many_open`). A `Commitment` (`k<n>`) the ledger checks at each open. |
 | `set_block` | `start`, `weeks`, `goal`, `phases[{weeks, name, focus}]`, `retests[{day, title, measure}]`, `why` | Blocks, below | Replaces the block whole. |
 | `record_retest` | `retest` (`t<n>`), `day`, `value` > 0 | day not ahead, ≤13 back | One per re-test (`no_retest`, `already_given`). |
 | `end_session` | `why` ≤200 | only in a turn carrying `live` (else `no_live`) | Ends the session under way; in a breach reply it reads as `decide` `end`. |
@@ -346,6 +348,9 @@ steps still ahead; they are never written to `coachState`. The log keeps the ses
 `lib/train/train_actions.dart`). A mid-session message is at most 200 characters and read aloud (prompt only).
 
 ## A breach
+
+This is `BreachFlow` (`lib/train/player/breach_flow.dart`), run by `SessionEngine`; the player Start opens today does
+not raise breaches yet.
 
 1. The player holds the run and shows a full-screen panel: what was measured, against which range.
 2. For a load or rep count, 8 s of "Wrong number? Fix it" first, which returns to the set.
@@ -529,7 +534,7 @@ Each Claude feature is off by default or sent only on a tap. The coach keeps to 
   later" keeps the answers so far in `coachState`. A summary page lists every answer, tapping one edits it, and holds
   the "Let the coach run my plan" switch. Routes `/train/intake`, `/train/intake/now` (the re-ask) and
   `/train/answers` ("Your answers", also from the Coach settings page).
-- **The bank** (`lib/train/coach/intake_bank.dart`, 110 questions in 15 sections; `intakeQuestion(id, state)` looks
+- **The bank** (`lib/train/coach/intake_bank.dart`, about 110 questions in 15 sections; `intakeQuestion(id, state)` looks
   one up, bank or coach-added):
 
   | section | examples (id: kind) |
