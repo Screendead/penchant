@@ -14,8 +14,10 @@ import {
   collection,
   deleteDoc,
   deleteField,
+  disableNetwork,
   doc,
   documentId,
+  enableNetwork,
   getCountFromServer,
   getDoc,
   getDocs,
@@ -2286,6 +2288,99 @@ for (const [name, bucket, updates] of [['meals', 16384, true], ['coachPhotos', 5
     });
   });
 }
+
+// One event, logged once (docs/fitness/one-event.md): an entry, the entries
+// that came with it and its meal are separate queued writes under ids two
+// devices both know. What the app may assume of them, whatever order they land in.
+describe('one event written by two devices', () => {
+  const at = new Date('2026-12-09T14:10:00.123Z');
+  const own = 'activities/tap1';
+  const other = 'activities/tap1-junkFood';
+  const meal = 'meals/tap1';
+  const entry = (fill) => newActivity({ createdAt: at, quantity: 1, sealed: bytesOf(29 + 64, fill), updatedAt: serverTimestamp() });
+  const food = (fill, overrides = {}) => ({ sealed: bytesOf(29 + 4096, fill), ownerID: ALICE, createdAt: at, ...overrides });
+  const fillOf = async (db, path) => (await getDoc(doc(db, path))).data().sealed.toUint8Array()[0];
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'vices/aliceVice'), vice());
+    });
+  });
+
+  // [db] offline while [write] queues, then back: resolves to each write's own outcome.
+  const queued = async (db, write) => {
+    await disableNetwork(db);
+    const sent = write().map((w) => w.then(() => 'taken', (e) => e.code));
+    return async () => {
+      await enableNetwork(db);
+      return Promise.all(sent);
+    };
+  };
+
+  for (const order of [['phone', 'mac'], ['mac', 'phone']]) {
+    it(`takes the same three documents from both, ${order[0]} first, and keeps one of each`, async () => {
+      const dbs = { phone: asAlice(), mac: asAlice() };
+      const fill = { phone: 1, mac: 2 };
+      const online = {};
+      for (const name of order) {
+        online[name] = await queued(dbs[name], () => [own, other, meal].map((path) => setDoc(
+          doc(dbs[name], path), path === meal ? food(fill[name]) : entry(fill[name]),
+        )));
+      }
+      for (const name of order) assert.deepEqual(await online[name](), ['taken', 'taken', 'taken'], name);
+      const db = asAlice();
+      const made = await getDocs(query(collection(db, 'activities'), where('ownerID', '==', ALICE)));
+      assert.deepEqual(made.docs.map((d) => d.id).filter((id) => id.startsWith('tap1')).sort(), ['tap1', 'tap1-junkFood']);
+      // The last to arrive wins whole.
+      for (const path of [own, other, meal]) assert.equal(await fillOf(db, path), fill[order[1]]);
+    });
+
+    it(`takes each half alone, the ${order[0] === 'phone' ? 'entry' : 'meal'} first`, async () => {
+      const phone = asAlice();
+      const mac = asAlice();
+      const online = {
+        phone: await queued(phone, () => [setDoc(doc(phone, own), entry(1))]),
+        mac: await queued(mac, () => [setDoc(doc(mac, meal), food(2))]),
+      };
+      for (const name of order) assert.deepEqual(await online[name](), ['taken']);
+      assert.equal(await fillOf(asAlice(), own), 1);
+      assert.equal(await fillOf(asAlice(), meal), 2);
+    });
+  }
+
+  it('refuses the same meal at another createdAt, so a moved entry never moves it', async () => {
+    const db = asAlice();
+    await assertSucceeds(setDoc(doc(db, meal), food(1)));
+    await assertFails(setDoc(doc(db, meal), food(2, { createdAt: new Date(at.getTime() + 1) })));
+    assert.equal(await fillOf(db, meal), 1);
+  });
+
+  it('lets a completion that arrives late undo a correction, and bring back a deleted meal', async () => {
+    const phone = asAlice();
+    const mac = asAlice();
+    await setDoc(doc(phone, meal), food(1));
+    let online = await queued(mac, () => [setDoc(doc(mac, meal), food(2))]);
+    await updateDoc(doc(phone, meal), { sealed: bytesOf(29 + 4096, 3) });
+    assert.deepEqual(await online(), ['taken']);
+    assert.equal(await fillOf(asAlice(), meal), 2);
+
+    online = await queued(mac, () => [setDoc(doc(mac, meal), food(2))]);
+    await deleteDoc(doc(phone, meal));
+    assert.deepEqual(await online(), ['taken']);
+    assert.equal(await fillOf(asAlice(), meal), 2);
+  });
+
+  it('refuses an entry for a habit that is gone, and takes the rest of the event', async () => {
+    const db = asAlice();
+    const online = await queued(db, () => [
+      setDoc(doc(db, own), entry(1)),
+      setDoc(doc(db, other), { ...entry(1), viceID: 'goneVice' }),
+      setDoc(doc(db, meal), food(1)),
+    ]);
+    assert.deepEqual(await online(), ['taken', 'permission-denied', 'taken']);
+  });
+});
 
 // The delta read's cursor: an optional server time on every create and update
 // of an entry or a day note, never a client-chosen one.
