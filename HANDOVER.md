@@ -405,8 +405,8 @@ files: the scratchpad is shared, and a generic `pr-body.md` once put one PR's de
 **First: App Check** (Jack, 2026-12-10: "plan in setting up app check as the next task when this is all done", once the
 coach's photos and food log are on his devices). The app's side is built (2026-12-10): the iPhone's App Attest
 entitlement, DeviceCheck on the Mac, and a log line at each launch saying whether the device passes. Enforced nowhere.
-Next: install it on both devices, Jack's console steps, three days of `VALID`, then the functions' switch, then
-Firestore's. All of it, with what could lock a device out, is in `ideas/release-blockers/backend-hardening.md`.
+Merged (#412) and installed on both devices; the Mac's line reads `FAILED_PRECONDITION`, as it will until the app is
+registered. Next: Jack's console steps, three days of `VALID`, then the functions' switch, then Firestore's. All of it, with what could lock a device out, is in `ideas/release-blockers/backend-hardening.md`.
 
 **Then, also before the numbered items: what round 24 left unbuilt** (Jack, 2026-11-16: "put the unstarted tasks in the
 handover to do next rather than starting them yourself"; none is started). Each feature's card in
@@ -1406,8 +1406,20 @@ Round 26 (`docs/pitch/round-26/index.html`).
   sees linked taps from the start, with a switch per habit, as recommended on the page. Rules: `docs/fitness/one-event.md`.
 - **The experience: B.** "And yes, I choose B." One Today on the dial with meals and the session on its rim, one Log
   button with Food in it, one bar for the whole app (Today, Plan, Progress, Coach). It replaces two earlier picks: Train
-  having its own Today, and the dial holding habits alone. Built on `feat/one-today`, over `feat/one-event`; how it
-  works: `docs/architecture/today-and-trends.md`.
+  having its own Today, and the dial holding habits alone. How it works:
+  `docs/architecture/today-and-trends.md`.
+- **State:** photos, food labels and the food log (#408), log once (#413) and one Today (#414) are merged and
+  installed on both devices (2026-12-10). Log once and one Today have had no real use yet. The drawn mock-ups' code
+  stays on the branch `pitch/one-app`.
+- **Known gaps:**
+  - After "It was another", the coach's own Undo for that meal is refused; the Food page can still delete it.
+  - Deleting an entry over 100 days old leaves a meal the coach logged for it, and deleting a habit for good keeps its food.
+  - A saved-food edit made offline is lost if the app quits first; the page says so.
+  - Export holds every photo in memory, so a very large collection could make it fail.
+  - "Tell my coach" from Siri during a session closes the player and loses the session, as it did before #414.
+  - Nothing sends the coach the person's country, so it may ask where they live before suggesting a shop.
+- **Not started: the coach researching for itself.** Jack asked for it with the photos ("I know that's a big ask to be able
+  to do that safely and sensibly"); Claude owes him a design to decide on before any of it is built.
 
 ## Calls waiting on Jack (UNDECIDED)
 
