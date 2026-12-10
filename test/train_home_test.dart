@@ -36,6 +36,8 @@ import 'package:tracker/train/intake/intake_card.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/player/player_frame.dart';
+import 'package:tracker/train/player/player_views.dart';
 import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
@@ -193,20 +195,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(SessionPlayerPage), findsOneWidget);
 
-        await tester.tap(find.text(SessionPlayerPage.startLabel));
+        await tester.tap(find.text(PlayerViews.startLabel));
         await tester.pump();
-        // The clock stands still, so the steps are walked with Next.
+        // The clock stands still, so the steps are walked with the arrow;
+        // the player saves at the end.
         for (int i = 0; i < 200; i++) {
-          if (find
-              .text(SessionPlayerPage.finishedTitle)
-              .evaluate()
-              .isNotEmpty) {
-            break;
-          }
-          await tester.tap(find.byTooltip(SessionPlayerPage.nextTooltip));
+          final Finder skip = find.byTooltip(PlayerActions.skipTooltip);
+          if (skip.evaluate().isEmpty) break;
+          await tester.tap(skip);
           await tester.pump();
         }
-        await tester.tap(find.text(SessionPlayerPage.logLabel));
         await tester.pumpAndSettle();
       });
 
