@@ -23,6 +23,8 @@ const OWNED_COLLECTIONS = [
   'trainingSessions',
   'coachState',
   'coachMessages',
+  'meals',
+  'coachPhotos',
 ];
 
 function validUid(uid) {

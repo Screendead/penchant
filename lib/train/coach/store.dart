@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/account/account.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
@@ -72,7 +73,7 @@ abstract interface class CoachStore {
   /// Writes [message] under [id] (or a fresh one) and returns the id.
   Future<String> addMessage(String uid, CoachMessage message, {String? id});
 
-  /// Deletes the state and every message, for a new journal: what the old
+  /// Deletes the state, every message, meal and photo, for a new journal: what the old
   /// key sealed never opens again, and a state that will not open refuses
   /// every write.
   Future<void> forget(String uid);
@@ -268,15 +269,25 @@ class FirestoreCoachStore implements CoachStore {
   @override
   Future<void> forget(String uid) async {
     await _stateDoc(uid).delete();
+    await _forgetAll(coachMessagesCollection, uid, page: 400);
+    await _forgetAll(mealsCollection, uid, page: 400);
+    await _forgetAll(coachPhotosCollection, uid, page: Account.photoPageSize);
+  }
+
+  Future<void> _forgetAll(
+    String collection,
+    String uid, {
+    required int page,
+  }) async {
     while (true) {
-      final QuerySnapshot<Map<String, dynamic>> page = await _firestore
-          .collection(coachMessagesCollection)
+      final QuerySnapshot<Map<String, dynamic>> docs = await _firestore
+          .collection(collection)
           .where('ownerID', isEqualTo: uid)
-          .limit(400)
+          .limit(page)
           .get();
-      if (page.docs.isEmpty) return;
+      if (docs.docs.isEmpty) return;
       final WriteBatch batch = _firestore.batch();
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in page.docs) {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in docs.docs) {
         batch.delete(doc.reference);
       }
       await batch.commit();

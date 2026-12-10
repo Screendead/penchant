@@ -39,8 +39,8 @@ class BackupCopy {
       'It opens only with your recovery key, in Settings > Account > '
       'Recovery key. Without that key the file is useless, to anyone.';
   static const String notInIt =
-      'Not in it: what stays on this device, such as Health values, places, '
-      'an experiment plan and letters.';
+      'Not in it: the photos you sent your coach, and what stays on this '
+      'device, such as Health values, places, an experiment plan and letters.';
   static String lastSaved(DateTime? at) => at == null
       ? 'No backup saved from this device yet.'
       : 'Last saved from this device on ${DateFormat.yMMMd().format(at)}.';
@@ -182,6 +182,8 @@ const Map<String, (String, String)> _nouns = <String, (String, String)>{
   'trainingSessions': ('training session', 'training sessions'),
   'coachState': ('coach record', 'coach records'),
   'coachMessages': ('coach message', 'coach messages'),
+  'meals': ('meal', 'meals'),
+  'coachPhotos': ('coach photo', 'coach photos'),
 };
 
 /// "2 habits, 140 entries", in [restorableCollections] order.
