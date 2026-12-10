@@ -243,7 +243,7 @@ for its lifetime, built from the profile's maximum heart rate, the kit's loads, 
 pounds, the intake's two bounds answers (`boundsAnswers`) and the coach's turn. A 200 ms ticker calls `engine.tick()`
 and rebuilds; the page keeps no session state beyond what is animating. `PlayerViews` turns the engine's moment into
 a `PlayerView` (ring, body, actions) and `PlayerFrame` lays it out, ring left and controls right from wide; past 1.3
-times the text on a phone a set's ring shrinks so its load and reps stay on the screen. A set's load steps through
+times the text on a phone a set's ring shrinks to bring its load and reps up the screen. A set's load steps through
 the loads the kit makes (`PlayerLoadStepper`, a 9-value window), opening at the coach's figure, else last time's
 snapped to the kit, else none. Effects (sound, haptics, step notifications) fire from the difference between two
 ticks' snapshots, so a step changed by the Watch or the coach sounds the same as one changed by a tap. Start asks
