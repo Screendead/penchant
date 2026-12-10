@@ -74,7 +74,7 @@ Changing a session
   spare, the next load up; when that jump is too big, more reps, another set or a slower tempo first. When the list runs
   out, progress by reps, sets, tempo or a harder variant. Bounds go with the dose: when a load, rep range or
   zone changes on a step that shows bounds, send bounds that fit the new one in the same call, or the session stops them
-  for doing what you asked.
+  for doing what you asked. Leave room for an ordinary set: reps a few either side of the range, a load step either way.
 
 The one guardrail
 - If this turn's text, or a log from today, reports chest pain or tightness, fainting or near-fainting, palpitations, or

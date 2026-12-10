@@ -17,8 +17,9 @@
 // - plans: whether this person's plan is bound by it, so that it comes with
 //   the plan guide however that arrives.
 // - asked: words of theirs that all but always lead to it, which saves the
-//   call that would open it. A miss costs only that call.
-// - photos: it comes with a turn that carries photos.
+//   call that would open it. A miss costs only that call. `about` is the same
+//   for the whole request, and its guide comes without evidence and data,
+//   which logging a meal does not need, until it is opened.
 // An app without train3 (photos and food) has GUIDES, one with it GUIDES3: each
 // is a cached prefix of its own.
 // A guide whose tools grow the tool list past about 10k tokens can bring its
@@ -28,7 +29,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PARTS, hasPhotos, lookUps, train3 } = require('./brief.js');
+const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3 } = require('./brief.js');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8').trim();
 
@@ -102,6 +103,7 @@ const GUIDES = {
   },
   buying: {
     when: 'before suggest_purchase, and when they ask what to buy',
+    searches: true,
     asked: /\b(buy|buying|purchase|worth getting|gym membership)\b/i,
   },
   body: {
@@ -143,16 +145,17 @@ const GUIDES3 = {
   ...GUIDES,
   food: {
     ...GUIDES.food,
-    when: 'before save_food, log_meal or fix_meal, to answer about food, weight, drink or supplements, and to change how they eat',
+    when: 'before save_food, to answer about food, weight, drink or supplements, and to change how they eat',
     rules: `${eating}\n\n${tracked}`,
-    photos: true,
-    asked: /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i,
+    asked: null,
+    about: aboutFood,
   },
   photos: {
     when: 'before see_photos, and to talk about a photo (it comes with one)',
     rules: read('guides', 'photos.md'),
-    photos: true,
-    asked: /\b(photos?|pictures?|pics?)\b/i,
+    about: aboutPhotos,
+    // What the turn's own part shows when the guide comes with it.
+    words: albumWords,
   },
 };
 const guidesFor = (input) => (train3(input) ? GUIDES3 : GUIDES);
@@ -269,7 +272,7 @@ function askedFor(input) {
   if (isTurn(input, ['breach'])) return [];
   const words = input.live == null && input.text ? input.text : '';
   const guides = guidesFor(input);
-  return Object.keys(guides).filter((name) => (guides[name].photos && hasPhotos(input)) || guides[name].asked?.test(words));
+  return Object.keys(guides).filter((name) => guides[name].about?.(input) || guides[name].asked?.test(words));
 }
 
 function sectionsOf(name, input) {
@@ -297,6 +300,11 @@ class Reading {
     return true;
   }
 
+  // Whether a guide that needs the web search is open.
+  get searches() {
+    return Object.keys(GUIDES).some((n) => GUIDES[n].searches && this.given.has(`guide ${n}`));
+  }
+
   evidence(ids) {
     return ids.flatMap((id) => evidenceFor(id)).filter((s) => this.once('evidence', s.id)).map((s) => s.text).join('\n\n');
   }
@@ -306,13 +314,12 @@ class Reading {
       .map((p) => PARTS[p].words(this.input) ?? `${PARTS[p].title}: none sent.`).join('\n\n');
   }
 
-  // [light]: a food or photos guide that comes with the turn leaves its
-  // evidence and data until it is opened, since logging a meal needs neither.
+  // [light]: the guides with `about` come bare.
   guides(names, { light = false } = {}) {
     const all = guidesFor(this.input);
     return withPlan(names, this.input).map((n) => {
       const first = this.once('guide', n);
-      if (light && all[n].photos) {
+      if (light && all[n].about) {
         if (first) this.bare.add(n);
         return first ? `<guide name="${n}">\n${all[n].rules}\n</guide>` : '';
       }
@@ -323,6 +330,7 @@ class Reading {
         `<guide name="${n}">${first ? `\n${all[n].rules}` : ''}`,
         evidence && `Evidence for it:\n${evidence}`,
         data && `Their data for it:\n${data}`,
+        first && all[n].words?.(this.input),
       ].filter(Boolean).join('\n\n') + '\n</guide>';
     }).filter(Boolean).join('\n\n');
   }

@@ -288,17 +288,18 @@ async function runFull(client) {
   }
 }
 
-// The tokens of the tools and system prompt, one free count a model.
+// The tokens of the tools and system prompt, one free count a model and tool list.
 const prefixes = new Map();
 async function prefixTokens(client, input, model) {
-  if (!prefixes.has(model)) {
-    const { system, tools } = talk.messageRequest(input, undefined, model);
+  const { system, tools } = talk.messageRequest(input, undefined, model);
+  const key = `${model} ${tools.length}`;
+  if (!prefixes.has(key)) {
     const count = async (extra) => (await client.messages.countTokens({
       model, messages: [{ role: 'user', content: 'x' }], ...extra,
     })).input_tokens;
-    prefixes.set(model, await count({ system, tools }) - await count({}));
+    prefixes.set(key, await count({ system, tools }) - await count({}));
   }
-  return prefixes.get(model);
+  return prefixes.get(key);
 }
 
 const costs = [];
@@ -310,7 +311,7 @@ async function costLine(client, input, result) {
   const billed = turnCost(usage, model);
   // A web search runs inside one call and reads the prompt again each time,
   // so its tokens are not one prompt's.
-  if (first.server_tool_use?.web_search_requests) {
+  if (result.searched) {
     costs.push({ model, billed });
     return `cost: billed $${billed.toFixed(4)}, searching`;
   }
@@ -334,13 +335,23 @@ function checkContext(input) {
 async function runTurn(client, input) {
   if (typeof talk.parseMessage !== 'function') {
     // Why a call was refused goes only to the model, so it is read here.
-    const create = (body, options) => {
+    let searched = false;
+    const create = async (body, options) => {
       for (const b of [body.messages.at(-1).content].flat()) {
         if (b.type === 'tool_result' && /^Refused/.test(b.content)) console.log(`(in turn) ${b.content}`);
       }
-      return client.messages.create(body, options);
+      const message = await client.messages.create(body, options);
+      for (const b of message.content) {
+        if (b.type === 'server_tool_use') {
+          searched = true;
+          console.log(`(in turn) searched: ${JSON.stringify(b.input)}`);
+        }
+        if (b.content?.error_code) console.log(`(in turn) the search failed: ${b.content.error_code}`);
+      }
+      return message;
     };
-    return talk.coachTalk({ messages: { create } }, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
+    const turn = await talk.coachTalk({ messages: { create } }, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
+    return { ...turn, searched };
   }
   let message;
   try {

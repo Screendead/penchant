@@ -335,7 +335,7 @@ def main(folder):
             image = light(tilt(image), (900, 560), (330, 120), 150)
             image = phone(image, 2.2)
         elif look == 'glare':
-            image = phone(light(image, (735, 812), (120, 46), 255))
+            image = phone(light(image, (938, 745), (95, 36), 255))
         else:
             image = phone(image)
         save(image, os.path.join(folder, f'{name}.jpg'))
