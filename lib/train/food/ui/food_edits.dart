@@ -1,25 +1,15 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
-import 'package:tracker/data/day.dart';
-import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/one_event/one_event.dart';
-import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
-import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
-import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/ui/event_flow.dart' show sayEdit;
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/widgets/undo_bar.dart';
-import 'package:tracker/writes/rejected_writes.dart';
-import 'package:tracker/writes/settle_write.dart';
-import 'package:tracker/writes/tracker_writes.dart';
 
 /// What the person changes on the Food page, each said with Undo, and each
 /// failure said plainly.
@@ -35,17 +25,11 @@ class FoodEdits {
 
   FoodEdits.over(ProviderContainer container, this._messenger)
     : _events = container.read(oneEventProvider),
-      _meals = container.read(mealStoreProvider),
-      _rejected = container.read(rejectedWritesProvider.notifier),
-      _state = container.read(intakeStoreProvider),
-      _uid = container.read(userProvider).value?.uid;
+      _state = container.read(intakeStoreProvider);
 
   final ScaffoldMessengerState _messenger;
   final OneEvent _events;
-  final MealStore _meals;
-  final RejectedWrites _rejected;
   final IntakeStore _state;
-  final String? _uid;
 
   static const String failed = 'Not saved. Try again in a moment.';
   static const String notDeleted = 'Not deleted. Try again in a moment.';
@@ -61,60 +45,6 @@ class FoodEdits {
   void _say(String words, {VoidCallback? onUndo}) =>
       showUndoBar(_messenger, TextSpan(text: words), onUndo: onUndo);
 
-  static int _latest = 0;
-
-  // True once it is made on this device; the banner names one the server
-  // then refuses, and the bar that said it was done goes.
-  Future<bool> _meal(MealWrite change, {String otherwise = failed}) async {
-    final String? uid = _uid;
-    if (uid == null) {
-      _say(otherwise);
-      return false;
-    }
-    try {
-      final SentWrite sent = await _meals.write(uid, change);
-      final int mine = ++_latest;
-      unawaited(
-        settleMeal(_rejected, sent, change).then((bool kept) {
-          if (!kept && mine == _latest && _messenger.mounted) {
-            _messenger.hideCurrentSnackBar();
-          }
-        }),
-      );
-      return true;
-    } on CoachStateRefused catch (e) {
-      _say(switch (e.reason) {
-        'no_key' => noJournalKeyMessage,
-        'too_long' => tooLong,
-        _ => otherwise,
-      });
-    } on FirebaseException catch (e, stack) {
-      reportError(e, stack, context: 'while changing a meal');
-      _say(otherwise);
-    }
-    return false;
-  }
-
-  static bool _counts(LoggedMeal meal) =>
-      meal.entry.items.any((MealItem i) => i.counts?.isNotEmpty ?? false);
-
-  // A meal that counts as no entry is its document alone, and [OneEvent] holds
-  // no meal at all while no food is saved.
-  Future<EventEdit> _alone(MealWrite change, {required MealWrite back}) async {
-    final String? uid = _uid;
-    if (uid == null) throw const CoachStateRefused('signed_out');
-    final SentWrite sent = await _meals.write(uid, change);
-    unawaited(settleMeal(_rejected, sent, change));
-    return _MealEdit(switch (change.entry) {
-      final MealEntry e => LoggedMeal(
-        e,
-        id: change.id,
-        createdAt: change.createdAt,
-      ),
-      null => null,
-    }, () => _meal(back));
-  }
-
   /// The item at [index] of [meal], which was [was], at [to] of its unit, or
   /// taken out when null.
   Future<void> setAmount(
@@ -124,17 +54,7 @@ class FoodEdits {
     double? to,
   ) => sayEdit(
     _messenger,
-    () => _counts(meal)
-        ? _events.editItem(meal, index, to)
-        : _alone(
-            meal.replaced(
-              meal.entry.withItem(
-                index,
-                to == null ? null : was.withAmount(to),
-              ),
-            ),
-            back: meal.replaced(meal.entry),
-          ),
+    () => _events.editItem(meal, index, to),
     done: to == null
         ? 'Took out ${was.name}'
         : '${was.name}: ${amountWords(to, was.unit)}',
@@ -142,38 +62,10 @@ class FoodEdits {
 
   Future<void> deleteMeal(LoggedMeal meal) => sayEdit(
     _messenger,
-    () => _counts(meal)
-        ? _events.deleteMeal(meal)
-        : _alone(meal.removed, back: meal.restored),
+    () => _events.deleteMeal(meal),
     done: 'Meal deleted',
     failed: notDeleted,
   );
-
-  /// Logs [meal], of several things, again as it was, at [now].
-  Future<bool> repeat(LoggedMeal meal, DateTime now) async {
-    final String id = _meals.newId();
-    final MealWrite again = MealWrite(
-      id,
-      createdAt: now,
-      creates: true,
-      entry: MealEntry(
-        day: startOfDay(now),
-        time: DateFormat('HH:mm', 'en').format(now),
-        text: meal.entry.text,
-        items: meal.entry.items,
-        at: now,
-        via: MealVia.food,
-      ),
-    );
-    if (!await _meal(again)) return false;
-    _say(
-      'Logged ${meal.entry.text}',
-      onUndo: () => _meal(
-        MealWrite(id, createdAt: now, creates: false, was: again.entry),
-      ),
-    );
-    return true;
-  }
 
   Future<IntakeSave> _foods(
     CoachEdit edit, {
@@ -233,15 +125,4 @@ class FoodEdits {
     );
     return true;
   }
-}
-
-class _MealEdit implements EventEdit {
-  _MealEdit(this.meal, this._back);
-
-  @override
-  final LoggedMeal? meal;
-  final Future<bool> Function() _back;
-
-  @override
-  Future<void> undo() => _back();
 }

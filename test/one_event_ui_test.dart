@@ -20,6 +20,7 @@ import 'package:tracker/train/intake/intake_store.dart';
 
 import 'fakes.dart';
 import 'one_event_fixtures.dart';
+import 'one_event_fixtures.dart' as fixture;
 import 'train_food_ui_fixtures.dart' show foodOverrides;
 
 class _Saving extends FakeOneEvent {
@@ -86,7 +87,15 @@ void main() {
       'energy',
     });
     expect(usual(drinkFood, tapped: 'junk'), <String>{'junk'});
-    expect(usual(flatWhite, tapped: 'coffee', state: eventState()), isEmpty);
+    expect(
+      usual(
+        drinkFood,
+        state: eventState(
+          usuals: <String, Usual>{'energy': fixture.usual(countedFlatWhite)},
+        ),
+      ),
+      isEmpty,
+    );
   });
 
   testWidgets('changing how much is one keeps each habit’s share of it', (

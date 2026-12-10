@@ -600,10 +600,10 @@ Change, or "Your coach has one at 14:10" and Same one, or Add food for a habit o
 usual), `changeEntryFood` and `changeMealFood` the sheet that changes a food, `askCounts` the question asked once
 (`CountsSheet`), `sayEdit` one change with one Undo. `showFoodSheet(context)` (`food_sheet.dart`) logs food from
 anywhere: Photo and Say or type it go to the coach (`tellCoach`), a food had before is one tap, the last had first; a
-meal of several things is offered again only when none of it counts as a habit, since each entry needs a tap or a food of
-its own. `CoachMealRow` reads the meal as the log has it now, so a row follows a change made elsewhere, and "It was
+meal of several things is offered again whole (`OneEvent.logAgain`, with entries of its own). `CoachMealRow` reads the meal as the log has it now, so a row follows a change made elsewhere, and "It was
 another" goes once nothing names the tap. `tickedFor` ticks what a food probably counts as: with two habits of one kind
-it goes by name, else ticks neither, or one drink would count twice. The entry's sheet, a saved food, the habit form
+it goes by name, else ticks neither, or one drink would count twice; only the habit that led there
+starts with it as its usual. The entry's sheet, a saved food, the habit form
 (held until Save) and Settings' Coach page ("Each tap your coach sees", `tap_shares.dart`) change the answers later.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
