@@ -6,33 +6,37 @@ import 'package:tracker/design/tokens.dart';
 const Duration undoDuration = DialMotion.undoWindow;
 const Duration noticeDuration = Duration(seconds: 3);
 
+typedef BarStep = ({String label, VoidCallback onPressed});
+
 const TextStyle undoBarBold = TextStyle(fontWeight: FontWeight.w600);
 
 // The bar that confirms a change, with Undo for eight seconds when it can be
 // undone. A new bar replaces the last rather than queueing behind it: an
-// earlier bar's Undo left on screen would undo the wrong change. [action],
-// under the message, is a second step on the same change; it closes the bar.
+// earlier bar's Undo left on screen would undo the wrong change. [detail], a
+// quieter line, says what went with the change; [action] and then [steps],
+// under it, are further steps on the same change, and each closes the bar.
 void showUndoBar(
   ScaffoldMessengerState messenger,
   InlineSpan message, {
   VoidCallback? onUndo,
-  ({String label, VoidCallback onPressed})? action,
+  String? detail,
+  BarStep? action,
+  List<BarStep> steps = const <BarStep>[],
 }) {
+  final List<BarStep> all = <BarStep>[?action, ...steps];
   messenger.clearSnackBars();
   messenger.showSnackBar(
     SnackBar(
       persist: false,
       behavior: SnackBarBehavior.floating,
-      duration: onUndo == null && action == null
-          ? noticeDuration
-          : undoDuration,
+      duration: onUndo == null && all.isEmpty ? noticeDuration : undoDuration,
       padding: EdgeInsets.fromLTRB(18, 6, onUndo == null ? 18 : 6, 6),
       content: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
         child: Row(
           children: <Widget>[
             Expanded(
-              child: action == null
+              child: detail == null && all.isEmpty
                   ? Text.rich(message)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,13 +46,28 @@ void showUndoBar(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text.rich(message),
                         ),
-                        _BarAction(
-                          label: action.label,
-                          onPressed: () {
-                            messenger.hideCurrentSnackBar();
-                            action.onPressed();
-                          },
-                        ),
+                        if (detail != null)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: 2,
+                              bottom: all.isEmpty ? 6 : 0,
+                            ),
+                            child: _BarDetail(detail),
+                          ),
+                        if (all.isNotEmpty)
+                          Wrap(
+                            spacing: 18,
+                            children: <Widget>[
+                              for (final BarStep step in all)
+                                _BarAction(
+                                  label: step.label,
+                                  onPressed: () {
+                                    messenger.hideCurrentSnackBar();
+                                    step.onPressed();
+                                  },
+                                ),
+                            ],
+                          ),
                       ],
                     ),
             ),
@@ -69,6 +88,24 @@ void showUndoBar(
   );
 }
 
+Color _barInk(BuildContext context) =>
+    Theme.of(context).snackBarTheme.actionTextColor ??
+    Theme.of(context).colorScheme.onInverseSurface;
+
+class _BarDetail extends StatelessWidget {
+  const _BarDetail(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: DialTypeScale.bodyS.copyWith(
+      color: _barInk(context).withValues(alpha: 0.78),
+    ),
+  );
+}
+
 // A text button in the snack bar's action colour, as tall as a tap target.
 class _BarAction extends StatelessWidget {
   const _BarAction({required this.label, required this.onPressed});
@@ -78,9 +115,7 @@ class _BarAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color ink =
-        Theme.of(context).snackBarTheme.actionTextColor ??
-        Theme.of(context).colorScheme.onInverseSurface;
+    final Color ink = _barInk(context);
 
     return TextButton(
       onPressed: onPressed,
@@ -130,11 +165,7 @@ class _UndoCountdownButtonState extends State<UndoCountdownButton>
 
   @override
   Widget build(BuildContext context) {
-    final SnackBarThemeData bar = Theme.of(context).snackBarTheme;
-    final Color ink =
-        widget.ink ??
-        bar.actionTextColor ??
-        Theme.of(context).colorScheme.onInverseSurface;
+    final Color ink = widget.ink ?? _barInk(context);
 
     return Material(
       type: MaterialType.transparency,

@@ -39,12 +39,25 @@ String figureNumber(Nutrient n, double v, {bool est = false}) {
 String spokenFigure(String words) =>
     words.replaceAll(estimateMark, 'about ').replaceAll('<', 'under ');
 
-/// "~420 kcal · 31 g protein"; empty when neither is known.
-String mealFigures(Nutrients n, {required bool est}) => <String>[
-  if (n.kcal case final double v) figureWords(Nutrient.kcal, v, est: est),
-  if (n.proteinG case final double v)
-    '${figureWords(Nutrient.proteinG, v, est: est)} protein',
-].join(' · ');
+/// "~420 kcal · 31 g protein", with what there is of caffeine and alcohol;
+/// empty when none is known. [sugar] gives the sugar in place of the protein.
+String mealFigures(Nutrients n, {required bool est, bool sugar = false}) {
+  String? said(Nutrient of, String word, {double least = 1}) => switch (n[of]) {
+    final double v when v >= least => '${figureWords(of, v, est: est)} $word',
+    _ => null,
+  };
+  final List<String> words = <String>[
+    if (n.kcal case final double v) figureWords(Nutrient.kcal, v, est: est),
+    ?sugar
+        ? said(Nutrient.sugarG, 'sugar')
+        : said(Nutrient.proteinG, 'protein'),
+    ?said(Nutrient.caffeineMg, 'caffeine'),
+    ?said(Nutrient.alcoholG, 'alcohol'),
+  ];
+  return words.isNotEmpty
+      ? words.join(' · ')
+      : said(Nutrient.proteinG, 'protein', least: 0) ?? '';
+}
 
 /// One day of the food log.
 class FoodDay {
