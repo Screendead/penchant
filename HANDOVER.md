@@ -46,7 +46,7 @@ worktrees. `/finish-and-pitch` works through the whole queue: its DECIDED list i
 | Train: a training programme (16 weeks started at the person's own level, advancing only after a clean week, Apple Watch hand-off through WorkoutKit, notifications) | Merged (#386, 2026-12-08), rules and index deployed; the safety screen, doctor step and pacing track since removed (see Jack's calls, Train's starting point). Unproven on a device: the Watch leg (scheduling, preview, finished workouts), notifications' taps, and Health-fed readiness | `lib/train/`, `docs/architecture/training.md`, `docs/fitness/` |
 | Train's coach: a weekly note and one-question answers from Claude, sent only on a tap, with an opt-in switch for Health's weekly trends | Merged (#387, 2026-12-08), functions deployed; the real-API trial (`functions/tools/coach-trial.js`) passed 15/15 before the red-flag stop was removed, and its 14 cases since passed 14/14 on 2026-12-10. The app stopped calling `coachTrain` with Train 2 (#401), whose coach speaks in one place; the function stays deployed for older builds. Unproven on a device: VO2max's HealthKit permission and reads, the live callable, prompt caching | `functions/coach.js`, `docs/architecture/training.md` |
 | Train's coach agent: a chat coach that runs the plan (writes and moves sessions, holds owed sessions, weekly verdicts, proactive turns and notices), the ~100-question intake, rewards and standing, gym exercises, distance medals, the three coach switches, backup and restore of its two collections | Merged (#394, 2026-12-08); Train 2 (next row) rebuilt its screens and its player. As built on `claude/train-coach-agent`: data, proactive, settings and voice, then this wave merged in (set results, outside workouts, commitments; tool calls, Opus and Sonnet, purchase search, the coach's notification words, undo; Insights findings, blocks and re-tests, calendar busy times, weight; the coach inside the player; heart rate against target; the Lock Screen player, "Tell my coach" from Siri, the standing widget). Analyze, format, the full `flutter test` (one flaky Insights file test, green alone), functions (141) and rules (250) suites green; the iOS simulator and unsigned macOS builds compile all the Swift. Real-API trial (Sonnet and Opus, 13 turns): blunt and specific, every change backed by a call; one turn sent its message twice (fixed since, untried). Not yet met the real API: `credit_workout`, `commit`, `record_retest`, the purchase search and the coach in the player since tool calls, because the trial key could make no further calls. Open: the server and the app must ship together; an older app drops a log's heart rate when it saves the next-day answer; the week card's foot still says the plan only suggests. Unproven on a device and against the live callable | `lib/train/coach/`, `lib/train/rewards/`, `lib/train/intake/`, `functions/coach_talk.js`, `docs/fitness/coach-contract.md` |
-| Train 2: the kit's real loads set without typing, redrawn figures and several moves inside one step, the rebuilt player, the Apple Watch running the workout from either device with live heart rate and a step-shaded graph on the phone, bounds the coach writes ahead and the device checks, the coach asked once on a breach, structured feedback and the coach's debrief, one design for every Train screen, and intake-shaped plans for a second person | Merged (#401, 2026-12-10); functions deployed (run 48454227819) and the post-merge e2e run passed on cf24d70c. Real-API trial (`functions/tools/coach-talk-trial.js`): the debrief turn (case 19) on the final prompt, the breach turn (case 18) before two late passages joined the evidence bundle. Not on Jack's devices yet: the coach's state is version 2, a shape change, so the install waits for his word. Unproven on a device: everything that needs a paired iPhone and Watch (the workout session, each device following the other, Health authorisation and saving, haptics, the stop ceiling on the wrist); the first device build needs `-allowProvisioningUpdates`, since the watch target gained HealthKit. Choices made without a call, and the known gaps: Jack's calls, Train 2 | `lib/train/`, `ios/PenchantWatch/`, `functions/coach_talk.js`, `docs/architecture/training.md`, `docs/fitness/coach-contract.md` |
+| Train 2: the kit's real loads set without typing, redrawn figures and several moves inside one step, the rebuilt player, the Apple Watch running the workout from either device with live heart rate and a step-shaded graph on the phone, bounds the coach writes ahead and the device checks, the coach asked once on a breach, structured feedback and the coach's debrief, one design for every Train screen, and intake-shaped plans for a second person | Merged (#401, 2026-12-10); functions deployed (run 48454227819) and the post-merge e2e run passed on cf24d70c. Real-API trial (`functions/tools/coach-talk-trial.js`): the debrief turn (case 19) on the final prompt, the breach turn (case 18) before the evidence bundle's last edits (the eating guide, "too hard" easing the programme back, and notes of what the device does not do). Not on Jack's devices yet: the coach's state is version 2, a shape change, so the install waits for his word (#402). Unproven on a device: everything that needs a paired iPhone and Watch (the workout session, each device following the other, Health authorisation and saving, haptics, the stop ceiling on the wrist); the first device build needs `-allowProvisioningUpdates`, since the watch target gained HealthKit. Choices made without a call, and the known gaps: Jack's calls, Train 2 | `lib/train/`, `ios/PenchantWatch/`, `functions/coach_talk.js`, `docs/architecture/training.md`, `docs/fitness/coach-contract.md` |
 
 Cloud Functions deploy through CI: `functions.yml` runs `npm --prefix functions test` on PRs touching `functions/`,
 `firebase.json` or itself and, on such a push to `master`, deploys (`firebase deploy --only functions`, pinned
@@ -1303,7 +1303,104 @@ and where it lives.
   send the `train2` capability is refused these, and every new field, by the server (`needs_update`), so the server
   deploys before the app. Alternative: ship both together. `functions/coach_talk.js`.
 
+### Known gaps, Train 2
+
+Checked against `master` at #401. Three rules the evidence base marks "Not built" are in `docs/fitness/evidence.md`:
+the maximum heart rate from measured peaks, the device working out the next session's load, and the weight-trend
+step in the eating guide.
+
+*Needs a paired iPhone and Watch.* Nothing of the live workout has run on a device: the Watch's workout session, the
+mirror to the iPhone, Health authorisation, haptics and the save to Health are compiled and unit-tested only
+(`ios/PenchantWatch/TrainWorkout.swift`, `ios/Runner/LiveWorkoutChannel.swift`, `lib/train/live/live_workout.dart`).
+The checks, in order:
+- First build: the watch target gained the HealthKit capability, so build once with provisioning updates allowed
+  (the iOS command in `CLAUDE.md`), install on the iPhone and let the watch app install.
+- Start from the Watch: it lists today's sessions; a tap shows the Health sheet, "Starting", then the workout face
+  with a live heart rate and zone within about 10 s. With the app open on the iPhone, the player opens for that
+  session by itself and shows readings every few seconds.
+- Start from the iPhone with the watch app closed: the watch app opens by itself within a few seconds and records;
+  a start the Watch never answers gives up after 30 s.
+- Wrist controls: Pause, Resume and Skip step. A pause or resume sent while the link is down is not replayed later
+  (`LiveWorkout`).
+- Wrist down and out of range: the clock and heart rate are current after raising the wrist; a minute out of
+  Bluetooth range, then back, and recording continued and readings resume; an End made out of range reaches the phone
+  on reconnecting; force-quitting the watch app mid-workout leaves the workout running.
+- End on the wrist after more than a minute saves to Health (in Health and Fitness with its time, average, peak and
+  kcal); End within 30 s says "Not saved" and keeps nothing; afterwards the log's heart rate fills from that workout.
+- Stop ceiling and breaches: 15 s at or over the ceiling gives three strong taps and a full-screen stop on the Watch,
+  repeating every 10 s, wrist down too (`WKBackgroundModes` holds `workout-processing` only; if those taps fail,
+  start there). On the iPhone a breach shows the panel, the coach's decision and its rest, with the breach sound.
+- Looks: the Watch's page dots against the range gauge, the saved summary scrolling to Done on a 40 mm Watch, the
+  Watch's zone colours beside the phone's, and sign-out returning the Watch's Train page to "Open Train on your
+  iPhone".
+
+*Server and coach*
+- A refusal made by the server (`needs_update`, for one) never shows its words: the device reads the reply only when
+  the reason is `ok`, so the person sees a general failure line. `lib/train/coach/talk.dart`,
+  `functions/coach_talk.js`.
+- The request does not say whether the person lifts in pounds, so the coach writes and talks about loads in
+  kilograms. `lib/train/coach/turn.dart`, `functions/coach_talk.js`.
+- The request's `refused` list carries each action's type and reason only, so the coach never sees the two nearest
+  loads of a `load` refusal made on the device. `lib/train/coach/turn.dart`.
+- The app no longer calls `coachTrain` (the weekly note), but builds before #401 do, so `functions/coach.js` stays
+  until the devices are past it. Its `OFF_MENU_TERMS` still lists swimming, skipping rope and burpees, which Train's
+  menu now offers.
+
+*Player and bounds*
+- The evidence table's rest-extension gate for recovery steps is not built: recovery is judged as a plain range over
+  a 30 s window. `lib/train/bounds_watch.dart`.
+- The table programme's strength sessions end on their last exercise with no cool-down step; only the cardio
+  templates carry one. `lib/train/programme.dart`.
+
+*Loads and kit*
+- The kit has no pool, skipping rope or swimming entry, so `swim` and `skipping` are on every menu and only the
+  intake says whether they can be done. `Equipment` in `lib/train/model.dart`.
+- A gym in the kit adds the gym variants only (`gymVariantsFor`, `lib/train/gym_menu.dart`): the dumbbell, bench and
+  pull-up bar moves need those ticked as well.
+- A move inside a timed step has no how-to text of its own: `BlockMove` holds a name, figure and cue.
+  `lib/train/model.dart`.
+- A kilogram rack shown in pounds reads as converted plates (2.75 lb, say), and a pound rack's stored loads can hold
+  near-duplicates, since weights are stored in kilograms to 0.01. `lib/train/loads.dart`,
+  `lib/train/settings/loads_draft.dart`.
+- Nothing uses a pair of kettlebells: the load kinds have `db2` for a pair of dumbbells and only `kb` for one
+  kettlebell. `LoadKind` in `lib/train/loads.dart`.
+- Nothing stores Outdoors, a mat, band strengths, the bench's type, kilometres as a unit or a Watch on/off
+  preference, so Settings does not offer them. `lib/train/settings/`, `Equipment` in `lib/train/model.dart`.
+
+*Feedback and debrief*
+- Feedback cannot record "nothing hurt", "nothing got in the way" or "seen and skipped", nor clear an answer once
+  given, so Today judges a waiting log by whether anything was said, plus the 48 hours. `SessionFeedback` in
+  `lib/train/feedback.dart`, `debriefWant` in `lib/train/debrief/debrief_facts.dart`.
+- At twice the text size the kit's quiet button centres a wrapped label ("Change your answers", say); it has no
+  alignment option. `lib/train/ui/train_buttons.dart`.
+
+*Home, plan, progress and settings*
+- The old Today page's "Recent" list of logs is not rebuilt; past sessions are reached from Plan's rows and from
+  Progress. `lib/train/home/`.
+- `standingRuleWords` follows the scoring constants but not a change in the rule's shape: a term added or removed
+  needs the sentence reworded. `lib/train/rewards/rewards_page.dart`.
+- "How your coach talks" and "How hard it pushes" open the whole answers review, since `IntakePage` takes no section.
+  `IntakePage.answersRoute` in `lib/train/intake/intake_page.dart`.
+
+*Figures*
+- `pull-up` and `chin-up` share one figure (`pullUp`, differing in grip only), and `mobility` and `stretch` share the
+  `stretch` figure. `lib/train/programme.dart`.
+- `openBook` is drawn from above on a mat and `childsPose` is small, so both read less clearly than the rest; their
+  cues carry them. `lib/train/figures/figures_warmup.dart`.
+
+*Tests*
+- `tools/watch-model.test.sh` (the Watch model's tests, reading `test/train_live_fixture.json`) is not run by CI.
+- No `integration_test` file covers Train: the player, the breach panel and the Watch mirror have widget and unit
+  tests only.
+
 ## Calls waiting on Jack (UNDECIDED)
+
+**Install Train 2 on Jack's iPhone and Mac** (asked 2026-12-10; the call is issue #402). `master` at #401 raises the
+coach's stored state to version 2, a shape change, so the standing rule on devices asks first. Until he answers both
+run the build before #401, which the deployed server still serves: an app that does not send `train2` has the coach
+told to leave the new fields out, and a call carrying one is refused in the turn (`functions/coach_talk_fixture.json`,
+"an older app"). On a yes: the first iOS build is the `-allowProvisioningUpdates` one, then install on both, then
+the device checks under "Known gaps, Train 2".
 
 Round 25 (`docs/pitch/round-25/index.html`, https://claude.ai/artifact/Pn7BJkeUUjNA3W8urddqi7), sent 2026-11-16.
 Call 1 answered (Jack, 2026-11-16: "Merge and install"): the Watch app is merged (#350) and build 1883 (`master` at
@@ -1474,6 +1571,11 @@ Round 15's two (`fall-test` A, `key-promotion` C) and round 14's seven were pick
 call is picked.
 
 ## For Jack to do (not decisions)
+
+- **Train 2 on the iPhone and Watch** (after the install, #402): one session started from the Watch and one from the
+  iPhone, by the checks under "Known gaps, Train 2". Nothing of the live workout has run on a device.
+- **A second person's iPhone** must be registered with the signing team and have the build installed from this Mac
+  before they can use Train; their own sign-in is a separate account, and the intake starts from nothing.
 
 - **#252 Mac background sync, one real check.** Jack reported the checks "seem fine" (2026-11-12), and its
   container `~/Library/Containers/com.screendead.penchant.sync` exists since 2026-11-12 18:11, so PenchantSync has run;
