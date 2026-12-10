@@ -127,13 +127,15 @@ A timed sweep (the ring through a timed step, a rest) is linear and moves every 
 `TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt). A count on a place is
 what waits there. Settings is the gear: Kit and loads, Schedule, Coach, Units, Watch, About you, Programme. Everything that waits on the
 person (a morning check, an owed session, a promise made to the coach, a finished Watch workout, the intake) is a
-row of one inbox card on Today; there is no other card, banner or sheet for them. Three ways to leave a place:
+row of one inbox card on Today; there is no other card, banner or sheet for them. Four ways to leave a place:
 
 - a **route** (`TrainRoute`, full screen, content to 640 pt) for a thing with its own content or more than one
   decision: a session's page, the player, the debrief, settings, the loads editor. A task to finish or leave closes
   with a cross; the rest go back.
 - a **sheet** (`TrainSheet`) for one quick answer that returns to where you were: fixing a set, moving a session,
   the morning check.
+- the **photo viewer** (`PhotoViewer`), over the whole screen in the dark palette whatever the app's, with its words and
+  buttons beside the photo, never on it.
 - a **dialog** only to confirm what cannot be undone (ending a session early, deleting one).
 
 The player is a route with no bar: the phase's wash fills its stage (the whole screen behind the header, the strip

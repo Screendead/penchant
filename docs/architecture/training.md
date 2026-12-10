@@ -495,6 +495,20 @@ callable (`coachCallProvider` null: no verified email, or an emulator build) the
 talking to the coach sends. Quick replies: "Skipping today", "Too easy", "Too hard" send; "Log a meal" fills the
 composer. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s transcript.
 
+**Photos in the chat** (`lib/train/photos/`, `docs/fitness/coach-food-photos.md`,
+`test/train_coach_photos_render_test.dart`, `test/train_coach_photos_test.dart`). `PhotoSource` is the platform's
+picker, null where there is none: the camera or the library on iPhone (`ios/Runner/CoachPhotosChannel.swift`; PHPicker
+asks for no library access), the open panel, a paste or a drop on the window on the Mac
+(`macos/Runner/CoachPhotosChannel.swift`). Both encode through `ios/Runner/CoachPhotoEncoder.swift`, which downsamples
+from the source and draws afresh, so no metadata comes along; originals are read one at a time and nothing is written
+to disk, the share sheet included (it takes the image from memory). `readPick` refuses anything outside the contract.
+The composer holds at most 6 and hides the quick replies meanwhile, since a tap would send without them. Each photo
+gets its document id as it is sent, which is how the thread knows the stored message holds a pending one. `CoachPhoto`
+decodes at the size shown and `PhotosKept` keeps the last 40 read in memory, dropped on sign-out. A failed read says
+"Didn’t load", never "Photo deleted". `deleteCoachPhoto` takes the album entry first, in a transaction that needs a
+connection, then the document. Progress opens `BodyPhotosPage`, the album's `body` photos two at a time, once there is
+one.
+
 **Talking to the coach** (`lib/train/coach/voice/`, `test/coach_voice_test.dart`; Jack, 2026-12-08). The composer has
 a microphone where the device can recognise speech for the person's language on the device
 (`coachCanListenProvider`): the live words fill the field and nothing is sent until Send. "Talk" is hands-free:

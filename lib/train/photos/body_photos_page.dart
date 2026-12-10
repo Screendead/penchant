@@ -10,7 +10,7 @@ import 'package:tracker/train/photos/photo_view.dart';
 import 'package:tracker/train/photos/photo_viewer.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
-/// "8 December", with the year when it is not [today]'s.
+/// The day in short, with the year when it is not [today]'s.
 String _dayWords(DateTime at, DateTime today) =>
     at.year == today.year ? formatShortDay(at) : formatDate(at);
 
@@ -210,11 +210,13 @@ class _Pane extends StatelessWidget {
         else
           Semantics(
             hint: 'Change the photo on the $side',
-            child: TrainChoiceChips<int>(
-              even: true,
-              options: <(int, String)>[(0, words)],
-              selected: <int>{if (filling) 0},
-              onTap: (_) => onFill(),
+            child: Center(
+              child: TrainChoiceChips<int>(
+                even: true,
+                options: <(int, String)>[(0, words)],
+                selected: <int>{if (filling) 0},
+                onTap: (_) => onFill(),
+              ),
             ),
           ),
       ],
