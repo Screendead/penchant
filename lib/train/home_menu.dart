@@ -1,9 +1,9 @@
 // Strength moves the coach may program beyond the table programme's
 // (docs/fitness/coach-contract.md, "Variant ids and the menu"): bodyweight,
 // band and dumbbell accessories, for people whose goals and kit differ from
-// the table's. The table never serves them, so its exercise list (and
-// functions/coach.js's EXERCISES) stays as it is; their rep ranges and
-// choice are judgement, inside the contract's bounds.
+// the table's. The table never serves them, so its exercise list stays as
+// it is; their rep ranges and choice are judgement, inside the contract's
+// bounds.
 
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/loads.dart';

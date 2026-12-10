@@ -284,7 +284,7 @@ class TrainingProfile {
   final CardioActivity cardio;
   final bool notify;
 
-  /// Whether a request to the coach (lib/train/coach.dart) carries a weekly
+  /// Whether a request to the coach (lib/train/coach/turn.dart) carries a weekly
   /// summary of Health's figures. Off unless the person turns it on.
   final bool coachSeesHealth;
 

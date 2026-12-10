@@ -897,7 +897,7 @@ void main() {
           askCounts(
             _navigator.currentContext!,
             skyr,
-            habits: <String>[_coffee.id],
+            tapped: _coffee.id,
           ).ignore();
           await _settle(t);
         },

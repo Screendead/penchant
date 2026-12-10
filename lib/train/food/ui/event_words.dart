@@ -40,6 +40,20 @@ List<CountedHabit> habitsOf(Food food) => <CountedHabit>[
     (habit: h.habit, amount: null),
 ];
 
+/// The habits [meal] would count as eaten again, by its saved foods now.
+List<CountedHabit> habitsOfMeal(MealEntry meal, List<Food> foods) =>
+    <CountedHabit>[
+      for (final String habit in <String>{
+        for (final MealItem i in meal.items)
+          if (i.saved)
+            for (final HabitAmount h
+                in foodNamed(foods, i.name)?.counts?.habits ??
+                    const <HabitAmount>[])
+              h.habit,
+      })
+        (habit: habit, amount: null),
+    ];
+
 /// How much [item] was, a serving or a pack of one of [foods] as what it
 /// holds: "500 ml".
 String itemSize(MealItem item, List<Food> foods) {
@@ -115,7 +129,7 @@ FoodAmount usualAmountOf(Food food, Iterable<LoggedMeal> log) {
 }
 
 /// The meals of several things in [log], newest first, that a tap can log
-/// again as they were, none counting as a habit: one of each name, at most [most], from the last
+/// again as they were: one of each name, at most [most], from the last
 /// fortnight.
 List<LoggedMeal> mealsToRepeat(
   Iterable<LoggedMeal> log,
@@ -127,7 +141,6 @@ List<LoggedMeal> mealsToRepeat(
     for (final LoggedMeal m in log)
       if (m.editable &&
           m.entry.items.length > 1 &&
-          countedIn(m.entry.items).isEmpty &&
           daysBetween(m.entry.day, today) <= 14 &&
           seen.length < most &&
           seen.add(m.entry.text.toLowerCase()))

@@ -190,9 +190,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     ),
     act: (WidgetTester t) => _over(
       t,
-      (BuildContext c) => unawaited(
-        askCounts(c, drinkFood, habits: <String>['energy', 'junk']),
-      ),
+      (BuildContext c) => unawaited(askCounts(c, drinkFood, tapped: 'energy')),
     ),
   ),
   'ask-later': _Scene(

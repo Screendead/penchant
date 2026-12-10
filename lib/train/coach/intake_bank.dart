@@ -710,7 +710,9 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     text:
         'Let the coach see your habits? It gets each habit’s name and daily '
         'totals for 28 days, and what Insights found about how they go with '
-        'your sleep, heart and sessions. Never notes, tags, times or urges.',
+        'your sleep, heart and sessions. Never notes, tags, times or urges. '
+        'Food and drink you log with a tap goes with your meals, with its '
+        'time, and has its own switches in Coach settings.',
   ),
   IntakeQuestion(
     id: 'habits.worst',

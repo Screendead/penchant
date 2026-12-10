@@ -83,9 +83,10 @@ goes with that tap: it is never a candidate alone. Picking a food from the Log b
 ## Asked once
 
 A food with no `counts` is asked about the first time it is logged, on the device: what it counts as (the person's
-unarchived habits, preselected by category when one serving has 20 mg of caffeine or more, or 1 g of alcohol or more),
-how much of it is one, whether it is the usual for each habit (on when that habit has none), and whether the coach may
-see each tap (on). "None of these" is an answer. Never a blocking step: the log is already made, and the sheet opens from
+unarchived habits: the one tapped, and one of a category when a serving has 20 mg of caffeine or more, or 1 g of alcohol
+or more, chosen by name where the category has several, never two of one category), how much of it is one, whether it is
+the usual for each habit (on only for the habit that was tapped or, from the coach, the one its name settled, and only
+when that habit has none; every other starts off), and whether the coach may see each tap (on). "None of these" is an answer. Never a blocking step: the log is already made, and the sheet opens from
 the bar or the chat row. The tracker's entry sheet and Saved foods change all of it later.
 
 ## What the coach gets
