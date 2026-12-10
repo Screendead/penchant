@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/change.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -18,6 +19,10 @@ import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart' show MealWrite;
+import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart' show authoredWeekFor;
@@ -41,11 +46,69 @@ class ExtraMessage {
 }
 
 class Applied {
-  const Applied(this.state, this.outcomes, this.extra);
+  const Applied(
+    this.state,
+    this.outcomes,
+    this.extra, [
+    this.meals = const <MealWrite>[],
+  ]);
 
   final CoachState state;
   final List<ActionOutcome> outcomes;
   final List<ExtraMessage> extra;
+
+  /// What the food log takes, in order, once [state] is written.
+  final List<MealWrite> meals;
+}
+
+/// The food log as a reply's actions change it: several may fix one meal.
+class _MealLog {
+  _MealLog(Map<String, LoggedMeal> meals, this.newId)
+    : _meals = <String, LoggedMeal>{...meals};
+
+  final Map<String, LoggedMeal> _meals;
+  final String Function() newId;
+  final List<MealWrite> writes = <MealWrite>[];
+  MealUndo? _undo;
+
+  /// The day of the last meal touched.
+  DateTime? day;
+
+  LoggedMeal? operator [](String handle) => _meals[handle];
+
+  void add(MealEntry entry, DateTime at) {
+    day = entry.day;
+    final String id = newId();
+    writes.add(MealWrite(id, createdAt: at, creates: true, entry: entry));
+    _undo = MealUndo(doc: id, createdAt: at, now: mealMark(entry));
+  }
+
+  /// Puts [entry] in place of the meal [handle] names, or deletes it.
+  void change(String handle, MealEntry? entry) {
+    final LoggedMeal m = _meals[handle]!;
+    day = (entry ?? m.entry).day;
+    writes.add(
+      MealWrite(m.id!, createdAt: m.createdAt, creates: false, entry: entry),
+    );
+    _undo = MealUndo(
+      doc: m.id!,
+      createdAt: m.createdAt,
+      was: m.entry,
+      now: entry == null ? null : mealMark(entry),
+    );
+    if (entry == null) {
+      _meals.remove(handle);
+    } else {
+      _meals[handle] = LoggedMeal(entry, id: m.id, createdAt: m.createdAt);
+    }
+  }
+
+  /// What the last action did here.
+  MealUndo? take() {
+    final MealUndo? u = _undo;
+    _undo = null;
+    return u;
+  }
 }
 
 class _Refused implements Exception {
@@ -64,7 +127,9 @@ class _Refused implements Exception {
 /// one of [loads], where the person set their kit's up; a `load` refusal's
 /// summary names the two nearest. [live] is the session under way on a turn
 /// from the player, whose own changes the player takes: in a reply to a
-/// breach nothing here applies but a note. Each applied action but a verdict or
+/// breach nothing here applies but a note. [meals] are the food log's by the
+/// handles the request gave them, as stored now; [newMealId] names each new
+/// one's document. Each applied action but a verdict or
 /// commendation (those stay, Jack's call) leaves an [UndoRecord].
 Applied applyActions({
   required CoachState state,
@@ -78,10 +143,13 @@ Applied applyActions({
   CoachLoads? loads,
   LiveContext? live,
   bool inPounds = false,
+  Map<String, LoggedMeal> meals = const <String, LoggedMeal>{},
+  String Function()? newMealId,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   final List<ExtraMessage> extra = <ExtraMessage>[];
+  final _MealLog log = _MealLog(meals, newMealId ?? newMessageId);
   for (final CoachAction a in actions) {
     final String? stateless = checkAction(
       a,
@@ -97,16 +165,17 @@ Applied applyActions({
           type: a.type,
           applied: false,
           reason: stateless,
-          summary: stateless == 'load' && a is SetWeek
-              ? loadHint(
-                  <StepSpec>[
-                    for (final PlacedSession p in a.sessions)
-                      ...p.session.steps,
-                  ],
-                  menu,
-                  loads,
-                )
-              : null,
+          summary: switch (a) {
+            SetWeek() when stateless == 'load' => loadHint(
+              <StepSpec>[
+                for (final PlacedSession p in a.sessions) ...p.session.steps,
+              ],
+              menu,
+              loads,
+            ),
+            _ when stateless == 'energy' => _energyHint(a),
+            _ => null,
+          },
         ),
       );
       continue;
@@ -124,10 +193,14 @@ Applied applyActions({
         loads,
         inPounds,
         (OutcomeChange c) => change = c,
+        log,
       );
+      final MealUndo? meal = log.take();
       final Map<String, Object?> changes = _changes(s, next);
       String? undo;
-      if (changes.isNotEmpty && a is! WeeklyVerdict && a is! Commend) {
+      if ((changes.isNotEmpty || meal != null) &&
+          a is! WeeklyVerdict &&
+          a is! Commend) {
         undo = 'u${next.nextUndo}';
         final bool plan = _planFields.any(changes.containsKey);
         next = next.copyWith(
@@ -142,6 +215,7 @@ Applied applyActions({
                   : now.add(const Duration(days: undoDays)),
               summary: summary,
               changes: changes,
+              meal: meal,
             ),
           ],
         );
@@ -158,6 +232,7 @@ Applied applyActions({
           what: change?.what,
           was: change?.was,
           now: change?.now,
+          day: meal == null ? null : log.day,
         ),
       );
     } on _Refused catch (r) {
@@ -171,13 +246,13 @@ Applied applyActions({
       );
     }
   }
-  return Applied(_pruned(s, now), outcomes, extra);
+  return Applied(_pruned(s, now), outcomes, extra, log.writes);
 }
 
 CoachState _pruned(CoachState s, DateTime now) {
   final DateTime today = startOfDay(now);
   final DateTime lastMonday = addDays(mondayOf(today), -7);
-  return s.copyWith(
+  CoachState p = s.copyWith(
     meals: <MealRecord>[
       for (final MealRecord m in s.meals)
         if (daysBetween(m.day, today) < mealDays) m,
@@ -192,6 +267,11 @@ CoachState _pruned(CoachState s, DateTime now) {
     ],
     undos: _live(s.undos, now),
   );
+  while (p.undos.isNotEmpty &&
+      utf8.encode(_key(p.toJson())).length > undoStateBytes) {
+    p = p.copyWith(undos: p.undos.sublist((p.undos.length + 3) ~/ 4));
+  }
+  return p;
 }
 
 /// Days a change outside the plan can be undone. A change to the plan can
@@ -213,6 +293,7 @@ const Set<String> _notUndone = <String>{
   'nextWorkout',
   'nextCommitment',
   'nextRetest',
+  'nextPhoto',
   'undos',
   'lastContactAt',
   'closedThrough',
@@ -248,16 +329,17 @@ Map<String, Object?> _changes(CoachState before, CoachState after) {
         for (final Object? x in from) _key(x),
       };
       final Set<String> toKeys = <String>{for (final Object? x in to) _key(x)};
-      changes[field] = <String, Object?>{
-        'add': <Object?>[
-          for (final Object? x in to)
-            if (!fromKeys.contains(_key(x))) x,
-        ],
-        'drop': <Object?>[
-          for (final (int i, Object? x) in from.indexed)
-            if (!toKeys.contains(_key(x))) <String, Object?>{'i': i, 'v': x},
-        ],
-      };
+      final List<Object?> add = <Object?>[
+        for (final Object? x in to)
+          if (!fromKeys.contains(_key(x))) x,
+      ];
+      final List<Object?> drop = <Object?>[
+        for (final (int i, Object? x) in from.indexed)
+          if (!toKeys.contains(_key(x))) <String, Object?>{'i': i, 'v': x},
+      ];
+      // A change of order alone (a food used again) is nothing to undo.
+      if (add.isEmpty && drop.isEmpty) continue;
+      changes[field] = <String, Object?>{'add': add, 'drop': drop};
     } else {
       changes[field] = <String, Object?>{'was': a, 'now': b};
     }
@@ -314,6 +396,20 @@ Map<String, Object?> _changes(CoachState before, CoachState after) {
   );
 }
 
+/// The change that takes [undo] back in the food log, where the meal is now
+/// [stored] (null when it is not there). Throws [UndoRefused] `changed` when
+/// the meal is not as the action left it.
+MealWrite mealUndone(MealUndo undo, LoggedMeal? stored) {
+  final String? now = stored == null ? null : mealMark(stored.entry);
+  if (now != undo.now) throw const UndoRefused('changed');
+  return MealWrite(
+    undo.doc,
+    createdAt: undo.createdAt,
+    creates: undo.now == null,
+    entry: undo.was,
+  );
+}
+
 /// Why an undo was not made: `gone` (expired or already undone) or
 /// `changed` (something since has changed what it made).
 class UndoRefused implements Exception {
@@ -326,6 +422,54 @@ class UndoRefused implements Exception {
 
 String _day(DateTime d) => weekdayName(d);
 
+/// "45 g Skyr: 28 kcal, 5 g protein" after [before], at most 160
+/// characters; "about" when any of it is an estimate.
+String _mealWords(String before, MealEntry m) {
+  final String said = energyWords(m.totals.sum);
+  final String figures = said.isEmpty ? '' : ': ${m.est ? 'about ' : ''}$said';
+  if (m.items.isEmpty) return '$before a meal$figures';
+  // One serving of something not saved is only its name.
+  final String full =
+      '$before ${m.items.map((MealItem i) => !i.saved && i.unit == AmountUnit.serving && i.amount == 1 ? i.name : i.words).join(', ')}$figures';
+  return full.length <= 160 ? full : '$before ${m.items.length} items$figures';
+}
+
+String? _energyHint(CoachAction a) {
+  String? of(String name, Nutrients? n, String per) => n?.macroKcal == null
+      ? null
+      : '$name: the macros add up to ${n!.macroKcal!.round()} kcal$per, '
+            'not ${n.kcal!.round()}';
+  return switch (a) {
+    SaveFood(:final FoodUnit unit) => of(
+      a.name,
+      a.per100,
+      ' per 100 ${unit.name}',
+    ),
+    LogMeal(:final List<MealItemSpec>? items) ||
+    FixMeal(:final List<MealItemSpec>? items) => () {
+      final MealItemSpec? bad = items
+          ?.where((MealItemSpec i) => i.refusal == 'energy')
+          .firstOrNull;
+      return bad == null ? null : of(bad.name, bad.nutrients, '');
+    }(),
+    _ => null,
+  };
+}
+
+/// The items for the log and the state with their foods the last used;
+/// refuses `no_food` and `unit`.
+(CoachState, List<MealItem>) _items(CoachState s, List<MealItemSpec> specs) {
+  CoachState t = s;
+  final List<MealItem> out = <MealItem>[];
+  for (final MealItemSpec i in specs) {
+    final (MealItem? item, String? why) = i.resolve(t.foods);
+    if (item == null) throw _Refused(why!, i.name);
+    if (item.saved) t = t.copyWith(foods: usedFood(t.foods, item.name));
+    out.add(item);
+  }
+  return (t, out);
+}
+
 (CoachState, String, ExtraMessage?) _apply(
   CoachState s,
   CoachAction a,
@@ -337,6 +481,7 @@ String _day(DateTime d) => weekdayName(d);
   CoachLoads? loads,
   bool inPounds,
   void Function(OutcomeChange change) tell,
+  _MealLog log,
 ) {
   final DateTime today = startOfDay(now);
   switch (a) {
@@ -553,22 +698,113 @@ String _day(DateTime d) => weekdayName(d);
         null,
       );
 
-    case LogMeal(:final DateTime day, :final String text):
-      return (
-        s.copyWith(
-          meals: <MealRecord>[
-            ...s.meals,
-            MealRecord(
-              day: day,
-              text: text,
-              at: now,
+    case LogMeal(:final List<MealItemSpec>? items):
+      final (CoachState t, List<MealItem> eaten) = _items(
+        s,
+        items ?? const <MealItemSpec>[],
+      );
+      final MealEntry entry = items == null
+          ? plainMeal(
+              day: a.day,
               time: a.time,
+              text: a.text,
+              at: now,
               proteinG: a.proteinG,
               kcal: a.kcal,
+            )
+          : MealEntry(
+              day: a.day,
+              time: a.time,
+              text: a.text,
+              items: eaten,
+              at: now,
+            );
+      log.add(entry, now);
+      return (t, _mealWords('Logged', entry), null);
+
+    case FixMeal(:final String meal, :final List<MealItemSpec>? items):
+      final LoggedMeal? found = log[meal];
+      if (found == null || !found.editable) throw const _Refused('no_meal');
+      final MealEntry was = found.entry;
+      if (a.remove) {
+        log.change(meal, null);
+        return (s, _mealWords('Deleted', was), null);
+      }
+      final (CoachState t, List<MealItem> eaten) = _items(
+        s,
+        items ?? const <MealItemSpec>[],
+      );
+      final MealEntry entry = was.copyWith(
+        day: a.day,
+        time: a.time,
+        text: a.text,
+        items: items == null ? null : eaten,
+      );
+      if (mealMark(entry) == mealMark(was)) throw const _Refused('same');
+      log.change(meal, entry);
+      final String what = textIn(was.text, 80) ?? 'A meal';
+      String when(MealEntry m) =>
+          '${_day(m.day)}${m.time == null ? '' : ' ${m.time}'}';
+      String figures(MealEntry m) {
+        final String said = energyWords(m.totals.sum);
+        return said.isEmpty ? 'not known' : said;
+      }
+      if (items != null) {
+        tell(OutcomeChange(what: what, was: figures(was), now: figures(entry)));
+        return (t, _mealWords('Changed a meal to', entry), null);
+      }
+      if (when(entry) != when(was)) {
+        tell(OutcomeChange(what: what, was: when(was), now: when(entry)));
+        return (t, 'Moved a meal to ${when(entry)}', null);
+      }
+      return (t, 'Changed a meal’s description', null);
+
+    case SaveFood(:final String name, :final String? photo):
+      if (photo != null && !s.album.any((AlbumPhoto p) => p.id == photo)) {
+        throw const _Refused('no_photo');
+      }
+      final Nutrients per100 = a.per100!;
+      final String said = energyWords(per100);
+      return (
+        s.copyWith(
+          foods: withFood(
+            s.foods,
+            Food(
+              name: name,
+              brand: a.brand,
+              unit: a.unit,
+              per100: per100,
+              serving: a.serving,
+              pack: a.pack,
+              source: a.source,
+              at: now,
+              photo: photo,
             ),
-          ],
+          ),
         ),
-        'Logged a meal',
+        said.isEmpty
+            ? 'Saved $name'
+            : 'Saved $name: ${a.source == FoodSource.estimate ? 'about ' : ''}'
+                  '$said per 100 ${a.unit.name}',
+        null,
+      );
+
+    case NotePhoto(
+      :final String photo,
+      :final PhotoKind kind,
+      :final String note,
+    ):
+      if (!s.album.any((AlbumPhoto p) => p.id == photo)) {
+        throw const _Refused('no_photo');
+      }
+      return (
+        s.copyWith(
+          album: fittingAlbum(<AlbumPhoto>[
+            for (final AlbumPhoto p in s.album)
+              if (p.id == photo) p.noted(kind, note) else p,
+          ]),
+        ),
+        'Noted a photo: $note',
         null,
       );
 

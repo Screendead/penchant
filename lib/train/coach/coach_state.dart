@@ -217,9 +217,9 @@ class Commitment {
 /// Undo records kept, newest last: each may hold two copies of a week.
 const int maxUndos = 24;
 
-/// The most the meals kept for undoing may take of the state: past it the
-/// oldest undos go.
-const int maxUndoMealBytes = 32 * 1024;
+/// Past this size the state drops its oldest undos, which keeps room under
+/// the store's limit (maxStateBytes) for what the person writes next.
+const int undoStateBytes = 200 * 1024;
 
 /// The habits wording the person last agreed to: 2 names Insights'
 /// findings, which go only from there.
@@ -368,7 +368,7 @@ class MealRecord {
     final Object? time = m['time'];
     return MealRecord(
       day: day,
-      time: time is String && LogMeal.timePattern.hasMatch(time) ? time : null,
+      time: time is String && mealTimePattern.hasMatch(time) ? time : null,
       text: text,
       proteinG: intIn(m['proteinG'], 0, 400),
       kcal: intIn(m['kcal'], 0, 8000),

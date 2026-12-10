@@ -53,6 +53,7 @@ class ActionOutcome {
     this.what,
     this.was,
     this.now,
+    this.day,
   });
 
   final String type;
@@ -77,6 +78,9 @@ class ActionOutcome {
   final String? was;
   final String? now;
 
+  /// On a meal logged or changed: its day, for a screen to open.
+  final DateTime? day;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'type': type,
     'applied': applied,
@@ -87,6 +91,7 @@ class ActionOutcome {
     'what': ?what,
     'was': ?was,
     'now': ?now,
+    if (day case final DateTime d) 'day': dayOut(d),
   };
 
   static ActionOutcome? fromJson(Object? json) {
@@ -104,6 +109,7 @@ class ActionOutcome {
       what: textIn(m['what'], 80),
       was: textIn(m['was'], 60),
       now: textIn(m['now'], 60),
+      day: dayIn(m['day']),
     );
   }
 }

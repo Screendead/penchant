@@ -4,12 +4,15 @@
 // the keys at every level. Never sent: the uid, the email, Firestore ids,
 // readiness reasons, urges, check-ins or day notes.
 
+import 'dart:typed_data';
+
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/usage_series.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
@@ -21,7 +24,9 @@ import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart' show SessionRef;
+import 'package:tracker/train/coach/food_request.dart';
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/model.dart';
@@ -32,7 +37,7 @@ const int requestVersion = 1;
 
 /// What this build reads beyond the first contract, so the server sends
 /// newer shapes only to a build that takes them.
-const List<String> requestCaps = <String>['train2'];
+const List<String> requestCaps = <String>['train2', 'train3'];
 const int logDays = 28;
 const int chatTurns = 20;
 
@@ -84,6 +89,20 @@ String? coachText(String? s, int max, {bool lines = false}) {
       .map((String line) => line.replaceAll(_control, ''))
       .join(lines ? '\n' : ' ');
   return _cut(clean, max);
+}
+
+// A message's words, its photos named by the ids the coach knows them by.
+String? _chatText(CoachMessage m, List<AlbumPhoto> album) {
+  if (m.photos.isEmpty) return coachText(m.text, 1000, lines: true);
+  final List<String> ids = <String>[
+    for (final AlbumPhoto p in album)
+      if (m.photos.contains(p.doc)) p.id,
+  ];
+  final int gone = m.photos.length - ids.length;
+  final String sent =
+      '[Photos: ${<String>[...ids, if (gone > 0) '$gone no longer kept'].join(', ')}]';
+  final String? text = coachText(m.text, 1000 - sent.length - 1, lines: true);
+  return text == null ? sent : '$text\n$sent';
 }
 
 /// One day's Health figures the coach is shown while the person shares
@@ -482,6 +501,8 @@ Map<String, Object?> coachTurnRequest({
   Map<SessionRef, EntryStatus>? statuses,
   List<CommitmentView>? commitments,
   Map<String, Object?>? live,
+  List<LoggedMeal>? meals,
+  List<(AlbumPhoto, Uint8List)> photos = const <(AlbumPhoto, Uint8List)>[],
 }) {
   final DateTime today = startOfDay(now);
   final DateTime monday = mondayOf(today);
@@ -704,7 +725,7 @@ Map<String, Object?> coachTurnRequest({
     'chat': <Map<String, Object?>>[
       for (final CoachMessage m
           in chat
-              .where((CoachMessage m) => m.text != null)
+              .where((CoachMessage m) => m.text != null || m.photos.isNotEmpty)
               .toList()
               .reversed
               .take(chatTurns)
@@ -713,7 +734,7 @@ Map<String, Object?> coachTurnRequest({
         <String, Object?>{
           'role': m.role.name,
           'at': '${dayKey(m.at)} ${_hhmm(m.at)}',
-          'text': coachText(m.text, 1000, lines: true),
+          'text': _chatText(m, state.album),
         },
     ],
     'refused': <Map<String, Object?>>[
@@ -785,6 +806,13 @@ Map<String, Object?> coachTurnRequest({
     if (state.block != null || state.retestResults.isNotEmpty)
       'block': coachBlockJson(state, upcoming, today),
     'live': ?_liveShared(live, heart: liveHeart),
+    if (meals != null) 'food': foodRequest(state, meals, now),
+    if (state.album.isNotEmpty) 'album': albumRequest(state.album),
+    if (photos.isNotEmpty)
+      'photos': <Map<String, Object?>>[
+        for (final (AlbumPhoto p, Uint8List jpeg) in photos)
+          photoRequest(p, jpeg),
+      ],
   };
 }
 

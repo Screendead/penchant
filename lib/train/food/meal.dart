@@ -272,7 +272,7 @@ class MealItemSpec {
     final double? amount = amountIn(m['amount'], maxFoodAmount);
     final AmountUnit? unit = byName(AmountUnit.values, m['unit']);
     if (name == null || amount == null || unit == null) return null;
-    if (saved == (m['nutrients'] != null)) return null;
+    if (saved ? m['nutrients'] != null : m['nutrients'] is! Map) return null;
     return MealItemSpec(
       name: name,
       saved: saved,

@@ -5,6 +5,7 @@
 // coach's message is written with what became of each.
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -18,8 +19,10 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/food_request.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
@@ -31,6 +34,8 @@ import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/turn.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/photos/photo_store.dart';
 import 'package:tracker/train/plan.dart';
@@ -152,6 +157,16 @@ final Provider<CoachCall?> coachCallProvider = Provider<CoachCall?>((ref) {
       callClaude('coachTalk', timeout, data);
 });
 
+/// How long a turn waits for the food log; without it the turn goes with no
+/// `food`.
+const Duration mealsWait = Duration(seconds: 3);
+
+/// An undo needs the meal in [doc] as stored now.
+class _MealUnread implements Exception {
+  const _MealUnread(this.doc);
+  final String doc;
+}
+
 class CoachTalk {
   CoachTalk(this.ref);
 
@@ -192,19 +207,51 @@ class CoachTalk {
     final CoachStore store = ref.read(coachStoreProvider);
     final DateTime now = clock.now();
     final String? text = ask.text;
+    final bool first = retryOf == null;
+    List<SentPhoto> sent = ask.photos;
+    final CoachMessage? said = first && (text != null || sent.isNotEmpty)
+        ? CoachMessage(
+            role: MessageRole.person,
+            at: now,
+            text: text,
+            photos: <String>[for (final SentPhoto p in sent) p.doc],
+          )
+        : null;
+    CoachState state =
+        written ?? ref.read(coachStateProvider).value ?? const CoachState();
     try {
-      if (text != null && retryOf == null) {
-        await store.addMessage(
+      // The photos before the message that names them.
+      if (first) {
+        for (final SentPhoto p in sent) {
+          await ref.read(photoStoreProvider).add(user.uid, p.doc, p.jpeg);
+        }
+      } else if (sent.isNotEmpty) {
+        // Sent again, less any the person has deleted since.
+        sent = <SentPhoto>[
+          for (final SentPhoto p in sent)
+            if (await _jpeg(p.doc) != null) p,
+        ];
+        if (sent.isEmpty && text == null) {
+          return const TalkResult.failed(TalkFailure.other);
+        }
+      }
+      if (said != null) await store.addMessage(user.uid, said);
+      if (sent.isNotEmpty) {
+        state = await store.update(
           user.uid,
-          CoachMessage(role: MessageRole.person, at: now, text: text),
+          (CoachState s) => s.withPhotos(<String>[
+            for (final SentPhoto p in sent) p.doc,
+          ], now),
         );
       }
-    } on CoachStateRefused {
-      return const TalkResult.failed(TalkFailure.noKey);
+    } on ArgumentError {
+      return const TalkResult.failed(TalkFailure.other);
+    } on CoachStateRefused catch (e) {
+      return TalkResult.failed(_refusal(e));
+    } on FirebaseException catch (e) {
+      return TalkResult.failed(_failure(e));
     }
 
-    final CoachState state =
-        written ?? ref.read(coachStateProvider).value ?? const CoachState();
     final Readiness readiness = ref.read(readinessProvider);
     final CoachMenu menu = coachMenu(profile.equipment, cardio: profile.cardio);
     final List<ScheduledSession> table = upcoming(
@@ -229,8 +276,7 @@ class CoachTalk {
           in (ref.read(coachMessagesProvider).value ?? const <StoredMessage>[])
               .reversed)
         m.message,
-      if (text != null && retryOf == null)
-        CoachMessage(role: MessageRole.person, at: now, text: text),
+      ?said,
     ];
     final List<ActionOutcome> outcomes =
         chat.reversed
@@ -259,6 +305,15 @@ class CoachTalk {
       logs: <LogFact>[for (final SessionLog l in every) logFact(l)],
       now: now,
     );
+
+    final List<LoggedMeal>? meals = await settledValue(
+      ref,
+      mealsProvider,
+      wait: mealsWait,
+    );
+    final Map<String, AlbumPhoto> album = <String, AlbumPhoto>{
+      for (final AlbumPhoto p in state.album) p.doc: p,
+    };
 
     final LiveTurn? live = ask.live;
     final String? liveAt = live == null ? null : liveRef(live, plan, now);
@@ -306,6 +361,11 @@ class CoachTalk {
       findings: findings,
       busy: busy,
       live: live?.toJson(liveAt!),
+      meals: meals,
+      photos: <(AlbumPhoto, Uint8List)>[
+        for (final SentPhoto p in sent)
+          if (album[p.doc] case final AlbumPhoto a) (a, p.jpeg),
+      ],
     );
     // Read from the request, not the player: a heart-rate breach the
     // request may not carry is one the coach was not told of.
@@ -316,9 +376,22 @@ class CoachTalk {
     }
     final Duration wait = breachTurn ? coachBreachTimeout : coachTalkTimeout;
 
-    final Object? answer;
+    Object? answer;
+    double? cost;
     try {
       answer = await call(request, wait).timeout(wait);
+      if (answer is Map) cost = costIn(answer['cost']);
+      if (answer case {
+        'reason': 'photos',
+        'want': final List<Object?> want,
+      } when !breachTurn) {
+        answer = await call(
+          await _withWanted(request, want, state.album),
+          wait,
+        ).timeout(wait);
+        final double? more = answer is Map ? costIn(answer['cost']) : null;
+        if (more != null) cost = (cost ?? 0) + more;
+      }
     } on FirebaseFunctionsException catch (e) {
       return TalkResult.failed(switch (e.code) {
         'resource-exhausted' => TalkFailure.enough,
@@ -335,7 +408,6 @@ class CoachTalk {
         ? CoachReply.fromJson(answer['reply'])
         : null;
     if (reply == null) return const TalkResult.failed(TalkFailure.other);
-    final double? cost = answer is Map ? costIn(answer['cost']) : null;
     final List<CoachAction> actions = turnActions(reply.actions, context);
     final CoachLoads? loads = coachLoads(profile.kit);
     final List<String?> refusals = checkReply(
@@ -351,6 +423,10 @@ class CoachTalk {
       for (final CoachAction a in actions)
         if (liveAt == null || !isLiveAction(a, liveAt)) a,
     ];
+    final Map<String, LoggedMeal> shown = await _mealsNamed(
+      forPlan,
+      requestMeals(meals ?? const <LoggedMeal>[], now),
+    );
     Applied? applied;
     try {
       await store.update(user.uid, (CoachState current) {
@@ -372,6 +448,8 @@ class CoachTalk {
           loads: loads,
           live: context,
           inPounds: profile.liftsInPounds,
+          meals: shown,
+          newMealId: () => ref.read(mealStoreProvider).newId(),
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -387,18 +465,15 @@ class CoachTalk {
         );
       });
     } on CoachStateRefused catch (e) {
-      return TalkResult.failed(switch (e.reason) {
-        'state_full' => TalkFailure.full,
-        'no_key' => TalkFailure.noKey,
-        _ => TalkFailure.other,
-      });
+      return TalkResult.failed(_refusal(e));
     } on FirebaseException catch (e) {
-      return TalkResult.failed(
-        e.code == 'unavailable' ? TalkFailure.offline : TalkFailure.busy,
-      );
+      return TalkResult.failed(_failure(e));
     }
 
     final Applied done = applied!;
+    for (final MealWrite w in done.meals) {
+      await ref.read(mealStoreProvider).write(user.uid, w);
+    }
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
     final List<ActionOutcome> merged = <ActionOutcome>[
       for (final (int i, CoachAction a) in actions.indexed)
@@ -469,12 +544,30 @@ class CoachTalk {
     final CoachStore store = ref.read(coachStoreProvider);
     final DateTime now = clock.now();
     String? summary;
+    MealWrite? meal;
+    final Map<String, LoggedMeal?> read = <String, LoggedMeal?>{};
+    Future<void> run() => store.update(user.uid, (CoachState current) {
+      final (CoachState next, String said) = undoAction(current, id, now);
+      final MealUndo? undo = current.undos
+          .firstWhere((UndoRecord u) => u.id == id)
+          .meal;
+      if (undo != null) {
+        if (!read.containsKey(undo.doc)) throw _MealUnread(undo.doc);
+        meal = mealUndone(undo, read[undo.doc]);
+      }
+      summary = said;
+      return next;
+    });
     try {
-      await store.update(user.uid, (CoachState current) {
-        final (CoachState next, String said) = undoAction(current, id, now);
-        summary = said;
-        return next;
-      });
+      try {
+        await run();
+      } on _MealUnread catch (e) {
+        read[e.doc] = await ref.read(mealStoreProvider).read(e.doc);
+        await run();
+      }
+      if (meal case final MealWrite w) {
+        await ref.read(mealStoreProvider).write(user.uid, w);
+      }
     } on UndoRefused catch (e) {
       return e.reason;
     } on CoachStateRefused catch (e) {
@@ -492,6 +585,72 @@ class CoachTalk {
       ),
     );
     return null;
+  }
+
+  static TalkFailure _refusal(CoachStateRefused e) => switch (e.reason) {
+    'state_full' => TalkFailure.full,
+    'no_key' => TalkFailure.noKey,
+    _ => TalkFailure.other,
+  };
+
+  static TalkFailure _failure(FirebaseException e) =>
+      e.code == 'unavailable' ? TalkFailure.offline : TalkFailure.busy;
+
+  Future<Uint8List?> _jpeg(String doc) async {
+    try {
+      return await ref.read(photoStoreProvider).read(doc);
+    } on FirebaseException {
+      return null;
+    }
+  }
+
+  // The same request with the photos the coach asked to see again, as many
+  // as fit beside the turn's own.
+  Future<Map<String, Object?>> _withWanted(
+    Map<String, Object?> request,
+    List<Object?> want,
+    List<AlbumPhoto> album,
+  ) async {
+    final List<Map<String, Object?>> photos = <Map<String, Object?>>[
+      ...?request['photos'] as List<Map<String, Object?>>?,
+    ];
+    for (final Object? id in want.toSet()) {
+      if (photos.length >= maxMessagePhotos) break;
+      if (photos.any((Map<String, Object?> p) => p['id'] == id)) continue;
+      for (final AlbumPhoto p in album) {
+        if (p.id != id) continue;
+        final Uint8List? jpeg = await _jpeg(p.doc);
+        if (jpeg != null) photos.add(photoRequest(p, jpeg));
+      }
+    }
+    return <String, Object?>{
+      ...request,
+      if (photos.isNotEmpty) 'photos': photos,
+      'again': true,
+    };
+  }
+
+  // The meals [actions] fix, as stored now: the person may have changed one
+  // while the coach was thinking.
+  Future<Map<String, LoggedMeal>> _mealsNamed(
+    List<CoachAction> actions,
+    List<(String, LoggedMeal)> shown,
+  ) async {
+    final Set<String> named = <String>{
+      for (final CoachAction a in actions)
+        if (a is FixMeal) a.meal,
+    };
+    final Map<String, LoggedMeal> out = <String, LoggedMeal>{};
+    for (final (String handle, LoggedMeal m) in shown) {
+      if (!named.contains(handle)) continue;
+      try {
+        final LoggedMeal? now = await ref.read(mealStoreProvider).read(m.id!);
+        if (now != null) out[handle] = now;
+      } on FirebaseException {
+        out[handle] = m;
+      }
+    }
+    return out;
   }
 
   // A share that fails to read is left out; the turn still goes.
