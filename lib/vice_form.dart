@@ -46,7 +46,7 @@ class ViceForm extends ConsumerStatefulWidget {
   static const String usualFoodAdd = 'Choose what it usually is';
   static const String usualFoodHelp =
       'Goes with each tap of this habit, and into your food log.';
-  static const String usualFoodClear = 'No usual';
+  static const String usualFoodClear = 'Clear the usual';
 
   const ViceForm({super.key, this.vice});
 
@@ -864,6 +864,13 @@ class _ViceFormState extends ConsumerState<ViceForm> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(
+                  DialSize.minTapTarget,
+                  DialSize.minTapTarget,
+                ),
+              ),
               onPressed: () => setState(() {
                 usualEdited = true;
                 usualPicked = null;

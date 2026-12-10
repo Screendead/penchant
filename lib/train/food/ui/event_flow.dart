@@ -36,8 +36,10 @@ const String addFoodLabel = 'Add food';
 const String sameOneLabel = 'Same one';
 const String countsAsLabel = 'What does it count as?';
 
-/// What a bar says of an event beside its first line, and its steps.
-typedef EventBar = ({String? detail, List<BarStep> steps});
+/// What a bar says of an event, and its steps. [message] is the first line
+/// when a second follows, short enough to leave it room; null for the bar's
+/// own.
+typedef EventBar = ({InlineSpan? message, String? detail, List<BarStep> steps});
 
 /// The bar of a tap on [vice] that became [event]: what went with it and
 /// Change; or the coach's own from shortly before and Same one; or, with no
@@ -48,16 +50,27 @@ EventBar tapBar(
   BuildContext context,
   LoggedEvent event, {
   required Vice vice,
+  num amount = 1,
   BarStep? ask,
   CoachHas? coachHas,
 }) {
   final NavigatorState navigator = Navigator.of(context);
+  final InlineSpan logged = TextSpan(
+    children: <InlineSpan>[
+      const TextSpan(text: 'Logged '),
+      TextSpan(
+        text: '${vice.units.label(amount)} of ${vice.name}',
+        style: undoBarBold,
+      ),
+    ],
+  );
   if (coachHas != null) {
     final String time = formatTime(
       coachHas.at,
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
     return (
+      message: logged,
       detail: 'Your coach has one at $time.',
       steps: <BarStep>[
         (
@@ -72,6 +85,7 @@ EventBar tapBar(
   final LoggedMeal? meal = event.meal;
   if (meal == null || meal.entry.items.isEmpty) {
     return (
+      message: null,
       detail: null,
       steps: <BarStep>[
         ?ask,
@@ -93,6 +107,7 @@ EventBar tapBar(
     for (final ItemCount c in event.also) (habit: c.habit, amount: c.amount),
   ]);
   return (
+    message: logged,
     detail: <String>[
       figures.isEmpty ? 'Your usual.' : 'Your usual: $figures.',
       if (also.isNotEmpty) 'Also $also.',
@@ -395,10 +410,7 @@ class AskCounts extends ConsumerWidget {
       initial: CountsAnswer.of(
         state,
         food,
-        habits: <String>{
-          ...ticked,
-          for (final Vice v in likelyHabits(food, habits)) v.id,
-        },
+        habits: tickedFor(food, habits, known: ticked),
       ),
       onSave: (CountsAnswer a) => Navigator.of(context).pop(a),
     );

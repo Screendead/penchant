@@ -116,7 +116,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
           selected: <FoodTab>{_tab},
           onTap: (FoodTab t) => setState(() => _tab = t),
         ),
-        const SizedBox(height: DialSpace.l),
+        SizedBox(height: _tab == FoodTab.day ? DialSpace.s : DialSpace.l),
         if (needed is AsyncError<Object?>)
           TrainNotice(
             title: FoodPage.failed,
@@ -204,7 +204,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         },
         onDay: (DateTime d) => _goTo(d == today ? null : d),
       ),
-      const SizedBox(height: DialSpace.l),
+      const SizedBox(height: DialSpace.s),
       if (day.meals.isEmpty) ...<Widget>[
         TrainNotice(
           icon: const TrainIcon(TrainGlyph.food),
@@ -227,7 +227,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
           main: <Widget>[
             DayEnergyCard(day: day, guide: _guide),
             if (day.anyEst) const FoodFoot(FoodPage.estimateNote),
-            const SizedBox(height: DialSpace.xl),
+            const SizedBox(height: DialSpace.m),
             TrainSectionLabel(
               'Meals',
               trailing: shown == today

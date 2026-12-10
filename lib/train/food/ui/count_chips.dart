@@ -39,14 +39,16 @@ class CountChips extends ConsumerWidget {
       child: Padding(
         padding: EdgeInsets.only(top: gap),
         child: Wrap(
-          spacing: 12,
           runSpacing: 2,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             if (lead case final String words)
-              Text(
-                words,
-                style: DialTypeScale.bodyS.copyWith(color: colors.muted),
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text(
+                  words,
+                  style: DialTypeScale.bodyS.copyWith(color: colors.muted),
+                ),
               ),
             for (final (Vice v, double? amount) in shown)
               Row(
@@ -55,11 +57,14 @@ class CountChips extends ConsumerWidget {
                   HabitPip(mark: marks[v.id]!, size: 9),
                   const SizedBox(width: 5),
                   Flexible(
-                    child: Text(
-                      _words(v, amount),
-                      style: DialTypeScale.bodyS.copyWith(
-                        fontWeight: FontWeight.w500,
-                        color: colors.habitInk(marks[v.id]!),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Text(
+                        _words(v, amount),
+                        style: DialTypeScale.bodyS.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: colors.habitInk(marks[v.id]!),
+                        ),
                       ),
                     ),
                   ),

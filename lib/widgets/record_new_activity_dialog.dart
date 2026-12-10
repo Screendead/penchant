@@ -59,7 +59,9 @@ class RecordNewActivityDialog extends ConsumerStatefulWidget {
     EventBar? event,
   }) => undo_bar.showUndoBar(
     messenger,
-    TextSpan(text: synced ? recordedMessage : queuedMessage),
+    synced && event?.message != null
+        ? event!.message!
+        : TextSpan(text: synced ? recordedMessage : queuedMessage),
     detail: event?.detail,
     steps: event?.steps ?? const <undo_bar.BarStep>[],
     onUndo: onUndo,

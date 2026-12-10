@@ -1,6 +1,8 @@
 // What the person is asked about a food, and what they answered
 // (docs/fitness/one-event.md, "Asked once"). Pure.
 
+import 'package:tracker/data/category.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/one_event/asking.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/food/counts.dart';
@@ -68,4 +70,45 @@ class CountsAnswer {
           usual: <String>{...usual, habit},
           unshared: unshared,
         );
+}
+
+/// The habits to tick before the person says: [known], then those its
+/// figures suggest ([likelyHabits]). Two habits of one kind are told apart by
+/// name, and neither is ticked when that says nothing, or one drink would
+/// count twice.
+Set<String> tickedFor(
+  Food food,
+  List<Vice> habits, {
+  Iterable<String> known = const <String>[],
+}) {
+  final Set<String> ticked = <String>{...known};
+  final Set<ViceCategory> settled = <ViceCategory>{
+    for (final Vice v in habits)
+      if (ticked.contains(v.id)) v.category,
+  };
+  final List<Vice> likely = <Vice>[
+    for (final Vice v in likelyHabits(food, habits))
+      if (!settled.contains(v.category)) v,
+  ];
+  Set<String> words(String s) => <String>{
+    for (final String w in s.toLowerCase().split(RegExp('[^a-z0-9]+')))
+      if (w.length > 2) w.endsWith('s') ? w.substring(0, w.length - 1) : w,
+  };
+  final Set<String> name = words(food.name);
+  for (final ViceCategory c in <ViceCategory>{
+    for (final Vice v in likely) v.category,
+  }) {
+    final List<Vice> of = <Vice>[
+      for (final Vice v in likely)
+        if (v.category == c) v,
+    ];
+    final List<Vice> named = of.length == 1
+        ? of
+        : <Vice>[
+            for (final Vice v in of)
+              if (words(v.name).intersection(name).isNotEmpty) v,
+          ];
+    if (named.length == 1) ticked.add(named.single.id);
+  }
+  return ticked;
 }

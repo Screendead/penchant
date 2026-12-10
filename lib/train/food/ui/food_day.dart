@@ -170,19 +170,6 @@ Set<Nutrient> nutrientsIn(Iterable<LoggedMeal> log) => <Nutrient>{
     for (final MealItem i in m.entry.items) ...i.nutrients.values.keys,
 };
 
-/// [now] with the item at [index] at another amount, or taken out when [to]
-/// is null; null when the meal no longer has [was] there.
-MealEntry? withAmountAt(MealEntry now, int index, MealItem was, double? to) {
-  if (index >= now.items.length) return null;
-  final MealItem item = now.items[index];
-  if (item.name != was.name ||
-      item.amount != was.amount ||
-      item.unit != was.unit) {
-    return null;
-  }
-  return now.withItem(index, to == null ? null : item.withAmount(to));
-}
-
 /// Why an item cannot be [to] of its unit, as a message; null when it can.
 String? amountTrouble(MealItem item, double to) {
   if (to <= 0 || to > maxFoodAmount) {
