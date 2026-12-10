@@ -64,6 +64,23 @@ test('the tools and system prompt are byte-identical for every turn of a model',
   for (const input of turns()) assert.equal(prefix(input), prefix(request()));
 });
 
+test('web search is in the request only while the buying guide is open', async () => {
+  const names = (body) => body.tools.map((t) => t.name);
+  const asked = talk.messageRequest({ ...request(), text: 'Should I buy a kettlebell?' });
+  assert.deepEqual(names(asked), [...names(talk.messageRequest(request())), 'web_search']);
+  assert.ok(!names(talk.messageRequest({ ...train2(), text: 'Should I buy one?' })).includes('web_search'));
+  const client = scripted([
+    { stop_reason: 'tool_use', usage, content: [{ type: 'thinking', thinking: '', signature: 's' }, use('a', 'open_guide', { names: ['buying'] })] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'No. You have not outgrown the dumbbells.' }] },
+  ]);
+  await talk.coachTalk(client, request());
+  const [first, second] = client.sent;
+  assert.ok(!names(first).includes('web_search'));
+  assert.deepEqual(names(second), [...names(first), 'web_search']);
+  // The API refuses thinking written under another set of tools.
+  assert.deepEqual(second.messages[1].content.map((b) => b.type), ['tool_use']);
+});
+
 test('every guide is in the index, and its rules, evidence and data resolve', () => {
   for (const [name, g] of Object.entries(GUIDES)) {
     assert.ok(g.rules.length > 100, name);
@@ -102,6 +119,37 @@ test('a turn comes with its guides, and a breach turn with no other', () => {
 test('the plan in the brief shows each step\'s number, dose and bounds', () => {
   const stands = talk.messageRequest(train2()).messages[0].content[1].text;
   assert.match(stands, /1 goblet-squat-db 3x8-12 @10 kg, bounds kg 7\.5-12\.5, reps from 5/);
+});
+
+const lunges = (note) => {
+  const spec = { groups: [{ steps: ['goblet-squat-db', 'reverse-lunge-db', 'split-squat-db'].map((variant) => ({ variant, sets: 2, reps: '8-12' })) }] };
+  const r = request();
+  r.menu = [['goblet-squat-db', 'Goblet squat'], ['reverse-lunge-db', 'Reverse lunge'], ['split-squat-db', 'Split squat']].map(([id, name]) => ({ id, name }));
+  r.plan.days[0].sessions[0].spec = spec;
+  r.logs = [{
+    ref: '2026-12-09/2', day: r.now.date, title: 'Strength B', kind: 'strength', outcome: 'done', note,
+    feedback: { pain: ['knee'], blockers: ['time'] },
+    breaches: [{ kind: 'hr_high', step: 1, value: 165, verdict: 'rest', by: 'coach' }],
+  }];
+  return r;
+};
+
+test('a planned exercise their log calls dull says so, and no other does', () => {
+  const steps = (note) => PARTS.sessions.words(lunges(note)).match(/\d [a-z-]+-db [^;\n]*/g);
+  const flagged = (note) => steps(note).filter((s) => s.includes('leave it out')).map((s) => s.split(' ')[1]);
+  assert.deepEqual(flagged('Lunges are dull. Squats were fine.'), ['reverse-lunge-db']);
+  assert.deepEqual(flagged('Goblet squats bored me, lunges good'), ['goblet-squat-db']);
+  assert.deepEqual(flagged('Lunges not dull this time.'), []);
+  assert.deepEqual(flagged('Dull day.'), []);
+  const planning = (text) => JSON.stringify(talk.messageRequest({ ...lunges('Lunges are dull.'), text }).messages);
+  assert.match(planning('Write next week for me.'), /leave it out/);
+  assert.doesNotMatch(planning('Remind me on Friday.'), /leave it out/);
+});
+
+test('the debrief is told what its message must answer, and no other turn is', () => {
+  const now = (triggers) => talk.messageRequest({ ...lunges('Lunges are dull.'), triggers }).messages[0].content[2].text;
+  assert.match(now(['afterSession']), /Just logged: 2026-12-09\/2 Strength B.*\npain in the knee\ntime got in the way.*\na bound broke: hr_high on step 1, at 165\n"Lunges are dull"/);
+  assert.doesNotMatch(now(['message']), /Just logged/);
 });
 
 test('a first message holds its guides and stays within the breakpoints the API takes', () => {
@@ -265,13 +313,12 @@ test('the reply schema is a union of one closed object per action', () => {
   for (const a of union) assert.equal(a.additionalProperties, false);
 });
 
-test('the tools are one per action the model may take, the reads, and web search, standing alone', () => {
+test('the tools are one per action the model may take, and the reads, standing alone', () => {
   const names = talk.TOOLS.map((t) => t.name);
   assert.ok(!names.includes('schedule_check_in'));
-  assert.equal(names.at(-1), 'web_search');
   const actions = talk.REPLY_SCHEMA.properties.actions.items.anyOf.map((a) => a.properties.type.const);
-  assert.deepEqual(names.slice(0, -1), [...actions.filter((t) => t !== 'schedule_check_in'), ...READS]);
-  for (const t of talk.TOOLS.slice(0, -1)) {
+  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in'), ...READS]);
+  for (const t of talk.TOOLS) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
     assert.ok(!('type' in t.input_schema.properties), t.name);

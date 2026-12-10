@@ -99,6 +99,7 @@ const GUIDES = {
   },
   buying: {
     when: 'before suggest_purchase, and when they ask what to buy',
+    searches: true,
     asked: /\b(buy|buying|purchase|worth getting|gym membership)\b/i,
   },
   body: {
@@ -260,6 +261,11 @@ class Reading {
     if (this.given.has(key)) return false;
     this.given.add(key);
     return true;
+  }
+
+  // Whether a guide that needs the web search is open.
+  get searches() {
+    return Object.keys(GUIDES).some((n) => GUIDES[n].searches && this.given.has(`guide ${n}`));
   }
 
   evidence(ids) {

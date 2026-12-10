@@ -275,7 +275,7 @@ const TOOL_WORDS = {
   commend: 'Commend something hard they did (at most once a week).',
   weekly_verdict: 'Grade a week that has ended or ends today.',
   write_off_owed: 'Write off an owed session.',
-  suggest_purchase: 'Suggest something to buy, with a product page and price from your web search.',
+  suggest_purchase: 'Suggest something to buy, with a product page and price from your web search. The buying guide brings the search.',
   notify: 'Set a notification\'s words. With "at" (yyyy-MM-ddTHH:mm, 07:00 to 21:59, 15 minutes to 14 days ahead) a check-in at that time; without it, the notice they get after two days without a word, worth setting when you have something sharper to say than the app\'s plain one. It shows on their lock screen: one line in your voice, up to 120 characters, no digits, no links, no habit\'s name, nothing from Health.',
   credit_workout: 'Credit a Health workout (by id) against a planned session it replaced, or as bonus work.',
   commit: 'Hold them to something countable they said they would do by a day, today to 28 days ahead: 1 to 14 sessions or workouts, 10 to 1500 minutes, or 1 to 500 km; at most 5 open at once. Kept, it earns standing; broken, it costs 40 and stays on their record.',
@@ -296,7 +296,7 @@ function inline(schema, defs) {
 }
 
 // One tool per action the model may take, the three it reads with
-// (coach/guides.js), and the server's web search.
+// (coach/guides.js).
 // Never strict: the set_week grammar is the one the API refused as too large.
 // The list is the same every turn, so it caches with the system prompt.
 const TOOLS = [
@@ -318,8 +318,10 @@ const TOOLS = [
     };
   }),
   ...READ_TOOLS,
-  { type: 'web_search_20260209', name: 'web_search', max_uses: MAX_SEARCHES },
 ];
+// Only while a guide that searches is open (Reading.searches): its definition
+// is 2,500 tokens, twice that when called from code instead of directly.
+const SEARCH_TOOL = { type: 'web_search_20260209', name: 'web_search', max_uses: MAX_SEARCHES, allowed_callers: ['direct'] };
 
 // The reply's shape as a JSON schema: a union of one closed object per
 // action. Not sent (messageRequest says why); kept as the shape's one
@@ -1490,7 +1492,8 @@ function modelFor(input) {
 // plan, with room for thinking in max_tokens. Four breakpoints, the most
 // the API takes: the tools and system prompt, the same for every turn of a
 // model; then firstMessage's three.
-function messageRequest(input, messages, model = modelFor(input)) {
+function messageRequest(input, messages, model = modelFor(input), reading = new Reading(input)) {
+  const content = messages ?? [firstMessage(input, reading)];
   const opus = model === PLAN_MODEL;
   return {
     model,
@@ -1498,8 +1501,8 @@ function messageRequest(input, messages, model = modelFor(input)) {
     thinking: { type: 'adaptive' },
     output_config: { effort: opus ? 'medium' : 'low' },
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    tools: TOOLS,
-    messages: messages ?? [firstMessage(input)],
+    tools: reading.searches ? [...TOOLS, SEARCH_TOOL] : TOOLS,
+    messages: content,
   };
 }
 
@@ -1522,7 +1525,7 @@ function firstMessage(input, reading = new Reading(input)) {
 
 // What a refused call's result says, beside its code, so the model can fix it.
 const HINTS = {
-  no_link: 'search the web first and give url and price from a result',
+  no_link: 'open the buying guide, search the web, then give url and price from a result',
   link_unseen: 'url must be one of this turn\'s search results, copied exactly',
   notice_words: 'one line, no digits, no links',
   notice_habit: 'it names a habit; leave habits out of notifications',
@@ -1675,7 +1678,7 @@ async function coachTalk(client, input, options = {}) {
     if (left < 5000) return failed('timeout');
     let message;
     try {
-      message = await client.messages.create(messageRequest(input, messages, model), { timeout: left });
+      message = await client.messages.create(messageRequest(input, messages, model, reading), { timeout: left });
     } catch (e) {
       // The status and Anthropic's error type only: never the message text.
       return failed('api_error', { apiStatus: e?.status ?? null, apiError: e?.error?.error?.type ?? e?.name ?? null });
@@ -1705,6 +1708,7 @@ async function coachTalk(client, input, options = {}) {
     afterTools = true;
     messages.push({ role: 'assistant', content });
     const onlyReads = calls.every((c) => READS.includes(c.name));
+    const searched = reading.searches;
     // A breach turn has the calls it needs and no time for another.
     const mayRead = !breach && (!onlyReads || readRounds < MAX_READ_ROUNDS);
     if (onlyReads && mayRead) readRounds++;
@@ -1733,6 +1737,13 @@ async function coachTalk(client, input, options = {}) {
         };
       }),
     });
+    // Thinking is bound to the tools it was written under, so it goes when
+    // the search joins them.
+    if (reading.searches && !searched) {
+      for (const m of messages) {
+        if (m.role === 'assistant') m.content = m.content.filter((b) => !/thinking$/.test(b.type));
+      }
+    }
     // What was read is read again by every call to come: the turn's own
     // breakpoint moves to it, since the API takes no fifth.
     if (onlyReads && mayRead) {

@@ -35,7 +35,7 @@ verdict due, quiet, check-in, intake done, breach)
 ```
 
 - **Actions are tool calls** (Jack, 2026-12-08). `TOOLS` in `functions/coach_talk.js` has one tool per action type
-  (never strict: the full union compiled to a grammar the API refused as too large) and the server's web search. The
+  (never strict: the full union compiled to a grammar the API refused as too large), the reads below, and the server's web search while the buying guide is open. The
   server runs the stateless checks on each call and returns "Accepted" or "Refused: <code> (hint)", so the model can
   fix a call in the same turn; the words after the last tool results are the message, and words written beside calls
   give way to them. A message past 1500 characters is cut after its last whole sentence, so the turn's changes are kept. The device still receives `{message, actions}` and checks every action again.
@@ -51,10 +51,14 @@ verdict due, quiet, check-in, intake done, breach)
   standing, Health and habits in short, findings); this turn (chat, applied and refused, the live session, the time,
   the trigger and their words). The brief says what was not shared and what `look_up` still holds: planned sessions
   and logs in full, the intake's wording, every recent meal, Health and habits day by day, every workout.
+  After a session the last block lists what the log reported (pain, what got in the way, broken bounds, an exercise called
+  dull) as lines the message must answer, and the plan guide's full sessions mark each exercise a log calls dull.
 - **Caching.** The tools and system prompt are one cached prefix, byte-identical for every turn of a model, and each of
   the three blocks ends at a breakpoint (four is the API's limit), so a second message within five minutes re-reads
   all that has not changed. When the model reads something, the last breakpoint moves to it. Nothing that varies may go
-  in `TOOLS`, `core.md` or a guide's `when`.
+  in `TOOLS`, `core.md` or a guide's `when`. The one other prefix is a turn whose buying guide is open: `web_search` joins
+  the tools, from the next call on when the model opened the guide itself, and the thinking written before it is dropped,
+  since the API ties thinking to the tools it was written under.
 - **Reads are not actions.** `open_guide`, `read_evidence` and `look_up` are served inside the turn: they never reach the
   device, never count toward the 12 actions, and are never in the refusal count. A breach turn is given all it needs and
   may not read.

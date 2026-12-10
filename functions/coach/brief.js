@@ -38,7 +38,7 @@ function boundsWords(b) {
 
 // One step: the dose and its bounds, since a changed dose needs them changed
 // too, and with [full] everything else it was written with.
-function stepWords(x, i, full) {
+function stepWords(x, i, full, aside) {
   const dose = join([
     x.sets != null ? `${x.sets}x${x.reps ?? ''}` : x.reps,
     x.kg != null && `@${x.kg} kg`, x.seconds != null && `${x.seconds} s`, zoneWords(x.zone),
@@ -46,6 +46,7 @@ function stepWords(x, i, full) {
   return join([
     `${i} ${x.variant}${dose ? ` ${dose}` : ''}`,
     boundsWords(x.bounds),
+    aside?.get(x.variant),
     ...(full ? [
       x.restSec != null && `rest ${x.restSec} s`,
       x.moves?.length && `moves ${x.moves.map((m) => `${m.id} ${m.seconds} s`).join(' + ')}`,
@@ -55,9 +56,9 @@ function stepWords(x, i, full) {
 }
 
 // A session's steps, numbered as adjust_dose counts them.
-function specWords(spec, full = false) {
+function specWords(spec, full = false, aside = null) {
   let i = 0;
-  const steps = (list) => (list || []).map((x) => stepWords(x, i++, full)).join('; ');
+  const steps = (list) => (list || []).map((x) => stepWords(x, i++, full, aside)).join('; ');
   const warmup = steps(spec.warmup);
   const groups = spec.groups.map((g) => ((g.rounds ?? 1) > 1 ? `${g.rounds} rounds of [${steps(g.steps)}]` : steps(g.steps)));
   const cooldown = steps(spec.cooldown);
@@ -81,16 +82,48 @@ function once(seen, words, ref) {
   return words;
 }
 
+// What their logs call dull, word for word: [{day, ref, words}].
+function dullWords(logs) {
+  return (logs || []).flatMap((l) => (l.note || '').split(/[.!?;,\n]|\bbut\b/i)
+    .filter((w) => /\b(dull|bor(ed|es|ing)|tedious|hate[ds]?|can'?t stand)\b/i.test(w) && !/\b(not?|never|less)\b|n't (dull|bor)/i.test(w))
+    .map((w) => ({ day: l.day, ref: l.ref, words: flat(w) })));
+}
+
+// The planned exercises those words are about, so the step itself says it:
+// variant to what they wrote. "Goblet squats" is not every squat.
+function dullSteps(input) {
+  const said = dullWords(input.logs);
+  const found = new Map();
+  if (said.length === 0) return found;
+  const names = new Map((input.menu || []).map((m) => [m.id, m.name]));
+  const specs = (input.plan?.days || []).flatMap((d) => d.sessions.map((s) => s.spec).filter(Boolean));
+  const variants = [...new Set(specs.flatMap((s) => workSteps(s).map((x) => x.variant)))];
+  const singular = (w) => w.toLowerCase().replace(/([^s])s$/, '$1');
+  for (const { day, words } of said) {
+    const theirs = new Set(words.split(/[^a-z]+/i).map(singular));
+    const hits = variants.flatMap((v) => {
+      const name = (names.get(v) ?? v).split(/[^a-z]+/i).filter(Boolean).map(singular);
+      return theirs.has(name.at(-1)) ? [[v, name.filter((w) => theirs.has(w)).length]] : [];
+    });
+    const most = Math.max(...hits.map(([, n]) => n));
+    for (const [v, n] of hits) if (n === most) found.set(v, `they wrote on ${day} "${words}": leave it out of a week you write`);
+  }
+  return found;
+}
+
 // Each planned session with its steps; one written the same as an earlier
 // one says so instead.
 function planned(input, full) {
   const seen = new Map();
+  // Only beside the steps in full, which come with the plan guide: on every
+  // turn it had the coach swapping exercises nobody had asked about.
+  const dull = full ? dullSteps(input) : null;
   return (input.plan?.days || []).flatMap((d) => d.sessions.map((s) => {
     const away = daysApart(input.now.date, d.date);
     const day = weekday(d.date) + (away === 0 ? ' (today)' : away === 1 ? ' (tomorrow)' : '');
     const head = `${s.ref} ${day} ${s.title} (${join([s.kind, s.minutes != null && `${s.minutes} min`, s.logged && 'logged already'], ', ')})`;
     if (!s.spec) return head;
-    return `${head}: ${once(seen, specWords(s.spec, full), s.ref)}`;
+    return `${head}: ${once(seen, specWords(s.spec, full, dull), s.ref)}`;
   }));
 }
 
@@ -427,6 +460,20 @@ function liveWords(live) {
   ]);
 }
 
+// After a session: what they reported that this reply has to take up.
+function owedAnswers(input) {
+  if (![...input.triggers, input.retryOf].includes('afterSession')) return null;
+  const log = byDay(input.logs).filter((l) => l.day <= input.now.date).at(-1);
+  if (log == null) return null;
+  const f = log.feedback;
+  return block(`Just logged: ${log.ref ?? log.day} ${log.title}. They reported this, and your message answers every line of it by name`, [
+    ...(f?.pain || []).map((p) => `pain in the ${p}`),
+    ...(f?.blockers || []).map((b) => `${b} got in the way: say what you change for it, or ask the one question that would let you`),
+    ...(log.breaches || []).map((b) => `a bound broke: ${b.kind} on step ${b.step}${b.value != null ? `, at ${b.value}` : ''}`),
+    ...dullWords([log]).map((d) => `"${d.words}"`),
+  ]);
+}
+
 const TURN_WORDS = {
   message: 'they wrote to you',
   afterSession: 'a session has just been logged: the debrief',
@@ -455,6 +502,7 @@ function turn(input) {
     liveWords(input.live),
     `Now: ${input.now.weekday} ${input.now.date}, ${input.now.time}`,
     `This turn: ${triggers.join('; ')}${input.checkInTopic ? ` (about: ${input.checkInTopic})` : ''}`,
+    owedAnswers(input),
     said && `They say:\n${said}`,
   ], '\n\n');
 }
