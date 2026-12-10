@@ -667,9 +667,9 @@ class PlayerViews {
 
     final String name = move?.move.name ?? stepName(step.block);
     final String? figure = move?.move.figure ?? step.block.figure;
-    // With the heart rate live, its card holds the range, and what to go by
+    // While a rate is showing, its card holds the range, and what to go by
     // without one has nothing to say.
-    final String? cue = heart
+    final String? cue = heart && pulse?.bpm != null
         ? withHeartLive(step.block.cue)
         : move?.move.cue ?? step.block.cue;
     final String? dose = move != null

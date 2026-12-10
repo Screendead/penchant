@@ -338,6 +338,12 @@ final List<_Scene> _scenes = <_Scene>[
     watch: LiveAvailability.noApp,
     looks: const <_Look>[_light, _dark, _large],
   ),
+  _Scene('stretch', coachedPlan(), (_Stage s) async {
+    await s.start();
+    await s.run(40, bpm: _climb(78, 90, over: 30));
+    await s.skipTo(playerSteps(coachedPlan()).length - 1);
+    await s.run(SessionRun.leadIn.inSeconds + 20, bpm: (int since) => 88);
+  }, looks: const <_Look>[_light]),
   _Scene('timed', _intervals, (_Stage s) async {
     await s.start();
     await s.skipTo(playerSteps(_intervals).length - 1);

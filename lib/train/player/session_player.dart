@@ -847,7 +847,8 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
         pulse.range != null &&
         _run.step.kind == PlayerStepKind.timed &&
         _run.step.set == null &&
-        _run.move == null;
+        _run.move == null &&
+        _run.step.block.target.type == TargetType.hrPctMax;
     final PlayerView view = PlayerViews(
       context: context,
       engine: _engine,
