@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach/store.dart' show coachStateProvider;
 import 'package:tracker/train/food/ui/food_page.dart';
@@ -14,12 +16,15 @@ import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/session_bits.dart';
+import 'package:tracker/train/home/today_session.dart';
 import 'package:tracker/train/home/train_shell.dart';
+import 'package:tracker/train/home/welcome.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/widgets/placement.dart' show placementQuestion;
 import 'package:tracker/train/widgets/train_words.dart';
 
 /// Plan: this week as rows, what comes next week, the programme or block the
@@ -46,15 +51,13 @@ class PlanPlace extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final TrainHome? home = ref.watch(trainHomeProvider).value;
+    final AsyncValue<TrainHome?> value = ref.watch(trainHomeProvider);
+    final TrainHome? home = value.value;
     final ProgrammePlace? at = home?.programme;
 
     Widget page(List<Widget> children) => TrainScaffold(
       place: TrainPlace.plan,
-      onPlace: shell.onPlace,
       onSettings: shell.onSettings,
-      waiting: shell.waiting,
-      onBack: shell.onBack,
       subtitle: at == null
           ? null
           : 'Week ${at.week} of ${at.weeks}'
@@ -62,19 +65,42 @@ class PlanPlace extends ConsumerWidget {
       children: children,
     );
 
-    if (home == null || home.profile.startWeek == null) {
+    if (value is AsyncError<TrainHome?>) {
+      return page(<Widget>[
+        TrainNotice(
+          danger: true,
+          title: TodaySession.loadFailed,
+          body: firestoreErrorMessage(value.error),
+        ),
+      ]);
+    }
+    if (home == null) {
+      // An unopened profile reads as none, so without the journal key there
+      // is nothing to say yet.
+      return page(<Widget>[
+        if (!value.hasValue || ref.watch(sealerProvider) == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 120),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else
+          const TrainWelcome(),
+      ]);
+    }
+
+    final TrainActions act = TrainActions(ref, context);
+    if (home.profile.startWeek == null) {
       return page(<Widget>[
         TrainColumns(
           main: <Widget>[
             TrainNotice(
               icon: const TrainIcon(TrainGlyph.plan),
-              title: 'No plan yet',
-              body: home == null
-                  ? 'Set up Train on Today and your week appears here.'
-                  : 'Answer where you are starting from on Today and your '
-                        'week appears here.',
-              action: 'Go to Today',
-              onAction: () => shell.onPlace(TrainPlace.today),
+              title: placementQuestion,
+              body:
+                  'Your plan starts where you are, not at the beginning. '
+                  'Nothing is planned until you say.',
+              action: 'Answer',
+              onAction: () => unawaited(act.askPlacement()),
             ),
           ],
           side: const <Widget>[],
@@ -82,7 +108,6 @@ class PlanPlace extends ConsumerWidget {
       ]);
     }
 
-    final TrainActions act = TrainActions(ref, context);
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
     final TrainColors train = TrainColors.of(context);

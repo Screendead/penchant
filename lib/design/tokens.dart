@@ -403,7 +403,7 @@ class DialRadius {
 }
 
 class DialSize {
-  static const double logButton = 64;
+  static const double logButton = 54;
   static const double circleButton = 40;
   static const double pillHeight = 52;
   static const double chipHeight = 34;

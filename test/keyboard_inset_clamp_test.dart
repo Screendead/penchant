@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/design/app_theme.dart';
-import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/widgets/undo_bar.dart';
 
@@ -27,10 +26,7 @@ void main() {
         builder: (BuildContext _, Widget? child) =>
             clamped ? KeyboardInsetClamp(child: child!) : child!,
         home: Scaffold(
-          floatingActionButton: SnackBarLift(
-            height: (BuildContext c, double _) => ViceTracker.logClearance(c),
-          ),
-          floatingActionButtonLocation: SnackBarLift.location,
+          bottomNavigationBar: const SizedBox(height: 101),
           body: Builder(
             builder: (BuildContext c) {
               context = c;

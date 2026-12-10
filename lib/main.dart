@@ -68,6 +68,7 @@ import 'package:tracker/train/player/player_follow.dart';
 import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
+import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
@@ -172,40 +173,31 @@ class _MyAppState extends ConsumerState<MyApp> {
     if (!showing) navigator.pushNamed(NoteSearchPage.route);
   }
 
-  // Brings Train to the top, or leaves it there if it already is.
-  void _openTrain() {
-    final NavigatorState? navigator = navigatorKey.currentState;
-    if (navigator == null) return;
-    bool showing = false;
-    navigator.popUntil((Route<dynamic> top) {
-      showing = TrainPage.isHome(top.settings.name);
-      return true;
-    });
-    if (!showing) navigator.pushNamed(TrainPage.route);
+  void _showPlace(TrainPlace place) {
+    if (navigatorKey.currentState case final NavigatorState navigator) {
+      showPlace(navigator, ref, place);
+    }
   }
 
-  // A Train notification's tap: Train, once someone is signed in. After the
-  // frame, so a sign-in's pop to the first route has already run.
+  // A Train notification's tap: Today, which has the session, once someone
+  // is signed in. After the frame, so a sign-in's pop to the first route has
+  // already run.
   void _openPendingTrain() {
     if (!ref.read(pendingTrainOpenProvider) ||
         ref.read(userProvider).value == null) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final NavigatorState? navigator = navigatorKey.currentState;
       if (!mounted ||
-          navigator == null ||
           !ref.read(pendingTrainOpenProvider) ||
           ref.read(userProvider).value == null) {
         return;
       }
       ref.read(pendingTrainOpenProvider.notifier).clear();
-      bool showing = false;
-      navigator.popUntil((Route<dynamic> top) {
-        showing = TrainPage.isHome(top.settings.name);
-        return true;
-      });
-      if (!showing) navigator.pushNamed(trainRoute);
+      // A coach notice goes on to Coach by itself.
+      if (ref.read(pendingCoachOpenProvider) == null) {
+        _showPlace(TrainPlace.today);
+      }
     });
   }
 
@@ -294,7 +286,7 @@ class _MyAppState extends ConsumerState<MyApp> {
             child: AppLockGate(
               child: AppMenuBar(
                 onFind: user == null ? null : _openNoteSearch,
-                onTrain: user == null ? null : _openTrain,
+                onPlace: user == null ? null : _showPlace,
                 child: rejectedWritesBuilder(
                   context,
                   RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
@@ -338,6 +330,7 @@ class AuthStateFailure extends ConsumerWidget {
 
 Route<void> generateRoute(RouteSettings settings) {
   final Widget page = routePage(settings.name);
+  if (page is TrainPage) return TrainPage.handOver(settings, page);
   if (page is ViceActivityEditorPage || page is DayNoteSheet) {
     return ViceActivityEditorPage.route(settings, page);
   }

@@ -400,7 +400,10 @@ void main() {
       WidgetTester tester,
     ) async {
       await _pumpScreen(tester, '/');
-      await tester.tap(find.text(TrendsSheet.title));
+      await tester.ensureVisible(find.byType(TrendsStrip));
+      await tester.pump();
+      await tester.tap(find.byType(TrendsStrip));
+      await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);

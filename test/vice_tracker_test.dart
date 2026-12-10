@@ -33,10 +33,10 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
+import 'package:tracker/homepage.dart';
 import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/day_picker.dart';
-import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/last_night_line.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
@@ -161,6 +161,10 @@ Future<void> _pumpApp(
   await tester.pump();
 }
 
+// The day picker's word; the bar has one of the same.
+Finder _picked(String word) =>
+    find.descendant(of: find.byType(DayPicker), matching: find.text(word));
+
 void main() {
   final DateTime today = startOfDay(DateTime.now());
 
@@ -198,7 +202,7 @@ void main() {
     testWidgets('the dial sizes beads against the stored typicals', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
       expect(
         tester.widget<DayDial>(find.byType(DayDial)).storedTypicals,
         isEmpty,
@@ -207,7 +211,7 @@ void main() {
       await _pumpApp(
         tester,
         overrides(storedTypicals: <String, double>{coffee.id: 3}),
-        const ViceTracker(),
+        const Homepage(),
       );
       expect(
         tester.widget<DayDial>(find.byType(DayDial)).storedTypicals,
@@ -218,9 +222,9 @@ void main() {
     testWidgets('arrows change the day; there is no day after today', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
-      expect(find.text('Today'), findsOneWidget);
+      expect(_picked('Today'), findsOneWidget);
       expect(_tallies(tester)['coffee'], 1);
       expect(_enabled(tester, 'Next day'), isFalse);
 
@@ -237,7 +241,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Today'), findsOneWidget);
+      expect(_picked('Today'), findsOneWidget);
       expect(_tallies(tester)['coffee'], 1);
       // An auto-dispose day may be re-requested on return; how soon it is
       // disposed is Riverpod's scheduling, not this widget's.
@@ -279,7 +283,7 @@ void main() {
             ),
           ),
         ),
-      ], const ViceTracker());
+      ], const Homepage());
       await tester.pump();
       expect(find.byType(LastNightLine), findsOneWidget);
       expect(
@@ -297,7 +301,7 @@ void main() {
     testWidgets('the day label slides in from the side of the new day', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
       expect(labelOpacity(tester, 'Today').opacity, 1);
 
       await tester.tap(_button('Previous day'));
@@ -320,7 +324,7 @@ void main() {
     testWidgets("the sweep's trace fades once the hand has gone round", (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
       await tester.pumpAndSettle();
       ({double turn, double alpha})? trace() =>
           (tester
@@ -365,7 +369,7 @@ void main() {
           overrides: overrides(),
           child: const MediaQuery(
             data: MediaQueryData(disableAnimations: true),
-            child: MaterialApp(home: Scaffold(body: ViceTracker())),
+            child: MaterialApp(home: Homepage()),
           ),
         ),
       );
@@ -383,7 +387,7 @@ void main() {
     testWidgets('a day whose data never arrives does not freeze controls', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.tap(_button('Previous day'));
       await tester.pump();
@@ -407,7 +411,7 @@ void main() {
     });
 
     testWidgets('goes back further than a month', (WidgetTester tester) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       for (int i = 0; i < 40; i++) {
         await tester.tap(_button('Previous day'));
@@ -429,7 +433,7 @@ void main() {
           (ref, DateTime month) =>
               AsyncData([fakeActivity(coffee.id, 1, target)]),
         ),
-      ], const ViceTracker());
+      ], const Homepage());
 
       await tester.tap(_button(DayPicker.chooseDay));
       await tester.pumpAndSettle();
@@ -463,7 +467,7 @@ void main() {
     testWidgets('a sideways swipe on the dial changes the day', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.drag(find.byType(DayDial), const Offset(120, 0));
       await tester.pump();
@@ -473,7 +477,7 @@ void main() {
       await tester.drag(find.byType(DayDial), const Offset(-120, 0));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Today'), findsOneWidget);
+      expect(_picked('Today'), findsOneWidget);
       await tester.pumpAndSettle();
     });
   });
@@ -502,7 +506,7 @@ void main() {
             ),
           ],
         ),
-        const ViceTracker(),
+        const Homepage(),
       );
       // Past the day's sweep and the bead's spring.
       await tester.pump(const Duration(seconds: 3));
@@ -539,7 +543,7 @@ void main() {
             fakeActivity(coffee.id, 1, last),
           ],
         ),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       String time(DateTime t) => formatTime(t, alwaysUse24HourFormat: false);
@@ -566,7 +570,7 @@ void main() {
       await _pumpApp(
         tester,
         _today([coffee], (_) => [entry]),
-        const ViceTracker(),
+        const Homepage(),
         onGenerateRoute: (RouteSettings settings) {
           pushed.add(settings.name);
           return MaterialPageRoute<void>(builder: (_) => const SizedBox());
@@ -620,7 +624,7 @@ void main() {
               fakeActivity(tea.id, 2, day.add(Duration(minutes: 540 + 20 * i))),
           ],
         ),
-        const ViceTracker(),
+        const Homepage(),
         onGenerateRoute: (RouteSettings settings) {
           pushed.add(settings.name);
           return MaterialPageRoute<void>(builder: (_) => const SizedBox());
@@ -663,7 +667,7 @@ void main() {
       await _pumpApp(
         tester,
         _today([coffee, tea, old], (DateTime day) => dense(day)),
-        const ViceTracker(),
+        const Homepage(),
       );
       await tester.pumpAndSettle();
       final SemanticsHandle semantics = tester.ensureSemantics();
@@ -717,7 +721,7 @@ void main() {
       await _pumpApp(
         tester,
         _today([coffee, tea], (DateTime day) => dense(day, coffeeAtEight: 28)),
-        const ViceTracker(),
+        const Homepage(),
       );
       await tester.pumpAndSettle();
 
@@ -732,7 +736,7 @@ void main() {
       await _pumpApp(
         tester,
         _today([coffee, tea], (DateTime day) => dense(day)),
-        const ViceTracker(),
+        const Homepage(),
         onGenerateRoute: (RouteSettings settings) {
           pushed.add(settings.name);
           return MaterialPageRoute<void>(builder: (_) => const SizedBox());
@@ -742,9 +746,9 @@ void main() {
 
       final Rect dial = tester.getRect(find.byType(DayDial));
       final double scale = dial.shortestSide / DialFace.side;
-      // 08:31 on the arc's middle line; the nearest entry is 08:30's.
+      // Past 08:30 on the arc's middle line, where the nearest entry is.
       await tester.tapAt(
-        dial.center + dialPoint(dialAngle(511), HourArc.track) * scale,
+        dial.center + dialPoint(dialAngle(510.6), HourArc.track) * scale,
       );
       await tester.pumpAndSettle();
       final ViceActivity half = fakeActivity(
@@ -761,7 +765,7 @@ void main() {
       await _pumpApp(
         tester,
         _today([coffee, tea], (DateTime day) => dense(day)),
-        const ViceTracker(),
+        const Homepage(),
         onGenerateRoute: (RouteSettings settings) {
           pushed.add(settings.name);
           return MaterialPageRoute<void>(builder: (_) => const SizedBox());
@@ -831,7 +835,7 @@ void main() {
             fakeActivity(coffee.id, 1, day.add(const Duration(hours: 1))),
           ],
         ),
-        const ViceTracker(),
+        const Homepage(),
       );
       expect(find.text(formatClock(DateTime.now())), findsOneWidget);
 
@@ -855,7 +859,7 @@ void main() {
           ),
           child: const MediaQuery(
             data: MediaQueryData(disableAnimations: true),
-            child: MaterialApp(home: Scaffold(body: ViceTracker())),
+            child: MaterialApp(home: Homepage()),
           ),
         ),
       );
@@ -881,7 +885,7 @@ void main() {
           ),
           child: const MediaQuery(
             data: MediaQueryData(disableAnimations: true),
-            child: MaterialApp(home: Scaffold(body: ViceTracker())),
+            child: MaterialApp(home: Homepage()),
           ),
         ),
       );
@@ -931,7 +935,7 @@ void main() {
               overrides: _today([coffee], (_) => const <ViceActivity>[]),
               child: MediaQuery(
                 data: MediaQueryData(disableAnimations: reduced),
-                child: const MaterialApp(home: Scaffold(body: ViceTracker())),
+                child: const MaterialApp(home: Homepage()),
               ),
             ),
           );
@@ -955,7 +959,7 @@ void main() {
           }
           await tester.pump(const Duration(milliseconds: 130));
           expect(shift(tester), 0);
-          expect(find.text('Today'), findsOneWidget);
+          expect(_picked('Today'), findsOneWidget);
           await tester.pumpAndSettle();
         },
       );
@@ -971,7 +975,7 @@ void main() {
     testWidgets('reads as a clear day, today and on past days', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       expect(find.text(ClearDay.headline), findsOneWidget);
       expect(find.text(ClearDay.subline(isToday: true)), findsOneWidget);
@@ -987,7 +991,7 @@ void main() {
 
     testWidgets('offline, says the device may not have the day rather than '
         'calling it clear', (WidgetTester tester) async {
-      await _pumpApp(tester, overrides(offline: true), const ViceTracker());
+      await _pumpApp(tester, overrides(offline: true), const Homepage());
       await tester.pump();
 
       expect(find.text(ClearDay.offlineHeadline), findsOneWidget);
@@ -1004,7 +1008,7 @@ void main() {
             overrides: overrides(),
             child: MaterialApp(
               theme: appTheme(brightness),
-              home: const Scaffold(body: ViceTracker()),
+              home: const Homepage(),
             ),
           ),
         );
@@ -1052,7 +1056,7 @@ void main() {
     testWidgets("list every habit in order with the day's total, zeros in "
         'the muted colour', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       expect(_tallies(tester), {'Coffee': 3, 'Tea': 0});
       expect(find.bySemanticsLabel('Coffee, 3 drinks'), findsOneWidget);
@@ -1072,7 +1076,7 @@ void main() {
     testWidgets('+ logs one now, says so, and Undo deletes that entry', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       final DateTime before = DateTime.now();
       await tester.tap(_button(logOneLabel(tea)));
@@ -1107,7 +1111,7 @@ void main() {
         viceActivityHistoryProvider.overrideWith(
           (ref, query) => const AsyncData(<ViceActivity>[]),
         ),
-      ], const ViceTracker());
+      ], const Homepage());
 
       await tester.tap(_button(logOneLabel(tea)));
       await tester.pump();
@@ -1151,7 +1155,7 @@ void main() {
         'and seals them with where and how the entry was logged', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.tap(_button(logOneLabel(tea)));
       await tester.pump();
@@ -1194,7 +1198,7 @@ void main() {
     testWidgets(
       'after Undo, the question is gone and nothing more is written',
       (WidgetTester tester) async {
-        await _pumpApp(tester, overrides(), const ViceTracker());
+        await _pumpApp(tester, overrides(), const Homepage());
 
         await tester.tap(_button(logOneLabel(tea)));
         await tester.pump();
@@ -1218,7 +1222,7 @@ void main() {
           viceActivityHistoryProvider.overrideWith(
             (ref, query) => const AsyncData(<ViceActivity>[]),
           ),
-        ], const ViceTracker());
+        ], const Homepage());
 
         await tester.tap(_button(logOneLabel(tea)));
         await tester.pump();
@@ -1276,7 +1280,7 @@ void main() {
             viceID: tea.id,
           ),
         ]);
-        await _pumpApp(tester, widgetOverrides(), const ViceTracker());
+        await _pumpApp(tester, widgetOverrides(), const Homepage());
         expect(writes.writes, isEmpty, reason: 'inside the Undo hold');
 
         ask(tester, 'w1');
@@ -1333,7 +1337,7 @@ void main() {
           viceActivityHistoryProvider.overrideWith(
             (ref, query) => const AsyncData(<ViceActivity>[]),
           ),
-        ], const ViceTracker());
+        ], const Homepage());
 
         ask(tester, 'w1');
         await tester.pumpAndSettle();
@@ -1354,7 +1358,7 @@ void main() {
           const Duration(seconds: 6),
         );
         bridge = FakeWidgetBridge();
-        await _pumpApp(tester, widgetOverrides(), const ViceTracker());
+        await _pumpApp(tester, widgetOverrides(), const Homepage());
         // Running already, as MyApp keeps it, so its first flush has passed.
         ProviderScope.containerOf(
           tester.element(find.byType(ViceTracker)),
@@ -1385,7 +1389,7 @@ void main() {
     testWidgets('Cmd-1 and Cmd-2 log one of the first and second habit', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
@@ -1419,7 +1423,7 @@ void main() {
     testWidgets('holding Cmd-1 down logs one entry, not one per repeat', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.digit1);
@@ -1437,7 +1441,7 @@ void main() {
     testWidgets('a key on a past day logs now and shows today', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();
       expect(tester.widget<DayDial>(find.byType(DayDial)).day, isNot(today));
@@ -1453,7 +1457,7 @@ void main() {
     });
 
     testWidgets('two taps are two entries', (WidgetTester tester) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.tap(_button(logOneLabel(coffee)));
       await tester.pump();
@@ -1468,7 +1472,7 @@ void main() {
       WidgetTester tester,
     ) async {
       writes.canCreate = false;
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.tap(_button(logOneLabel(tea)));
       await tester.pump();
@@ -1484,7 +1488,7 @@ void main() {
       WidgetTester tester,
     ) async {
       writes.respond = (_) => Future<void>.delayed(const Duration(minutes: 1));
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
 
       await tester.tap(_button(logOneLabel(coffee)));
       await tester.pump();
@@ -1500,7 +1504,7 @@ void main() {
     testWidgets('on a past day, + logs now and turns to today', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
       await tester.tap(_button('Previous day'));
       await tester.pump();
       expect(find.text('Yesterday'), findsOneWidget);
@@ -1509,7 +1513,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Today'), findsOneWidget);
+      expect(_picked('Today'), findsOneWidget);
       expect(
         startOfDay(writes.writes.single.fields['createdAt']! as DateTime),
         today,
@@ -1673,7 +1677,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(habits(5), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       await tester.tap(find.byType(LogButton));
@@ -1707,7 +1711,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(vices, (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       await tester.tap(find.byType(LogButton));
@@ -1729,7 +1733,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: Scaffold(body: ViceTracker())),
+          child: const MaterialApp(home: Homepage()),
         ),
       );
       await tester.pumpAndSettle();
@@ -1760,7 +1764,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(habits(3), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       await tester.tap(find.byType(LogButton));
@@ -1792,7 +1796,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(habits(5), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       final Offset start = tester.getCenter(find.byType(LogButton));
@@ -1815,7 +1819,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(habits(3), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       final Offset start = tester.getCenter(find.byType(LogButton));
@@ -1839,19 +1843,20 @@ void main() {
       expect(writes.writes, isEmpty);
     });
 
-    testWidgets('past eight habits, the eighth wedge is More', (
+    testWidgets('past seven habits, More and Food are the last two wedges', (
       WidgetTester tester,
     ) async {
       await _pumpApp(
         tester,
         _today(habits(10), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       await tester.tap(find.byType(LogButton));
       await tester.pumpAndSettle();
-      expect(wedge('h6'), findsOneWidget);
-      expect(wedge('h7'), findsNothing);
+      expect(wedge('h5'), findsOneWidget);
+      expect(wedge('h6'), findsNothing);
+      expect(wedge('food'), findsOneWidget);
 
       await tester.tap(label('more', 'More'));
       await tester.pumpAndSettle();
@@ -1870,7 +1875,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(habits(3), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       Future<void> openFromKeyboard() async {
@@ -1911,7 +1916,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(habits(2), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       final SemanticsNode node = tester.getSemantics(
@@ -1921,7 +1926,11 @@ void main() {
         for (final int id in node.getSemanticsData().customSemanticsActionIds!)
           CustomSemanticsAction.getAction(id)!.label!,
       ];
-      expect(actions, ['Log 1 drink of Habit 0', 'Log 1 drink of Habit 1']);
+      expect(actions, <String>[
+        'Log 1 drink of Habit 0',
+        'Log 1 drink of Habit 1',
+        LogButton.foodLabel,
+      ]);
       semantics.dispose();
       await tester.pumpAndSettle();
     });
@@ -1933,7 +1942,7 @@ void main() {
       await _pumpApp(
         tester,
         _today(habits(3), (_) => const <ViceActivity>[], writes: writes),
-        const ViceTracker(),
+        const Homepage(),
       );
 
       // The tally's + under the fan reads the same label; only the wedge
@@ -2044,17 +2053,12 @@ void main() {
     testWidgets('sees an empty state on the Today tab, not a spinner', (
       WidgetTester tester,
     ) async {
-      await _pumpApp(tester, overrides(), const ViceTracker());
+      await _pumpApp(tester, overrides(), const Homepage());
       await tester.pumpAndSettle();
 
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byType(InfoBox),
-          matching: find.textContaining('No habits yet'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(ViceTracker.noHabits), findsOneWidget);
+      expect(find.text(ViceTracker.addHabit), findsOneWidget);
     });
 
     testWidgets('can reach Add vice from Manage Data', (
@@ -2081,16 +2085,13 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: _today([fakeVice('coffee')], (_) => const <ViceActivity>[]),
-        child: MaterialApp(
-          theme: light,
-          home: const Scaffold(body: ViceTracker()),
-        ),
+        child: MaterialApp(theme: light, home: const Homepage()),
       ),
     );
     await tester.pump();
 
     expect(
-      tester.widget<Text>(find.text('Today').first).style?.color,
+      tester.widget<Text>(_picked('Today').first).style?.color,
       light.colorScheme.onSurface,
     );
     await tester.pumpAndSettle();

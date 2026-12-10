@@ -37,6 +37,7 @@ import 'package:tracker/claude/claude_working_gallery.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/say_it/entry_reader.dart';
 import 'package:tracker/say_it/say_it_setting.dart';
+import 'package:tracker/train/train_page.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 // Nothing signs a guest back in, so signing out erases their journal rather
@@ -74,6 +75,8 @@ class Settings extends ConsumerStatefulWidget {
   static const String lockUnavailable =
       'Set a passcode on this device to use App lock.';
   static const String lockNotConfirmed = 'App lock stays off.';
+
+  static const String trainingLabel = 'Training';
 
   static const String calendarLabel = 'Suggest tags from Calendar';
   static const String calendarBody =
@@ -355,6 +358,12 @@ class _SettingsState extends ConsumerState<Settings> {
             ),
             _lockRow(),
             if (defaultTargetPlatform == TargetPlatform.macOS) _calendarRow(),
+            CardRow(
+              label: Settings.trainingLabel,
+              glyph: DialGlyph.right,
+              onTap: () =>
+                  Navigator.of(context).pushNamed(TrainPage.settingsRoute),
+            ),
             CardRow(
               label: 'Reminder',
               value: Text(

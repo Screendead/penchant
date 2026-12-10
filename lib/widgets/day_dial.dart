@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
@@ -29,6 +29,7 @@ class DialEntry {
     required this.quantity,
     required this.at,
     this.pending = false,
+    this.event,
   });
 
   final String id;
@@ -37,15 +38,56 @@ class DialEntry {
   final num quantity;
   final DateTime at;
   final bool pending;
+
+  /// What made this entry, when it may have made others.
+  final String? event;
+}
+
+/// Something of the day that is no habit, in ink on the rim: a meal as a dot
+/// at its time, or a session as an arc as long as it lasts, hollow until it
+/// is done. [minute] is the minute of the day it is at, or starts.
+class RimMark {
+  const RimMark.meal({
+    required this.id,
+    required this.minute,
+    required this.label,
+    this.onTap,
+  }) : minutes = null,
+       done = true;
+
+  const RimMark.session({
+    required this.id,
+    required this.minute,
+    required double this.minutes,
+    required this.done,
+    required this.label,
+    this.onTap,
+  });
+
+  final String id;
+  final double minute;
+
+  /// How long a session lasts; null for a meal.
+  final double? minutes;
+  final bool done;
+
+  /// For a screen reader.
+  final String label;
+  final VoidCallback? onTap;
+
+  bool get isMeal => minutes == null;
+  RimArc get arc => RimArc(minute, minutes!);
 }
 
 // A day's entries of [habits] as the dial draws them. Entries of a habit not
-// listed (archived, or gone) stay off.
+// listed (archived, or gone) stay off. [eventOf] names what an entry was one
+// of, which the others of it share.
 List<DialEntry> dialEntries(
   List<Vice> habits,
   List<ViceActivity> activities,
-  HabitMark Function(Vice vice) markOf,
-) {
+  HabitMark Function(Vice vice) markOf, {
+  String? Function(String entry)? eventOf,
+}) {
   final Map<String, Vice> byID = <String, Vice>{
     for (final Vice vice in habits) vice.id: vice,
   };
@@ -59,6 +101,7 @@ List<DialEntry> dialEntries(
           quantity: a.measure,
           at: a.createdAt.toDate(),
           pending: a.pending,
+          event: eventOf?.call(a.id),
         ),
   ];
 }
@@ -98,7 +141,15 @@ class DayDial extends ConsumerStatefulWidget {
     this.onBeadTap,
     this.onSwipe,
     this.shadeFromMinute,
+    this.marks = const <RimMark>[],
+    this.habitless = false,
   });
+
+  /// The day's meals and sessions, on the rim.
+  final List<RimMark> marks;
+
+  /// There is no habit to have a clear day of: the hub keeps to the time.
+  final bool habitless;
 
   /// Shades the face from this minute of the day to midnight: the evening a
   /// running experiment's "none" day covers. The strip above says so.
@@ -146,6 +197,19 @@ class DayDial extends ConsumerStatefulWidget {
     return '$date. ${parts.isEmpty ? '' : '$parts. '}$span';
   }
 
+  // What the rim adds to [summary]: the meals counted, each session named.
+  static String? marksSummary(List<RimMark> marks) {
+    final int meals = marks.where((RimMark m) => m.isMeal).length;
+    final String words = <String>[
+      if (meals > 0)
+        '${formatCount(meals)} '
+            '${pluralWord(meals, one: 'meal', other: 'meals')}.',
+      for (final RimMark m in marks)
+        if (!m.isMeal) '${m.label}.',
+    ].join(' ');
+    return words.isEmpty ? null : words;
+  }
+
   static String beadLabel(DialEntry entry, {required bool alwaysUse24Hour}) =>
       '${entry.vice.name}, ${entry.vice.units.label(entry.quantity)} at '
       '${formatTime(entry.at, alwaysUse24HourFormat: alwaysUse24Hour)}'
@@ -184,6 +248,7 @@ class DayDial extends ConsumerStatefulWidget {
               habit: e.vice.id,
               minute: minuteOfDay(e.at),
               radius: beadRadius(e.quantity, typical[e.vice.id]!),
+              event: e.event,
             ),
       ],
       arcs: <HourArc>[for (final int hour in dense) HourArc(hour)],
@@ -283,6 +348,7 @@ class _DayDialState extends ConsumerState<DayDial>
   // Beads of the day being left, drawn while they contract to the hub.
   List<DialEntry> _outgoing = const <DialEntry>[];
   Map<String, BeadPlacement> _outgoingLayout = const {};
+  List<RimMark> _outgoingMarks = const <RimMark>[];
   Duration? _contractStart;
   bool _awaitingSweep = false;
   Duration? _sweepStart;
@@ -303,6 +369,10 @@ class _DayDialState extends ConsumerState<DayDial>
       <String, ({BeadPlacement from, Duration? start})>{};
   Set<String> _pending = <String>{};
   final List<OverlayEntry> _flights = <OverlayEntry>[];
+  // Each rim mark shown, and whether it was done, to tell one that is new or
+  // that has just been finished.
+  Map<String, bool> _knownMarks = const <String, bool>{};
+  final Map<String, Duration> _doneAt = <String, Duration>{};
 
   bool _clear = false;
   Duration? _clearStart;
@@ -342,6 +412,8 @@ class _DayDialState extends ConsumerState<DayDial>
       _outgoing = old.entries ?? const <DialEntry>[];
       _outgoingLayout = DayDial.layout(_outgoing, stored: old.storedTypicals);
       _known = <String>{};
+      _outgoingMarks = old.marks;
+      _doneAt.clear();
       _travels.clear();
       _popAt.clear();
       _landAt.clear();
@@ -350,7 +422,7 @@ class _DayDialState extends ConsumerState<DayDial>
       _sweepStart = null;
       // Under reduce motion the old day's beads fade where they are rather
       // than contract.
-      if (_outgoing.isNotEmpty) {
+      if (_outgoing.isNotEmpty || _outgoingMarks.isNotEmpty) {
         _contractStart = _start();
       } else {
         _outgoing = const <DialEntry>[];
@@ -396,6 +468,7 @@ class _DayDialState extends ConsumerState<DayDial>
       _popAt.clear();
       _landAt.clear();
       _syncAt.clear();
+      _doneAt.clear();
       _fadeInAt.clear();
       _sweepStart = null;
       _fadeStart = null;
@@ -457,6 +530,7 @@ class _DayDialState extends ConsumerState<DayDial>
       _popAt.values.any((Duration s) => _within(s, _springTail)) ||
       _landAt.values.any((Duration s) => _within(s, _springTail)) ||
       _syncAt.values.any((Duration s) => _within(s, DialMotion.pendingFill)) ||
+      _doneAt.values.any((Duration s) => _within(s, DialMotion.pendingFill)) ||
       _fadeInAt.values.any(
         (Duration s) => _within(s, DialMotion.reducedFade),
       ) ||
@@ -477,7 +551,7 @@ class _DayDialState extends ConsumerState<DayDial>
       return;
     }
 
-    final bool clear = entries.isEmpty;
+    final bool clear = entries.isEmpty && !widget.habitless;
     if (clear != _clear) {
       _clearFrom = _clearProgress();
       _clear = clear;
@@ -506,10 +580,12 @@ class _DayDialState extends ConsumerState<DayDial>
       _awaitingSweep = false;
       _contractStart = null;
       _outgoing = const <DialEntry>[];
+      _outgoingMarks = const <RimMark>[];
       _known = ids;
+      _knownMarks = _marksNow();
       _remember(entries);
       ref.read(beadArrivalsProvider).takeAll(ids);
-      if (entries.isNotEmpty) {
+      if (entries.isNotEmpty || widget.marks.isNotEmpty) {
         if (_reduced) {
           _fadeStart = _start();
         } else {
@@ -535,6 +611,35 @@ class _DayDialState extends ConsumerState<DayDial>
     }
     _travel(entries);
     _known = ids;
+    _absorbMarks();
+  }
+
+  Map<String, bool> _marksNow() => <String, bool>{
+    for (final RimMark m in widget.marks) m.id: m.done,
+  };
+
+  // A mark that is new pops in as a bead does; a session that was still to do
+  // and is now done fills in.
+  void _absorbMarks() {
+    final Map<String, bool> now = _marksNow();
+    // A session is done under its log's id, which nothing had before.
+    final bool finished =
+        _knownMarks.keys.any(
+          (String id) => !_knownMarks[id]! && !now.containsKey(id),
+        ) ||
+        _knownMarks.entries.any(
+          (MapEntry<String, bool> e) => !e.value && (now[e.key] ?? false),
+        );
+    for (final RimMark m in widget.marks) {
+      final bool? was = _knownMarks[m.id];
+      if (was == m.done) continue;
+      if (finished && !m.isMeal && m.done) {
+        if (!_reduced) _doneAt[m.id] = _start();
+      } else if (was == null) {
+        (_reduced ? _fadeInAt : _popAt)[m.id] = _start();
+      }
+    }
+    _knownMarks = now;
   }
 
   void _remember(List<DialEntry> entries) {
@@ -766,17 +871,34 @@ class _DayDialState extends ConsumerState<DayDial>
 
   void _onTapUp(TapUpDetails details, double scale, Size size) {
     final List<DialEntry>? entries = widget.entries;
-    if (entries == null || widget.onBeadTap == null) {
+    if (entries == null) {
+      return;
+    }
+    final Offset local =
+        (details.localPosition - size.center(Offset.zero)) / scale;
+    double best = double.infinity;
+    RimMark? mark;
+    final Map<String, double> dots = _dots(widget.marks);
+    for (final RimMark m in widget.marks) {
+      final double d = m.isMeal
+          ? (dialPoint(dots[m.id]!, DialFace.disc) - local).distance
+          : m.arc.distanceTo(local);
+      if (m.onTap != null &&
+          d <= _hitRadius(RimDot.radius, scale) / scale &&
+          d < best) {
+        best = d;
+        mark = m;
+      }
+    }
+    if (widget.onBeadTap == null) {
+      mark?.onTap!();
       return;
     }
     final Map<String, BeadPlacement> layout = DayDial.layout(
       entries,
       stored: widget.storedTypicals,
     );
-    final Offset local =
-        (details.localPosition - size.center(Offset.zero)) / scale;
     DialEntry? nearest;
-    double best = double.infinity;
     for (final DialEntry e in entries) {
       final BeadPlacement? p = layout[e.id];
       if (p == null) {
@@ -789,6 +911,7 @@ class _DayDialState extends ConsumerState<DayDial>
       }
     }
     if (nearest == null &&
+        mark == null &&
         (local.distance - HourArc.track).abs() <=
             HourArc.half + _hitRadius(0, scale) / scale) {
       // A tap on an arc opens the entry nearest the time tapped. The hour is
@@ -805,10 +928,19 @@ class _DayDialState extends ConsumerState<DayDial>
             : b,
       );
     }
+    // The nearest of all of them: a bead found was nearer than any mark.
     if (nearest != null) {
       widget.onBeadTap!(nearest);
+    } else {
+      mark?.onTap!();
     }
   }
+
+  static Map<String, double> _dots(List<RimMark> marks) =>
+      layoutRimDots(<String, double>{
+        for (final RimMark m in marks)
+          if (m.isMeal) m.id: m.minute,
+      });
 
   // The design's slop, widened to the platform's minimum target.
   static double _hitRadius(double radius, double scale) =>
@@ -838,6 +970,12 @@ class _DayDialState extends ConsumerState<DayDial>
     final Map<String, BeadPlacement> layout = contracting
         ? _outgoingLayout
         : DayDial.layout(shown, stored: widget.storedTypicals);
+    final List<RimMark> shownMarks = contracting
+        ? _outgoingMarks
+        : entries == null
+        ? const <RimMark>[]
+        : widget.marks;
+    final Map<String, double> dots = _dots(shownMarks);
     final double contract = contracting && !_reduced
         ? 1 - DialMotion.exit.transform(left)
         : 1;
@@ -865,6 +1003,7 @@ class _DayDialState extends ConsumerState<DayDial>
                 fill: _syncFill(e.id),
                 label:
                     shown.length <= DialFace.timedBeads &&
+                        !p.stacked &&
                         !contracting &&
                         !_travels.containsKey(e.id)
                     ? (
@@ -915,6 +1054,32 @@ class _DayDialState extends ConsumerState<DayDial>
             text: scheme.onSurface,
             surface: scheme.surfaceContainerLow,
             sweep: _sweepTrace(),
+          ),
+        );
+
+        // Painted from the meals' angles and the sessions' arcs, sessions
+        // first: a meal eaten during one is cut out of it.
+        final Widget rim = RepaintBoundary(
+          child: CustomPaint(
+            size: size,
+            painter: _RimPainter(
+              ink: scheme.onSurface,
+              ground: scheme.surface,
+              marks: <_PlacedMark>[
+                for (final RimMark m in <RimMark>[
+                  ...shownMarks.where((RimMark m) => !m.isMeal),
+                  ...shownMarks.where((RimMark m) => m.isMeal),
+                ])
+                  if (m.isMeal ? dots[m.id]! : m.arc.start case final double at)
+                    (
+                      angle: at,
+                      end: m.isMeal ? null : m.arc.end,
+                      filled: m.done ? _markFill(m.id) : 0,
+                      scale: contracting ? 1 : _beadScale(m.id, at).clamp(0, 2),
+                      opacity: contracting ? 1 - left : _beadOpacity(m.id),
+                    ),
+              ],
+            ),
           ),
         );
 
@@ -985,7 +1150,11 @@ class _DayDialState extends ConsumerState<DayDial>
                   children: <Widget>[
                     ExcludeSemantics(child: face),
                     ExcludeSemantics(child: hand),
+                    ExcludeSemantics(child: rim),
                     ExcludeSemantics(child: beadLayer),
+                    if (!contracting)
+                      for (final RimMark m in shownMarks)
+                        _markTarget(m, dots, centre, scale),
                     for (final _PlacedBead b in beads)
                       _beadTarget(b, scale, alwaysUse24Hour),
                     for (final _PlacedArc a in arcs)
@@ -1014,6 +1183,16 @@ class _DayDialState extends ConsumerState<DayDial>
         );
       },
     );
+  }
+
+  double _markFill(String id) {
+    final Duration? done = _doneAt[id];
+    return done == null
+        ? 1
+        : DialMotion.enter.transform(
+            ((_t - done).inMicroseconds / DialMotion.pendingFill.inMicroseconds)
+                .clamp(0, 1),
+          );
   }
 
   double _syncFill(String id) {
@@ -1115,6 +1294,36 @@ class _DayDialState extends ConsumerState<DayDial>
     );
   }
 
+  // A rim mark is its own button for a screen reader, as a bead is.
+  Widget _markTarget(
+    RimMark m,
+    Map<String, double> dots,
+    Offset centre,
+    double scale,
+  ) {
+    final double least = DialSize.minTapTarget / scale;
+    final Rect bounds = m.isMeal
+        ? Rect.fromCircle(
+            center: dialPoint(dots[m.id]!, DialFace.disc),
+            radius: least / 2,
+          )
+        : m.arc.bounds;
+    return Positioned.fromRect(
+      key: ValueKey<String>('rim-${m.id}'),
+      rect: Rect.fromCenter(
+        center: centre + bounds.center * scale,
+        width: max(bounds.width, least) * scale,
+        height: max(bounds.height, least) * scale,
+      ),
+      child: Semantics(
+        button: m.onTap != null,
+        label: m.label,
+        onTap: m.onTap,
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+
   Widget _hub(
     BuildContext context,
     DialColors colors,
@@ -1134,7 +1343,7 @@ class _DayDialState extends ConsumerState<DayDial>
         dimension: 20,
         child: CircularProgressIndicator(strokeWidth: 2, color: colors.muted),
       );
-    } else if (entries.isEmpty) {
+    } else if (entries.isEmpty && !widget.habitless) {
       final TextStyle style = DialTypeScale.label.copyWith(
         color: colors.clearInk,
         fontSize: 12.5,
@@ -1178,7 +1387,7 @@ class _DayDialState extends ConsumerState<DayDial>
                 fontSize: 21,
               ),
             ),
-          Text(count, style: second),
+          if (!widget.habitless) Text(count, style: second),
         ],
       );
     }
@@ -1325,6 +1534,77 @@ class _HandPainter extends CustomPainter {
       old.accent != accent ||
       old.text != text ||
       old.surface != surface;
+}
+
+typedef _PlacedMark = ({
+  double angle,
+  // Where a session's arc ends; null for a meal's dot.
+  double? end,
+  // How much of a session's arc is inked in, 0 while it is to do.
+  double filled,
+  double scale,
+  double opacity,
+});
+
+class _RimPainter extends CustomPainter {
+  const _RimPainter({
+    required this.ink,
+    required this.ground,
+    required this.marks,
+  });
+
+  final Color ink;
+  final Color ground;
+  final List<_PlacedMark> marks;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(size.shortestSide / DialFace.side);
+    final Rect rim = Rect.fromCircle(
+      center: Offset.zero,
+      radius: DialFace.disc,
+    );
+    for (final _PlacedMark m in marks) {
+      if (m.scale <= 0 || m.opacity <= 0) continue;
+      if (m.opacity < 1) {
+        canvas.saveLayer(
+          rim.inflate(RimArc.halo),
+          Paint()..color = ink.withValues(alpha: m.opacity),
+        );
+      }
+      if (m.end case final double end) {
+        for (final (double width, Color color) in <(double, Color)>[
+          (RimArc.halo, ground),
+          (RimArc.width, ink),
+          if (m.filled < 1) (RimArc.hollow * (1 - m.filled), ground),
+        ]) {
+          canvas.drawArc(
+            rim,
+            m.angle,
+            end - m.angle,
+            false,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeWidth = width * m.scale
+              ..color = color,
+          );
+        }
+      } else {
+        final Offset at = dialPoint(m.angle, DialFace.disc);
+        canvas
+          ..drawCircle(at, RimDot.halo * m.scale, Paint()..color = ground)
+          ..drawCircle(at, RimDot.radius * m.scale, Paint()..color = ink);
+      }
+      if (m.opacity < 1) canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter old) =>
+      old.ink != ink || old.ground != ground || !listEquals(old.marks, marks);
 }
 
 class _BeadsPainter extends CustomPainter {

@@ -41,7 +41,6 @@ import 'package:tracker/train/coach/voice/voice_widgets.dart';
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/ui/train_ui.dart';
 
 import 'render_fonts.dart';
 
@@ -463,14 +462,12 @@ void main() {
                   darkTheme: appTheme(Brightness.dark),
                   home: s.page
                       ? const CoachChatPage()
-                      : CoachPlace(
-                          shell: TrainShell(
-                            onPlace: (_) {},
-                            onSettings: () {},
-                            waiting: const <TrainPlace, int>{
-                              TrainPlace.plan: 1,
-                            },
-                            onBack: () {},
+                      : Scaffold(
+                          body: CoachPlace(
+                            shell: TrainShell(
+                              onPlace: (_) {},
+                              onSettings: () {},
+                            ),
                           ),
                         ),
                 ),

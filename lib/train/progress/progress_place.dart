@@ -193,10 +193,7 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
             ? null
             : 'Since you started on '
                   '${started.year == today.year ? DateFormat.MMMMd(formatLocale).format(started) : formatDate(started)}',
-        onPlace: shell.onPlace,
         onSettings: shell.onSettings,
-        waiting: shell.waiting,
-        onBack: shell.onBack,
         children: <Widget>[
           if (offline) ...<Widget>[
             const TrainNotice(

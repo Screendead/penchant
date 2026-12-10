@@ -35,7 +35,6 @@ void main() {
     await FirebaseFirestore.instance.disableNetwork();
     try {
       await pumpUntil(tester, banner);
-      await pumpUntil(tester, find.text(SyncPill.offlineLabel));
       // An empty day offline may be one this device never fetched.
       await tap(tester, find.byTooltip('Previous day'));
       await pumpUntil(tester, find.text(ClearDay.offlineHeadline));
@@ -140,7 +139,7 @@ void main() {
     // A get() merges unacknowledged writes even from the server, so wait for
     // the queue to drain before reading what the emulator holds.
     await FirebaseFirestore.instance.waitForPendingWrites().timeout(timeout);
-    // Today's pill has seen the same: back from history, then Habits.
+    // The app has seen the same: back from history, then Habits.
     await tap(tester, find.byTooltip('Back'));
     await pumpUntil(
       tester,
@@ -148,7 +147,7 @@ void main() {
       present: false,
     );
     await closeMenuPage(tester);
-    await pumpUntil(tester, find.text(SyncPill.synced).hitTestable());
+    await pumpUntilSynced(tester);
     final List<QueryDocumentSnapshot<Map<String, dynamic>>> stored =
         await storedActivities('Coffee');
     expect(stored, hasLength(1));

@@ -29,6 +29,8 @@ import 'package:tracker/settings.dart';
 import 'package:tracker/trends/trends_sheet.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/widgets/day_dial.dart';
+import 'package:tracker/providers/sync_status_provider.dart';
+import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/widgets/day_picker.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/dial_layout.dart';
@@ -883,16 +885,34 @@ Future<void> pumpUntilNeverShowing(
   }, () => '$until to appear');
 }
 
-// Whether Trends is a pane beside Today (900 pt and up: the Mac window as it
-// opens, or an iPad on its side) rather than a sheet over it.
-bool splitLayout(WidgetTester tester) =>
-    find.byType(TrendsSheet).evaluate().isNotEmpty &&
-    find.byType(DraggableScrollableSheet).evaluate().isEmpty;
+// Waits until the server has every write, as the Penchant menu's foot and
+// the Trends pane's pill say it.
+Future<void> pumpUntilSynced(WidgetTester tester) => pumpUntilTrue(
+  tester,
+  () =>
+      ProviderScope.containerOf(
+        tester.element(find.byType(Homepage, skipOffstage: false)),
+      ).read(syncStatusProvider).state ==
+      SyncState.synced,
+  () => 'every write to sync',
+);
 
-// Opens the Trends sheet with a tap on its peek, and waits for it to settle.
+// Whether Trends is a pane beside Today (840 pt and up: the Mac window as it
+// opens, or an iPad on its side) rather than a strip at the end of it.
+bool splitLayout(WidgetTester tester) =>
+    find.byType(PlaceRail).evaluate().isNotEmpty &&
+    find.byType(TrendsStrip).evaluate().isEmpty;
+
+// Opens the Trends sheet with a tap on its strip, and waits for it to settle.
 // The split view's pane is always open, so there it waits for the pane.
 Future<void> openTrends(WidgetTester tester) async {
-  await pumpUntil(tester, find.byType(TrendsSheet));
+  await pumpUntilTrue(
+    tester,
+    () =>
+        find.byType(TrendsStrip).evaluate().isNotEmpty ||
+        find.byType(TrendsSheet).evaluate().isNotEmpty,
+    () => 'Trends to be on Today',
+  );
   if (splitLayout(tester)) {
     await pumpUntil(
       tester,
@@ -903,10 +923,11 @@ Future<void> openTrends(WidgetTester tester) async {
     );
     return;
   }
+  await scrollIntoView(tester, find.byType(TrendsStrip));
   await tap(
     tester,
     find.descendant(
-      of: find.byType(TrendsSheet),
+      of: find.byType(TrendsStrip),
       matching: find.text(TrendsSheet.title),
     ),
   );
@@ -914,15 +935,14 @@ Future<void> openTrends(WidgetTester tester) async {
   await pumpFor(tester, const Duration(milliseconds: 500));
 }
 
-// The pane has no Close; there this only checks Log is still in reach.
+// The pane has no Close.
 Future<void> closeTrends(WidgetTester tester) async {
   if (splitLayout(tester)) {
-    await pumpUntil(tester, find.byType(LogButton).hitTestable());
     return;
   }
   // Close sits at the top of the sheet, which may have scrolled.
   await scrollIntoView(tester, find.byTooltip(TrendsSheet.closeLabel));
   await tap(tester, find.byTooltip(TrendsSheet.closeLabel));
-  await pumpUntil(tester, find.byType(LogButton).hitTestable());
-  await pumpFor(tester, const Duration(milliseconds: 500));
+  await pumpUntil(tester, find.byType(TrendsSheet), present: false);
+  await scrollIntoView(tester, find.byType(DayDial));
 }

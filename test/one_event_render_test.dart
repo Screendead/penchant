@@ -160,8 +160,10 @@ CoachMessage _coach(
   ],
 );
 
-final Widget _chat = CoachPlace(
-  shell: TrainShell(onPlace: (_) {}, onSettings: () {}, onBack: () {}),
+final Widget _chat = Scaffold(
+  body: CoachPlace(
+    shell: TrainShell(onPlace: (_) {}, onSettings: () {}),
+  ),
 );
 
 final Map<String, _Scene> _scenes = <String, _Scene>{

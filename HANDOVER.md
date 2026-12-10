@@ -1406,7 +1406,8 @@ Round 26 (`docs/pitch/round-26/index.html`).
   sees linked taps from the start, with a switch per habit, as recommended on the page. Rules: `docs/fitness/one-event.md`.
 - **The experience: B.** "And yes, I choose B." One Today on the dial with meals and the session on its rim, one Log
   button with Food in it, one bar for the whole app (Today, Plan, Progress, Coach). It replaces two earlier picks: Train
-  having its own Today, and the dial holding habits alone.
+  having its own Today, and the dial holding habits alone. Built on `feat/one-today`, over `feat/one-event`; how it
+  works: `docs/architecture/today-and-trends.md`.
 
 ## Calls waiting on Jack (UNDECIDED)
 

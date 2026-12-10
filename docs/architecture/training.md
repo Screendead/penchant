@@ -6,7 +6,8 @@ session with the coach called only when one breaks. There is no safety screen, d
 (Jack, 2026-12-08 and 2026-12-09). Every rule and number of the training itself comes from `docs/fitness/evidence.md`
 (cited by section in the code); `docs/fitness/coach-contract.md` is the interface between the device, the coach's
 server and the stored data. Train's look (palette, numerals, motion, the kit of components) is the "Train" section of
-`design.md`. Route `/train` (`TrainPage.route`), from Today's menu and the Mac's View menu.
+`design.md`. It has no area of its own: Plan, Progress and Coach are places of the app, beside Today (`today-and-trends.md`,
+The shell).
 
 **What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its
 sealed log (Heart rate against target) and what goes through the coach's switches in Train's settings, each off by
@@ -36,7 +37,7 @@ leaves the coach's own sessions alone (`upcoming(coachRuns:)`), since the coach 
 `loggedSession`, `withNextDay`; `test/train_actions_test.dart`). A bad check-in is the whole session called
 too hard in its feedback (`SessionFeedback.load`), `worse` straight after, or `drained` or `worse` the next morning
 (`checkInVerdict`). Logging no longer asks how a session felt straight after, so `feltAfter` is on older logs only;
-the next-morning answer is asked from Today's inbox 12 to 48 hours after a session. Logs keep the key of the plan as served.
+the next-morning answer is asked from Coach's inbox 12 to 48 hours after a session. Logs keep the key of the plan as served.
 
 **Where the plan starts.** `startWeek` (sealed, optional, clamped to the programme) and `weekSetAt` (stored under the
 old `screenedAt` key) say where the replay begins; logs from before `weekSetAt` are history, never wiped.
@@ -61,26 +62,32 @@ verdicts), and `t0` and `tl` (when Start was tapped, and a `StepMark` for each s
 the snapshot's cues, its step names (the ids stay), its why, its steps' moves, then cuts the note, and with no note
 left the steps' planned loads, zones and rests.
 
-**Home** (`lib/train/train_page.dart`, `lib/train/home/`, `test/train_home_test.dart` and its render test). `TrainPage`
-is one page of four places in `TrainScaffold`: Today, Plan, Progress, Coach. `trainPlaceProvider` holds the place for
-the life of the app and resets when the signed-in person changes. `/train/plan`, `/train/progress` and `/train/coach`
-open the home at that place; opened over a home already on the navigator, a route hands the place over and removes
-itself, so the stack holds one home. `/train/settings`, `/train/session/<logId>`, `/train/debrief/<logId>`,
-`/train/record`, `/train/intake`, `/train/intake/now` and `/train/answers` are pushed pages. `trainHomeProvider`
-(`home_providers.dart`) composes what Today and Plan show from the profile, the logs, the coming sessions, the coach's
+**Home** (`lib/train/home/`, `test/train_home_test.dart`; renders in `test/one_today_render_test.dart` and
+`test/train_home_render_test.dart`). The places and their routes are the shell's (`today-and-trends.md`).
+`/train/settings`, `/train/session/<logId>`, `/train/debrief/<logId>`, `/train/record`, `/train/intake`,
+`/train/intake/now` and `/train/answers` are pushed pages. `trainHomeProvider`
+(`home_providers.dart`) composes what Today, Plan and the inbox show from the profile, the logs, the coming sessions, the coach's
 state and messages, the rewards record and the Watch hand-off; it is loading until profile and logs answer and null
-before setup, when Today offers first run. Every action is on `TrainActions` (`home_actions.dart`).
+before setup, when Plan offers first run (`TrainWelcome`). Every action is on `TrainActions` (`home_actions.dart`).
 
-**Today** shows the day's session as a hero, the coach's latest line, and one inbox, `inboxOf` (`home_model.dart`),
-in this order: where to start, Health wording to agree to again, the next-morning check, a finished Watch workout, a
-session still waiting on the person (`debriefWant`, After a session), owed sessions (one row for all of them), commitments due within
-`commitmentDueDays` (1), the intake, a week for the coach to start, and the Workout app's permission.
-`TrainHome.waiting` is the inbox without what the hero already asks, and is what the list and the Today badge count.
-The hero's session opens `SessionPreviewPage`, the session before it starts, each step with its planned load from
-`plannedLoads` (the coach's figure, else the last set logged, snapped to the kit), with Start, "Log it without the
-player" (`LogOutcomeSheet`) and sending it to the Watch. A session played ends in its log and then `DebriefPage` with
-`celebrate: true`; one logged without the player opens it without; a skipped one has no debrief. Owed sessions offer
-"Make it up", which opens the owed snapshot and logs it with `makesUp`.
+**On Today** (`TodaySession`, `today_session.dart`) one card has the shown day's sessions (`sessionsOn`, `day_sessions.dart`:
+logged, still to do, or left on a past day of this week), each with its rim mark as its key, and one line from the coach
+under them. A session to do has its time and length, Start, why it was eased, and opens `SessionPreviewPage`: each step
+with its planned load from `plannedLoads` (the coach's figure, else the last set logged, snapped to the kit), with Start, "Log it
+without the player" (`LogOutcomeSheet`) and sending it to the Watch. One done today opens its debrief, and the line is
+the debrief's words or what it waits on; an older one opens its detail. With none, the row is a rest day with what comes
+next, an owed session to make up, where to start, or nothing planned; the line is the coach's latest message, and with
+no coach and no message there is none. A log without `t0` is placed at the usual time when that had passed, else as
+ending when it was logged. A session played ends in its log and then `DebriefPage` with `celebrate: true`; one logged
+without the player opens it without; a skipped one has no debrief.
+
+**The inbox** (`CoachInbox`, `coach_inbox.dart`) is the top of Coach: the two most pressing rows (one at large text), the rest behind a
+tap, and nothing while the keyboard is up. `inboxOf` (`home_model.dart`) orders them: where to start, Health wording to
+agree to again, the next-morning check, a finished Watch workout, a session still waiting on the person (`debriefWant`,
+After a session), owed sessions (one row for all of them), commitments due within `commitmentDueDays` (1), the intake, a
+week for the coach to start, and the Workout app's permission. `TrainHome.waiting` is the inbox without what Today's card
+already asks, and is what the list and Coach's count on the bar show. Owed sessions offer "Make it up", which opens the
+owed snapshot and logs it with `makesUp`.
 
 **Plan** shows the week through `planWeek`. A past day shows its logs and what the ledger holds against it; with
 neither, it replays what the plan had that day, as not logged. Moving a session (any of the next seven days, at most
@@ -96,7 +103,7 @@ with what; loads (only with dumbbells or kettlebells, and skippable); cardio; da
 where to start (week 1, 3, 5 or 7); and whether the coach runs the plan (only where Claude is allowed and the coach
 state is writable). It saves once. Only the year holds a step; every other answer has `TrainingProfile`'s default
 (Monday, Wednesday and Friday at 18:00, walking, notifications on, no kit, week 1). The profile's arrival replaces
-the page with Today, so the coach answers are written through a store read before the save.
+what Plan shows, so the coach answers are written through a store read before the save.
 
 **Settings** (`TrainSettingsPage`, `lib/train/settings/`, behind the gear). Rows that each push a page, each saving as
 it changes through one pure `ProfileEdit` per setting (`settings_edits.dart`) applied to the profile as it is at save
@@ -458,19 +465,21 @@ never sent); every applied action except a verdict, commendation or `decide` lea
 shown as Undo while it lives (plan changes until midnight, others 7 days) and nothing it made has changed since;
 undoing writes the event "Undid: ..." that the coach reads next turn. A purchase line has Copy link.
 
-**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each Train open closes the
+**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Plan,
+Progress or Coach is an open (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
+anything to the coach or counts as contact with it: on launch, on resume and at midnight `closeDays` only closes days, so
+that what is owed is true, and a medal it finds waits for a place of training. An open closes the
 days since the last open into the ledger and stores new medals and the high-water marks in one `coachState`
 transaction, then, only while "Let the coach run my plan" is on, starts one turn with no words from the person for
 whatever is due (after a session, the week's start, the Sunday-evening verdict, a finished intake, a check-in whose
 time came, or 48 hours quiet), at most 6 a day and 4 triggers a turn. Notices 6050 (quiet) and 6051 to 6053
 (check-ins) carry the coach's words or fixed ones, never a figure; a tap opens the Coach place and starts the turn. While any log still wants the
-person's answers (`wantsFeedback`) only a tapped turn starts, and none while the debrief's own ask runs; Train's home
+person's answers (`wantsFeedback`) only a tapped turn starts, and none while the debrief's own ask runs; the shell
 opens the coach only while its route is in front, so the after-session turn never goes out without the answers.
 
 **Was and now, and words.** What the coach changed is stored on the outcome as three strings in the person's units
 (`ActionOutcome.what`, `was`, `now`, made in `lib/train/coach/change.dart` as the action is applied) and drawn by the
-kit's `TrainChangeRow` (`lib/train/ui/train_change.dart`) in the chat, the debrief, a session's detail and Today's
-done card: the old value struck through, then the new; Undone swaps which is struck. Anything that opens Coach ready
+kit's `TrainChangeRow` (`lib/train/ui/train_change.dart`) in the chat, the debrief, and a session's detail: the old value struck through, then the new; Undone swaps which is struck. Anything that opens Coach ready
 to type calls `coachDraftProvider.request()` and shows the Coach place; the conversation in front takes the draft and
 focuses its field, and the debrief leaves through `debriefLeftForProvider`, which the home follows and clears. Loads
 are put into words only by `lib/train/loads.dart` (`loadWords`), durations by `durationWords`, a planned session's
@@ -485,7 +494,7 @@ for this week and last, VO2max medians); what else goes depends on the words las
 `coachHealthSeriesWords` (2) the daily `steps` and `workoutMinutes` for 14 days; at `coachHealthDetailWords` (3) the
 last 14 days' workouts (type, start, minutes, distance, average heart rate), each log's `heart` and 12 weekly means of
 body mass; at `coachHealthLiveWords` (4, `coachHealthWords`, the current words) `live.hr` and the value of a
-heart-rate breach, live or on a log. Until the person agrees to the current words, the row and Today's inbox ask once.
+heart-rate breach, live or on a log. Until the person agrees to the current words, the row and Coach's inbox ask once.
 Medal distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the same answer as the intake's
 `habits.share`) sends each unarchived, readable habit's name, unit and daily totals for 28 days (`coachHabitShares`),
 never notes, tags, triggers, times, urges or check-ins, and never in a notification; under the words that name them
@@ -498,7 +507,7 @@ change. `set_block` and `record_retest` keep a block and append-only re-test res
 them.
 
 **The Coach place** (`lib/train/coach/coach_place.dart`, `chat_page.dart`, `chat_words.dart`,
-`test/train_coach_render_test.dart`). The one place the coach speaks: `CoachConversation`, newest at the foot, grouped
+`test/train_coach_render_test.dart`). Under the inbox, the one place the coach speaks at length: `CoachConversation`, newest at the foot, grouped
 by local day, 50 messages at a time. Each coach message carries its outcomes as rows in plain words (`outcomeLine`:
 the stored summary, what a change replaced and became, Undo while it lives, a purchase's Copy link; a refusal says why through `refusalWords`, a refused
 load adds the stored hint, and `needs_update` asks for an update). A question from `ask_intake` is answered in its row
@@ -576,7 +585,7 @@ sources by the way of eating. The caveat shows only for one meal a day with a go
 lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
 lines) both get the guide for the person's answers.
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's food card and
+**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures, the Log button's Food and
 Change on the chat's row for a meal of several things (`FoodPage.open(day:, meal:)` opens that meal on whichever day it
 is by now). Three views. *Day*
 (`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
@@ -617,5 +626,5 @@ answers once the logs and the journal key are there. Sign-out cancels them.
 **Watch scheduling** (`watch_workouts.dart`, `ios/Runner/WorkoutChannel.swift`, `train_watch.dart`). iOS 17 and later.
 `trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`
 (debounced, skipped when nothing sent would change), reading finished workouts first because scheduling drops their
-marks, and publishes today's sessions to the watch app (Live workout). Access is asked once from Today's inbox
+marks, and publishes today's sessions to the watch app (Live workout). Access is asked once from Coach's inbox
 (`trainWatchAsked` in preferences: iOS cannot tell a refusal from never asked). Sign-out schedules an empty week.

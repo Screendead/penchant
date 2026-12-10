@@ -81,12 +81,17 @@ class DialBeadInput {
     required this.habit,
     required this.minute,
     required this.radius,
+    this.event,
   });
 
   final String id;
   final String habit;
   final double minute;
   final double radius;
+
+  /// What made this entry, when the same thing made others: those of one
+  /// event at one minute stack outward at its angle.
+  final String? event;
 }
 
 class BeadPlacement {
@@ -94,11 +99,15 @@ class BeadPlacement {
     required this.angle,
     required this.track,
     required this.radius,
+    this.stacked = false,
   });
 
   final double angle;
   final double track;
   final double radius;
+
+  /// Over another bead of its event, which carries the time for both.
+  final bool stacked;
 
   Offset get position => dialPoint(angle, track);
 }
@@ -119,50 +128,120 @@ Map<String, BeadPlacement> layoutBeads(
       return byTime != 0 ? byTime : a.id.compareTo(b.id);
     });
 
+  final Map<String, List<DialBeadInput>> events =
+      <String, List<DialBeadInput>>{};
+  String? eventKey(DialBeadInput b) =>
+      b.event == null ? null : '${b.event}:${b.minute.floor()}';
+  for (final DialBeadInput bead in ordered) {
+    if (eventKey(bead) case final String key) {
+      (events[key] ??= <DialBeadInput>[]).add(bead);
+    }
+  }
+
   final Map<String, int> perHour = <String, int>{};
   final Map<double, List<_Slot>> byTrack = <double, List<_Slot>>{};
   final List<_Slot> slots = <_Slot>[];
+  void place(_Slot slot, double track) {
+    slots.add(slot);
+    (byTrack[track] ??= <_Slot>[]).add(slot);
+  }
+
   for (final DialBeadInput bead in ordered) {
     final String key = '${bead.habit}:${bead.minute ~/ 60}';
     final int n = perHour[key] ?? 0;
     perHour[key] = n + 1;
-    final _Slot slot = _Slot(
-      bead.id,
-      dialAngle(bead.minute),
-      DialFace.tracks[n % DialFace.tracks.length],
-      bead.radius,
-    );
-    slots.add(slot);
-    (byTrack[slot.track] ??= <_Slot>[]).add(slot);
+    final List<DialBeadInput>? stack = events[eventKey(bead)];
+    if (stack == null || stack.length < 2) {
+      final double track = DialFace.tracks[n % DialFace.tracks.length];
+      place(
+        _Slot(bead.id, _Pivot(dialAngle(bead.minute)), track, bead.radius),
+        track,
+      );
+    } else if (identical(stack.first, bead)) {
+      final _Pivot pivot = _Pivot(dialAngle(bead.minute));
+      final List<double> out = stackTracks(<double>[
+        for (final DialBeadInput b in stack) b.radius,
+      ]);
+      for (final (int i, DialBeadInput b) in stack.indexed) {
+        // Neighbours are told apart on the nearest of the four tracks.
+        place(
+          _Slot(b.id, pivot, out[i], b.radius, stacked: i > 0),
+          DialFace.tracks.reduce(
+            (double x, double y) =>
+                (x - out[i]).abs() <= (y - out[i]).abs() ? x : y,
+          ),
+        );
+      }
+    }
   }
   for (final HourArc arc in arcs) {
     (byTrack[HourArc.track] ??= <_Slot>[]).add(
       _Slot(
         'hour-${arc.hour}',
-        arc.middle,
+        _Pivot(arc.middle),
         HourArc.track,
         (arc.end - arc.start) / 2 * HourArc.track + HourArc.half,
         fixed: true,
       ),
     );
   }
+  _spread(byTrack, gap: DialFace.beadGap);
 
-  for (final MapEntry<double, List<_Slot>>(key: track, value: onTrack)
-      in byTrack.entries) {
+  return <String, BeadPlacement>{
+    for (final _Slot s in slots)
+      s.id: BeadPlacement(
+        angle: s.angle,
+        track: s.track,
+        radius: s.radius,
+        stacked: s.stacked,
+      ),
+  };
+}
+
+// How far out each bead of one event sits, the first on the first track and
+// each next touching the one before. A stack that would cross the rim starts
+// further in, and one too deep for the face closes up.
+List<double> stackTracks(List<double> radii) {
+  const double step = 16;
+  final List<double> gaps = <double>[
+    for (int i = 0; i + 1 < radii.length; i++)
+      max(step, radii[i] + radii[i + 1] + 1),
+  ];
+  final double depth = gaps.fold(0, (double a, double b) => a + b);
+  final double rim = DialFace.disc - radii.last;
+  final double hub = DialFace.hub + 6 + radii.first;
+  double at = min(DialFace.tracks.first, rim - depth);
+  double squeeze = 1;
+  if (at < hub) {
+    at = hub;
+    squeeze = (rim - hub) / depth;
+  }
+  return <double>[at, for (final double g in gaps) at += g * squeeze];
+}
+
+// Pushes neighbours on each track apart until their edges are [gap] apart,
+// fixed slots holding still.
+void _spread(Map<double, List<_Slot>> byTrack, {required double gap}) {
+  for (final List<_Slot> onTrack in byTrack.values) {
     onTrack.sort((_Slot a, _Slot b) => a.angle.compareTo(b.angle));
-    void separate(_Slot p, _Slot q, double angleGap) {
-      final double need = p.radius + q.radius + DialFace.beadGap;
-      final double gap = angleGap * track;
-      if (gap < need && !(p.fixed && q.fixed)) {
-        final double push = (need - gap) / track;
-        p.angle -= q.fixed ? push : (p.fixed ? 0 : push / 2);
-        q.angle += p.fixed ? push : (q.fixed ? 0 : push / 2);
-      }
+  }
+  void separate(double track, _Slot p, _Slot q, double angleGap) {
+    final double need = p.radius + q.radius + gap;
+    final double there = angleGap * track;
+    if (there < need && !(p.fixed && q.fixed) && !identical(p.pivot, q.pivot)) {
+      final double push = (need - there) / track;
+      p.pivot.angle -= q.fixed ? push : (p.fixed ? 0 : push / 2);
+      q.pivot.angle += p.fixed ? push : (q.fixed ? 0 : push / 2);
     }
+  }
 
-    for (int pass = 0; pass < 8; pass++) {
+  // Track by track within a pass, since a stack is on more than one.
+  for (int pass = 0; pass < 8; pass++) {
+    for (final MapEntry<double, List<_Slot>>(key: track, value: onTrack)
+        in byTrack.entries) {
       for (int i = 0; i + 1 < onTrack.length; i++) {
         separate(
+          track,
           onTrack[i],
           onTrack[i + 1],
           onTrack[i + 1].angle - onTrack[i].angle,
@@ -172,15 +251,19 @@ Map<String, BeadPlacement> layoutBeads(
       // across 00.
       if (onTrack.length > 1) {
         separate(
+          track,
           onTrack.last,
           onTrack.first,
           onTrack.first.angle + 2 * pi - onTrack.last.angle,
         );
       }
     }
+  }
 
-    // A pass pushes a bead the whole way off each arc in turn, so one that
-    // fits between neither would end up overlapping only the second.
+  // A pass pushes a bead the whole way off each arc in turn, so one that
+  // fits between neither would end up overlapping only the second.
+  for (final MapEntry<double, List<_Slot>>(key: track, value: onTrack)
+      in byTrack.entries) {
     final int n = onTrack.length;
     for (int i = 0; n >= 3 && i < n; i++) {
       final _Slot s = onTrack[i];
@@ -193,26 +276,110 @@ Map<String, BeadPlacement> layoutBeads(
           before.angle + before.radius / track - (i == 0 ? 2 * pi : 0);
       final double to =
           after.angle - after.radius / track + (i == n - 1 ? 2 * pi : 0);
-      if ((to - from) * track < 2 * (s.radius + DialFace.beadGap)) {
-        s.angle = (from + to) / 2;
+      if ((to - from) * track < 2 * (s.radius + gap)) {
+        s.pivot.angle = (from + to) / 2;
       }
     }
   }
+}
 
-  return <String, BeadPlacement>{
-    for (final _Slot s in slots)
-      s.id: BeadPlacement(angle: s.angle, track: s.track, radius: s.radius),
-  };
+// Shared by the beads of a stack, which move as one.
+class _Pivot {
+  _Pivot(this.angle);
+
+  double angle;
 }
 
 class _Slot {
-  _Slot(this.id, this.angle, this.track, this.radius, {this.fixed = false});
+  _Slot(
+    this.id,
+    this.pivot,
+    this.track,
+    this.radius, {
+    this.fixed = false,
+    this.stacked = false,
+  });
 
   final String id;
-  double angle;
+  final _Pivot pivot;
   final double track;
   final double radius;
   final bool fixed;
+  final bool stacked;
+
+  double get angle => pivot.angle;
+}
+
+// A dot on the rim: a meal, at its time.
+abstract final class RimDot {
+  static const double radius = 4;
+  // The ground cut round it, so that it stands off the rim and the spokes.
+  static const double halo = 6;
+}
+
+// The angle of each rim dot by id, at its minute, moved along the rim only as
+// far as its neighbours need to be told apart.
+Map<String, double> layoutRimDots(Map<String, double> minutes) {
+  final List<_Slot> slots = <_Slot>[
+    for (final MapEntry<String, double>(key: id, value: minute)
+        in minutes.entries)
+      _Slot(id, _Pivot(dialAngle(minute)), DialFace.disc, RimDot.radius),
+  ];
+  _spread(<double, List<_Slot>>{DialFace.disc: slots}, gap: 2);
+  return <String, double>{for (final _Slot s in slots) s.id: s.angle};
+}
+
+// A session's stretch of the rim, from [minute] for [minutes], with round
+// ends whose centres are [start] and [end]. A short one is drawn long enough
+// to read as a stretch, and none crosses midnight, where the face begins
+// again.
+class RimArc {
+  factory RimArc(double minute, double minutes) {
+    final double drawn = max(minutes, shortest);
+    final double from = min(minute, minutesPerDay - drawn);
+    return RimArc._(dialAngle(from), dialAngle(from + drawn));
+  }
+
+  const RimArc._(this.start, this.end);
+
+  static const double shortest = 12;
+  static const double width = 9;
+  static const double hollow = 5;
+  static const double halo = 13;
+
+  final double start;
+  final double end;
+
+  double get middle => (start + end) / 2;
+
+  Rect get bounds {
+    Rect all = Rect.fromCircle(
+      center: dialPoint(start, DialFace.disc),
+      radius: width / 2,
+    );
+    for (int i = 1; i <= 8; i++) {
+      all = all.expandToInclude(
+        Rect.fromCircle(
+          center: dialPoint(start + (end - start) * i / 8, DialFace.disc),
+          radius: width / 2,
+        ),
+      );
+    }
+    return all;
+  }
+
+  // From [point] to the nearest of the arc's centre line.
+  double distanceTo(Offset point) {
+    final double angle = atan2(point.dy, point.dx);
+    final double along = (angle - start) % (2 * pi);
+    if (along <= end - start) {
+      return (point.distance - DialFace.disc).abs();
+    }
+    return min(
+      (point - dialPoint(start, DialFace.disc)).distance,
+      (point - dialPoint(end, DialFace.disc)).distance,
+    );
+  }
 }
 
 // Where a bead's time label goes, relative to the bead's centre: toward the

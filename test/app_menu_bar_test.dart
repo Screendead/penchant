@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/vice.dart';
+import 'package:tracker/homepage.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
-import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/tally_row.dart';
 import 'package:tracker/writes/log_one.dart';
@@ -46,9 +46,7 @@ Future<FakeTrackerWrites> _pump(
       child: MaterialApp(
         builder: (BuildContext context, Widget? child) =>
             AppMenuBar(child: child!),
-        home: Scaffold(
-          body: withToday ? const ViceTracker() : const SizedBox.shrink(),
-        ),
+        home: withToday ? const Homepage() : const Scaffold(),
       ),
     ),
   );

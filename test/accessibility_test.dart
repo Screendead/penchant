@@ -15,7 +15,6 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/trends/trends_chart.dart';
-import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/tally_row.dart';
@@ -95,7 +94,7 @@ void main() {
       WidgetTester tester,
     ) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
-      await _pump(tester, _day(_three, [2, 0, 1]), const ViceTracker());
+      await _pump(tester, _day(_three, [2, 0, 1]), const Homepage());
 
       final String summary = tester
           .widget<DayDial>(find.byType(DayDial))
@@ -115,12 +114,12 @@ void main() {
       WidgetTester tester,
     ) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
-      await _pump(tester, _day(_three, [2, 0, 1]), const ViceTracker());
+      await _pump(tester, _day(_three, [2, 0, 1]), const Homepage());
 
       expect(find.bySemanticsLabel('coffee, 2 items'), findsOneWidget);
       expect(find.bySemanticsLabel('beer, 0 items'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^2\$')), findsNothing);
-      // The last row can sit below the fold, above the Trends peek.
+      // The last row can sit below the fold.
       for (final Vice vice in _three) {
         expect(
           find.byTooltip(logOneLabel(vice), skipOffstage: false),
@@ -136,7 +135,7 @@ void main() {
     ) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       _usePhone(tester);
-      await _pump(tester, _day(_three, [2, 0, 1]), const ViceTracker());
+      await _pump(tester, _day(_three, [2, 0, 1]), const Homepage());
 
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
       semantics.dispose();
@@ -156,7 +155,7 @@ void main() {
             fakeActivity('coffee', 1, _today.add(const Duration(hours: 9))),
           ]),
         ),
-        const ViceTracker(),
+        const Homepage(),
       );
       await openTrends(tester);
 
@@ -301,7 +300,7 @@ void main() {
         WidgetTester tester,
       ) async {
         _usePhone(tester, textScale: textScale);
-        await _pump(tester, _day(_longNamed, [4, 0, 0]), const ViceTracker());
+        await _pump(tester, _day(_longNamed, [4, 0, 0]), const Homepage());
         expect(tester.takeException(), isNull);
 
         // Top to bottom: equal creation times list by id.
@@ -329,7 +328,7 @@ void main() {
         WidgetTester tester,
       ) async {
         _usePhone(tester, textScale: textScale);
-        await _pump(tester, _day(_three, [2, 0, 1]), const ViceTracker());
+        await _pump(tester, _day(_three, [2, 0, 1]), const Homepage());
         expect(tester.takeException(), isNull);
 
         for (int i = 0; i < 8; i++) {
@@ -383,7 +382,7 @@ void main() {
             (ViceActivityGraphQuery query) =>
                 AsyncData(<ViceActivity>[fakeActivity('coffee', 1200, _today)]),
           ),
-          const ViceTracker(),
+          const Homepage(),
         );
         await openTrends(tester);
         expect(tester.takeException(), isNull);

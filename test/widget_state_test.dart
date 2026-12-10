@@ -26,7 +26,7 @@ import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/widgets/day_dial.dart';
-import 'package:tracker/vice_tracker.dart';
+import 'package:tracker/widgets/day_picker.dart';
 import 'package:tracker/widgets/time_dial.dart';
 import 'package:tracker/widgets/undo_bar.dart';
 
@@ -226,17 +226,25 @@ void main() {
     testWidgets('Today moves on to the new day', (WidgetTester tester) async {
       final DateTime yesterday = addDays(today, -1);
       final _FakeToday clock = _FakeToday(yesterday);
-      await _pump(
-        tester,
-        todayOverrides(clock),
-        const Scaffold(body: ViceTracker()),
+      await _pump(tester, todayOverrides(clock), const Homepage());
+      expect(
+        find.descendant(
+          of: find.byType(DayPicker),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
       );
-      expect(find.text('Today'), findsOneWidget);
 
       clock.moveTo(today);
       await tester.pump();
 
-      expect(find.text('Today'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(DayPicker),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Yesterday'), findsNothing);
       expect(tester.widget<DayDial>(find.byType(DayDial)).day, today);
       expect(requestedDays.last, today);
@@ -246,11 +254,7 @@ void main() {
       WidgetTester tester,
     ) async {
       final _FakeToday clock = _FakeToday(today);
-      await _pump(
-        tester,
-        todayOverrides(clock),
-        const Scaffold(body: ViceTracker()),
-      );
+      await _pump(tester, todayOverrides(clock), const Homepage());
       await tester.tap(find.byTooltip('Previous day'));
       await tester.pump();
       expect(find.text('Yesterday'), findsOneWidget);
@@ -290,7 +294,7 @@ void main() {
               fakeActivity(coffee.id, 3, next.copyWith(minute: 30)),
             ]);
           }),
-        ], const Scaffold(body: ViceTracker()));
+        ], const Homepage());
         await openTrends(tester);
         expect(queries.last.end, next);
 

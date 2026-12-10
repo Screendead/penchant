@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:tracker/account/claude_access.dart';
@@ -302,44 +303,66 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
     final PhotoSource? source = ref.read(photoSourceProvider);
     if (source != null && source.takesDrops) {
       _drops = source.dropped.listen((PhotoPick pick) {
-        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        if (mounted && _inFront) {
           _take(pick);
         }
       });
     }
-    // Words from Siri: prefilled and sent; left in the composer if busy.
-    ref.listenManual<CoachWords?>(coachWordsReadyProvider, (_, _) {
-      _whenInFront(() {
-        final String? words = takeCoachWords(ref);
-        if (words == null) return;
-        _text.text = words;
-        _send();
-      });
-    }, fireImmediately: true);
-    ref.listenManual<String?>(coachDraftProvider, (_, String? next) {
-      if (next == null) return;
-      _whenInFront(() {
-        final String? draft = ref.read(coachDraftProvider.notifier).take();
-        if (draft == null) return;
-        _text.value = TextEditingValue(
-          text: draft,
-          selection: TextSelection.collapsed(offset: draft.length),
-        );
+    for (final ProviderListenable<Object?> asked
+        in <ProviderListenable<Object?>>[
+          coachWordsReadyProvider,
+          coachDraftProvider,
+          coachPhotoAskProvider,
+        ]) {
+      ref.listenManual<Object?>(asked, (_, _) => _whenInFront(_takeAsked));
+    }
+  }
+
+  /// What another page asked of the conversation, each taken once: words from
+  /// Siri, prefilled and sent, or left in the composer if busy; a draft; a
+  /// photo.
+  void _takeAsked() {
+    if (takeCoachWords(ref) case final String words) {
+      _text.text = words;
+      _send();
+    }
+    if (ref.read(coachDraftProvider.notifier).take() case final String draft) {
+      _text.value = TextEditingValue(
+        text: draft,
+        selection: TextSelection.collapsed(offset: draft.length),
+      );
+      _focus.requestFocus();
+    }
+    if (ref.read(coachPhotoAskProvider.notifier).take()) {
+      final PhotoSource? source = ref.read(photoSourceProvider);
+      if (source == null) {
         _focus.requestFocus();
+      } else {
+        unawaited(_attach(source));
+      }
+    }
+  }
+
+  /// Under no other page, and the place the app's shell shows: it keeps a
+  /// hidden one mounted, with its tickers off.
+  bool get _inFront =>
+      (ModalRoute.of(context)?.isCurrent ?? true) &&
+      TickerMode.valuesOf(context).enabled;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Asked for before this was in sight: as it was first built, or a frame
+    // before the shell shows the place, as after a debrief's Reply.
+    if (_inFront) _whenInFront(_takeAsked);
+    // Nothing goes on listening or speaking once another place shows.
+    if (!TickerMode.valuesOf(context).enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _voice.sending();
+        unawaited(_voice.setTalk(false));
       });
-    }, fireImmediately: true);
-    ref.listenManual<bool>(coachPhotoAskProvider, (_, bool asked) {
-      if (!asked) return;
-      _whenInFront(() {
-        if (!ref.read(coachPhotoAskProvider.notifier).take()) return;
-        final PhotoSource? source = ref.read(photoSourceProvider);
-        if (source == null) {
-          _focus.requestFocus();
-        } else {
-          unawaited(_attach(source));
-        }
-      });
-    }, fireImmediately: true);
+    }
   }
 
   /// Runs [act] after this frame if this conversation is the one in front,
@@ -347,7 +370,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
   void _whenInFront(VoidCallback act) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (!_inFront) return;
       act();
     });
   }

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:tracker/data/day.dart';
+import 'package:tracker/homepage.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/usage_series.dart';
 import 'package:tracker/data/vice.dart';
@@ -27,7 +28,7 @@ import 'package:tracker/trends/trends_chart.dart';
 import 'package:tracker/trends/trends_day.dart';
 import 'package:tracker/trends/trends_sheet.dart';
 import 'package:tracker/trends/weekday_grid.dart';
-import 'package:tracker/vice_tracker.dart';
+import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
@@ -90,7 +91,7 @@ Future<void> _pump(
       ],
       child: MaterialApp(
         theme: appTheme(Brightness.light),
-        home: const Scaffold(body: ViceTracker()),
+        home: const Homepage(),
         onGenerateRoute: generateRoute,
       ),
     ),
@@ -140,12 +141,6 @@ void _expectApart(List<Element> labels) {
   }
 }
 
-double _opacityOf(WidgetTester tester, Finder finder) => tester
-    .widget<Opacity>(
-      find.ancestor(of: finder, matching: find.byType(Opacity)).first,
-    )
-    .opacity;
-
 void main() {
   setUpAll(loadRenderFonts);
 
@@ -166,17 +161,13 @@ void main() {
         find.bySemanticsLabel('Trends. Coffee, last 30 days: 0.3 drinks a day'),
         findsOneWidget,
       );
-      // The chart is built only once the sheet leaves its peek.
-      expect(find.byType(LineChart), findsNothing);
-      expect(_opacityOf(tester, find.byType(LogButton)), 1);
-      expect(find.semantics.byLabel(LogButton.label), findsOneWidget);
+      expect(find.byType(TrendsSheet), findsNothing);
 
       await openTrends(tester);
       expect(find.byType(LineChart), findsOneWidget);
-      expect(_opacityOf(tester, find.byType(LogButton)), 0);
-      // Under the open sheet Log stays in the widget tree, out of reach.
-      expect(find.semantics.byLabel(LogButton.label), findsNothing);
-      expect(find.byType(LogButton).hitTestable(), findsNothing);
+      // The sheet covers Today, which is not read out; the bar stays.
+      expect(find.semantics.byLabel(RegExp('^Trends. Coffee')), findsNothing);
+      expect(find.byType(LogButton).hitTestable(), findsOneWidget);
       expect(
         find.bySemanticsLabel(RegExp('^Daily totals of Coffee')),
         findsOneWidget,
@@ -184,15 +175,15 @@ void main() {
 
       await tester.tap(find.byTooltip(TrendsSheet.closeLabel));
       await tester.pumpAndSettle();
-      expect(find.byType(LineChart), findsNothing);
-      expect(_opacityOf(tester, find.byType(LogButton)), 1);
+      expect(find.byType(TrendsSheet), findsNothing);
+      expect(find.text('Coffee · last 30 days'), findsOneWidget);
       semantics.dispose();
     });
 
-    testWidgets('a new text size or window height moves the peek without '
-        'an error, and Log stays on its edge', (WidgetTester tester) async {
+    testWidgets('a new text size or window height under the open sheet lays '
+        'out without an error', (WidgetTester tester) async {
       _usePhone(tester);
-      await _pump(tester, <ViceActivity>[_daysAgo(0, 1)], open: false);
+      await _pump(tester, <ViceActivity>[_daysAgo(0, 1)]);
 
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       await tester.pumpAndSettle();
@@ -200,69 +191,88 @@ void main() {
       tester.view.physicalSize = const Size(375 * 2, 800 * 2);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(
-        tester.getCenter(find.byType(LogButton)).dy,
-        moreOrLessEquals(
-          tester.getTopLeft(inTrends(find.byType(Material)).first).dy,
-          epsilon: 1,
-        ),
-      );
+      await tester.tap(find.byTooltip(TrendsSheet.closeLabel));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendsSheet), findsNothing);
     });
 
-    testWidgets('a drag up opens it', (WidgetTester tester) async {
+    testWidgets('a pull up on the strip opens it once the page is at its '
+        'end, and a short one falls back', (WidgetTester tester) async {
       _usePhone(tester);
       await _pump(tester, <ViceActivity>[_daysAgo(0, 1)], open: false);
+      final Finder strip = find.byType(TrendsStrip);
+      await tester.ensureVisible(strip);
+      await tester.pumpAndSettle();
 
-      await tester.drag(
-        inTrends(find.text(TrendsSheet.title)),
-        const Offset(0, -500),
+      final Offset at = tester.getCenter(strip);
+      await tester.timedDragFrom(
+        at,
+        const Offset(0, -60),
+        const Duration(seconds: 2),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendsSheet), findsNothing);
+
+      await tester.timedDragFrom(
+        at,
+        const Offset(0, -400),
+        const Duration(milliseconds: 600),
       );
       await tester.pumpAndSettle();
       expect(find.byTooltip(TrendsSheet.closeLabel), findsOneWidget);
       expect(find.byType(LineChart), findsOneWidget);
+
+      // A pull down is never the sheet's.
+      await tester.tap(find.byTooltip(TrendsSheet.closeLabel));
+      await tester.pumpAndSettle();
+      await tester.drag(strip, const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendsSheet), findsNothing);
     });
 
-    testWidgets('works from a keyboard: Enter on the peek opens it with focus '
-        'on Close, Escape closes it back to the peek, and Today takes no '
+    testWidgets('works from a keyboard: Enter on the strip opens it with focus '
+        'on Close, Escape closes it back to the strip, and Today takes no '
         'focus meanwhile', (WidgetTester tester) async {
       _usePhone(tester);
       await _pump(tester, <ViceActivity>[_daysAgo(0, 1)], open: false);
       FocusNode? focused() => FocusManager.instance.primaryFocus;
-      bool inPeek() => focused()?.debugLabel == 'Trends peek';
+      bool inStrip() => focused()?.debugLabel == 'Trends strip';
 
-      for (int i = 0; i < 40 && !inPeek(); i++) {
+      for (int i = 0; i < 40 && !inStrip(); i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
       }
-      expect(inPeek(), isTrue);
+      expect(inStrip(), isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(LineChart), findsOneWidget);
       expect(focused()?.debugLabel, TrendsSheet.closeLabel);
 
-      // Tab stays among the sheet's controls and the Log button is gone.
+      // Tab stays in the sheet and the bar, never Today under it.
       for (int i = 0; i < 30; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
+        bool under(Finder type) => find
+            .ancestor(
+              of: find.byElementPredicate(
+                (Element e) => identical(e, focused()!.context),
+              ),
+              matching: type,
+            )
+            .evaluate()
+            .isNotEmpty;
         expect(
-          find
-              .ancestor(
-                of: find.byElementPredicate(
-                  (Element e) => identical(e, focused()!.context),
-                ),
-                matching: find.byType(TrendsSheet),
-              )
-              .evaluate(),
-          isNotEmpty,
-          reason: 'focus left the sheet at tab ${i + 1}',
+          under(find.byType(TrendsSheet)) || under(find.byType(PlaceBar)),
+          isTrue,
+          reason: 'focus went under the sheet at tab ${i + 1}',
         );
       }
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(LineChart), findsNothing);
-      expect(focused()?.debugLabel, 'Trends peek');
+      expect(focused()?.debugLabel, 'Trends strip');
     });
   });
 
@@ -386,8 +396,8 @@ void main() {
       await _pump(tester, <ViceActivity>[_daysAgo(12, 6), _daysAgo(3, 3)]);
 
       expect(find.text('last 30 days'), findsOneWidget);
-      // The tile's, and the peek's under the open sheet.
-      expect(find.text('0.3'), findsNWidgets(2));
+      // The tile's, and the one the sheet rose from, faded under it.
+      expect(inTrends(find.text('0.3')), findsNWidgets(2));
       expect(find.text('per day'), findsOneWidget);
       expect(
         find.text(
@@ -917,7 +927,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: appTheme(Brightness.light),
-          home: const Scaffold(body: ViceTracker()),
+          home: const Homepage(),
           onGenerateRoute: generateRoute,
         ),
       ),
@@ -962,7 +972,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: appTheme(Brightness.light),
-          home: const Scaffold(body: ViceTracker()),
+          home: const Homepage(),
         ),
       ),
     );
@@ -1141,7 +1151,7 @@ Future<void> _pumpWithHealth(
       ],
       child: MaterialApp(
         theme: appTheme(Brightness.light),
-        home: const Scaffold(body: ViceTracker()),
+        home: const Homepage(),
         onGenerateRoute: generateRoute,
       ),
     ),
