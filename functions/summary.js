@@ -32,4 +32,33 @@ function summarise(activities) {
   return vices;
 }
 
-module.exports = { summarise, typicalQuantity };
+const PAGE = 500;
+// 20,000 entries a user in 90 days; past it the summary covers the newest.
+const MAX_PAGES = 40;
+
+// One query a user over the window, paged on the activities (ownerID asc,
+// createdAt desc) index the app's day query already uses. createdAt is selected
+// because startAfter reads the ordering field from the last snapshot.
+async function recentActivities(db, uid, since) {
+  const rows = [];
+  let last = null;
+  for (let pages = 0; pages < MAX_PAGES; pages++) {
+    let q = db
+      .collection('activities')
+      .where('ownerID', '==', uid)
+      .where('createdAt', '>=', since)
+      .orderBy('createdAt', 'desc')
+      .select('viceID', 'quantity', 'createdAt')
+      .limit(PAGE);
+    if (last) q = q.startAfter(last);
+    const page = await q.get();
+    for (const doc of page.docs) {
+      rows.push({ viceID: doc.get('viceID'), quantity: doc.get('quantity') });
+    }
+    if (page.size < PAGE) return { rows, truncated: false };
+    last = page.docs[page.size - 1];
+  }
+  return { rows, truncated: true };
+}
+
+module.exports = { recentActivities, summarise, typicalQuantity };
