@@ -277,7 +277,10 @@ function anthropicClient(timeout = 8000) {
   return anthropic;
 }
 
+// London is where the app calls; us-central1 answers only builds from before
+// it did, and goes once none is left.
 const CALLABLE = {
+  region: ['europe-west2', 'us-central1'],
   serviceAccount: 'note-reader@screendead-vice-tracker.iam.gserviceaccount.com',
   maxInstances: 2,
   timeoutSeconds: 15,
