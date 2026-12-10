@@ -4,10 +4,11 @@ import 'package:tracker/train/coach/chat_page.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/home/coach_inbox.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
-/// Train's Coach place: the conversation with the coach. To open it with
+/// The Coach place: what waits on the person, then the conversation. To open it with
 /// the keyboard up and words waiting, call
 /// `ref.read(coachDraftProvider.notifier).request(draft)` and then
 /// `shell.onPlace(TrainPlace.coach)`; from a page with no shell,
@@ -23,16 +24,21 @@ class CoachPlace extends ConsumerWidget {
     final CoachState? state = ref.watch(coachStateProvider).value;
     return TrainScaffold(
       place: TrainPlace.coach,
-      onPlace: shell.onPlace,
       onSettings: shell.onSettings,
-      waiting: shell.waiting,
-      onBack: shell.onBack,
       subtitle: !callable
           ? 'Off'
           : (state?.runsPlan ?? false)
           ? 'Runs your plan'
           : 'Changes your plan when you ask',
-      body: const CoachConversation(),
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            CoachInbox(room: box.maxHeight),
+            const Expanded(child: CoachConversation()),
+          ],
+        ),
+      ),
     );
   }
 }

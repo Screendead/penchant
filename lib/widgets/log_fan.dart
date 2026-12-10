@@ -15,23 +15,31 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/writes/log_one.dart';
 
 typedef FanHabit = ({Vice vice, HabitMark mark});
 
-// The one primary action on Today: a tap opens a fan of the habits. A tap on
-// a wedge logs one now, a hold opens the record dialog with that habit, and a
-// press on the button dragged onto a wedge logs it on release.
+/// A disc, for the bar and the narrow rail, or a pill with its word.
+enum LogButtonLook { disc, pill }
+
+// The app's one Log button: a tap opens a fan of the habits, then Food. A tap
+// on a wedge logs one now, a hold opens the record dialog with that habit,
+// and a press on the button dragged onto a wedge logs it on release.
 class LogButton extends StatefulWidget {
   const LogButton({
     super.key,
     required this.habits,
     required this.onLog,
     required this.onRecord,
+    required this.onFood,
     this.onSay,
+    this.look = LogButtonLook.disc,
   });
 
+  final LogButtonLook look;
   final List<FanHabit> habits;
+  final VoidCallback onFood;
   // Opens Say it to log from the fan's hub; null hides it.
   final VoidCallback? onSay;
   // [from] is where the bead leaves from, in global coordinates.
@@ -43,6 +51,9 @@ class LogButton extends StatefulWidget {
   static const String hint = 'Tap to log now · hold for amount and time';
   static const String sayIt = 'Say it';
   static const String sayItLabel = 'Say it to log';
+  static const String food = 'Food';
+  static const String foodLabel = 'Log food';
+  static const String word = 'Log';
 
   @override
   State<LogButton> createState() => _LogButtonState();
@@ -61,7 +72,12 @@ class _LogButtonState extends State<LogButton> {
   }
 
   void _open() {
-    if (_fan != null || widget.habits.isEmpty) {
+    if (_fan != null) {
+      return;
+    }
+    // With no habit to choose, food is all there is to log.
+    if (widget.habits.isEmpty) {
+      widget.onFood();
       return;
     }
     final _FanRoute fan = _FanRoute(
@@ -69,6 +85,7 @@ class _LogButtonState extends State<LogButton> {
       habits: widget.habits,
       onLog: widget.onLog,
       onRecord: widget.onRecord,
+      onFood: widget.onFood,
       onSay: widget.onSay,
     );
     _fan = fan;
@@ -82,7 +99,11 @@ class _LogButtonState extends State<LogButton> {
   void _onDown(PointerDownEvent event) {
     _down = event.position;
     _moved = false;
-    _open();
+    // A sheet takes its place under the finger at once; the fan is meant to
+    // be dragged onto.
+    if (widget.habits.isNotEmpty) {
+      _open();
+    }
   }
 
   void _onMove(PointerMoveEvent event) {
@@ -102,6 +123,10 @@ class _LogButtonState extends State<LogButton> {
     final _FanRoute? fan = _fan;
     _down = null;
     if (fan == null || !_moved) {
+      if (widget.habits.isEmpty &&
+          _anchor().inflate(8).contains(event.position)) {
+        _open();
+      }
       return;
     }
     final int? slot = fan.slotAt(event.position);
@@ -123,6 +148,7 @@ class _LogButtonState extends State<LogButton> {
         for (final FanHabit h in widget.habits)
           CustomSemanticsAction(label: logOneLabel(h.vice)): () =>
               widget.onLog(h.vice, _anchor().center),
+        const CustomSemanticsAction(label: LogButton.foodLabel): widget.onFood,
       },
       child: FocusableActionDetector(
         actions: <Type, Action<Intent>>{
@@ -139,34 +165,54 @@ class _LogButtonState extends State<LogButton> {
           onPointerUp: _onUp,
           onPointerCancel: (_) => _down = null,
           child: ExcludeSemantics(
-            child: Container(
-              width: DialSize.logButton,
-              height: DialSize.logButton,
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                shape: BoxShape.circle,
-                // A ring of the ground cuts the button out of what is
-                // behind it.
-                border: Border.all(
-                  color: scheme.surface,
-                  width: 6,
-                  strokeAlign: BorderSide.strokeAlignOutside,
-                ),
-                boxShadow: DialShadows.logButton(Theme.of(context).brightness),
-              ),
-              child: Center(
-                child: StrokeIcon(
-                  DialGlyph.plus,
-                  size: 28,
-                  color: scheme.onPrimary,
-                ),
-              ),
-            ),
+            child: widget.look == LogButtonLook.pill
+                ? _pill(scheme)
+                : SizedBox.square(
+                    dimension: DialSize.logButton,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: StrokeIcon(
+                          DialGlyph.plus,
+                          size: 25,
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),
     );
   }
+
+  Widget _pill(ColorScheme scheme) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      decoration: ShapeDecoration(
+        color: scheme.primary,
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          StrokeIcon(DialGlyph.plus, size: 18, color: scheme.onPrimary),
+          const SizedBox(width: 8),
+          Text(
+            LogButton.word,
+            style: DialTypeScale.label.copyWith(
+              color: scheme.onPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _FanRoute extends PopupRoute<void> {
@@ -175,18 +221,22 @@ class _FanRoute extends PopupRoute<void> {
     required this.habits,
     required this.onLog,
     required this.onRecord,
+    required this.onFood,
     this.onSay,
-  }) : slots = fanSlots(habits);
+  }) : slots = fanSlots(habits, others: 1);
 
   final Rect anchor;
   final List<FanHabit> habits;
   final ({List<FanHabit> shown, bool more}) slots;
   final void Function(Vice vice, Offset from) onLog;
   final void Function(Vice? vice) onRecord;
+  final VoidCallback onFood;
   final VoidCallback? onSay;
   final ValueNotifier<int?> hot = ValueNotifier<int?>(null);
 
-  int get count => slots.shown.length + (slots.more ? 1 : 0);
+  // The habits, More when there are others, then Food.
+  int get count => slots.shown.length + (slots.more ? 1 : 0) + 1;
+  bool isFood(int slot) => slot == count - 1;
 
   // Set by the page once laid out: the fan's centre and scale, globally.
   Offset centre = Offset.zero;
@@ -202,7 +252,9 @@ class _FanRoute extends PopupRoute<void> {
     if (navigator?.canPop() ?? false) {
       navigator!.pop();
     }
-    if (vice != null && !hold) {
+    if (isFood(slot)) {
+      onFood();
+    } else if (vice != null && !hold) {
       onLog(vice, from);
     } else {
       onRecord(vice);
@@ -305,18 +357,12 @@ class _FanPageState extends State<_FanPage>
     final MediaQueryData media = MediaQuery.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors colors = DialColors.of(context);
-    final double scale = min(
-      1,
-      (media.size.width / 2 - 8) / (FanGeometry.outer + 16),
+    final (:Offset centre, :double scale) = fanPlace(
+      route.anchor,
+      media.size,
+      inset: media.padding.top,
     );
     final double reach = FanGeometry.outer * scale;
-    final Offset centre = Offset(
-      route.anchor.center.dx,
-      max(
-        route.anchor.center.dy - FanGeometry.lift,
-        media.padding.top + reach + 56,
-      ),
-    );
     route
       ..centre = centre
       ..scale = scale;
@@ -359,10 +405,17 @@ class _FanPageState extends State<_FanPage>
                 ),
               ),
               Positioned(
-                left: DialSpace.m,
-                right: DialSpace.m,
-                // The mock-up's: 222 above the fan's centre at full size.
-                top: centre.dy - reach - 70,
+                // Centred over the fan, in as much width as both sides have.
+                left: max(
+                  DialSpace.m,
+                  2 * centre.dx - media.size.width + DialSpace.m,
+                ),
+                right: max(
+                  DialSpace.m,
+                  media.size.width - 2 * centre.dx + DialSpace.m,
+                ),
+                // Clear of the spokes' tips, growing up with the text size.
+                bottom: media.size.height - (centre.dy - reach - 32),
                 child: Center(child: _Hint(scheme: scheme)),
               ),
               AnimatedBuilder(
@@ -428,30 +481,27 @@ class _FanPageState extends State<_FanPage>
                     button: true,
                     label: 'Close',
                     excludeSemantics: true,
-                    // The Log button turned to paper: the same halo and drop.
+                    // The Log button turned to paper, in its own shape.
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: scheme.surface,
-                          width: 6,
-                          strokeAlign: BorderSide.strokeAlignOutside,
-                        ),
-                        boxShadow: DialShadows.logButton(
+                      decoration: ShapeDecoration(
+                        shape: const StadiumBorder(),
+                        shadows: DialShadows.logButton(
                           Theme.of(context).brightness,
                         ),
                       ),
                       child: Material(
                         color: scheme.surfaceContainerLow,
-                        shape: const CircleBorder(),
+                        shape: StadiumBorder(
+                          side: BorderSide(color: colors.line),
+                        ),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: close,
-                          customBorder: const CircleBorder(),
+                          customBorder: const StadiumBorder(),
                           child: Center(
                             child: StrokeIcon(
                               DialGlyph.close,
-                              size: 28,
+                              size: 25,
                               color: scheme.onSurface,
                             ),
                           ),
@@ -479,7 +529,7 @@ class _FanPageState extends State<_FanPage>
     final _FanRoute route = widget.route;
     final double v = _wedge(k);
     final double box = (FanGeometry.outer + 8) * scale;
-    final double rise = (route.anchor.center.dy - centre.dy) * (1 - v);
+    final Offset rise = (route.anchor.center - centre) * (1 - v);
     final FanHabit? habit = k < route.slots.shown.length
         ? route.slots.shown[k]
         : null;
@@ -492,7 +542,7 @@ class _FanPageState extends State<_FanPage>
         child: Transform(
           alignment: Alignment.center,
           transform: Matrix4.identity()
-            ..translateByDouble(0, rise, 0, 1)
+            ..translateByDouble(rise.dx, rise.dy, 0, 1)
             ..rotateZ(-14 * pi / 180 * (1 - v))
             ..scaleByDouble(
               (0.2 + 0.8 * v) * (hot ? 1.04 : 1),
@@ -501,7 +551,10 @@ class _FanPageState extends State<_FanPage>
               1,
             ),
           child: _Wedge(
-            key: ValueKey<String>('fan-wedge-${habit?.vice.id ?? 'more'}'),
+            key: ValueKey<String>(
+              'fan-wedge-${route.isFood(k) ? 'food' : habit?.vice.id ?? 'more'}',
+            ),
+            food: route.isFood(k),
             index: k,
             count: n,
             scale: scale,
@@ -531,8 +584,10 @@ class _Wedge extends StatefulWidget {
     required this.labels,
     required this.onTap,
     required this.onHold,
+    this.food = false,
   });
 
+  final bool food;
   final int index;
   final int count;
   final double scale;
@@ -563,12 +618,17 @@ class _WedgeState extends State<_Wedge> {
     final DialColors colors = DialColors.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final Vice? vice = habit?.vice;
-    final String name = vice?.name ?? 'More';
+    final bool food = widget.food;
+    final String name = food ? LogButton.food : vice?.name ?? 'More';
     final String detail = vice == null
         ? 'all habits'
         : _Wedge.amount(vice.units);
     final double chord =
-        2 * FanGeometry.label * scale * sin(pi / max(count, 2)) * 0.9;
+        2 *
+        FanGeometry.labelRadius(count) *
+        scale *
+        sin(pi / max(count, 2)) *
+        0.9;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -578,7 +638,11 @@ class _WedgeState extends State<_Wedge> {
 
         return Semantics(
           button: true,
-          label: vice == null ? 'More habits' : logOneLabel(vice),
+          label: food
+              ? LogButton.foodLabel
+              : vice == null
+              ? 'More habits'
+              : logOneLabel(vice),
           hint: vice == null ? null : 'Hold to set amount and time',
           onTap: onTap,
           onLongPress: onHold,
@@ -636,12 +700,18 @@ class _WedgeState extends State<_Wedge> {
                       fill: habit == null
                           ? scheme.surfaceContainerLow
                           : colors.habit(habit.mark),
-                      rim: habit == null
+                      rim: food
+                          ? scheme.onSurface
+                          : habit == null
                           ? colors.line
                           : colors
                                 .habitInk(habit.mark)
                                 .withValues(alpha: colors.bead.rimAlpha),
-                      rimWidth: habit == null ? 1 : colors.bead.rimWidth,
+                      rimWidth: food
+                          ? 1.5
+                          : habit == null
+                          ? 1
+                          : colors.bead.rimWidth,
                       gap: scheme.surface,
                       focus: _focused ? scheme.primary : null,
                     ),
@@ -649,18 +719,29 @@ class _WedgeState extends State<_Wedge> {
                       children: <Widget>[
                         Positioned(
                           left: label.dx - width / 2,
-                          top: label.dy - 18 * scale,
+                          // The mock-up sets the two lines a little high.
+                          top: label.dy - 3.5 - 60,
+                          height: 120,
                           width: width,
                           child: MediaQuery(
                             data: MediaQuery.of(
                               context,
                             ).copyWith(textScaler: labels),
                             child: Column(
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
+                                if (food)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 2),
+                                    child: TrainIcon(
+                                      TrainGlyph.food,
+                                      size: 18,
+                                      color: scheme.onSurface,
+                                    ),
+                                  ),
                                 Text(
                                   name,
-                                  maxLines: 1,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
                                   // A long name steps down, as the mock-up's
@@ -673,19 +754,20 @@ class _WedgeState extends State<_Wedge> {
                                         : colors.wedgeInk,
                                   ),
                                 ),
-                                Text(
-                                  detail,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: DialTypeScale.monoM.copyWith(
-                                    fontSize: 11,
-                                    height: 1.3,
-                                    color: habit == null
-                                        ? colors.muted
-                                        : colors.wedgeInk,
+                                if (!food)
+                                  Text(
+                                    detail,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: DialTypeScale.monoM.copyWith(
+                                      fontSize: 11,
+                                      height: 1.3,
+                                      color: habit == null
+                                          ? colors.muted
+                                          : colors.wedgeInk,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),

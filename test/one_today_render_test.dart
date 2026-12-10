@@ -1,0 +1,615 @@
+// The app's shell and its one Today as built, for a look beside the stills
+// Jack picked (docs/pitch/round-26, design B): every state of the day, the
+// Log fan and the other places in the bar and the rail. Skipped unless a
+// directory is given:
+//   flutter test test/one_today_render_test.dart --dart-define=RENDER_DIR=<dir>
+// Add --dart-define=RENDER_ONLY=<name> for one scene.
+@Tags(<String>['render'])
+library;
+
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:clock/clock.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/data/sealed.dart';
+import 'package:tracker/data/unit.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/homepage.dart';
+import 'package:tracker/main.dart' show generateRoute;
+import 'package:tracker/providers/offline_provider.dart';
+import 'package:tracker/providers/tracker_writes_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/providers/vice_activity_history_provider.dart';
+import 'package:tracker/say_it/entry_reader.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart';
+import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/live/live_workout.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/plan.dart';
+import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/watch_workouts.dart';
+import 'package:tracker/trends/trends_sheet.dart';
+import 'package:tracker/widgets/day_dial.dart';
+import 'package:tracker/widgets/log_fan.dart';
+
+import 'fake_sealer.dart';
+import 'fake_writes.dart';
+import 'fakes.dart';
+import 'render_fonts.dart';
+import 'shell_harness.dart';
+import 'train_food_ui_fixtures.dart' show food, meal, oats, of, skyr, soya;
+
+const String _dir = String.fromEnvironment('RENDER_DIR');
+const String _only = String.fromEnvironment('RENDER_ONLY');
+
+// The pitch's Wednesday, at 15:30.
+final DateTime _today = DateTime(2026, 12, 9);
+DateTime _at(int hour, int minute, {int back = 0}) =>
+    DateTime(_today.year, _today.month, _today.day - back, hour, minute);
+final DateTime _now = _at(15, 30);
+
+Vice _habit(
+  String name,
+  int order, {
+  Unit unit = Unit.item,
+  String? many,
+  String? one,
+}) => Vice(
+  id: name.toLowerCase(),
+  name: name,
+  unit: unit,
+  unitLabel: many,
+  unitSingular: one,
+  ownerID: ownerID,
+  createdAt: Timestamp.fromDate(DateTime.utc(2026, 1, order)),
+  archived: false,
+);
+
+final List<Vice> _five = <Vice>[
+  _habit('Coffee', 1, many: 'cups', one: 'cup'),
+  _habit('Junk food', 2),
+  _habit('Alcohol', 3, unit: Unit.drink),
+  _habit('Late nights', 4, unit: Unit.time),
+  _habit('Energy drinks', 5, many: 'cans', one: 'can'),
+];
+final List<Vice> _nine = <Vice>[
+  ..._five,
+  _habit('Scrolling before I get out of bed', 6, unit: Unit.minute),
+  _habit('Biting nails', 7, unit: Unit.time),
+  _habit('Takeaway', 8),
+  _habit('Online shopping', 9, unit: Unit.time),
+];
+
+typedef _Entry = (String, int, int, int);
+
+const List<_Entry> _pitch = <_Entry>[
+  ('late nights', 0, 40, 1),
+  ('coffee', 7, 40, 1),
+  ('coffee', 10, 45, 1),
+  ('energy drinks', 14, 10, 1),
+  ('junk food', 14, 10, 1),
+];
+final List<_Entry> _heavy = <_Entry>[
+  ..._pitch,
+  ('coffee', 8, 5, 2),
+  ('biting nails', 8, 20, 1),
+  ('scrolling before i get out of bed', 7, 5, 35),
+  ('biting nails', 9, 15, 1),
+  ('biting nails', 9, 40, 1),
+  ('coffee', 11, 30, 1),
+  ('takeaway', 12, 50, 1),
+  ('online shopping', 13, 15, 1),
+  ('biting nails', 13, 45, 1),
+  ('coffee', 14, 30, 1),
+  ('biting nails', 15, 5, 1),
+];
+
+List<ViceActivity> _entries(List<_Entry> of, DateTime day) => <ViceActivity>[
+  for (final (String habit, int hour, int minute, int n) in of)
+    if (DateTime(day.year, day.month, day.day, hour, minute) case final at
+        when !at.isAfter(_now))
+      fakeActivity(habit, n, at),
+];
+
+List<ViceActivity> _history(ViceActivityGraphQuery q) {
+  int seed = q.viceID.length * 7919;
+  int next(int bound) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return (seed >> 8) % bound;
+  }
+
+  return <ViceActivity>[
+    for (DateTime d = q.start; d.isBefore(q.end); d = addDays(d, 1))
+      for (int i = next(3); i >= 0; i--)
+        fakeActivity(q.viceID, 1, d.add(Duration(hours: 7 + i * 3 + next(3)))),
+  ];
+}
+
+final Food _wrap = food('Chicken wrap', const <Nutrient, double>{
+  Nutrient.kcal: 230,
+  Nutrient.proteinG: 12,
+}, serving: 220);
+final Food _flatWhite = food(
+  'Flat white',
+  const <Nutrient, double>{
+    Nutrient.kcal: 45,
+    Nutrient.proteinG: 2.6,
+    Nutrient.caffeineMg: 40,
+  },
+  unit: FoodUnit.ml,
+  serving: 200,
+);
+
+List<LoggedMeal> _meals(DateTime day) => <LoggedMeal>[
+  meal('porridge${day.day}', day, 'Porridge with skyr', <MealItem>[
+    of(oats, 60),
+    of(skyr, 150),
+    of(soya, 1, AmountUnit.serving),
+  ], time: '08:10'),
+  meal('lunch${day.day}', day, 'Chicken wrap', <MealItem>[
+    of(_wrap, 220),
+  ], time: '13:05'),
+  meal('white${day.day}', day, 'Flat white', <MealItem>[
+    of(_flatWhite, 200),
+  ], time: '15:10'),
+];
+
+TrainingProfile _profile({
+  int? startWeek = 6,
+  Set<int> weekdays = const <int>{1, 2, 3, 5, 6},
+}) => TrainingProfile(
+  weekSetAt: DateTime(2026, 12, 7, 8),
+  startedOn: DateTime(2026, 11, 2),
+  birthYear: 1990,
+  startWeek: startWeek,
+  weekdays: weekdays,
+  equipment: const <Equipment>{Equipment.dumbbells},
+  bodyKg: 72,
+);
+
+List<ScheduledSession> _ahead(TrainingProfile p, [DateTime? from]) => upcoming(
+  profile: p,
+  logs: const <SessionLog>[],
+  readiness: const Readiness.unknown(),
+  now: from ?? _now,
+);
+
+SessionLog _done(
+  ScheduledSession s,
+  String id, {
+  required DateTime from,
+  int minutes = 42,
+  SessionOutcome outcome = SessionOutcome.done,
+  bool answered = true,
+}) => SessionLog(
+  id: id,
+  sessionKey: s.plan.key,
+  plannedFor: startOfDay(s.at),
+  outcome: outcome,
+  startedAt: outcome == SessionOutcome.skipped ? null : from,
+  loggedAt: from.add(Duration(minutes: minutes)),
+  effort: answered && outcome != SessionOutcome.skipped ? 13 : null,
+  feltNextDay: answered ? Felt.values.first : null,
+  served: snapshotOf(s.plan)?.forLog,
+  ref: s.ref,
+  results: <SetLog>[
+    for (int i = 0; i < 12; i++) SetLog(step: 1 + i ~/ 3, reps: 10, kg: 12.5),
+  ],
+);
+
+final TrainingProfile _p = _profile();
+final TrainingProfile _resting = _profile(weekdays: const <int>{1, 2, 4, 5});
+// Yesterday's and Monday's, yesterday's with its next-morning check open.
+final List<SessionLog> _earlier = <SessionLog>[
+  _done(
+    _ahead(_p, _at(6, 0, back: 1)).first,
+    'tue',
+    from: _at(18, 5, back: 1),
+    answered: false,
+  ),
+  _done(_ahead(_p, _at(6, 0, back: 2)).first, 'mon', from: _at(18, 0, back: 2)),
+];
+
+List<StoredMessage> _said(
+  String words, {
+  CoachTrigger? trigger,
+  DateTime? at,
+}) => <StoredMessage>[
+  StoredMessage(
+    'm1',
+    CoachMessage(
+      role: MessageRole.coach,
+      at: at ?? _at(8, 0),
+      trigger: trigger ?? CoachTrigger.message,
+      text: words,
+    ),
+  ),
+];
+final List<StoredMessage> _line = _said(
+  'Take the 12.5s and stop two short of failure.',
+);
+
+CoachState _owing(TrainingProfile p) => CoachState(
+  intake: IntakeState(finishedAt: DateTime(2026, 11, 20)),
+  ledger: <LedgerEntry>[
+    LedgerEntry(
+      ref: SessionRef(addDays(_today, -4), 1),
+      snapshot: snapshotOf(
+        weekSessions(
+          6,
+          equipment: p.equipment,
+          cardio: p.cardio,
+        ).firstWhere((SessionPlan s) => s.kind != SessionKind.strength),
+      ),
+      closedAt: addDays(_today, -3),
+    ),
+  ],
+  closedThrough: addDays(_today, -1),
+);
+final CoachState _settled = CoachState(
+  intake: IntakeState(finishedAt: DateTime(2026, 11, 20)),
+  closedThrough: addDays(_today, -1),
+);
+
+const Size _phone = Size(390, 844);
+const Size _mac = Size(1280, 800);
+
+class _Scene {
+  const _Scene({
+    this.habits,
+    this.entries = _pitch,
+    this.fed = true,
+    this.profile,
+    this.trained = true,
+    this.logs,
+    this.coach,
+    this.chat,
+    this.coachOn = true,
+    this.place = TrainPlace.today,
+    this.size = _phone,
+    this.scale = 1,
+    this.looks = const <Brightness>[Brightness.light],
+    this.offline = false,
+    this.full = false,
+    this.then,
+  });
+
+  final List<Vice>? habits;
+  final List<_Entry> entries;
+  final bool fed;
+  final TrainingProfile? profile;
+  final bool trained;
+  final List<SessionLog>? logs;
+  final CoachState? coach;
+  final List<StoredMessage>? chat;
+  final bool coachOn;
+  final TrainPlace place;
+  final Size size;
+  final double scale;
+  final List<Brightness> looks;
+  final bool offline;
+  // At the height that shows all of the page.
+  final bool full;
+  final Future<void> Function(WidgetTester tester)? then;
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(seconds: 2));
+}
+
+Future<void> _toEnd(WidgetTester tester) async {
+  await tester.drag(find.byType(DayDial), const Offset(0, -1200));
+  await _settle(tester);
+}
+
+Future<void> _openFan(WidgetTester tester) async {
+  await tester.tap(find.byType(LogButton));
+  await _settle(tester);
+}
+
+Future<void> _openTrends(WidgetTester tester) async {
+  await tester.ensureVisible(find.byType(TrendsStrip));
+  await _settle(tester);
+  await tester.tap(find.byType(TrendsStrip));
+  await _settle(tester);
+}
+
+Future<void> _yesterday(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Previous day'));
+  await _settle(tester);
+}
+
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(Homepage.menuKey));
+  await _settle(tester);
+}
+
+final List<SessionLog> _doneToday = <SessionLog>[
+  _done(_ahead(_p).first, 'today', from: _at(14, 35), minutes: 41),
+  ..._earlier,
+];
+
+final Map<String, _Scene> _scenes = <String, _Scene>{
+  'today': const _Scene(looks: Brightness.values),
+  'today-end': const _Scene(looks: Brightness.values, then: _toEnd),
+  'today-mac': const _Scene(size: _mac, looks: Brightness.values),
+  'today-large': const _Scene(scale: 2, full: true),
+  'today-large-top': const _Scene(scale: 2),
+  'today-pro-max': const _Scene(size: Size(440, 956)),
+  'today-se': const _Scene(size: Size(375, 667)),
+  'today-320': const _Scene(size: Size(320, 568)),
+  'today-ipad': const _Scene(size: Size(820, 1180)),
+  'today-880': const _Scene(size: Size(880, 720)),
+  'today-850': const _Scene(size: Size(850, 720)),
+  'today-1050': const _Scene(size: Size(1050, 720)),
+  'today-landscape': const _Scene(size: Size(956, 440)),
+  'today-mac-large': const _Scene(size: _mac, scale: 2),
+  'today-1728': const _Scene(size: Size(1728, 1050)),
+  'nine': _Scene(habits: _nine, entries: _heavy, full: true),
+  'nine-mac': _Scene(habits: _nine, entries: _heavy, size: _mac),
+  'empty': const _Scene(
+    entries: <_Entry>[],
+    fed: false,
+    looks: Brightness.values,
+  ),
+  'yesterday': const _Scene(then: _yesterday, looks: Brightness.values),
+  'new-person': const _Scene(
+    habits: <Vice>[],
+    entries: <_Entry>[],
+    fed: false,
+    trained: false,
+  ),
+  'no-habits': const _Scene(habits: <Vice>[], entries: <_Entry>[]),
+  'no-train': const _Scene(trained: false, full: true),
+  'offline': const _Scene(offline: true),
+  'done': _Scene(
+    logs: _doneToday,
+    chat: _said(
+      'Every set landed inside the range and the last squats still moved '
+      'well. That is the sign to step the load up next time.',
+      trigger: CoachTrigger.afterSession,
+      at: _at(15, 20),
+    ),
+    looks: Brightness.values,
+  ),
+  'done-unanswered': _Scene(
+    logs: <SessionLog>[
+      _done(_ahead(_p).first, 'today', from: _at(14, 35), answered: false),
+    ],
+    chat: const <StoredMessage>[],
+  ),
+  'skipped': _Scene(
+    logs: <SessionLog>[
+      _done(
+        _ahead(_p).first,
+        'today',
+        from: _at(14, 35),
+        outcome: SessionOutcome.skipped,
+      ),
+    ],
+  ),
+  'rest': _Scene(profile: _resting, logs: const <SessionLog>[]),
+  'rest-owed': _Scene(
+    profile: _resting,
+    logs: const <SessionLog>[],
+    coach: _owing(_resting),
+  ),
+  'nothing-planned': _Scene(
+    logs: const <SessionLog>[],
+    coach: CoachState(
+      runsPlan: true,
+      intake: IntakeState(finishedAt: DateTime(2026, 11, 20)),
+      weeks: <AuthoredWeek>[
+        for (final int w in const <int>[0, 7])
+          AuthoredWeek(
+            weekStart: addDays(_today, w - 2),
+            sessions: const <PlannedSession>[],
+            setAt: _at(8, 0, back: 2),
+          ),
+      ],
+    ),
+  ),
+  'placement': _Scene(profile: _profile(startWeek: null)),
+  'coach-off': const _Scene(coachOn: false, chat: <StoredMessage>[]),
+  'fan': const _Scene(then: _openFan, looks: Brightness.values),
+  'fan-nine': _Scene(habits: _nine, then: _openFan),
+  'fan-large': const _Scene(then: _openFan, scale: 2),
+  'fan-mac': const _Scene(size: _mac, then: _openFan),
+  'fan-880': const _Scene(size: Size(880, 720), then: _openFan),
+  'trends': const _Scene(then: _openTrends, looks: Brightness.values),
+  'menu': const _Scene(then: _openMenu),
+  'menu-mac': const _Scene(size: _mac, then: _openMenu),
+  'plan': const _Scene(place: TrainPlace.plan, looks: Brightness.values),
+  'plan-new': const _Scene(place: TrainPlace.plan, trained: false),
+  'plan-mac': const _Scene(place: TrainPlace.plan, size: _mac),
+  'progress': const _Scene(place: TrainPlace.progress),
+  'coach': _Scene(
+    place: TrainPlace.coach,
+    coach: _owing(_p),
+    looks: Brightness.values,
+  ),
+  'coach-mac': _Scene(place: TrainPlace.coach, coach: _owing(_p), size: _mac),
+  'coach-large': _Scene(place: TrainPlace.coach, coach: _owing(_p), scale: 2),
+};
+
+class _Reader implements EntryReader {
+  const _Reader();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+List<Override> _overrides(_Scene s) {
+  final User user = FakeUser(ownerID);
+  final List<SessionLog> logs = !s.trained
+      ? const <SessionLog>[]
+      : s.logs ?? _earlier;
+  return <Override>[
+    userProvider.overrideWith((Ref ref) => Stream<User?>.value(user)),
+    // Unanswered, an empty list of habits is not yet a new account, whose
+    // onboarding would show instead.
+    offlineProvider.overrideWithValue(
+      s.habits?.isEmpty ?? false
+          ? const AsyncLoading<bool>()
+          : AsyncData<bool>(s.offline),
+    ),
+    trackerWritesProvider.overrideWithValue(FakeTrackerWrites()),
+    memoryJournal(),
+    sealerProvider.overrideWithValue(FakeSealer()),
+    ...shellOverrides(
+      place: s.place,
+      habits: s.habits ?? _five,
+      days: (DateTime day) => _entries(s.entries, day),
+      graph: _history,
+    ),
+    trainingProfileProvider.overrideWithValue(
+      AsyncData<TrainingProfile?>(s.trained ? s.profile ?? _p : null),
+    ),
+    sessionLogsProvider.overrideWithValue(AsyncData<List<SessionLog>>(logs)),
+    everySessionLogProvider.overrideWithValue(
+      AsyncData<List<SessionLog>>(logs),
+    ),
+    coachStateProvider.overrideWithValue(
+      AsyncData<CoachState?>(s.trained ? s.coach ?? _settled : null),
+    ),
+    mealsProvider.overrideWithValue(
+      AsyncData<List<LoggedMeal>>(<LoggedMeal>[
+        if (s.fed)
+          for (final int back in const <int>[0, 1])
+            ..._meals(addDays(_today, -back)),
+      ]),
+    ),
+    coachMessagesProvider.overrideWithValue(
+      AsyncData<List<StoredMessage>>(
+        s.trained ? s.chat ?? _line : const <StoredMessage>[],
+      ),
+    ),
+    coachCallProvider.overrideWithValue(
+      s.coachOn
+          ? (Map<String, Object?> data, Duration timeout) async => null
+          : null,
+    ),
+    entryReaderProvider.overrideWith(
+      (Ref ref, EntryMode mode) => const _Reader(),
+    ),
+    readinessProvider.overrideWithValue(const Readiness.unknown()),
+    claudeAllowedProvider.overrideWithValue(s.coachOn),
+    watchWorkoutsProvider.overrideWithValue(null),
+    liveWorkoutProvider.overrideWithValue(null),
+  ];
+}
+
+void main() {
+  setUpAll(loadRenderFonts);
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
+  for (final MapEntry<String, _Scene>(key: name, value: scene)
+      in _scenes.entries) {
+    for (final Brightness look in scene.looks) {
+      testWidgets('one Today, $name, ${look.name}', (
+        WidgetTester tester,
+      ) async {
+        final Size size = scene.size;
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = size * 2;
+        if (size.width < 500 && size.height > 800) {
+          tester.view.padding = const FakeViewPadding(
+            top: 47 * 2,
+            bottom: 34 * 2,
+          );
+        } else if (size.height < 500) {
+          tester.view.padding = const FakeViewPadding(
+            left: 62 * 2,
+            right: 62 * 2,
+            bottom: 21 * 2,
+          );
+        }
+        tester.platformDispatcher.platformBrightnessTestValue = look;
+        tester.platformDispatcher.textScaleFactorTestValue = scene.scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final GlobalKey frame = GlobalKey();
+
+        await withClock(Clock.fixed(_now), () async {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: _overrides(scene),
+              child: RepaintBoundary(
+                key: frame,
+                child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: appTheme(Brightness.light),
+                  darkTheme: appTheme(Brightness.dark),
+                  onGenerateRoute: generateRoute,
+                  builder: (BuildContext context, Widget? child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(alwaysUse24HourFormat: true),
+                    child: child!,
+                  ),
+                  home: const Homepage(),
+                ),
+              ),
+            ),
+          );
+          await _settle(tester);
+          if (scene.full) {
+            final double more = tester
+                .stateList<ScrollableState>(find.byType(Scrollable))
+                .fold(
+                  0,
+                  (double most, ScrollableState s) =>
+                      s.position.maxScrollExtent > most
+                      ? s.position.maxScrollExtent
+                      : most,
+                );
+            tester.view.physicalSize =
+                Size(size.width, size.height + more + 140) * 2;
+            await _settle(tester);
+          }
+          await scene.then?.call(tester);
+        });
+
+        await tester.runAsync(() async {
+          final ui.Image image =
+              await (frame.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary)
+                  .toImage(pixelRatio: 2);
+          final ByteData? png = await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          await File(
+            '$_dir/$name-${look.name}.png',
+          ).writeAsBytes(png!.buffer.asUint8List());
+        });
+      }, skip: _dir.isEmpty || (_only.isNotEmpty && _only != name));
+    }
+  }
+}

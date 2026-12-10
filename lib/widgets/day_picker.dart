@@ -54,9 +54,12 @@ class DayPicker extends StatelessWidget {
     final List<Widget> parts = <Widget>[
       Text(dayWord(day, today), style: type.displayM.copyWith(height: 1.2)),
       Text(
-        dayPillDate(day, today),
+        // The row is shared with the menu on a phone, and Yesterday needs no
+        // weekday.
+        daysBetween(day, today) == 1
+            ? formatShortDay(day)
+            : dayPillDate(day, today),
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: DialTypeScale.bodyS.copyWith(
           fontSize: 14,
           fontWeight: FontWeight.w500,
@@ -77,24 +80,21 @@ class DayPicker extends StatelessWidget {
         children: <Widget>[...parts, chevron],
       );
     }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Flexible(
-          child: Row(
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
-            children: <Widget>[
-              parts[0],
-              const SizedBox(width: 8),
-              Flexible(child: parts[1]),
-            ],
+            children: <Widget>[parts[0], const SizedBox(width: 8), parts[1]],
           ),
-        ),
-        const SizedBox(width: 8),
-        chevron,
-      ],
+          const SizedBox(width: 8),
+          chevron,
+        ],
+      ),
     );
   }
 

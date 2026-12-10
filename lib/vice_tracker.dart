@@ -5,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/ask/ask_from_siri.dart';
-import 'package:tracker/say_it/entry_reader.dart';
-import 'package:tracker/say_it/entry_words_page.dart';
 import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/providers/show_day_provider.dart';
 import 'package:tracker/formats.dart';
@@ -34,6 +32,19 @@ import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/notes/day_note_route.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
+import 'package:tracker/homepage.dart' show TodayHeader;
+import 'package:tracker/data/dial_layout.dart' show DialFace;
+import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/train/food/meal.dart' show LoggedMeal;
+import 'package:tracker/train/food/ui/food_day.dart' show FoodDay;
+import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/home/day_line.dart';
+import 'package:tracker/train/home/day_sessions.dart';
+import 'package:tracker/train/home/home_actions.dart';
+import 'package:tracker/train/home/home_providers.dart';
+import 'package:tracker/train/home/today_session.dart';
+import 'package:tracker/train/home/train_place.dart';
+import 'package:tracker/train/ui/train_scaffold.dart';
 import 'package:tracker/trends/trends_sheet.dart';
 import 'package:tracker/weekly_review_page.dart';
 import 'package:tracker/widget_bridge/entry_prompt.dart';
@@ -44,7 +55,7 @@ import 'package:tracker/widgets/day_picker.dart';
 import 'package:tracker/widgets/guest_expiry_banner.dart';
 import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/last_night_line.dart';
-import 'package:tracker/widgets/log_fan.dart';
+import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/sync_status.dart';
 import 'package:tracker/widgets/tally_row.dart';
@@ -60,35 +71,34 @@ import 'package:tracker/widgets/urge_sheet.dart';
 import 'package:tracker/writes/answer_check_in.dart';
 import 'package:tracker/writes/note_urge.dart';
 
-// Today: the day as a 24-hour dial, a tally for each habit with a + that logs
-// one now, the Trends sheet peeking below them, and the Log button and its fan
-// docked on the sheet's edge.
+// Today: the day as a 24-hour dial with its meals and sessions on the rim,
+// the line of the day's figures, a tally for each habit with a + that logs
+// one now, the day's training, and Trends at the end of the page.
 class ViceTracker extends ConsumerStatefulWidget {
-  const ViceTracker({super.key});
+  const ViceTracker({super.key, this.focusNode});
 
-  static const String noHabits =
-      'No habits yet. Add one from Habits in the menu.';
+  // The shell gives Today the keyboard back through it.
+  final FocusNode? focusNode;
 
-  // From this width Today and Trends sit side by side, Trends as a pane.
-  static const double splitWidth = 900;
+  static const String noHabits = 'No habits yet';
+  static const String addHabit = 'Add a habit';
 
-  // Room below a snackbar for the Log button: on the sheet's peek, or at the
-  // foot of Today's column in the split view.
-  static double logClearance(BuildContext context, {bool split = false}) =>
-      split
-      ? _splitLogInset(context) + DialSize.logButton + DialSpace.xs
-      : TrendsSheet.peekHeight(context) +
-            DialSize.logButton / 2 +
-            6 +
-            DialSpace.xs;
+  // Beside the rail, Today and Trends sit side by side from this width, Trends
+  // as a pane: any window with a rail but a phone's on its side.
+  static const double splitWidth = trainWideFrom - PlaceRail.narrowWidth;
 
-  static double _splitLogInset(BuildContext context) =>
-      max(DialSpace.m, MediaQuery.paddingOf(context).bottom);
-
-  // Today's column in the split view: 504 at the 1200 pt default window.
+  // Today's column in the split view: 422 at the 1200 pt default window.
   static double splitColumnWidth(double width) =>
       (width * 0.42).clamp(400.0, splitColumnMax);
   static const double splitColumnMax = 720;
+
+  // Today's content on a window too narrow to split.
+  static const double columnMax = 600;
+
+  // The dial's side on a phone: the mock-up's 308 at 390 x 844, growing with
+  // the screen, and on a short one still most of its width.
+  static double dialSide(double width, double height) =>
+      min(width * 0.79, max(280.0, height * 0.443)).clamp(0.0, splitDialMax);
 
   // The split view's dial grows with the window's height to this.
   static const double splitDialMax = 480;
@@ -106,13 +116,24 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
   final DraggableScrollableController _sheet = DraggableScrollableController();
   late final SheetPosition _position = SheetPosition(_sheet);
 
+  // The Trends sheet over the page, or null while it is only the strip at the
+  // page's end. [from] is where the strip's top was, as a share of the
+  // sheet's height, for the sheet to rise from and fall back to.
+  ({double from, bool pulled, bool keys})? _trends;
+  bool _risen = false;
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _stripKey = GlobalKey(debugLabel: 'Trends strip');
+  final GlobalKey _sheetArea = GlobalKey(debugLabel: 'Trends sheet area');
+  final FocusNode _stripFocus = FocusNode(debugLabel: 'Trends strip');
+
   late final TodayLogTarget _logTarget = ref.read(todayLogTargetProvider);
 
   @override
   void initState() {
     super.initState();
-    _logTarget.add(_logNow);
+    _logTarget.add(_log);
     _logTarget.addUrge(_urge);
+    _position.addListener(_onSheet);
     pinnedDay =
         PageStorage.maybeOf(context)?.readState(context, identifier: _storageID)
             as DateTime?;
@@ -193,10 +214,12 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
 
   @override
   void dispose() {
-    _logTarget.remove(_logNow);
+    _logTarget.remove(_log);
     _logTarget.removeUrge(_urge);
     _position.dispose();
     _sheet.dispose();
+    _scroll.dispose();
+    _stripFocus.dispose();
     super.dispose();
   }
 
@@ -219,16 +242,80 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     _selectDay(addDays(shown.isAfter(today) ? today : shown, days));
   }
 
-  // A log is always now, so a past day gives way to today to show it.
-  void _log(Vice vice, Offset? from) {
+  bool get _shown => ref.read(trainPlaceProvider) == TrainPlace.today;
+
+  // Back to Today, with every page over it closed: where a notice's tap lands
+  // before it opens what it is about.
+  void _toToday() => showPlace(Navigator.of(context), ref, TrainPlace.today);
+
+  // A log is always now, so a past day gives way to today to show it. [from]
+  // is where its bead leaves from; with the dial out of sight it has nowhere
+  // to fly to.
+  void _log(Vice vice, {Offset? from}) {
     if (pinnedDay != null) {
       _selectDay(ref.read(todayProvider));
     }
-    logOne(ref, context, vice, from: from);
+    logOne(ref, context, vice, from: _shown && _trends == null ? from : null);
   }
 
-  // From a key or the menu bar, which have no bead to fly in.
-  void _logNow(Vice vice) => _log(vice, null);
+  double? _stripTop() {
+    final RenderObject? strip = _stripKey.currentContext?.findRenderObject();
+    final RenderObject? area = _sheetArea.currentContext?.findRenderObject();
+    if (strip is! RenderBox || area is! RenderBox) return null;
+    final double top = strip.localToGlobal(Offset.zero, ancestor: area).dy;
+    return (1 - top / area.size.height).clamp(0.05, 0.9);
+  }
+
+  void _openTrends({bool pulled = false}) {
+    if (_trends != null) return;
+    setState(() {
+      _risen = false;
+      _trends = (
+        from: _stripTop() ?? 0.2,
+        pulled: pulled,
+        keys: _stripFocus.hasFocus,
+      );
+    });
+  }
+
+  // The sheet is back where the strip is: the strip takes over.
+  void _onSheet() {
+    final ({double from, bool pulled, bool keys})? trends = _trends;
+    if (trends == null) return;
+    final double p = TrendsSheet.openness(_sheet, trends.from);
+    if (p > 0.01) {
+      _risen = true;
+    } else if (_risen && p <= 0.0005) {
+      final bool keys =
+          FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+      setState(() => _trends = null);
+      if (keys) _stripFocus.requestFocus();
+    }
+  }
+
+  void _pullTrends(double dy) {
+    if (_trends == null) {
+      _openTrends(pulled: true);
+      return;
+    }
+    final double? height = _sheetArea.currentContext?.size?.height;
+    if (_sheet.isAttached && height != null && height > 0) {
+      _sheet.jumpTo((_sheet.size - dy / height).clamp(_trends!.from, 1.0));
+    }
+  }
+
+  void _pulledTrends(double velocity) {
+    final ({double from, bool pulled, bool keys})? trends = _trends;
+    if (trends == null || !_sheet.isAttached) return;
+    final bool open = velocity.abs() > 300
+        ? velocity < 0
+        : TrendsSheet.openness(_sheet, trends.from) > 0.2;
+    if (!open && !_risen) {
+      setState(() => _trends = null);
+      return;
+    }
+    unawaited(TrendsSheet.moveTo(context, _sheet, open ? 1 : trends.from));
+  }
 
   // An urge is noted now, so a past day gives way to today, as a log does.
   void _urge(Vice vice) {
@@ -275,7 +362,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         );
         return;
       }
-      Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+      _toToday();
       final UrgeOutcome? outcome = switch (pending.action) {
         NudgeAction.urgePassed => UrgeOutcome.passed,
         NudgeAction.urgeStillThere => UrgeOutcome.stillThere,
@@ -323,7 +410,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         if (ref.read(pendingCheckInProvider.notifier).answered(pending.id)) {
           return;
         }
-        Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+        _toToday();
         unawaited(
           CheckInSheet.show(
             context,
@@ -362,7 +449,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         return;
       }
       ref.read(pendingNudgeLogProvider.notifier).clear();
-      Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+      _toToday();
       _record(null);
     });
   }
@@ -377,9 +464,8 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         return;
       }
       ref.read(pendingWeeklyReviewProvider.notifier).clear();
-      Navigator.of(context)
-        ..popUntil((Route<dynamic> r) => r.isFirst)
-        ..pushNamed(WeeklyReviewPage.route);
+      _toToday();
+      Navigator.of(context).pushNamed(WeeklyReviewPage.route);
     });
   }
 
@@ -394,7 +480,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         return;
       }
       ref.read(pendingExperimentProvider.notifier).clear();
-      Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+      _toToday();
       _selectDay(ref.read(todayProvider));
     });
   }
@@ -411,7 +497,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         return;
       }
       ref.read(pendingShowDayProvider.notifier).clear();
-      Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+      _toToday();
       final DateTime today = ref.read(todayProvider);
       _selectDay(pending.isAfter(today) ? today : startOfDay(pending));
     });
@@ -428,9 +514,8 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         return;
       }
       ref.read(pendingDayNoteProvider.notifier).clear();
-      Navigator.of(context)
-        ..popUntil((Route<dynamic> r) => r.isFirst)
-        ..pushNamed(dayNoteRoute(pending));
+      _toToday();
+      Navigator.of(context).pushNamed(dayNoteRoute(pending));
     });
   }
 
@@ -445,7 +530,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         return;
       }
       ref.read(pendingEntryPromptProvider.notifier).clear();
-      Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+      _toToday();
       unawaited(openEntryPrompt(context, ref, prompt));
     });
   }
@@ -486,24 +571,12 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     );
     final List<Vice>? listed = vicesValue.value;
 
-    // With no habits there is nothing to draw, whatever the day's query did;
-    // archived ones still open in Trends.
+    // The tallies have nothing to show and the dial no bead to come; the
+    // day's food and training are still there.
     final bool noHabits =
         !vicesValue.hasError && listed != null && listed.isEmpty;
-    if (noHabits && (allVices == null || allVices.isEmpty)) {
-      return const InfoBox(message: ViceTracker.noHabits);
-    }
-
-    if (vicesValue.error ?? activitiesValue.error case final Object error) {
-      return InfoBox(
-        message: loadErrorMessage('this day', error),
-        isError: true,
-        onRetry: () {
-          ref.invalidate(viceListForUserProvider, asReload: true);
-          ref.invalidate(viceActivityDayForUserProvider, asReload: true);
-        },
-      );
-    }
+    final Object? error =
+        vicesValue.error ?? (noHabits ? null : activitiesValue.error);
 
     final Map<String, HabitMark> marks = habitMarks(
       allVices ?? listed ?? const <Vice>[],
@@ -551,6 +624,29 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             <DateTime>[for (final DialEntry e in entries) e.at],
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
           );
+    final bool h24 = MediaQuery.alwaysUse24HourFormatOf(context);
+    final FoodDay? food = ref.watch(foodDayProvider(day));
+    final TrainHome? training = ref.watch(trainHomeProvider).value;
+    final TrainActions act = TrainActions(ref, context);
+    final List<RimMark> rim = <RimMark>[
+      if (training != null)
+        ...sessionMarks(
+          sessionsOn(training, day),
+          alwaysUse24HourFormat: h24,
+          onTap: (DaySession s) => openDaySession(act, s, today),
+        ),
+      if (food != null)
+        ...mealMarks(
+          food,
+          hasBead: (_) => false,
+          alwaysUse24HourFormat: h24,
+          onTap: (LoggedMeal m) =>
+              unawaited(FoodPage.open(context, day: day, meal: m.id)),
+        ),
+    ];
+    final String? spoken = summary == null
+        ? null
+        : <String>[summary, ?DayDial.marksSummary(rim)].join(' ');
     final DialColors colors = DialColors.of(context);
     // A running experiment: its strip on the days it covers and the day
     // before it starts, and the evening shaded on its "none" days.
@@ -603,228 +699,188 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
         ? plan.fromHour * 60
         : null;
 
+    // Between the header and the Trends strip, in either layout.
+    List<Widget> content(double side) => <Widget>[
+      ?guestBanner,
+      const RecoveryKeyCard(),
+      const BackupOfferCard(),
+      ?experimentStrip,
+      if (night != null && nightVice != null && day == today)
+        NightStrip(night: night, vice: nightVice, mark: markOf(nightVice)),
+      if (error != null)
+        InfoBox(
+          message: loadErrorMessage('this day', error),
+          isError: true,
+          onRetry: () {
+            ref.invalidate(viceListForUserProvider, asReload: true);
+            ref.invalidate(viceActivityDayForUserProvider, asReload: true);
+          },
+        )
+      else ...<Widget>[
+        // The dial's geometry is drawn for its 320 pt size, so another size
+        // is that one scaled.
+        // The line below takes the strip under its lowest numeral.
+        Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1 - DayLine.overlap / side,
+          child: SizedBox.square(
+            dimension: side,
+            child: FittedBox(
+              child: SizedBox.square(
+                dimension: DialFace.side,
+                child: DayDial(
+                  day: day,
+                  today: today,
+                  entries: entries,
+                  marks: rim,
+                  habitless: noHabits,
+                  semanticsLabel: spoken,
+                  offline: offline,
+                  storedTypicals: storedTypicals,
+                  onBeadTap: _openEntry,
+                  shadeFromMinute: shadeFrom,
+                  onSwipe: (int days) => _selectDay(addDays(day, days)),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (offline && !noHabits && entries != null && entries.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: DialSpace.xs),
+            child: Text(
+              ClearDay.offlineBody,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.clearInk),
+            ),
+          ),
+        DayLine(day: day),
+        PendingDayNote(selectedDate: day),
+        if (day == today) const LastNightLine(),
+        const SizedBox(height: 6),
+        if (noHabits)
+          const _AddHabit()
+        else if (vices == null)
+          const Padding(
+            padding: EdgeInsets.all(DialSpace.m),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else
+          TallyGrid(
+            children: <Widget>[
+              for (final Vice vice in vices)
+                TallyRow(
+                  key: ValueKey<String>('tally-${vice.id}'),
+                  vice: vice,
+                  mark: markOf(vice),
+                  total: entries == null ? null : totals[vice.id],
+                  day: day,
+                  onLog: (Offset from) => _log(vice, from: from),
+                  actions: tileActions(vice),
+                  lineTotal: switch (vice.line?.period) {
+                    null => null,
+                    LinePeriod.day => entries == null ? null : totals[vice.id],
+                    LinePeriod.week =>
+                      weekTotals == null ? null : weekTotals[vice.id] ?? 0,
+                  },
+                ),
+            ],
+          ),
+      ],
+      DayNoteLine(day: day),
+      const SizedBox(height: DialSpace.xs),
+      TodaySession(day: day, today: today),
+    ];
+
+    final Widget picker = DayPicker(
+      day: day,
+      today: today,
+      onSelect: _selectDay,
+      habits: vices ?? const <Vice>[],
+      marks: marks,
+    );
+
+    // Left and Right step through days: anywhere in the split view but the
+    // chart, which takes them for its cursor, and on Today alone under the
+    // sheet. Nothing has focus at launch, so Today takes it.
+    final int back = Directionality.of(context) == TextDirection.rtl ? 1 : -1;
+    Widget dayKeys(Widget child) => CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _stepDay(back),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _stepDay(-back),
+      },
+      child: Focus(
+        focusNode: widget.focusNode,
+        autofocus: true,
+        skipTraversal: true,
+        debugLabel: 'Today',
+        child: child,
+      ),
+    );
+
+    // A wide window has the menu in its rail.
+    final bool rail = trainIsWide(context);
+    final double top = MediaQuery.paddingOf(context).top;
+    Widget header(double gutter) => Padding(
+      padding: EdgeInsets.only(top: top),
+      child: rail
+          ? Padding(
+              padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 0),
+              child: picker,
+            )
+          : TodayHeader(picker: picker),
+    );
+
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool split = constraints.maxWidth >= ViceTracker.splitWidth;
-        final double column = split
-            ? ViceTracker.splitColumnWidth(constraints.maxWidth)
-            : constraints.maxWidth;
-        // A phone on its side keeps the notch's side of Today clear.
-        final double notch = split ? MediaQuery.paddingOf(context).left : 0;
-        final double width = min(
-          column - notch,
-          split ? ViceTracker.splitColumnMax : 600.0,
-        );
-        final double side = min(
-          split
-              ? (constraints.maxHeight * 0.44).clamp(
-                  DialSize.dialDiameter,
-                  ViceTracker.splitDialMax,
-                )
-              : DialSize.dialDiameter,
-          width - 2 * DialSpace.gutter,
-        );
+        final bool split =
+            rail && constraints.maxWidth >= ViceTracker.splitWidth;
+        final double bottom = MediaQuery.paddingOf(context).bottom;
 
-        final double height = constraints.maxHeight;
-        final double peek = TrendsSheet.peekHeight(context);
-        final double minSize = min(0.5, peek / height);
-        final double logInset = ViceTracker._splitLogInset(context);
-        final Widget? logButton = vices == null || vices.isEmpty
-            ? null
-            : LogButton(
-                habits: <FanHabit>[
-                  for (final Vice vice in vices)
-                    (vice: vice, mark: markOf(vice)),
-                ],
-                onLog: _log,
-                onRecord: _record,
-                onSay: ref.watch(entryReaderProvider(EntryMode.now)) == null
-                    ? null
-                    : () => Navigator.of(
-                        context,
-                      ).pushNamed(EntryWordsPage.sayRoute),
-              );
-
-        // In the split view the Log button sits under the last tally, and at
-        // the column's foot once the tallies run past it.
-        Widget dockLog(Widget list) => !split || logButton == null
-            ? list
-            : Column(
-                children: <Widget>[
-                  Flexible(child: list),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: DialSpace.l,
-                      bottom: logInset,
-                    ),
-                    child: logButton,
-                  ),
-                ],
-              );
-
-        final Widget page = noHabits
-            ? Padding(
-                padding: const EdgeInsets.all(DialSpace.m),
-                child: Column(
-                  children: <Widget>[
-                    ?guestBanner,
-                    const Expanded(
-                      child: InfoBox(message: ViceTracker.noHabits),
-                    ),
-                  ],
-                ),
-              )
-            : Center(
-                child: SizedBox(
-                  width: width,
-                  child: dockLog(
-                    ListView(
-                      // Under a docked Log button the list ends at its height.
-                      shrinkWrap: split && logButton != null,
-                      // The mock-up's spacing: 6 above the day row and the
-                      // dial, 10 above the tallies.
-                      padding: EdgeInsets.fromLTRB(
-                        DialSpace.m,
-                        6,
-                        DialSpace.m,
-                        split ? 0 : DialSize.logButton / 2 + 6 + DialSpace.m,
-                      ),
-                      children: <Widget>[
-                        ?guestBanner,
-                        const RecoveryKeyCard(),
-                        const BackupOfferCard(),
-                        // The arrows' 40 pt circles sit 20 from the edges, their
-                        // 44 pt targets 18.
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: DayPicker(
-                            day: day,
-                            today: today,
-                            onSelect: _selectDay,
-                            habits: vices ?? const <Vice>[],
-                            marks: marks,
+        if (split) {
+          _trends = null;
+          final double column = ViceTracker.splitColumnWidth(
+            constraints.maxWidth,
+          );
+          const double gutter = 22;
+          return dayKeys(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SizedBox(
+                  width: column,
+                  child: Column(
+                    children: <Widget>[
+                      header(gutter),
+                      const OfflineBanner(),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            gutter,
+                            6,
+                            gutter,
+                            DialSpace.m + bottom,
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        ?experimentStrip,
-                        if (night != null && nightVice != null && day == today)
-                          NightStrip(
-                            night: night,
-                            vice: nightVice,
-                            mark: markOf(nightVice),
-                          ),
-                        // The dial's geometry is drawn for its 320 pt size, so
-                        // a larger dial is that one scaled.
-                        Center(
-                          child: SizedBox.square(
-                            dimension: side,
-                            child: FittedBox(
-                              child: SizedBox.square(
-                                dimension: min(side, DialSize.dialDiameter),
-                                child: DayDial(
-                                  day: day,
-                                  today: today,
-                                  entries: entries,
-                                  semanticsLabel: summary,
-                                  offline: offline,
-                                  storedTypicals: storedTypicals,
-                                  onBeadTap: _openEntry,
-                                  shadeFromMinute: shadeFrom,
-                                  onSwipe: (int days) =>
-                                      _selectDay(addDays(day, days)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: content(
+                              min(
+                                column - 2 * gutter,
+                                (constraints.maxHeight * 0.46).clamp(
+                                  DialSize.dialDiameter,
+                                  ViceTracker.splitDialMax,
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        if (offline && entries != null && entries.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: DialSpace.xs),
-                            child: Text(
-                              ClearDay.offlineBody,
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.clearInk),
-                            ),
-                          ),
-                        PendingDayNote(selectedDate: day),
-                        if (day == today) const LastNightLine(),
-                        const SizedBox(height: 10),
-                        if (vices == null)
-                          const Padding(
-                            padding: EdgeInsets.all(DialSpace.m),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        else
-                          TallyGrid(
-                            children: <Widget>[
-                              for (final Vice vice in vices)
-                                TallyRow(
-                                  key: ValueKey<String>('tally-${vice.id}'),
-                                  vice: vice,
-                                  mark: markOf(vice),
-                                  total: entries == null
-                                      ? null
-                                      : totals[vice.id],
-                                  day: day,
-                                  onLog: (Offset from) => _log(vice, from),
-                                  actions: tileActions(vice),
-                                  lineTotal: switch (vice.line?.period) {
-                                    null => null,
-                                    LinePeriod.day =>
-                                      entries == null ? null : totals[vice.id],
-                                    LinePeriod.week =>
-                                      weekTotals == null
-                                          ? null
-                                          : weekTotals[vice.id] ?? 0,
-                                  },
-                                ),
-                            ],
-                          ),
-                        DayNoteLine(day: day),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ),
-              );
-
-        // Left and Right step through days: anywhere in the split view but
-        // the chart, which takes them for its cursor, and on Today alone
-        // under the sheet. Nothing has focus at launch, so Today takes it.
-        // Cmd-1 to Cmd-9 log one of the habit in that place; on macOS the Log
-        // menu has the same keys, and takes them when focus is elsewhere.
-        final int back = Directionality.of(context) == TextDirection.rtl
-            ? 1
-            : -1;
-        Widget dayKeys(Widget child) => CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                _stepDay(back),
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-                _stepDay(-back),
-            for (final (int i, Vice vice)
-                in (vices ?? const <Vice>[]).indexed.take(habitKeyCount))
-              habitKey(i): () => _logNow(vice),
-            for (final (int i, Vice vice)
-                in (vices ?? const <Vice>[]).indexed.take(habitKeyCount))
-              urgeKey(i): () => _urge(vice),
-          },
-          child: Focus(
-            autofocus: true,
-            skipTraversal: true,
-            debugLabel: 'Today',
-            child: child,
-          ),
-        );
-        if (split) {
-          return dayKeys(
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Container(
-                  width: column,
-                  padding: EdgeInsets.only(left: notch),
-                  child: page,
                 ),
                 Expanded(
                   child: allVices == null || allVices.isEmpty
@@ -840,101 +896,169 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
           );
         }
 
+        final double width = min(constraints.maxWidth, ViceTracker.columnMax);
+        final ({double from, bool pulled, bool keys})? trends = _trends;
         return Stack(
           children: <Widget>[
-            // Today ends where the peek starts, so nothing hides under it.
-            Positioned(
-              left: 0,
-              top: 0,
-              right: 0,
-              bottom: peek,
-              // Covered by the open sheet, Today takes no keyboard focus.
-              child: ListenableBuilder(
-                listenable: _position,
-                builder: (BuildContext context, Widget? child) => ExcludeFocus(
-                  excluding: TrendsSheet.openness(_sheet, minSize) > 0.9,
-                  child: child!,
-                ),
-                child: dayKeys(page),
-              ),
-            ),
-            ListenableBuilder(
-              listenable: _position,
-              builder: (BuildContext context, Widget? child) {
-                final double p = TrendsSheet.openness(_sheet, minSize);
-                if (p <= 0) {
-                  return const SizedBox.shrink();
-                }
-                return Positioned.fill(
-                  child: ExcludeSemantics(
-                    child: GestureDetector(
-                      onTap: () => unawaited(
-                        TrendsSheet.moveTo(context, _sheet, minSize),
-                      ),
-                      child: ColoredBox(
-                        color: colors.scrim.withValues(
-                          alpha: colors.scrim.a * p,
+            Positioned.fill(
+              // Covered by the open sheet, Today takes no keyboard focus and
+              // is not read out.
+              child: ExcludeFocus(
+                excluding: trends != null,
+                child: ExcludeSemantics(
+                  excluding: trends != null,
+                  child: dayKeys(
+                    Center(
+                      child: SizedBox(
+                        width: width,
+                        child: Column(
+                          children: <Widget>[
+                            header(DialSpace.m + 2),
+                            const OfflineBanner(),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                controller: _scroll,
+                                padding: EdgeInsets.fromLTRB(
+                                  DialSpace.m,
+                                  2,
+                                  DialSpace.m,
+                                  DialSpace.m + bottom,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    ...content(
+                                      ViceTracker.dialSide(
+                                        width,
+                                        constraints.maxHeight - top,
+                                      ),
+                                    ),
+                                    if (allVices != null &&
+                                        allVices.isNotEmpty) ...<Widget>[
+                                      const SizedBox(height: 14),
+                                      TrendsStrip(
+                                        key: _stripKey,
+                                        habits: trendsOrder(allVices, marks),
+                                        marks: marks,
+                                        focusNode: _stripFocus,
+                                        onOpen: _openTrends,
+                                        atEnd: () =>
+                                            !_scroll.hasClients ||
+                                            _scroll.position.extentAfter < 1,
+                                        onPull: _pullTrends,
+                                        onPulled: _pulledTrends,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-            if (allVices != null && allVices.isNotEmpty)
-              ListenableBuilder(
-                listenable: _position,
-                builder: (BuildContext context, Widget? child) =>
-                    BlockSemantics(
-                      blocking: TrendsSheet.openness(_sheet, minSize) > 0.9,
-                      child: child,
-                    ),
-                child: TrendsSheet(
-                  controller: _sheet,
-                  minSize: minSize,
-                  habits: trendsOrder(allVices, marks),
-                  marks: marks,
                 ),
               ),
-            if (logButton != null)
+            ),
+            if (trends != null)
               ListenableBuilder(
                 listenable: _position,
                 builder: (BuildContext context, Widget? child) {
-                  final double size = _sheet.isAttached ? _sheet.size : minSize;
-                  // The button rides the sheet's edge and shrinks away as it
-                  // opens, gone by a quarter of the way.
-                  final double shown =
-                      (1 - TrendsSheet.openness(_sheet, minSize) * 4).clamp(
-                        0.0,
-                        1.0,
-                      );
-                  return Positioned(
-                    left: 0,
-                    right: 0,
-                    top: height * (1 - size) - DialSize.logButton / 2,
-                    child: IgnorePointer(
-                      ignoring: shown < 0.5,
-                      child: ExcludeFocus(
-                        excluding: shown < 0.5,
-                        child: ExcludeSemantics(
-                          excluding: shown < 0.5,
-                          child: Opacity(
-                            opacity: shown,
-                            child: Transform.scale(
-                              scale: 0.6 + 0.4 * shown,
-                              child: child,
-                            ),
+                  final double p = TrendsSheet.openness(_sheet, trends.from);
+                  return Positioned.fill(
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        onTap: () => unawaited(
+                          TrendsSheet.moveTo(context, _sheet, trends.from),
+                        ),
+                        child: ColoredBox(
+                          color: colors.scrim.withValues(
+                            alpha: colors.scrim.a * p,
                           ),
                         ),
                       ),
                     ),
                   );
                 },
-                child: Center(child: logButton),
               ),
+            Positioned(
+              key: _sheetArea,
+              left: 0,
+              right: 0,
+              top: top,
+              bottom: 0,
+              child: trends == null || allVices == null || allVices.isEmpty
+                  ? const IgnorePointer(child: SizedBox.expand())
+                  : TrendsSheet(
+                      controller: _sheet,
+                      minSize: trends.from,
+                      rises: !trends.pulled,
+                      focusClose: trends.keys,
+                      habits: trendsOrder(allVices, marks),
+                      marks: marks,
+                    ),
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+// In the tallies' place before there is a habit.
+class _AddHabit extends StatelessWidget {
+  const _AddHabit();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DialColors colors = DialColors.of(context);
+    void add() => Navigator.of(context).pushNamed('/vices/add');
+    return Semantics(
+      button: true,
+      label: '${ViceTracker.noHabits}. ${ViceTracker.addHabit}',
+      excludeSemantics: true,
+      onTap: add,
+      child: Material(
+        color: scheme.surface.withValues(alpha: 0),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DialRadius.tile),
+          side: BorderSide(color: colors.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: add,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        ViceTracker.noHabits,
+                        style: DialTypeScale.bodyS.copyWith(
+                          color: colors.muted,
+                        ),
+                      ),
+                      Text(
+                        ViceTracker.addHabit,
+                        style: DialTypeScale.label.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                StrokeIcon(DialGlyph.plus, size: 20, color: scheme.onSurface),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

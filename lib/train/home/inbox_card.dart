@@ -10,10 +10,18 @@ import 'package:tracker/train/ui/train_ui.dart';
 /// removed with a fade under reduce motion), and the card goes with its
 /// last row.
 class InboxCard extends StatefulWidget {
-  const InboxCard({super.key, required this.items, required this.onTap});
+  const InboxCard({
+    super.key,
+    required this.items,
+    required this.onTap,
+    this.waiting,
+  });
 
   final List<InboxItem> items;
   final ValueChanged<InboxItem> onTap;
+
+  /// How many wait in all, when [items] is not every one.
+  final int? waiting;
 
   static const String label = 'Waiting on you';
 
@@ -107,7 +115,8 @@ class _InboxCardState extends State<InboxCard> with TickerProviderStateMixin {
     final TrainColors train = TrainColors.of(context);
     final Color line = DialColors.of(context).line;
     final bool still = trainStill(context);
-    final int waiting = _rows.where((_Row r) => r.leaving == null).length;
+    final int waiting =
+        widget.waiting ?? _rows.where((_Row r) => r.leaving == null).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[

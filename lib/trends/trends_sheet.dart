@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -107,12 +108,12 @@ class SheetPosition extends ChangeNotifier {
   }
 }
 
-// Trends: a sheet over Today that peeks at the bottom with a sparkline of the
-// chosen habit, and opens over the dial to one habit's totals over a range.
-// Beside Today in the split view it is a pane, always open, and a day picked
-// on its chart goes to Today's dial instead of opening in the pane. Both keep
-// their selection in the same page storage, so a resize across the split
-// keeps it.
+// Trends: a sheet over Today that rises from its strip at the end of the page
+// (TrendsStrip), a sparkline of the chosen habit, to one habit's totals over
+// a range; Today takes it away once it is back down. Beside Today in the
+// split view it is a pane, always open, and a day picked on its chart goes to
+// Today's dial instead of opening in the pane. All three keep their selection
+// in the same page storage, so a resize across the split keeps it.
 class TrendsSheet extends ConsumerStatefulWidget {
   static const Key dayGrowKey = ValueKey<String>('trendsDayGrow');
 
@@ -122,6 +123,8 @@ class TrendsSheet extends ConsumerStatefulWidget {
     required this.minSize,
     required this.habits,
     required this.marks,
+    this.rises = true,
+    this.focusClose = false,
   }) : onOpenDay = null;
 
   const TrendsSheet.pane({
@@ -130,8 +133,14 @@ class TrendsSheet extends ConsumerStatefulWidget {
     required this.marks,
     required ValueChanged<DateTime> this.onOpenDay,
   }) : controller = null,
-       minSize = 1;
+       minSize = 1,
+       rises = false,
+       focusClose = false;
 
+  // Opens as soon as it is there; not while a finger is pulling it up.
+  final bool rises;
+  // Opened from the keyboard, so Close takes the focus.
+  final bool focusClose;
   // Null for the pane.
   final DraggableScrollableController? controller;
   // The peek, as a share of the height the sheet can take.
@@ -161,7 +170,7 @@ class TrendsSheet extends ConsumerStatefulWidget {
   // The mock-up's peek: 127 pt at the default text size, padded 16 above and
   // 22 at the sides, the sparkline 44 tall from 58 down, and 25 below it. The
   // home indicator overlaps those 25, as it does in the mock-up.
-  static const double _peekTop = DialSpace.m;
+  static const double peekTop = DialSpace.m;
   static const double _peekSide = 22;
   static const double _sparkGap = 1;
   static const double sparkHeight = 44;
@@ -177,7 +186,7 @@ class TrendsSheet extends ConsumerStatefulWidget {
   // the sparkline under them.
   static double peekHeight(BuildContext context) {
     final TextScaler scaler = MediaQuery.textScalerOf(context);
-    return _peekTop +
+    return peekTop +
         // The taller column: the 17 pt number on a 25 pt line, 4, a 12 pt
         // caption.
         scaler.scale(25) +
@@ -187,6 +196,18 @@ class TrendsSheet extends ConsumerStatefulWidget {
         sparkHeight +
         _peekBottom;
   }
+
+  // What was last chosen, kept for as long as the session.
+  static TrendsSelection? selection(BuildContext context) =>
+      PageStorage.maybeOf(context)?.readState(context, identifier: _storageID)
+          as TrendsSelection?;
+  static const String _storageID = 'TrendsSheet.selection';
+
+  static Vice chosen(List<Vice> habits, String? viceID) => habits.firstWhere(
+    (Vice v) => v.id == viceID,
+    orElse: () =>
+        habits.firstWhere((Vice v) => !v.archived, orElse: () => habits.first),
+  );
 
   // 0 at the peek, 1 fully open.
   static double openness(DraggableScrollableController c, double minSize) =>
@@ -334,8 +355,6 @@ class TrendsSheet extends ConsumerStatefulWidget {
 }
 
 class _TrendsSheetState extends ConsumerState<TrendsSheet> {
-  static const String _storageID = 'TrendsSheet.selection';
-
   String? viceID;
   int rangeDays = 30;
   int stepDays = 1;
@@ -373,8 +392,7 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
   @override
   void initState() {
     super.initState();
-    if (PageStorage.maybeOf(context)?.readState(context, identifier: _storageID)
-        case final TrendsSelection saved) {
+    if (TrendsSheet.selection(context) case final TrendsSelection saved) {
       viceID = saved.viceID;
       rangeDays = saved.rangeDays;
       stepDays = saved.stepDays;
@@ -384,6 +402,9 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
       view = saved.view;
       healthOn = saved.healthOn;
       healthMetric = saved.healthMetric;
+    }
+    if (widget.rises) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _open());
     }
   }
 
@@ -402,17 +423,16 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
     );
     PageStorage.maybeOf(
       context,
-    )?.writeState(context, selection, identifier: _storageID);
+    )?.writeState(context, selection, identifier: TrendsSheet._storageID);
   }
 
-  // Keyboard focus follows the sheet: from the peek to Close as it opens, and
-  // back to the peek if it closes with focus inside.
+  // Keyboard focus follows the sheet: to Close as it opens from the keys;
+  // Today takes it back when the sheet goes.
   final FocusNode _sheetFocus = FocusNode(
     debugLabel: 'Trends sheet',
     canRequestFocus: false,
     skipTraversal: true,
   );
-  final FocusNode _peekFocus = FocusNode(debugLabel: 'Trends peek');
   final FocusNode _closeFocus = FocusNode(debugLabel: 'Close Trends');
   // And between the chart and a day it opens.
   final FocusNode _chartFocus = FocusNode(debugLabel: TrendsChart.focusLabel);
@@ -421,7 +441,6 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
   @override
   void dispose() {
     _sheetFocus.dispose();
-    _peekFocus.dispose();
     _closeFocus.dispose();
     _chartFocus.dispose();
     _backFocus.dispose();
@@ -443,31 +462,15 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
   }
 
   Future<void> _open() async {
-    final bool fromKeys = _peekFocus.hasFocus;
+    if (!mounted) return;
     await TrendsSheet.moveTo(context, widget.controller!, 1);
-    if (fromKeys && mounted) {
+    if (widget.focusClose && mounted) {
       _closeFocus.requestFocus();
     }
   }
 
-  Future<void> _close() async {
-    final bool fromKeys = _sheetFocus.hasFocus;
-    await TrendsSheet.moveTo(context, widget.controller!, widget.minSize);
-    if (fromKeys && mounted) {
-      _peekFocus.requestFocus();
-    }
-  }
-
-  Vice _selected() {
-    final List<Vice> habits = widget.habits;
-    return habits.firstWhere(
-      (Vice v) => v.id == viceID,
-      orElse: () => habits.firstWhere(
-        (Vice v) => !v.archived,
-        orElse: () => habits.first,
-      ),
-    );
-  }
+  Future<void> _close() =>
+      TrendsSheet.moveTo(context, widget.controller!, widget.minSize);
 
   TrendsSeries _series(UsageRange range, List<ViceActivity> activities) {
     if (!identical(activities, _bucketed) || range != _bucketedRange) {
@@ -565,7 +568,7 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final Vice vice = _selected();
+    final Vice vice = TrendsSheet.chosen(widget.habits, viceID);
     final HabitMark mark = widget.marks[vice.id] ?? const HabitMark(0);
     final DateTime today = ref.watch(todayProvider);
     final UsageRange range = usageRange(today, rangeDays, stepDays);
@@ -762,7 +765,7 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
           builder: (BuildContext context, BoxConstraints box) {
             final EdgeInsets padding = EdgeInsets.fromLTRB(
               DialSpace.gutter,
-              DialSpace.xl,
+              DialSpace.xl + MediaQuery.paddingOf(context).top,
               DialSpace.gutter + MediaQuery.paddingOf(context).right,
               DialSpace.xl + bottomInset,
             );
@@ -878,16 +881,11 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
                               controller,
                               widget.minSize,
                             );
-                            return Opacity(
-                              opacity: (1 - p * 3).clamp(0.0, 1.0),
-                              child: IgnorePointer(
-                                ignoring: p > 0.2,
-                                child: ExcludeFocus(
-                                  excluding: p > 0.2,
-                                  child: ExcludeSemantics(
-                                    excluding: p > 0.2,
-                                    child: child,
-                                  ),
+                            return IgnorePointer(
+                              child: ExcludeSemantics(
+                                child: Opacity(
+                                  opacity: (1 - p * 3).clamp(0.0, 1.0),
+                                  child: child,
                                 ),
                               ),
                             );
@@ -895,10 +893,8 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
                           child: _Peek(
                             vice: vice,
                             mark: mark,
-                            days: shown.days,
-                            series: series,
-                            focusNode: _peekFocus,
-                            onOpen: _open,
+                            range: shown,
+                            totals: series?.totals,
                           ),
                         ),
                       ),
@@ -906,16 +902,7 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
                         top: DialSpace.xs,
                         left: 0,
                         right: 0,
-                        child: Center(
-                          child: Container(
-                            width: 38,
-                            height: 5,
-                            decoration: ShapeDecoration(
-                              color: scheme.outline,
-                              shape: const StadiumBorder(),
-                            ),
-                          ),
-                        ),
+                        child: const Center(child: _Handle()),
                       ),
                     ],
                   ),
@@ -929,143 +916,268 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
   }
 }
 
+/// Trends at the end of Today: the chosen habit's last days as a card with
+/// the sheet's handle, which a tap, or a pull up once the page has reached
+/// its end, opens as the sheet.
+class TrendsStrip extends ConsumerWidget {
+  const TrendsStrip({
+    super.key,
+    required this.habits,
+    required this.marks,
+    required this.focusNode,
+    required this.onOpen,
+    required this.atEnd,
+    required this.onPull,
+    required this.onPulled,
+  });
+
+  final List<Vice> habits;
+  final Map<String, HabitMark> marks;
+  final FocusNode focusNode;
+  final VoidCallback onOpen;
+  // Whether the page can scroll no further, so that a pull up is the sheet's.
+  final bool Function() atEnd;
+  // A pull's movement, in points down the screen, and its end with the speed.
+  final ValueChanged<double> onPull;
+  final ValueChanged<double> onPulled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TrendsSelection? saved = TrendsSheet.selection(context);
+    final Vice vice = TrendsSheet.chosen(habits, saved?.viceID);
+    final UsageRange range = usageRange(
+      ref.watch(todayProvider),
+      saved?.rangeDays ?? 30,
+      saved?.stepDays ?? 1,
+    );
+    final List<ViceActivity>? activities = ref
+        .watch(
+          viceActivityGraphProvider((
+            viceID: vice.id,
+            start: range.start,
+            end: range.end,
+          )),
+        )
+        .value;
+    final List<double>? totals = activities == null
+        ? null
+        : bucketTotals(range, activities);
+    final DialColors colors = DialColors.of(context);
+    final BorderRadius radius = BorderRadius.circular(DialRadius.sheet);
+
+    return RawGestureDetector(
+      gestures: <Type, GestureRecognizerFactory>{
+        _PullUp: GestureRecognizerFactoryWithHandlers<_PullUp>(
+          () => _PullUp(atEnd),
+          (_PullUp pull) => pull
+            ..onUpdate = ((DragUpdateDetails d) => onPull(d.delta.dy))
+            ..onEnd = ((DragEndDetails d) => onPulled(d.primaryVelocity ?? 0)),
+        ),
+      },
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: colors.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: MergeSemantics(
+          child: Semantics(
+            label: TrendsSheet.peekLabel(
+              vice,
+              range.days,
+              totals == null ? null : _perDay(range, totals),
+            ),
+            hint: TrendsSheet.openHint,
+            child: TextButton(
+              focusNode: focusNode,
+              onPressed: onOpen,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(borderRadius: radius),
+              ),
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  height: TrendsSheet.peekHeight(context),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      _Peek(
+                        vice: vice,
+                        mark: marks[vice.id] ?? const HabitMark(0),
+                        range: range,
+                        totals: totals,
+                      ),
+                      const Positioned(
+                        top: DialSpace.xs,
+                        left: 0,
+                        right: 0,
+                        child: Center(child: _Handle()),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+double _perDay(UsageRange range, List<double> totals) =>
+    usageStats(range, totals).total / range.days;
+
+// Takes a drag from the page only when it goes up and the page has no more
+// to show; any other scrolls it.
+class _PullUp extends VerticalDragGestureRecognizer {
+  _PullUp(this.atEnd);
+
+  final bool Function() atEnd;
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) =>
+      globalDistanceMoved < 0 &&
+      atEnd() &&
+      super.hasSufficientGlobalDistanceToAccept(
+        pointerDeviceKind,
+        deviceTouchSlop,
+      );
+}
+
+class _Handle extends StatelessWidget {
+  const _Handle();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 38,
+    height: 5,
+    decoration: ShapeDecoration(
+      color: Theme.of(context).colorScheme.outline,
+      shape: const StadiumBorder(),
+    ),
+  );
+}
+
+// The strip's words and sparkline, which the sheet starts from and fades as
+// it rises.
 class _Peek extends StatelessWidget {
   const _Peek({
     required this.vice,
     required this.mark,
-    required this.days,
-    required this.series,
-    required this.focusNode,
-    required this.onOpen,
+    required this.range,
+    required this.totals,
   });
 
   final Vice vice;
   final HabitMark mark;
-  final int days;
-  final TrendsSeries? series;
-  final FocusNode focusNode;
-  final VoidCallback onOpen;
+  final UsageRange range;
+  // Null while they load.
+  final List<double>? totals;
 
   @override
   Widget build(BuildContext context) {
     final DialColors colors = DialColors.of(context);
     final DialType type = DialType.of(context);
-    final TrendsSeries? s = series;
-    final double? perDay = s == null ? null : s.stats.total / days;
+    final List<double>? t = totals;
+    final double? perDay = t == null ? null : _perDay(range, t);
     final TextStyle small = DialTypeScale.bodyS.copyWith(
       color: colors.muted,
       fontSize: 12,
       height: 1,
     );
 
-    return MergeSemantics(
-      child: Semantics(
-        label: TrendsSheet.peekLabel(vice, days, perDay),
-        hint: TrendsSheet.openHint,
-        child: TextButton(
-          focusNode: focusNode,
-          onPressed: onOpen,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.fromLTRB(
-              TrendsSheet._peekSide,
-              TrendsSheet._peekTop,
-              TrendsSheet._peekSide,
-              TrendsSheet._peekBottom,
-            ),
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(DialRadius.sheet),
-              ),
-            ),
-            alignment: Alignment.topCenter,
-          ),
-          child: ExcludeSemantics(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        TrendsSheet._peekSide,
+        TrendsSheet.peekTop,
+        TrendsSheet._peekSide,
+        TrendsSheet._peekBottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                flex: 3,
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            TrendsSheet.title,
-                            style: type.displayM.copyWith(
-                              fontSize: 15,
-                              height: 1,
-                            ),
-                            maxLines: 1,
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            '${vice.name} · last ${formatCount(days)} days',
-                            style: small.copyWith(fontSize: 12.5),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
+                    Text(
+                      TrendsSheet.title,
+                      style: type.displayM.copyWith(fontSize: 15, height: 1),
+                      maxLines: 1,
                     ),
-                    if (perDay != null) ...<Widget>[
-                      const SizedBox(width: DialSpace.s),
-                      Flexible(
-                        flex: 2,
-                        // Holds the number against the right edge.
-                        child: Align(
-                          alignment: AlignmentDirectional.topEnd,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: <Widget>[
-                              Text(
-                                formatAverage(perDay),
-                                style: type.monoM.copyWith(
-                                  fontSize: 17,
-                                  height: 25 / 17,
-                                  color: colors.habitInk(mark),
-                                ),
-                                maxLines: 1,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${vice.units.plural} a day',
-                                style: small,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                    const SizedBox(height: 5),
+                    Text(
+                      '${vice.name} · last ${formatCount(range.days)} days',
+                      style: small.copyWith(fontSize: 12.5),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
-                const SizedBox(height: TrendsSheet._sparkGap),
-                SizedBox(
-                  height: TrendsSheet.sparkHeight,
-                  child: s == null
-                      ? null
-                      : CustomPaint(
-                          painter: _SparklinePainter(
-                            totals: s.totals,
-                            smoothed: movingAverage(
-                              s.totals,
-                              effectiveWindow(
-                                defaultWindow(s.range.stepDays),
-                                s.range.bucketCount,
-                              ),
-                            ),
-                            ink: colors.habitInk(mark),
-                            raw: sparkRaw(context, mark),
+              ),
+              if (perDay != null) ...<Widget>[
+                const SizedBox(width: DialSpace.s),
+                Flexible(
+                  flex: 2,
+                  // Holds the number against the right edge.
+                  child: Align(
+                    alignment: AlignmentDirectional.topEnd,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        Text(
+                          formatAverage(perDay),
+                          style: type.monoM.copyWith(
+                            fontSize: 17,
+                            height: 25 / 17,
+                            color: colors.habitInk(mark),
                           ),
+                          maxLines: 1,
                         ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${vice.units.plural} a day',
+                          style: small,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
-            ),
+            ],
           ),
-        ),
+          const SizedBox(height: TrendsSheet._sparkGap),
+          SizedBox(
+            height: TrendsSheet.sparkHeight,
+            child: t == null
+                ? null
+                : CustomPaint(
+                    painter: _SparklinePainter(
+                      totals: t,
+                      smoothed: movingAverage(
+                        t,
+                        effectiveWindow(
+                          defaultWindow(range.stepDays),
+                          range.bucketCount,
+                        ),
+                      ),
+                      ink: colors.habitInk(mark),
+                      raw: sparkRaw(context, mark),
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }

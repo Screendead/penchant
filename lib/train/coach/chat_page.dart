@@ -284,7 +284,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
     final PhotoSource? source = ref.read(photoSourceProvider);
     if (source != null && source.takesDrops) {
       _drops = source.dropped.listen((PhotoPick pick) {
-        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        if (mounted && _inFront) {
           _take(pick);
         }
       });
@@ -312,12 +312,31 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
     }, fireImmediately: true);
   }
 
+  /// Under no other page, and the place the app's shell shows: it keeps a
+  /// hidden one mounted, with its tickers off.
+  bool get _inFront =>
+      (ModalRoute.of(context)?.isCurrent ?? true) &&
+      TickerMode.valuesOf(context).enabled;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Nothing goes on listening or speaking once another place shows.
+    if (!TickerMode.valuesOf(context).enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _voice.sending();
+        unawaited(_voice.setTalk(false));
+      });
+    }
+  }
+
   /// Runs [act] after this frame if this conversation is the one in front,
   /// so a page pushed over the place takes words meant for the screen.
   void _whenInFront(VoidCallback act) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (!_inFront) return;
       act();
     });
   }

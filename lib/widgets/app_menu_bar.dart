@@ -7,6 +7,7 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 
 // Cmd-1 to Cmd-9 log one of the habit in that place on Today; the rest go
 // through the fan.
@@ -55,19 +56,23 @@ List<Vice> tallyOrder(List<Vice> listed, Map<String, HabitMark> marks) =>
       ),
     );
 
-/// Where the menu bar's Log items send a habit: Today registers its log here
+/// Logs one of [vice]; [from], in global coordinates, is where its bead
+/// leaves from.
+typedef LogTarget = void Function(Vice vice, {Offset? from});
+
+/// Where the Log button and the menu bar's Log items send a habit: Today registers its log here
 /// while it is mounted, so a log from the menu also brings Today back to the
 /// current day, and the status item's popover does while it is open, so the
 /// Undo shows where it can be seen. The last registered wins. Held, not
 /// state: nothing rebuilds when it changes.
 class TodayLogTarget {
-  final List<void Function(Vice vice)> _targets = <void Function(Vice)>[];
+  final List<LogTarget> _targets = <LogTarget>[];
 
-  void Function(Vice vice)? get log => _targets.isEmpty ? null : _targets.last;
+  LogTarget? get log => _targets.isEmpty ? null : _targets.last;
 
-  void add(void Function(Vice vice) target) => _targets.add(target);
+  void add(LogTarget target) => _targets.add(target);
 
-  void remove(void Function(Vice vice) target) => _targets.remove(target);
+  void remove(LogTarget target) => _targets.remove(target);
 
   final List<void Function(Vice vice)> _urgeTargets = <void Function(Vice)>[];
 
@@ -89,7 +94,7 @@ final todayLogTargetProvider = Provider<TodayLogTarget>(
 /// carries the app, Edit, View and Window menus too; elsewhere it adds
 /// nothing.
 class AppMenuBar extends ConsumerWidget {
-  const AppMenuBar({super.key, required this.child, this.onFind, this.onTrain});
+  const AppMenuBar({super.key, required this.child, this.onFind, this.onPlace});
 
   final Widget child;
 
@@ -97,8 +102,9 @@ class AppMenuBar extends ConsumerWidget {
   /// signed in.
   final VoidCallback? onFind;
 
-  /// Opens Train from View > Train; null while nobody is signed in.
-  final VoidCallback? onTrain;
+  /// Shows one of the app's places from the View menu; null while nobody is
+  /// signed in.
+  final ValueChanged<TrainPlace>? onPlace;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -123,7 +129,7 @@ class AppMenuBar extends ConsumerWidget {
         ref,
         habits,
         onFind: covered ? null : onFind,
-        onTrain: covered ? null : onTrain,
+        onPlace: covered ? null : onPlace,
       ),
       child: Focus(
         canRequestFocus: false,
@@ -135,12 +141,41 @@ class AppMenuBar extends ConsumerWidget {
   }
 }
 
+/// Cmd-1 to Cmd-9 log one of the habit in that place, and with Option open
+/// its urge sheet, whichever of the app's places shows. On macOS the Log menu
+/// has the same keys, and takes them when focus is elsewhere.
+class HabitKeys extends ConsumerWidget {
+  const HabitKeys({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<Vice> listed =
+        ref.watch(unarchivedViceListProvider).value ?? const <Vice>[];
+    final List<Vice> habits = tallyOrder(
+      listed,
+      habitMarks(ref.watch(viceListProvider).value ?? listed),
+    );
+    final TodayLogTarget target = ref.watch(todayLogTargetProvider);
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        for (final (int i, Vice vice) in habits.indexed.take(habitKeyCount))
+          habitKey(i): () => target.log?.call(vice),
+        for (final (int i, Vice vice) in habits.indexed.take(habitKeyCount))
+          urgeKey(i): () => target.urge?.call(vice),
+      },
+      child: child,
+    );
+  }
+}
+
 @visibleForTesting
 List<PlatformMenuItem> appMenus(
   WidgetRef ref,
   List<Vice> habits, {
   VoidCallback? onFind,
-  VoidCallback? onTrain,
+  ValueChanged<TrainPlace>? onPlace,
 }) {
   PlatformMenuItem provided(PlatformProvidedMenuItemType type) =>
       PlatformProvidedMenuItem(type: type);
@@ -272,10 +307,11 @@ List<PlatformMenuItem> appMenus(
     PlatformMenu(
       label: 'View',
       menus: <PlatformMenuItem>[
-        if (onTrain != null)
+        if (onPlace != null)
           PlatformMenuItemGroup(
             members: <PlatformMenuItem>[
-              PlatformMenuItem(label: 'Train', onSelected: onTrain),
+              for (final TrainPlace p in TrainPlace.values)
+                PlatformMenuItem(label: p.label, onSelected: () => onPlace(p)),
             ],
           ),
         provided(PlatformProvidedMenuItemType.toggleFullScreen),

@@ -1,13 +1,14 @@
 import 'dart:math';
-import 'dart:ui' show Offset, Path, PathFillType, Rect;
+import 'dart:ui' show Offset, Path, PathFillType, Rect, Size;
 
 // The Log fan's geometry in points, about its centre, which sits [lift] above
 // the Log button's.
 abstract final class FanGeometry {
-  static const double lift = 157;
+  static const double lift = 196;
   static const double inner = 44;
   static const double outer = 152;
-  static const double label = 84;
+  // Narrow wedges carry their words further out, where there is width.
+  static double labelRadius(int n) => n > 6 ? 98 : 84;
   // A drag counts as over a wedge a little beyond its edges.
   static const double reachInner = 40;
   static const double reachOuter = 160;
@@ -15,11 +16,46 @@ abstract final class FanGeometry {
 }
 
 // The habits the fan offers in order, and whether a More wedge follows them
-// for the rest.
-({List<T> shown, bool more}) fanSlots<T>(List<T> habits) =>
-    habits.length <= FanGeometry.maxWedges
-    ? (shown: habits, more: false)
-    : (shown: habits.take(FanGeometry.maxWedges - 1).toList(), more: true);
+// for the rest. [others] wedges are spoken for.
+({List<T> shown, bool more}) fanSlots<T>(List<T> habits, {int others = 0}) {
+  final int room = FanGeometry.maxWedges - others;
+  return habits.length <= room
+      ? (shown: habits, more: false)
+      : (shown: habits.take(room - 1).toList(), more: true);
+}
+
+// Where the fan opens from a button at [anchor] in a [window] whose top
+// [inset] is the status bar's: over a button at the foot of the screen, and
+// beside one in a rail down the left, where it would run off the edge.
+({Offset centre, double scale}) fanPlace(
+  Rect anchor,
+  Size window, {
+  double inset = 0,
+}) {
+  final double scale = min(
+    1,
+    (window.width / 2 - 8) / (FanGeometry.outer + 16),
+  );
+  final double reach = FanGeometry.outer * scale;
+  // Room over the fan for its hint.
+  final double top = inset + reach + 56;
+  if (anchor.center.dx < reach + 16) {
+    return (
+      centre: Offset(
+        anchor.right + 28 + reach,
+        anchor.center.dy.clamp(top, max(top, window.height - reach - 16)),
+      ),
+      scale: scale,
+    );
+  }
+  return (
+    centre: Offset(
+      anchor.center.dx,
+      max(anchor.center.dy - FanGeometry.lift, top),
+    ),
+    scale: scale,
+  );
+}
 
 // Wedge [k] of [n] spans this angle onward, clockwise from the top.
 double wedgeStart(int k, int n) => -pi / 2 + 2 * pi * k / n;
@@ -28,7 +64,7 @@ double wedgeMiddle(int k, int n) => -pi / 2 + 2 * pi * (k + 0.5) / n;
 
 Offset wedgeLabelPoint(int k, int n, double scale) {
   final double a = wedgeMiddle(k, n);
-  return Offset(cos(a), sin(a)) * FanGeometry.label * scale;
+  return Offset(cos(a), sin(a)) * FanGeometry.labelRadius(n) * scale;
 }
 
 // Which wedge a point [fromCentre] the fan's centre is over, or null.

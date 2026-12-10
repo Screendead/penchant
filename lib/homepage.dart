@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/account/claude_access.dart';
@@ -18,12 +21,23 @@ import 'package:tracker/onboarding/onboarding.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/sync_status_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
-import 'package:tracker/train/train_page.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/coach/coach_place.dart';
+import 'package:tracker/train/home/home_providers.dart';
+import 'package:tracker/train/home/plan_place.dart';
+import 'package:tracker/train/home/train_host.dart';
+import 'package:tracker/train/home/train_place.dart';
+import 'package:tracker/train/home/train_shell.dart';
+import 'package:tracker/train/progress/progress_place.dart';
+import 'package:tracker/train/train_page.dart';
+import 'package:tracker/train/ui/train_scaffold.dart';
 import 'package:tracker/vice_tracker.dart';
+import 'package:tracker/widgets/app_menu_bar.dart';
+import 'package:tracker/widgets/food_sheet_stub.dart';
+import 'package:tracker/widgets/log_fan.dart';
+import 'package:tracker/widgets/place_bar.dart';
+import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/penchant_mark.dart';
-import 'package:tracker/widgets/sync_status.dart';
-import 'package:tracker/widgets/undo_bar.dart';
 
 class Homepage extends ConsumerStatefulWidget {
   const Homepage({super.key});
@@ -32,7 +46,6 @@ class Homepage extends ConsumerStatefulWidget {
   static const Key menuKey = ValueKey<String>('penchant-menu');
   static const String habitsItem = 'Habits';
   static const String insightsItem = 'Insights';
-  static const String trainItem = 'Train';
   static const String searchItem = 'Search';
   static const String askItem = 'Ask your journal';
   static const String letterItem = 'Letter';
@@ -51,6 +64,79 @@ class _HomepageState extends ConsumerState<Homepage> {
   // Decided by the first list that loads, and kept while the flow runs: its
   // first step creates habits, which would otherwise swap Today in under it.
   bool? onboarding;
+
+  // The places keep their state and scroll across the bar and the rail.
+  final GlobalKey _placesKey = GlobalKey(debugLabel: 'places');
+  final Map<TrainPlace, FocusNode> _focus = <TrainPlace, FocusNode>{
+    for (final TrainPlace p in TrainPlace.values)
+      p: FocusNode(debugLabel: p.label, skipTraversal: true),
+  };
+
+  // Today is always there, to hear a notice's tap and the menu bar's Log;
+  // another place is built when it is first shown.
+  final Set<TrainPlace> _built = <TrainPlace>{TrainPlace.today};
+
+  @override
+  void initState() {
+    super.initState();
+    // A hidden place gives up the keyboard, so the one shown takes it.
+    ref.listenManual<TrainPlace>(trainPlaceProvider, (_, TrainPlace place) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final FocusNode node = _focus[place]!;
+        if (mounted && !node.hasFocus) node.requestFocus();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _go(TrainPlace place) => ref.read(trainPlaceProvider.notifier).go(place);
+
+  Widget _place(TrainPlace place, TrainShell shell) => switch (place) {
+    TrainPlace.today => PageStorage(
+      bucket: tabState,
+      child: ViceTracker(focusNode: _focus[place]!),
+    ),
+    TrainPlace.plan => PlanPlace(shell: shell),
+    TrainPlace.progress => ProgressPlace(shell: shell),
+    TrainPlace.coach => CoachPlace(shell: shell),
+  };
+
+  Widget _places(TrainPlace shown) {
+    _built.add(shown);
+    final TrainShell shell = TrainShell(
+      onPlace: _go,
+      onSettings: () => TrainPage.openSettings(context),
+    );
+    return Stack(
+      key: _placesKey,
+      fit: StackFit.expand,
+      children: <Widget>[
+        for (final TrainPlace p in TrainPlace.values)
+          if (_built.contains(p))
+            Offstage(
+              key: ValueKey<TrainPlace>(p),
+              offstage: p != shown,
+              child: TickerMode(
+                enabled: p == shown,
+                child: ExcludeFocus(
+                  excluding: p != shown,
+                  // Today places its own node, under its arrow keys.
+                  child: p == TrainPlace.today
+                      ? _place(p, shell)
+                      : Focus(focusNode: _focus[p], child: _place(p, shell)),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,76 +163,117 @@ class _HomepageState extends ConsumerState<Homepage> {
       return Onboarding(onDone: () => setState(() => onboarding = false));
     }
 
-    final double top = MediaQuery.paddingOf(context).top;
+    final TrainPlace place = ref.watch(trainPlaceProvider);
+    final int waiting = ref.watch(
+      trainHomeProvider.select(
+        (AsyncValue<TrainHome?> home) => home.value?.waiting.length ?? 0,
+      ),
+    );
+    final Map<TrainPlace, int> counts = <TrainPlace, int>{
+      TrainPlace.coach: waiting,
+    };
+    final bool wide = trainIsWide(context);
 
     return Scaffold(
-      floatingActionButton: SnackBarLift(
-        height: (BuildContext context, double width) =>
-            ViceTracker.logClearance(
-              context,
-              split: width >= ViceTracker.splitWidth,
-            ),
-      ),
-      floatingActionButtonLocation: SnackBarLift.location,
-      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      body: Column(
-        children: [
-          // The mock-up's bar: 44 pt, 7 pt under the status bar.
-          Padding(
-            padding: EdgeInsets.only(top: top + 7),
-            child: const TodayHeader(),
-          ),
-          const OfflineBanner(),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: PageStorage(bucket: tabState, child: const ViceTracker()),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class TodayHeader extends ConsumerWidget {
-  const TodayHeader({super.key});
-
-  // In the split view the pill sits on Trends' title row, which is absent
-  // when the vice list is empty or failed. While it loads the pill shows
-  // nowhere, so it doesn't jump from here to the pane at launch.
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<Vice>> vices = ref.watch(viceListProvider);
-    final bool noPane =
-        vices.hasError || (vices.hasValue && vices.requireValue.isEmpty);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: DialSize.minTapTarget),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 14, right: 16),
-        child: Row(
-          children: <Widget>[
-            const Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _AppMenu(),
+      body: TrainHost(
+        child: HabitKeys(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (wide)
+                PlaceRail(
+                  place: place,
+                  onPlace: _go,
+                  waiting: counts,
+                  menu: PenchantMenu(named: PlaceRail.isFull(context)),
+                  log: ShellLog(
+                    look: PlaceRail.isFull(context)
+                        ? LogButtonLook.pill
+                        : LogButtonLook.disc,
+                  ),
+                  onSettings: () =>
+                      Navigator.of(context).pushNamed('/settings'),
+                ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: wide,
+                  child: _places(place),
+                ),
               ),
-            ),
-            if (MediaQuery.sizeOf(context).width < ViceTracker.splitWidth ||
-                noPane) ...[
-              const SizedBox(width: DialSpace.xs),
-              const SyncPill(),
             ],
-          ],
+          ),
         ),
       ),
+      bottomNavigationBar: wide
+          ? null
+          : PlaceBar(
+              place: place,
+              onPlace: _go,
+              waiting: counts,
+              log: const ShellLog(),
+            ),
     );
   }
 }
 
-class _AppMenu extends ConsumerWidget {
-  const _AppMenu();
+/// The one Log button, over the habits in use. What it logs goes through
+/// Today, which is always mounted, so the bead lands on its dial.
+class ShellLog extends ConsumerWidget {
+  const ShellLog({super.key, this.look = LogButtonLook.disc});
+
+  final LogButtonLook look;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<Vice> listed =
+        ref.watch(unarchivedViceListProvider).value ?? const <Vice>[];
+    final Map<String, HabitMark> marks = habitMarks(
+      ref.watch(viceListProvider).value ?? listed,
+    );
+    return LogButton(
+      look: look,
+      habits: <FanHabit>[
+        for (final Vice v in tallyOrder(listed, marks))
+          (vice: v, mark: marks[v.id] ?? const HabitMark(0)),
+      ],
+      onLog: (Vice vice, Offset from) =>
+          ref.read(todayLogTargetProvider).log?.call(vice, from: from),
+      onRecord: (Vice? vice) =>
+          RecordNewActivityDialog.show(context, initialViceID: vice?.id),
+      onFood: () => unawaited(showFoodSheet(context)),
+      onSay: ref.watch(entryReaderProvider(EntryMode.now)) == null
+          ? null
+          : () => Navigator.of(context).pushNamed(EntryWordsPage.sayRoute),
+    );
+  }
+}
+
+/// Today's top row on a phone: the menu, then [picker].
+class TodayHeader extends StatelessWidget {
+  const TodayHeader({super.key, required this.picker});
+
+  final Widget picker;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 5, 18, 0),
+    child: Row(
+      children: <Widget>[
+        const PenchantMenu(),
+        const SizedBox(width: DialSpace.xxs),
+        Expanded(child: picker),
+      ],
+    ),
+  );
+}
+
+/// The Penchant menu: the mark, and beside it the name where there is room
+/// ([named]).
+class PenchantMenu extends ConsumerWidget {
+  const PenchantMenu({super.key, this.named = false});
+
+  final bool named;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -218,13 +345,6 @@ class _AppMenu extends ConsumerWidget {
               ),
               MenuItemButton(
                 style: itemStyle,
-                leadingIcon: const StrokeIcon(DialGlyph.train, size: 20),
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(TrainPage.route),
-                child: const Text(Homepage.trainItem),
-              ),
-              MenuItemButton(
-                style: itemStyle,
                 leadingIcon: const StrokeIcon(DialGlyph.search, size: 20),
                 onPressed: () =>
                     Navigator.of(context).pushNamed(NoteSearchPage.route),
@@ -287,22 +407,29 @@ class _AppMenu extends ConsumerWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    const PenchantMark(size: 26),
-                    const SizedBox(width: DialSpace.xs),
-                    Flexible(
-                      child: Text(
-                        'Penchant',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: DialTypeScale.displayL.copyWith(
-                          fontSize: 21,
-                          height: 1.15,
-                          color: scheme.onSurface,
+                    PenchantMark(size: named ? 28 : 30),
+                    if (named) ...<Widget>[
+                      const SizedBox(width: 9),
+                      Flexible(
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: PlaceRail.maxTextScale,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Penchant',
+                              maxLines: 1,
+                              style: DialTypeScale.displayL.copyWith(
+                                fontSize: 21,
+                                height: 1.15,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: DialSpace.xs),
-                    StrokeIcon(DialGlyph.down, size: 16, color: colors.muted),
+                    ],
+                    const SizedBox(width: 3),
+                    StrokeIcon(DialGlyph.down, size: 15, color: colors.muted),
                   ],
                 ),
               ),
