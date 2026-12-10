@@ -110,7 +110,9 @@ the bar or the chat row. The tracker's entry sheet and Saved foods change all of
   what, kcal, protein, caffeine and alcohol), and any before them as a count with their totals. They are background: the
   coach speaks of them only where they bear on what it is saying. Nothing new, no line, and the rule is in the lines' own
   title, so no other turn holds a word of it. `partial` is said as "leaves something out" wherever the day is shown or
-  totalled, with the rule beside it: never guessed at, never asked about.
+  totalled, its figures "at least", with the rule beside it: never guessed at, never asked about. Today's total is with
+  the lines only where they ask how they are doing: on every turn it had the coach talk of protein when they moved a run
+  (`functions/tools/coach-fresh-trial.js`, which to run again after a change to those words).
 - A meal the coach was shown is never logged again: told about one, or sent its photo, it corrects that meal (`fix_meal`,
   by its `e<n>`) or says it is in already. The match above is for what it could not see: a tap kept from it, or one that
   landed while it was answering.

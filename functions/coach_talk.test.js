@@ -711,8 +711,9 @@ const f3 = fixture.train3;
 const food = (over = {}) => JSON.parse(JSON.stringify({ ...request(), ...f3.request, ...over }));
 
 test('the food actions give the fixture\'s outcome for every case, as the device does', () => {
-  for (const c of f3.cases) {
-    const state = new FoodState({ foods: f3.foods, album: f3.album.map((p) => p.id), meals: f3.meals });
+  const each = (f) => f.cases.map((c) => ({ c, foods: f.foods, album: (f.album ?? []).map((p) => p.id), meals: f.meals, caps: f.request.caps }));
+  for (const { c, caps, ...has } of [...each(f3), ...each(fixture.train4)]) {
+    const state = new FoodState(has);
     const apply = state.apply.bind(state);
     const done = [];
     state.apply = (a) => {
@@ -721,7 +722,7 @@ test('the food actions give the fixture\'s outcome for every case, as the device
       return did;
     };
     const got = talk.checkTurnReply({ message: 'Done.', actions: c.actions }, fixture.menu, fixture.now, {
-      caps: ['train2', 'train3'], food: state,
+      caps, food: state,
     });
     assert.deepEqual(got.actions, c.expect, c.name);
     const meals = done.filter((d) => d.entry !== undefined).map(({ entry: e }) => {
@@ -886,6 +887,8 @@ const last = (input) => talk.messageRequest(input).messages[0].content.at(-1).te
 const SINCE = 'In their food log since you last spoke';
 
 test('validInput takes train4\'s keys from an app with it, and from no other', () => {
+  const whole = { ...JSON.parse(JSON.stringify(fixture.request)), ...fixture.train4.request };
+  assert.deepEqual(talk.validInput(whole), whole);
   const r = fresh();
   r.food.today.partial = true;
   r.food.meals[0].items[0].alcoholG = 14;
@@ -944,7 +947,8 @@ test('past twelve, the oldest are a count and their totals', () => {
 test('a day that leaves something out says so wherever it is totalled', async () => {
   const r = fresh({ text: 'How am I doing today?' });
   r.food.today.partial = true;
-  assert.match(last(r), /All they had today, .*: at least 200 kcal, at least 16\.5 g protein, which leaves something out/);
+  r.food.meals[0].day = '2026-12-08';
+  assert.match(last(r), /All of today, with Skyr and a banana before these: .*: at least 200 kcal, at least 16\.5 g protein, which leaves something out/);
   r.text = 'Skipping tomorrow.';
   assert.match(last(r), /Today's log leaves something out/);
   const { results } = await turnOf(r, [

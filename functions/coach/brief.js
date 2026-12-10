@@ -268,6 +268,7 @@ function freshWords(input, ids) {
   const fresh = freshMeals(input);
   const shown = fresh.slice(-MAX_FRESH);
   const rest = fresh.slice(0, -MAX_FRESH);
+  const before = input.food?.meals.filter((m) => m.day === input.now.date && !shown.includes(m)).map((m) => flat(m.text)) ?? [];
   const today = !ids && shown.some((m) => m.day === input.now.date);
   const when = (m) => join([m.day === input.now.date ? 'today' : dated(m.day), m.time], ' ');
   return block('In their food log since you last spoke: part of what they had, counted already (look_up meals has whole days). Background, not ' +
@@ -277,7 +278,7 @@ function freshWords(input, ids) {
       `${ids ? `${m.id} ` : ''}${when(m)} ${m.items.length ? m.items.map((i) => `${i.amount} ${i.unit} ${flat(i.name)}`).join(' + ') : flat(m.text)}`,
       m.items.some((i) => i.tap) && 'tapped', sumWords([m]),
     ], ', ')),
-    today && (DAY_TALK.test(input.text ?? '') ? `All they had today, ${foodDay(input.food.today, HEADLINE)}`
+    today && (DAY_TALK.test(input.text ?? '') ? `All of today${before.length ? `, with ${before.join(' and ')} before these` : ''}: ${foodDay(input.food.today, HEADLINE)}`
       : input.food.today.partial && `Today's log ${LEAVES_OUT}.`),
   ]);
 }
