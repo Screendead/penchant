@@ -76,6 +76,18 @@ class WidgetBridge {
   }
 }
 
+/// Writes [line] where Console.app shows it. Only the Mac needs it: an iPhone's
+/// device log has every print already.
+Future<void> logToMacConsole(String line) async {
+  try {
+    await const MethodChannel(
+      'com.screendead.penchant/widgets',
+    ).invokeMethod<void>('log', line);
+  } on Object catch (e, stack) {
+    reportError(e, stack, context: 'while writing to the Mac log');
+  }
+}
+
 /// How a background flush ended. Native asks for another refresh after
 /// [retry] while the queue still holds logs; [blocked] needs the app opened
 /// (signed out, a journal that needs its recovery key, or a refused log for

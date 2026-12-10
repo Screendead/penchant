@@ -58,12 +58,13 @@ phase (`tools/crashlytics-upload-symbols.sh`) uploads dSYMs for production relea
 **App Check.** The iPhone attests with App Attest (DeviceCheck on a device without it, `r3-attest`), and needs the
 `production` App Attest entitlement in `ios/Runner/Runner.entitlements`: without it a development-signed build uses
 Apple's sandbox, which App Check refuses. The Mac app and PenchantSync use DeviceCheck, which needs no entitlement; App
-Attest is unsupported on a Mac. All three are one Firebase app, so one registration. When the SDK has no token it sends a
-placeholder, which the server logs as `INVALID`. Every Firestore connection, Auth request and callable waits for the
+Attest is unsupported on a Mac. All three are one Firebase app, so one registration. When the SDK has no token it sends
+a placeholder, which the server logs as `INVALID`. Every Firestore connection, Auth request and callable waits for the
 token or its failure, so `callClaude` bounds the whole call, not only the SDK's part. Each production launch logs one
 line, `App Check (<provider>): ...`, with the outcome, error codes and time, never the token; PenchantSync's asks for an
-uncached token, since the keychain group gives it the app's. State, Jack's console steps, the switches and the lock-out
-risks: `ideas/release-blockers/backend-hardening.md`.
+uncached token, since the keychain group gives it the app's. On the Mac it goes through `logToMacConsole`: the macOS
+engine sends Dart's prints to stdout, so `debugPrint`, `reportError`'s included, never reaches Console.app there. State,
+Jack's console steps, the switches and the lock-out risks: `ideas/release-blockers/backend-hardening.md`.
 
 **Native auth fields on macOS.** Flutter's macOS text input has no real AutoFill: the engine's
 `shell/platform/darwin/macos/framework/Source/FlutterTextInputPlugin.mm` only sets an `NSTextContentType` on a

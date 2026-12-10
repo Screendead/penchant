@@ -115,6 +115,11 @@ Future<void> _flushInBackground({required bool diskCache}) async {
     ],
     now: DateTime.now,
   );
+  // PenchantSync quits on backgroundDone, and this line is the only sign of
+  // whether App Check would accept it. The logs are written by now.
+  if (!diskCache) {
+    await appCheckLogged?.timeout(const Duration(seconds: 5), onTimeout: () {});
+  }
   await bridge.backgroundDone(outcome);
 }
 

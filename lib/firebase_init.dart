@@ -8,6 +8,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_options.dart';
+import 'package:tracker/widget_bridge/widget_bridge.dart';
 
 const bool useFirebaseEmulators = bool.fromEnvironment(
   'USE_FIREBASE_EMULATORS',
@@ -128,11 +129,18 @@ Future<void> _logAppCheck({required bool ownExchange}) async {
   } on Object catch (e) {
     outcome = 'failed, ${e.runtimeType}';
   }
-  debugPrint(
-    'App Check (${_appCheckProvider.type}): $outcome, '
-    'after ${watch.elapsedMilliseconds} ms',
-  );
+  final String line =
+      'App Check (${_appCheckProvider.type}): $outcome, '
+      'after ${watch.elapsedMilliseconds} ms';
+  debugPrint(line);
+  if (defaultTargetPlatform == TargetPlatform.macOS) {
+    await logToMacConsole(line);
+  }
 }
+
+/// Done once this launch's App Check line is written; null before Firebase
+/// starts and on the emulators. Nothing of the user's may wait on it.
+Future<void>? appCheckLogged;
 
 /// The codes in a failed App Check request's [message], and nothing else of
 /// it: the rest can hold the app's ID, request URLs and attestation hashes.
@@ -173,7 +181,7 @@ Future<void> _initializeFirebase({required bool diskCache}) async {
     _setCrashlyticsCollection(true);
     // Sets the provider and returns; no request is made or awaited here.
     await FirebaseAppCheck.instance.activate(providerApple: _appCheckProvider);
-    unawaited(_logAppCheck(ownExchange: !diskCache));
+    appCheckLogged = _logAppCheck(ownExchange: !diskCache);
     _configureFirestoreCache(onDisk: diskCache);
     return;
   }
