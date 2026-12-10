@@ -158,7 +158,7 @@ class EventService implements OneEvent {
   // ---------------------------------------------------------------- writes
 
   void _refuseUnwritable(EventChange c) {
-    if (_uid == null || !_writes.canCreate) {
+    if (_uid == null || (c.entries.isNotEmpty && !_writes.canCreate)) {
       throw const CoachStateRefused('no_key');
     }
     if (c.meals.any((MealWrite m) => !(m.entry?.fits ?? true))) {

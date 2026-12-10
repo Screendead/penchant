@@ -118,6 +118,23 @@ server), then every owned vice, to list those of no vice. Their deletes are conf
 rules refuse recreating an entry whose vice the writer does not own. The vice lists have no limit (`r4-vice-cap`, under
 Days in `data-model.md`).
 
+**One event, logged once** (`docs/fitness/one-event.md`; `lib/one_event/`). Anything that logs, changes or deletes an
+entry that may be food goes through `OneEvent` (`oneEventProvider`), never `TrackerWrites` alone: `tap` for an entry,
+`editEntry` for a change, `deleteRest` beside a delete (`undoLog` and `deleteWithUndo` call it). It returns the entry's own
+`SentWrite` for the caller to settle and follows the rest itself, banner included.
+- `EventDesk` (pure) plans a step as an `EventChange`: every document once, with what it was, so its inverse is the Undo.
+  `EventService` writes one, entries before meals, one step at a time. `applyActions` plans on a desk too, a fresh one for
+  each run of the transaction (`OneEvent.coachDesk`), and returns `Applied.entries` beside `Applied.meals`.
+- An entry's food is read the other way round, from `eventBookProvider`: one map, built once for each change to the food
+  log and empty while no food is saved. A row asks it by id (`entryFoodProvider`) and reads nothing.
+- `oneEventKeeperProvider` (listened in `main.dart`, so never by the headless flush) holds the coach state and the food log
+  open for the next tap, and runs `complete` on open, on resume and after a flush. `complete` looks on the device first, so
+  an ordinary open reads nothing from the server; a tap from elsewhere it finishes only on the server's word, because a
+  second `set` of one id wins whole (`tests/firestore-rules/rules.test.js`, "one event written by two devices"). Its
+  refusals are dropped, not shown.
+- `test/one_event_world.dart` is two devices and a server that apply writes; `test/one_event_test.dart` covers the contract's
+  tables on it.
+
 Tests in `test/` run without Firebase, overriding providers in a `ProviderScope` or `ProviderContainer`
 (`test/fakes.dart` builds models and a mocked `User`). Firestore writes go through `TrackerWrites` and Auth calls
 through `Account`, so fakes cover every write path: `test/fake_writes.dart` records each write (for

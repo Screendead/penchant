@@ -528,6 +528,24 @@ Map<String, Object?> request({
 Map<String, Object?> without(Map<String, Object?> m, String key) =>
     <String, Object?>{...m}..remove(key);
 
+// What a build without `train4` sent of the same food log.
+Map<String, Object?> _asTrain3(Map<String, Object?> food) => <String, Object?>{
+  ...food,
+  'meals': <Object?>[
+    for (final Object? m in food['meals']! as List<Object?>)
+      <String, Object?>{
+        ...m! as Map<String, Object?>,
+        'items': <Object?>[
+          for (final Object? i
+              in (m as Map<String, Object?>)['items']! as List<Object?>)
+            <String, Object?>{...i! as Map<String, Object?>}
+              ..remove('caffeineMg')
+              ..remove('alcoholG'),
+        ],
+      },
+  ],
+}..remove('new');
+
 Set<String> keys(Object? m) => (m! as Map<String, Object?>).keys.toSet();
 
 void main() {
@@ -801,7 +819,7 @@ void main() {
 
   test('it says what this build reads, and the loads the kit makes', () {
     final Map<String, Object?> off = request();
-    expect(off['caps'], <String>['train2', 'train3']);
+    expect(off['caps'], <String>['train2', 'train3', 'train4']);
     // One dumbbell may use both pairs of each size; two share them.
     expect(
       (off['profile']! as Map<String, Object?>)['loads'],
@@ -946,8 +964,8 @@ void main() {
     final File file = File(_fixturePath);
     final Map<String, Object?> fixture =
         jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-    // `request` is an older build's: this one adds its capability, and what
-    // `train3.request` holds.
+    // `request` and `train3.request` are older builds': this one adds its
+    // capabilities, and what one_event_test.dart pins of `train4.request`.
     const List<String> added = <String>['caps', 'food', 'album', 'photos'];
     all['caps'] = <String>['train2'];
     final Map<String, Object?> withFood = request(
@@ -961,6 +979,8 @@ void main() {
     );
     final Map<String, Object?> train3 = <String, Object?>{
       for (final String k in added) k: withFood[k],
+      'caps': <String>['train2', 'train3'],
+      'food': _asTrain3(withFood['food']! as Map<String, Object?>),
     };
     if (Platform.environment['UPDATE_COACH_REQUEST'] == '1') {
       fixture['request'] = all;

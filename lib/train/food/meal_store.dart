@@ -237,7 +237,8 @@ final Provider<AsyncValue<List<LoggedMeal>>> mealsProvider =
       );
     });
 
-/// Every meal to show: [mealsProvider]'s, then what an older build kept.
+/// Every meal to show: [mealsProvider]'s but those that only say a tap had no
+/// food, then what an older build kept.
 final Provider<AsyncValue<List<LoggedMeal>>> foodLogProvider =
     Provider.autoDispose<AsyncValue<List<LoggedMeal>>>((ref) {
       final List<MealRecord> older =
@@ -246,7 +247,8 @@ final Provider<AsyncValue<List<LoggedMeal>>> foodLogProvider =
           .watch(mealsProvider)
           .whenData(
             (List<LoggedMeal> meals) => <LoggedMeal>[
-              ...meals,
+              for (final LoggedMeal m in meals)
+                if (!m.entry.settled) m,
               for (final MealRecord m in older) m.logged,
             ],
           );

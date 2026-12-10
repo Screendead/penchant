@@ -816,6 +816,162 @@ void main() {
       );
     });
 
+    test('what an event names goes with it: a tap’s meal keeps its entry’s id, '
+        'and the habits and entries of items, foods, usuals and undos are '
+        'renamed as they are', () async {
+      String to(String collection, String id) => restoredID(
+        collection,
+        (id: id, data: const <String, dynamic>{}),
+        sourceUid: _from,
+        destinationUid: _to,
+      );
+      Map<String, Object?> meal({String? via, bool restored = false}) {
+        String id(String collection, String old) =>
+            restored ? to(collection, old) : old;
+        return <String, Object?>{
+          'v': 1,
+          'day': '2026-11-16',
+          'text': 'Energy drink',
+          'items': <Object?>[
+            <String, Object?>{
+              'name': 'Energy drink',
+              'counts': <Object?>[
+                <String, Object?>{
+                  'habit': id('vices', 'v1'),
+                  'amount': 1,
+                  'entry': id('activities', 'a1'),
+                },
+              ],
+            },
+            <String, Object?>{'name': 'Skyr'},
+          ],
+          'via': ?via,
+        };
+      }
+
+      Map<String, Object?> food({bool restored = false}) => <String, Object?>{
+        'name': 'Energy drink',
+        'counts': <String, Object?>{
+          'size': 500,
+          'habits': <Object?>[
+            <String, Object?>{
+              'habit': restored ? to('vices', 'v1') : 'v1',
+              'amount': 1,
+            },
+          ],
+        },
+      };
+
+      Map<String, Object?> state({bool restored = false}) {
+        String id(String collection, String old) =>
+            restored ? to(collection, old) : old;
+        Map<String, Object?> entry() => <String, Object?>{
+          'id': id('activities', 'a1'),
+          'habit': id('vices', 'v1'),
+          'quantity': 1,
+        };
+        return <String, Object?>{
+          'foods': <Object?>[food(restored: restored)],
+          'usuals': <String, Object?>{
+            id('vices', 'v1'): <String, Object?>{'food': 'Energy drink'},
+          },
+          'unshared': <Object?>[id('vices', 'v1'), id('vices', 'gone')],
+          'undos': <Object?>[
+            <String, Object?>{
+              'id': 'u1',
+              'changes': <String, Object?>{
+                'foods': <String, Object?>{
+                  'add': <Object?>[food(restored: restored)],
+                  'drop': <Object?>[
+                    <String, Object?>{'i': 0, 'v': food(restored: restored)},
+                  ],
+                },
+              },
+              'meal': <String, Object?>{
+                'doc': id('meals', 'told'),
+                'entries': <Object?>[
+                  <String, Object?>{'was': entry(), 'now': entry()},
+                  <String, Object?>{'now': entry()},
+                ],
+                'taps': <Object?>[
+                  <String, Object?>{
+                    'doc': id('activities', 'a1'),
+                    'was': meal(via: 'tap', restored: restored),
+                  },
+                ],
+              },
+            },
+            <String, Object?>{
+              'id': 'u2',
+              'changes': <String, Object?>{},
+              'meal': <String, Object?>{
+                'doc': id('activities', 'a1'),
+                'was': meal(via: 'tap', restored: restored),
+              },
+            },
+          ],
+        };
+      }
+
+      expect(
+        jsonDecode(
+          utf8.decode(
+            restoredStateBytes(
+              utf8.encode(jsonEncode(state())),
+              sourceUid: _from,
+              destinationUid: _to,
+            ),
+          ),
+        ),
+        state(restored: true),
+      );
+
+      final Map<String, List<StoredDocument>> stored = await journal();
+      stored['meals'] = <StoredDocument>[
+        for (final (String id, String? via) in <(String, String?)>[
+          ('a1', 'tap'),
+          ('told', null),
+        ])
+          (
+            id: id,
+            data: <String, dynamic>{
+              'ownerID': _from,
+              'createdAt': _at,
+              'sealed': Blob(
+                await _source.sealFile(
+                  utf8.encode(jsonEncode(meal(via: via))),
+                  context: sealContext('meals', id),
+                ),
+              ),
+            },
+          ),
+      ];
+      final RestorePlan plan = await planRestore(
+        await _backup(stored),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      final List<RestoreWrite> meals = plan.writes['meals']!;
+      expect(
+        <String>[for (final RestoreWrite w in meals) w.id],
+        <String>[to('activities', 'a1'), to('meals', 'told')],
+      );
+      for (final (int i, RestoreWrite w) in meals.indexed) {
+        expect(
+          jsonDecode(
+            utf8.decode(
+              await destination.openFile(
+                (w.data['sealed']! as Blob).bytes,
+                context: sealContext('meals', w.id),
+              ),
+            ),
+          ),
+          meal(via: i == 0 ? 'tap' : null, restored: true),
+        );
+      }
+    });
+
     test(
       'they are written, the state at rev 1, in their own batches',
       () async {
