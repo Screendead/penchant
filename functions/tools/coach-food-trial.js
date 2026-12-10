@@ -11,7 +11,8 @@
 //   python3 functions/tools/coach-food-photos.py <folder>
 //   ANTHROPIC_API_KEY=... node functions/tools/coach-food-trial.js <folder> [turn names]
 // Named turns run alone, with nothing before them. It stops once TRIAL_BUDGET
-// dollars (default 1) are spent; TRIAL_MODEL runs another model.
+// dollars (default 1) are spent; TRIAL_MODEL runs another model; TRIAL_HARD=1
+// sends every label at an angle, out of focus and under a lamp.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -48,7 +49,9 @@ const TURNS = [
 ];
 
 const folder = process.argv[2];
-const read = (name) => fs.readFileSync(path.join(folder, `${name}.jpg`)).toString('base64');
+const file = (name) => path.join(folder, `${name}.jpg`);
+const read = (name) => fs.readFileSync(process.env.TRIAL_HARD && fs.existsSync(file(`${name}-hard`)) ? file(`${name}-hard`) : file(name))
+  .toString('base64');
 
 // What the app holds, whole: the request shows less of it.
 class Device {

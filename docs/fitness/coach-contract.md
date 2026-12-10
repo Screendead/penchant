@@ -41,7 +41,7 @@ verdict due, quiet, check-in, intake done, breach)
   give way to them. A message past 1500 characters is cut after its last whole sentence, so the turn's changes are kept. The device still receives `{message, actions}` and checks every action again.
 - **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on
   `claude-opus-5-5` at effort medium (`max_tokens` 16000); the rest on `claude-sonnet-5-5` at effort low
-  (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them; the
+  (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them (90 s with photos); the
   callable has 120 s and the device waits 125 s. A `breach` turn runs on Sonnet with at most 2 model calls in 25 s,
   and the device waits 30 s. Calls that only read (below) come on top of the 5, at most 3 of them, within the same
   110 s.
@@ -56,7 +56,8 @@ verdict due, quiet, check-in, intake done, breach)
 - **Caching.** The tools and system prompt are one cached prefix, byte-identical for every turn of a model, and each of
   the three blocks ends at a breakpoint (four is the API's limit), so a second message within five minutes re-reads
   all that has not changed. When the model reads something, the last breakpoint moves to it. Nothing that varies may go
-  in `TOOLS`, `core.md` or a guide's `when`. The one other prefix is a turn whose buying guide is open: `web_search` joins
+  in `TOOLS`, `core.md` or a guide's `when`. An app with `train3` has a prefix of its own (`TOOLS3`, and two more lines of
+  index), 11,884 tokens against 10,452 without. The one other prefix is a turn whose buying guide is open: `web_search` joins
   the tools, from the next call on when the model opened the guide itself, and the thinking written before it is dropped,
   since the API ties thinking to the tools it was written under.
 - **Reads are not actions.** `open_guide`, `read_evidence` and `look_up` are served inside the turn: they never reach the
@@ -68,7 +69,8 @@ verdict due, quiet, check-in, intake done, breach)
   proactive turns a day.
 - **The server refuses** a guest or an unverified email (`verifiedCaller`), as every Claude callable does. It logs only
   the triggers, a reason code, the model, the number of calls and searches, the names of the guides the model opened,
-  the action types and refusal count, and whether `health` and `habits` were present. Never text.
+  the action types and refusal count, whether `health`, `habits` and `food` were present, and how many photos there were
+  (`logFields`). Never text.
 - **Failure is never silent.** If the call fails, the reply is refused, or the device times out, the person's message
   stays in the chat marked "Not sent", with Try again (except at the daily limit), which re-sends the same request
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
@@ -243,7 +245,7 @@ runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, th
 | `commend` | `title` ≤60, `text` ≤400 | — | None this ISO week yet. Writes the words as the coach message, and a `CommendationRecord`. |
 | `weekly_verdict` | `week` (Monday), `grade` A B C D F, `text` ≤1500 | the week has ended or ends today; not older than the week before last | None yet for that week. Writes the paragraph as its own coach message and a `VerdictRecord {week, grade, messageId}`. |
 | `write_off_owed` | `owed` ref, `why` ≤200 | — | The ledger entry is owed and open. Stamps `writtenOffAt`. |
-| `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200, `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217, `url` (https, ≤500), `price` | `url` one of this turn's search results | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`) shows with Bought it and No; Bought it asks which kit it adds. |
+| `suggest_purchase` | `item` ≤80, `why` ≤400, `basis` ≤200, `costLow` ≤ `costHigh` 0–100000, `currency` ISO 4217, `url` (https, ≤500), `price` | `url` one of this turn's search results; the prompt asks for a shop in their own currency (the request gives no country: an answer, an earlier buy or their own words do, else the coach asks) | ≤2 a week; not the same item while it is open. A `PurchaseRecord` (`p<n>`) shows with Bought it and No; Bought it asks which kit it adds. |
 | `notify` | `text` ≤120, `at` local `yyyy-MM-ddTHH:mm`?, `topic`? | one line, no digit or link (`noticeRefusal`), no habit's name; `at` ≥15 min ahead, ≤14 days, 07:00–21:59 | With `at`, a check-in notification (≤3 pending; a time already pending is replaced); without, the quiet notice's words (`CoachState.quietNotice`). |
 | `schedule_check_in` | `at`, `topic` | as `notify`'s `at` | Superseded by `notify`; still read. |
 | `credit_workout` | `workout` (`w<n>`), exactly one of `session` ref or `bonus: true`, `why` ≤200 | a `session` not in the future, ≤13 days back | The workout exists, is not credited (`no_workout`, `already_credited`) and is not itself a logged session (`logged_session`). With `session`: the workout is within 6 days of it (`too_far`), no other workout is credited to it, no log keeps or makes it up (`kept`), it is in the ledger or today's plan (`no_session`), and it is not excused or written off (`not_owed`); it then counts as that session done. With `bonus`: +20 standing on top. |
@@ -457,7 +459,8 @@ changing a session and its loads, the one health line, and writing the reply. `n
 their tools' descriptions.
 
 **Guides** (`functions/coach/guides/<name>.md`, registered in `functions/coach/guides.js`) hold the rest, one area each:
-`plan`, `blocks`, `live`, `breach`, `debrief`, `week-review`, `food`, `buying`, `body`, `pain`, `workouts`. A guide
+`plan`, `blocks`, `live`, `breach`, `debrief`, `week-review`, `food`, `buying`, `body`, `pain`, `workouts`, and `photos`
+with `train3`, which also has its own part of `food`. A guide
 reaches the model as its rules, the evidence sections it names and the data it needs, in one of three ways:
 
 - **With the turn, unasked**: by trigger (`weekStart` and `intakeDone` bring `plan` and `blocks`, `afterSession`
@@ -466,7 +469,8 @@ reaches the model as its rules, the evidence sections it names and the data it n
   `pain` after a log with pain; `workouts` for one not yet credited). However `plan` arrives, `body` comes with it for
   the menopause or a condition, and `pain` for an injury.
 - **With the turn, by their words**: `plan`, `blocks` and `buying` have an `asked` pattern ("set my week", "should I
-  buy"), which saves the call that would open them. It is only a head start: what it misses, the model opens.
+  buy"), which saves the call that would open them. It is only a head start: what it misses, the model opens. With
+  `train3`, `food` and `photos` come with a photo or talk of either (`about`), without their evidence and data.
 - **Opened by the model** with `open_guide`, from the index in the prompt. `read_evidence` gives any other section of
   the bundle by id, `look_up` a part of the request the brief leaves out. Nothing is given twice in a turn.
 

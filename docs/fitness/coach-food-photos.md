@@ -24,14 +24,22 @@ build would drop `foods` and `album` on its next write, so it shows the state an
   image; left out while it is empty, as `photos` is. `text` is absent when only photos were sent. A `chat` message that
   had photos ends in the line `[Photos: f3, f4]`, or is that line alone; `1 no longer kept` counts deleted ones.
   `validInput` checks each is a JPEG by its first bytes and within the size; images do not count toward the
-  request's character limit. The server puts them before the text, each after a line naming its id and day. It never
-  logs one, nor anything about what it shows.
+  request's character limit. Six of the largest make a request of 4.0 MiB; the function takes 32 MB
+  (https://firebase.google.com/docs/functions/quotas, https://docs.cloud.google.com/run/quotas). The server puts them
+  after the parts of the brief a follow-up reads from the cache and before this turn's words, each after a line naming
+  its id and day. It never logs one, nor anything about what it shows: how many there were, and how many it asked for.
 - **Seeing an old photo.** The server tool `see_photos {photos: [1 to 4 album ids]}`: a photo already in the request
   is answered at once. Otherwise the turn stops with `{reason: "photos", want: [ids], cost}`, having applied nothing,
   and the device sends the same request again with those photos added (6 in all, the turn's own first) and
   `again: true` (absent otherwise). One that is gone or will not open is left out, so `photos` may hold fewer than
   `want`, or be absent. A turn marked `again` never stops this way twice: the device takes a second `photos` answer, or
-  one to a breach turn, as a failure. The message's cost is both calls'.
+  one to a breach turn, as a failure. The message's cost is both calls'. The server never stops a turn marked `again`,
+  a breach turn, or one that holds 6 photos already: it tells the coach to go by the album's words, as it does for an id
+  the album does not have. `want` is cut to the room the request has left.
+- **When the coach is shown them.** The album's lines, the food log and saved foods go to the model only in a turn that
+  carries a photo, or a message where it or one of the last three is about food or photos: shown in every turn they
+  would be acted on unasked. The guides `food` and `photos` come with the same turns. In any other, opening the guide
+  brings them. A turn with photos has 90 s of model time, not 110, since the device's 125 s includes the upload.
 - **Order and retry.** The device stores the photos, then the message naming them, then their album entries, then
   asks. Try again sends the same ones, less any deleted since, and stores nothing twice.
 - **Deleting** one, from the viewer, deletes its document, its album entry and any undo holding its note; the chat then
@@ -48,11 +56,16 @@ build would drop `foods` and `album` on its next write, so it shows the state an
 `vitAUg`, `vitCMg`, `vitDUg`, `vitEMg`, `vitKUg`, `b1Mg`, `b2Mg`, `b3Mg`, `b5Mg`, `b6Mg`, `b7Ug`, `folateUg`, `b12Ug`,
 `calciumMg`, `ironMg`, `magnesiumMg`, `phosphorusMg`, `potassiumMg`, `zincMg`, `copperMg`, `manganeseMg`,
 `seleniumUg`, `iodineUg`, `chlorideMg`, `cholineMg`. An absent key means not known, never 0, and a total says how much
-of it is known: the `known` share of a day's kcal that came from items giving that nutrient. A tool call may give
+of it is known: the `known` share of a day's kcal that came from items giving that nutrient. A label's "trace", "nil"
+and "<0.1 g" are 0; a figure nobody can read is left out. A tool call may give
 `sodiumMg` instead of `saltG`, and `kj` instead of `kcal`; reading converts them (salt g = sodium mg x 2.5 / 1000;
 kcal = kJ / 4.184). Giving both is fine when they agree within 5 % of the larger, or within a label's rounding (0.05 g of
 salt, 2 kcal), and the app's own unit is then kept; else `nutrients`. An unknown key, a figure that is not a number of at
 least 0, or no figure at all is `nutrients` too; a null is a figure left out; `nutrients` missing or not a map is `shape`.
+
+The server alone takes two more in `save_food` and turns them into the app's before it checks or sends the action, so the
+device never sees them: `totalCarbG`, a US label's Total Carbohydrate, which counts the fibre (`carbG` = it less
+`fibreG`), and `abv`, a drink's % vol (`alcoholG` = abv x 0.789 x `basis` / 100).
 
 **Arithmetic**, the same on both sides. Every computed figure is rounded to 5 significant figures (`figure`, JavaScript's
 `Number(v.toPrecision(5))`) at each of these steps: a conversion; per 100 = figure x (100 / `basis`); an item = per 100 x
@@ -88,8 +101,12 @@ food's unit. A food is named by `name`, unique ignoring case; a brand belongs in
 | `log_meal` | as before, with `items` 1 to 12 in place of `proteinG` and `kcal` | each item is `{food, amount, unit}` for a saved food (including one saved earlier in the same turn; else `no_food`) or `{name, amount, unit, nutrients}` for one that is not, its `nutrients` being the coach's estimate for that whole amount. `unit` is `g`, `ml`, `serving` or `pack`; `amount` above 0 to 5000. A serving or pack the food has no size for, g for an ml food, or more than 5000 of the food's unit in all is `unit`. `proteinG` and `kcal` beside `items` are ignored. Not `items`, 0 or over 12 of them, or one that is both forms or neither, is `shape`. Estimates are checked before any food is looked up. |
 | `fix_meal` | `meal` (`e<n>`, from the request), any of `day`, `time`, `text`, `items`, or `remove: true` | replaces those parts of the meal, or deletes it; `no_meal`. Nothing to change, or `remove` with anything else, is `shape`; a change that leaves the meal as it was is `same`; `day` is checked as `log_meal`'s is. It applies to the meal as stored when the reply lands, which the person may have edited meanwhile. |
 
-The server answers an accepted `log_meal` or `fix_meal` with the totals the code worked out and the day's totals with
-it, so the coach quotes figures and never adds them up. `log_meal` without `items` is still taken, as before: it becomes
+The server answers an accepted `save_food` with the figures per 100 as saved, and an accepted `log_meal` or `fix_meal`
+with the meal's 8 label figures and the day's totals with it ("at least" where only part is known), so the coach quotes
+figures and never adds them up. The request gives a logged meal's kcal and protein alone, so after a `fix_meal` that
+changes a meal's food the day's other totals are not given, and the server calls a change `same` only as far as it can
+see one; the device decides. The server knows the 80 foods and 60 meals sent: `no_food` for an older one means saving it
+again. `log_meal` without `items` is still taken, as before: it becomes
 a `meals` document too, with one estimated item (1 serving, named by the text cut to 60 characters, holding `kcal` and
 `proteinG`) when either figure is given, and no items when neither is.
 

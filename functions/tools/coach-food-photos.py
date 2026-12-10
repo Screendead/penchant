@@ -7,7 +7,8 @@ drawings. No product here exists.
     python3 functions/tools/coach-food-photos.py <folder>
 
 Needs Pillow and Google Chrome. Sizes are the app's: 2000 px at most on the
-long edge, JPEG within 520,000 bytes.
+long edge, JPEG within 520,000 bytes. A label that is drawn flat is drawn again
+as <name>-hard: at an angle, out of focus and under a lamp.
 """
 
 import json
@@ -331,10 +332,12 @@ def main(folder):
     for name, label in LABELS.items():
         image = page(label['html'])
         look = label.get('look')
+        if look != 'glare':
+            hard = phone(light(tilt(image), (900, 560), (330, 120), 150), 2.2)
+            save(hard, os.path.join(folder, f'{name}{"" if look else "-hard"}.jpg'))
         if look == 'angle':
-            image = light(tilt(image), (900, 560), (330, 120), 150)
-            image = phone(image, 2.2)
-        elif look == 'glare':
+            continue
+        if look == 'glare':
             image = phone(light(image, (938, 745), (95, 36), 255))
         else:
             image = phone(image)

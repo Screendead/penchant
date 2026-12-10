@@ -9,12 +9,18 @@ pull request titles (`gh pr list --state merged`).
 
 ### Added
 
+- Send your coach photos: up to six with a message. It reads a food label and saves every figure on it, vitamins and
+  minerals included, logs what you ate by weight, serving or pack, and leaves out and tells you about any figure it can't
+  read. It also looks at meals without a label, your kit, and how you look against an earlier photo.
+- Your coach keeps the foods you have shown it, so next time "the same granola, 50 g" is enough, and a wrong amount is put
+  right when you say so.
 - Each message from your coach shows what it cost to write, beside its time.
 
 ### Changed
 
 - Your coach costs less to talk to and answers sooner: it looks up the rules and the parts of your history a message
   calls for, rather than reading everything each time.
+- When your coach suggests something to buy, it looks for a shop in your own currency.
 
 ## [0.2.0] - 2026-11-11
 

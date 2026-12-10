@@ -892,3 +892,17 @@ test('the log says how many photos there were and nothing else of them', async (
   for (const secret of [r.photos[0].data, 'f2', 'body', 'relaxed', 'Granola', 'Skyr', r.text]) assert.ok(!line.includes(secret), secret);
   assert.deepEqual(Object.keys(talk.logFields(r, { ...turn, reason: 'photos', want: ['f1'] })).filter((k) => !(k in fields)), ['want']);
 });
+
+test('the food log and the album are shown only where food or photos come up', () => {
+  const shown = (over) => {
+    const r = food(over);
+    delete r.photos;
+    const words = JSON.stringify(talk.messageRequest(r).messages);
+    return [words.includes('What they ate'), words.includes('Their photo album'), words.includes('Reading a label')];
+  };
+  const all = [true, true, true];
+  assert.deepEqual(shown({ text: 'Skipping tomorrow.', chat: [] }), [false, false, false]);
+  assert.deepEqual(shown({ text: 'Two slices of toast.', chat: [] }), all);
+  assert.deepEqual(shown({ text: 'About half.', chat: [{ role: 'coach', text: 'How much of the pack?' }] }), all);
+  assert.deepEqual(shown({ triggers: ['weekStart'], chat: [{ role: 'person', text: 'I ate a pack.' }] }), [false, false, false]);
+});

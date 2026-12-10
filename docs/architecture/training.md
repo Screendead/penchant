@@ -430,14 +430,17 @@ format characters the server refuses (`coachText` in `turn.dart`) from every tex
 them; meals are `meals` documents (`MealStore`), never state, so an action's meal writes come back from `applyActions` as
 `Applied.meals` and are made after the state's transaction. `nutrients.dart` holds the arithmetic and checks the server
 repeats, pinned for both by the fixture's `train3` cases. A total always says how much of it is known. Daily reference
-intakes are `reference_intakes.dart`, from `evidence.md` §6.4.
+intakes are `reference_intakes.dart`, from `evidence.md` §6.4. On the server `functions/coach/food.js` holds the same
+arithmetic and checks and the totals each tool result gives, `guides/{food,photos}.md` the rules for reading a label and
+talking about a photo. After a change to either guide or to a food tool, draw the labels
+(`functions/tools/coach-food-photos.py`) and run `functions/tools/coach-food-trial.js`: it checks every saved figure.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
 `caps: ["train2", "train3"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
-rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s (the callable 120 s,
+rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the callable 120 s,
 the device 125 s, `coachTalkTimeout`); a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
 waits 30 s. The model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
 (`functions/coach/core.md`); the rules and evidence for one area are a guide (`functions/coach/guides/`), which comes with
