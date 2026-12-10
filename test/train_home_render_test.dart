@@ -30,16 +30,19 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/home/eating_page.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_sheets.dart';
 import 'package:tracker/train/home/session_preview_page.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
@@ -203,6 +206,17 @@ List<StoredMessage> _chat({bool debrief = false}) => <StoredMessage>[
             type: 'adjust_dose',
             applied: true,
             summary: 'Goblet squat: 12.5 kg to 15 kg from Friday',
+            what: 'Goblet squat',
+            was: '12.5 kg',
+            now: '15 kg',
+          ),
+          ActionOutcome(
+            type: 'adjust_dose',
+            applied: true,
+            summary: 'Push-up: 2 × 8 from Friday',
+            what: 'Push-up',
+            was: '3 × 8–12',
+            now: '2 × 8',
           ),
         ],
       ),
@@ -644,6 +658,76 @@ void main() {
         await _shoot(tester, frame, 'plan-eating-$look');
       });
     }, skip: _dir.isEmpty);
+  }
+
+  // Eating to match for several people: the goal and meals change the
+  // figures and the lines, never the page's own words.
+  IntakeState said(List<String> goals, {int? meals, String? way}) =>
+      IntakeState(
+        answers: <String, IntakeAnswer>{
+          if (goals.isNotEmpty)
+            'goals.look': IntakeAnswer(at: _now, choices: goals),
+          if (meals != null)
+            'diet.meals': IntakeAnswer(at: _now, number: meals),
+          if (way != null)
+            'diet.way': IntakeAnswer(at: _now, choices: <String>[way]),
+        },
+      );
+  final TrainingProfile weighed = _p.copyWith(bodyKg: 72);
+  for (final (String who, TrainingProfile profile, IntakeState intake)
+      in <(String, TrainingProfile, IntakeState)>[
+        ('gain-3', weighed, said(<String>[goalBuildMuscle], meals: 3)),
+        ('gain-1', weighed, said(<String>[goalBuildMuscle], meals: 1)),
+        (
+          'lose-3',
+          weighed,
+          said(<String>[goalLoseFat], meals: 3, way: 'Vegetarian'),
+        ),
+        (
+          'lose-1',
+          weighed,
+          said(<String>[goalLoseFat], meals: 1, way: 'Vegan'),
+        ),
+        ('health', _p, said(<String>['More energy'])),
+      ]) {
+    for (final (String look, Brightness brightness, double textScale)
+        in _looks) {
+      testWidgets('Train home, eating $who, $look', (
+        WidgetTester tester,
+      ) async {
+        const Size size = Size(390, 844);
+        _frame(tester, size, brightness, textScale);
+        final GlobalKey frame = GlobalKey();
+        await withClock(Clock.fixed(_now), () async {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: _overrides(_Scene(profile: _p)),
+              child: _app(
+                frame,
+                EatingPage(
+                  guide: nutritionFor(
+                    profile,
+                    strengthDay: true,
+                    intake: intake,
+                    now: _now,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 2));
+          if (textScale == 1) await _shoot(tester, frame, 'eating-$who-$look');
+          if (brightness == Brightness.light) {
+            await _shootFull(
+              tester,
+              frame,
+              textScale == 1 ? 'eating-$who-light' : 'eating-$who-large',
+              size,
+            );
+          }
+        });
+      }, skip: _dir.isEmpty);
+    }
   }
 
   for (final (String name, ScheduledSession session, bool large)
