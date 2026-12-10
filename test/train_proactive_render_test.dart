@@ -21,6 +21,8 @@ import 'package:tracker/train/coach/chat_words.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/coach/talk.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
@@ -106,6 +108,9 @@ void main() {
           ProviderScope(
             overrides: [
               offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
+              mealsProvider.overrideWithValue(
+                const AsyncData<List<LoggedMeal>>(<LoggedMeal>[]),
+              ),
               coachMessagesProvider.overrideWithValue(
                 AsyncData<List<StoredMessage>>(_chat),
               ),

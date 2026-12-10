@@ -70,6 +70,10 @@ import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/ui/day_meals.dart';
+import 'package:tracker/train/food/ui/food_figures_page.dart';
+import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/settings/loads_editor_page.dart';
 import 'package:tracker/train/settings/more_pages.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
@@ -87,6 +91,7 @@ import 'fake_sealer.dart';
 import 'fake_places.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
+import 'train_food_ui_fixtures.dart';
 import 'trends_harness.dart';
 
 // Audits every text field against the iOS keyboard: the focused field and
@@ -799,6 +804,64 @@ void main() {
         action: find.widgetWithText(TrainButton, 'Add'),
       ),
     );
+  });
+
+  testWidgets('what was eaten', (WidgetTester tester) async {
+    Future<void> food(WidgetTester t, Widget home) async {
+      await t.pumpWidget(
+        _host(
+          foodOverrides(
+            log: <LoggedMeal>[breakfast],
+            state: CoachState(foods: foods),
+          ),
+          home: home,
+        ),
+      );
+      await t.pump();
+    }
+
+    final List<String> failures = <String>[
+      ...await withClock(
+        Clock.fixed(foodNow),
+        () => _audit(
+          tester,
+          surface: 'the amount of a food eaten',
+          open: (WidgetTester t) async {
+            await food(t, const FoodPage());
+            await _settle(t);
+            for (final String words in <String>[
+              'Porridge with skyr',
+              '150 g Skyr, plain',
+            ]) {
+              await t.ensureVisible(find.text(words));
+              await _settle(t);
+              await t.tap(find.text(words));
+              await _settle(t);
+            }
+          },
+          fields: <_Field>[_Field('amount', _plain(find.byType(TextField)))],
+          action: find.widgetWithText(TrainButton, AmountSheet.save),
+        ),
+      ),
+      ...await _audit(
+        tester,
+        surface: 'a saved food’s figures',
+        open: (WidgetTester t) => food(t, FoodFiguresPage(food: skyr)),
+        fields: <_Field>[
+          _Field('energy', _plain(find.byType(TextField).first)),
+          _Field('pack', _plain(find.byType(TextField).last)),
+        ],
+        action: find.widgetWithText(TrainButton, FoodFiguresPage.save),
+      ),
+      ...await _audit(
+        tester,
+        surface: 'saved foods search',
+        open: (WidgetTester t) => food(t, const FoodPage(tab: FoodTab.foods)),
+        fields: <_Field>[_Field('search', _plain(find.byType(TextField)))],
+        action: find.text(skyr.name),
+      ),
+    ];
+    _report(failures);
   });
 
   testWidgets('brief your coach', (WidgetTester tester) async {

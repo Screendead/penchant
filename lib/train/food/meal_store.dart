@@ -11,12 +11,15 @@ import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/formats.dart';
 import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 /// How far back the app follows the food log.
 const int mealLogDays = 100;
@@ -29,6 +32,7 @@ class MealWrite {
     required this.createdAt,
     required this.creates,
     this.entry,
+    this.was,
   });
 
   final String id;
@@ -37,6 +41,23 @@ class MealWrite {
   /// Whether the document does not exist yet.
   final bool creates;
   final MealEntry? entry;
+
+  /// The meal before, for [refused] to say which one a deletion was of.
+  final MealEntry? was;
+
+  /// The banner's line when the server refuses it. The queued-write journal
+  /// keeps it in plain text, so it says when the meal was and never what.
+  String get refused {
+    final MealEntry? e = entry ?? was;
+    final String when = e == null
+        ? ''
+        : ' on ${formatShortDay(e.day)}${e.time == null ? '' : ', ${e.time}'}';
+    return entry == null
+        ? 'Not deleted: a meal$when'
+        : creates
+        ? 'Not saved: a meal$when'
+        : 'Not saved: a change to a meal$when';
+  }
 }
 
 abstract interface class MealStore {
@@ -50,8 +71,10 @@ abstract interface class MealStore {
   String newId();
 
   /// Throws [CoachStateRefused]: `no_key` when this device has no journal
-  /// key, `too_long` for a meal past what one document holds.
-  Future<void> write(String uid, MealWrite change);
+  /// key, `too_long` for a meal past what one document holds. The write
+  /// returned is made on this device at once; [settleMeal] follows it to the
+  /// server.
+  Future<SentWrite> write(String uid, MealWrite change);
 }
 
 class FirestoreMealStore implements MealStore {
@@ -114,7 +137,7 @@ class FirestoreMealStore implements MealStore {
   String newId() => _firestore.collection('meals').doc().id;
 
   @override
-  Future<void> write(String uid, MealWrite change) async {
+  Future<SentWrite> write(String uid, MealWrite change) async {
     final DocumentReference<Map<String, dynamic>> doc = _firestore
         .collection('meals')
         .doc(change.id);
@@ -138,13 +161,41 @@ class FirestoreMealStore implements MealStore {
             })
           : doc.update(<String, Object?>{sealedField: Blob(envelope)});
     }
-    // Not awaited past the local write: offline it shows at once and reaches
-    // the server when the connection returns.
-    unawaited(
-      sent.catchError((Object e, StackTrace stack) {
-        reportError(e, stack, context: 'while writing a meal');
-      }),
+    return SentWrite(
+      sent,
+      collection: mealsCollection,
+      id: change.id,
+      op: entry == null
+          ? WriteOp.delete
+          : change.creates
+          ? WriteOp.create
+          : WriteOp.update,
     );
+  }
+}
+
+/// Follows [sent], which [change] became, to the server's answer: a refusal,
+/// however late, is named in the banner. False when it was refused before
+/// the write timeout.
+Future<bool> settleMeal(
+  RejectedWrites rejected,
+  SentWrite sent,
+  MealWrite change,
+) async {
+  final bool creates = sent.op == WriteOp.create;
+  // Made now: it drops a refusal that arrives in another person's session.
+  final void Function(FirebaseException) report = rejected.reporter(
+    change.refused,
+    creates: creates ? sent.id : null,
+    changes: creates ? null : sent.id,
+  );
+  try {
+    await rejected.settle(sent, change.refused);
+    return true;
+  } on FirebaseException catch (e, stack) {
+    reportError(e, stack, context: 'while writing a meal');
+    report(e);
+    return false;
   }
 }
 
@@ -186,20 +237,15 @@ final Provider<AsyncValue<List<LoggedMeal>>> foodLogProvider =
     });
 
 /// The food log as the person changes it.
-extension MealEdits on MealStore {
-  /// Puts [entry] in place of [meal]'s.
-  Future<void> replace(String uid, LoggedMeal meal, MealEntry entry) => write(
-    uid,
-    MealWrite(
-      meal.id!,
-      createdAt: meal.createdAt,
-      creates: false,
-      entry: entry,
-    ),
-  );
+extension MealEdits on LoggedMeal {
+  /// Puts [to] in place of its entry.
+  MealWrite replaced(MealEntry to) =>
+      MealWrite(id!, createdAt: createdAt, creates: false, entry: to);
 
-  Future<void> remove(String uid, LoggedMeal meal) => write(
-    uid,
-    MealWrite(meal.id!, createdAt: meal.createdAt, creates: false),
-  );
+  MealWrite get removed =>
+      MealWrite(id!, createdAt: createdAt, creates: false, was: entry);
+
+  /// Puts it back once [removed].
+  MealWrite get restored =>
+      MealWrite(id!, createdAt: createdAt, creates: true, entry: entry);
 }

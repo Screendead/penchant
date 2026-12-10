@@ -62,7 +62,8 @@ class IntakePage extends ConsumerStatefulWidget {
       'tap from you, it sends Penchant’s server and Anthropic’s Claude your '
       'age, weight, training days and kit, your answers, its notes on you, '
       'your plan for the next two weeks, the last four weeks’ sessions with '
-      'your notes, your meals for the last week and your last 20 messages, '
+      'your notes, your meals for the last week, the foods you’ve saved, '
+      'your last 20 messages, '
       'what it noted of your photos and any it asks to see again, '
       'and Health and habits if they are on in Train settings. Off, nothing '
       'goes until you message it.';

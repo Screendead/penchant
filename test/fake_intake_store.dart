@@ -21,7 +21,7 @@ class FakeIntakeStore implements IntakeStore {
   final List<bool> done = <bool>[];
 
   @override
-  Future<IntakeSave> update(CoachEdit edit) async {
+  Future<IntakeSave> update(CoachEdit edit, {String what = heldEdit}) async {
     if (answer == IntakeSave.saved || answer == IntakeSave.offline) {
       state = edit(state);
       writes++;

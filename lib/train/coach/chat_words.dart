@@ -9,6 +9,7 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/talk.dart' show TalkFailure;
 import 'package:tracker/train/coach/turn.dart' show dateWords, weekdayName;
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/food/ui/food_day.dart' show estimateMark;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/widgets/train_words.dart' show durationWords;
 
@@ -143,13 +144,25 @@ bool refusedForUpdate(ActionOutcome o) =>
 /// one's name and why.
 String outcomeLine(ActionOutcome o) {
   if (o.applied) {
-    return o.summary ??
+    return _mealLine(o) ??
+        o.summary ??
         actionWords[o.type] ??
         _sentence(o.type.replaceAll('_', ' '));
   }
   final String what = actionWords[o.type] ?? 'A change';
   final String? why = refusalWords[o.reason];
   return why == null ? '$what: not done' : '$what: not done, $why';
+}
+
+// A meal's summary with its estimates marked as the Food page marks them.
+// The stored line keeps the word, which the coach and an older build read.
+String? _mealLine(ActionOutcome o) {
+  final String? said = o.summary;
+  final int at = o.est ? said?.lastIndexOf(': $estimateWord') ?? -1 : -1;
+  if (at < 0) return null;
+  final String figures = said!.substring(at + 2 + estimateWord.length);
+  return '${said.substring(0, at)}: $estimateMark'
+      '${figures.replaceAll(', ', ', $estimateMark')}';
 }
 
 /// What a refused outcome adds under its line: the device's hint (a load's

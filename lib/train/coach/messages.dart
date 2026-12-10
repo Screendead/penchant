@@ -20,6 +20,9 @@ const int maxMessageBytes = 4000;
 /// The most photos one message may carry.
 const int maxMessagePhotos = 6;
 
+/// What a meal's or food's summary puts before figures that are an estimate.
+const String estimateWord = 'about ';
+
 enum MessageRole { person, coach, event }
 
 /// What opened a coach turn.
@@ -54,6 +57,8 @@ class ActionOutcome {
     this.was,
     this.now,
     this.day,
+    this.meal,
+    this.est = false,
   });
 
   final String type;
@@ -81,6 +86,21 @@ class ActionOutcome {
   /// On a meal logged or changed: its day, for a screen to open.
   final DateTime? day;
 
+  /// That meal's document, unless the action deleted it. Never sent.
+  final String? meal;
+
+  /// Whether any of that meal's figures is an estimate.
+  final bool est;
+
+  /// This without the words, to fit a message: what a screen opens stays.
+  ActionOutcome get bare => ActionOutcome(
+    type: type,
+    applied: applied,
+    reason: reason,
+    day: day,
+    meal: meal,
+  );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'type': type,
     'applied': applied,
@@ -92,6 +112,8 @@ class ActionOutcome {
     'was': ?was,
     'now': ?now,
     if (day case final DateTime d) 'day': dayOut(d),
+    'meal': ?meal,
+    if (est) 'est': true,
   };
 
   static ActionOutcome? fromJson(Object? json) {
@@ -110,6 +132,8 @@ class ActionOutcome {
       was: textIn(m['was'], 60),
       now: textIn(m['now'], 60),
       day: dayIn(m['day']),
+      meal: textIn(m['meal'], 40),
+      est: m['est'] == true,
     );
   }
 }

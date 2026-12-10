@@ -35,6 +35,8 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/home/eating_page.dart';
 import 'package:tracker/train/home/home_actions.dart';
@@ -558,6 +560,9 @@ List<Override> _overrides(_Scene scene) {
       AsyncData<List<SessionLog>>(scene.logs),
     ),
     coachStateProvider.overrideWithValue(AsyncData<CoachState?>(scene.coach)),
+    mealsProvider.overrideWithValue(
+      const AsyncData<List<LoggedMeal>>(<LoggedMeal>[]),
+    ),
     coachMessagesProvider.overrideWithValue(
       AsyncData<List<StoredMessage>>(scene.chat),
     ),

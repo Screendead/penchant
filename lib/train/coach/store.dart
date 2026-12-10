@@ -295,12 +295,19 @@ class FirestoreCoachStore implements CoachStore {
   }
 }
 
-/// [message] cut to [maxMessageBytes]: the outcomes' summaries first, then
-/// the text. A verdict paragraph (1500 characters) always fits whole.
+/// [message] cut to [maxMessageBytes]: the outcomes' words first, then which
+/// meal each was, then the text. A verdict paragraph (1500 characters)
+/// always fits whole.
 CoachMessage fitMessage(CoachMessage message) {
   int size(CoachMessage m) => utf8.encode(jsonEncode(m.toJson())).length;
   if (size(message) <= maxMessageBytes) return message;
   CoachMessage m = message.copyWith(
+    outcomes: <ActionOutcome>[
+      for (final ActionOutcome o in message.outcomes) o.bare,
+    ],
+  );
+  if (size(m) <= maxMessageBytes) return m;
+  m = message.copyWith(
     outcomes: <ActionOutcome>[
       for (final ActionOutcome o in message.outcomes)
         ActionOutcome(type: o.type, applied: o.applied, reason: o.reason),

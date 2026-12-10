@@ -36,6 +36,10 @@ import 'package:tracker/train/food/reference_intakes.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/photos/photo_store.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/intake/intake_store.dart';
+import 'package:tracker/writes/queued_write_journal.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 import 'fake_sealer.dart';
 import 'fakes.dart';
@@ -756,7 +760,131 @@ void main() {
       expect(rig.meals, hasLength(1));
       expect(rig.store.state.undos, hasLength(1));
     });
+
+    test('a meal the coach logs and the server refuses is in the banner, by '
+        'its day and never its food', () async {
+      final _Rig rig = _Rig(<Object?>[
+        <String, Object?>{
+          'reason': 'ok',
+          'reply': <String, Object?>{
+            'message': 'Logged.',
+            'actions': <Object?>[
+              <String, Object?>{
+                'type': 'log_meal',
+                'day': '2026-12-09',
+                'time': '07:30',
+                'text': 'Toast',
+                'kcal': 200,
+              },
+            ],
+          },
+        },
+      ])..mealServer = _refuse;
+      final TalkResult r = await rig.turn(
+        const TurnAsk(
+          triggers: <CoachTrigger>[CoachTrigger.message],
+          text: 'Toast.',
+        ),
+      );
+      expect(r.outcomes.single.meal, 'logged');
+      expect(r.outcomes.single.est, isTrue);
+      await pumpEventQueue();
+      expect(
+        rig.container.read(rejectedWritesProvider).single.what,
+        'Not saved: a meal on Dec 9, 07:30',
+      );
+    });
+
+    test('an edit held offline and then refused is in the banner; the one '
+        'asked just now only answers', () async {
+      final _Rig rig = _Rig(const <Object?>[]);
+      await rig.container.read(userProvider.future);
+      final IntakeStore store = rig.container.read(intakeStoreProvider);
+      CoachState same(CoachState s) => s;
+      rig.store.fail = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'unavailable',
+      );
+      expect(
+        await store.update(same, what: 'Not saved: Skyr'),
+        IntakeSave.offline,
+      );
+      expect(rig.container.read(rejectedWritesProvider), isEmpty);
+      rig.store.fail = const CoachStateRefused('state_full');
+      final List<IntakeSave> both = await Future.wait(<Future<IntakeSave>>[
+        store.update(same, what: 'Not saved: Oats'),
+        store.update(same, what: 'Not saved: Milk'),
+      ]);
+      expect(both, everyElement(IntakeSave.failed));
+      final RejectedWrite shown = rig.container
+          .read(rejectedWritesProvider)
+          .single;
+      expect(shown.what, 'Not saved: Skyr');
+      expect(shown.reason, isNot(contains('server')));
+    });
   });
+
+  test('a meal’s outcome keeps which meal it was, inside the message’s '
+      'limit', () {
+    final ActionOutcome o = ActionOutcome(
+      type: 'log_meal',
+      applied: true,
+      summary: 'x' * 160,
+      day: DateTime(2026, 12, 9),
+      meal: 'A' * 20,
+      est: true,
+    );
+    final ActionOutcome back = ActionOutcome.fromJson(o.toJson())!;
+    expect((back.meal, back.est), (o.meal, true));
+    CoachMessage fitted(int outcomes) => fitMessage(
+      CoachMessage(
+        role: MessageRole.coach,
+        at: _now,
+        text: 'w' * 1500,
+        outcomes: List<ActionOutcome>.filled(outcomes, o),
+      ),
+    );
+    final CoachMessage some = fitted(12);
+    expect(some.outcomes.first.summary, isNull);
+    expect(some.outcomes.first.meal, o.meal);
+    for (final int n in <int>[1, 12, 24]) {
+      final CoachMessage m = fitted(n);
+      expect(
+        utf8.encode(jsonEncode(m.toJson())).length,
+        lessThanOrEqualTo(maxMessageBytes),
+      );
+      expect(m.text, hasLength(1500));
+    }
+  });
+
+  test('a long meal names the items that fit and counts the rest', () {
+    final Applied done = _run(<Map<String, Object?>>[
+      <String, Object?>{
+        'type': 'log_meal',
+        'day': '2026-12-09',
+        'text': 'A buffet',
+        'items': <Object?>[
+          for (int i = 0; i < 8; i++)
+            <String, Object?>{
+              'name': 'Dish number $i from the long table',
+              'amount': 1,
+              'unit': 'serving',
+              'nutrients': <String, Object?>{'kcal': 100},
+            },
+        ],
+      },
+    ]);
+    final String said = done.outcomes.single.summary!;
+    expect(said.length, lessThanOrEqualTo(160));
+    expect(said, startsWith('Logged Dish number 0 from the long table, Dish'));
+    expect(said, endsWith(' and 5 more: about 800 kcal'));
+  });
+}
+
+// Late enough to be listened for, as a server's answer is.
+Future<void> _refuse() async {
+  await Future<void>.delayed(Duration.zero);
+  throw FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
 }
 
 Uint8List _jpeg(int n) => Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, n]);
@@ -794,6 +922,7 @@ class _Rig {
         userProvider.overrideWith(
           (Ref ref) => Stream<User?>.value(FakeUser('someone')),
         ),
+        memoryJournal(),
         coachStoreProvider.overrideWithValue(store),
         coachStateProvider.overrideWith(
           (Ref ref) => AsyncData<CoachState?>(store.state),
@@ -844,6 +973,7 @@ class _Rig {
   final Set<String> unreadable = <String>{};
   final Map<String, LoggedMeal> meals = <String, LoggedMeal>{};
   List<LoggedMeal> followed = const <LoggedMeal>[];
+  Future<void> Function() mealServer = () async {};
   late final _Store store;
   late final ProviderContainer container;
 
@@ -904,7 +1034,7 @@ class _Meals implements MealStore {
   String newId() => 'logged';
 
   @override
-  Future<void> write(String uid, MealWrite change) async {
+  Future<SentWrite> write(String uid, MealWrite change) async {
     if (change.entry case final MealEntry entry) {
       rig.meals[change.id] = LoggedMeal(
         entry,
@@ -914,6 +1044,16 @@ class _Meals implements MealStore {
     } else {
       rig.meals.remove(change.id);
     }
+    return SentWrite(
+      rig.mealServer(),
+      collection: 'meals',
+      id: change.id,
+      op: change.entry == null
+          ? WriteOp.delete
+          : change.creates
+          ? WriteOp.create
+          : WriteOp.update,
+    );
   }
 }
 
@@ -922,6 +1062,7 @@ class _Store implements CoachStore {
 
   final List<String> did;
   CoachState state = const CoachState();
+  Object? fail;
   final List<CoachMessage> messages = <CoachMessage>[];
 
   @override
@@ -932,7 +1073,10 @@ class _Store implements CoachStore {
   Future<CoachState> update(
     String uid,
     CoachState Function(CoachState current) change,
-  ) async => state = change(state).copyWith(rev: state.rev + 1);
+  ) async {
+    if (fail case final Object e) throw e;
+    return state = change(state).copyWith(rev: state.rev + 1);
+  }
 
   @override
   Stream<List<StoredMessage>> watchMessages(String uid, {int limit = 50}) =>

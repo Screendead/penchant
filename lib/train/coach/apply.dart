@@ -71,14 +71,17 @@ class _MealLog {
   final List<MealWrite> writes = <MealWrite>[];
   MealUndo? _undo;
 
-  /// The day of the last meal touched.
+  /// The day of the last meal touched, and the meal as it then was: no id
+  /// once deleted.
   DateTime? day;
+  LoggedMeal? last;
 
   LoggedMeal? operator [](String handle) => _meals[handle];
 
   void add(MealEntry entry, DateTime at) {
     day = entry.day;
     final String id = newId();
+    last = LoggedMeal(entry, id: id, createdAt: at);
     writes.add(MealWrite(id, createdAt: at, creates: true, entry: entry));
     _undo = MealUndo(doc: id, createdAt: at, now: mealMark(entry));
   }
@@ -87,8 +90,17 @@ class _MealLog {
   void change(String handle, MealEntry? entry) {
     final LoggedMeal m = _meals[handle]!;
     day = (entry ?? m.entry).day;
+    last = entry == null
+        ? null
+        : LoggedMeal(entry, id: m.id, createdAt: m.createdAt);
     writes.add(
-      MealWrite(m.id!, createdAt: m.createdAt, creates: false, entry: entry),
+      MealWrite(
+        m.id!,
+        createdAt: m.createdAt,
+        creates: false,
+        entry: entry,
+        was: m.entry,
+      ),
     );
     _undo = MealUndo(
       doc: m.id!,
@@ -233,6 +245,8 @@ Applied applyActions({
           was: change?.was,
           now: change?.now,
           day: meal == null ? null : log.day,
+          meal: meal == null ? null : log.last?.id,
+          est: meal != null && (log.last?.entry.est ?? false),
         ),
       );
     } on _Refused catch (r) {
@@ -407,6 +421,7 @@ MealWrite mealUndone(MealUndo undo, LoggedMeal? stored) {
     createdAt: undo.createdAt,
     creates: undo.now == null,
     entry: undo.was,
+    was: stored?.entry,
   );
 }
 
@@ -423,15 +438,32 @@ class UndoRefused implements Exception {
 String _day(DateTime d) => weekdayName(d);
 
 /// "45 g Skyr: 28 kcal, 5 g protein" after [before], at most 160
-/// characters; "about" when any of it is an estimate.
+/// characters, the last items only counted when their names do not fit;
+/// [estimateWord] when any of it is an estimate.
 String _mealWords(String before, MealEntry m) {
   final String said = energyWords(m.totals.sum);
-  final String figures = said.isEmpty ? '' : ': ${m.est ? 'about ' : ''}$said';
+  final String figures = said.isEmpty
+      ? ''
+      : ': ${m.est ? estimateWord : ''}$said';
   if (m.items.isEmpty) return '$before a meal$figures';
   // One serving of something not saved is only its name.
-  final String full =
-      '$before ${m.items.map((MealItem i) => !i.saved && i.unit == AmountUnit.serving && i.amount == 1 ? i.name : i.words).join(', ')}$figures';
-  return full.length <= 160 ? full : '$before ${m.items.length} items$figures';
+  final List<String> names = <String>[
+    for (final MealItem i in m.items)
+      !i.saved && i.unit == AmountUnit.serving && i.amount == 1
+          ? i.name
+          : i.words,
+  ];
+  String line(int named) => <String>[
+    '$before ${names.take(named).join(', ')}',
+    if (named < names.length) ' and ${names.length - named} more',
+    figures,
+  ].join();
+  // A name is at most 60 characters, so one always fits.
+  int named = names.length;
+  while (named > 1 && line(named).length > 160) {
+    named--;
+  }
+  return line(named);
 }
 
 String? _energyHint(CoachAction a) {
