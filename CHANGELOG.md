@@ -10,6 +10,7 @@ pull request titles (`gh pr list --state merged`).
 ### Added
 
 - Each message from your coach shows what it cost to write, beside its time.
+- Your coach and the other Claude features are now run from London instead of the United States.
 
 ## [0.2.0] - 2026-11-11
 

@@ -19,6 +19,9 @@ final claudeAllowedProvider = Provider<bool>((Ref ref) {
   return verified && !ref.read(accountProvider).isGuest;
 });
 
+/// Where the callables run (functions/index.js): London.
+const String functionsRegion = 'europe-west2';
+
 const String claudeNeedsEmail = 'Add and verify an email address first.';
 
 /// Calls the Cloud Function [name] with [data]. A `permission-denied` answer
@@ -30,10 +33,9 @@ Future<Object?> callClaude(
   Duration timeout,
   Map<String, Object?> data,
 ) async {
-  final HttpsCallable callable = FirebaseFunctions.instance.httpsCallable(
-    name,
-    options: HttpsCallableOptions(timeout: timeout),
-  );
+  final HttpsCallable callable = FirebaseFunctions.instanceFor(
+    region: functionsRegion,
+  ).httpsCallable(name, options: HttpsCallableOptions(timeout: timeout));
   try {
     return (await callable.call<Object?>(data)).data;
   } on FirebaseFunctionsException catch (e) {
