@@ -909,6 +909,50 @@ both carry the guide for the person's answers.
   training load (cut it if performance is falling), and say plainly that under-fuelling is the likely link. Bleeding
   on hormonal contraception and irregular periods in perimenopause are not energy signals.
 
+### 6.4 Daily reference intakes: vitamins and minerals
+
+The amounts the Food page shows a day against (`lib/train/food/reference_intakes.dart`). UK figures are the reference
+nutrient intakes, enough for nearly everyone (97.5 %) in the group, so a day below one is not a deficiency; what counts
+is the average over a week or more (PHE 2016, Tables 3–6). UK tables give none for vitamins E and K, biotin, pantothenic
+acid and manganese: those rows are the EU's nutrient reference values for labels, one figure for all adults (EU 2011,
+Annex XIII). Neither gives one for choline, so the app shows its amount alone.
+
+| per day | men 19+ | women 19+ | 15–18 (male / female) | source |
+| --- | --- | --- | --- | --- |
+| Vitamin A, µg retinol equivalent | 700 | 600 | 700 / 600 | UK |
+| Vitamin C, mg | 40 | 40 | 40 | UK |
+| Vitamin D, µg | 10 | 10 | 10 | UK |
+| Vitamin E, mg | 12 | 12 | 12 | EU |
+| Vitamin K, µg | 75 | 75 | 75 | EU |
+| Thiamin (B1), mg | 1.0; from 65, 0.9 | 0.8; from 75, 0.7 | 1.0 / 0.8 | UK |
+| Riboflavin (B2), mg | 1.3 | 1.1 | 1.3 / 1.1 | UK |
+| Niacin (B3), mg equivalent | 16.5; from 65, 15.5; from 75, 15.1 | 13.2; from 65, 12.6; from 75, 12.1 | 16.5 / 13.2 | UK |
+| Pantothenic acid (B5), mg | 6 | 6 | 6 | EU |
+| Vitamin B6, mg | 1.4 | 1.2 | 1.5 / 1.2 | UK |
+| Biotin (B7), µg | 50 | 50 | 50 | EU |
+| Folate, µg | 200 | 200 | 200 | UK |
+| Vitamin B12, µg | 1.5 | 1.5 | 1.5 | UK |
+| Calcium, mg | 700 | 700 | 1000 / 800 | UK |
+| Iron, mg | 8.7 | 14.8; from 51, 8.7 | 11.3 / 14.8 | UK |
+| Magnesium, mg | 300 | 270 | 300 | UK |
+| Phosphorus, mg | 550 | 550 | 775 / 625 | UK |
+| Potassium, mg | 3500 | 3500 | 3500 | UK |
+| Zinc, mg | 9.5 | 7.0 | 9.5 / 7.0 | UK |
+| Copper, mg | 1.2 | 1.2 | 1.0 | UK |
+| Manganese, mg | 2 | 2 | 2 | EU |
+| Selenium, µg | 75 | 60 | 70 / 60 | UK |
+| Iodine, µg | 140 | 140 | 140 | UK |
+| Chloride, mg | 2500 | 2500 | 2500 | UK |
+
+Fibre is 30 g a day, and salt at most 6 g: a limit, not an aim (PHE 2016, Table 2).
+
+- The UK table prints women's iron as 14.8 for "19–50" and 8.7 for "50–64"; the app takes the higher at 50. It adds that
+  14.8 mg may not be enough with heavy periods (PHE 2016).
+- Before and through week 12 of a pregnancy, 400 µg of folic acid a day as a supplement, beside the folate here (PHE
+  2016).
+- *Judgement:* for someone who has not said their sex, or whom neither column fits, the app takes the higher of the two;
+  under 15, the 15–18 column.
+
 ---
 
 ## 7. Keeping people training: habits, prompts and tone
@@ -1496,6 +1540,7 @@ menopause: §9.3.
 - Elliott-Sale KJ, McNulty KL, Ansdell P et al. 2020. Sports Med 50:1785–1812. https://doi.org/10.1007/s40279-020-01317-5 [full]
 - Esco MR et al. 2015. J Strength Cond Res. https://doi.org/10.1519/jsc.0000000000000978 [abs]
 - Eston RG, Thompson M. 1997. Br J Sports Med. https://doi.org/10.1136/bjsm.31.2.114 [abs]
+- European Union (EU). 2011. Regulation (EU) No 1169/2011 on the provision of food information to consumers, Annex XIII. https://www.legislation.gov.uk/eur/2011/1169/annex/XIII [full]
 - Evenson KR et al. 2014. Guidelines for physical activity during pregnancy: comparisons from around the world. Am J Lifestyle Med. https://pmc.ncbi.nlm.nih.gov/articles/PMC4206837/ [full]
 - Evenson KR, Hesketh KR. 2023 (online 2021). Monitoring physical activity intensity during pregnancy. Am J Lifestyle Med. https://pmc.ncbi.nlm.nih.gov/articles/PMC9830234/ [full; secondary for Sarzynski and ACOG]
 - Fahey M et al. 2022. Arch Phys Med Rehabil 103(7 Suppl):S178. https://doi.org/10.1016/j.apmr.2020.09.399 [full; secondary for ACSM 2018]
@@ -1629,6 +1674,7 @@ menopause: §9.3.
 - Plews DJ, Laursen PB, Stanley J, Kilding AE, Buchheit M. 2013. Sports Med. https://doi.org/10.1007/s40279-013-0071-8 [abs]
 - Prevett C, Kimber ML, Forner L, de Vivo M, Davenport MH. 2023. Int Urogynecol J 34:405–411. https://doi.org/10.1007/s00192-022-05393-1 [abs]
 - Psilander N et al. 2019. J Appl Physiol. https://doi.org/10.1152/japplphysiol.00917.2018 [abs]
+- Public Health England (PHE). 2016. Government dietary recommendations. https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/618167/government_dietary_recommendations.pdf [full]
 - Qian J, Sun S, Wang M et al. 2023. Front Med 10:1092294. https://doi.org/10.3389/fmed.2023.1092294 [abs]
 - Qin G, Lee S, Kim S. 2025. Sci Rep. https://doi.org/10.1038/s41598-025-25369-7 [abs]
 - Racinais S et al. 2015. Consensus recommendations on training and competing in the heat. Br J Sports Med. https://doi.org/10.1136/bjsports-2015-094915 [abs]
