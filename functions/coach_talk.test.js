@@ -517,3 +517,13 @@ test('a breach turn keeps its taken decide when the call for words fails', async
   assert.equal(turn.reply.message, 'Your heart is at the ceiling: cool down now.');
   assert.equal(turn.salvaged, 'api_error');
 });
+
+test('turnCost prices every call of a turn, cache and searches included', () => {
+  const calls = [
+    { input_tokens: 1000, cache_creation_input_tokens: 20000, cache_read_input_tokens: 0, output_tokens: 500 },
+    { input_tokens: 100, cache_read_input_tokens: 20000, output_tokens: 200, server_tool_use: { web_search_requests: 2 } },
+  ];
+  assert.equal(talk.turnCost(calls, 'claude-sonnet-5-5').toFixed(6), '0.081200');
+  assert.equal(talk.turnCost(calls, 'claude-opus-5-5').toFixed(6), '0.142400');
+  assert.equal(talk.turnCost(calls, 'claude-unpriced'), null);
+});

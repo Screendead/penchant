@@ -15,6 +15,9 @@ const path = require('node:path');
 // Chat on Sonnet; the week's plan and the verdict on Opus.
 const MODEL = 'claude-sonnet-5-5';
 const PLAN_MODEL = 'claude-opus-5-5';
+// Dollars a million tokens: input, output, cache reads. Cache writes (the
+// five-minute kind) are 1.25x input; a web search is $0.01.
+const PRICES = { [MODEL]: [2, 10, 0.1], [PLAN_MODEL]: [4, 20, 0.2] };
 const PLAN_TRIGGERS = ['weekStart', 'verdictDue', 'intakeDone'];
 const DAILY_CAP = 60;
 const MAX_TOKENS = 8000;
@@ -1894,6 +1897,21 @@ function searchUrls(content) {
   return urls;
 }
 
+// What a turn's calls cost in US dollars, from their usage; null for a model
+// without a price here. A call that failed or timed out reports no usage.
+function turnCost(usage, model) {
+  const price = PRICES[model];
+  if (price == null) return null;
+  const [input, output, read] = price;
+  const one = (u) =>
+    ((u.input_tokens || 0) * input +
+      (u.cache_creation_input_tokens || 0) * input * 1.25 +
+      (u.cache_read_input_tokens || 0) * read +
+      (u.output_tokens || 0) * output) / 1e6 +
+    (u.server_tool_use?.web_search_requests || 0) * 0.01;
+  return usage.reduce((sum, u) => sum + one(u), 0);
+}
+
 // One turn for [input] (validInput's output). Never throws. Returns
 // {reason, reply?, types?, refused?, model, rounds, searches, usage}: the
 // reply is the turn's words (every round's, in order) and the calls the checks took (the device reads and
@@ -2019,5 +2037,6 @@ module.exports = {
   messageRequest,
   modelFor,
   noticeRefusal,
+  turnCost,
   validInput,
 };

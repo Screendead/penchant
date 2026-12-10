@@ -105,6 +105,10 @@ class ActionOutcome {
   }
 }
 
+/// A turn's cost in US dollars, or null when it is not one.
+double? costIn(Object? v) =>
+    v is num && v.isFinite && v >= 0 && v < 100 ? v.toDouble() : null;
+
 class CoachMessage {
   const CoachMessage({
     required this.role,
@@ -117,6 +121,7 @@ class CoachMessage {
     this.commendation,
     this.medal,
     this.undid,
+    this.cost,
   });
 
   final MessageRole role;
@@ -142,6 +147,10 @@ class CoachMessage {
   /// The undo record the person used, on the event that says so.
   final String? undid;
 
+  /// On a coach message: what the turn's model calls cost, in US dollars.
+  /// Null on one written before the server said.
+  final double? cost;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'v': 1,
     'role': role.name,
@@ -155,6 +164,7 @@ class CoachMessage {
     'commendation': ?commendation,
     'medal': ?medal,
     'undid': ?undid,
+    'cost': ?cost,
   };
 
   /// Null unless role and time read, and a person's or coach's message has
@@ -186,6 +196,7 @@ class CoachMessage {
       commendation: textIn(m['commendation'], 60),
       medal: medal is String && knownMedal(medal) ? medal : null,
       undid: textIn(m['undid'], 8),
+      cost: costIn(m['cost']),
     );
   }
 }

@@ -26,7 +26,7 @@ verdict due, quiet, check-in, intake done, breach)
                                                            model calls with one tool per action,
                                                            each call checked and answered
                                                            "Accepted" or "Refused: <code> (hint)"
-  <------- { reason, reply: {message, actions}} <-----
+  <------- { reason, reply: {message, actions}, cost } <--
   CoachReply.fromJson, checkAction (stateless, again)
   applier: stateful checks, then a transaction on coachState
   write coachMessages: the person's message, then the coach's reply with outcomes
@@ -493,6 +493,9 @@ document, under its own larger cap.
 - **Rules**: read and delete need `ownsExisting()`. Create needs `createsOwn()`, exactly `sealed, ownerID, createdAt`,
   `createdAt is timestamp`, and `validSealed`. No update.
 - **Index**: `ownerID` ascending, `createdAt` descending. The chat reads the newest 50 and pages back.
+- **Cost**: a `coach` message holds `cost`, what the turn's model calls and searches cost in US dollars (`turnCost` in
+  `functions/coach_talk.js`, whose prices change with its models). The chat shows it beside the time; it is never sent
+  back to the coach. Absent on older messages; a call that timed out is not counted.
 - **Roles**: `person` (text); `coach` (text, trigger, outcomes, and `verdictWeek`/`verdictGrade` or `commendation`);
   `event` (a medal, or "Undid: ..."). A reply holding a verdict is written as two messages: the chat text, then the
   verdict paragraph.

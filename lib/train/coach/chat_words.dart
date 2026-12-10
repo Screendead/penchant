@@ -27,6 +27,10 @@ String chatClock(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:'
     '${at.minute.toString().padLeft(2, '0')}';
 
+/// What a coach message cost to write: "$0.043".
+String chatCost(double dollars) =>
+    dollars < 0.001 ? r'under $0.001' : '\$${dollars.toStringAsFixed(3)}';
+
 /// An action's name in the thread, for one that has no line of its own.
 const Map<String, String> actionWords = <String, String>{
   'set_week': 'Set a week',

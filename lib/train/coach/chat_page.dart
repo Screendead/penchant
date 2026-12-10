@@ -675,7 +675,9 @@ class _Thread extends StatelessWidget {
                 const Duration(minutes: 10) &&
             b.message.verdictGrade == null &&
             b.message.commendation == null &&
-            b.message.trigger != CoachTrigger.afterSession,
+            b.message.trigger != CoachTrigger.afterSession &&
+            // A message with a cost shows it in its own header.
+            b.message.cost == null,
       _ => false,
     };
     return switch (item) {
@@ -835,7 +837,12 @@ String _coachEyebrow(CoachMessage m, SessionLog? debriefed) {
     CoachTrigger.intakeDone => 'Your coach on your answers',
     _ => 'Your coach',
   };
-  return '$who · ${chatClock(m.at)}';
+  final double? cost = m.cost;
+  return <String>[
+    who,
+    chatClock(m.at),
+    if (cost != null) chatCost(cost),
+  ].join(' · ');
 }
 
 /// The paragraphs of a message: the first in the larger face, as the

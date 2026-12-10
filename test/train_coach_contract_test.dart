@@ -893,6 +893,7 @@ void main() {
       ],
       verdictWeek: DateTime(2026, 11, 30),
       verdictGrade: Grade.c,
+      cost: 0.043,
     );
     final Map<String, Object?> json = roundTrip(m.toJson());
     expect(roundTrip(CoachMessage.fromJson(json)!.toJson()), json);
