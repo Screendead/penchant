@@ -150,13 +150,13 @@ class CountsAs extends StatelessWidget {
                     ),
                   ),
                 ),
-                Switch(value: false, onChanged: (_) {}),
+                Switch(value: true, onChanged: (_) {}),
               ],
             ),
           const SizedBox(height: 4),
           Text(
-            'Off, your Food page still adds it up. Your coach is only told '
-            'that the day’s total leaves something out.',
+            'Switch one off and your Food page still adds it up. Your coach '
+            'is only told that the day’s total leaves something out.',
             style: DialTypeScale.bodyS.copyWith(color: colors.muted),
           ),
           const SizedBox(height: 18),
