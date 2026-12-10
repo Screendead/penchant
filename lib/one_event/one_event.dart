@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/one_event/event_change.dart';
+import 'package:tracker/one_event/event_desk.dart';
+import 'package:tracker/one_event/event_service.dart';
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
@@ -74,6 +77,9 @@ abstract interface class OneEvent {
     DateTime? at,
   });
 
+  /// [meal] eaten again now, or at [at]: each item counts as its food does.
+  Future<LoggedEvent> logAgain(MealEntry meal, {DateTime? at});
+
   /// The food entry [entry] was: another, or with no [food] none. Null when
   /// the entry is gone.
   Future<EventEdit?> setFood(
@@ -132,8 +138,23 @@ abstract interface class OneEvent {
   /// Finishes the taps made outside the app. Run on open, on resume and once
   /// the widgets' queue is written.
   Future<void> complete();
+
+  // ------------------------------------------------------ the coach's turn
+
+  /// The desks a reply is applied on, one for each run of its transaction:
+  /// the entries from [from] to [to], and those [meals] name.
+  Future<EventDesk Function()> coachDesk({
+    required DateTime now,
+    DateTime? from,
+    DateTime? to,
+    Iterable<LoggedMeal> meals,
+    Iterable<String> entries,
+  });
+
+  /// Makes [change] on this device and follows each write to the server.
+  Future<void> write(EventChange change);
 }
 
 final Provider<OneEvent> oneEventProvider = Provider<OneEvent>(
-  (Ref ref) => throw UnimplementedError(),
+  EventService.new,
 );
