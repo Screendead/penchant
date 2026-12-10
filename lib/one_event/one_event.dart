@@ -3,14 +3,27 @@
 // document, made on this device at once and followed to the server, with one
 // Undo for them all. Nothing here calls Claude or shows anything.
 
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart' show User;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/one_event/event_book.dart';
+import 'package:tracker/one_event/event_change.dart';
+import 'package:tracker/one_event/event_desk.dart';
+import 'package:tracker/one_event/event_service.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/intake/intake_store.dart' show IntakeSave;
+import 'package:tracker/widget_bridge/log_queue.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 /// One the coach logged shortly before a tap, which may be the same.
@@ -74,6 +87,9 @@ abstract interface class OneEvent {
     DateTime? at,
   });
 
+  /// [meal] eaten again now, or at [at]: each item counts as its food does.
+  Future<LoggedEvent> logAgain(MealEntry meal, {DateTime? at});
+
   /// The food entry [entry] was: another, or with no [food] none. Null when
   /// the entry is gone.
   Future<EventEdit?> setFood(
@@ -102,8 +118,9 @@ abstract interface class OneEvent {
 
   /// What goes with entry [entry], which the caller deletes itself: its item,
   /// the item's other entries, and a meal left empty. [EventEdit.undo] puts
-  /// those back, not the entry.
-  EventEdit deleteRest(String entry);
+  /// those back, not the entry. [at] is its time: one older than the log the
+  /// app follows has its own meal read.
+  EventEdit deleteRest(String entry, {DateTime? at});
 
   /// "Same one": takes [tap] back and keeps the coach's.
   Future<void> sameOne(LoggedEvent tap, CoachHas coachs);
@@ -132,8 +149,53 @@ abstract interface class OneEvent {
   /// Finishes the taps made outside the app. Run on open, on resume and once
   /// the widgets' queue is written.
   Future<void> complete();
+
+  // ------------------------------------------------------ the coach's turn
+
+  /// The desks a reply is applied on, one for each run of its transaction:
+  /// the entries from [from] to [to], and those [meals] name.
+  Future<EventDesk Function()> coachDesk({
+    required DateTime now,
+    DateTime? from,
+    DateTime? to,
+    Iterable<LoggedMeal> meals,
+    Iterable<String> entries,
+  });
+
+  /// Makes [change] on this device and follows each write to the server.
+  Future<void> write(EventChange change);
 }
 
 final Provider<OneEvent> oneEventProvider = Provider<OneEvent>(
-  (Ref ref) => throw UnimplementedError(),
+  EventService.new,
 );
+
+/// Kept listened by the app, never by a background engine: follows what a tap
+/// needs to hand, and finishes the taps made outside the app on open, on each
+/// resume and once the widgets' queue is written.
+final Provider<void> oneEventKeeperProvider = Provider.autoDispose<void>((
+  Ref ref,
+) {
+  final String? uid = ref.watch(
+    userProvider.select((AsyncValue<User?> u) => u.value?.uid),
+  );
+  if (uid == null || ref.watch(sealerProvider) == null) return;
+  ref.listen(coachStateProvider, (_, _) {});
+  ref.listen(eventBookProvider, (_, _) {});
+  ref.listen(viceListProvider, (_, _) {});
+  Future<void> finish() async {
+    // After the queue: its entries are among those to finish.
+    await ref.read(widgetLogFlushProvider)?.flush();
+    if (ref.mounted) await ref.read(oneEventProvider).complete();
+  }
+
+  final AppLifecycleListener lifecycle = AppLifecycleListener(
+    onResume: () => unawaited(finish()),
+  );
+  ref.onDispose(lifecycle.dispose);
+  ref.listen<int>(
+    widgetLogsWrittenProvider,
+    (_, _) => unawaited(ref.read(oneEventProvider).complete()),
+  );
+  unawaited(finish());
+});

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,9 +15,20 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/one_event/event_book.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/food/counts.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/ui/count_chips.dart';
+import 'package:tracker/train/food/ui/entry_food.dart';
+import 'package:tracker/train/food/ui/event_flow.dart';
+import 'package:tracker/train/food/ui/event_words.dart';
+import 'package:tracker/train/food/ui/food_day.dart' show mealFigures;
+import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/amount_fields.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
@@ -249,9 +262,9 @@ class _ViceActivityEditorPageState
     try {
       final bool synced = await rejected.settle(
         ref
-            .read(trackerWritesProvider)
-            .updateActivity(
-              widget.activityID,
+            .read(oneEventProvider)
+            .editEntry(
+              activity,
               quantity: measure?.quantity,
               amount: measure?.amount,
               createdAt: createdAt,
@@ -289,6 +302,38 @@ class _ViceActivityEditorPageState
       });
       _followRolledBack();
     }
+  }
+
+  // What was eaten or drunk with it, or a way to say; nothing for a habit
+  // that is neither, or an entry this device cannot open.
+  Widget? _food(Vice vice, ViceActivity activity) {
+    if (activity.locked) return null;
+    final EntryFood? food = ref.watch(entryFoodProvider(activity.id));
+    if (food == null) {
+      return goesWithFood(vice.category)
+          ? EntryAddFood(
+              onTap: loading
+                  ? null
+                  : () => unawaited(
+                      addEntryFood(context, activity.id, habit: vice.id),
+                    ),
+            )
+          : null;
+    }
+    final MealItem item = food.item;
+    final List<Food> foods =
+        ref.watch(savedFoodsProvider).value ?? const <Food>[];
+    return EntryFoodCard(
+      title: itemTitle(item, foods),
+      figures: mealFigures(item.nutrients, est: item.est, sugar: true),
+      also: <CountedHabit>[
+        for (final ItemCount c in food.alsoThan(activity.id))
+          (habit: c.habit, amount: null),
+      ],
+      onTap: loading
+          ? null
+          : () => unawaited(changeEntryFood(context, activity.id)),
+    );
   }
 
   Widget _message(Widget child) => AmountSheetFrame(
@@ -395,7 +440,13 @@ class _ViceActivityEditorPageState
                             ? null
                             : () => Navigator.of(context).pop(),
                       ),
-                      const SizedBox(height: 18),
+                      if (_food(vice, activity)
+                          case final Widget food) ...<Widget>[
+                        const SizedBox(height: 12),
+                        food,
+                        const SizedBox(height: 10),
+                      ] else
+                        const SizedBox(height: 18),
                       AmountFields(
                         quantityController: quantityController,
                         unit: vice.units,

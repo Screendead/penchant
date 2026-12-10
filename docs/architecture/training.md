@@ -573,15 +573,17 @@ sources by the way of eating. The caveat shows only for one meal a day with a go
 lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
 lines) both get the guide for the person's answers.
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's food card and the
-chat's rows for a meal logged or changed (`FoodPage.open(day:)`, from `ActionOutcome.day` and `meal`,
-which opens that meal on whichever day it is by now). Three views. *Day*
-(`food_day.dart` works it out, pure): energy and protein against the guide, the meals, then each nutrient with the share
+**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's food card and
+Change on the chat's row for a meal of several things (`FoodPage.open(day:, meal:)` opens that meal on whichever day it
+is by now). Three views. *Day*
+(`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
+habits it counted as; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
 of the day's energy whose food gives it; a nutrient nobody gave is named under "Not known" and never shown as 0, and a
 figure with an estimate in it starts with `~`. *Trends*: the average is over days with a meal that give the figure, so
 an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
 correcting, deleting. It goes back `mealLogDays`, all the log follows. Every write goes through `FoodEdits`: an amount
-or a delete through `MealStore`, with Undo (a deleted meal comes back under its own id and `createdAt`), a food through
+or a delete through `OneEvent`, which keeps the entries in step, or straight through `MealStore` for a meal that counts as
+none, with one Undo, a food through
 `intakeStoreProvider` as an edit to the food as it is by then. Each says when the device refused it. A meal the
 server refuses, however late, is named in the app's banner: `MealStore.write` returns a `SentWrite` and `settleMeal`
 takes it to `rejectedWritesProvider`, for the coach's `log_meal`, `fix_meal` and their undo too. The line gives the
@@ -590,6 +592,19 @@ made offline is held by `CoachIntakeStore` in memory and retried: refused then, 
 (`heldEditRefused`); if the app quits first it is lost, which the page says as it is made (`FoodEdits.offline`). Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
 coach's own check, in plain words (`foodTrouble`). Meals from an older build's `coachState.meals` are read-only. Until
 the journal key loads the page shows loading, never an empty day.
+
+**One event's screens** (`docs/fitness/one-event.md`; `lib/train/food/ui/`, `test/one_event_render_test.dart`,
+`test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.
+`event_flow.dart` is what they share: `tapBar` gives any bar after a tap its line and steps (what went with it and
+Change, or "Your coach has one at 14:10" and Same one, or Add food for a habit of something eaten or drunk with no
+usual), `changeEntryFood` and `changeMealFood` the sheet that changes a food, `askCounts` the question asked once
+(`CountsSheet`), `sayEdit` one change with one Undo. `showFoodSheet(context)` (`food_sheet.dart`) logs food from
+anywhere: Photo and Say or type it go to the coach (`tellCoach`), a food had before is one tap, the last had first; a
+meal of several things is offered again only when none of it counts as a habit, since each entry needs a tap or a food of
+its own. `CoachMealRow` reads the meal as the log has it now, so a row follows a change made elsewhere, and "It was
+another" goes once nothing names the tap. `tickedFor` ticks what a food probably counts as: with two habits of one kind
+it goes by name, else ticks neither, or one drink would count twice. The entry's sheet, a saved food, the habit form
+(held until Save) and Settings' Coach page ("Each tap your coach sees", `tap_shares.dart`) change the answers later.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
 time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); the player's

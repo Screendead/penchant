@@ -5,7 +5,7 @@
 field instead: the `lib/crypto/sealer.dart` envelope (`version | nonce | ciphertext | tag` around JSON padded to
 64/256/1024/4096 bytes), the document path as associated data, so only the user's key opens it, only on that document.
 An activity seals its content (`triggers`, `urge`, `note`, `zone`, `writtenAt`, `loggedVia`); `quantity`, `amount`, `createdAt`, `viceID`, `ownerID` stay plaintext (Jack,
-2026-11-06: a server job aggregates amounts), and `monthlySummaries` reads only `viceID` and `quantity`. A vice's
+2026-11-06: a server job aggregates amounts), and `monthlySummaries` reads only `viceID`, `quantity` and `createdAt`. A vice's
 `ownerID`, `createdAt` and `archived` stay plaintext, so queries, indexes and `count()` are unchanged. A new content
 field joins `contentFields` (`lib/data/sealed.dart`) and the rules' `sealedAlone` and `changedContent` calls, unless
 the rules' create and update key lists refuse it in plaintext, as they do an activity's fields after `triggers`.
@@ -101,4 +101,6 @@ key wrote, so "Start a new journal" deletes the state and every coach message (`
 offline it waits for the connection), with every meal and photo. `meals` and `coachPhotos` hold the file envelope too
 (`fileEnvelopeCollections`; a photo's opens as bytes under `jpeg`). A backup leaves `coachPhotos` out
 (`Account.leftOutOfBackup`), since it is built, sealed and checked in memory; restore then drops the album and renames the
-meal each undo names. The export writes each photo as a JPEG file. Photo documents are read 10 to a page.
+meal each undo names. A tap's meal takes its entry's new id (`restoredID('activities', …)`), and the habits and entries
+that items, saved foods, usuals, unshared habits and undos name are renamed with them (`_Renames`); one the backup lacks
+stays a name of nothing. The export writes each photo as a JPEG file. Photo documents are read 10 to a page.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -21,6 +22,7 @@ import 'package:tracker/train/food/ui/day_nutrients.dart';
 import 'package:tracker/train/food/ui/food_calendar.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
+import 'package:tracker/train/food/ui/food_sheet.dart';
 import 'package:tracker/train/food/ui/food_trends.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/food/ui/tell_coach.dart';
@@ -56,6 +58,7 @@ class FoodPage extends ConsumerStatefulWidget {
       'Tell your coach what you ate, with a photo of the label if there is '
       'one.';
   static const String tellCoach = 'Tell your coach';
+  static const String logFood = 'Log food';
   static const String estimateNote =
       '$estimateMark marks an estimate, or a total with one in it.';
   static const String failed = 'Your meals didn’t load';
@@ -113,7 +116,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
           selected: <FoodTab>{_tab},
           onTap: (FoodTab t) => setState(() => _tab = t),
         ),
-        const SizedBox(height: DialSpace.l),
+        SizedBox(height: _tab == FoodTab.day ? DialSpace.s : DialSpace.l),
         if (needed is AsyncError<Object?>)
           TrainNotice(
             title: FoodPage.failed,
@@ -201,22 +204,41 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         },
         onDay: (DateTime d) => _goTo(d == today ? null : d),
       ),
-      const SizedBox(height: DialSpace.l),
-      if (day.meals.isEmpty)
+      const SizedBox(height: DialSpace.s),
+      if (day.meals.isEmpty) ...<Widget>[
         TrainNotice(
           icon: const TrainIcon(TrainGlyph.food),
           title: FoodPage.emptyTitle,
           body: FoodPage.emptyBody,
           action: FoodPage.tellCoach,
           onAction: () => tellCoach(Navigator.of(context)),
-        )
-      else
+        ),
+        if (shown == today) ...<Widget>[
+          const SizedBox(height: DialSpace.m),
+          TrainButton(
+            label: FoodPage.logFood,
+            kind: TrainButtonKind.outline,
+            icon: const StrokeIcon(DialGlyph.plus),
+            onPressed: () => unawaited(showFoodSheet(context)),
+          ),
+        ],
+      ] else
         TrainColumns(
           main: <Widget>[
             DayEnergyCard(day: day, guide: _guide),
             if (day.anyEst) const FoodFoot(FoodPage.estimateNote),
-            const SizedBox(height: DialSpace.xl),
-            const TrainSectionLabel('Meals'),
+            const SizedBox(height: DialSpace.m),
+            TrainSectionLabel(
+              'Meals',
+              trailing: shown == today
+                  ? TrainRoundButton(
+                      icon: const StrokeIcon(DialGlyph.plus),
+                      tooltip: FoodPage.logFood,
+                      size: 32,
+                      onPressed: () => unawaited(showFoodSheet(context)),
+                    )
+                  : null,
+            ),
             DayMeals(key: ValueKey<DateTime>(shown), day: day, opened: _meal),
             const SizedBox(height: DialSpace.xl),
           ],
@@ -226,56 +248,4 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         ),
     ];
   }
-}
-
-/// Today's way in: what is logged so far.
-class FoodTodayCard extends ConsumerWidget {
-  const FoodTodayCard({super.key});
-
-  static const String none = 'Nothing logged today';
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final List<LoggedMeal>? log = ref.watch(foodLogProvider).value;
-    final FoodDay? day = log == null || ref.watch(sealerProvider) == null
-        ? null
-        : FoodDay.of(log, ref.watch(todayProvider));
-    final String figures = day == null
-        ? ''
-        : <String>[
-            for (final (Nutrient n, String after) in const <(Nutrient, String)>[
-              (Nutrient.kcal, ''),
-              (Nutrient.proteinG, ' protein'),
-            ])
-              if (day.totals[n] case final double v)
-                '${figureWords(n, v, est: day.est(n))}$after',
-          ].join(' · ');
-    return TrainCard(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Semantics(
-        button: true,
-        label: <String>[
-          FoodPage.title,
-          spokenFigure(_detail(day, figures)),
-        ].join(', '),
-        excludeSemantics: true,
-        onTap: () => unawaited(FoodPage.open(context)),
-        child: TrainInboxRow(
-          icon: const TrainIcon(TrainGlyph.food),
-          hue: TrainColors.of(context).sun,
-          title: FoodPage.title,
-          detail: _detail(day, figures),
-          onTap: () => unawaited(FoodPage.open(context)),
-        ),
-      ),
-    );
-  }
-
-  static String _detail(FoodDay? day, String figures) => day == null
-      ? 'What you ate, day by day'
-      : day.meals.isEmpty
-      ? none
-      : figures.isEmpty
-      ? 'Logged, no figures'
-      : figures;
 }

@@ -1,11 +1,13 @@
 import 'package:clock/clock.dart';
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -23,6 +25,7 @@ import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 
 import 'fake_intake_store.dart';
+import 'fake_writes.dart';
 import 'train_food_ui_fixtures.dart';
 
 Future<void> _pump(
@@ -40,12 +43,15 @@ Future<void> _pump(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: foodOverrides(
-        log: log,
-        state: state,
-        store: store,
-        foods: foodStore,
-      ),
+      overrides: <Override>[
+        ...foodOverrides(
+          log: log,
+          state: state,
+          store: store,
+          foods: foodStore,
+        ),
+        trackerWritesProvider.overrideWithValue(FakeTrackerWrites()),
+      ],
       child: MaterialApp(theme: appTheme(Brightness.light), home: home),
     ),
   );

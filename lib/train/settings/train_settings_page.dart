@@ -70,11 +70,11 @@ class TrainSettingsPage extends ConsumerWidget {
       'until you message it.';
   static const String tapsLabel = 'Each tap your coach sees';
   static const String tapsFoot =
-      'A tap that logs food or drink goes to your coach with its time the '
-      'next time you talk, or it acts on its own: what it was and its '
-      'figures, never the habit. Switch one off and your Food page still adds '
-      'it up. Your coach is only told that the day’s total leaves something '
-      'out.';
+      'Food or drink you log with a tap, or pick yourself, goes to your coach '
+      'with its time the next time you talk, or it acts on its own: what it '
+      'was and its energy, protein, caffeine and alcohol, never the habit. '
+      'Switch one off and your Food page still adds it up. Your coach is only '
+      'told that the day’s total leaves something out.';
   static const String tapsNone =
       'A habit is listed here once a food counts as it, on from the start.';
   static const String healthLabel = 'Share Health with your coach';

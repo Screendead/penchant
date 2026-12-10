@@ -29,11 +29,7 @@ class CountChips extends ConsumerWidget {
     final List<Vice> all = ref.watch(viceListProvider).value ?? const <Vice>[];
     final Map<String, HabitMark> marks = habitMarks(all);
     final DialColors colors = DialColors.of(context);
-    final List<(Vice, double?)> shown = <(Vice, double?)>[
-      for (final CountedHabit c in counts)
-        for (final Vice v in all)
-          if (v.id == c.habit) (v, c.amount),
-    ];
+    final List<(Vice, double?)> shown = _shown(all, counts);
     if (shown.isEmpty) return const SizedBox.shrink();
     return Semantics(
       label:
@@ -43,14 +39,16 @@ class CountChips extends ConsumerWidget {
       child: Padding(
         padding: EdgeInsets.only(top: gap),
         child: Wrap(
-          spacing: 12,
           runSpacing: 2,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             if (lead case final String words)
-              Text(
-                words,
-                style: DialTypeScale.bodyS.copyWith(color: colors.muted),
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text(
+                  words,
+                  style: DialTypeScale.bodyS.copyWith(color: colors.muted),
+                ),
               ),
             for (final (Vice v, double? amount) in shown)
               Row(
@@ -59,11 +57,14 @@ class CountChips extends ConsumerWidget {
                   HabitPip(mark: marks[v.id]!, size: 9),
                   const SizedBox(width: 5),
                   Flexible(
-                    child: Text(
-                      _words(v, amount),
-                      style: DialTypeScale.bodyS.copyWith(
-                        fontWeight: FontWeight.w500,
-                        color: colors.habitInk(marks[v.id]!),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Text(
+                        _words(v, amount),
+                        style: DialTypeScale.bodyS.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: colors.habitInk(marks[v.id]!),
+                        ),
                       ),
                     ),
                   ),
@@ -75,6 +76,41 @@ class CountChips extends ConsumerWidget {
     );
   }
 
+  static List<(Vice, double?)> _shown(
+    List<Vice> all,
+    List<CountedHabit> counts,
+  ) => <(Vice, double?)>[
+    for (final CountedHabit c in counts)
+      for (final Vice v in all)
+        if (v.id == c.habit) (v, c.amount),
+  ];
+
   static String _words(Vice v, double? amount) =>
       amount == null ? v.name : '${formatAmount(amount)} ${v.name}';
 }
+
+/// [counts] in a line of text: "1 Energy drinks, 1 Junk food"; empty with
+/// none.
+String countedNames(WidgetRef ref, List<CountedHabit> counts) =>
+    CountChips._shown(
+      ref.watch(viceListProvider).value ?? const <Vice>[],
+      counts,
+    ).map(((Vice, double?) s) => CountChips._words(s.$1, s.$2)).join(', ');
+
+/// The same for a screen reader: "counts as 1 Junk food"; null with none.
+String? countedWords(WidgetRef ref, List<CountedHabit> counts) =>
+    switch (countedNames(ref, counts)) {
+      '' => null,
+      final String names => 'counts as $names',
+    };
+
+/// As [countedNames], where there is no ref to watch with.
+String countedText(BuildContext context, List<CountedHabit> counts) =>
+    CountChips._shown(
+      ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).read(viceListProvider).value ??
+          const <Vice>[],
+      counts,
+    ).map(((Vice, double?) s) => CountChips._words(s.$1, s.$2)).join(', ');

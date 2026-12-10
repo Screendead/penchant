@@ -10,6 +10,7 @@ import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/turn.dart' show coachText;
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/nutrients.dart';
@@ -22,13 +23,19 @@ const int requestFoods = 80;
 /// The meals a turn shows the coach, oldest first, each with its handle: the
 /// last [requestMealDays] days, the newest [maxRequestMeals]. The reply's
 /// `fix_meal` names them by it, so the request and the reply must be given
-/// the same list.
-List<(String, LoggedMeal)> requestMeals(List<LoggedMeal> meals, DateTime now) {
+/// the same list and the same [unshared].
+List<(String, LoggedMeal)> requestMeals(
+  List<LoggedMeal> meals,
+  DateTime now, {
+  Set<String> unshared = const <String>{},
+}) {
   String when(LoggedMeal m) => '${dayKey(m.entry.day)} ${m.entry.time ?? '~'}';
   final List<LoggedMeal> recent =
       <LoggedMeal>[
         for (final LoggedMeal m in meals)
           if (m.editable &&
+              !m.entry.settled &&
+              !keptBack(m.entry, unshared) &&
               daysBetween(m.entry.day, startOfDay(now)) < requestMealDays)
             m,
       ]..sort((LoggedMeal a, LoggedMeal b) {
@@ -44,12 +51,28 @@ List<(String, LoggedMeal)> requestMeals(List<LoggedMeal> meals, DateTime now) {
   ];
 }
 
+/// Whether the coach may not see [m] (docs/fitness/one-event.md, "What the
+/// coach gets"): the person did not tell it, and it counts as a habit whose
+/// taps they keep to themselves.
+bool keptBack(MealEntry m, Set<String> unshared) =>
+    m.via != null &&
+    unshared.isNotEmpty &&
+    m.items.any(
+      (MealItem i) =>
+          i.counts?.any((ItemCount c) => unshared.contains(c.habit)) ?? false,
+    );
+
+/// The new ones a turn may name, as the server allows.
+const int maxNewMeals = 60;
+
 Map<String, Object?> _day(
   DateTime day,
   NutrientTotals t, {
   Iterable<Nutrient> keep = Nutrient.values,
+  bool partial = false,
 }) => <String, Object?>{
   'date': dayKey(day),
+  if (partial) 'partial': true,
   'totals': t.sum.only(keep).toJson(),
   if (keep.any((Nutrient n) => t[n] != null && t.shareOf(n) < 1))
     'known': <String, Object?>{
@@ -59,32 +82,49 @@ Map<String, Object?> _day(
 };
 
 /// The request's `food`. [meals] are the food log's documents; what an older
-/// build kept in [state] counts in the totals too.
+/// build kept in [state] counts in the totals too. [spoke] is when the coach
+/// last did, null if it never has: what was logged since is `new`.
 Map<String, Object?> foodRequest(
   CoachState state,
   List<LoggedMeal> meals,
-  DateTime now,
-) {
+  DateTime now, {
+  DateTime? spoke,
+}) {
   final DateTime today = startOfDay(now);
   final List<LoggedMeal> all = <LoggedMeal>[
-    ...meals,
+    for (final LoggedMeal m in meals)
+      if (!m.entry.settled && !keptBack(m.entry, state.unshared)) m,
     for (final MealRecord m in state.meals) m.logged,
   ];
+  final List<LoggedMeal> kept = <LoggedMeal>[
+    for (final LoggedMeal m in meals)
+      if (keptBack(m.entry, state.unshared)) m,
+  ];
+  bool on(List<LoggedMeal> list, DateTime day) =>
+      list.any((LoggedMeal m) => daysBetween(m.entry.day, day) == 0);
+  final List<(String, LoggedMeal)> shown = requestMeals(
+    meals,
+    now,
+    unshared: state.unshared,
+  );
+  final List<String> fresh = <String>[
+    for (final (String id, LoggedMeal m) in shown)
+      if (spoke == null || m.entry.at.isAfter(spoke)) id,
+  ];
   return <String, Object?>{
-    'today': _day(today, dayTotals(all, today)),
+    'today': _day(today, dayTotals(all, today), partial: on(kept, today)),
     'days': <Object?>[
       for (int i = requestMealDays; i > 0; i--)
-        if (all.any(
-          (LoggedMeal m) => daysBetween(m.entry.day, addDays(today, -i)) == 0,
-        ))
+        if (on(all, addDays(today, -i)) || on(kept, addDays(today, -i)))
           _day(
             addDays(today, -i),
             dayTotals(all, addDays(today, -i)),
             keep: Nutrient.onLabel,
+            partial: on(kept, addDays(today, -i)),
           ),
     ],
     'meals': <Object?>[
-      for (final (String id, LoggedMeal m) in requestMeals(meals, now))
+      for (final (String id, LoggedMeal m) in shown)
         <String, Object?>{
           'id': id,
           'day': dayKey(m.entry.day),
@@ -100,6 +140,13 @@ Map<String, Object?> foodRequest(
                 if (i.nutrients.kcal case final double v) 'kcal': numberOut(v),
                 if (i.nutrients.proteinG case final double v)
                   'proteinG': numberOut(v),
+                for (final Nutrient n in const <Nutrient>[
+                  Nutrient.caffeineMg,
+                  Nutrient.alcoholG,
+                ])
+                  if (i.nutrients[n] case final double v when v > 0)
+                    n.name: numberOut(v),
+                if (m.entry.via != null) 'tap': true,
               },
           ],
         },
@@ -116,6 +163,10 @@ Map<String, Object?> foodRequest(
           'source': f.source.name,
         },
     ],
+    if (fresh.isNotEmpty)
+      'new': fresh.length <= maxNewMeals
+          ? fresh
+          : fresh.sublist(fresh.length - maxNewMeals),
   };
 }
 

@@ -71,9 +71,13 @@ import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/ui/counts_sheet.dart';
 import 'package:tracker/train/food/ui/day_meals.dart';
+import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/train/food/ui/food_figures_page.dart';
+import 'package:tracker/train/food/ui/food_list.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/train/settings/loads_editor_page.dart';
 import 'package:tracker/train/settings/more_pages.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
@@ -809,13 +813,13 @@ void main() {
   testWidgets('what was eaten', (WidgetTester tester) async {
     Future<void> food(WidgetTester t, Widget home) async {
       await t.pumpWidget(
-        _host(
-          foodOverrides(
+        _host(<Override>[
+          ...foodOverrides(
             log: <LoggedMeal>[breakfast],
             state: CoachState(foods: foods),
           ),
-          home: home,
-        ),
+          ...habitOverrides(<Vice>[_coffee]),
+        ], home: home),
       );
       await t.pump();
     }
@@ -859,6 +863,48 @@ void main() {
         open: (WidgetTester t) => food(t, const FoodPage(tab: FoodTab.foods)),
         fields: <_Field>[_Field('search', _plain(find.byType(TextField)))],
         action: find.text(skyr.name),
+      ),
+      ...await _audit(
+        tester,
+        surface: 'a food to log, searched for',
+        open: (WidgetTester t) => food(
+          t,
+          Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: FoodSheetView(
+                foods: <FoodChoice>[
+                  for (int i = 0; i <= FoodList.searchFrom; i++)
+                    FoodChoice(
+                      name: 'Food $i',
+                      amount: '100 g',
+                      figures: '',
+                      onTap: () {},
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        fields: <_Field>[_Field('search', _plain(find.byType(TextField)))],
+        action: find.text('Food 0'),
+      ),
+      ...await _audit(
+        tester,
+        surface: 'how much of a food is one',
+        open: (WidgetTester t) async {
+          await food(t, const Scaffold());
+          askCounts(
+            _navigator.currentContext!,
+            skyr,
+            habits: <String>[_coffee.id],
+          ).ignore();
+          await _settle(t);
+        },
+        fields: <_Field>[
+          _Field('size', _plain(find.byKey(CountsSheet.sizeKey))),
+        ],
+        action: find.text(CountsSheet.save),
       ),
     ];
     _report(failures);

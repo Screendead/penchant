@@ -242,6 +242,42 @@ void main() {
       expect(next, isNotNull);
     });
 
+    test('what was eaten with them is told of: a delete, and any log made, '
+        'not a log its own undo cancelled', () async {
+      final ProviderContainer container = await signedIn();
+      final DateTime tapped = now.subtract(const Duration(hours: 3));
+      Future<(String, int)> flush(List<QueuedLog> queue) async {
+        final List<String> deleted = <String>[];
+        int logged = 0;
+        await flushQueuedLogs(
+          bridge: _QueueBridge(queue),
+          writes: FakeTrackerWrites(),
+          rejected: container.read(rejectedWritesProvider.notifier),
+          uid: 'u1',
+          now: now,
+          onDeleted: deleted.add,
+          onLogged: () => logged++,
+        );
+        return (deleted.join(), logged);
+      }
+
+      expect(
+        await flush(<QueuedLog>[
+          _log('a', tapped),
+          _log('b', tapped),
+          _log('gone', tapped, op: QueuedLogOp.delete),
+        ]),
+        ('gone', 1),
+      );
+      expect(
+        await flush(<QueuedLog>[
+          _log('a', tapped),
+          _log('a', tapped, op: QueuedLogOp.delete),
+        ]),
+        ('', 0),
+      );
+    });
+
     test('a log from the Apple Watch is stored as one', () async {
       final ProviderContainer container = await signedIn();
       final FakeTrackerWrites writes = FakeTrackerWrites();

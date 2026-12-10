@@ -8,7 +8,7 @@ import 'package:tracker/widgets/amount_sheet_frame.dart';
 /// What the person wants changed about the food that went with an entry.
 enum FoodChange { amount, food, counts, remove }
 
-/// The ways to change a food already logged; closes with the one tapped.
+/// The ways to change a food already logged; [onPick] takes the one tapped.
 class ChangeFoodSheet extends StatelessWidget {
   const ChangeFoodSheet({
     super.key,
@@ -16,7 +16,9 @@ class ChangeFoodSheet extends StatelessWidget {
     required this.figures,
     required this.amount,
     required this.counts,
-    this.entryStays = true,
+    required this.onPick,
+    this.canSwap = true,
+    this.ofEntry = true,
   });
 
   final String title;
@@ -27,8 +29,13 @@ class ChangeFoodSheet extends StatelessWidget {
   /// which counts as nothing next time.
   final String? counts;
 
-  /// Whether taking the food off leaves the entry it went with.
-  final bool entryStays;
+  /// Whether it can be another food: it goes with an entry.
+  final bool canSwap;
+
+  /// Whether it is an entry's, which taking the food off leaves, rather than
+  /// a meal's.
+  final bool ofEntry;
+  final ValueChanged<FoodChange> onPick;
 
   static const String howMuch = 'How much';
   static const String another = 'Another food';
@@ -39,19 +46,10 @@ class ChangeFoodSheet extends StatelessWidget {
   static const String takeOffFoot =
       'Your entry stays. Deleting the entry takes both.';
 
-  static Future<FoodChange?> show(
-    BuildContext context,
-    ChangeFoodSheet sheet,
-  ) => showModalBottomSheet<FoodChange>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => sheet,
-  );
+  static const String deleteMeal = 'Delete this meal';
 
   @override
   Widget build(BuildContext context) {
-    void close(FoodChange with_) => Navigator.of(context).pop(with_);
     return AmountSheetFrame(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,32 +83,33 @@ class ChangeFoodSheet extends StatelessWidget {
                   icon: const StrokeIcon(DialGlyph.pencil),
                   title: howMuch,
                   detail: amount,
-                  onTap: () => close(FoodChange.amount),
+                  onTap: () => onPick(FoodChange.amount),
                 ),
-                TrainInboxRow(
-                  icon: const TrainIcon(TrainGlyph.swap),
-                  title: another,
-                  detail: anotherDetail,
-                  onTap: () => close(FoodChange.food),
-                ),
+                if (canSwap)
+                  TrainInboxRow(
+                    icon: const TrainIcon(TrainGlyph.swap),
+                    title: another,
+                    detail: anotherDetail,
+                    onTap: () => onPick(FoodChange.food),
+                  ),
                 if (counts case final String words)
                   TrainInboxRow(
                     icon: const TrainIcon(TrainGlyph.flag),
                     title: countsAs,
                     detail: words.isEmpty ? nothing : words,
-                    onTap: () => close(FoodChange.counts),
+                    onTap: () => onPick(FoodChange.counts),
                   ),
               ],
             ),
           ),
           const SizedBox(height: DialSpace.xs),
           TrainButton(
-            label: takeOff,
+            label: ofEntry ? takeOff : deleteMeal,
             kind: TrainButtonKind.quiet,
             danger: true,
-            onPressed: () => close(FoodChange.remove),
+            onPressed: () => onPick(FoodChange.remove),
           ),
-          if (entryStays)
+          if (ofEntry)
             Text(
               takeOffFoot,
               textAlign: TextAlign.center,

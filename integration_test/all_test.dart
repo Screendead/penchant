@@ -9,6 +9,7 @@ import 'backup_test.dart' as backup_test;
 import 'bounded_queries_test.dart' as bounded_queries_test;
 import 'category_migration_test.dart' as category_migration_test;
 import 'cold_start_test.dart' as cold_start_test;
+import 'coach_photos_test.dart' as coach_photos_test;
 import 'day_note_test.dart' as day_note_test;
 import 'guest_test.dart' as guest_test;
 import 'keyboard_test.dart' as keyboard_test;
@@ -26,6 +27,7 @@ void main() {
   group('bounded_queries_test', bounded_queries_test.main);
   group('category_migration_test', category_migration_test.main);
   group('cold_start_test', cold_start_test.main);
+  group('coach_photos_test', coach_photos_test.main);
   group('day_note_test', day_note_test.main);
   group('guest_test', guest_test.main);
   group('keyboard_test', keyboard_test.main);

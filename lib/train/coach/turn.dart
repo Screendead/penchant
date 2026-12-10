@@ -37,7 +37,7 @@ const int requestVersion = 1;
 
 /// What this build reads beyond the first contract, so the server sends
 /// newer shapes only to a build that takes them.
-const List<String> requestCaps = <String>['train2', 'train3'];
+const List<String> requestCaps = <String>['train2', 'train3', 'train4'];
 const int logDays = 28;
 const int chatTurns = 20;
 
@@ -806,7 +806,16 @@ Map<String, Object?> coachTurnRequest({
     if (state.block != null || state.retestResults.isNotEmpty)
       'block': coachBlockJson(state, upcoming, today),
     'live': ?_liveShared(live, heart: liveHeart),
-    if (meals != null) 'food': foodRequest(state, meals, now),
+    if (meals != null)
+      'food': foodRequest(
+        state,
+        meals,
+        now,
+        spoke: chat
+            .where((CoachMessage m) => m.role == MessageRole.coach)
+            .lastOrNull
+            ?.at,
+      ),
     if (state.album.isNotEmpty) 'album': albumRequest(state.album),
     if (photos.isNotEmpty)
       'photos': <Map<String, Object?>>[

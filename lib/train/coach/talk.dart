@@ -15,6 +15,9 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/firebase_init.dart';
+import 'package:tracker/one_event/event_change.dart';
+import 'package:tracker/one_event/event_desk.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
@@ -34,6 +37,7 @@ import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/turn.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/nutrition.dart';
@@ -43,8 +47,6 @@ import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
-import 'package:tracker/writes/rejected_writes.dart';
-import 'package:tracker/writes/tracker_writes.dart';
 
 /// The device waits this long; the callable gives up at 120 s.
 const Duration coachTalkTimeout = Duration(seconds: 125);
@@ -163,10 +165,10 @@ final Provider<CoachCall?> coachCallProvider = Provider<CoachCall?>((ref) {
 /// `food`.
 const Duration mealsWait = Duration(seconds: 3);
 
-/// An undo needs the meal in [doc] as stored now.
+/// An undo needs the meal and the entries in [undo] as stored now.
 class _MealUnread implements Exception {
-  const _MealUnread(this.doc);
-  final String doc;
+  const _MealUnread(this.undo);
+  final MealUndo undo;
 }
 
 class CoachTalk {
@@ -427,7 +429,17 @@ class CoachTalk {
     ];
     final Map<String, LoggedMeal> shown = await _mealsNamed(
       forPlan,
-      requestMeals(meals ?? const <LoggedMeal>[], now),
+      requestMeals(
+        meals ?? const <LoggedMeal>[],
+        now,
+        unshared: state.unshared,
+      ),
+    );
+    final EventDesk Function() desk = await _deskFor(
+      forPlan,
+      shown.values,
+      state,
+      now,
     );
     Applied? applied;
     try {
@@ -452,6 +464,7 @@ class CoachTalk {
           inPounds: profile.liftsInPounds,
           meals: shown,
           newMealId: () => ref.read(mealStoreProvider).newId(),
+          desk: desk(),
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -473,8 +486,10 @@ class CoachTalk {
     }
 
     final Applied done = applied!;
-    for (final MealWrite w in done.meals) {
-      await _writeMeal(user.uid, w);
+    if (done.meals.isNotEmpty) {
+      await ref
+          .read(oneEventProvider)
+          .write(EventChange(entries: done.entries, meals: done.meals));
     }
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
     final List<ActionOutcome> merged = <ActionOutcome>[
@@ -546,16 +561,22 @@ class CoachTalk {
     final CoachStore store = ref.read(coachStoreProvider);
     final DateTime now = clock.now();
     String? summary;
-    MealWrite? meal;
-    final Map<String, LoggedMeal?> read = <String, LoggedMeal?>{};
+    EventChange back = EventChange.none;
+    LoggedMeal? stored;
+    EventDesk Function()? desk;
     Future<void> run() => store.update(user.uid, (CoachState current) {
       final (CoachState next, String said) = undoAction(current, id, now);
       final MealUndo? undo = current.undos
           .firstWhere((UndoRecord u) => u.id == id)
           .meal;
       if (undo != null) {
-        if (!read.containsKey(undo.doc)) throw _MealUnread(undo.doc);
-        meal = mealUndone(undo, read[undo.doc]);
+        if (desk == null) throw _MealUnread(undo);
+        final MealWrite meal = mealUndone(undo, stored);
+        final EventChange beside = besideUndone(undo, desk());
+        back = EventChange(
+          entries: beside.entries,
+          meals: <MealWrite>[...beside.meals, meal],
+        );
       }
       summary = said;
       return next;
@@ -564,12 +585,18 @@ class CoachTalk {
       try {
         await run();
       } on _MealUnread catch (e) {
-        read[e.doc] = await ref.read(mealStoreProvider).read(e.doc);
+        stored = await ref.read(mealStoreProvider).read(e.undo.doc);
+        desk = await ref
+            .read(oneEventProvider)
+            .coachDesk(
+              now: now,
+              entries: <String>[
+                for (final EntryChange c in e.undo.entries) c.id,
+              ],
+            );
         await run();
       }
-      if (meal case final MealWrite w) {
-        await _writeMeal(user.uid, w);
-      }
+      if (!back.isEmpty) await ref.read(oneEventProvider).write(back);
     } on UndoRefused catch (e) {
       return e.reason;
     } on CoachStateRefused catch (e) {
@@ -589,12 +616,48 @@ class CoachTalk {
     return null;
   }
 
-  // Not waited for past this device: offline, the turn ends here and the meal
-  // reaches the server when the connection returns.
-  Future<void> _writeMeal(String uid, MealWrite w) async {
-    final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
-    final SentWrite sent = await ref.read(mealStoreProvider).write(uid, w);
-    unawaited(settleMeal(rejected, sent, w));
+  // The entries [actions]' meals may be, or already name. None is read while
+  // nothing they log counts as a habit.
+  Future<EventDesk Function()> _deskFor(
+    List<CoachAction> actions,
+    Iterable<LoggedMeal> shown,
+    CoachState state,
+    DateTime now,
+  ) {
+    DateTime? from;
+    DateTime? to;
+    void look(MealEntry m) {
+      final (DateTime a, DateTime b) = mealSpan(m, now);
+      from = from == null || a.isBefore(from!) ? a : from;
+      to = to == null || b.isAfter(to!) ? b : to;
+    }
+
+    bool counts(List<MealItemSpec>? items) =>
+        items?.any(
+          (MealItemSpec i) =>
+              i.saved &&
+              (foodNamed(state.foods, i.name)?.counts?.habits.isNotEmpty ??
+                  false),
+        ) ??
+        false;
+    for (final CoachAction a in actions) {
+      if (a is LogMeal && counts(a.items)) {
+        look(
+          MealEntry(
+            day: a.day,
+            time: a.time,
+            text: a.text,
+            items: const <MealItem>[],
+            at: now,
+          ),
+        );
+      } else if (a is FixMeal && counts(a.items)) {
+        shown.map((LoggedMeal m) => m.entry).forEach(look);
+      }
+    }
+    return ref
+        .read(oneEventProvider)
+        .coachDesk(now: now, from: from, to: to, meals: shown);
   }
 
   static TalkFailure _refusal(CoachStateRefused e) => switch (e.reason) {

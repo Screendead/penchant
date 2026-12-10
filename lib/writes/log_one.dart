@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,9 +9,11 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/widgets/bead_arrivals.dart';
 import 'package:tracker/widgets/undo_bar.dart';
 import 'package:tracker/writes/rejected_writes.dart';
@@ -50,8 +54,9 @@ int _latestLog = 0;
 /// entry is on the device as soon as it is written, and says it is queued if
 /// the server has not answered by [writeTimeout]. Each call takes its own id,
 /// so two taps are two entries. [from], in global coordinates, is where the
-/// dial's bead flies in from. Beside Undo, the bar asks what was going on,
-/// which opens the trigger picker for the entry over [context]. Given
+/// dial's bead flies in from. What the habit usually goes with is logged with
+/// it ([OneEvent.tap]), and the bar says so. Beside Undo, the bar asks what was
+/// going on, which opens the trigger picker for the entry over [context]. Given
 /// [offerUndo], the caller shows both where the log was made, and the bar
 /// carries notices only.
 Future<void> logOne(
@@ -82,6 +87,8 @@ Future<void> logOne(
   final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
   final bool offline = ref.read(offlineProvider).value ?? false;
   final String activityID = writes.newActivityID();
+  late final LoggedEvent event;
+  CoachHas? coachHas;
   final DateTime at = clock.now();
   final String entry = describeActivity(
     vice.name,
@@ -117,52 +124,67 @@ Future<void> logOne(
     );
   }
 
-  void showBar(InlineSpan message) => showUndoBar(
-    messenger,
-    message,
-    onUndo: offerUndo == null ? undo : null,
-    action: offerUndo == null && !asked
-        ? (label: whatWasGoingOnLabel, onPressed: ask)
-        : null,
-  );
+  void showBar({InlineSpan? instead}) {
+    final EventBar? bar = offerUndo == null && context.mounted
+        ? tapBar(
+            context,
+            event,
+            vice: vice,
+            ask: asked ? null : (label: whatWasGoingOnLabel, onPressed: ask),
+            coachHas: coachHas,
+          )
+        : null;
+    showUndoBar(
+      messenger,
+      instead ??
+          bar?.message ??
+          loggedMessage(
+            vice,
+            defaultQuantity,
+            at,
+            alwaysUse24HourFormat: alwaysUse24HourFormat,
+          ),
+      detail: bar?.detail,
+      steps: bar?.steps ?? const <BarStep>[],
+      onUndo: offerUndo == null ? undo : null,
+    );
+  }
 
   if (from != null) {
     ref.read(beadArrivalsProvider).launch(activityID, from);
   }
-  final SentWrite write = writes.recordActivity(
-    activityID,
-    ownerID: user.uid,
-    viceID: vice.id,
-    quantity: defaultQuantity,
-    createdAt: at,
-    loggedVia: LoggedVia.oneTap,
-  );
+  event = ref
+      .read(oneEventProvider)
+      .tap(
+        id: activityID,
+        vice: vice,
+        amount: defaultQuantity,
+        at: at,
+        via: LoggedVia.oneTap,
+      );
+  const InlineSpan queued = TextSpan(text: queuedMessage);
   if (offerUndo == null) {
-    showBar(
-      offline
-          ? const TextSpan(text: queuedMessage)
-          : loggedMessage(
-              vice,
-              defaultQuantity,
-              at,
-              alwaysUse24HourFormat: alwaysUse24HourFormat,
-            ),
+    showBar(instead: offline ? queued : null);
+    unawaited(
+      event.coachHas.then((CoachHas? has) {
+        if (has == null || undone || log != _latestLog) return;
+        coachHas = has;
+        if (messenger.mounted && context.mounted) showBar();
+      }),
     );
   } else {
     offerUndo(undo, ask);
-    if (offline) {
-      showBar(const TextSpan(text: queuedMessage));
-    }
+    if (offline) showBar(instead: queued);
   }
 
   try {
-    final bool synced = await rejected.settle(write, 'Not saved: $entry');
+    final bool synced = await rejected.settle(event.sent!, 'Not saved: $entry');
     if (!synced &&
         !offline &&
         !undone &&
         log == _latestLog &&
         messenger.mounted) {
-      showBar(const TextSpan(text: queuedMessage));
+      showBar(instead: queued);
     }
   } on FirebaseException catch (e, stack) {
     reportError(e, stack, context: 'while logging one');
@@ -180,7 +202,8 @@ Future<void> logOne(
   }
 }
 
-/// Deletes the entry a log just wrote, and says how that went.
+/// Deletes the entry a log just wrote and what was logged with it, and says
+/// how that went.
 Future<void> undoLog(
   ScaffoldMessengerState messenger,
   TrackerWrites writes,
@@ -190,6 +213,12 @@ Future<void> undoLog(
   void Function(VoidCallback undo)? offerUndo,
 }) async {
   String? message;
+  final EventEdit? rest = messenger.mounted
+      ? ProviderScope.containerOf(
+          messenger.context,
+          listen: false,
+        ).read(oneEventProvider).deleteRest(activityID)
+      : null;
 
   try {
     message =
@@ -202,9 +231,12 @@ Future<void> undoLog(
   } on FirebaseException catch (e, stack) {
     reportError(e, stack, context: 'while undoing a recorded activity');
     // The banner already says the entry was not saved.
-    message = rejected.createRefused(activityID)
-        ? null
-        : 'Could not undo. ${firestoreErrorMessage(e)}';
+    if (rejected.createRefused(activityID)) {
+      message = null;
+    } else {
+      message = 'Could not undo. ${firestoreErrorMessage(e)}';
+      unawaited(rest?.undo());
+    }
   }
 
   if (message != null && messenger.mounted) {

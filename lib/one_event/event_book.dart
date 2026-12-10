@@ -47,7 +47,7 @@ class EventBook {
 }
 
 /// Built once for each change to the food log. Empty, and nothing is read,
-/// while no food goes with any habit.
+/// while no food is saved.
 final Provider<EventBook> eventBookProvider = Provider.autoDispose<EventBook>((
   Ref ref,
 ) {

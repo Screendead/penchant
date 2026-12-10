@@ -13,8 +13,10 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/food/meal_store.dart' show MealWrite;
 
 /// The content version this build writes. A build that reads a higher one
 /// shows the state but never writes it. 2: authored steps carry loads, moves
@@ -454,6 +456,7 @@ class MealUndo {
     required this.createdAt,
     this.was,
     this.now,
+    this.beside = EventChange.none,
   });
 
   final String doc;
@@ -465,12 +468,42 @@ class MealUndo {
   /// [mealMark] of what the action made of it; null when it deleted it.
   final String? now;
 
+  /// The entries it made, changed and deleted, and the taps' own meals it
+  /// took away (docs/fitness/one-event.md).
+  final EventChange beside;
+
+  List<EntryChange> get entries => beside.entries;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'doc': doc,
     'createdAt': instantOut(createdAt),
     'was': ?was?.toJson(),
     'now': ?now,
+    if (beside.entries.isNotEmpty)
+      'entries': <Object?>[
+        for (final EntryChange e in beside.entries) e.toJson(),
+      ],
+    if (beside.meals.isNotEmpty)
+      'taps': <Object?>[
+        for (final MealWrite m in beside.meals)
+          if (m.was case final MealEntry was)
+            <String, Object?>{
+              'doc': m.id,
+              'createdAt': instantOut(m.createdAt),
+              'was': was.toJson(),
+            },
+      ],
   };
+
+  static MealWrite? _tapIn(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final String? doc = textIn(m['doc'], 128);
+    final DateTime? at = instantIn(m['createdAt']);
+    final MealEntry? was = MealEntry.fromJson(m['was']);
+    return doc == null || at == null || was == null
+        ? null
+        : MealWrite(doc, createdAt: at, creates: false, was: was);
+  }
 
   static MealUndo? fromJson(Object? json) {
     final Map<String, Object?> m = mapIn(json);
@@ -485,6 +518,10 @@ class MealUndo {
       createdAt: at,
       was: was,
       now: textIn(m['now'], 64),
+      beside: EventChange(
+        entries: listOf<EntryChange>(m['entries'], EntryChange.fromJson),
+        meals: listOf<MealWrite>(m['taps'], _tapIn),
+      ),
     );
   }
 }
@@ -718,10 +755,8 @@ class CoachState {
     return u == null || f == null ? null : (usual: u, food: f);
   }
 
-  /// Whether any food goes with a habit, so the app has meals to join.
-  bool get joins =>
-      usuals.isNotEmpty ||
-      foods.any((Food f) => f.counts?.habits.isNotEmpty ?? false);
+  /// Whether an entry may have a food: one is saved.
+  bool get joins => foods.isNotEmpty;
 
   /// The album with each of [docs] in it, new ones numbered on from the
   /// last. One already there keeps its id.

@@ -13,8 +13,8 @@ An activity's sealed content is `ActivityContent` (`lib/data/activity_content.da
 at most 500 UTF-16 code units, trimmed, absent when empty; `zone` the device's IANA time zone at logging
 (`logZoneProvider`, read at launch and resume, never awaited by a log, so absent until it answers); `writtenAt` the
 device clock in epoch milliseconds when the entry was first written (not server time, which would stamp a queued
-offline log with its sync time); `loggedVia` `oneTap`, `sheet` or `widget` (onboarding's first logs count as
-`sheet`). A missing or mistyped value parses as absent; `zone`, `writtenAt` and `loggedVia` are set on create and
+offline log with its sync time); `loggedVia` `oneTap`, `sheet`, `widget`, `spoken`, `caughtUp`, `watch`, or for an
+entry made from food `coach` or `food` (`docs/fitness/one-event.md`; onboarding's first logs count as `sheet`). A missing or mistyped value parses as absent; `zone`, `writtenAt` and `loggedVia` are set on create and
 never edited. The amount sheet and editor (`AmountFields`) and the picker after a log (`askWhatWasGoingOn`) ask for
 urge and note (`lib/widgets/urge_note_fields.dart`); the sheet's own picker asks triggers only. `answersTooLong`
 refuses answers whose JSON beside the longest silent fields would pass the envelope's 4094 bytes. It also holds the

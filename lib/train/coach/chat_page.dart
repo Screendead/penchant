@@ -34,7 +34,7 @@ import 'package:tracker/train/intake/intake_edits.dart' show answerEdit;
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/food/ui/coach_meal_row.dart';
 import 'package:tracker/train/photos/attach_photos.dart';
 import 'package:tracker/train/photos/photo_source.dart';
 import 'package:tracker/train/photos/photo_store.dart';
@@ -1588,6 +1588,24 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
         ),
     ];
 
+    final Widget? undo = widget.undo == null
+        ? null
+        : _RowAction(
+            label: 'Undo',
+            flush: mealDay != null,
+            onTap: _working ? null : () => _undo(widget.undo!),
+          );
+    if (mealDay != null) {
+      return CoachMealRow(
+        outcome: o,
+        line: outcomeLine(o),
+        below: below,
+        undo: undo,
+        action: (String label, VoidCallback? onTap) =>
+            _RowAction(label: label, flush: true, onTap: onTap),
+      );
+    }
+
     return TrainChangeRow(
       what: thing ?? outcomeLine(o),
       spoken: o.est ? o.summary : null,
@@ -1599,17 +1617,13 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
           : null,
       quiet: refused,
       below: below,
-      onTap: mealDay == null
-          ? null
-          : () => unawaited(FoodPage.open(context, day: mealDay, meal: o.meal)),
       actions: <Widget>[
         if (o.link case final String link when o.applied)
           _RowAction(
             label: _copied ? 'Link copied' : 'Copy link',
             onTap: () => _copy(link),
           ),
-        if (widget.undo case final String id)
-          _RowAction(label: 'Undo', onTap: _working ? null : () => _undo(id)),
+        ?undo,
       ],
     );
   }
@@ -1617,9 +1631,16 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
 
 /// A row's own small action: Undo, Copy link.
 class _RowAction extends StatelessWidget {
-  const _RowAction({required this.label, required this.onTap});
+  const _RowAction({
+    required this.label,
+    required this.onTap,
+    this.flush = false,
+  });
 
   final String label;
+
+  /// Starts where the text above it does, under a row rather than after it.
+  final bool flush;
   final VoidCallback? onTap;
 
   @override
@@ -1634,9 +1655,13 @@ class _RowAction extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Center(
+            padding: EdgeInsets.symmetric(horizontal: flush ? 0 : 10),
+            child: Align(
+              alignment: flush
+                  ? AlignmentDirectional.centerStart
+                  : Alignment.center,
               widthFactor: 1,
+              heightFactor: 1,
               child: Text(
                 label,
                 style: DialTypeScale.label.copyWith(
