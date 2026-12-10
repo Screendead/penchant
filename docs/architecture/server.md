@@ -19,3 +19,11 @@ run). Rules let the owner read `summaries/{uid}` and nobody write it; the Admin 
 Trends' `DayDial` each habit's typical, or none while loading, failed or never written. `dailyOrphanCleanup` (04:30
 UTC, `functions/cleanup.js`) finds the Firestore documents of guest Auth users that Firebase's anonymous-account
 clean-up deleted after 30 days; it runs dry while `DELETE_ORPHANED_DATA` is false (HANDOVER.md).
+
+**Regions.** The callables run in London (`europe-west2`), which is what the app calls (`functionsRegion`,
+`lib/account/claude_access.dart`), and in `us-central1` for builds from before 2026-12-10. The two scheduled functions are
+still in `us-central1`. CI's deploy refuses to delete a function, so taking a region or a function away needs its
+production copy deleted by hand first. A region's first deploy can fail some builds, which start before Google has
+made its image store: run it again. It also needs its own image clean-up rule (`functions.yml` sets London's).
+Firestore is in `eur3` (Belgium and the Netherlands) and its location can never be changed. Anthropic offers no
+European or UK processing on its own API (`inference_geo` is `us` or `global`).

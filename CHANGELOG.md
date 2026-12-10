@@ -15,6 +15,7 @@ pull request titles (`gh pr list --state merged`).
 - Your coach keeps the foods you have shown it, so next time "the same granola, 50 g" is enough, and a wrong amount is put
   right when you say so.
 - Each message from your coach shows what it cost to write, beside its time.
+- Your coach and the other Claude features are now run from London instead of the United States.
 
 ### Changed
 
