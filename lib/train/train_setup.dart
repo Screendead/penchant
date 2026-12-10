@@ -385,62 +385,70 @@ class _TrainFirstRunState extends ConsumerState<TrainFirstRun> {
     final bool last = at == steps.length - 1;
     final TrainColors train = TrainColors.of(context);
     final bool still = trainStill(context);
-    return AnimatedSwitcher(
-      duration: trainDuration(context, TrainMotion.stepChange),
-      switchInCurve: DialMotion.enter,
-      switchOutCurve: DialMotion.exit,
-      transitionBuilder: (Widget child, Animation<double> a) {
-        if (still) return FadeTransition(opacity: a, child: child);
-        final bool entering = child.key == ValueKey<_Step>(_step);
-        return FadeTransition(
-          opacity: a,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset((entering ? 0.08 : -0.08) * _direction, 0),
-              end: Offset.zero,
-            ).animate(a),
-            child: child,
-          ),
-        );
+    // The system's back (a swipe, Escape) steps back as the arrow does; on
+    // the first step it leaves.
+    return PopScope(
+      canPop: at == 0 && !_saving,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop && !_saving) _go(-1);
       },
-      child: KeyedSubtree(
-        key: ValueKey<_Step>(_step),
-        child: TrainRoute(
-          eyebrow: TrainFirstRun.stepOf(at + 1, steps.length),
-          title: _title,
-          onBack: _saving ? () {} : () => _go(-1),
-          trailing: SizedBox(
-            width: 120,
-            child: TrainMeter(
-              value: (at + 1) / steps.length,
-              divisions: steps.length,
-              hue: train.accent,
-              height: 6,
-              semanticsLabel: TrainFirstRun.eyebrow,
+      child: AnimatedSwitcher(
+        duration: trainDuration(context, TrainMotion.stepChange),
+        switchInCurve: DialMotion.enter,
+        switchOutCurve: DialMotion.exit,
+        transitionBuilder: (Widget child, Animation<double> a) {
+          if (still) return FadeTransition(opacity: a, child: child);
+          final bool entering = child.key == ValueKey<_Step>(_step);
+          return FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset((entering ? 0.08 : -0.08) * _direction, 0),
+                end: Offset.zero,
+              ).animate(a),
+              child: child,
             ),
-          ),
-          pinned: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              TrainButton(
-                label: last ? TrainFirstRun.start : TrainFirstRun.next,
-                large: true,
-                hue: last ? train.accent : null,
-                onPressed: _ready && !_saving ? () => _go(1) : null,
+          );
+        },
+        child: KeyedSubtree(
+          key: ValueKey<_Step>(_step),
+          child: TrainRoute(
+            eyebrow: TrainFirstRun.stepOf(at + 1, steps.length),
+            title: _title,
+            onBack: _saving ? () {} : () => _go(-1),
+            trailing: SizedBox(
+              width: 120,
+              child: TrainMeter(
+                value: (at + 1) / steps.length,
+                divisions: steps.length,
+                hue: train.accent,
+                height: 6,
+                semanticsLabel: TrainFirstRun.eyebrow,
               ),
-              if (_step == _Step.loads)
+            ),
+            pinned: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
                 TrainButton(
-                  label: TrainFirstRun.later,
-                  kind: TrainButtonKind.quiet,
-                  onPressed: () {
-                    setState(() => _loads = const KitLoads());
-                    _go(1);
-                  },
+                  label: last ? TrainFirstRun.start : TrainFirstRun.next,
+                  large: true,
+                  hue: last ? train.accent : null,
+                  onPressed: _ready && !_saving ? () => _go(1) : null,
                 ),
-            ],
+                if (_step == _Step.loads)
+                  TrainButton(
+                    label: TrainFirstRun.later,
+                    kind: TrainButtonKind.quiet,
+                    onPressed: () {
+                      setState(() => _loads = const KitLoads());
+                      _go(1);
+                    },
+                  ),
+              ],
+            ),
+            children: _body(context, train),
           ),
-          children: _body(context, train),
         ),
       ),
     );

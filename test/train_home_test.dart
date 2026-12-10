@@ -44,6 +44,7 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_setup.dart' show TrainFirstRun;
+import 'package:tracker/writes/tracker_writes.dart' show SentWrite;
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/session_check_in_sheet.dart';
@@ -132,8 +133,11 @@ Future<void> _pump(
   _Store? store,
   Widget? home,
   GlobalKey<NavigatorState>? navigator,
+  Size size = const Size(390, 2400),
+  double textScale = 1,
+  Override? profileSource,
 }) async {
-  tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+  tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final User user = FakeUser('someone');
@@ -145,9 +149,10 @@ Future<void> _pump(
         trackerWritesProvider.overrideWithValue(writes),
         memoryJournal(),
         sealerProvider.overrideWithValue(FakeSealer()),
-        trainingProfileProvider.overrideWithValue(
-          AsyncData<TrainingProfile?>(setUp ? profile ?? _profile : null),
-        ),
+        profileSource ??
+            trainingProfileProvider.overrideWithValue(
+              AsyncData<TrainingProfile?>(setUp ? profile ?? _profile : null),
+            ),
         sessionLogsProvider.overrideWithValue(
           AsyncData<List<SessionLog>>(logs),
         ),
@@ -171,6 +176,12 @@ Future<void> _pump(
       child: MaterialApp(
         navigatorKey: navigator,
         onGenerateRoute: generateRoute,
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: home ?? const TrainPage(),
       ),
     ),
@@ -414,6 +425,74 @@ void main() {
     expect(find.byType(TrainSetupRoute), findsNothing);
     expect(find.byType(TodayPlace), findsOneWidget);
   });
+
+  for (final double scale in <double>[1, 2]) {
+    testWidgets('first run at ${scale}x text on a phone: back leaves, the '
+        'system back steps back, and the last step shows the first session', (
+      WidgetTester tester,
+    ) async {
+      final ValueNotifier<TrainingProfile?> stored =
+          ValueNotifier<TrainingProfile?>(null);
+      addTearDown(stored.dispose);
+      final _ProfileWrites writes = _ProfileWrites(stored);
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await withClock(Clock.fixed(_now), () async {
+        await _pump(
+          tester,
+          writes: writes,
+          size: const Size(390, 844),
+          textScale: scale,
+          profileSource: trainingProfileProvider.overrideWith((ref) {
+            void changed() => ref.invalidateSelf();
+            stored.addListener(changed);
+            ref.onDispose(() => stored.removeListener(changed));
+            return AsyncData<TrainingProfile?>(stored.value);
+          }),
+        );
+        await tap(find.text('Set up Train'));
+        expect(find.text(TrainFirstRun.bornTitle), findsOneWidget);
+        await tap(find.byTooltip('Back'));
+        expect(find.byType(TrainSetupRoute), findsNothing);
+        expect(find.text('Set up Train'), findsOneWidget);
+
+        await tap(find.text('Set up Train'));
+        await tester.enterText(find.byType(TextField).first, '1996');
+        await tester.pumpAndSettle();
+        await tap(find.text(TrainFirstRun.next));
+        expect(find.text(TrainFirstRun.kitTitle), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(TrainFirstRun.bornTitle), findsOneWidget);
+
+        for (int i = 0; i < 10; i++) {
+          if (find.text(TrainFirstRun.start).evaluate().isNotEmpty) break;
+          if (find.text(TrainFirstRun.startTitle).evaluate().isNotEmpty) {
+            await tap(find.text('I’m active'));
+          }
+          await tap(find.text(TrainFirstRun.next));
+        }
+        await tap(find.text(TrainFirstRun.start));
+      });
+
+      final TrainingProfile saved = writes.trainingProfile!;
+      expect(saved.birthYear, 1996);
+      expect(find.byType(TrainSetupRoute), findsNothing);
+      expect(find.text('Set up Train'), findsNothing);
+      final ScheduledSession first = upcoming(
+        profile: saved,
+        logs: const <SessionLog>[],
+        readiness: const Readiness.unknown(),
+        now: _now,
+      ).first;
+      expect(find.text(first.plan.title), findsWidgets);
+    });
+  }
 
   test('Train\'s routes open the page they name', () {
     TrainPlace? place(String name) => (routePage(name) as TrainPage).place;
@@ -689,4 +768,19 @@ void main() {
     expect(states(2), everyElement(TrainSessionState.today));
     expect(states(4), everyElement(TrainSessionState.planned));
   });
+}
+
+// Saves land in [stored], which the test's profile provider follows, as the
+// journal's stream would.
+class _ProfileWrites extends FakeTrackerWrites {
+  _ProfileWrites(this.stored);
+
+  final ValueNotifier<TrainingProfile?> stored;
+
+  @override
+  Future<SentWrite> saveTrainingProfile(TrainingProfile p) async {
+    final SentWrite sent = await super.saveTrainingProfile(p);
+    stored.value = p;
+    return sent;
+  }
 }
