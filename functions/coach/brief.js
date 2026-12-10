@@ -261,7 +261,7 @@ const PARTS = {
     words: (r) => join([
       block(PARTS.meals.title, [...byDay(r.meals?.recent).map(mealWords), ...(r.food?.meals || []).map(loggedWords)]),
       r.food && block('Totals by day', [...r.food.days.map((d) => foodDay(d, LABEL)), foodDay(r.food.today, KEYS)]),
-      block('Saved foods, every label figure', (r.food?.foods || []).map((f) => savedWords(f, LABEL))),
+      block('Saved foods, the main figures of each (its vitamins and minerals are saved too, and not shown)', (r.food?.foods || []).map((f) => savedWords(f, LABEL))),
     ], '\n\n') || null,
   },
   health: {
