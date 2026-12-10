@@ -56,7 +56,7 @@ verdict due, quiet, check-in, intake done, breach)
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
   is `ok`.
 
-**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2"]`
+**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
@@ -218,7 +218,7 @@ runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, th
 | `skip_session` | `session`, `owed` bool, `why` ≤200 | not past, ≤ today+13 | Removes it from the plan and appends a `LedgerEntry` with `skip: owed` or `excused`, the snapshot, and the miss cost the intake asks for. |
 | `swap_exercise` | `session`, `from`, `to` variant ids | `to` on the menu; same class as `from`; not equal | `from` is in that session; every matching step swaps, keeping its doses and its heart and rep ranges, dropping its cue, load and load range. |
 | `adjust_dose` | `session`, `step` index, any of `sets reps restSec seconds zone rounds kg bounds` | at least one field; each in bounds | The step exists; the result still passes `checkStep` and `checkSession`. `rounds` sets the step's group. |
-| `log_meal` | `day`, `time` HH:mm?, `text` ≤300, `proteinG` 0–400?, `kcal` 0–8000? | within the last 7 days, not future | Appends a `MealRecord`; meals older than 14 days are dropped. |
+| `log_meal` | `day`, `time` HH:mm?, `text` ≤300, `proteinG` 0–400?, `kcal` 0–8000? | within the last 7 days, not future | Writes a `meals` document; with `items`, and for `fix_meal`, `save_food` and `note_photo`, see `coach-food-photos.md`. |
 | `remember` | `note` ≤200, `topic` | — | Memory not full (80); full is `memory_full`. Gets id `m<n>`. |
 | `forget` | `memory` (`m12`) | — | The note exists. |
 | `ask_intake` | `section`, `kind`, `text` ≤200, `choices`/`low`/`high`/`lowWord`/`highWord`/`unit` by kind, `why` | an `IntakeQuestion` that reads | ≤10 open, ≤40 kept; gets id `c<n>`; asked in the chat and listed in the intake. ≤3 per reply. |
@@ -472,14 +472,15 @@ document, under its own larger cap.
   with `rev + 1`, so a write based on a stale copy is refused, never silently merged. Offline, a person's edit (an
   intake answer, a switch, Bought it) is held in memory, shown as saved when back online, and retried every 30 s
   (`intakeStoreProvider`). A device-derived change (closing days, medals) is recomputed at the next open.
-- **Version.** The content carries `v`, written as `coachStateVersion`, now 2: authored steps may carry `kg`, `moves`
-  and `bounds`, and a ledger entry its `miss`, which a version-1 build would drop on its next write. A build that reads
+- **Version.** The content carries `v`, written as `coachStateVersion`, now 3: from 2, authored steps may carry `kg`, `moves`
+  and `bounds`, and a ledger entry its `miss`; from 3, `foods`, `album` and `nextPhoto` (`coach-food-photos.md`). An
+  older build would drop them on its next write. A build that reads
   a `v` above its own shows the state, the coach's plan included, and never writes it (`CoachState.writable`), so an
   older app can read the coach's plan but not change it until updated.
 - **Read** by an `ownerID` query with `limit(1)`. `CoachState.fromJson` never throws, and a list that won't read
   becomes empty.
 - **Caps and pruning.** Authored weeks 3, memory 80, ledger 2000, medals 500, verdicts and commendations 520 each,
-  meals 60, purchases 30, check-ins 3, moves 60, workouts 120, commitments 20 (5 open), undos 24. A ledger entry drops
+  meals 60, purchases 30, check-ins 3, moves 60, workouts 120, commitments 20 (5 open), undos 24, foods 200, album 300. A ledger entry drops
   its snapshot once a done or partial log holds its own; authored weeks older than last week are dropped after their
   days close; meals older than 14 days and moves older than 28 days are dropped. Verdict paragraphs and commendation
   words live in `coachMessages`, never here. If the encoded state will not fit, the write is refused with `state_full`
@@ -515,10 +516,12 @@ left the steps' planned loads, zones and rests. A test encodes a log at every bo
 
 ### Everything a collection needs
 
-`Account.ownedCollections` and `OWNED_COLLECTIONS` in `functions/cleanup.js` both hold `coachState` and
-`coachMessages` (matched by a test). Export, backup, restore and account deletion cover both. Restore re-seals the
+`Account.ownedCollections` and `OWNED_COLLECTIONS` in `functions/cleanup.js` both hold `coachState`,
+`coachMessages`, `meals` and `coachPhotos` (matched by a test). Export, backup, restore and account deletion cover them,
+less the photos in a backup (`Account.leftOutOfBackup`). Restore re-seals the
 state at the new path with `rev` 1 (opening it with `openFile` under the source path, sealing it with `sealFile` under
-the destination's) and rewrites each verdict's and commendation's `messageId` to the restored message's id.
+the destination's) and rewrites each verdict's and commendation's `messageId`, and each undo's meal, to
+the restored document's id.
 
 ## Consent
 

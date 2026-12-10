@@ -419,15 +419,22 @@ go-ahead plainly, with no doctor caveats; it may suggest a purchase only with a 
 intake; rewards, standing, owed sessions and weekly verdicts, where a sting never removes a reward; gym exercises;
 distance medals read on the device. Its state (`CoachState`, `coach_state.dart`) is one sealed `coachState/{uid}`
 document written in transactions through `CoachStore`; its messages are append-only sealed `coachMessages`. The
-state's content version is `coachStateVersion`, 2: authored steps may carry loads, moves and bounds and a ledger entry
-its miss cost, which a version-1 build would drop, so an older build shows the state (the coach's plan included) but
+state's content version is `coachStateVersion`, 3: authored steps may carry loads, moves and bounds, a ledger entry
+its miss cost, and the state the saved foods and the photo album, which an older build would drop, so an older build shows the state (the coach's plan included) but
 never writes it (`CoachState.writable`) until updated. "Start a new journal" deletes `coachState` and `coachMessages`
 (`CoachStore.forget`), since a state sealed under the old key refuses every write. The device strips the control and
 format characters the server refuses (`coachText` in `turn.dart`) from every text it sends.
 
+**Photos and food** (`docs/fitness/coach-food-photos.md`; `lib/train/food/`, `lib/train/photos/`,
+`lib/train/coach/{album,food_request}.dart`). Photos go into `coachPhotos` (`PhotoStore`) before the message that names
+them; meals are `meals` documents (`MealStore`), never state, so an action's meal writes come back from `applyActions` as
+`Applied.meals` and are made after the state's transaction. `nutrients.dart` holds the arithmetic and checks the server
+repeats, pinned for both by the fixture's `train3` cases. A total always says how much of it is known. Daily reference
+intakes are `reference_intakes.dart`, from `evidence.md` §6.4.
+
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2"]` (`requestCaps`), which lets the server accept the loads, bounds, moves, longer sessions and
-`decide`; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+`caps: ["train2", "train3"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+and `decide`, the second photos and food; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s (the callable 120 s,

@@ -15,21 +15,31 @@ build would drop `foods` and `album` on its next write, so it shows the state an
 - **Storage.** `coachPhotos/{id}`: plaintext `ownerID` and `createdAt`; `sealed` is the JPEG under
   `Sealer.sealFile`, the document path as associated data, at most 524288 + 29 bytes. Never updated. The person's
   `CoachMessage` holds `photos`: at most 6 document ids.
-- **Album** (`coachState.album`, at most 300, oldest dropped from the list but not from the chat):
-  `{id: "f<n>", doc, at, kind?, note?}`. `f<n>` is the only id the coach sees. `kind` is `label`, `meal`, `kit`,
+- **Album** (`coachState.album`, at most 300 and 40 KiB, oldest dropped from the list but not from the chat):
+  `{id: "f<n>", doc, at, kind?, note?}`, oldest first. `f<n>` is the only id the coach sees; `coachState.nextPhoto`
+  counts them and never goes back, so an id is never given twice. `kind` is `label`, `meal`, `kit`,
   `body` or `other`, and `note` (at most 120 characters) says what it shows; both come from the coach's `note_photo`.
 - **Request.** `photos`: at most 6 of `{id, day, kind?, note?, data}` (`data` base64 JPEG), the turn's new photos, or
-  those the coach asked to see again. `album`: the newest 60 entries, `{id, day, kind?, note?}`, with no image.
+  those the coach asked to see again. `album`: the newest 60 entries, `{id, day, kind?, note?}`, oldest first, with no
+  image; left out while it is empty, as `photos` is. `text` is absent when only photos were sent. A `chat` message that
+  had photos ends in the line `[Photos: f3, f4]`, or is that line alone; `1 no longer kept` counts deleted ones.
   `validInput` checks each is a JPEG by its first bytes and within the size; images do not count toward the
   request's character limit. The server puts them before the text, each after a line naming its id and day. It never
   logs one, nor anything about what it shows.
 - **Seeing an old photo.** The server tool `see_photos {photos: [1 to 4 album ids]}`: a photo already in the request
   is answered at once. Otherwise the turn stops with `{reason: "photos", want: [ids], cost}`, having applied nothing,
   and the device sends the same request again with those photos added (6 in all, the turn's own first) and
-  `again: true`. A turn marked `again` never stops this way twice. The message's cost is both calls'.
-- **Deleting** one, from the viewer, deletes its document and its album entry; the chat then says "Photo deleted".
+  `again: true` (absent otherwise). One that is gone or will not open is left out, so `photos` may hold fewer than
+  `want`, or be absent. A turn marked `again` never stops this way twice: the device takes a second `photos` answer, or
+  one to a breach turn, as a failure. The message's cost is both calls'.
+- **Order and retry.** The device stores the photos, then the message naming them, then their album entries, then
+  asks. Try again sends the same ones, less any deleted since, and stores nothing twice.
+- **Deleting** one, from the viewer, deletes its document, its album entry and any undo holding its note; the chat then
+  says "Photo deleted". One whose document is there but will not open with this device's key says "Can't be opened"
+  (`UnreadablePhoto`) and can still be deleted.
   Account deletion, orphan clean-up and "Start a new journal" cover `coachPhotos`. The backup file leaves photos out
-  (it is built in memory) and says so.
+  (it is built in memory; `Account.leftOutOfBackup`) and says so, and a restore drops the album with them. The export
+  gives each one as a JPEG file of its own and lists its id and date in the JSON.
 
 ## Nutrients
 
@@ -40,18 +50,33 @@ build would drop `foods` and `album` on its next write, so it shows the state an
 `seleniumUg`, `iodineUg`, `chlorideMg`, `cholineMg`. An absent key means not known, never 0, and a total says how much
 of it is known: the `known` share of a day's kcal that came from items giving that nutrient. A tool call may give
 `sodiumMg` instead of `saltG`, and `kj` instead of `kcal`; reading converts them (salt g = sodium mg x 2.5 / 1000;
-kcal = kJ / 4.184). Giving both is fine when they agree within 5 %, else `nutrients`.
+kcal = kJ / 4.184). Giving both is fine when they agree within 5 % of the larger, or within a label's rounding (0.05 g of
+salt, 2 kcal), and the app's own unit is then kept; else `nutrients`. An unknown key, a figure that is not a number of at
+least 0, or no figure at all is `nutrients` too; a null is a figure left out; `nutrients` missing or not a map is `shape`.
+
+**Arithmetic**, the same on both sides. Every computed figure is rounded to 5 significant figures (`figure`, JavaScript's
+`Number(v.toPrecision(5))`) at each of these steps: a conversion; per 100 = figure x (100 / `basis`); an item = per 100 x
+(amount in the food's unit / 100); a total = the items' rounded figures added in order, then rounded. An item's weight in
+`known` is its kcal, the mean of the others' when it has none, or 1 when no item has any (or all are 0); the share is
+rounded to 2 decimals. A total of a nutrient no item gives is absent.
 
 Checks on a food's figures per 100 g or ml (`nutrients` when broken): kcal at most 900; every `G` at most 100; protein +
 carbohydrate + fat + fibre + salt + alcohol at most 105; sugar at most carbohydrate and saturated fat at most fat (0.5 g of
 rounding allowed); any `Mg` key at most 100,000 and `Ug` key at most 1,000,000. `energy` is the refusal when kcal,
 protein, carbohydrate and fat are all given and kcal differs from 4P + 4C + 9F + 2 fibre + 7 alcohol by more than 25 %
-and more than 30 kcal: a label misread is usually caught here, and the hint says what the macros add up to.
+(of what the macros give) and more than 30 kcal: a label misread is usually caught here, and the hint says what the macros
+add up to.
+
+An estimate in a meal is for its whole amount, so it is checked against that (`checkNutrients`). In g or ml of amount `a`:
+kcal at most 9a + 10, every `G` at most a + 1, the same six at most 1.05a + 1 together. In servings or packs the weight is
+unknown and only these hold, as they do for every item: kcal at most 8000, a `G` key at most 5000, the `Mg` and `Ug`
+limits, the sugar and saturated-fat relations, and `energy`.
 
 ## Foods
 
 `Food {name <=60, brand? <=40, unit: "g" | "ml", per100: Nutrients, serving?, pack?, source: "label" | "estimate", at,
-photo?}` in `coachState.foods`, at most 200, the least recently used dropped. `serving` and `pack` are amounts in the
+photo?}` in `coachState.foods`, at most 200 and 80 KiB, the least recently used dropped. The list's order is the record of
+use, the last being the most recent: saving a food or eating it moves it to the end, which is nothing to undo. `serving` and `pack` are amounts in the
 food's unit. A food is named by `name`, unique ignoring case; a brand belongs in the name when two would collide.
 
 ## Actions (all need `train3`)
@@ -59,28 +84,44 @@ food's unit. A food is named by `name`, unique ignoring case; a brand belongs in
 | type | fields | checks and effect |
 | --- | --- | --- |
 | `note_photo` | `photo`, `kind`, `note` <=120 | the photo is in the request or its album, else `no_photo`. Sets the album entry. |
-| `save_food` | `name`, `brand?`, `unit`, `basis` (what amount the figures are for: 100, or the serving the label prints), `nutrients`, `serving?`, `pack?`, `source`, `photo?` | `basis` above 0 to 2000; figures are scaled to 100 in code, then checked as above; `serving` and `pack` above 0 to 5000. The same name replaces the food. |
-| `log_meal` | as before, with `items` 1 to 12 in place of `proteinG` and `kcal` | each item is `{food, amount, unit}` for a saved food (including one saved earlier in the same turn; else `no_food`) or `{name, amount, unit, nutrients}` for one that is not, its `nutrients` being the coach's estimate for that whole amount. `unit` is `g`, `ml`, `serving` or `pack`; `amount` above 0 to 5000. A serving or pack the food has no size for, or g for an ml food, is `unit`. |
-| `fix_meal` | `meal` (`e<n>`, from the request), any of `day`, `time`, `text`, `items`, or `remove: true` | replaces those parts of the meal, or deletes it; `no_meal`. |
+| `save_food` | `name`, `brand?`, `unit`, `basis` (what amount the figures are for: 100, or the serving the label prints), `nutrients`, `serving?`, `pack?`, `source`, `photo?` | `basis` above 0 to 2000 (it, `serving` and `pack` out of range are `shape`); `photo` must be in the album, else `no_photo`; figures are scaled to 100 in code, then checked as above; `serving` and `pack` above 0 to 5000. The same name replaces the food. |
+| `log_meal` | as before, with `items` 1 to 12 in place of `proteinG` and `kcal` | each item is `{food, amount, unit}` for a saved food (including one saved earlier in the same turn; else `no_food`) or `{name, amount, unit, nutrients}` for one that is not, its `nutrients` being the coach's estimate for that whole amount. `unit` is `g`, `ml`, `serving` or `pack`; `amount` above 0 to 5000. A serving or pack the food has no size for, g for an ml food, or more than 5000 of the food's unit in all is `unit`. `proteinG` and `kcal` beside `items` are ignored. Not `items`, 0 or over 12 of them, or one that is both forms or neither, is `shape`. Estimates are checked before any food is looked up. |
+| `fix_meal` | `meal` (`e<n>`, from the request), any of `day`, `time`, `text`, `items`, or `remove: true` | replaces those parts of the meal, or deletes it; `no_meal`. Nothing to change, or `remove` with anything else, is `shape`; a change that leaves the meal as it was is `same`; `day` is checked as `log_meal`'s is. It applies to the meal as stored when the reply lands, which the person may have edited meanwhile. |
 
 The server answers an accepted `log_meal` or `fix_meal` with the totals the code worked out and the day's totals with
-it, so the coach quotes figures and never adds them up. `log_meal` without `items` is still taken, as before.
-Each leaves an undo for 7 days.
+it, so the coach quotes figures and never adds them up. `log_meal` without `items` is still taken, as before: it becomes
+a `meals` document too, with one estimated item (1 serving, named by the text cut to 60 characters, holding `kcal` and
+`proteinG`) when either figure is given, and no items when neither is.
+
+Each leaves an undo for 7 days. A meal's undo record carries `meal: {doc, createdAt, was?, now?}`: `was` is the entry
+before (none for a meal logged) and `now` a digest of what the action made (none for one deleted). Undoing deletes the
+logged meal, puts `was` back, or creates it again at its first `createdAt`; a meal edited or deleted since is refused
+`changed`. Past 200 KiB the state drops its oldest undos.
+
+The shared cases are in `functions/coach_talk_fixture.json` under `train3`: `foods`, `album` and `meals` (`{e1: entry}`,
+what the request's handles name) are the state every case starts from, at the fixture's `now`. Each of `cases` is `{name,
+actions, expect: [null or the refusal code, one per action]}` with, where they apply, `meals` (each write in order: null
+for a deletion, else `{day, time?, items, totals, known?}`, `known` only for shares under 1), `foods` (`{name, per100}`
+after the reply), `album` (`{id, kind, note}`), and the device's own `summary` and `hint`. `train3.request` holds `caps`,
+`food`, `album` and `photos` as this build sends them: laid over the top-level `request`, which stays an older build's, it
+is a whole request the server must take.
 
 ## The food log
 
 `meals/{id}`: plaintext `ownerID` and `createdAt` (when it was logged); `sealed` is `MealEntry {v: 1, day, time?, text,
-items[{name, food?, amount, unit, est, nutrients}], at}` under `sealFile`, at most 16384 + 29 bytes. Update may change only
+items[{name, food?: true (from the saved food of that name), amount, unit, est, nutrients}], at}` under `sealFile`, at most 16384 + 29 bytes. Update may change only
 `sealed`. An item keeps its own nutrients, scaled to the amount, so editing a food later never changes a past meal.
 Index `ownerID` ascending, `createdAt` descending; the app follows the last 100 days. Backed up, restored, exported,
 deleted and cleaned up with everything else. `coachState.meals` keeps what older builds logged until its 14 days pass
 and is shown with the rest; new meals are never written there.
 
-Request: `food` `{today: {date, totals}, days: [{date, totals}] (the 7 before today that have a meal, the 8 label
+Request: `food` `{today: {date, totals, known?}, days: [{date, totals, known?}] (the 7 before today that have a meal, the 8 label
 nutrients only), meals: [{id: "e<n>", day, time?, text, items: [{name, amount, unit, est, kcal?, proteinG?}]}] (last 7
 days, at most 60), foods: [{name, brand?, unit, per100 (the 8 label nutrients), serving?, pack?, source}] (the 80 used most
 recently)}`. The 8 label nutrients are `kcal`, `proteinG`, `carbG`, `sugarG`, `fatG`, `satFatG`, `fibreG`, `saltG`.
-`e<n>` is given per request, oldest first; the device keeps the map to document ids for the length of the turn.
+`known` is `{key: share}`, 0 to 1, for the totals given only in part; `foods` run from the most recently used. Meals an
+older build kept count in the totals and stay in `meals.recent`, with no `e<n>`. `food` is left out when the log could not
+be read within 3 s. `e<n>` is given per request, oldest first; the device keeps the map to document ids for the length of the turn.
 
 ## The Food page
 
