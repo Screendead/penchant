@@ -11,8 +11,10 @@ import 'package:tracker/train/coach/rewards.dart' show MedalAward;
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/turn.dart' show logDays;
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
+import 'package:tracker/train/widgets/train_words.dart' show durationWords;
 
 /// How long after it was logged a session still asks for its feedback, or
 /// its debrief, on Today.
@@ -134,8 +136,8 @@ String _repsWords(List<SetLog> sets, bool inPounds) {
   ];
   if (reps.isEmpty) {
     return holds.toSet().length == 1 && holds.length > 1
-        ? '${holds.length} × ${secondsWords(holds.first)}'
-        : holds.map(secondsWords).join(' · ');
+        ? '${holds.length} × ${durationWords(Duration(seconds: holds.first))}'
+        : holds.map((int s) => durationWords(Duration(seconds: s))).join(' · ');
   }
   final Set<double> loads = <double>{
     for (final SetLog s in sets)
@@ -149,14 +151,14 @@ String _repsWords(List<SetLog> sets, bool inPounds) {
       : reps.join(' · ');
   if (loads.isEmpty || !everyLoaded) return count;
   if (loads.length == 1) {
-    return '$count at ${loadWords(loads.first, inPounds: inPounds)}';
+    return '$count at ${loadWords(loads.first, pounds: inPounds)}';
   }
   final List<double> sorted = loads.toList()..sort();
-  return '$count, to ${loadWords(sorted.last, inPounds: inPounds)}';
+  return '$count, to ${loadWords(sorted.last, pounds: inPounds)}';
 }
 
 String _plannedWords(StepSpec step) {
-  if (step.seconds case final int s) return secondsWords(s);
+  if (step.seconds case final int s) return durationWords(Duration(seconds: s));
   if (step.sets != null && step.reps != null) {
     return '${step.sets} × ${repsWords(step.reps!)}';
   }
@@ -472,8 +474,8 @@ List<SessionBest> sessionBests(
           variant: variant,
           title: 'Heaviest $name',
           detail:
-              '${loadWords(kg, inPounds: inPounds)}, up from '
-              '${loadWords(oldKg, inPounds: inPounds)}',
+              '${loadWords(kg, pounds: inPounds)}, up from '
+              '${loadWords(oldKg, pounds: inPounds)}',
         ),
       );
       return;
@@ -488,7 +490,7 @@ List<SessionBest> sessionBests(
           title: 'Most reps, $name',
           detail:
               '$reps in a set'
-              '${oldKg > 0 ? ' at ${loadWords(oldKg, inPounds: inPounds)}' : ''}'
+              '${oldKg > 0 ? ' at ${loadWords(oldKg, pounds: inPounds)}' : ''}'
               ', up from $oldReps',
         ),
       );
@@ -502,7 +504,8 @@ List<SessionBest> sessionBests(
           kind: BestKind.hold,
           variant: variant,
           title: 'Longest $name',
-          detail: '${secondsWords(hold)}, up from ${secondsWords(oldHold)}',
+          detail:
+              '${durationWords(Duration(seconds: hold))}, up from ${durationWords(Duration(seconds: oldHold))}',
         ),
       );
     }

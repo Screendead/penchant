@@ -14,7 +14,6 @@ import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/train_actions.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/widgets/commitments_card.dart';
 import 'package:tracker/train/widgets/train_words.dart';
 
 // ---------------------------------------------------------------------------
@@ -110,15 +109,6 @@ String? stepAmount(Block b) {
     return '$sets ${pluralWord(sets, one: 'set', other: 'sets')}';
   }
   return b.reps;
-}
-
-/// "12.5 kg", "25 lb": a load to the half unit the player steps in.
-String loadWords(double kg, {required bool inPounds}) {
-  final double shown = ((inPounds ? kg / kgPerPound : kg) * 2).round() / 2;
-  final String figure = shown == shown.roundToDouble()
-      ? '${shown.round()}'
-      : shown.toStringAsFixed(1);
-  return '$figure ${inPounds ? 'lb' : 'kg'}';
 }
 
 /// The session's efforts, each exercise once, in the order they come.

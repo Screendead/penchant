@@ -268,9 +268,6 @@ void main() {
         (rest?.what, rest?.was, rest?.now),
         ('Push-up, rest', '90 s', '60 s'),
       );
-      expect(loadWords(12.5), '12.5 kg');
-      expect(loadWords(15), '15 kg');
-      expect(loadWords(12.5, inPounds: true), '27.5 lb');
     });
 
     test('rows come from applied plan changes, undone ones marked', () {

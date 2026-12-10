@@ -8,6 +8,7 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/session_bits.dart';
+import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -109,7 +110,7 @@ class SessionPreviewPage extends ConsumerWidget {
                   said: said,
                   load: loads[from + i] == null
                       ? null
-                      : loadWords(loads[from + i]!, inPounds: inPounds),
+                      : loadWords(loads[from + i]!, pounds: inPounds),
                 ),
             ],
           ),

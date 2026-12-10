@@ -13,7 +13,7 @@ import 'package:tracker/train/rewards/medal_glyph.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/rewards/rewards_widgets.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/widgets/commitments_card.dart';
+import 'package:tracker/train/widgets/train_words.dart';
 
 TextStyle _quiet(BuildContext context) =>
     DialTypeScale.bodyS.copyWith(color: DialColors.of(context).muted);

@@ -1,3 +1,7 @@
+import 'package:tracker/data/day.dart';
+import 'package:tracker/formats.dart';
+import 'package:tracker/train/coach/coach_state.dart'
+    show CommitMeasure, Commitment;
 import 'package:tracker/train/heart.dart';
 import 'package:tracker/train/model.dart';
 
@@ -133,4 +137,28 @@ SessionLog? logFor(ScheduledSession session, List<SessionLog> logs) {
     }
   }
   return null;
+}
+
+/// "Week of 30 Nov".
+String weekWords(DateTime monday) => 'Week of ${formatShortDay(monday)}';
+
+/// What a commitment counts, in words: "2 of 3 sessions".
+String commitmentProgressWords(Commitment c, int have) {
+  final String unit = switch (c.measure) {
+    CommitMeasure.sessions => c.target == 1 ? 'session' : 'sessions',
+    CommitMeasure.workouts => c.target == 1 ? 'workout' : 'workouts',
+    CommitMeasure.minutes => 'min',
+    CommitMeasure.km => 'km',
+  };
+  return '${have.clamp(0, 100000)} of ${c.target} $unit';
+}
+
+/// When a commitment is due, in words: "due today", "due tomorrow",
+/// "by Sunday", "by 3 Jan".
+String commitmentByWords(DateTime by, DateTime today) {
+  final int ahead = daysBetween(startOfDay(today), startOfDay(by));
+  if (ahead == 0) return 'due today';
+  if (ahead == 1) return 'due tomorrow';
+  if (ahead > 1 && ahead < 7) return 'by ${dayWord(by, today)}';
+  return 'by ${formatShortDay(by)}';
 }

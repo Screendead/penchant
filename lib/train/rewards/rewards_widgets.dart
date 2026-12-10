@@ -58,9 +58,6 @@ String nextLevelWords(CoachStats s) {
 
 String weeksWords(int n) => '$n ${pluralWord(n, one: 'week', other: 'weeks')}';
 
-/// "Week of 30 Nov".
-String weekWords(DateTime monday) => 'Week of ${formatShortDay(monday)}';
-
 /// The compact record for the Train page: standing with its bar and change,
 /// the streak, what is owed and the latest medal. Tapping opens the record.
 class RewardsStrip extends StatelessWidget {

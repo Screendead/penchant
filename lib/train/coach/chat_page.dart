@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/dial_icons.dart';
@@ -37,6 +38,8 @@ import 'package:tracker/train/programme.dart' show variantName;
 import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/train/widgets/train_words.dart'
+    show commitmentByWords, weekWords;
 
 // The conversation with the coach: the one place the coach speaks. One
 // widget, [CoachConversation], is the Coach place's body and the whole of
@@ -2112,7 +2115,9 @@ class _Side extends StatelessWidget {
                     _SideRow(
                       glyph: TrainGlyph.flag,
                       title: c.what,
-                      detail: dueWords(c.by, now),
+                      detail: toBeginningOfSentenceCase(
+                        commitmentByWords(c.by, now),
+                      ),
                     ),
                 ],
               ),

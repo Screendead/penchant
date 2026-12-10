@@ -8,6 +8,7 @@ import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/debrief/debrief_words.dart';
 import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/loads.dart';
@@ -627,7 +628,7 @@ class _DidRowState extends State<_DidRow> {
           if (feel != null) ...<Widget>[
             const SizedBox(width: 8),
             TrainTag(
-              stepFeelWords(feel),
+              stepFeelWord(feel),
               hue: switch (feel) {
                 StepFeel.easy => train.tide,
                 StepFeel.right => null,
@@ -766,7 +767,7 @@ class DetailSaid extends StatelessWidget {
     final List<Widget> tags = <Widget>[
       if (f?.load case final LoadFeel load)
         TrainTag(
-          loadFeelWords(load),
+          loadFeelWord(load),
           hue: switch (load) {
             LoadFeel.easy => train.tide,
             LoadFeel.right => train.leaf,
@@ -784,15 +785,16 @@ class DetailSaid extends StatelessWidget {
         ),
       if (f != null && f.pain.isNotEmpty)
         TrainTag(
-          'Hurt: ${f.pain.toSet().map(painWords).join(', ')}',
+          'Hurt: ${f.pain.toSet().map((PainArea p) => painAreaWord(p).toLowerCase()).join(', ')}',
           hue: train.flare,
         ),
       if (f != null && f.blockers.isNotEmpty)
         TrainTag(
-          'In the way: ${f.blockers.toSet().map(blockerWords).join(', ')}',
+          'In the way: ${f.blockers.toSet().map((Blocker b) => blockerWord(b).toLowerCase()).join(', ')}',
           hue: train.sun,
         ),
-      if (f?.next case final NextWish next) TrainTag(nextWishWords(next)),
+      if (f?.next case final NextWish next)
+        TrainTag('Next time: ${nextWishWord(next).toLowerCase()}'),
       if (log.effort case final int effort) TrainTag('Effort: $effort of 20'),
       if (log.feltAfter case final Felt felt)
         TrainTag('Afterwards: ${feltWords(felt)}'),

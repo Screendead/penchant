@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/live/live_workout.dart';
-import 'package:tracker/train/loads.dart';
+import 'package:tracker/train/loads.dart' hide loadWords;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/session_run.dart';

@@ -29,32 +29,9 @@ KitLoads withRack(KitLoads? kit, Equipment which, Rack? rack) =>
 
 double _centi(double kg) => (kg * 100).roundToDouble() / 100;
 
-/// [kg] as the person reads it: kilograms as stored, or pounds to the
-/// nearest quarter, which hides the 0.01 kg rounding of each plate.
-double shownOf(double kg, {required bool pounds}) =>
-    pounds ? (kg / kgPerPound * 4).round() / 4 : _centi(kg);
-
 /// A value read in [pounds] or kilograms, as kilograms to 0.01.
 double kgOf(double shown, {required bool pounds}) =>
     _centi(pounds ? shown * kgPerPound : shown);
-
-/// "10.5", "2", "1.25": at most two decimals, no trailing zeros.
-String numberWords(double value) {
-  final String fixed = value.toStringAsFixed(2);
-  return fixed.contains('.')
-      ? fixed.replaceFirst(RegExp(r'\.?0+$'), '')
-      : fixed;
-}
-
-String unitWord({required bool pounds}) => pounds ? 'lb' : 'kg';
-
-/// [kg] in the person's unit, without the unit.
-String loadNumber(double kg, {required bool pounds}) =>
-    numberWords(shownOf(kg, pounds: pounds));
-
-/// [kg] in the person's unit, with it: "12.5 kg".
-String loadWords(double kg, {required bool pounds}) =>
-    '${loadNumber(kg, pounds: pounds)} ${unitWord(pounds: pounds)}';
 
 /// Plate sizes offered with one tap, in the unit they are sold in.
 List<double> commonPlates({required bool pounds}) => pounds
@@ -266,7 +243,7 @@ class LoadsDraft {
 const double _lbUnit = 2.5;
 
 Rack _inPounds(Rack rack) {
-  double units(double kg) => shownOf(kg, pounds: true) / _lbUnit;
+  double units(double kg) => shownLoad(kg, pounds: true, fine: true) / _lbUnit;
   return switch (rack) {
     PlateRack(:final int handles, :final double handleKg) => PlateRack(
       handles: handles,
@@ -334,15 +311,16 @@ LoadsView loadsView(LoadsDraft draft, Equipment which, {required bool pounds}) {
             _inPounds(rack),
             together: together,
           ))
-            if (units * _lbUnit <= shownOf(maxRackKg, pounds: true))
+            if (units * _lbUnit <=
+                shownLoad(maxRackKg, pounds: true, fine: true))
               units * _lbUnit,
         ]
       : rackLoads(rack, together: together);
   final List<double> one = loads(1);
   final bool dumbbells = which == Equipment.dumbbells;
   final List<double> pair = dumbbells ? loads(2) : const <double>[];
-  String w(double kg) => loadWords(kg, pounds: pounds);
-  final String unit = unitWord(pounds: pounds);
+  String w(double kg) => loadWords(kg, pounds: pounds, fine: true);
+  final String unit = loadUnit(pounds: pounds);
   final double? heaviest = rackLoads(rack).lastOrNull;
   final bool capped = heaviest != null && heaviest >= maxRackKg - 0.005;
 
@@ -396,7 +374,7 @@ LoadsView loadsView(LoadsDraft draft, Equipment which, {required bool pounds}) {
   } else if (pairless.isNotEmpty && pair.last < (one.isEmpty ? 0 : one.last)) {
     pairNote =
         '${_capital(_join(pairless))} need both ends of one handle, so a '
-        'pair stops at ${numberWords(pair.last)} $unit.';
+        'pair stops at ${weightNumber(pair.last)} $unit.';
   } else {
     pairNote = 'Every plate shared between the two handles.';
   }
@@ -443,14 +421,14 @@ String? rackSummary(Rack? rack, Equipment which, {required bool pounds}) {
   );
   final List<double> one = view.one;
   if (one.isEmpty) return null;
-  final String unit = unitWord(pounds: pounds);
-  String w(double shown) => '${numberWords(shown)} $unit';
+  final String unit = loadUnit(pounds: pounds);
+  String w(double shown) => '${weightNumber(shown)} $unit';
   final String range = one.length == 1
       ? w(one.first)
       : '${w(one.first)} to ${w(one.last)}';
   if (rack is ListRack) {
     final String list = one.length <= 4
-        ? '${_join(<String>[for (final double v in one) numberWords(v)])} $unit'
+        ? '${_join(<String>[for (final double v in one) weightNumber(v)])} $unit'
         : range;
     return which == Equipment.dumbbells && rack.count == 2
         ? 'Pairs: $list'

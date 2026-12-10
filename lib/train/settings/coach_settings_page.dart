@@ -7,6 +7,7 @@ import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
@@ -164,8 +165,12 @@ class _TrainCoachSettingsPageState
         coach != null &&
         coach.seesHabits &&
         coach.habitsWords < coachHabitsWords;
-    final String? tone = intakeChoice(coach, coachToneId)?.split(':').first;
-    final num? push = intakeNumber(coach, coachPushId);
+    final String? tone = coach == null
+        ? null
+        : intakeChoice(coach.intake, coachToneId)?.split(':').first;
+    final num? push = coach == null
+        ? null
+        : intakeNumber(coach.intake, coachPushId);
     return TrainRoute(
       eyebrow: TrainCoachSettingsPage.eyebrow,
       title: TrainCoachSettingsPage.title,

@@ -5,6 +5,7 @@
 // the editor shows.
 
 import 'package:tracker/train/coach/read.dart';
+import 'package:tracker/train/model.dart' show kgPerPound;
 
 /// Which loads a menu item takes; an item without one is bodyweight, a band
 /// or timed.
@@ -242,6 +243,31 @@ double? startingLoad(List<double> loads, {double? stepKg, double? lastKg}) {
   if (lastKg == null) return null;
   return nearestLoad(loads, lastKg) ?? lastKg;
 }
+
+/// [kg] as the person reads it: kilograms as stored, to 0.01, or pounds to
+/// the half. [fine] reads pounds to the quarter, for the loads editor, where
+/// plates are sold in 1.25 lb and a kilogram rack converts to quarters.
+double shownLoad(double kg, {bool pounds = false, bool fine = false}) {
+  if (!pounds) return _kg(_centi(kg));
+  final int parts = fine ? 4 : 2;
+  return (kg / kgPerPound * parts).round() / parts;
+}
+
+/// "10.5", "2", "1.25": at most two decimals, no trailing zeros.
+String weightNumber(double value) {
+  final String fixed = value.toStringAsFixed(2);
+  return fixed.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+String loadUnit({bool pounds = false}) => pounds ? 'lb' : 'kg';
+
+/// [kg] in the person's unit, without the unit: "12.5".
+String loadNumber(double kg, {bool pounds = false, bool fine = false}) =>
+    weightNumber(shownLoad(kg, pounds: pounds, fine: fine));
+
+/// [kg] in the person's unit, with it: "12.5 kg", "27.5 lb".
+String loadWords(double kg, {bool pounds = false, bool fine = false}) =>
+    '${loadNumber(kg, pounds: pounds, fine: fine)} ${loadUnit(pounds: pounds)}';
 
 /// The next load in [loads] above [kg] ([up]) or below it; null at the end
 /// of the list. [loads] is ascending.

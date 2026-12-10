@@ -141,9 +141,10 @@ void main() {
     expect(rack.count, 2);
     expect(
       <String>[
-        for (final double kg in rackLoads(rack)) loadNumber(kg, pounds: true),
+        for (final double kg in rackLoads(rack))
+          loadNumber(kg, pounds: true, fine: true),
       ],
-      <String>[for (final double lb in set.weights) numberWords(lb)],
+      <String>[for (final double lb in set.weights) weightNumber(lb)],
     );
   });
 

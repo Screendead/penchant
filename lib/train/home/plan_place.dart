@@ -17,7 +17,7 @@ import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/widgets/commitments_card.dart';
+import 'package:tracker/train/widgets/train_words.dart';
 import 'package:tracker/train/widgets/meal_card.dart';
 
 /// Plan: this week as rows, what comes next week, the programme or block the
