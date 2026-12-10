@@ -19,6 +19,7 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
+import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -26,6 +27,8 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/debrief/debrief_ask.dart'
+    show debriefLeftForProvider;
 import 'package:tracker/train/debrief/debrief_facts.dart' show debriefFreshFor;
 import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/home/home_model.dart';
@@ -576,6 +579,29 @@ void main() {
       await tester.ensureVisible(find.text(PlanPlace.askLabel));
       await tester.tap(find.text(PlanPlace.askLabel));
       await tester.pumpAndSettle();
+    });
+    expect(find.byType(CoachPlace), findsOneWidget);
+    final EditableText field = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byType(CoachPlace),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(field.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('a debrief left for Coach brings the home there, ready to type', (
+    WidgetTester tester,
+  ) async {
+    await withClock(Clock.fixed(_now), () async {
+      await _pump(tester, writes: FakeTrackerWrites(), coach: true);
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      container.read(coachDraftProvider.notifier).request();
+      container.read(debriefLeftForProvider.notifier).go(TrainPlace.coach);
+      await tester.pumpAndSettle();
+      expect(container.read(debriefLeftForProvider), isNull);
     });
     expect(find.byType(CoachPlace), findsOneWidget);
     final EditableText field = tester.widget<EditableText>(

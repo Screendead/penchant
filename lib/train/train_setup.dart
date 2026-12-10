@@ -385,8 +385,8 @@ class _TrainFirstRunState extends ConsumerState<TrainFirstRun> {
     final bool last = at == steps.length - 1;
     final TrainColors train = TrainColors.of(context);
     final bool still = trainStill(context);
-    // The system's back (a swipe, Escape) steps back as the arrow does; on
-    // the first step it leaves.
+    // Android's back and Escape step back as the arrow does. Past the first
+    // step the route will not pop, so iOS's edge swipe is off there.
     return PopScope(
       canPop: at == 0 && !_saving,
       onPopInvokedWithResult: (bool didPop, Object? _) {

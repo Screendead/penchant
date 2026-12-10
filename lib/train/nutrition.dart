@@ -210,9 +210,10 @@ NutritionGuide nutritionFor(
       if (!pregnant)
         'Creatine: 3–5 g a day, if you like. It adds a little scale weight.',
       if (strengthDay)
-        'If you like, $feedLow–$feedHigh g of protein, such as whey or soya, '
-            'within 2 hours after lifting. It probably helps a little; it is '
-            'not essential.',
+        'If you like, $feedLow–$feedHigh g of protein, such as '
+            '${way == 'Vegan' ? 'soya or pea' : 'whey or soya'}, within 2 '
+            'hours after lifting. It probably helps a little; it is not '
+            'essential.',
       if (!pregnant)
         switch (goal) {
           NutritionGoal.gain =>
