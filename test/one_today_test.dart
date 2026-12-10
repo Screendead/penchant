@@ -84,7 +84,7 @@ Future<void> _pump(WidgetTester tester, List<LoggedMeal> meals) async {
           const AsyncData<List<SessionLog>>(<SessionLog>[]),
         ),
         coachStateProvider.overrideWithValue(
-          const AsyncData<CoachState?>(null),
+          const AsyncData<CoachState?>(CoachState()),
         ),
         coachMessagesProvider.overrideWithValue(
           const AsyncData<List<StoredMessage>>(<StoredMessage>[]),

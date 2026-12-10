@@ -112,7 +112,7 @@ Reduce motion (Settings: Follow system / Reduce / Full, `reduceMotionProvider`) 
 `SemanticsBinding.disableAnimations`, which every default `AnimationController` (sheets, dialogs, implicit animations)
 scales its duration by; the scope sets it on build.
 
-Homepage has no tabs; its `PageStorage` bucket keeps Today's day and the Trends selection across rebuilds. Both read
+The shell's `PageStorage` bucket keeps Today's day and the Trends selection across rebuilds. Both read
 the current day from `todayProvider`; Today follows it unless the user picked another day, and a log (always now)
 returns a past day to today. Entry times go through `EntryTimeField` (`lib/widgets/time_dial.dart`) in the amount
 sheet and the editor: a mini `TimeDial` (the day's other entries faded, a knob snapping to 5 minutes, clamped to now on

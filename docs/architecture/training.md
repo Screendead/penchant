@@ -467,7 +467,8 @@ undoing writes the event "Undid: ..." that the coach reads next turn. A purchase
 
 **Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Plan,
 Progress or Coach is an open (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
-anything to the coach or counts as contact with it. An open closes the
+anything to the coach or counts as contact with it: on launch, on resume and at midnight `closeDays` only closes days, so
+that what is owed is true, and a medal it finds waits for a place of training. An open closes the
 days since the last open into the ledger and stores new medals and the high-water marks in one `coachState`
 transaction, then, only while "Let the coach run my plan" is on, starts one turn with no words from the person for
 whatever is due (after a session, the week's start, the Sunday-evening verdict, a finished intake, a check-in whose

@@ -133,6 +133,9 @@ class _Opens extends ProactiveCoach {
   @override
   Future<void> open({CoachTrigger? tapped, bool turn = true}) async =>
       opens.add(tapped);
+
+  @override
+  Future<void> closeDays() async {}
 }
 
 class _Scheduler implements NudgeScheduler {
@@ -651,6 +654,52 @@ void main() {
       ),
     );
     expect(field.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('what is asked of Coach while it is hidden is taken when it '
+      'shows, however the place is reached', (WidgetTester tester) async {
+    await withClock(Clock.fixed(_now), () async {
+      await _pump(
+        tester,
+        writes: FakeTrackerWrites(),
+        coach: true,
+        place: TrainPlace.coach,
+      );
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(Homepage)),
+      );
+      final TrainPlaceNotifier place = container.read(
+        trainPlaceProvider.notifier,
+      );
+      EditableText field() => tester.widget<EditableText>(
+        find.descendant(
+          of: find.byType(CoachPlace, skipOffstage: false),
+          matching: find.byType(EditableText, skipOffstage: false),
+        ),
+      );
+      for (final (int i, VoidCallback go) in <VoidCallback>[
+        // At once, as Plan's Ask for changes; a frame later, as a debrief's
+        // Reply; and by its route, as the food sheet.
+        () => place.go(TrainPlace.coach),
+        () => container
+            .read(debriefLeftForProvider.notifier)
+            .go(TrainPlace.coach),
+        () => tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .pushNamed(TrainPage.routeOf(TrainPlace.coach)),
+      ].indexed) {
+        place.go(TrainPlace.today);
+        await tester.pumpAndSettle();
+        expect(field().focusNode.hasFocus, isFalse);
+
+        container.read(coachDraftProvider.notifier).request('draft $i');
+        go();
+        await tester.pumpAndSettle();
+        expect(container.read(coachDraftProvider), isNull, reason: '$i');
+        expect(field().controller.text, 'draft $i');
+        expect(field().focusNode.hasFocus, isTrue, reason: '$i');
+      }
+    });
   });
 
   testWidgets('a place\'s route shows it on the shell, with every page over '

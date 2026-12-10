@@ -82,8 +82,12 @@ class _HomepageState extends ConsumerState<Homepage> {
     // A hidden place gives up the keyboard, so the one shown takes it.
     ref.listenManual<TrainPlace>(trainPlaceProvider, (_, TrainPlace place) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final FocusNode node = _focus[place]!;
-        if (mounted && !node.hasFocus) node.requestFocus();
+        // After any field in the place that asked for it in this frame, as
+        // the coach's does to take a reply, has got it.
+        scheduleMicrotask(() {
+          final FocusNode node = _focus[place]!;
+          if (mounted && !node.hasFocus) node.requestFocus();
+        });
       });
     });
   }
@@ -174,45 +178,48 @@ class _HomepageState extends ConsumerState<Homepage> {
     };
     final bool wide = trainIsWide(context);
 
-    return Scaffold(
-      body: TrainHost(
-        child: HabitKeys(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (wide)
-                PlaceRail(
+    return TrainHost(
+      child: HabitKeys(
+        child: wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Material(
+                    child: PlaceRail(
+                      place: place,
+                      onPlace: _go,
+                      waiting: counts,
+                      menu: PenchantMenu(named: PlaceRail.isFull(context)),
+                      log: ShellLog(
+                        look: PlaceRail.isFull(context)
+                            ? LogButtonLook.pill
+                            : LogButtonLook.disc,
+                      ),
+                      onSettings: () =>
+                          Navigator.of(context).pushNamed('/settings'),
+                    ),
+                  ),
+                  // The rail is outside the Scaffold, whose floating bars
+                  // would lie across it.
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: true,
+                      child: Scaffold(body: _places(place)),
+                    ),
+                  ),
+                ],
+              )
+            : Scaffold(
+                body: _places(place),
+                bottomNavigationBar: PlaceBar(
                   place: place,
                   onPlace: _go,
                   waiting: counts,
-                  menu: PenchantMenu(named: PlaceRail.isFull(context)),
-                  log: ShellLog(
-                    look: PlaceRail.isFull(context)
-                        ? LogButtonLook.pill
-                        : LogButtonLook.disc,
-                  ),
-                  onSettings: () =>
-                      Navigator.of(context).pushNamed('/settings'),
-                ),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeLeft: wide,
-                  child: _places(place),
+                  log: const ShellLog(),
                 ),
               ),
-            ],
-          ),
-        ),
       ),
-      bottomNavigationBar: wide
-          ? null
-          : PlaceBar(
-              place: place,
-              onPlace: _go,
-              waiting: counts,
-              log: const ShellLog(),
-            ),
     );
   }
 }

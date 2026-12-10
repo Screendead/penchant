@@ -348,7 +348,40 @@ class _Scene {
   // At the height that shows all of the page.
   final bool full;
   final Future<void> Function(WidgetTester tester)? then;
+
+  _Scene at({Size? size, double? scale, bool? full}) => _Scene(
+    habits: habits,
+    entries: entries,
+    fed: fed,
+    profile: profile,
+    trained: trained,
+    logs: logs,
+    coach: coach,
+    chat: chat,
+    coachOn: coachOn,
+    place: place,
+    size: size ?? this.size,
+    scale: scale ?? this.scale,
+    offline: offline,
+    full: full ?? this.full,
+    then: then,
+  );
 }
+
+const Set<String> _states = <String>{
+  'empty',
+  'yesterday',
+  'no-habits',
+  'no-train-top',
+  'done',
+  'done-unanswered',
+  'skipped',
+  'rest',
+  'rest-owed',
+  'nothing-planned',
+  'placement',
+  'coach-off',
+};
 
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
@@ -574,9 +607,20 @@ void main() {
   setUpAll(loadRenderFonts);
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
-  for (final MapEntry<String, _Scene>(key: name, value: scene)
-      in _scenes.entries) {
-    for (final Brightness look in scene.looks) {
+  // A state of the day is drawn at twice the text size and on the Mac too.
+  final List<(String, _Scene)> all = <(String, _Scene)>[
+    for (final MapEntry<String, _Scene>(key: name, value: scene)
+        in _scenes.entries) ...<(String, _Scene)>[
+      (name, scene),
+      if (_states.contains(name)) ...<(String, _Scene)>[
+        ('$name-large', scene.at(scale: 2, full: true)),
+        ('$name-mac', scene.at(size: _mac)),
+      ],
+    ],
+  ];
+  for (final (String name, _Scene scene) in all) {
+    for (final Brightness look
+        in _states.contains(name) ? Brightness.values : scene.looks) {
       testWidgets('one Today, $name, ${look.name}', (
         WidgetTester tester,
       ) async {

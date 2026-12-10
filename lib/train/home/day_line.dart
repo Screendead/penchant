@@ -7,6 +7,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
@@ -17,11 +19,16 @@ import 'package:tracker/widgets/day_dial.dart' show RimMark;
 import 'package:tracker/widgets/rim_key.dart';
 
 /// [day]'s food log; null while it loads, and without the journal key, when
-/// every meal reads as missing.
+/// every meal reads as missing. Nothing is read for someone who has never
+/// used the coach, through which the first food comes.
 final foodDayProvider = Provider.autoDispose.family<FoodDay?, DateTime>((
   Ref ref,
   DateTime day,
 ) {
+  final bool eats = ref.watch(
+    coachStateProvider.select((AsyncValue<CoachState?> s) => s.value != null),
+  );
+  if (!eats) return null;
   final List<LoggedMeal>? log = ref.watch(foodLogProvider).value;
   return log == null || ref.watch(sealerProvider) == null
       ? null

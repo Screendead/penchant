@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/providers/insights_provider.dart'
     show askHealthAgainOnce;
+import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
@@ -33,6 +34,7 @@ class TrainHost extends ConsumerStatefulWidget {
 
 class _TrainHostState extends ConsumerState<TrainHost> {
   ModalRoute<Object?>? _route;
+  late final AppLifecycleListener _lifecycle;
   bool _awarding = false;
 
   // The coach's open may start a turn, which sends what the coach is sent,
@@ -60,15 +62,15 @@ class _TrainHostState extends ConsumerState<TrainHost> {
     // after the tap.
     ref.listenManual(sessionLogsProvider, (_, _) => _answerPendingCheck());
     ref.listenManual(sealerProvider, (_, _) => _answerPendingCheck());
-    ref.listenManual<TrainPlace>(
-      trainPlaceProvider,
-      (_, _) => _openCoachWhenInFront(),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(ref.read(trainWatchProvider.notifier).refreshCompleted());
-      }
+    ref.listenManual<TrainPlace>(trainPlaceProvider, (_, _) {
+      _openCoachWhenInFront();
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_showAwards()),
+      );
     });
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    ref.listenManual<DateTime>(todayProvider, (_, _) => _refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
     ref.listenManual<TrainPlace?>(debriefLeftForProvider, (_, TrainPlace? to) {
       if (to == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -89,6 +91,20 @@ class _TrainHostState extends ConsumerState<TrainHost> {
       ),
       fireImmediately: true,
     );
+  }
+
+  // What Today's card and Coach's count rest on: the workouts finished on the
+  // Watch, and the days closed up to yesterday.
+  void _refresh() {
+    if (!mounted) return;
+    unawaited(ref.read(trainWatchProvider.notifier).refreshCompleted());
+    unawaited(ref.read(proactiveCoachProvider.notifier).closeDays());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   void _openCoachWhenInFront() {
@@ -117,9 +133,14 @@ class _TrainHostState extends ConsumerState<TrainHost> {
     });
   }
 
-  // One at a time, over whichever page is on top.
+  // One at a time, over whichever page is on top. Today stays calm: a medal
+  // found as the app opens waits for a place of training.
   Future<void> _showAwards() async {
-    if (_awarding) return;
+    if (!mounted ||
+        _awarding ||
+        ref.read(trainPlaceProvider) == TrainPlace.today) {
+      return;
+    }
     _awarding = true;
     try {
       while (mounted) {

@@ -367,6 +367,8 @@ final proactiveCoachProvider = NotifierProvider<ProactiveCoach, ProactiveView>(
 
 class ProactiveCoach extends Notifier<ProactiveView> {
   bool _opening = false;
+  bool _closing = false;
+  bool _openNext = false;
   CoachTrigger? _waitingTap;
   DateTime? _failedDay;
   int _failed = 0;
@@ -385,6 +387,11 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       _waitingTap = tapped ?? _waitingTap;
       return;
     }
+    if (_closing) {
+      _waitingTap = tapped ?? _waitingTap;
+      _openNext = _openNext || turn;
+      return;
+    }
     _opening = true;
     try {
       await _open(tapped, turn);
@@ -398,7 +405,31 @@ class ProactiveCoach extends Notifier<ProactiveView> {
     if (next != null && ref.mounted) await open(tapped: next);
   }
 
-  Future<void> _open(CoachTrigger? tapped, bool ask) async {
+  /// Closes the days since the last open, so that what Today says is owed is
+  /// true, with nothing sent to the coach: no turn, and no contact with it.
+  Future<void> closeDays() async {
+    if (_opening || _closing) return;
+    _closing = true;
+    try {
+      await _open(null, false, contact: false);
+    } catch (e, stack) {
+      reportError(e, stack, context: 'while closing the coach’s days');
+    } finally {
+      _closing = false;
+    }
+    final CoachTrigger? tapped = _waitingTap;
+    if ((tapped != null || _openNext) && ref.mounted) {
+      _waitingTap = null;
+      _openNext = false;
+      await open(tapped: tapped);
+    }
+  }
+
+  Future<void> _open(
+    CoachTrigger? tapped,
+    bool ask, {
+    bool contact = true,
+  }) async {
     final String? uid = ref.read(userProvider).value?.uid;
     if (uid == null) return;
     final CoachState? read = await settledValue<CoachState?>(
@@ -468,14 +499,14 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       logs: facts,
       servedRefs: served,
       now: now,
-      contact: s.runsPlan,
+      contact: contact && s.runsPlan,
       workoutKm: km,
       workouts: workouts,
     );
     final OpenEdit preview = edit(read);
     List<MedalAward> fresh = const <MedalAward>[];
     CoachState? written;
-    if (read.runsPlan || !_sameRecord(read, preview.state)) {
+    if (contact && read.runsPlan || !_sameRecord(read, preview.state)) {
       try {
         written = await store.update(uid, (CoachState current) {
           final OpenEdit e = edit(current);
