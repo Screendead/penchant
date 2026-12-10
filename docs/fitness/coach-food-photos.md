@@ -37,7 +37,7 @@ build would drop `foods` and `album` on its next write, so it shows the state an
   a breach turn, or one that holds 6 photos already: it tells the coach to go by the album's words, as it does for an id
   the album does not have. `want` is cut to the room the request has left.
 - **When the coach is shown them.** The album's lines, the food log and saved foods go to the model only in a turn that
-  carries a photo, or a message where it or one of the last three is about food or photos: shown in every turn they
+  carries a photo, or a message where it or one of the last three is about food or photos or names a saved food: in every turn they
   would be acted on unasked. The guides `food` and `photos` come with the same turns. In any other, opening the guide
   brings them. A turn with photos has 90 s of model time, not 110, since the device's 125 s includes the upload.
 - **Order and retry.** The device stores the photos, then the message naming them, then their album entries, then
