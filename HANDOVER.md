@@ -1257,6 +1257,9 @@ and where it lives.
 *After a session*
 - Feedback is enjoyment 1 to 5; load easy, right or hard; a feel per exercise (up to 12); up to 6 of 10 places it
   hurt; up to 6 of 10 blockers; more, same or less next time. Alternative: free text alone. `lib/train/feedback.dart`.
+- Calling the whole session too hard eases the built-in programme back a week, as "unwell or wiped out" straight
+  after did on the sheet the feedback form replaced; that question is no longer asked. Alternative: keep asking it as
+  a seventh question. `checkInVerdict`, `lib/train/plan.dart`.
 - The debrief is the after-session turn, started by its screen while the coach runs the plan, else on a tap.
   Alternative: always on a tap. `lib/train/debrief/`.
 - A log keeps up to 8 breaches and a timeline of up to 80 step changes; past 4000 bytes the timeline goes first, then

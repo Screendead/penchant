@@ -87,13 +87,14 @@ Coach rules (*Judgement*; no tested return rule was found):
 
 ### 1.4 Per-session and next-day check-in
 
-The app asks how the person feels straight after a session (Good, Fine, Drained, or Worse: unwell or wiped out), and
-12–48 h later how they feel the next morning (the same answers).
+Straight after a session the app asks whether the whole session was too easy, about right or too hard (with the rest
+of its feedback), and 12–48 h later how the person feels the next morning (Good, Fine, Drained, or Worse: unwell or
+wiped out). Logs made before the feedback form hold the same four answers for straight after.
 
 Rules:
-- **DROP BACK and repeat for at least 7 days** if the person felt worse straight after, or drained or worse the next
-  morning; ordinary tiredness straight after is not a trigger (on Salman 2021: drop back when recovery or progress
-  falls short). "Back" means the previous calendar week's prescription (week n − 1); from a lighter week, repeat that
+- **DROP BACK and repeat for at least 7 days** if the person called the session too hard (or, on an older log, felt
+  worse straight after), or felt drained or worse the next morning; ordinary tiredness is not a trigger (on Salman
+  2021: drop back when recovery or progress falls short). "Back" means the previous calendar week's prescription (week n − 1); from a lighter week, repeat that
   lighter week. At most one drop in 7 days, and never below the week the person chose.
 - **Not a trigger:** soreness only in the muscles that were trained (normal after strength work, §13). *Judgement.*
 - **Advancing** to the next week needs all of the following in the past 7 days (*Judgement*, on Salman's "minimum of

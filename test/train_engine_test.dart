@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/feedback.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart';
 import 'package:tracker/train/programme.dart';
@@ -77,6 +78,10 @@ void main() {
       expect(v(null, null), CheckInVerdict.carryOn);
       expect(v(Felt.drained, Felt.good), CheckInVerdict.carryOn);
       expect(v(Felt.worse, Felt.good), CheckInVerdict.dropBack);
+      SessionLog said(LoadFeel load) =>
+          logOf('k', monday).withFeedback(SessionFeedback(load: load));
+      expect(checkInVerdict(said(LoadFeel.hard)), CheckInVerdict.dropBack);
+      expect(checkInVerdict(said(LoadFeel.right)), CheckInVerdict.carryOn);
       expect(v(Felt.good, Felt.drained), CheckInVerdict.dropBack);
       expect(v(Felt.good, Felt.worse), CheckInVerdict.dropBack);
     });
