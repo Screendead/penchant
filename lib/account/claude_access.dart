@@ -28,6 +28,9 @@ const String claudeNeedsEmail = 'Add and verify an email address first.';
 /// may come from an ID token minted before the email was verified, whose
 /// `email_verified` claim stays false until it refreshes, so the token is
 /// refreshed once and the call made again.
+///
+/// The SDK starts [timeout] only once it has its ID and App Check tokens, and
+/// nothing bounds the wait for those, so each call is also bounded here.
 Future<Object?> callClaude(
   String name,
   Duration timeout,
@@ -36,12 +39,17 @@ Future<Object?> callClaude(
   final HttpsCallable callable = FirebaseFunctions.instanceFor(
     region: functionsRegion,
   ).httpsCallable(name, options: HttpsCallableOptions(timeout: timeout));
+  Future<Object?> call() async =>
+      (await callable
+              .call<Object?>(data)
+              .timeout(timeout + const Duration(seconds: 10)))
+          .data;
   try {
-    return (await callable.call<Object?>(data)).data;
+    return await call();
   } on FirebaseFunctionsException catch (e) {
     if (e.code != 'permission-denied') rethrow;
     await FirebaseAuth.instance.currentUser?.getIdToken(true);
-    return (await callable.call<Object?>(data)).data;
+    return await call();
   }
 }
 

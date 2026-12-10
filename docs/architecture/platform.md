@@ -29,34 +29,42 @@ the test.
 
 **Client API key.** One Firebase client key serves iOS and macOS and appears twice by design: in each
 `GoogleService-Info.plist` (read by the native SDK before Dart runs) and in `lib/firebase_options.dart` (FlutterFire's
-output, read by Dart's `initializeApp`). Removing either breaks one side; regenerating either file restores it. It is
-a public identifier: Firebase says such keys "do not need to be treated as secrets" and are "OK to include in code or
+output, read by Dart's `initializeApp`). Removing either breaks one side; regenerating either file restores it. It is a
+public identifier: Firebase says such keys "do not need to be treated as secrets" and are "OK to include in code or
 checked-in config files", provided the key is restricted to Firebase APIs and setup follows the page's guidelines
-(https://firebase.google.com/docs/projects/api-keys). Today Firestore rules are the protection (App Check: Emulator
-wiring). The key's restrictions live in the production project's Google Cloud console, which Claude does not touch and
+(https://firebase.google.com/docs/projects/api-keys). Today Firestore rules are the protection (App Check, below, is not
+enforced). The key's restrictions live in the production project's Google Cloud console, which Claude does not touch and
 repo files cannot show. Seen there by Jack on 2026-11-09: the key Firebase made on 2026-11-05 allows the iOS app
-`com.screendead.penchant` only and 8 APIs (Cloud Firestore, Cloud Datastore, Cloud Logging, Firebase App Check,
-Firebase Installations, Firebase Management, Identity Toolkit, Token Service); the macOS app uses it under the same
-bundle ID. Google notes the bundle-ID check
-is easy to bypass, so it stops only casual reuse (https://docs.cloud.google.com/docs/authentication/api-keys). The
-other key, "Auth email links - do not delete" (HTTP referrers), serves the auth email links; the old
-`com.screendead.tracker.tracker` key no longer appears. Never commit a service-account file or `privateKey.json`;
-`admin/.gitignore` and the root `.gitignore` exclude them.
+`com.screendead.penchant` only and 8 APIs (Cloud Firestore, Cloud Datastore, Cloud Logging, Firebase App Check, Firebase
+Installations, Firebase Management, Identity Toolkit, Token Service); the macOS app uses it under the same bundle ID.
+Google notes the bundle-ID check is easy to bypass, so it stops only casual reuse
+(https://docs.cloud.google.com/docs/authentication/api-keys). The other key, "Auth email links - do not delete" (HTTP
+referrers), serves the auth email links; the old `com.screendead.tracker.tracker` key no longer appears. Never commit a
+service-account file or `privateKey.json`; `admin/.gitignore` and the root `.gitignore` exclude them.
 
-**Emulator wiring.** `lib/firebase_init.dart` does all Firebase setup. Without the `USE_FIREBASE_EMULATORS`
-dart-define it is the original `initializeApp` against production; with it, the default app gets `demo-tracker`
-options, Firestore persistence is off, Auth and Firestore point at `localhost`, and startup throws if the default app
-resolves to a non-`demo-` project. App Check is activated right after `initializeApp` in production only, with App
-Attest and the DeviceCheck fallback (`r3-attest`: as built), and enforced nowhere; flagged builds never activate it,
-since the emulators check no App Check token (Jack, 2026-11-07). It protects nothing until a device's
-tokens are accepted and enforcement is on (the plan: `ideas/release-blockers/backend-hardening.md`). On iOS and macOS, firebase_core configures the
-native default app from the bundled `GoogleService-Info.plist` before Dart runs, so each Runner target's "Strip
-Firebase plist for emulators" build phase (`tools/strip-firebase-plist.sh`) moves it out of the bundle for flagged
-builds and sets `FirebaseCrashlyticsCollectionEnabled` false in the built `Info.plist`. Crashlytics has no emulator:
-production turns collection on and points `errorForwarder` (`lib/errors/report_error.dart`, where every reported error
-goes after the device log) at it, uncaught errors as fatal and caught ones as non-fatal, with the literal context and
-nothing the user typed; flagged builds turn it off and forward nothing. Each Runner's last build phase
-(`tools/crashlytics-upload-symbols.sh`) uploads dSYMs for production release builds only.
+**Emulator wiring.** `lib/firebase_init.dart` does all Firebase setup. Without the `USE_FIREBASE_EMULATORS` dart-define
+it is the original `initializeApp` against production; with it, the default app gets `demo-tracker` options, Firestore
+persistence is off, Auth and Firestore point at `localhost`, and startup throws if the default app resolves to a
+non-`demo-` project. App Check is activated right after `initializeApp` in production only and enforced nowhere; flagged
+builds never activate it, since the emulators check no App Check token (Jack, 2026-11-07; App Check, below). On iOS and
+macOS, firebase_core configures the native default app from the bundled `GoogleService-Info.plist` before Dart runs, so
+each Runner target's "Strip Firebase plist for emulators" build phase (`tools/strip-firebase-plist.sh`) moves it out of
+the bundle for flagged builds and sets `FirebaseCrashlyticsCollectionEnabled` false in the built `Info.plist`.
+Crashlytics has no emulator: production turns collection on and points `errorForwarder` (`lib/errors/report_error.dart`,
+where every reported error goes after the device log) at it, uncaught errors as fatal and caught ones as non-fatal, with
+the literal context and nothing the user typed; flagged builds turn it off and forward nothing. Each Runner's last build
+phase (`tools/crashlytics-upload-symbols.sh`) uploads dSYMs for production release builds only.
+
+**App Check.** The iPhone attests with App Attest (DeviceCheck on a device without it, `r3-attest`), and needs the
+`production` App Attest entitlement in `ios/Runner/Runner.entitlements`: without it a development-signed build uses
+Apple's sandbox, which App Check refuses. The Mac app and PenchantSync use DeviceCheck, which needs no entitlement; App
+Attest is unsupported on a Mac. All three are one Firebase app, so one registration. When the SDK has no token it sends
+a placeholder, which the server logs as `INVALID`. Every Firestore connection, Auth request and callable waits for the
+token or its failure, so `callClaude` bounds the whole call, not only the SDK's part. Each production launch logs one
+line, `App Check (<provider>): ...`, with the outcome, error codes and time, never the token; PenchantSync's asks for an
+uncached token, since the keychain group gives it the app's. On the Mac it goes through `logToMacConsole`: the macOS
+engine sends Dart's prints to stdout, so `debugPrint`, `reportError`'s included, never reaches Console.app there. State,
+Jack's console steps, the switches and the lock-out risks: `ideas/release-blockers/backend-hardening.md`.
 
 **Native auth fields on macOS.** Flutter's macOS text input has no real AutoFill: the engine's
 `shell/platform/darwin/macos/framework/Source/FlutterTextInputPlugin.mm` only sets an `NSTextContentType` on a
