@@ -93,6 +93,57 @@ ErrorForwarder crashlyticsForwarder(RecordError record) =>
       ).ignore();
     };
 
+// DeviceCheck is fixed on the Mac: the fallback takes App Attest wherever the
+// system says it is supported, and a Mac build carries no App Attest
+// entitlement, so a macOS that began to say so would lose its tokens. On the
+// iPhone the fallback covers only a device without App Attest, not an App
+// Attest that fails.
+AppleAppCheckProvider get _appCheckProvider =>
+    defaultTargetPlatform == TargetPlatform.macOS
+    ? const AppleDeviceCheckProvider()
+    : const AppleAppAttestWithDeviceCheckFallbackProvider();
+
+// One line in the device log per launch, saying whether this device would pass
+// App Check. Not reportError: Crashlytics would get a report from every launch
+// until the app is registered. PenchantSync shares the app's keychain group
+// and so its cached token, which says nothing about its own bundle ID:
+// [ownExchange] asks for a limited-use token, which is never cached.
+Future<void> _logAppCheck({required bool ownExchange}) async {
+  final Stopwatch watch = Stopwatch()..start();
+  String outcome;
+  try {
+    if (ownExchange) {
+      await FirebaseAppCheck.instance.getLimitedUseToken();
+      outcome = 'token issued to this process';
+    } else {
+      final DateTime? expires =
+          (await FirebaseAppCheck.instance.getTokenResult())?.expirationTime;
+      outcome = expires == null
+          ? 'no token'
+          : 'token valid for '
+                '${expires.difference(DateTime.now()).inMinutes} min';
+    }
+  } on FirebaseException catch (e) {
+    outcome = 'failed, ${appCheckFailure(e.code, e.message)}';
+  } on Object catch (e) {
+    outcome = 'failed, ${e.runtimeType}';
+  }
+  debugPrint(
+    'App Check (${_appCheckProvider.type}): $outcome, '
+    'after ${watch.elapsedMilliseconds} ms',
+  );
+}
+
+/// The codes in a failed App Check request's [message], and nothing else of
+/// it: the rest can hold the app's ID, request URLs and attestation hashes.
+@visibleForTesting
+String appCheckFailure(String code, String? message) => <String>[
+  code,
+  ...RegExp(
+    r'HTTP status code: \d+|DCError\w*(?:\(\d+\))?|\b[A-Z]+(?:_[A-Z]+)+\b',
+  ).allMatches(message ?? '').map((RegExpMatch m) => m[0]!).toSet(),
+].join(', ');
+
 // integration_test/all_test.dart runs every integration file, each of which
 // starts Firebase, in one process; the settings and emulator calls must run
 // once. A failure clears it so Bootstrap's retry starts again.
@@ -120,15 +171,9 @@ Future<void> _initializeFirebase({required bool diskCache}) async {
     // Set on every launch: the override persists, and an emulator build of
     // the same bundle ID on this device turned it off.
     _setCrashlyticsCollection(true);
-    // App Attest yields no token App Check accepts until the Runner target
-    // has the App Attest entitlement, which the current signing team cannot
-    // sign (HANDOVER.md, "For Jack to do"). firebase_app_check 0.4.9 picks App
-    // Attest whenever DCAppAttestService reports the device supports it,
-    // entitlement or not, so DeviceCheck covers only devices that cannot
-    // attest.
-    await FirebaseAppCheck.instance.activate(
-      providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider(),
-    );
+    // Sets the provider and returns; no request is made or awaited here.
+    await FirebaseAppCheck.instance.activate(providerApple: _appCheckProvider);
+    unawaited(_logAppCheck(ownExchange: !diskCache));
     _configureFirestoreCache(onDisk: diskCache);
     return;
   }

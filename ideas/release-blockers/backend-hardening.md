@@ -13,14 +13,14 @@ Done (PR #55):
   editor by its one document, Manage Data by a server-side `count()`; the day query's new index is in
   `firestore.indexes.json`;
 - every query is keyed on the signed-in uid, so the previous user's data no longer shows after a sign-out;
-- the client activates App Check (App Attest with the DeviceCheck fallback; the debug provider on the emulators),
+- the client activates App Check (App Attest on the iPhone, DeviceCheck on the Mac; not at all on the emulators),
   enforced nowhere.
 
 Left before strangers install:
 
 - **The vice lists are unbounded,** by decision: no cap for 1.0 (`r4-vice-cap`, Jack, 2026-11-06).
-- **App Check is enforced nowhere, and no device's token is accepted yet.** The function logs show every signed-in
-  call carrying a token judged `INVALID` (2026-12-10). The plan is below.
+- **App Check is enforced nowhere, and no device's token is accepted yet** (function logs, 2026-12-10). The app's side
+  is built; Jack's console steps, the watch and the two switches are left. The plan is below.
 - **Budget alerts** on the production project.
 
 ## App Check: the plan (Jack, 2026-12-10: the next task after the coach's photos and food log)
@@ -28,35 +28,108 @@ Left before strangers install:
 What it adds: a call or a Firestore request is refused unless it comes from the app as built by this signing team. It
 sits on top of the sign-in and verified-email checks and replaces neither.
 
-1. **Entitlement** (Claude). `com.apple.developer.devicecheck.appattest-environment` = `production` on the iOS Runner:
-   App Check refuses tokens from App Attest's sandbox. Prove that the release build signs.
-2. **Console** (Jack: it needs a private key, which Claude never handles). Create a DeviceCheck key in the Apple
-   developer account; in Firebase, Security > App Check, register the app with App Attest, and with DeviceCheck using
-   that key and the team's ID.
-3. **The Mac.** Apple says `DCAppAttestService.isSupported` is false in an app running on a Mac, so the Mac must pass
-   by DeviceCheck, which `firebase_app_check` falls back to by itself. Prove it in the app and in `PenchantSync`, a
-   separate process with its own bundle ID that also writes to Firestore. If `PenchantSync` can't get a token, give it
-   one through the App Group from the app, or let the app write its queue, before step 6.
-4. **Watch, enforcing nothing.** Each callable logs `verifications.app` as `VALID`, `INVALID` or `MISSING` (label
-   `firebase-log-type: callable-request-verification`). Go on when every device in use, a second person's included,
-   has been `VALID` for three days, through a relaunch and a week-old token refresh on each.
-5. **Functions first**: `enforceAppCheck: true` in `CALLABLE`. A deploy undoes it, so it is the safe half. An emulator
-   build calls no function, so nothing there changes.
-6. **Then Firestore** (Jack, the console's Enforce button, after its own metrics show the same; up to 15 minutes to
-   take effect). A mistake here would stop every read and write on an unregistered build until it is undone, so check
-   first, from Firebase's docs, that the Admin SDK in the scheduled functions is exempt and that Enforce can be turned
-   off again. Authentication's enforcement is a preview: leave it off.
-7. Replay protection (`consumeAppCheckToken`) adds a round trip to each call and is in beta: not now.
+**Why every token is `INVALID` today.** When the SDK cannot get a token it sends a fixed placeholder, base64 of
+`{"error":"UNKNOWN_ERROR"}`, in the same header (`GACAppCheckTokenResult.m`, app-check 11.3.2; Functions, Firestore and
+Auth all do it). So `INVALID` means "this device got no token", never "a token was refused", and a client that sends
+nothing is `MISSING`. Two things each suffice to stop the iPhone, and the server's log cannot say which answered: the
+app is not registered, and a development-signed build without the entitlement uses App Attest's sandbox, which App Check
+refuses. Both must go.
 
-A debug build on the simulator against production would need a debug token; develop against the emulators instead.
+### Built (2026-12-10), enforcing nothing
+
+1. **iPhone.** `com.apple.developer.devicecheck.appattest-environment` = `production` in `ios/Runner/Runner.entitlements`
+   only: the widgets and the watch app never call Firebase.
+   Proved on a signed release build: the app is signed with it and the profile, which Xcode refreshed to add App Attest,
+   allows it.
+2. **Mac and PenchantSync.** DeviceCheck, chosen by name in `lib/firebase_init.dart` rather than through the plugin's
+   fallback. On a Mac running macOS 27, a probe signed with each one's own bundle ID, profile and
+   entitlements said App Attest unsupported and DeviceCheck supported, and got a device token from DeviceCheck in both.
+   No Mac entitlement is needed.
+3. **PenchantSync shares the app's Firebase app ID** (it carries the same `GoogleService-Info.plist`) and, through the
+   keychain group, the app's cached token. So it needs no Firebase registration of its own. The exchange names the
+   Firebase app and the key belongs to the team, not to a bundle ID, so its own token should be accepted too (inferred:
+   Firebase documents no bundle check). What will stop it is the client API key, which allows `com.screendead.penchant`
+   only, while the helper's requests say `com.screendead.penchant.sync` (Jack's step 5).
+4. **A line in the device log at each launch**: `App Check (<provider>): token valid for 59 min, after 412 ms`, or
+   `failed,` and the error codes; never the token. PenchantSync's asks for an uncached token, so it speaks for the
+   helper itself. In Console.app, choose the device and search for `App Check (`.
+5. **A failing token blocks nothing.** Activation makes no request; screens read Firestore's cache first and writes stop
+   waiting after 10 s. Offline, the exchange fails at once. What does wait for the token is each connection to
+   Firestore, each sign-in request and each callable: behind a network that swallows packets, up to URLSession's 60 s a
+   request, and for Apple's own answer with no documented limit. The callable's timeout starts only after the token, so
+   `callClaude` now bounds the whole call. A refusal by the server is not asked again at once: for a day after a 400 or
+   404, else from 1 s doubling to 4 h, kept in memory, so a relaunch asks afresh.
+
+### Jack's steps
+
+Claude never handles the key. Where a page's documentation names no button, this says so.
+
+1. Apple developer account, **Certificates, Identifiers & Profiles > Keys**: the add button (+), a **Key Name**, tick
+   **DeviceCheck**, **Continue**, **Confirm**, **Download**, **Done**. The `.p8` file downloads once only. Select the
+   key in the list to see its key identifier, under the name.
+   (https://developer.apple.com/help/account/keys/create-a-private-key/,
+   https://developer.apple.com/help/account/keys/get-a-key-identifier/)
+2. Firebase console, **Project settings > Your apps**, the iOS app `com.screendead.penchant`: if **Team ID** is empty,
+   the edit control beside it, paste the team's ID, **Save**. Both providers check against it.
+   (https://support.google.com/firebase/answer/9137750)
+3. Firebase console, **Security > App Check > Apps** tab, the same app: register it with **App Attest**. Keep the
+   1 hour token life. (https://firebase.google.com/docs/app-check/ios/app-attest-provider; names no button)
+4. Same tab, same app: register it with **DeviceCheck** too, giving the `.p8` file and the key identifier from step 1.
+   This is the Mac's, which shares the app's registration; there is nothing to register for PenchantSync.
+   (https://firebase.google.com/docs/app-check/ios/devicecheck-provider; names no button)
+5. Google Cloud console, **Credentials**, the iOS key that allows `com.screendead.penchant`: under **Application
+   restrictions > iOS apps**, **Add**, `com.screendead.penchant.sync`, **Done**, **Save**. Skip it if it is listed
+   already. (https://docs.cloud.google.com/docs/authentication/api-keys)
+6. Quit and reopen Penchant on the iPhone and the Mac, on builds that have this change.
+
+### Then
+
+1. **Watch.** Each callable logs `verifications.app` as `VALID`, `INVALID` or `MISSING` (label `firebase-log-type:
+   callable-request-verification`). PenchantSync calls no function, so its own log line and Firestore's metrics
+   (**Security > App Check > APIs** tab) are its evidence. Go on when every device in use, a second person's included,
+   has been `VALID` for three days through a relaunch on each, and PenchantSync has logged a token.
+2. **Functions first**: one line in `CALLABLE` (`functions/index.js`), which every callable spreads:
+
+   ```js
+   enforceAppCheck: true,
+   ```
+
+   A device that isn't accepted then gets `unauthenticated` from every Claude feature, which the app shows as that
+   feature's ordinary failure; the journal, sync and the scheduled functions go on. Removing the line and deploying
+   undoes it.
+3. **Then Firestore** (Jack: **Security > App Check**, expand Cloud Firestore's metrics, **Enforce**, confirm; up to 15
+   minutes to take effect). A device that isn't accepted can then neither sync nor load what it hasn't cached, and a new
+   install can't open the journal. Entries written meanwhile should wait on the device: the SDK drops a queued write only
+   when the server refuses it on an open stream, and a refused token is expected to stop the stream opening (inferred; the
+   refusal's status is undocumented). Before this step, find in Firebase's docs that the Admin SDK in the scheduled
+   functions is exempt (its API reference says only that "some services" let service accounts through) and where the
+   console turns enforcement off (the API has an `UNENFORCED` mode; the docs name no button). Authentication's
+   enforcement is a preview: leave it off.
+4. Replay protection (`consumeAppCheckToken`) adds a round trip to each call and is in beta: not now.
+
+### What could lock a device out once enforced
+
+- **The Mac's DeviceCheck token may not be accepted at all.** Apple runs separate development and production DeviceCheck
+  servers, and says nowhere whether production takes a token from a development-signed app, which is what the Mac runs.
+  Only the launch line after step 4 can tell. The iPhone has no such doubt: Apple documents `production` in a
+  development build.
+- **PenchantSync without step 5.** It passes while the app's token is fresh (up to an hour after Penchant closes), then
+  fails, and the widgets' logs wait for the app.
+- A build from before this change on an iPhone: no entitlement, no token. The old `com.screendead.tracker.tracker`
+  install likewise.
+- Revoking the DeviceCheck key, or changing the signing team, stops the Mac within a token's life (1 hour by default).
+- App Attest failing on the iPhone does not fall back to DeviceCheck; only a device without App Attest does.
+- The iOS Simulator, and any run against production from it. Develop against the emulators.
 
 Docs: https://firebase.google.com/docs/app-check/flutter/default-providers,
-https://firebase.google.com/docs/app-check/ios/app-attest-provider,
-https://firebase.google.com/docs/app-check/ios/devicecheck-provider,
 https://firebase.google.com/docs/app-check/cloud-functions,
+https://firebase.google.com/docs/app-check/monitor-metrics,
 https://firebase.google.com/docs/app-check/monitor-functions-metrics,
 https://firebase.google.com/docs/app-check/enable-enforcement,
-https://developer.apple.com/documentation/devicecheck/dcappattestservice/issupported
+https://firebase.google.com/docs/reference/appcheck/rest/v1/EnforcementMode,
+https://developer.apple.com/documentation/devicecheck/dcappattestservice/issupported,
+https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.devicecheck.appattest-environment,
+https://developer.apple.com/documentation/devicecheck/accessing-and-modifying-per-device-data
 
 Health and calendar data never reach Firestore (see the [insights engine](../insights/insights-engine.md)), so the
 backend holds only the user's own logs.
@@ -84,4 +157,4 @@ left above. Jack left the vice lists unbounded for 1.0 (`r4-vice-cap`).
 
 **Depends on:** nothing.
 
-**Needs Jack:** steps 2 and 6 above, and the budget alert.
+**Needs Jack:** his steps above, Firestore's enforcement, and the budget alert.
