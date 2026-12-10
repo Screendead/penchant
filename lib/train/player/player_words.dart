@@ -150,13 +150,6 @@ String? stepDose(PlayerStep step, {int? hrMax}) {
   return out.isEmpty ? null : out;
 }
 
-/// A load's number as the stepper shows it, without its unit: "12.5",
-/// "35" (pounds to the half).
-String loadNumber(double kg, {bool inPounds = false}) {
-  final String words = loadWords(kg, pounds: inPounds);
-  return words.substring(0, words.lastIndexOf(' '));
-}
-
 /// "10 reps at 12.5 kg", "10 reps", "30 s".
 String setWords(SetLog set, {bool inPounds = false}) {
   if (set.seconds case final int s) return '$s s';

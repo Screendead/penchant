@@ -20,10 +20,12 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/train/bounds.dart';
+import 'package:tracker/train/coach/shares.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/player/breach_overlay.dart';
 import 'package:tracker/train/player/player_frame.dart';
 import 'package:tracker/train/player/player_views.dart';
 import 'package:tracker/train/player/session_run.dart';
@@ -97,6 +99,8 @@ class _Scene {
     this.lastTime = true,
     this.unsaved = false,
     this.settle = true,
+    this.shareHeart = false,
+    this.call,
   });
 
   final String name;
@@ -113,6 +117,42 @@ class _Scene {
 
   /// False for a picture mid-motion: no wait for it to run out.
   final bool settle;
+
+  /// The coach may be told the heart rate, so a heart-rate breach asks it.
+  final bool shareHeart;
+
+  /// The coach's answer to a turn; none answers nothing.
+  final CoachCall? call;
+}
+
+// The coach never answers while the picture is taken.
+Future<Object?> _silent(Map<String, Object?> _, Duration _) =>
+    Completer<Object?>().future;
+
+Future<Object?> _rests(Map<String, Object?> _, Duration _) async =>
+    <String, Object?>{
+      'reason': 'ok',
+      'reply': <String, Object?>{
+        'message': 'Walk it down, then start the next one a little slower.',
+        'actions': <Object?>[
+          <String, Object?>{
+            'type': 'decide',
+            'verdict': 'rest',
+            'restSec': 120,
+            'why':
+                'That effort ran past the top of its range and stayed '
+                'there. Two minutes brings it back.',
+          },
+        ],
+      },
+    };
+
+// Into the first hard effort, then over its range for long enough to break
+// it.
+Future<void> _overRange(_Stage s) async {
+  await _toWork(s, into: 70);
+  await s.run(30, bpm: (int since) => 178);
+  expect(find.byType(BreachOverlay), findsOneWidget);
 }
 
 // A scene under way: its rig, and the moves a scene is made of.
@@ -424,6 +464,33 @@ final List<_Scene> _scenes = <_Scene>[
     await s.tap(PlayerFrame.closeTooltip);
     await s.tester.pump(const Duration(milliseconds: 400));
   }),
+  // A breach over the real player: the panel covers it at every stage.
+  _Scene('breach-stop', _intervals, (_Stage s) async {
+    await _toWork(s, into: 70);
+    s.rig.live.send(RemoteCommand.stopCeiling(191, at: s.rig.t));
+    await s.run(1);
+    expect(find.byType(BreachOverlay), findsOneWidget);
+  }),
+  _Scene('breach-not-shared', _intervals, _overRange),
+  _Scene(
+    'breach-asking',
+    _intervals,
+    _overRange,
+    shareHeart: true,
+    call: _silent,
+  ),
+  _Scene(
+    'breach-coach',
+    _intervals,
+    (_Stage s) async {
+      await _overRange(s);
+      // The coach's answer lands and the rest it called is under way.
+      await s.run(8);
+    },
+    shareHeart: true,
+    call: _rests,
+    looks: const <_Look>[_light, _dark, _large],
+  ),
   _Scene('saving', _strength, (_Stage s) async {
     // The server does not answer while the picture is taken.
     s.rig.writes.respond = (Write _) => Completer<void>().future;
@@ -465,16 +532,21 @@ void main() {
         );
         final PlayerRig rig = PlayerRig(
           plan: scene.plan,
-          profile: playerProfile(liftsInPounds: scene.pounds),
+          profile: playerProfile(
+            liftsInPounds: scene.pounds,
+            coachSeesHealth: scene.shareHeart,
+          ),
           logs: scene.lastTime ? _lastTime(scene.plan) : const <SessionLog>[],
           coach: true,
           more: <Override>[
             coachCallProvider.overrideWithValue(
-              (Map<String, Object?> _, Duration _) async => null,
+              scene.call ?? (Map<String, Object?> _, Duration _) async => null,
             ),
             coachMessagesProvider.overrideWithValue(
               const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
             ),
+            // No Health here: a turn does not wait on reading it.
+            coachHealthShareProvider.overrideWith((ref) async => null),
           ],
         );
         rig.live.available = scene.watch;
@@ -504,7 +576,7 @@ void main() {
         // Past the wait for the server, so no timer outlives the page.
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(const Duration(seconds: 12));
+        await tester.pump(const Duration(seconds: 40));
       }, skip: _dir.isEmpty);
     }
   }

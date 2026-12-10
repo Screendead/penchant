@@ -3,7 +3,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
-import 'package:tracker/train/loads.dart' show loadWords;
+import 'package:tracker/train/loads.dart' show loadNumber, loadWords;
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/player_frame.dart';
@@ -401,6 +401,7 @@ class PlayerViews {
       ringId: _setsRingId(step),
       hue: hue,
       ring: _setsRing(step, hue, done: (step.set ?? 1) - 1),
+      compact: true,
       body: <Widget>[
         PlayerStepHead(
           hue: hue,
@@ -1011,7 +1012,7 @@ class _PlayerLoadStepperState extends State<PlayerLoadStepper> {
   bool _placed = false;
 
   String _words(double? kg) =>
-      kg == null ? '0' : loadNumber(kg, inPounds: widget.inPounds);
+      kg == null ? '0' : loadNumber(kg, pounds: widget.inPounds);
 
   @override
   Widget build(BuildContext context) {

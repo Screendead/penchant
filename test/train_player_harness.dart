@@ -15,6 +15,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
@@ -84,16 +85,38 @@ TrainingProfile playerProfile({
 );
 
 class _Store implements CoachStore {
+  CoachState _state = const CoachState();
+  int _ids = 0;
+
   @override
   Stream<CoachState?> watchState(String uid) =>
       Stream<CoachState?>.value(const CoachState());
+
+  @override
+  Future<CoachState> update(
+    String uid,
+    CoachState Function(CoachState current) change,
+  ) async => _state = change(_state).copyWith(rev: _state.rev + 1);
 
   @override
   Stream<List<StoredMessage>> watchMessages(String uid, {int limit = 50}) =>
       Stream<List<StoredMessage>>.value(const <StoredMessage>[]);
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+  Future<CoachMessage?> readMessage(String id) async => null;
+
+  @override
+  String newMessageId() => 'm${_ids++}';
+
+  @override
+  Future<String> addMessage(
+    String uid,
+    CoachMessage message, {
+    String? id,
+  }) async => id ?? newMessageId();
+
+  @override
+  Future<void> forget(String uid) async {}
 }
 
 class _Scheduler implements NudgeScheduler {
@@ -207,7 +230,15 @@ class PlayerRig {
     );
     return ProviderScope(
       overrides: overrides,
-      child: RepaintBoundary(key: frame, child: around?.call(app) ?? app),
+      // The app watches who is signed in from its root; a coach turn reads
+      // it.
+      child: Consumer(
+        builder: (BuildContext context, WidgetRef ref, Widget? child) {
+          ref.watch(userProvider);
+          return child!;
+        },
+        child: RepaintBoundary(key: frame, child: around?.call(app) ?? app),
+      ),
     );
   }
 

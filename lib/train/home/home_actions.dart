@@ -239,9 +239,7 @@ class TrainActions {
     ScaffoldMessengerState messenger,
     ScheduledSession session,
     SessionOutcome outcome, {
-    List<SetLog> results = const <SetLog>[],
     String? makesUp,
-    bool celebrate = false,
   }) async {
     if (!_canWrite(messenger)) return;
     final SessionLog log = loggedSession(
@@ -249,7 +247,6 @@ class TrainActions {
       session: session,
       outcome: outcome,
       now: clock.now(),
-      results: results,
       makesUp: makesUp,
     );
     if (!await _send(
@@ -262,7 +259,7 @@ class TrainActions {
     if (!context.mounted) return;
     _sayIfEased(messenger, log);
     if (outcome == SessionOutcome.skipped) return;
-    await openDebrief(log.id, celebrate: celebrate);
+    await openDebrief(log.id);
   }
 
   /// An owed session as it was served, to do now: its log is planned for the

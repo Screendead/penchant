@@ -13,6 +13,8 @@ import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_follow.dart';
+import 'package:tracker/train/player/breach_flow.dart';
+import 'package:tracker/train/player/breach_overlay.dart';
 import 'package:tracker/train/player/player_frame.dart';
 import 'package:tracker/train/player/player_pulse.dart';
 import 'package:tracker/train/player/player_views.dart';
@@ -194,6 +196,56 @@ void main() {
     expect(find.byType(SessionPlayerPage), findsNothing);
     final DebriefPage debrief = tester.widget(find.byType(DebriefPage));
     expect((debrief.logId, debrief.celebrate), (log.id, true));
+  });
+
+  testWidgets('a breach covers the player with its panel, whose End session '
+      'asks before it ends', (WidgetTester tester) async {
+    final PlayerRig rig = PlayerRig();
+    await rig.open(tester);
+    await rig.tap(tester, PlayerViews.startLabel);
+    await rig.after(tester, 64);
+    await rig.tap(tester, PlayerViews.doneLabel);
+    await rig.after(tester, 10);
+    rig.live.send(RemoteCommand.stopCeiling(185, at: rig.t));
+    await rig.after(tester, 1);
+
+    final BreachOverlay panel = tester.widget(find.byType(BreachOverlay));
+    expect(panel.title, rig.plan.title);
+    expect(panel.elapsed, isNotNull);
+    // Nothing of the player beneath can be reached.
+    expect(
+      find.byTooltip(PlayerFrame.closeTooltip).hitTestable(),
+      findsNothing,
+    );
+
+    // End session asks the player's one leave question; staying ends nothing.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BreachOverlay),
+        matching: find.text(BreachFlow.endLabel),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(SessionPlayerPage.leaveTitle), findsOneWidget);
+    await rig.tap(tester, SessionPlayerPage.leaveStay);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BreachOverlay), findsOneWidget);
+    expect(rig.writes.writes, isEmpty);
+
+    // The panel's own button takes it away and the session goes on.
+    await rig.tap(tester, BreachFlow.cooldownLabel);
+    await rig.after(tester, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BreachOverlay), findsNothing);
+    expect(find.byType(SessionPlayerPage), findsOneWidget);
+
+    await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await rig.tap(tester, SessionPlayerPage.leaveDiscard);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SessionPlayerPage), findsNothing);
   });
 
   testWidgets('a discarded session saves nothing and discards the Watch’s '

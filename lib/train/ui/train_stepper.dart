@@ -71,12 +71,19 @@ class _TrainSnapStepperState extends State<TrainSnapStepper> {
     String? at(int j) =>
         j >= 0 && j < widget.values.length ? widget.values[j] : null;
 
+    // A long neighbour ("17.5") shrinks to its column, clear of the buttons.
     Widget neighbour(String? words) => Expanded(
       child: words == null
           ? const SizedBox.shrink()
-          : Opacity(
-              opacity: 0.38,
-              child: TrainNumeral(words, size: TrainNumeralSize.m),
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Opacity(
+                  opacity: 0.38,
+                  child: TrainNumeral(words, size: TrainNumeralSize.m),
+                ),
+              ),
             ),
     );
 

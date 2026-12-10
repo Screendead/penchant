@@ -236,10 +236,33 @@ the panel opens and each new stage as it arrives, never the countdown; focus mov
 it can be touched or heard. Once the flow is over the panel fades out and lets touches through until the player
 removes it.
 
-**The player** (`lib/train/player/session_player.dart`) opens from the session preview's Start. Today it drives a
-`SessionRun` of its own rather than a `SessionEngine`, so no bound is checked in it and no breach is raised: its set steppers start
-from the last set logged and step 2.5 kg or 5 lb, not through the kit's loads. *The player's paragraph is still to
-come.*
+**The player** (`lib/train/player/`: `session_player.dart`, `player_views.dart`, `player_frame.dart`,
+`player_pulse.dart`, `player_words.dart`; `test/train_player_test.dart`, renders in `test/train_render_test.dart`)
+opens from the session preview's Start; home's `start` only opens it. `SessionPlayerPage` owns one `SessionEngine`
+for its lifetime, built from the profile's maximum heart rate, the kit's loads, last time's sets (`lastSetsOf`),
+pounds, the intake's two bounds answers (`boundsAnswers`) and the coach's turn. A 200 ms ticker calls `engine.tick()`
+and rebuilds; the page keeps no session state beyond what is animating. `PlayerViews` turns the engine's moment into
+a `PlayerView` (ring, body, actions) and `PlayerFrame` lays it out, ring left and controls right from wide; past 1.3
+times the text on a phone a set's ring shrinks so its load and reps stay on the screen. A set's load steps through
+the loads the kit makes (`PlayerLoadStepper`, a 9-value window), opening at the coach's figure, else last time's
+snapped to the kit, else none. Effects (sound, haptics, step notifications) fire from the difference between two
+ticks' snapshots, so a step changed by the Watch or the coach sounds the same as one changed by a tap. Start asks
+`LiveWorkout.start` with the engine's stop ceiling and attaches the engine; with no Watch, or a start that fails,
+the session runs the same and one quiet line under the ring says why heart rate is not live (`WatchLink`). A single
+timed step with a heart target shows the live rate, its zone and range over the session's graph shaded by step
+(`PlayerHeartCard`); other steps keep the small pulse bar. While `engine.breach` is set `BreachOverlay` covers the
+page, with the session's name and held clock, and the page takes no pointer or semantics; the panel's "End session"
+asks the player's one leave question (Keep going, End and save, Discard). At the end the page writes the log itself
+(`loggedRun` over `engine.log`, one id across retries, journalled through `rejectedWritesProvider`), closes the
+engine saving the workout, and replaces its route with the debrief on that log. A discard writes nothing and
+discards the workout; a session ended early with no set kept and under a minute gone (`worthSaving`) is discarded.
+
+**A workout started on the wrist** (`lib/train/player/player_follow.dart`). `watchStartedProvider` listens to the
+Watch's start command and state alongside `upcomingSessionsProvider` and yields the session and its start time.
+`MyApp` (`lib/main.dart`) listens to it and calls `openWatchStarted`, which pushes the player with `watchStart`
+unless one is already open; the player starts its engine as of that moment, attaches, and ticks forward to now. The
+provider's first value is null and it looks again in a microtask, so a workout already running at launch arrives as
+a change.
 
 **The player outside the app** (iPhone, iOS 17+ for the Live Activity; `lib/train/player/player_cues.dart`,
 `PlayerCues` in `WorkoutChannel.swift`, `ios/PenchantWidgets/TrainCues.swift` and `TrainWidgets.swift`;

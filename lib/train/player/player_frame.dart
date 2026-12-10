@@ -14,6 +14,7 @@ class PlayerView {
     required this.ring,
     required this.body,
     required this.actions,
+    this.compact = false,
   });
 
   /// Changes when what the body is about changes (a step, a move), which
@@ -28,6 +29,10 @@ class PlayerView {
   final Widget ring;
   final List<Widget> body;
   final Widget actions;
+
+  /// The ring holds no clock and the body holds controls, so at large text
+  /// on a phone the ring shrinks to keep them on the screen.
+  final bool compact;
 }
 
 /// The player's frame: a stage in the phase's wash (the header, the
@@ -192,7 +197,14 @@ class PlayerFrame extends StatelessWidget {
                   child: FittedBox(child: ring),
                 ),
               )
-            else ...<Widget>[const SizedBox(height: 12), ring],
+            else ...<Widget>[
+              const SizedBox(height: 12),
+              if (view.compact &&
+                  MediaQuery.textScalerOf(context).scale(1) > 1.3)
+                SizedBox.square(dimension: 156, child: FittedBox(child: ring))
+              else
+                ring,
+            ],
             ?line,
           ],
         ),

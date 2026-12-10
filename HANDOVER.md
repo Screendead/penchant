@@ -1212,6 +1212,19 @@ and where it lives.
 - Train has four places (Today, Plan, Progress, Coach) with settings behind a gear, and the chat coach is the one
   voice: the week-note card and its "Ask your coach" sheet are gone. Alternative: keep the week note beside the chat.
   `lib/train/home/`.
+- In first run, Android's back and Escape go back a step, and past the first step the iOS edge swipe is off.
+  Alternative: any back leaves setup. `lib/train/train_setup.dart`.
+
+*The player*
+- More rest adds 15 s a tap. Alternative: 30 s. `SessionRun.moreRest`.
+- A session ended early with no set kept and under a minute gone saves nothing. Alternative: log every session
+  started. `SessionPlayerPage.worthSaving`.
+- A weighted set with no history and no load from the coach opens at no load ("0"), which is logged as none.
+  Alternative: open at the kit's lightest. `startingLoad` in `lib/train/loads.dart`.
+- The live heart card shows only on a single timed step with a heart target; sets, holds and several-move steps keep
+  the small pulse bar. Alternative: the card wherever a rate shows. `lib/train/player/player_views.dart`.
+- "End session" on the breach panel asks the same question as the close button (Keep going, End and save, Discard).
+  Alternative: end at once. `lib/train/player/session_player.dart`.
 
 *Loads and moves*
 - A kit's loads are a rack of plates on one or two handles (up to 12 sizes, 40 plates of each, loaded in pairs) or a
@@ -1253,6 +1266,8 @@ and where it lives.
   not carry on or push, but may end the session at the first stop; an ease with no change there resumes the session.
   An ended session cannot be resumed. Alternative: let the coach carry on past the stop. `decide` in
   `lib/train/coach/actions.dart` and `functions/coach_talk.js`.
+- A rest starts as it is decided: the panel shows it counting down, with "Resume now". Alternative: a button to
+  start the rest. `BreachFlow`.
 
 *After a session*
 - Feedback is enjoyment 1 to 5; load easy, right or hard; a feel per exercise (up to 12); up to 6 of 10 places it
@@ -1262,6 +1277,9 @@ and where it lives.
   a seventh question. `checkInVerdict`, `lib/train/plan.dart`.
 - The debrief is the after-session turn, started by its screen while the coach runs the plan, else on a tap.
   Alternative: always on a tap. `lib/train/debrief/`.
+- While a session waits for the person's answers (up to 48 hours) the coach's own turns (the week's start, the
+  verdict, quiet, a check-in, a finished intake) wait; one the person tapped still goes. Alternative: let them
+  through. `dueTurn` in `lib/train/coach/proactive.dart`.
 - A log keeps up to 8 breaches and a timeline of up to 80 step changes; past 4000 bytes the timeline goes first, then
   the breaches. Heart-rate series are not stored: the session's graph reads Health again. Alternative: store the
   series. `lib/data/training.dart`.
