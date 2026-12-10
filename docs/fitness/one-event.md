@@ -15,21 +15,29 @@ field and its shape does not change.
   means asked, and it counts as none.
 - **A meal's item** gains `counts?: [{habit, amount, entry}]`, `entry` the activity's id, and `guess?: true` while its
   figures are only the habit's usual food and nobody has said so.
-- **A meal** gains `via?: "tap"` when a tap in the tracker made it. Its id is then the entry's id, its `createdAt` the
-  entry's, so two devices finishing one tap write the same document. With no items it means "settled: no food".
+- **A meal** gains `via?`: `"tap"` when a tap in the tracker made it, `"food"` when it was picked from the Log button;
+  absent, the person told the coach. A tap's meal has the entry's id and the `createdAt` the entry had when the meal was
+  made, so two devices finishing one tap write the same document; the rules let `createdAt` never change after that, so a
+  moved entry moves only the sealed `day` and `time`. Its `at` is when the entry was written (`writtenAt`), not the time it
+  is for. With no items it means "settled: no food".
+- **An entry** made from food says so in `loggedVia`: `coach` or `food`, two new names an older build reads as absent.
 - **`coachState`** (`coachStateVersion` 4) gains `usuals: {<habit>: {food, amount, unit, at}}` and `unshared: [<habit>]`,
   the habits whose taps the coach may not see. A habit not in it is shared: Jack chose on from the start.
 
-Reading an entry's food is the other way round: the item naming it, found among the meals the app already follows. A
-named entry that is gone is ignored, as is a habit that is gone. A restore re-points `entry`, `habit` and a tap meal's id.
+Reading an entry's food is the other way round: the item naming it, found among the meals the app already follows (the
+last 100 days). A named entry that is gone is ignored, as is a habit that is gone or archived: it is given no new entry. A
+usual whose food is gone is no usual, until the food is back. A restore re-points `entry`, `habit` and a tap meal's id.
 
 ## Amounts
 
 - Eating `x` of a food's unit counts `amount * x / size` of each habit, to 2 decimals, at least 0.01.
 - Changing an item by serving or pack scales its counts. Changing it by g or ml does not: a 330 ml can is still one can.
-- Changing the entry's amount scales the item. Changing its time moves a tap's meal with it, and leaves any other alone.
+- Changing the entry's amount scales the item, and with it the other entries the item counts as. Changing its time moves a
+  tap's meal and its other entries with it, and leaves any other meal alone. Moving a meal moves its entries.
+- A tapped entry's own count is what was tapped, whatever the usual's amount comes to; `usuals`' `amount` is for one of it.
 - Where the habit has a strength, the entry's own `caffeineMg` or `abv` is set from the item: mg for one of the habit;
-  `abv` as pure alcohol (g / 0.789) over the habit's serving, in percent. Outside what those fields take, it is left as it was.
+  `abv` as pure alcohol (g / 0.789) over the habit's serving, in percent. Outside what those fields take, it is left as it was,
+  and a `guess` never replaces a strength the person typed.
   Trends, units, Health and readiness then agree with the food log and need no change.
 - A day is the local calendar day on both sides. Insights keeps its 5 am.
 
@@ -45,21 +53,30 @@ named entry that is gone is ignored, as is a habit that is gone. A restore re-po
 - **No cost.** Nothing above calls Claude except what the person tells the coach. A tap never does.
 - **Completing** runs on open and on resume, for entries of a habit with a usual, made after the usual was set and in the
   last 7 days, that no item names and that have no meal of their id. Another habit's entry made this way has the id
-  `<entry id>-<first 8 of the habit's id>`, so it too is written once.
+  `<entry id>-<first 8 of the habit's id>`, so it too is written once. An entry with such an id is never completed on its
+  own. Entries a coach's or picked meal makes have fresh ids: two items of one meal may count as the same habit.
+- **Two devices.** The rules make a second `set` of one id an update, so the last to arrive wins whole. A completion
+  arriving late could therefore undo a correction, or bring back a meal whose tap was undone. So a tap that reached this
+  device from elsewhere is completed only while the server answers and says it still stands alone; offline, only those
+  still waiting to be sent from here. A `guess` left with no entry is taken back on the next open.
 - **Offline** everything is written as separate queued writes, entry first. Each is valid alone; a missing one is
   completed later. None needs a transaction except the usual and what a food counts as, which are coach state.
 - **Undo**, for the tap's 8 seconds and the coach's 7 days, takes back every document of the event and puts back any it
-  replaced. Deleting the entry or the meal's last item does the same, with one Undo.
+  replaced. Deleting the entry, its item or the meal does the same, with one Undo. The event is the item: a meal's other
+  items stay. The coach's undo record holds the entries beside the meal, and is refused `changed` when one has changed.
 
 ## The same thing told twice
 
 Matched on the device, never by Claude. A candidate is an entry of the same habit within 2 hours whose food is missing or
-a `guess`; the nearest wins.
+a `guess`; the nearest wins, and it takes the item's count. An item counting two takes two taps of one each. A meal with no
+time is now when it is for today, and any tap of its day when it is for an earlier one. An entry that came with a tap's food
+goes with that tap: it is never a candidate alone. Picking a food from the Log button matches nothing, as a tap doesn't.
 
 - **Tapped, then told to the coach:** the coach's item takes the entry, and the tap's own meal goes. No new entry. The
   chat row reads "Matched to your 14:10 Energy drink" and offers "It was another", which makes the entry and puts the
   tap's meal back. Words that say it is a further one ("another", "a second") arrive as `another: true` on the item, and
-  skip the match.
+  skip the match. What was matched is
+  kept beside the chat row and never sent: it would tell the coach of a tap kept from it.
 - **Told, then tapped:** a tap always counts. If the coach logged one within 2 hours that no tap has answered, the bar
   says "Your coach has one at 14:10" and offers "Same one", which takes the tap back.
 
@@ -83,6 +100,11 @@ the bar or the chat row. The tracker's entry sheet and Saved foods change all of
 - `new` sits in `food`, at most 60, and each is the `e<n>` of a meal in `food.meals`; `partial` sits on `food.today` or
   an entry of `food.days`, whose `totals` may then be `{}`. All of these are refused as a request without both `train3`
   and `train4`, and any other value of a flag than `true` is too.
+- A tap's meal holding anything kept back is left out whole. A food picked from the Log button is kept back as a tap is:
+  the person did not tell the coach.
+- A `fix_meal` that replaces a tap's items keeps its counts and entries, on the item that stands for the tapped food (the
+  same name, else the first), scaled as under Amounts. In any other meal an item of the same name keeps its own, and a new
+  one counts as its food does.
 - `another` is an item's of `log_meal` alone: on `fix_meal`, or as anything but `true`, it is `shape`.
 - The server shows the new ones in the brief of every turn but a breach or a live one: the newest 12, a line each (when,
   what, kcal, protein, caffeine and alcohol), and any before them as a count with their totals. They are background: the
@@ -92,3 +114,12 @@ the bar or the chat row. The tracker's entry sheet and Saved foods change all of
 - A meal the coach was shown is never logged again: told about one, or sent its photo, it corrects that meal (`fix_meal`,
   by its `e<n>`) or says it is in already. The match above is for what it could not see: a tap kept from it, or one that
   landed while it was answering.
+
+## The shared cases
+
+`functions/coach_talk_fixture.json`, `train4`. `foods` and `meals` are the state each of `cases` starts from, at the
+fixture's `now`, as in `train3` (there is no photo). Each case is `{name, actions, expect, meals?}` as there; its `counts`
+(per meal, per item, `{habit, amount}`) and a stored item's `counts` and `guess` are the device's own. `request` (`caps` and
+`food`) laid over the top-level `request` is a whole one the server must take: one day of each kind (`partial` beside
+totals, `partial` alone, neither), taps and a told meal, and `new`. The device makes it from `log`, `unshared` and `spoke`,
+when the coach last did.
