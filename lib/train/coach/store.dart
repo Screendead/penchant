@@ -13,6 +13,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/crypto/sealed_files.dart';
+import 'package:tracker/data/read_document.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/firestore_retry.dart';
@@ -213,22 +214,14 @@ class FirestoreCoachStore implements CoachStore {
 
   @override
   Future<CoachMessage?> readMessage(String id) async {
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
-          .collection(coachMessagesCollection)
-          .doc(id)
-          .get();
-      final Map<String, dynamic>? data = snap.data();
-      if (data == null) return null;
-      final Map<String, Object?>? opened = await SealedOpener(
-        _sealer,
-      ).open(coachMessagesCollection, id, data);
-      return CoachMessage.fromJson(opened);
-    } on FirebaseException catch (e) {
-      // A missing document reads as denied under the rules.
-      if (e.code == 'permission-denied' || e.code == 'not-found') return null;
-      rethrow;
-    }
+    final Map<String, dynamic>? data = await readDocument(
+      _firestore.collection(coachMessagesCollection).doc(id),
+    );
+    return data == null
+        ? null
+        : CoachMessage.fromJson(
+            await SealedOpener(_sealer).open(coachMessagesCollection, id, data),
+          );
   }
 
   @override
