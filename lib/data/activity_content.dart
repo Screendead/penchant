@@ -21,9 +21,10 @@ const String caffeineMgField = 'caffeineMg';
 /// How an entry was logged: a one-tap log (a tally's `+`, a Log-fan wedge),
 /// the amount sheet, the home-screen widget, Say it to log ([spoken], typed
 /// or said), Catch up ([caughtUp], recalled later, so its time is rougher
-/// than a live one's), or the Apple Watch ([watch]). Stored by name; a build
+/// than a live one's), the Apple Watch ([watch]), or a food it counts as:
+/// told to Train's coach ([coach]) or picked from the Log button ([food]). Stored by name; a build
 /// that predates a name reads it as absent.
-enum LoggedVia { oneTap, sheet, widget, spoken, caughtUp, watch }
+enum LoggedVia { oneTap, sheet, widget, spoken, caughtUp, watch, coach, food }
 
 /// The longest stored name, for the envelope's bound.
 final LoggedVia longestLoggedVia = LoggedVia.values.reduce(

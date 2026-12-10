@@ -8,7 +8,6 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
-import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -24,10 +23,9 @@ import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/food_trends.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
-import 'package:tracker/train/home/train_place.dart';
+import 'package:tracker/train/food/ui/tell_coach.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
-import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
 enum FoodTab {
@@ -89,24 +87,6 @@ class _FoodPageState extends ConsumerState<FoodPage> {
     _day = day;
     _meal = null;
   });
-
-  // The Coach place, ready to type: Train's home under this page goes there;
-  // with none under it, one opens there.
-  void _tellCoach() {
-    final NavigatorState navigator = Navigator.of(context);
-    final Route<Object?>? here = ModalRoute.of(context);
-    ref.read(coachDraftProvider.notifier).request();
-    ref.read(trainPlaceProvider.notifier).go(TrainPlace.coach);
-    bool home = false;
-    navigator.popUntil((Route<Object?> r) {
-      if (r == here) return false;
-      home = TrainPage.isHome(r.settings.name);
-      return home || r.isFirst;
-    });
-    if (!home) {
-      unawaited(navigator.pushNamed(TrainPage.routeOf(TrainPlace.coach)));
-    }
-  }
 
   void _openTrend(Nutrient n) => setState(() {
     _nutrient = n;
@@ -228,7 +208,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
           title: FoodPage.emptyTitle,
           body: FoodPage.emptyBody,
           action: FoodPage.tellCoach,
-          onAction: _tellCoach,
+          onAction: () => tellCoach(Navigator.of(context)),
         )
       else
         TrainColumns(

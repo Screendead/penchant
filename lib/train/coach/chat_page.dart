@@ -142,6 +142,24 @@ class CoachDraftRequest extends Notifier<String?> {
   }
 }
 
+/// Asks the conversation in front for a photo, once: the food sheet's Photo.
+final coachPhotoAskProvider = NotifierProvider<CoachPhotoAsk, bool>(
+  CoachPhotoAsk.new,
+);
+
+class CoachPhotoAsk extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void request() => state = true;
+
+  bool take() {
+    final bool asked = state;
+    state = false;
+    return asked;
+  }
+}
+
 /// More of the thread than the first page, once the person asks for it.
 final _threadProvider = Provider.autoDispose
     .family<AsyncValue<List<StoredMessage>>, int>(
@@ -308,6 +326,18 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
           selection: TextSelection.collapsed(offset: draft.length),
         );
         _focus.requestFocus();
+      });
+    }, fireImmediately: true);
+    ref.listenManual<bool>(coachPhotoAskProvider, (_, bool asked) {
+      if (!asked) return;
+      _whenInFront(() {
+        if (!ref.read(coachPhotoAskProvider.notifier).take()) return;
+        final PhotoSource? source = ref.read(photoSourceProvider);
+        if (source == null) {
+          _focus.requestFocus();
+        } else {
+          unawaited(_attach(source));
+        }
       });
     }, fireImmediately: true);
   }
@@ -2091,10 +2121,12 @@ class _CoachOff extends StatelessWidget {
       'Talking to your coach sends Penchant’s server and Anthropic’s Claude '
       'your words and any photos you attach, with your age, weight, training days and kit, your intake '
       'answers, its notes on you, your plan for the next two weeks, the last '
-      'four weeks’ sessions with your notes, your meals for the last week, '
-      'the foods you’ve saved, your last 20 messages, what it noted of your photos and any it '
-      'asks to see again, and Health, habits and calendar busy times '
-      'if they are on in Coach settings.';
+      'four weeks’ sessions with your notes, your meals for the last week '
+      'with the food and drink your taps log and the time of each, '
+      'the foods you’ve saved, your last 20 messages, what it noted of your '
+      'photos and any it asks to see again, and Health, habits and calendar busy times '
+      'if they are on in Coach settings. Taps can be switched off there, habit '
+      'by habit.';
 
   @override
   Widget build(BuildContext context) {

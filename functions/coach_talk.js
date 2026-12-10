@@ -9,7 +9,7 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, turn } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, turn } = require('./coach/brief.js');
 const {
   AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
 } = require('./coach/food.js');
@@ -139,6 +139,8 @@ const LOAD_LISTS = ['db', 'db2', 'kb'];
 const TRAIN2 = 'train2';
 // Photos and food.
 const TRAIN3 = 'train3';
+// Meals logged since the coach last spoke, and "another" (one-event.md).
+const TRAIN4 = 'train4';
 const OLD_MAX_MINUTES = 150;
 const MAX_MINUTES = 240;
 const OLD_MAX_SECONDS = 7200;
@@ -300,7 +302,13 @@ const FOOD_ACTIONS = [
   action('note_photo', { photo: str, kind: { type: 'string', enum: PHOTO_KINDS }, note: str }, ['photo', 'kind', 'note']),
 ];
 const typeOf = (a) => a.properties.type.const;
+// log_meal for an app with train4, whose items may be a further one.
+const LOG_MEAL4 = action('log_meal', {
+  day: str, time: str, text: str,
+  items: { ...MEAL_ITEMS, items: { ...MEAL_ITEMS.items, properties: { ...MEAL_ITEMS.items.properties, another: { type: 'boolean', enum: [true] } } } },
+}, ['day', 'text', 'items']);
 const ACTIONS3 = ACTIONS.flatMap((a) => (typeOf(a) === 'log_meal' ? FOOD_ACTIONS : [a]));
+const ACTIONS4 = ACTIONS3.map((a) => (typeOf(a) === 'log_meal' ? LOG_MEAL4 : a));
 
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
@@ -332,6 +340,11 @@ const FOOD_WORDS = {
   save_food: `Save a food by name, replacing one of that name. nutrients are the figures for basis g or ml of it: 100 from a per-100 column, else the serving the label prints them for. Keys, each in the unit it ends in: ${KEYS.join(', ')}; or, as the label prints it, kj, sodiumMg, totalCarbG (US Total Carbohydrate, fibre included), abv (% vol). serving and pack are sizes in the food's unit. photo is the label's id.`,
   note_photo: 'Say what a photo shows, for their album: 120 characters.',
   see_photos: 'See up to 4 photos from their album again, by id. Call it before anything else in the turn, and only when the words about a photo are not enough.',
+};
+
+const FOOD_WORDS4 = {
+  ...FOOD_WORDS,
+  log_meal: `${FOOD_WORDS.log_meal} another: true on an item when they say it is one more of something logged already.`,
 };
 
 const DEFS = { zone: ZONE, range: RANGE, bounds: BOUNDS, step: STEP, session: SESSION };
@@ -380,7 +393,8 @@ const SEE_PHOTOS = {
   input_schema: { type: 'object', properties: { photos: { type: 'array', items: str } }, required: ['photos'], additionalProperties: false },
 };
 const TOOLS3 = [...actionTools(ACTIONS3, { ...TOOL_WORDS, ...FOOD_WORDS }), ...readTools([TRAIN3]), SEE_PHOTOS];
-const toolsFor = (input) => (train3(input) ? TOOLS3 : TOOLS);
+const TOOLS4 = [...actionTools(ACTIONS4, { ...TOOL_WORDS, ...FOOD_WORDS4 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
+const toolsFor = (input) => (train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
 
 // The reply's shape as a JSON schema: a union of one closed object per
 // action. Not sent (messageRequest says why); kept as the shape's one
@@ -390,7 +404,7 @@ const REPLY_SCHEMA = {
   $defs: DEFS,
   properties: {
     message: { type: 'string' },
-    actions: { type: 'array', items: { anyOf: ACTIONS3 } },
+    actions: { type: 'array', items: { anyOf: ACTIONS4 } },
   },
   required: ['message', 'actions'],
   additionalProperties: false,
@@ -512,12 +526,13 @@ const BLOCKERS = [
 
 const TOTALS_IN = S.obj(Object.fromEntries(KEYS.map((k) => [k, S.num(0, 1e9)])));
 const SHARES_IN = S.obj(Object.fromEntries(KEYS.map((k) => [k, S.num(0, 1)])));
-const FOOD_DAY_IN = S.obj({ date: S.str(10, { pattern: DAY }), totals: TOTALS_IN, known: SHARES_IN }, ['date', 'totals']);
+// [more]: the keys only an app with train4 sends.
+const FOOD_DAY_IN = (more) => S.obj({ date: S.str(10, { pattern: DAY }), totals: TOTALS_IN, known: SHARES_IN, ...more.day }, ['date', 'totals']);
 const AMOUNT_IN = S.num(0, 5000);
-const FOOD_IN = S.obj(
+const FOOD_IN = (more = {}) => S.obj(
   {
-    today: FOOD_DAY_IN,
-    days: S.arr(FOOD_DAY_IN, 7),
+    today: FOOD_DAY_IN(more),
+    days: S.arr(FOOD_DAY_IN(more), 7),
     meals: S.arr(
       S.obj(
         {
@@ -534,6 +549,7 @@ const FOOD_IN = S.obj(
                 est: S.bool(),
                 kcal: S.num(0, 1e6),
                 proteinG: S.num(0, 1e6),
+                ...more.item,
               },
               ['name', 'amount', 'unit', 'est'],
             ),
@@ -559,9 +575,15 @@ const FOOD_IN = S.obj(
       ),
       80,
     ),
+    ...more.food,
   },
   ['today', 'days', 'meals', 'foods'],
 );
+const FOOD4_IN = FOOD_IN({
+  food: { new: S.arr(S.str(4, { pattern: MEAL_ID }), 60) },
+  day: { partial: S.oneOf([true]) },
+  item: { tap: S.oneOf([true]), caffeineMg: S.num(0, 1e6), alcoholG: S.num(0, 1e6) },
+});
 const ALBUM_KEYS = {
   id: S.str(7, { pattern: PHOTO_ID }),
   day: S.str(10, { pattern: DAY }),
@@ -928,13 +950,14 @@ const REQUEST = S.obj(
       20,
     ),
     live: LIVE_IN,
-    food: FOOD_IN,
+    food: FOOD_IN(),
     album: S.arr(S.obj(ALBUM_KEYS, ['id', 'day']), 60),
     photos: S.arr(S.obj({ ...ALBUM_KEYS, data: { t: 'jpeg' } }, ['id', 'day', 'data']), MAX_PHOTOS),
     again: S.oneOf([true]),
   },
   ['v', 'triggers', 'now', 'menu'],
 );
+const REQUEST4 = { ...REQUEST, keys: { ...REQUEST.keys, food: FOOD4_IN } };
 
 // A turn the player asks because a session bound broke.
 function isBreachTurn(input) {
@@ -997,7 +1020,8 @@ function validInput(data) {
     return null;
   }
   if (size > MAX_REQUEST_CHARS) return null;
-  if (!fits(REQUEST, data)) return null;
+  if (!fits(Array.isArray(data.caps) && train4(data) ? REQUEST4 : REQUEST, data)) return null;
+  if ((data.food?.new || []).some((id) => !data.food.meals.some((m) => m.id === id))) return null;
   if (data.triggers.length === 0) return null;
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
   if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
@@ -1462,6 +1486,7 @@ function checkTurnAction(a, menu, now, context = {}) {
     if ((a.type === 'adjust_dose' || a.type === 'swap_exercise') && a.session !== live.ref) return 'breach_turn';
   }
   if (!readsAs(a)) return 'shape';
+  if (train4(context) && (a.items || []).some((i) => i.another != null && (i.another !== true || a.type !== 'log_meal'))) return 'shape';
   const today = dayOf(now.date);
   const past = (day) => daysBetween(today, day) < 0;
   const tooFar = (day) => daysBetween(today, day) > 13;
@@ -1728,7 +1753,7 @@ function hintFor(why, a, menu, context) {
   if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
   if (train3(context) && FOOD_TYPES.includes(a?.type)) {
     if (why === 'too_old') return 'more than 6 days back';
-    if (why === 'shape') return FOOD_WORDS[a.type];
+    if (why === 'shape') return (train4(context) ? FOOD_WORDS4 : FOOD_WORDS)[a.type];
   }
   if (why === 'load' && isObject(a)) {
     const near = (variant, kg) => {
@@ -1999,6 +2024,7 @@ module.exports = {
   TURN_BUDGET_MS,
   TOOLS,
   TOOLS3,
+  TOOLS4,
   checkTurnAction,
   checkTurnReply,
   coachTalk,

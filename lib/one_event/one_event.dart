@@ -1,0 +1,139 @@
+// The one way something eaten or drunk is logged, changed and deleted
+// (docs/fitness/one-event.md): each call becomes separate writes of one
+// document, made on this device at once and followed to the server, with one
+// Undo for them all. Nothing here calls Claude or shows anything.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/data/activity_content.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/train/food/counts.dart';
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/intake/intake_store.dart' show IntakeSave;
+import 'package:tracker/writes/tracker_writes.dart';
+
+/// One the coach logged shortly before a tap, which may be the same.
+typedef CoachHas = ({String entry, String habit, DateTime at});
+
+/// Something just logged.
+abstract interface class LoggedEvent {
+  /// The entry's id for a tap, the meal's for a food.
+  String get id;
+
+  /// A tap's own entry, for the caller to settle and to say how it went; the
+  /// rest is followed here. Null for a food.
+  SentWrite? get sent;
+
+  /// The food that went with it; null when none did.
+  LoggedMeal? get meal;
+
+  /// The entries made beside a tap's own, or all of a food's.
+  List<ItemCount> get also;
+
+  /// The coach's own, within two hours, that no tap has answered: the bar
+  /// offers "Same one" ([OneEvent.sameOne]).
+  Future<CoachHas?> get coachHas;
+
+  /// Takes back every document of the event, whatever was changed here since.
+  Future<void> undo();
+}
+
+/// A change made on this device. [undo] puts every document back.
+abstract interface class EventEdit {
+  /// The meal as it now is; null once deleted.
+  LoggedMeal? get meal;
+  Future<void> undo();
+}
+
+/// Read at each call, so it may be held past the page that asked. A call that
+/// changes a meal throws as [MealStore.write] does: `CoachStateRefused`
+/// `no_key` or `too_long`, having written nothing.
+abstract interface class OneEvent {
+  /// A tap in the tracker, whatever it was made with: the entry, and the
+  /// food the habit usually goes with. The caller has checked
+  /// [TrackerWrites.canCreate] and that someone is signed in.
+  LoggedEvent tap({
+    required Vice vice,
+    required num amount,
+    required DateTime at,
+    required LoggedVia via,
+    String? id,
+    List<String> triggers,
+    int? urge,
+    String? note,
+    double? abv,
+    double? caffeineMg,
+  });
+
+  /// [amount] of [food] from the Log button, and what it counts as.
+  Future<LoggedEvent> pickFood(
+    Food food,
+    double amount,
+    AmountUnit unit, {
+    DateTime? at,
+  });
+
+  /// The food entry [entry] was: another, or with no [food] none. Null when
+  /// the entry is gone.
+  Future<EventEdit?> setFood(
+    String entry, {
+    Food? food,
+    double? amount,
+    AmountUnit? unit,
+  });
+
+  /// The item at [index] of [meal] at [to] of its unit, or taken out when
+  /// null, with the entries it counts as. Null when the meal has changed.
+  Future<EventEdit?> editItem(LoggedMeal meal, int index, double? to);
+
+  /// [meal] and every entry it counts as.
+  Future<EventEdit> deleteMeal(LoggedMeal meal);
+
+  /// [TrackerWrites.updateActivity] on [was], with its food kept in step. The
+  /// caller settles the entry's own write, which this returns.
+  SentWrite editEntry(
+    ViceActivity was, {
+    int? quantity,
+    double? amount,
+    DateTime? createdAt,
+    ActivityContent? content,
+  });
+
+  /// What goes with entry [entry], which the caller deletes itself: its item,
+  /// the item's other entries, and a meal left empty. [EventEdit.undo] puts
+  /// those back, not the entry.
+  EventEdit deleteRest(String entry);
+
+  /// "Same one": takes [tap] back and keeps the coach's.
+  Future<void> sameOne(LoggedEvent tap, CoachHas coachs);
+
+  /// "It was another": the entries the coach's [meal] matched go back to what
+  /// they were, and the meal gets its own. Null when it matched none.
+  Future<EventEdit?> itWasAnother(String meal);
+
+  /// What [food] counts as, asked once or changed later: [size] of it is each
+  /// of [habits]; it becomes the usual of each in [usual] and of no other,
+  /// and the coach may not see the taps of each in [unshared]. A [meal] just
+  /// logged counts so too. Throws nothing.
+  Future<IntakeSave> answer(
+    Food food, {
+    required FoodCounts counts,
+    required Set<String> usual,
+    required Set<String> unshared,
+    LoggedMeal? meal,
+  });
+
+  /// The food that goes with [habit]; null for none.
+  Future<IntakeSave> setUsual(String habit, Usual? usual);
+
+  Future<IntakeSave> setShared(String habit, {required bool shared});
+
+  /// Finishes the taps made outside the app. Run on open, on resume and once
+  /// the widgets' queue is written.
+  Future<void> complete();
+}
+
+final Provider<OneEvent> oneEventProvider = Provider<OneEvent>(
+  (Ref ref) => throw UnimplementedError(),
+);

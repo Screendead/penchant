@@ -39,6 +39,7 @@ class TrainSwitchRow extends StatelessWidget {
     required this.onChanged,
     this.detail,
     this.onTap,
+    this.leading,
   });
 
   final String title;
@@ -46,6 +47,7 @@ class TrainSwitchRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
   final VoidCallback? onTap;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +61,10 @@ class TrainSwitchRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(DialSpace.m, 12, 10, 12),
           child: Row(
             children: <Widget>[
+              if (leading != null) ...<Widget>[
+                leading!,
+                const SizedBox(width: 10),
+              ],
               Expanded(child: _texts(context, title, detail)),
               const SizedBox(width: 10),
               Switch.adaptive(

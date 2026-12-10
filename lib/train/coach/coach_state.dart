@@ -20,8 +20,8 @@ import 'package:tracker/train/food/meal.dart';
 /// shows the state but never writes it. 2: authored steps carry loads, moves
 /// and bounds, and a ledger entry what its miss costs, all of which a build
 /// of version 1 would drop on its next write. 3: the saved foods and the
-/// photo album.
-const int coachStateVersion = 3;
+/// photo album. 4: what a food counts as, the usuals and the unshared habits.
+const int coachStateVersion = 4;
 
 const int maxAuthoredWeeks = 3;
 const int maxMemory = 80;
@@ -626,6 +626,8 @@ class CoachState {
     this.foods = const <Food>[],
     this.album = const <AlbumPhoto>[],
     this.nextPhoto = 1,
+    this.usuals = const <String, Usual>{},
+    this.unshared = const <String>{},
   });
 
   /// The content version it was written by.
@@ -702,6 +704,25 @@ class CoachState {
   final List<AlbumPhoto> album;
   final int nextPhoto;
 
+  /// By habit id. One whose food is gone is kept, and is no usual until the
+  /// food is back ([usualOf]).
+  final Map<String, Usual> usuals;
+
+  /// The habits whose taps the coach may not see.
+  final Set<String> unshared;
+
+  /// What goes with one of [habit]; null when nothing does.
+  ({Usual usual, Food food})? usualOf(String habit) {
+    final Usual? u = usuals[habit];
+    final Food? f = u == null ? null : foodNamed(foods, u.food);
+    return u == null || f == null ? null : (usual: u, food: f);
+  }
+
+  /// Whether any food goes with a habit, so the app has meals to join.
+  bool get joins =>
+      usuals.isNotEmpty ||
+      foods.any((Food f) => f.counts?.habits.isNotEmpty ?? false);
+
   /// The album with each of [docs] in it, new ones numbered on from the
   /// last. One already there keeps its id.
   CoachState withPhotos(Iterable<String> docs, DateTime at) {
@@ -770,6 +791,8 @@ class CoachState {
     List<Food>? foods,
     List<AlbumPhoto>? album,
     int? nextPhoto,
+    Map<String, Usual>? usuals,
+    Set<String>? unshared,
   }) => CoachState(
     version: version ?? this.version,
     rev: rev ?? this.rev,
@@ -808,6 +831,8 @@ class CoachState {
     foods: foods ?? this.foods,
     album: album ?? this.album,
     nextPhoto: nextPhoto ?? this.nextPhoto,
+    usuals: usuals ?? this.usuals,
+    unshared: unshared ?? this.unshared,
   );
 
   /// Whether this build may write it back.
@@ -863,6 +888,12 @@ class CoachState {
     if (album.isNotEmpty)
       'album': <Object?>[for (final AlbumPhoto p in album) p.toJson()],
     if (nextPhoto > 1) 'nextPhoto': nextPhoto,
+    if (usuals.isNotEmpty)
+      'usuals': <String, Object?>{
+        for (final MapEntry<String, Usual> e in usuals.entries)
+          e.key: e.value.toJson(),
+      },
+    if (unshared.isNotEmpty) 'unshared': unshared.toList()..sort(),
   };
 
   /// Never throws; whatever will not read reads as empty.
@@ -950,6 +981,14 @@ class CoachState {
       foods: listOf<Food>(m['foods'], Food.fromJson, max: maxFoods),
       album: listOf<AlbumPhoto>(m['album'], AlbumPhoto.fromJson, max: maxAlbum),
       nextPhoto: intIn(m['nextPhoto'], 1, 999999) ?? 1,
+      usuals: <String, Usual>{
+        for (final MapEntry<String, Object?> e in mapIn(m['usuals']).entries)
+          e.key: ?Usual.fromJson(e.value),
+      },
+      unshared: listOf<String>(
+        m['unshared'],
+        (Object? id) => textIn(id, 128),
+      ).toSet(),
     );
   }
 }
