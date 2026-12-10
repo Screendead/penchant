@@ -34,6 +34,7 @@ import 'package:tracker/train/intake/intake_edits.dart' show answerEdit;
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/photos/attach_photos.dart';
 import 'package:tracker/train/photos/photo_source.dart';
 import 'package:tracker/train/photos/photo_store.dart';
@@ -1346,7 +1347,7 @@ TrainGlyph _glyphFor(ActionOutcome o) {
     'decide' => TrainGlyph.bolt,
     'ask_intake' || 'remember' || 'forget' => TrainGlyph.coach,
     'schedule_check_in' || 'notify' => TrainGlyph.today,
-    'log_meal' => TrainGlyph.today,
+    'log_meal' || 'fix_meal' || 'save_food' => TrainGlyph.food,
     'note_photo' => TrainGlyph.photo,
     _ => TrainGlyph.swap,
   };
@@ -1490,9 +1491,13 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
     final DialColors dial = DialColors.of(context);
     final bool refused = !o.applied;
     final String? hint = outcomeHint(o);
+    // A meal's line gives its items, its figures and whether they are an
+    // estimate, which its values alone would drop.
+    final DateTime? mealDay = o.applied ? o.day : null;
     // A change that carries its values names the thing; any other, the
     // line that says what was done.
-    final String? thing = o.applied && o.was != null && o.now != null
+    final String? thing =
+        o.applied && mealDay == null && o.was != null && o.now != null
         ? o.what
         : null;
     final IntakeQuestion? q = widget.question;
@@ -1544,6 +1549,9 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
           : null,
       quiet: refused,
       below: below,
+      onTap: mealDay == null
+          ? null
+          : () => unawaited(FoodPage.open(context, day: mealDay)),
       actions: <Widget>[
         if (o.link case final String link when o.applied)
           _RowAction(
@@ -2063,8 +2071,8 @@ class _CoachOff extends StatelessWidget {
       'Talking to your coach sends Penchant’s server and Anthropic’s Claude '
       'your words and any photos you attach, with your age, weight, training days and kit, your intake '
       'answers, its notes on you, your plan for the next two weeks, the last '
-      'four weeks’ sessions with your notes, your meals for the last week '
-      'and your last 20 messages, what it noted of your photos and any it '
+      'four weeks’ sessions with your notes, your meals for the last week, '
+      'the foods you’ve saved, your last 20 messages, what it noted of your photos and any it '
       'asks to see again, and Health, habits and calendar busy times '
       'if they are on in Coach settings.';
 

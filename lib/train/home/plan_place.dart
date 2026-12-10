@@ -8,6 +8,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/coach/store.dart' show coachStateProvider;
+import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/eating_page.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_model.dart';
@@ -33,6 +34,7 @@ class PlanPlace extends ConsumerWidget {
   static const String askLabel = 'Ask for changes';
   static const String moveUpLabel = 'Too easy? Move up a week';
   static const String undoLabel = 'Undo';
+  static const String foodLabel = 'What you ate';
 
   static String snacksLine(int n) =>
       '$n two-minute ${pluralWord(n, one: 'walk', other: 'walks')} through '
@@ -348,24 +350,35 @@ class PlanPlace extends ConsumerWidget {
           const SizedBox(height: DialSpace.xl),
           TrainCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: TrainInboxRow(
-              icon: const TrainIcon(TrainGlyph.heart),
-              hue: train.sun,
-              title: EatingPage.title,
-              detail: 'Protein for today, and what else matters',
-              onTap: () => unawaited(
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (BuildContext context) => EatingPage(
-                      guide: nutritionFor(
-                        home.profile,
-                        strengthDay: strengthDay,
-                        intake: ref.read(coachStateProvider).value?.intake,
+            child: TrainRows(
+              children: <Widget>[
+                TrainInboxRow(
+                  icon: const TrainIcon(TrainGlyph.heart),
+                  hue: train.sun,
+                  title: EatingPage.title,
+                  detail: 'Protein for today, and what else matters',
+                  onTap: () => unawaited(
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (BuildContext context) => EatingPage(
+                          guide: nutritionFor(
+                            home.profile,
+                            strengthDay: strengthDay,
+                            intake: ref.read(coachStateProvider).value?.intake,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+                TrainInboxRow(
+                  icon: const TrainIcon(TrainGlyph.food),
+                  hue: train.sun,
+                  title: foodLabel,
+                  detail: 'Each day’s meals, and what was in them',
+                  onTap: () => unawaited(FoodPage.open(context)),
+                ),
+              ],
             ),
           ),
         ],
