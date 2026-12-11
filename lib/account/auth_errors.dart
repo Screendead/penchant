@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tracker/account/account.dart';
+import 'package:tracker/account/account_copy.dart';
 
 // Firebase's own messages can say whether an address has an account, so none
 // reaches the screen; a wrong address and a wrong password read the same.
@@ -23,6 +24,11 @@ String authErrorMessage(Object error) {
         return 'This account is disabled.';
       case 'provider-already-linked':
         return 'This journal already has an email and password.';
+      case 'account-exists-with-different-credential':
+        return AccountCopy.appleEmailHasAccount;
+      case 'user-mismatch':
+        return 'That Apple ID is not the one on this account. Use the one '
+            'you added.';
       case 'operation-not-allowed':
         return 'That way of signing in is not available yet.';
       case 'requires-recent-login':

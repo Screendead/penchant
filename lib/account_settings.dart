@@ -11,6 +11,7 @@ import 'package:tracker/account/email.dart';
 import 'package:tracker/account/export_action.dart';
 import 'package:tracker/account/password_prompt.dart';
 import 'package:tracker/data/free_text_triggers.dart';
+import 'package:tracker/design/apple_button.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/report_error.dart';
@@ -22,6 +23,9 @@ import 'package:tracker/widgets/settings_card.dart';
 
 class AccountSettings extends ConsumerWidget {
   const AccountSettings({super.key});
+
+  static const Key appleRow = Key('account-apple');
+  static const Key appleSave = Key('account-apple-save');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,7 +138,10 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
     final String? displayName = _blankToNull(_displayName.text);
     final String? photoURL = _blankToNull(_photoURL.text);
     final String email = _email.text.trim();
-    final bool emailChanged = email != user.email;
+    // An account without a password cannot change its address here; its
+    // field is read-only and may hold no address at all.
+    final bool emailChanged =
+        signsInWithPassword(user) && email != (user.email ?? '');
 
     String? password;
     if (emailChanged) {
@@ -212,6 +219,30 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
     }
   });
 
+  // Linking keeps the uid, so the journal and its key stay this account's. An
+  // Apple ID with an account of its own is refused, never merged.
+  Future<void> _linkApple() => _run('Saving…', () async {
+    final bool guest = _account.isGuest;
+    try {
+      await _account.linkApple();
+      _show(guest ? AccountCopy.guestSavedToApple : AccountCopy.appleLinked);
+    } catch (e, stack) {
+      if (isAppleCancel(e)) {
+        return;
+      }
+      reportError(e, stack, context: 'while adding Sign in with Apple');
+      _show(switch (e) {
+        FirebaseAuthException(code: 'credential-already-in-use') =>
+          guest ? AccountCopy.guestAppleTaken : AccountCopy.appleTaken,
+        FirebaseAuthException(code: 'email-already-in-use') =>
+          guest ? AccountCopy.guestAppleTaken : AccountCopy.appleEmailTaken,
+        FirebaseAuthException(code: 'provider-already-linked') =>
+          AccountCopy.appleAlreadyOn,
+        _ => AccountCopy.appleLinkFailed(authErrorMessage(e)),
+      });
+    }
+  });
+
   Future<void> _export() {
     final Rect? origin = exportOrigin(_exportTile);
     return _run('Preparing your export…', () async {
@@ -225,6 +256,8 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
   Future<void> _delete() async {
     // Live: right after linking, the snapshot can still read anonymous.
     final bool guest = _account.isGuest;
+    // Apple's own sheet confirms it is them, inside deleteAccount.
+    final bool apple = _account.hasApple;
     final _DeleteChoice? choice = await showDialog<_DeleteChoice>(
       context: context,
       builder: (BuildContext context) => _DeleteConfirmation(guest: guest),
@@ -239,14 +272,14 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
     if (choice != _DeleteChoice.proceed) {
       return;
     }
-    final String? password = guest
+    final String? password = guest || apple
         ? null
         : await promptForPassword(
             context,
             message: AccountCopy.deletePasswordPrompt(widget.user.email ?? ''),
             action: AccountCopy.deleteConfirmAction,
           );
-    if ((!guest && password == null) || !mounted) {
+    if ((!guest && !apple && password == null) || !mounted) {
       return;
     }
     final NavigatorState navigator = Navigator.of(context);
@@ -264,6 +297,9 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
         _show(AccountCopy.deleteIncomplete(authErrorMessage(e.cause)));
         return;
       } catch (e, stack) {
+        if (isAppleCancel(e)) {
+          return;
+        }
         reportError(e, stack, context: 'while deleting the account');
         _show(AccountCopy.deleteFailed(authErrorMessage(e)));
         return;
@@ -275,63 +311,93 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
     });
   }
 
-  List<Widget> _profile() => <Widget>[
-    const CardSectionLabel('Profile'),
-    Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  List<Widget> _profile() {
+    final bool apple = signsInWithApple(widget.user);
+    final bool password = signsInWithPassword(widget.user);
+    return <Widget>[
+      const CardSectionLabel('Profile'),
+      Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TextFormField(
+              controller: _displayName,
+              decoration: const InputDecoration(labelText: 'Display Name'),
+            ),
+            const SizedBox(height: DialSpace.m),
+            // Changing the address asks for a password, which an account
+            // that signs in only with Apple does not have.
+            TextFormField(
+              controller: _email,
+              readOnly: !password,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: 'Email',
+                helperText: password ? null : AccountCopy.emailFromApple,
+              ),
+              validator: (String? value) =>
+                  password ? emailError(value?.trim()) : null,
+            ),
+            const SizedBox(height: DialSpace.m),
+            TextFormField(
+              controller: _photoURL,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Photo URL'),
+            ),
+            const SizedBox(height: DialSpace.m),
+            ElevatedButton(
+              onPressed: _saveProfile,
+              child: const Text('Update Profile'),
+            ),
+          ],
+        ),
+      ),
+      DialCard(
+        top: DialSpace.xl,
         children: <Widget>[
-          TextFormField(
-            controller: _displayName,
-            decoration: const InputDecoration(labelText: 'Display Name'),
-          ),
-          const SizedBox(height: DialSpace.m),
-          TextFormField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            decoration: const InputDecoration(labelText: 'Email'),
-            validator: (String? value) => emailError(value?.trim()),
-          ),
-          const SizedBox(height: DialSpace.m),
-          TextFormField(
-            controller: _photoURL,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(labelText: 'Photo URL'),
-          ),
-          const SizedBox(height: DialSpace.m),
-          ElevatedButton(
-            onPressed: _saveProfile,
-            child: const Text('Update Profile'),
+          if (password)
+            CardRow(
+              label: widget.user.emailVerified
+                  ? AccountCopy.verified
+                  : AccountCopy.notVerified,
+              trailing: widget.user.emailVerified
+                  ? null
+                  : TextButton(
+                      onPressed: _resendVerification,
+                      child: const Text(AccountCopy.resendVerification),
+                    ),
+            ),
+          CardRow(
+            key: AccountSettings.appleRow,
+            label: AccountCopy.appleRow,
+            subtitle: apple ? AccountCopy.appleRowOn : AccountCopy.appleRowOff,
+            onTap: apple ? null : _linkApple,
+            trailing: apple
+                ? null
+                : TextButton(
+                    onPressed: _linkApple,
+                    child: const Text(AccountCopy.appleAdd),
+                  ),
           ),
         ],
       ),
-    ),
-    DialCard(
-      top: DialSpace.xl,
-      children: <Widget>[
-        CardRow(
-          label: widget.user.emailVerified
-              ? AccountCopy.verified
-              : AccountCopy.notVerified,
-          trailing: widget.user.emailVerified
-              ? null
-              : TextButton(
-                  onPressed: _resendVerification,
-                  child: const Text(AccountCopy.resendVerification),
-                ),
-        ),
-      ],
-    ),
-  ];
+    ];
+  }
 
   // A guest has no address to show or verify; this replaces the profile.
   List<Widget> _saveJournal() => <Widget>[
     const CardSectionLabel(AccountCopy.guestTitle),
     Text(AccountCopy.guestBody, style: CardStyles.foot(context)),
     const SizedBox(height: DialSpace.m),
+    AppleSignInButton(
+      key: AccountSettings.appleSave,
+      label: AccountCopy.continueWithApple,
+      onPressed: _linkApple,
+    ),
+    const AuthOrDivider(AccountCopy.orUseEmail),
     TextFormField(
       controller: _linkEmail,
       keyboardType: TextInputType.emailAddress,

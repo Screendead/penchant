@@ -2,17 +2,20 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/account/account.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
-/// Whether this account may use Claude: an email address verified, never a
-/// guest. The server refuses everyone else (`verifiedCaller`,
-/// functions/caller.js), so every Claude provider is null without it.
+/// Whether this account may use Claude: an email address verified, or Sign
+/// in with Apple (Apple verifies every Apple ID), never a guest. The server
+/// refuses everyone else (`verifiedCaller`, functions/caller.js), so every
+/// Claude provider is null without it.
 final claudeAllowedProvider = Provider<bool>((Ref ref) {
   final bool verified = ref.watch(
     userProfileProvider.select(
-      (AsyncValue<User?> user) => user.value?.emailVerified ?? false,
+      (AsyncValue<User?> user) =>
+          (user.value?.emailVerified ?? false) || signsInWithApple(user.value),
     ),
   );
   // Linking leaves a User anonymous; Account reads the live one.

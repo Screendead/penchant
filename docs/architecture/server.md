@@ -4,7 +4,11 @@
 Follow-up question), `writeWeekly` (Weekly review in words), `askJournal` (Ask your journal), `investigate` (Analyst),
 `writeLetter` (Letter), `tidyTags` (Tidy my tags), `readEntries` (Say it to log, now and earlier days), and `coachTalk`
 (Train's coach, 120 s and 1 GiB; `training.md`), each requiring
-sign-in, a valid App Check token (`unauthenticated` without; `enforceAppCheck`, https://firebase.google.com/docs/app-check/cloud-functions) and a verified, non-guest account (`permission-denied`), answering `failed-precondition` until the Anthropic federation is set, with its own `DailyCap`, and sharing
+sign-in, a valid App Check token (`unauthenticated` without; `enforceAppCheck`, https://firebase.google.com/docs/app-check/cloud-functions)
+and a verified, non-guest account (`permission-denied`; `verifiedCaller` in `functions/caller.js`: a true
+`email_verified` claim, or an `apple.com` entry in the token's `firebase.identities`, since an email account that links
+Apple keeps its own unverified address while Firebase counts every Apple ID's email as verified,
+firebase.google.com/docs/auth/users), answering `failed-precondition` until the Anthropic federation is set, with its own `DailyCap`, and sharing
 `maxInstances: 2`, 15 s, 256 MiB and the `note-reader@` service account (`writeLetter`: 220 s and 512 MiB, its client a
 200 s timeout, inside the app's 240 s). `coachTalk`'s memory is for photos: one turn with six of the largest peaks at
 244 MiB and twelve at once at 642 MiB, measured on a Mac with `node functions/tools/coach-photo-memory.js <turns>`. `monthlySummaries` (03:00 UTC on the 1st;

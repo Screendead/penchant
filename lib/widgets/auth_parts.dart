@@ -124,6 +124,42 @@ class _AuthFieldState extends State<AuthField> {
   }
 }
 
+// A hairline either side of a muted word, between one way in and the next.
+class AuthOrDivider extends StatelessWidget {
+  const AuthOrDivider(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final DialColors colors = DialColors.of(context);
+    final Widget line = Expanded(
+      child: Divider(height: 1, thickness: 1, color: colors.line),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: <Widget>[
+          line,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DialSpace.s),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: DialFonts.text,
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
+                color: colors.muted,
+              ),
+            ),
+          ),
+          line,
+        ],
+      ),
+    );
+  }
+}
+
 // A refused sign-in or registration, announced as it appears.
 class AuthErrorPill extends StatelessWidget {
   const AuthErrorPill(this.message, {super.key});

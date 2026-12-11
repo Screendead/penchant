@@ -1661,6 +1661,15 @@ call is picked.
   API key, then reopening both apps. Firestore's Enforce comes later, after three clean days.
 - **No longer waits on the signing team** (Jack, 2026-12-10): App Check (above), TestFlight, Sign in with Apple and the
   App Store.
+- **Sign in with Apple, built** (Jack, 2026-12-11: "really that should be the preferred way to sign in"; branch
+  `feat/apple-sign-in`; how it works: `app-structure.md`). Jack's steps, in order: enable Apple in Firebase
+  Authentication with the Services ID, Team ID, key ID and private key (deletion's token revocation needs all four);
+  regenerate both development profiles with the two `-allowProvisioningUpdates` commands in `CLAUDE.md` (the Runners
+  now carry `com.apple.developer.applesignin`), ticking the capability on the App ID if Xcode does not; then, on the
+  installed build, sign in with email as now and tap Account Settings > Sign in with Apple > Add *before* tapping
+  Continue with Apple anywhere (else his Apple ID gets a second, empty account). Until the console holds the key, an
+  account with Apple cannot be deleted (revocation fails first, removing nothing). The production Anonymous provider
+  switch (guest start) is still his too.
 - **Waits on a release:** the domain variant (`penchant.com` is held, `penchant.app` parked) and the support and
   legal pages it addresses, an App Store search for Penchant, and the privacy-policy and support details
   (`r2-privacy`).

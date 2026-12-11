@@ -24,6 +24,7 @@ class FakeUser extends Mock implements User {
     bool emailVerified = false,
     bool isAnonymous = false,
     DateTime? created,
+    List<String>? providers,
   }) {
     when(() => this.uid).thenReturn(uid);
     when(() => this.email).thenReturn(email);
@@ -34,6 +35,21 @@ class FakeUser extends Mock implements User {
     when(
       () => metadata,
     ).thenReturn(UserMetadata(created?.millisecondsSinceEpoch, null));
+    // Built before when(): each FakeUserInfo stubs itself, which mocktail
+    // refuses inside another stub.
+    final List<UserInfo> linked = <UserInfo>[
+      for (final String id
+          in providers ??
+              (isAnonymous ? const <String>[] : const <String>['password']))
+        FakeUserInfo(id),
+    ];
+    when(() => providerData).thenReturn(linked);
+  }
+}
+
+class FakeUserInfo extends Mock implements UserInfo {
+  FakeUserInfo(String providerId) {
+    when(() => this.providerId).thenReturn(providerId);
   }
 }
 

@@ -44,6 +44,38 @@ abstract final class AccountCopy {
       'Your account is not deleted. $reason Some entries may already be gone; '
       'try again to finish.';
 
+  static const String continueWithApple = 'Continue with Apple';
+  static const String orUseEmail = 'or use email';
+  static const String appleHint =
+      'Have an email account? Sign in below, then add Apple.';
+  static const String appleEmailHasAccount =
+      'The email on this Apple ID already has a Penchant account. Sign in with '
+      'that email and password, then add Apple in Account Settings.';
+  static String appleSignInFailed(String reason) =>
+      "Couldn't sign in with Apple. $reason";
+
+  static const String appleRow = 'Sign in with Apple';
+  static const String appleRowOff =
+      'Add your Apple ID to sign in to this journal with it.';
+  static const String appleRowOn =
+      'On. Your Apple ID signs in to this journal.';
+  static const String appleAdd = 'Add';
+  static const String appleLinked =
+      'Sign in with Apple is on. Use it to sign in to this journal from now '
+      'on.';
+  static const String appleTaken =
+      "That Apple ID already has its own Penchant account, so it can't join "
+      'this one. Nothing was changed. If that account holds nothing you need, '
+      'sign in to it with Apple, delete it in Account Settings, then sign back '
+      'in here with your email and add Apple again.';
+  static const String appleEmailTaken =
+      "The email on that Apple ID belongs to another Penchant account, so it "
+      "can't join this one. Nothing was changed.";
+  static const String appleAlreadyOn =
+      'This journal already signs in with an Apple ID.';
+  static String appleLinkFailed(String reason) => 'Apple not added. $reason';
+  static const String emailFromApple = 'Your Apple ID manages this address.';
+
   static const String startAsGuest = 'Start without an account';
   static String startAsGuestFailed(String reason) =>
       "Couldn't start without an account. $reason";
@@ -51,8 +83,14 @@ abstract final class AccountCopy {
   static const String guest = 'Guest';
   static const String guestTitle = 'Save your journal';
   static const String guestBody =
-      'You are using Penchant without an account. Add an email and password '
-      'to keep your journal if you sign out, lose this device or reinstall.';
+      'You are using Penchant without an account. Continue with Apple, or add '
+      'an email and password, to keep your journal if you sign out, lose this '
+      'device or reinstall.';
+  static const String guestSavedToApple =
+      'Your journal is saved to your Apple ID.';
+  static const String guestAppleTaken =
+      'That Apple ID already has an account. Signing in to it would leave this '
+      'journal behind, so save it another way.';
   static const String linkAction = 'Add email and password';
   static String linked(String email) =>
       'Your journal is saved to $email. We sent a link to verify it.';

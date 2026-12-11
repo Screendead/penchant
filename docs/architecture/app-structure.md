@@ -59,9 +59,10 @@ there. Nothing is saved until Done. The record sheet and the entry editor keep `
 the triggers alone.
 
 Every Firebase Auth call goes through `ref.read(accountProvider)`, one `Account` (`lib/account/account.dart`):
-sign-in, register (plus verification email), anonymous guest start, linking a guest to email and password (same uid,
-then verification email), password reset, re-authentication, profile and email changes, sign-out, and account-wide
-Firestore work. `fetchData` pages the user's vices and activities for export from the server, so offline it fails
+sign-in, register (plus verification email), Sign in with Apple, anonymous guest start, linking a guest to email and
+password (same uid, then verification email), linking Apple to the signed-in account, password reset,
+re-authentication, profile and email changes, sign-out, and account-wide Firestore work.
+`fetchData` pages the user's vices and activities for export from the server, so offline it fails
 rather than return a partial cache (`lib/account/export.dart` builds CSV and JSON; `exportShareProvider` hands them to
 the share sheet). `deleteAccount` re-authenticates (not a guest: no password), deletes every owned document in batches
 of 500, then the Auth user; a failure after the first batch is a `DeletionIncompleteException`; any other removed
@@ -73,6 +74,31 @@ instance keeps the settings `firebase_init.dart` gave it (cache, or emulator hos
 instance from them on the next call. User-facing Auth error text comes from `authErrorMessage`
 (`lib/account/auth_errors.dart`), never Firebase's message; account and deletion copy is in
 `lib/account/account_copy.dart`.
+
+**Sign in with Apple** (Jack, 2026-12-11: the preferred way in). The sign-in screen's first button, above the email
+forms and the guest start, is "Continue with Apple" (`AppleSignInButton`, `lib/design/apple_button.dart`: black or
+white as Apple's guidelines require, the logo the system font's Apple glyph). It is firebase_auth's own
+`AppleAuthProvider` through `signInWithProvider`, `linkWithProvider` and `reauthenticateWithProvider`, which the
+plugin runs natively (`ASAuthorizationController`) on iOS and macOS alike; it asks Apple only for the scopes added, so
+`Account` adds `email` and `name`. An Apple ID Firebase has not seen becomes a new, empty account, so an existing
+account adds Apple from Account Settings ("Sign in with Apple", or "Continue with Apple" in a guest's "Save your
+journal"): linking keeps the uid, and with it the journal key (`keys/{uid}`, keychain `penchant.journal-key.<uid>`)
+and every sealed entry. The app never merges or migrates accounts: an Apple ID that already has an account
+(`credential-already-in-use`), or whose email belongs to another (`email-already-in-use`), is refused with words that
+say what to do, and the screen never uses the updated credential Firebase's error carries. On the sign-in screen,
+`account-exists-with-different-credential` (the Apple ID's email has an email account) says to sign in with that
+email and add Apple; a line under the button says the same in advance, since under Hide My Email an existing user
+would get a second, empty account instead. Firebase itself may link on sign-in: its users page lists Apple as a
+trusted provider that "overwrites" an untrusted one with the same email, such as an unverified password (read from
+firebase.google.com/docs/auth/users, not seen on a device). Closing Apple's sheet (`canceled`, `isAppleCancel`) says nothing. An
+account that signs in only with Apple shows its email read-only (changing it needs a password it lacks) and no
+verification row; Apple counts as verified for Claude in the app (`signsInWithApple`) and on the server
+(`claude-features.md`, `server.md`). Deleting an account with Apple, whatever else it has, re-authenticates with
+Apple's sheet instead of a password, then, after the pending-writes wait and before the first batch, revokes the Apple
+token with the sheet's one-use authorization code (`revokeTokenWithAuthorizationCode`, which the App Store requires
+and which needs the Apple provider's Services ID and key in the Firebase console); a refusal there removes nothing,
+and after a later failure the same Apple ID still signs in to the uid. Runner's entitlements (iOS, and macOS Debug and
+Release) carry `com.apple.developer.applesignin`; PenchantSync and the widgets never sign in.
 
 **Provider chain.** Each `...ForUserProvider` family is keyed on the uid (and its other parameters) and wrapped by a
 plain `Provider.autoDispose` (or `.family`) of `AsyncValue` selecting the uid from `userProvider` via
