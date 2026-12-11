@@ -247,7 +247,9 @@ Future<void> changeEntryFood(
   await _change(context, chosen, entry: entry);
 }
 
-/// The same for the only item of a meal the coach logged.
+/// A meal's one editor: for a meal of one item, the same sheet as an entry's
+/// food, with Delete this meal in place of taking the food off; for one of
+/// several, each item's amount and the same delete.
 Future<void> changeMealFood(BuildContext context, LoggedMeal meal) async {
   final (FoodChange, LoggedMeal, int)? chosen = await _askChange(
     context,
@@ -261,6 +263,7 @@ Future<void> changeMealFood(BuildContext context, LoggedMeal meal) async {
           meal,
       index: 0,
     ),
+    wholeMeal: true,
   );
   if (chosen == null || !context.mounted) return;
   await _change(context, chosen);
@@ -270,6 +273,7 @@ Future<(FoodChange, LoggedMeal, int)?> _askChange(
   BuildContext context,
   EntryFood? Function(WidgetRef ref) read, {
   String? entry,
+  bool wholeMeal = false,
 }) => showModalBottomSheet<(FoodChange, LoggedMeal, int)>(
   context: context,
   isScrollControlled: true,
@@ -282,6 +286,32 @@ Future<(FoodChange, LoggedMeal, int)?> _askChange(
       final List<Food> foods =
           ref.watch(savedFoodsProvider).value ?? const <Food>[];
       final List<CountedHabit> counted = countedIn(<MealItem>[item]);
+      final List<MealItem> all = at.meal.entry.items;
+      if (wholeMeal && all.length > 1) {
+        return ChangeFoodSheet(
+          title: at.meal.entry.text,
+          figures: mealFigures(
+            at.meal.entry.totals.sum,
+            est: at.meal.entry.est,
+            sugar: true,
+          ),
+          amount: '',
+          counts: null,
+          canSwap: false,
+          ofEntry: false,
+          items: <({String title, String detail})>[
+            for (final MealItem i in all)
+              (
+                title: '${itemSize(i, foods)} ${i.name}',
+                detail: mealFigures(i.nutrients, est: i.est),
+              ),
+          ],
+          onItem: (int i) =>
+              Navigator.of(context).pop((FoodChange.amount, at.meal, i)),
+          onPick: (FoodChange c) =>
+              Navigator.of(context).pop((c, at.meal, at.index)),
+        );
+      }
       return ChangeFoodSheet(
         title: itemTitle(item, foods),
         figures: mealFigures(item.nutrients, est: item.est, sugar: true),

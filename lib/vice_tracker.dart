@@ -37,6 +37,7 @@ import 'package:tracker/one_event/event_book.dart';
 import 'package:tracker/data/dial_layout.dart' show DialFace;
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/train/food/meal.dart' show LoggedMeal;
+import 'package:tracker/train/food/ui/event_flow.dart' show changeMealFood;
 import 'package:tracker/train/food/ui/food_day.dart' show FoodDay;
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/day_line.dart';
@@ -661,8 +662,11 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
           food,
           beads: <String>{for (final DialEntry e in entries) e.id},
           alwaysUse24HourFormat: h24,
-          onTap: (LoggedMeal m) =>
-              unawaited(FoodPage.open(context, day: day, meal: m.id)),
+          onTap: (LoggedMeal m) => unawaited(
+            m.editable
+                ? changeMealFood(context, m)
+                : FoodPage.open(context, day: day),
+          ),
         ),
     ];
     final String? spoken = summary == null
