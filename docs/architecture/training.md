@@ -534,7 +534,8 @@ them.
 `test/train_coach_render_test.dart`). Under the inbox, the one place the coach speaks at length: `CoachConversation`, newest at the foot, grouped
 by local day, 50 messages at a time. Each coach message carries its outcomes as rows in plain words (`outcomeLine`:
 the stored summary, what a change replaced and became, Undo while it lives, a purchase's Copy link; a refusal says why through `refusalWords`, a refused
-load adds the stored hint, and `needs_update` asks for an update). A question from `ask_intake` is answered in its row
+load adds the stored hint, and `needs_update` asks for an update). A `log_habit` that took a tap reads "Matched to
+your 23:10 Late nights" with It was another and Undo, while its undo record holds the tap (`one-event.md`). A question from `ask_intake` is answered in its row
 when it is a choice or yes or no, otherwise through the intake. From the logs the thread adds, at each log's time, the
 person's structured feedback as what they said (`feedbackSentences`) and each breach the device decided itself
 (`deviceDecisionLine`); an after-session message links to the log it speaks of (`debriefedLog`). A turn the person
@@ -581,7 +582,9 @@ each saying nothing was sent. The words are never logged.
 **Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`). 110 questions in
 15 sections, one section to a full-screen page, every question skippable, each answer saved as given into
 `coachState`'s `intake` through `IntakeStore`, and a last page listing every answer with the "Let the coach run my
-plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask) and
+plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask, and the answers the
+coach marked out of date with `mark_stale`, which `intake.stale` keeps until a newer answer or the round's end; the
+round fixes what it asks when it opens, and restamps `reaskedAt` only when the 8-week questions were due) and
 `/train/answers`. Ids are stable, and answers store the choice text, so the bank only ever adds choices; a question
 keeps at most 8 (older builds cut there), wider lists going in sibling questions (`goals.more`, `kit.more`).
 `IntakeQuestion.askIf` says whether a question applies, from the answers so far and the age from the profile's birth
@@ -647,9 +650,12 @@ starts with it as its usual. The entry's sheet, a saved food, the habit form
 (held until Save) and Settings' Coach page ("Each tap your coach sees", `tap_shares.dart`) change the answers later.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
-time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); the player's
-step alerts keep 7000 to 7099. A tap opens `/train`; a check's tap also sets `pendingTrainCheckProvider`, which Train
-answers once the logs and the journal key are there. Sign-out cancels them.
+time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); 6060 that
+intake answers are due again (`reaskNotice`: the 8-week day, or the training time after the coach marks some out of
+date; each once, since a time passed is never scheduled again; it names nothing); the player's step alerts keep 7000
+to 7099. A tap opens `/train`; a check's tap also sets `pendingTrainCheckProvider`, which Train answers once the logs
+and the journal key are there; the re-ask's sets `pendingReaskOpenProvider`, and `MyApp` pushes `/train/intake/now`.
+Sign-out cancels them.
 
 **Watch scheduling** (`watch_workouts.dart`, `ios/Runner/WorkoutChannel.swift`, `train_watch.dart`). iOS 17 and later.
 `trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`
