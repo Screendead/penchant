@@ -29,9 +29,11 @@ const block = (title, lines) => {
 const train3 = (input) => (input.caps || []).includes('train3');
 // And what was logged since the coach last spoke (one-event.md).
 const train4 = (input) => train3(input) && input.caps.includes('train4');
+// And creatine, which an older app's nutrients refuse (coach-food-photos.md, "Supplements").
+const train5 = (input) => train4(input) && input.caps.includes('train5');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
-const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
+const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|creatine|supplements?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
 const MORE_TALK = /\b(another|one more|a second)\b/i;
 // "How am I doing today?"
 const DAY_TALK = /\bhow (am i|are we|are things)\b[^.?!]*\b(doing|going|looking)\b[^.?!]*\btoday\b|\bhow('?s| is) (today|my day)\b/i;
@@ -235,12 +237,14 @@ const workoutWords = (w) => join([
 ], ', ');
 
 // The food log (coach-food-photos.md), its totals worked out by the device.
-const partly = (d) => new Set(d.partial ? KEYS : Object.keys(d.known || {}));
 const HEADLINE = ['kcal', 'proteinG'];
 const DRUGS = ['caffeineMg', 'alcoholG'];
+const SUPPLEMENTS = ['creatineG'];
+// A supplement's share of the day's energy says nothing of how much was taken.
+const partly = (d) => new Set(d.partial ? KEYS : Object.keys(d.known || {}).filter((k) => !SUPPLEMENTS.includes(k)));
 const foodDay = (d, keys) => `${dated(d.date)}: ${nutrientWords(d.totals, keys, partly(d)) || 'nothing logged'}${d.partial ? `, which ${LEAVES_OUT}` : ''}`;
 const itemWords = (i) => {
-  const figures = join([i.tap && 'tapped', i.est && 'estimate', nutrientWords(i, [...HEADLINE, ...DRUGS])], ', ');
+  const figures = join([i.tap && 'tapped', i.est && 'estimate', nutrientWords(i, [...HEADLINE, ...DRUGS, ...SUPPLEMENTS])], ', ');
   return `${i.amount} ${i.unit} ${flat(i.name)}${figures ? ` (${figures})` : ''}`;
 };
 const loggedWords = (m) => `${m.id} ${dated(m.day)}${m.time ? ` ${m.time}` : ''} "${flat(m.text)}"${m.items.length ? `: ${m.items.map(itemWords).join(', ')}` : ''}`;
@@ -249,11 +253,11 @@ const savedWords = (f, keys) => `${join([
   f.serving != null && `serving ${f.serving} ${f.unit}`, f.pack != null && `pack ${f.pack} ${f.unit}`, f.source === 'estimate' && 'estimate',
 ], ', ')}`;
 
-// [meals] in one line's figures: what is eaten, and caffeine and alcohol
-// where there is any.
+// [meals] in one line's figures: what is eaten, and caffeine, alcohol and
+// creatine where there is any.
 function sumWords(meals) {
   const { sum, known } = totalsOf(meals.flatMap((m) => m.items));
-  return nutrientWords(sum, [...HEADLINE, ...DRUGS.filter((k) => sum[k] > 0)], new Set(HEADLINE.filter((k) => known[k] < 1)));
+  return nutrientWords(sum, [...HEADLINE, ...[...DRUGS, ...SUPPLEMENTS].filter((k) => sum[k] > 0)], new Set(HEADLINE.filter((k) => known[k] < 1)));
 }
 
 const MAX_FRESH = 12;
@@ -278,7 +282,7 @@ function freshWords(input, ids) {
       `${ids ? `${m.id} ` : ''}${when(m)} ${m.items.length ? m.items.map((i) => `${i.amount} ${i.unit} ${flat(i.name)}`).join(' + ') : flat(m.text)}`,
       m.items.some((i) => i.tap) && 'tapped', sumWords([m]),
     ], ', ')),
-    today && (DAY_TALK.test(input.text ?? '') ? `All of today${before.length ? `, with ${before.join(' and ')} before these` : ''}: ${foodDay(input.food.today, HEADLINE)}`
+    today && (DAY_TALK.test(input.text ?? '') ? `All of today${before.length ? `, with ${before.join(' and ')} before these` : ''}: ${foodDay(input.food.today, [...HEADLINE, ...SUPPLEMENTS])}`
       : input.food.today.partial && `Today's log ${LEAVES_OUT}.`),
   ]);
 }
@@ -565,7 +569,7 @@ function foodWords(input) {
   if (food == null) return 'Their food log could not be read for this turn: what they ate and their saved foods are missing.';
   return join([
     block('What they ate, kcal and protein (look_up meals has every figure)', [
-      ...food.days.map((d) => foodDay(d, HEADLINE)), `${foodDay(food.today, LABEL)} so far today`,
+      ...food.days.map((d) => foodDay(d, HEADLINE)), `${foodDay(food.today, [...LABEL, ...SUPPLEMENTS])} so far today`,
     ]),
     block(`${above.length ? 'Other meals' : 'Meals'} logged yesterday and today, by id`, food.meals.filter((m) => daysApart(m.day, input.now.date) <= 1 && !above.includes(m)).map(loggedWords)),
     block('Their saved foods, the last used first', food.foods.map((f) => savedWords(f, HEADLINE))),
@@ -642,4 +646,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, turn };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, turn };

@@ -45,3 +45,9 @@ Already in their log
   save_food a label you haven't got, fix_meal that meal by its id where the amount or food differs, and say it is in already.
 - another: true on an item only when their words say it is a further one ("another", "a second"): that is a new log_meal.
 - They tap what they had so that it counts. Use it as a fact; never scold them for it, and never remark that they tapped.
+<!-- an app with train5, after that -->
+Supplements
+- A supplement they say they took is a log_meal item, never a remark alone: its name ("Creatine"), the amount as they took
+  it (5 g, 1 serving for a tablet) and nutrients with kcal 0 and its own key: creatineG for creatine, b12Ug for B12. kcal 0
+  keeps the day's other totals whole.
+- Their totals for today show creatine when it is logged: never log it again for the same day. The reply is one sentence.

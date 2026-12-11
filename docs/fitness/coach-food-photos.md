@@ -55,7 +55,7 @@ build would drop `foods` and `album` on its next write, so it shows the state an
 `monoFatG`, `polyFatG`, `transFatG`, `omega3G`, `fibreG`, `saltG`, `alcoholG`, `cholesterolMg`, `caffeineMg`,
 `vitAUg`, `vitCMg`, `vitDUg`, `vitEMg`, `vitKUg`, `b1Mg`, `b2Mg`, `b3Mg`, `b5Mg`, `b6Mg`, `b7Ug`, `folateUg`, `b12Ug`,
 `calciumMg`, `ironMg`, `magnesiumMg`, `phosphorusMg`, `potassiumMg`, `zincMg`, `copperMg`, `manganeseMg`,
-`seleniumUg`, `iodineUg`, `chlorideMg`, `cholineMg`. An absent key means not known, never 0, and a total says how much
+`seleniumUg`, `iodineUg`, `chlorideMg`, `cholineMg`, `creatineG` (from an app with `train5`: Supplements, below). An absent key means not known, never 0, and a total says how much
 of it is known: the `known` share of a day's kcal that came from items giving that nutrient. A label's "trace", "nil"
 and "<0.1 g" are 0; a figure nobody can read is left out. A tool call may give
 `sodiumMg` instead of `saltG`, and `kj` instead of `kcal`; reading converts them (salt g = sodium mg x 2.5 / 1000;
@@ -84,6 +84,22 @@ An estimate in a meal is for its whole amount, so it is checked against that (`c
 kcal at most 9a + 10, every `G` at most a + 1, the same six at most 1.05a + 1 together. In servings or packs the weight is
 unknown and only these hold, as they do for every item: kcal at most 8000, a `G` key at most 5000, the `Mg` and `Ug`
 limits, the sugar and saturated-fat relations, and `energy`.
+
+## Supplements
+
+A supplement taken is a `log_meal` item like any other, so it needs no collection, field or screen of its own: its
+name, the amount as taken (5 g, 1 serving for a tablet) and `nutrients` with `kcal: 0` and its own key, `creatineG` for
+creatine and `b12Ug` for B12, the two the meal guide suggests. `kcal: 0` matters: an item without kcal weighs as the
+mean of the others in a total's `known` share, so it would turn the day's protein into "at least". Its own key's share
+is 0 beside any food, so neither the brief nor the Food page says "at least" or "% known" of creatine. Recording is the
+coach's alone (food guide, its `train5` part); "Eating to match" shows under each supplement line what today's log
+holds of it ("Logged today: 5 g"), or that none is logged and the coach takes it when told.
+
+`creatineG` came after the other keys, and an older app's reading refuses a key it does not know. So the server refuses,
+as `needs_update`, a food action giving `creatineG` to an app without `train5`, with a hint to leave it out, and only
+`train5` brings the guide's Supplements part. The request's `food.today.totals` and an item's `creatineG` (beside `tap`,
+`caffeineMg` and `alcoholG`) carry it once logged, and the brief words it beside today's label figures, so the coach
+sees a dose already logged.
 
 ## Foods
 
@@ -122,7 +138,8 @@ logged meal, puts `was` back, or creates it again at its first `createdAt`; a me
 
 The shared cases are in `functions/coach_talk_fixture.json` under `train3`: `foods`, `album` and `meals` (`{e1: entry}`,
 what the request's handles name) are the state every case starts from, at the fixture's `now`. Each of `cases` is `{name,
-actions, expect: [null or the refusal code, one per action]}` with, where they apply, `meals` (each write in order: null
+actions, expect: [null or the refusal code, one per action], caps?}` (`caps`, for the server alone, in place of
+`train3.request`'s) with, where they apply, `meals` (each write in order: null
 for a deletion, else `{day, time?, items, totals, known?}`, `known` only for shares under 1), `foods` (`{name, per100}`
 after the reply), `album` (`{id, kind, note}`), and the device's own `summary` and `hint`. `train3.request` holds `caps`,
 `food`, `album` and `photos` as this build sends them: laid over the top-level `request`, which stays an older build's, it
@@ -138,7 +155,7 @@ deleted and cleaned up with everything else. `coachState.meals` keeps what older
 and is shown with the rest; new meals are never written there.
 
 Request: `food` `{today: {date, totals, known?}, days: [{date, totals, known?}] (the 7 before today that have a meal, the 8 label
-nutrients only), meals: [{id: "e<n>", day, time?, text, items: [{name, amount, unit, est, kcal?, proteinG?}]}] (last 7
+nutrients only), meals: [{id: "e<n>", day, time?, text, items: [{name, amount, unit, est, kcal?, proteinG?, creatineG?}]}] (last 7
 days, at most 60), foods: [{name, brand?, unit, per100 (the 8 label nutrients), serving?, pack?, source}] (the 80 used most
 recently)}`. The 8 label nutrients are `kcal`, `proteinG`, `carbG`, `sugarG`, `fatG`, `satFatG`, `fibreG`, `saltG`.
 `known` is `{key: share}`, 0 to 1, for the totals given only in part; `foods` run from the most recently used. Meals an

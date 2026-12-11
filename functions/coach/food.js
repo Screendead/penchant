@@ -48,6 +48,7 @@ const NUTRIENTS = {
   iodineUg: ['µg', 'iodine'],
   chlorideMg: ['mg', 'chloride'],
   cholineMg: ['mg', 'choline'],
+  creatineG: ['g', 'creatine'],
 };
 const KEYS = Object.keys(NUTRIENTS);
 const LABEL = ['kcal', 'proteinG', 'carbG', 'sugarG', 'fatG', 'satFatG', 'fibreG', 'saltG'];

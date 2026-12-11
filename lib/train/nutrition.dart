@@ -6,6 +6,7 @@
 import 'package:clock/clock.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
+import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/model.dart';
 
 /// What the guide aims the person's weight at.
@@ -34,6 +35,7 @@ class NutritionGuide {
     required this.fatLowG,
     required this.fatHighG,
     required this.lines,
+    this.taken = const <int, Nutrient>{},
     this.caveat,
   });
 
@@ -53,6 +55,10 @@ class NutritionGuide {
   /// The guide in plain sentences, in reading order, the protein total
   /// first. At most 10, as the coach's request takes.
   final List<String> lines;
+
+  /// The lines, by index, that suggest a supplement, with the nutrient a
+  /// dose of it is logged as (coach-food-photos.md, "Supplements").
+  final Map<int, Nutrient> taken;
 
   /// How thin the evidence under this guide is, when it is.
   final String? caveat;
@@ -147,6 +153,73 @@ NutritionGuide nutritionFor(
   final String way = intakeChoice(state, 'diet.way') ?? '';
   const String weigh = 'Weigh yourself weekly under the same conditions';
 
+  final List<String> lines = <String>[
+    'Protein: at least $floor g a day, aiming for $aimLow–$aimHigh g.',
+    switch (meals) {
+      1 => 'You eat one meal, so all of it goes in that one.',
+      final int n? =>
+        'Over $n meals, about ${_toFive(p.$2 * kg / n)}–'
+            '${_toFive(p.$3 * kg / n)} g in each.',
+      null =>
+        'Split it over the meals you eat: fewer meals means bigger '
+            'portions.',
+    },
+    switch (way) {
+      'Vegan' =>
+        'Use two or more sources, such as tofu, tempeh, soya milk, lentils '
+            'and beans. Add it up from the labels.',
+      'Vegetarian' =>
+        'Use two or more sources, such as eggs, skyr, Greek yoghurt or '
+            'milk, tofu and beans. Add it up from the labels.',
+      'Pescatarian' =>
+        'Use two or more sources, such as fish, eggs, and skyr, Greek '
+            'yoghurt or milk. Add it up from the labels.',
+      _ =>
+        'Use two or more sources, such as meat or fish, eggs, and skyr, '
+            'Greek yoghurt or milk. Add it up from the labels.',
+    },
+    if (way == 'Vegan') _b12,
+    if (pregnant)
+      'Eat to your appetite: no deficit while you are pregnant.'
+    else
+      switch (goal) {
+        NutritionGoal.gain =>
+          'Let fat ($fatLow–$fatHigh g) and carbohydrate make the day about '
+              'a tenth more than you burn.',
+        NutritionGoal.lose =>
+          'Eat less than you burn, enough to lose the amount below, with '
+              'fat at $fatLow g or more.',
+        NutritionGoal.loseSlowly =>
+          'Eat a little less than you burn: a small deficit keeps your '
+              'strength. Keep fat at $fatLow g or more.',
+        NutritionGoal.keep =>
+          'Eat about what you burn, with fat at $fatLow–$fatHigh g and '
+              'carbohydrate for the rest.',
+      },
+    if (intakeHadBaby(state))
+      'Feeding a baby yourself takes about 300–500 kcal a day more: count '
+          'it in what you burn.',
+    if (!pregnant) _creatine,
+    if (strengthDay)
+      'If you like, $feedLow–$feedHigh g of protein, such as '
+          '${way == 'Vegan' ? 'soya or pea' : 'whey or soya'}, within 2 '
+          'hours after lifting. It probably helps a little; it is not '
+          'essential.',
+    if (!pregnant)
+      switch (goal) {
+        NutritionGoal.gain =>
+          '$weigh: aim to gain ${perWeek(0.0025, 0.005)} kg a week.',
+        NutritionGoal.lose =>
+          '$weigh: aim to lose ${perWeek(0.005, 0.01)} kg a week.',
+        NutritionGoal.loseSlowly =>
+          '$weigh: aim to lose ${perWeek(0.005, 0.007)} kg a week.',
+        NutritionGoal.keep => '$weigh: holding steady is the aim.',
+      },
+    if (!known)
+      'Add your weight under About you in Train’s settings to fit these '
+          'numbers to you.',
+  ];
+
   return NutritionGuide(
     goal: goal,
     proteinLowG: floor,
@@ -160,75 +233,19 @@ NutritionGuide nutritionFor(
         ? 'No trial has tested one meal a day while building muscle, so this '
               'is the best reading of thin evidence.'
         : null,
-    lines: <String>[
-      'Protein: at least $floor g a day, aiming for $aimLow–$aimHigh g.',
-      switch (meals) {
-        1 => 'You eat one meal, so all of it goes in that one.',
-        final int n? =>
-          'Over $n meals, about ${_toFive(p.$2 * kg / n)}–'
-              '${_toFive(p.$3 * kg / n)} g in each.',
-        null =>
-          'Split it over the meals you eat: fewer meals means bigger '
-              'portions.',
-      },
-      switch (way) {
-        'Vegan' =>
-          'Use two or more sources, such as tofu, tempeh, soya milk, lentils '
-              'and beans. Add it up from the labels.',
-        'Vegetarian' =>
-          'Use two or more sources, such as eggs, skyr, Greek yoghurt or '
-              'milk, tofu and beans. Add it up from the labels.',
-        'Pescatarian' =>
-          'Use two or more sources, such as fish, eggs, and skyr, Greek '
-              'yoghurt or milk. Add it up from the labels.',
-        _ =>
-          'Use two or more sources, such as meat or fish, eggs, and skyr, '
-              'Greek yoghurt or milk. Add it up from the labels.',
-      },
-      if (way == 'Vegan')
-        'Take vitamin B12: a planned vegan diet covers the rest.',
-      if (pregnant)
-        'Eat to your appetite: no deficit while you are pregnant.'
-      else
-        switch (goal) {
-          NutritionGoal.gain =>
-            'Let fat ($fatLow–$fatHigh g) and carbohydrate make the day about '
-                'a tenth more than you burn.',
-          NutritionGoal.lose =>
-            'Eat less than you burn, enough to lose the amount below, with '
-                'fat at $fatLow g or more.',
-          NutritionGoal.loseSlowly =>
-            'Eat a little less than you burn: a small deficit keeps your '
-                'strength. Keep fat at $fatLow g or more.',
-          NutritionGoal.keep =>
-            'Eat about what you burn, with fat at $fatLow–$fatHigh g and '
-                'carbohydrate for the rest.',
-        },
-      if (intakeHadBaby(state))
-        'Feeding a baby yourself takes about 300–500 kcal a day more: count '
-            'it in what you burn.',
-      if (!pregnant)
-        'Creatine: 3–5 g a day, if you like. It adds a little scale weight.',
-      if (strengthDay)
-        'If you like, $feedLow–$feedHigh g of protein, such as '
-            '${way == 'Vegan' ? 'soya or pea' : 'whey or soya'}, within 2 '
-            'hours after lifting. It probably helps a little; it is not '
-            'essential.',
-      if (!pregnant)
-        switch (goal) {
-          NutritionGoal.gain =>
-            '$weigh: aim to gain ${perWeek(0.0025, 0.005)} kg a week.',
-          NutritionGoal.lose =>
-            '$weigh: aim to lose ${perWeek(0.005, 0.01)} kg a week.',
-          NutritionGoal.loseSlowly =>
-            '$weigh: aim to lose ${perWeek(0.005, 0.007)} kg a week.',
-          NutritionGoal.keep => '$weigh: holding steady is the aim.',
-        },
-      if (!known)
-        'Add your weight under About you in Train’s settings to fit these '
-            'numbers to you.',
-    ],
+    lines: lines,
+    taken: <int, Nutrient>{
+      for (final (int i, String line) in lines.indexed)
+        if (line == _creatine)
+          i: Nutrient.creatineG
+        else if (line == _b12)
+          i: Nutrient.b12Ug,
+    },
   );
 }
+
+const String _creatine =
+    'Creatine: 3–5 g a day, if you like. It adds a little scale weight.';
+const String _b12 = 'Take vitamin B12: a planned vegan diet covers the rest.';
 
 int _toFive(double grams) => (grams / 5).round() * 5;

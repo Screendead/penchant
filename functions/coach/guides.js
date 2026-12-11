@@ -21,8 +21,8 @@
 //   for the whole request, and its guide comes without evidence and data,
 //   which logging a meal does not need, until it is opened.
 // An app without train3 (photos and food) has GUIDES, one with it GUIDES3, one
-// with train4 (meals it did not hear of from the coach) GUIDES4: each is a cached
-// prefix of its own.
+// with train4 (meals it did not hear of from the coach) GUIDES4, one with
+// train5 (supplements) GUIDES5: each is a cached prefix of its own.
 // A guide whose tools grow the tool list past about 10k tokens can bring its
 // own: mark them defer_loading: true in TOOLS and add a tool_reference block
 // for each to open_guide's tool_result.
@@ -30,7 +30,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4 } = require('./brief.js');
+const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4, train5 } = require('./brief.js');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8').trim();
 
@@ -138,9 +138,10 @@ const GUIDES = {
 };
 for (const [name, g] of Object.entries(GUIDES)) g.rules = read('guides', `${name}.md`);
 
-// food.md is in four parts: for every app, for one without train3, for one
-// with it, and what one with train4 has besides.
-const [eating, untracked, tracked, shared] = GUIDES.food.rules.split(/\n<!-- .* -->\n/);
+// food.md is in five parts: for every app, for one without train3, for one
+// with it, what one with train4 has besides, and what one with train5 has
+// besides that.
+const [eating, untracked, tracked, shared, supplements] = GUIDES.food.rules.split(/\n<!-- .* -->\n/);
 GUIDES.food.rules = `${eating}\n${untracked}`;
 const GUIDES3 = {
   ...GUIDES,
@@ -160,7 +161,8 @@ const GUIDES3 = {
   },
 };
 const GUIDES4 = { ...GUIDES3, food: { ...GUIDES3.food, rules: `${GUIDES3.food.rules}\n\n${shared}` } };
-const guidesFor = (input) => (train4(input) ? GUIDES4 : train3(input) ? GUIDES3 : GUIDES);
+const GUIDES5 = { ...GUIDES4, food: { ...GUIDES4.food, rules: `${GUIDES4.food.rules}\n\n${supplements}` } };
+const guidesFor = (input) => (train5(input) ? GUIDES5 : train4(input) ? GUIDES4 : train3(input) ? GUIDES3 : GUIDES);
 
 // ------------------------------------------------------------ the evidence
 
@@ -359,5 +361,5 @@ class Reading {
 }
 
 module.exports = {
-  EVIDENCE, GUIDES, GUIDES3, GUIDES4, READS, Reading, SYSTEM, askedFor, preload, readTools, sectionsOf, systemFor,
+  EVIDENCE, GUIDES, GUIDES3, GUIDES4, GUIDES5, READS, Reading, SYSTEM, askedFor, preload, readTools, sectionsOf, systemFor,
 };
