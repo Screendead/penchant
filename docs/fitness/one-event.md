@@ -96,13 +96,15 @@ day.
   nearest first, as many as make up its amount, or the nearest alone, which takes its amount. Only taps: an entry the
   coach logged, or a food picked from the Log button made, is never taken. A tap's guessed meal scales with it. No
   tap near, it is an entry of its own, `loggedVia: coach`, at the time told.
-- **Taken once.** The taps it took are on its undo record (`UndoRecord.logged`, the entries before and after), which no
-  later `log_habit` takes again while the record lives (7 days).
+- **Taken once.** The taps it took are on its undo record (`took`, even when the count did not change them; `logged`
+  holds the entries before and after), and no later `log_habit` takes them again while the record lives (7 days).
 - **"It was another"** on its chat row ("Matched to your 23:10 Late nights", "Counted once.") puts each tap back to
-  what it was and gives the coach's count an entry of its own at the first tap's time; its record then holds that
-  entry alone, so Undo takes back only it.
+  what it was (and with it what came with the tap, its other habit's entry and guessed meal) and gives the coach's
+  count an entry of its own at the first tap's time; its record then holds that entry alone and no taps, so Undo
+  takes back only it.
 - **Undo** puts the taps back, or deletes its own entry; refused `changed` once either has changed since.
 - **Told, then tapped**: its entry is the coach's as any is, so a tap within 2 hours gets "Your coach has one".
+- A restore re-points `took` and `logged` as it does a meal's undo.
 - Its summary ("Logged 2 times of Late nights") names the habit: it is sent back as `applied` only while habits are
   shared.
 

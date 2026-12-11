@@ -274,7 +274,7 @@ shown on the device and never sent; nor are a meal's `day`, `meal` and `est` (`c
 summary}]` from the last turn, so the coach knows what took and can correct what did not.
 
 **Undo.** Every applied action except a verdict, a commendation or a `decide` leaves an `UndoRecord` in `coachState`
-(field diffs, at most 24; a meal's or a `log_habit`'s documents in `meal` or `logged`), and the outcome's `undo` names
+(field diffs, at most 24; a meal's documents in `meal`, a `log_habit`'s in `logged` with the taps it took in `took`), and the outcome's `undo` names
 it. A `log_habit`'s `summary` names the habit, so it is not sent once habits stop being shared. The chat offers Undo while the record lives (a change to
 the plan until midnight, anything else for 7 days) and nothing it made has changed since; undoing writes the event
 "Undid: ..." that the coach reads on its next turn.
