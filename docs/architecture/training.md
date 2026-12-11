@@ -611,11 +611,11 @@ lines) both get the guide for the person's answers. `NutritionGuide.taken` ties 
 nutrients; under each, `EatingPage` shows what today's food log holds of it, which only the coach records
 (`docs/fitness/coach-food-photos.md`, "Supplements").
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures, the Log button's Food and
-Change on the chat's row for a meal of several things (`FoodPage.open(day:, meal:)` opens that meal on whichever day it
-is by now). Three views. *Day*
+**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures and
+a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
+and the coach (Jack, 2026-12-11, round 27 call 1B). Three views. *Day*
 (`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
-habits it counted as; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
+habits it counted as, each opening its one editor, `changeMealFood`, which holds the meal's only delete; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
 of the day's energy whose food gives it; a nutrient nobody gave is named under "Not known" and never shown as 0, and a
 figure with an estimate in it starts with `~`. *Trends*: the average is over days with a meal that give the figure, so
 an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
@@ -635,7 +635,8 @@ the journal key loads the page shows loading, never an empty day.
 `test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.
 `event_flow.dart` is what they share: `tapBar` gives any bar after a tap its line and steps (what went with it and
 Change, or "Your coach has one at 14:10" and Same one, or Add food for a habit of something eaten or drunk with no
-usual), `changeEntryFood` and `changeMealFood` the sheet that changes a food, `askCounts` the question asked once
+usual), `changeEntryFood` the sheet that changes an entry's food and `changeMealFood` a meal's one editor (the same sheet, listing
+each item's amount for a meal of several), `askCounts` the question asked once
 (`CountsSheet`), `sayEdit` one change with one Undo; until it is answered an item counts by what it holds
 (`countsByContent`, `lib/one_event/asking.dart`), and `CoachMealRow` asks which habit where two of one kind fit
 (`OneEvent.chooseFor`). `showFoodSheet(context)` (`food_sheet.dart`) logs food from

@@ -19,7 +19,7 @@ never edited. The amount sheet and editor (`AmountFields`) and the picker after 
 urge and note (`lib/widgets/urge_note_fields.dart`); the sheet's own picker asks triggers only. `answersTooLong`
 refuses answers whose JSON beside the longest silent fields would pass the envelope's 4094 bytes. It also holds the
 optional `followUpQuestion`, `followUpQuote` and `followUpAnswer` (Follow-up question, `claude-features.md`), sealed only. Insights reads
-`urge` (Random check-ins, `urges-and-check-ins.md`) and `loggedVia` (Say it to log and Catch up, `claude-features.md`) alone, and still places an entry abroad on the
+`urge` (Random check-ins, `urges-and-check-ins.md`) and `loggedVia` (Say it to log, now and earlier days, `claude-features.md`) alone, and still places an entry abroad on the
 viewer's hour; the export appends `urge`, `note`,
 `time_zone`, `written_at`, `logged_via` after `triggers`. An older build that edits an entry's triggers rebuilds the
 envelope from its triggers alone and drops the rest (accepted, Jack, 2026-11-13).

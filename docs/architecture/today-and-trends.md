@@ -24,7 +24,10 @@ what training asks of the shell. Logs from the button, the keys (`HabitKeys`: Cm
 Log menu go through `TodayLogTarget`, which Today registers on; a bead flies only while its dial is in sight.
 
 **Today.** `ViceTracker` is Today, top to bottom: the menu and the day picker in one row that stays; the Day Dial; the
-day's line; a tally row per unarchived habit (`TallyRow`); the day's note; the session card; and Trends' strip. A past
+day's line; a tally row per unarchived habit (`TallyRow`); the day's note; the session card; and Trends' strip. A tile
+shows the day's total and logs nothing (Jack, 2026-12-11, round 27 call 1B: one way to log, the Log button, plus the
+coach): a tap opens the habit's entries (`/vices/:viceID/activities`), each opening the one editor; a long press (a
+secondary click on the Mac) offers Urge and, on an iPhone, Night out. A past
 day shows its own figures, meals and sessions. With no habit the hub keeps to the time and one tile offers to add one;
 with Train never set up the session card is one quiet line into Plan. `DayLine` (`lib/train/home/day_line.dart`) is the
 energy, protein and caffeine the day's meals give, opens the Food page on that day, and is not there when nothing is
@@ -33,7 +36,7 @@ logged. `TodaySession` (`training.md`) is the card. Training and the food log re
 
 `DayDial` (`lib/widgets/day_dial.dart`) is a 24-hour face with a bead per entry at its local wall-clock time. On its rim,
 in ink because colour means habits, `RimMark`s: a dot for each timed meal holding something with no bead of its own
-(`mealMarks`), and an arc for each session at its time and length, hollow until it is done (`sessionMarks`), filling in
+(`mealMarks`; a tap opens the meal's one editor, `changeMealFood`, or the Food page for one an older build logged), and an arc for each session at its time and length, hollow until it is done (`sessionMarks`), filling in
 when it is. A session's arc is drawn at least 12 minutes long and stops at midnight; dots move apart only as far as
 they need to be told apart, and one eaten during a session is cut out of its arc. Each mark is a `Semantics` button, a
 tap goes to whichever bead or mark is nearest within 44 pt, and marks pop in with the sweep as beads do. The beads of one
@@ -45,9 +48,18 @@ of its entries that day; a habit's later entries in one hour step out to the oth
 apart along the arc, never off it. The dial's side follows the window, never the space a keyboard leaves
 (`ViceTracker.dialSide`).
 
-The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) has up to eight wedges: the
-habits, More when they do not fit, then Food in ink, which opens `showFoodSheet`; Say it is the hub. Over a button at the
-foot of the screen it opens above, beside one in the rail (`fanPlace`). With no habit Log opens the food sheet at once.
+The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) is the app's one way to log,
+beside the coach. It has up to eight wedges: the habits, More when they do not fit, Workout in ink while Train is set up
+(`trainHomeProvider` has a value), then Food in ink, which opens `showFoodSheet`; Say it is the hub, about now or, under
+its own switch, earlier days (`claude-features.md`). Workout opens `WorkoutSheet` (`lib/train/home/workout_sheet.dart`),
+which offers what Train's home already does (`TrainActions`): each of today's sessions still to do, to start or mark done
+without the player; an owed one to make up; the movement snack while the plan has snacks; and, with nothing planned
+today and the coach usable, "Log a workout done", which opens the coach ready to type. With nothing to offer it goes to
+Plan. A hold on Log, on a habit's wedge or on More, and the urge sheet's "had one", all open the amount sheet through
+`TodayLogTarget.hold`, which Today registers. Over a button at the foot of the screen the fan opens above, beside one in
+the rail (`fanPlace`). With no habit and no Workout wedge, Log opens the food sheet at once. The Watch, the widgets,
+Control Centre, the menu bar, Siri and the daily notification's "Log something" stay: each is the same button on another
+device.
 
 Face, hand and beads are `CustomPainter`s; each bead is also a `Semantics` button opening its entry's editor,
 and a pointer tap goes to the nearest bead within 44 pt. Above 48 entries a day (`DialFace.mergeAbove`), each hour
