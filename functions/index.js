@@ -259,6 +259,7 @@ const CALLABLE = {
   maxInstances: 2,
   timeoutSeconds: 15,
   memory: '256MiB',
+  enforceAppCheck: true,
 };
 
 const noteCap = new DailyCap();

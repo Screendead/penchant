@@ -4,7 +4,8 @@
 Follow-up question), `writeWeekly` (Weekly review in words), `askJournal` (Ask your journal), `investigate` (Analyst),
 `writeLetter` (Letter), `tidyTags` (Tidy my tags), `readEntries` (Say it to log, Catch up), and `coachTalk`
 (Train's coach, 120 s and 1 GiB; `training.md`), each requiring
-sign-in and a verified, non-guest account (`permission-denied`; `verifiedCaller` in `functions/caller.js`: a true
+sign-in, a valid App Check token (`unauthenticated` without; `enforceAppCheck`, https://firebase.google.com/docs/app-check/cloud-functions)
+and a verified, non-guest account (`permission-denied`; `verifiedCaller` in `functions/caller.js`: a true
 `email_verified` claim, or an `apple.com` entry in the token's `firebase.identities`, since an email account that links
 Apple keeps its own unverified address while Firebase counts every Apple ID's email as verified,
 firebase.google.com/docs/auth/users), answering `failed-precondition` until the Anthropic federation is set, with its own `DailyCap`, and sharing
