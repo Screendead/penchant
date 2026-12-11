@@ -136,7 +136,8 @@ abstract interface class OneEvent {
   /// What [food] counts as, asked once or changed later: [size] of it is each
   /// of [habits]; it becomes the usual of each in [usual] and of no other,
   /// and the coach may not see the taps of each in [unshared]. A [meal] just
-  /// logged counts so too. Throws nothing.
+  /// logged counts so too, and so, at the first answer, does every meal of
+  /// the last week with an item of it. Throws nothing.
   Future<IntakeSave> answer(
     Food food, {
     required FoodCounts counts,

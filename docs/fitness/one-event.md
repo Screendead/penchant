@@ -138,7 +138,7 @@ the log is already made, and counted as above. The tracker's entry sheet and Sav
   the person did not tell the coach.
 - A `fix_meal` that replaces a tap's items keeps its counts and entries, on the item that stands for the tapped food (the
   same name, else the first), scaled as under Amounts. In any other meal an item of the same name keeps its own, and a new
-  one counts as its food does.
+  one counts as its food does, or by what it holds (Counting before anyone is asked).
 - `another` is an item's of `log_meal` alone: on `fix_meal`, or as anything but `true`, it is `shape`.
 - The server shows the new ones in the brief of every turn but a breach or a live one: the newest 12, a line each (when,
   what, kcal, protein, caffeine and alcohol), and any before them as a count with their totals. They are background: the
