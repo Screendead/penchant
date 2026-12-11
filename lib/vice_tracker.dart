@@ -135,6 +135,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     super.initState();
     _logTarget.add(_log);
     _logTarget.addUrge(_urge);
+    _logTarget.addHold(_record);
     _position.addListener(_onSheet);
     pinnedDay =
         PageStorage.maybeOf(context)?.readState(context, identifier: _storageID)
@@ -218,6 +219,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
   void dispose() {
     _logTarget.remove(_log);
     _logTarget.removeUrge(_urge);
+    _logTarget.removeHold(_record);
     _position.dispose();
     _sheet.dispose();
     _scroll.dispose();
@@ -704,7 +706,6 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             ...?allVices,
           ].where((Vice v) => v.id == night.viceID).firstOrNull;
     List<TileAction> tileActions(Vice vice) => <TileAction>[
-      TileAction(label: TallyRow.amountAction, onSelected: () => _record(vice)),
       TileAction(label: TallyRow.urgeAction, onSelected: () => _urge(vice)),
       if (nightOut != null && !vice.locked)
         TileAction(
@@ -797,7 +798,9 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
                   mark: markOf(vice),
                   total: entries == null ? null : totals[vice.id],
                   day: day,
-                  onLog: (Offset from) => _log(vice, from: from),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pushNamed('/vices/${vice.id}/activities'),
                   actions: tileActions(vice),
                   lineTotal: switch (vice.line?.period) {
                     null => null,

@@ -213,7 +213,6 @@ class TrendsDay extends ConsumerWidget {
                     mark: markOf(v),
                     total: entries == null ? null : totals[v.id] ?? 0,
                     day: day,
-                    onLog: null,
                   ),
               ],
             ),

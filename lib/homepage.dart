@@ -24,11 +24,13 @@ import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/food/ui/food_sheet.dart';
+import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/plan_place.dart';
 import 'package:tracker/train/home/train_host.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/home/train_shell.dart';
+import 'package:tracker/train/home/workout_sheet.dart';
 import 'package:tracker/train/progress/progress_place.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/ui/train_scaffold.dart';
@@ -36,7 +38,6 @@ import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/place_bar.dart';
-import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/penchant_mark.dart';
 
 class Homepage extends ConsumerStatefulWidget {
@@ -247,8 +248,13 @@ class ShellLog extends ConsumerWidget {
       onLog: (Vice vice, Offset from) =>
           ref.read(todayLogTargetProvider).log?.call(vice, from: from),
       onRecord: (Vice? vice) =>
-          RecordNewActivityDialog.show(context, initialViceID: vice?.id),
+          ref.read(todayLogTargetProvider).hold?.call(vice),
       onFood: () => unawaited(showFoodSheet(context)),
+      onWorkout: ref.watch(trainHomeProvider.select((h) => h.value == null))
+          ? null
+          : () => unawaited(
+              WorkoutSheet.show(context, TrainActions(ref, context)),
+            ),
       onSay: ref.watch(entryReaderProvider(EntryMode.now)) == null
           ? null
           : () => Navigator.of(context).pushNamed(EntryWordsPage.sayRoute),

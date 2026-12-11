@@ -15,8 +15,8 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder/urge_check_in.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
+import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
-import 'package:tracker/widgets/record_new_activity_dialog.dart';
 import 'package:tracker/widgets/undo_bar.dart';
 import 'package:tracker/widgets/urge_note_fields.dart';
 import 'package:tracker/writes/note_urge.dart';
@@ -116,13 +116,9 @@ class _UrgeSheetState extends ConsumerState<UrgeSheet> {
         describeUrge(widget.vice.name, urge.at, alwaysUse24HourFormat: h24),
       ),
     );
+    // Logged through the Log button, as if held on this habit.
     if (answered && outcome == UrgeOutcome.hadOne) {
-      unawaited(
-        RecordNewActivityDialog.show(
-          navigator.context,
-          initialViceID: widget.vice.id,
-        ),
-      );
+      ref.read(todayLogTargetProvider).hold?.call(widget.vice);
     }
   }
 
