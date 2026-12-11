@@ -21,6 +21,7 @@ import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/apply.dart';

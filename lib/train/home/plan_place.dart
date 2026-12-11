@@ -9,6 +9,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/store.dart' show coachStateProvider;
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/eating_page.dart';
@@ -390,6 +391,7 @@ class PlanPlace extends ConsumerWidget {
                             home.profile,
                             strengthDay: strengthDay,
                             intake: ref.read(coachStateProvider).value?.intake,
+                            bodyKg: ref.read(bodyKgProvider),
                           ),
                         ),
                       ),

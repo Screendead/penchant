@@ -18,6 +18,7 @@ import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
@@ -123,11 +124,7 @@ final recoveryInputsProvider = FutureProvider.autoDispose<RecoveryInputs?>((
   final DateTime today = ref.watch(todayProvider);
   final HealthSource source = ref.watch(healthSourceProvider);
   final Future<bool> connected = ref.watch(healthConnectedProvider.future);
-  final double? bodyKg = ref.watch(
-    trainingProfileProvider.select(
-      (AsyncValue<TrainingProfile?> p) => p.value?.bodyKg,
-    ),
-  );
+  final double? bodyKg = ref.watch(bodyKgProvider);
   final String? uid = ref.watch(
     userProvider.select((AsyncValue<User?> user) => user.value?.uid),
   );

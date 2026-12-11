@@ -19,6 +19,7 @@ import 'package:tracker/notes/follow_up.dart';
 import 'package:tracker/one_event/event_book.dart';
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/meal.dart';
+import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/model.dart';
 
@@ -82,6 +83,12 @@ List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
         name: 'penchant-food-$stamp.csv',
         mimeType: 'text/csv',
         contents: exportFoodCsv(data),
+      ),
+    if (data.weighIns.isNotEmpty)
+      ExportFile(
+        name: 'penchant-weigh-ins-$stamp.csv',
+        mimeType: 'text/csv',
+        contents: exportWeighInsCsv(data),
       ),
     for (final StoredDocument photo in data.coachPhotos)
       if (photo.data[openedPhotoField] case final Blob jpeg)
@@ -271,6 +278,39 @@ String exportFoodCsv(AccountData data) {
         ]),
       );
     }
+  }
+  return csv.toString();
+}
+
+const List<String> weighInsCsvHeader = <String>[
+  'weighed_at',
+  'kg',
+  'waist_cm',
+  'neck_cm',
+  'hips_cm',
+  'logged_via',
+  'weigh_in_id',
+];
+
+// One row per weigh-in, oldest first; one that will not open is left out.
+String exportWeighInsCsv(AccountData data) {
+  final List<(String, WeighIn)> rows = <(String, WeighIn)>[
+    for (final StoredDocument w in data.weighIns)
+      if (WeighIn.fromJson(w.data) case final WeighIn e) (w.id, e),
+  ]..sort(((String, WeighIn) a, (String, WeighIn) b) => a.$2.at.compareTo(b.$2.at));
+  final StringBuffer csv = StringBuffer()..write(_csvRow(weighInsCsvHeader));
+  for (final (String id, WeighIn e) in rows) {
+    csv.write(
+      _csvRow(<Object?>[
+        e.at.toIso8601String().substring(0, 16),
+        numberOut(e.kg),
+        _number(e.waistCm),
+        _number(e.neckCm),
+        _number(e.hipsCm),
+        e.via.name,
+        id,
+      ]),
+    );
   }
   return csv.toString();
 }
@@ -468,6 +508,7 @@ String exportJson(AccountData data, DateTime exportedAt) {
     'coachState': documents(data.coachState),
     'coachMessages': documents(data.coachMessages),
     'meals': documents(data.meals),
+    weighInsCollection: documents(data.weighIns),
     'coachPhotos': documents(<StoredDocument>[
       for (final StoredDocument photo in data.coachPhotos)
         (
