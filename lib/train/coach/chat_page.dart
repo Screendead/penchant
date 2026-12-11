@@ -1635,9 +1635,34 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
         ? null
         : _RowAction(
             label: 'Undo',
-            flush: mealDay != null,
+            flush: mealDay != null || took != null,
             onTap: _working ? null : () => _undo(widget.undo!),
           );
+    if (took != null) {
+      below.add(
+        Wrap(
+          spacing: 20,
+          children: <Widget>[
+            _RowAction(
+              label: CoachMealRow.another,
+              flush: true,
+              onTap: _working
+                  ? null
+                  : () => unawaited(
+                      sayEdit(
+                        ScaffoldMessenger.of(context),
+                        () => ref
+                            .read(oneEventProvider)
+                            .itWasAnotherEntry(widget.undo!),
+                        done: 'Logged as another',
+                      ),
+                    ),
+            ),
+            ?undo,
+          ],
+        ),
+      );
+    }
     if (mealDay != null) {
       return CoachMealRow(
         outcome: o,
@@ -1671,22 +1696,7 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
             label: _copied ? 'Link copied' : 'Copy link',
             onTap: () => _copy(link),
           ),
-        if (took != null)
-          _RowAction(
-            label: CoachMealRow.another,
-            onTap: _working
-                ? null
-                : () => unawaited(
-                    sayEdit(
-                      ScaffoldMessenger.of(context),
-                      () => ref
-                          .read(oneEventProvider)
-                          .itWasAnotherEntry(widget.undo!),
-                      done: 'Logged as another',
-                    ),
-                  ),
-          ),
-        ?undo,
+        if (took == null) ?undo,
       ],
     );
   }
