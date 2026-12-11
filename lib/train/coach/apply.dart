@@ -7,6 +7,7 @@
 import 'dart:convert';
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/event_desk.dart';
 import 'package:tracker/train/coach/actions.dart';
@@ -150,6 +151,34 @@ class _MealLog {
     _undo = null;
     return u;
   }
+
+  EventChange _logged = EventChange.none;
+
+  /// An entry of [habit] as `log_habit` gives it; null when the habit is
+  /// gone. [taken] are the taps earlier ones took.
+  EntryRecord? logHabit(String habit, LogHabit a, Iterable<String> taken) {
+    final EntryRecord? e = desk.logHabit(
+      habit,
+      a.amount,
+      a.day,
+      a.time,
+      another: a.another,
+      taken: taken,
+    );
+    final EventChange c = desk.take();
+    writes.addAll(c.meals);
+    entries.addAll(c.entries);
+    _logged = c;
+    day = a.day;
+    return e;
+  }
+
+  /// What the last `log_habit` did.
+  EventChange takeLogged() {
+    final EventChange c = _logged;
+    _logged = EventChange.none;
+    return c;
+  }
 }
 
 class _Refused implements Exception {
@@ -182,6 +211,7 @@ Applied applyActions({
   required List<SessionLog> logs,
   required String Function() newMessageId,
   Iterable<String> habits = const <String>[],
+  Iterable<String>? shared,
   CoachLoads? loads,
   LiveContext? live,
   bool inPounds = false,
@@ -208,6 +238,7 @@ Applied applyActions({
       menu,
       now,
       habits: habits,
+      shared: shared,
       loads: loads,
       live: live,
     );
@@ -248,9 +279,10 @@ Applied applyActions({
         log,
       );
       final MealUndo? meal = log.take();
+      final EventChange logged = log.takeLogged();
       final Map<String, Object?> changes = _changes(s, next);
       String? undo;
-      if ((changes.isNotEmpty || meal != null) &&
+      if ((changes.isNotEmpty || meal != null || !logged.isEmpty) &&
           a is! WeeklyVerdict &&
           a is! Commend) {
         undo = 'u${next.nextUndo}';
@@ -268,6 +300,7 @@ Applied applyActions({
               summary: summary,
               changes: changes,
               meal: meal,
+              logged: logged,
             ),
           ],
         );
@@ -470,6 +503,13 @@ MealWrite mealUndone(MealUndo undo, LoggedMeal? stored) {
 /// now stored. Throws [UndoRefused] `changed` as [mealUndone] does.
 EventChange besideUndone(MealUndo undo, EventDesk desk) {
   if (!desk.undo(undo.beside)) throw const UndoRefused('changed');
+  return desk.take();
+}
+
+/// What takes back a `log_habit`'s [logged] change, on a [desk] holding its
+/// entries as now stored. Throws [UndoRefused] `changed` as [mealUndone] does.
+EventChange loggedUndone(EventChange logged, EventDesk desk) {
+  if (!desk.undo(logged)) throw const UndoRefused('changed');
   return desk.take();
 }
 
@@ -962,11 +1002,63 @@ MealEntry _bare(MealEntry m) => m.copyWith(
             nextCoachQuestion: intake.nextCoachQuestion + 1,
             finishedAt: intake.finishedAt,
             reaskedAt: intake.reaskedAt,
+            stale: intake.stale,
           ),
         ),
         'Asked: ${question.text}',
         null,
       );
+
+    case MarkStale(:final List<String> answers):
+      final IntakeState intake = s.intake;
+      for (final String id in answers) {
+        final IntakeAnswer? given = intake.answers[id];
+        if (given == null || given.skipped) throw const _Refused('no_answer');
+      }
+      final Set<String> already = intake.staleIds;
+      if (answers.every(already.contains)) throw const _Refused('same');
+      return (
+        s.copyWith(
+          intake: intake.withStale(<String, DateTime>{
+            for (final MapEntry<String, DateTime> e in intake.stale.entries)
+              if (already.contains(e.key)) e.key: e.value,
+            for (final String id in answers)
+              if (!already.contains(id)) id: now,
+          }),
+        ),
+        answers.length == 1
+            ? 'Marked an answer out of date'
+            : 'Marked ${answers.length} answers out of date',
+        null,
+      );
+
+    case LogHabit(:final String habit, :final DateTime day):
+      if (!s.seesHabits) throw const _Refused('no_habits');
+      final List<Vice> named = <Vice>[
+        for (final Vice v in log.desk.habits ?? const <Vice>[])
+          if (!v.archived &&
+              !v.locked &&
+              v.name.toLowerCase() == habit.toLowerCase())
+            v,
+      ];
+      if (named.isEmpty) throw const _Refused('unknown_habit');
+      if (named.length > 1) throw const _Refused('same_name');
+      final Vice v = named.single;
+      // A meal in this reply that already counted it.
+      if (!a.another &&
+          log.entries.any(
+            (EntryChange c) =>
+                c.was == null &&
+                c.now?.habit == v.id &&
+                daysBetween(c.now!.at, day) == 0,
+          )) {
+        throw const _Refused('counted');
+      }
+      final EntryRecord? e = log.logHabit(v.id, a, <String>[
+        for (final UndoRecord u in s.undos) ...u.taken,
+      ]);
+      if (e == null) throw const _Refused('unknown_habit');
+      return (s, 'Logged ${v.unit.label(e.measure)} of ${v.name}', null);
 
     case Commend(:final String title, :final String text):
       final DateTime week = mondayOf(today);

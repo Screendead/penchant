@@ -198,6 +198,10 @@ class _MyAppState extends ConsumerState<MyApp> {
       if (ref.read(pendingCoachOpenProvider) == null) {
         _showPlace(TrainPlace.today);
       }
+      if (ref.read(pendingReaskOpenProvider)) {
+        ref.read(pendingReaskOpenProvider.notifier).clear();
+        navigatorKey.currentState?.pushNamed(IntakePage.reaskRoute);
+      }
     });
   }
 

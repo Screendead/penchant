@@ -79,6 +79,7 @@ class NudgeTap {
     this.checkInStrength,
     this.trainCheckLogID,
     this.coachTrigger,
+    this.reask = false,
   });
 
   final NudgeAction action;
@@ -91,6 +92,9 @@ class NudgeTap {
   /// A coach notice's turn: quiet or checkIn.
   final CoachTrigger? coachTrigger;
 
+  /// The intake's answers are due again.
+  final bool reask;
+
   @override
   bool operator ==(Object other) =>
       other is NudgeTap &&
@@ -100,7 +104,8 @@ class NudgeTap {
       other.checkIn == checkIn &&
       other.checkInStrength == checkInStrength &&
       other.trainCheckLogID == trainCheckLogID &&
-      other.coachTrigger == coachTrigger;
+      other.coachTrigger == coachTrigger &&
+      other.reask == reask;
 
   @override
   int get hashCode => Object.hash(
@@ -111,6 +116,7 @@ class NudgeTap {
     checkInStrength,
     trainCheckLogID,
     coachTrigger,
+    reask,
   );
 }
 
@@ -129,6 +135,7 @@ NudgeAction? nudgeActionFor(String? actionId, {String? payload}) =>
       _ when trainCheckOfPayload(payload) != null => NudgeAction.trainCheck,
       _ when trainSessionOfPayload(payload) != null => NudgeAction.train,
       _ when coachTriggerOfPayload(payload) != null => NudgeAction.train,
+      _ when payload == trainReaskPayload => NudgeAction.train,
       _logActionId => NudgeAction.log,
       _cleanActionId => NudgeAction.clean,
       _ when payload == _reviewPayload => NudgeAction.review,
@@ -150,6 +157,7 @@ NudgeTap? nudgeTapFor(String? actionId, {String? payload}) {
         : null,
     trainCheckLogID: trainCheckOfPayload(payload),
     coachTrigger: coachTriggerOfPayload(payload),
+    reask: payload == trainReaskPayload,
   );
 }
 
@@ -1020,6 +1028,7 @@ final dailyNudgeStartupProvider = FutureProvider<void>((Ref ref) async {
         if (tap.coachTrigger case final CoachTrigger trigger) {
           ref.read(pendingCoachOpenProvider.notifier).request(trigger);
         }
+        if (tap.reask) ref.read(pendingReaskOpenProvider.notifier).request();
       case NudgeAction.trainCheck:
         ref.read(pendingTrainOpenProvider.notifier).request();
         if (tap.trainCheckLogID case final String id) {

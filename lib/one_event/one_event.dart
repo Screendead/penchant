@@ -133,6 +133,11 @@ abstract interface class OneEvent {
   /// they were, and the meal gets its own. Null when it matched none.
   Future<EventEdit?> itWasAnother(String meal);
 
+  /// "It was another" for a `log_habit` whose [undo] record took taps: they
+  /// go back to what they were, and the coach's gets an entry of its own.
+  /// Null when it took none, or none is left.
+  Future<EventEdit?> itWasAnotherEntry(String undo);
+
   /// What [food] counts as, asked once or changed later: [size] of it is each
   /// of [habits]; it becomes the usual of each in [usual] and of no other,
   /// and the coach may not see the taps of each in [unshared]. A [meal] just

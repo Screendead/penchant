@@ -443,6 +443,46 @@ class EventDesk {
     return counted;
   }
 
+  /// An entry of [habit] the coach was told of, on [day] at [time] as a meal
+  /// keeps them: the taps it matches take its count, as an item's do, unless
+  /// it is [another]; else it is an entry of its own. [taken] are taps an
+  /// earlier one took. Null when the habit is gone or archived.
+  EntryRecord? logHabit(
+    String habit,
+    double amount,
+    DateTime day,
+    String? time, {
+    bool another = false,
+    Iterable<String> taken = const <String>[],
+  }) {
+    if (!_live(habit)) return null;
+    _claimed
+      ..clear()
+      ..addAll(taken);
+    final (DateTime at, bool known) = _when(
+      MealEntry(
+        day: day,
+        time: time,
+        text: '',
+        items: const <MealItem>[],
+        at: now,
+      ),
+    );
+    final HabitAmount h = HabitAmount(habit, amount);
+    final List<(EntryRecord, double)> taps = another
+        ? const <(EntryRecord, double)>[]
+        : _matching(h, at, known, tapsOnly: true);
+    for (final (EntryRecord e, double n) in taps) {
+      _matched.add((entry: e.id, habit: e.habit, at: e.at));
+      _claimed.add(e.id);
+      editEntry(e.counting(n));
+    }
+    if (taps.isNotEmpty) return _entries[taps.first.$1.id];
+    final EntryRecord made = _made(newEntryId(), h, at, LoggedVia.coach);
+    _put(made);
+    return made;
+  }
+
   // What [x] counts as by its food, else by what it holds while that was
   // never asked; null when neither says.
   List<HabitAmount>? _asOwn(MealItem x) =>
@@ -560,14 +600,18 @@ class EventDesk {
   List<(EntryRecord, double)> _matching(
     HabitAmount h,
     DateTime at,
-    bool known,
-  ) {
+    bool known, {
+    bool tapsOnly = false,
+  }) {
     Duration apart(EntryRecord e) => e.at.difference(at).abs();
     final List<EntryRecord> near = <EntryRecord>[
       for (final EntryRecord e in _entries.values)
         if (e.habit == h.habit &&
             !_claimed.contains(e.id) &&
             !isBeside(e.id, e.habit) &&
+            (!tapsOnly ||
+                (e.content.loggedVia != LoggedVia.coach &&
+                    e.content.loggedVia != LoggedVia.food)) &&
             (known ? apart(e) <= matchWithin : daysBetween(e.at, at) == 0) &&
             switch (_food[e.id]) {
               null => true,
@@ -929,6 +973,31 @@ class EventDesk {
       }
     }
     return true;
+  }
+
+  /// The taps a `log_habit` took, back to what [before] says they were, and
+  /// an entry of the coach's own for what they counted, at the first one's
+  /// time. Null when none of them is left.
+  EntryRecord? splitHabit(EventChange before) {
+    final List<EntryChange> taken = <EntryChange>[
+      for (final EntryChange c in before.entries)
+        if (c.was != null && c.now != null && _entries[c.id] != null) c,
+    ];
+    if (taken.isEmpty) return null;
+    final EntryRecord first = taken.first.now!;
+    double counted = 0;
+    for (final EntryChange c in taken) {
+      counted += c.now!.measure;
+      editEntry(_entries[c.id]!.counting(c.was!.measure));
+    }
+    final EntryRecord mine = _made(
+      newEntryId(),
+      HabitAmount(first.habit, countOf(counted)),
+      first.at,
+      LoggedVia.coach,
+    );
+    _put(mine);
+    return mine;
   }
 
   static EntryRecord _measured(EntryRecord e, EntryRecord as) =>

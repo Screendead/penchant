@@ -305,6 +305,12 @@ class FakeOneEvent implements OneEvent {
   }
 
   @override
+  Future<EventEdit?> itWasAnotherEntry(String undo) async {
+    calls.add('another entry $undo');
+    return event;
+  }
+
+  @override
   Future<IntakeSave> setShared(String habit, {required bool shared}) async {
     calls.add('share $habit $shared');
     return IntakeSave.saved;

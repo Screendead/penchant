@@ -14,7 +14,9 @@ IntakeCardState? intakeCardState(IntakeState s, DateTime now) {
   if (s.finishedAt == null) {
     return s.answers.isEmpty ? IntakeCardState.start : IntakeCardState.resume;
   }
-  return s.reaskDue(now) ? IntakeCardState.reask : null;
+  return s.reaskDue(now) || s.staleIds.isNotEmpty
+      ? IntakeCardState.reask
+      : null;
 }
 
 /// The card that starts the intake, picks it up again, or asks the "where

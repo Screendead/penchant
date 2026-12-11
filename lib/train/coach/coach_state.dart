@@ -479,13 +479,16 @@ class MealUndo {
     'createdAt': instantOut(createdAt),
     'was': ?was?.toJson(),
     'now': ?now,
-    if (beside.entries.isNotEmpty)
-      'entries': <Object?>[
-        for (final EntryChange e in beside.entries) e.toJson(),
-      ],
-    if (beside.meals.isNotEmpty)
+    ...changeOut(beside),
+  };
+
+  /// [c]'s entries, and the meals it changed as they were before.
+  static Map<String, Object?> changeOut(EventChange c) => <String, Object?>{
+    if (c.entries.isNotEmpty)
+      'entries': <Object?>[for (final EntryChange e in c.entries) e.toJson()],
+    if (c.meals.isNotEmpty)
       'taps': <Object?>[
-        for (final MealWrite m in beside.meals)
+        for (final MealWrite m in c.meals)
           if (m.was case final MealEntry was)
             <String, Object?>{
               'doc': m.id,
@@ -494,6 +497,11 @@ class MealUndo {
             },
       ],
   };
+
+  static EventChange changeIn(Map<String, Object?> m) => EventChange(
+    entries: listOf<EntryChange>(m['entries'], EntryChange.fromJson),
+    meals: listOf<MealWrite>(m['taps'], _tapIn),
+  );
 
   static MealWrite? _tapIn(Object? json) {
     final Map<String, Object?> m = mapIn(json);
@@ -518,10 +526,7 @@ class MealUndo {
       createdAt: at,
       was: was,
       now: textIn(m['now'], 64),
-      beside: EventChange(
-        entries: listOf<EntryChange>(m['entries'], EntryChange.fromJson),
-        meals: listOf<MealWrite>(m['taps'], _tapIn),
-      ),
+      beside: changeIn(m),
     );
   }
 }
@@ -545,6 +550,7 @@ class UndoRecord {
     required this.summary,
     required this.changes,
     this.meal,
+    this.logged = EventChange.none,
   });
 
   /// `u12`: the id an [ActionOutcome] points at.
@@ -564,7 +570,27 @@ class UndoRecord {
   /// The meal it logged, changed or deleted.
   final MealUndo? meal;
 
+  /// What a `log_habit` did to the entries, and to the taps' meals.
+  final EventChange logged;
+
+  /// The taps a `log_habit` took (docs/fitness/one-event.md), which no later
+  /// one takes again.
+  Iterable<String> get taken => <String>[
+    for (final EntryChange c in logged.entries)
+      if (c.was != null && c.now != null) c.id,
+  ];
+
   static final RegExp idPattern = RegExp(r'^u\d{1,6}$');
+
+  UndoRecord withLogged(EventChange to) => UndoRecord(
+    id: id,
+    at: at,
+    until: until,
+    summary: summary,
+    changes: changes,
+    meal: meal,
+    logged: to,
+  );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
@@ -573,6 +599,7 @@ class UndoRecord {
     'summary': summary,
     'changes': changes,
     'meal': ?meal?.toJson(),
+    if (!logged.isEmpty) 'logged': MealUndo.changeOut(logged),
   };
 
   static UndoRecord? fromJson(Object? json) {
@@ -586,7 +613,9 @@ class UndoRecord {
     if (at == null || until == null || summary == null) return null;
     final MealUndo? meal = MealUndo.fromJson(m['meal']);
     if (m['meal'] != null && meal == null) return null;
-    if (changes is! Map<String, Object?> || (changes.isEmpty && meal == null)) {
+    final EventChange logged = MealUndo.changeIn(mapIn(m['logged']));
+    if (changes is! Map<String, Object?> ||
+        (changes.isEmpty && meal == null && logged.isEmpty)) {
       return null;
     }
     return UndoRecord(
@@ -596,6 +625,7 @@ class UndoRecord {
       summary: summary,
       changes: changes,
       meal: meal,
+      logged: logged,
     );
   }
 }

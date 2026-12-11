@@ -12,11 +12,16 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/data/vice.dart';
+import 'package:tracker/formats.dart';
+import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/food/ui/event_flow.dart' show sayEdit;
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/chat_words.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -1398,7 +1403,8 @@ TrainGlyph _glyphFor(ActionOutcome o) {
     'record_retest' => TrainGlyph.progress,
     'end_session' => TrainGlyph.stop,
     'decide' => TrainGlyph.bolt,
-    'ask_intake' || 'remember' || 'forget' => TrainGlyph.coach,
+    'ask_intake' || 'remember' || 'forget' || 'mark_stale' => TrainGlyph.coach,
+    'log_habit' => TrainGlyph.progress,
     'schedule_check_in' || 'notify' => TrainGlyph.today,
     'log_meal' || 'fix_meal' || 'save_food' => TrainGlyph.food,
     'note_photo' => TrainGlyph.photo,
@@ -1555,8 +1561,41 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
         : null;
     final IntakeQuestion? q = widget.question;
     final IntakeAnswer? answered = q == null ? null : widget.answers[q.id];
+    // A habit entry that took a tap, while it still holds it.
+    final MatchedEntry? took =
+        o.applied &&
+            o.type == 'log_habit' &&
+            o.matched.isNotEmpty &&
+            widget.undo != null &&
+            (ref
+                    .watch(coachStateProvider)
+                    .value
+                    ?.undos
+                    .where((UndoRecord u) => u.id == widget.undo)
+                    .firstOrNull
+                    ?.taken
+                    .isNotEmpty ??
+                false)
+        ? o.matched.first
+        : null;
+    final String? tookName = took == null
+        ? null
+        : ref
+              .watch(viceListProvider)
+              .value
+              ?.where((Vice v) => v.id == took.habit)
+              .firstOrNull
+              ?.name;
 
     final List<Widget> below = <Widget>[
+      if (took != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            'Counted once.',
+            style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+          ),
+        ),
       if (hint != null)
         Padding(
           padding: const EdgeInsets.only(top: 2),
@@ -1611,7 +1650,12 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
     }
 
     return TrainChangeRow(
-      what: thing ?? outcomeLine(o),
+      what:
+          thing ??
+          (took == null
+              ? outcomeLine(o)
+              : 'Matched to your ${formatTime(took.at, alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}'
+                    '${tookName == null ? ' entry' : ' $tookName'}'),
       spoken: o.est ? o.summary : null,
       was: thing == null ? null : o.was,
       now: thing == null ? null : o.now,
@@ -1626,6 +1670,21 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
           _RowAction(
             label: _copied ? 'Link copied' : 'Copy link',
             onTap: () => _copy(link),
+          ),
+        if (took != null)
+          _RowAction(
+            label: CoachMealRow.another,
+            onTap: _working
+                ? null
+                : () => unawaited(
+                    sayEdit(
+                      ScaffoldMessenger.of(context),
+                      () => ref
+                          .read(oneEventProvider)
+                          .itWasAnotherEntry(widget.undo!),
+                      done: 'Logged as another',
+                    ),
+                  ),
           ),
         ?undo,
       ],
