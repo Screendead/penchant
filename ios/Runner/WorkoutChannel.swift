@@ -342,6 +342,9 @@ enum PlayerCues {
   static let alertBase = 7000
   static let alertCount = 12
   private static var alertIDs: [String] { (0..<alertCount).map { String(alertBase + $0) } }
+  // "Still going?" 30 minutes past a last step's planned end; apart from the
+  // step alerts, which are replaced on every trip to the background.
+  private static let stillGoingID = "7100"
 
   static func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
@@ -367,6 +370,7 @@ enum PlayerCues {
       }
     case "sessionEnd":
       cancelAlerts()
+      cancelStillGoing()
       guard #available(iOS 17.0, *) else { return result(nil) }
       Task { @MainActor in
         await TrainSessionActivity.end()
@@ -389,6 +393,20 @@ enum PlayerCues {
           UNNotificationRequest(identifier: alertIDs[i], content: content, trigger: trigger))
       }
       result(nil)
+    case "stillGoing":
+      cancelStillGoing()
+      if let at = date(args["at"]), at > Date(), let title = args["title"] as? String {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        if let body = args["body"] as? String { content.body = body }
+        content.sound = .default
+        content.threadIdentifier = "train-player"
+        content.interruptionLevel = .active
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false)
+        UNUserNotificationCenter.current().add(
+          UNNotificationRequest(identifier: stillGoingID, content: content, trigger: trigger))
+      }
+      result(nil)
     case "standing":
       TrainStanding.save(args["json"] as? String)
       result(nil)
@@ -402,6 +420,12 @@ enum PlayerCues {
     let center = UNUserNotificationCenter.current()
     center.removePendingNotificationRequests(withIdentifiers: alertIDs)
     center.removeDeliveredNotifications(withIdentifiers: alertIDs)
+  }
+
+  static func cancelStillGoing() {
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers: [stillGoingID])
+    center.removeDeliveredNotifications(withIdentifiers: [stillGoingID])
   }
 
   private static func date(_ value: Any?) -> Date? {
