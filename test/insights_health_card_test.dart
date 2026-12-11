@@ -82,6 +82,16 @@ void main() {
     expect(prefs.getInt(healthAskedVersionKey), healthReadTypesVersion);
   });
 
+  testWidgets('a set of types already asked for is not offered again, though '
+      'HealthKit still says it would ask', (WidgetTester tester) async {
+    _prefs(askedVersion: healthReadTypesVersion);
+    final FakeHealthSource health = _health(HealthRequestStatus.shouldRequest);
+    await _pump(tester, insightsOverrides(health: health, runner: _nothing));
+
+    expect(find.text(InsightsPage.askAgainLabel), findsNothing);
+    expect(health.authorizationRequests, 0);
+  });
+
   testWidgets('when HealthKit cannot tell, a device that never recorded the '
       'types it asked for is offered the sheet', (WidgetTester tester) async {
     _prefs();

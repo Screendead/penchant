@@ -73,12 +73,22 @@ const String healthAskedVersionKey = 'healthAskedVersion';
 
 /// Whether Health was connected before the app read a type it reads now, so
 /// the sheet would ask for the new ones. Never shows the sheet itself.
-/// HealthKit answers first; the version this device last asked for decides
-/// when HealthKit cannot tell.
+/// The version this device last asked for decides: a set already asked for is
+/// never asked for again, whatever HealthKit says, since HealthKit keeps
+/// answering that it should ask while any type stays undetermined. HealthKit
+/// can only say no more is needed.
 final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
   if (defaultTargetPlatform == TargetPlatform.macOS) return false;
   final HealthSource source = ref.watch(healthSourceProvider);
   if (!await ref.watch(healthConnectedProvider.future)) return false;
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if ((prefs.getInt(healthAskedVersionKey) ?? 1) >= healthReadTypesVersion) {
+      return false;
+    }
+  } catch (_) {
+    return false;
+  }
   HealthRequestStatus status;
   try {
     status = await source.requestStatus();
@@ -92,10 +102,7 @@ final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
       return false;
     case HealthRequestStatus.unknown:
       try {
-        if (!await source.isAvailable()) return false;
-        final SharedPreferences prefs = await SharedPreferences.getInstance();
-        return (prefs.getInt(healthAskedVersionKey) ?? 1) <
-            healthReadTypesVersion;
+        return await source.isAvailable();
       } catch (_) {
         return false;
       }

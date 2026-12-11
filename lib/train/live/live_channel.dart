@@ -189,6 +189,14 @@ class ChannelLiveWorkout implements LiveWorkout {
       await _call<bool>('requestAccess') ?? false;
 
   @override
+  Future<bool?> accessAnswer() async =>
+      switch (await _call<String>('accessAnswer')) {
+        'allowed' => true,
+        'refused' => false,
+        _ => null,
+      };
+
+  @override
   Future<void> publishToday(
     List<ScheduledSession> sessions, {
     required DateTime now,

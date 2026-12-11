@@ -321,7 +321,7 @@ reading stands 10 s on screen and is fresh for the coach for 30 s; zones split a
 title, kind, minutes, start, activity, stop ceiling and the maximum heart rate; at most 6, 4096 bytes, snacks left
 out) rides in the WatchConnectivity application context under the key `train`, beside the habits' `context`, whose
 version stays 1; `TrainWatch` publishes it when the coming sessions change and after local midnight. Both apps ask to
-share workouts and read heart rate and active energy at the first start from Train, never at launch.
+share workouts and read heart rate and active energy at the first start from Train, never at launch: a set apart from Insights' reads, so one more Health sheet the first time, and none after (HealthKit shows only undetermined types). The Watch page reads the share answer without asking (`accessAnswer`), so its Allow button shows only while workouts were never answered or were refused.
 `tools/watch-model.test.sh` covers Train's model too (not run by CI). None of it is yet proven on a device.
 
 **After a session** (`DebriefPage(logId:, celebrate:)`, `lib/train/debrief/`, `test/train_debrief_test.dart`). One
