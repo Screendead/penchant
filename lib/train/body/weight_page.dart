@@ -67,6 +67,7 @@ class WeightWords {
       'Apple Health shows here too.';
   static const String all = 'Every weigh-in';
   static const String tapeShort = 'tape';
+  static const String earlier = 'Earlier weigh-ins';
 }
 
 class WeightPage extends ConsumerStatefulWidget {
@@ -82,6 +83,10 @@ class WeightPage extends ConsumerStatefulWidget {
 
 class _WeightPageState extends ConsumerState<WeightPage> {
   WeightRange _range = WeightRange.quarter;
+  bool _everyOne = false;
+
+  /// Weigh-ins listed before "Earlier weigh-ins".
+  static const int _listed = 10;
 
   @override
   Widget build(BuildContext context) {
@@ -209,11 +214,24 @@ class _WeightPageState extends ConsumerState<WeightPage> {
             child: TrainRows(
               inset: 16,
               children: <Widget>[
-                for (final LoggedWeighIn w in weighIns)
+                for (final LoggedWeighIn w in weighIns.take(
+                  _everyOne ? weighIns.length : _listed,
+                ))
                   _WeighInRow(weighIn: w, today: widget.today, pounds: pounds),
               ],
             ),
           ),
+          if (!_everyOne && weighIns.length > _listed) ...<Widget>[
+            const SizedBox(height: DialSpace.xs),
+            Center(
+              child: TrainButton(
+                label: WeightWords.earlier,
+                kind: TrainButtonKind.quiet,
+                expand: false,
+                onPressed: () => setState(() => _everyOne = true),
+              ),
+            ),
+          ],
         ],
         const SizedBox(height: DialSpace.xl),
       ],
@@ -362,8 +380,10 @@ class WeightChart extends StatelessWidget {
   static const double plotHeight = 200;
   static const double _gap = 8;
 
+  // Days from the first point: fl_chart labels multiples of the interval
+  // from 0, so from the first point they fall where they are meant to.
   double _x(DateTime at) =>
-      at.millisecondsSinceEpoch / Duration.millisecondsPerDay;
+      at.difference(points.first.at).inMinutes / Duration.minutesPerDay;
 
   double _y(double kg) => pounds ? kg / kgPerPound : kg;
 
@@ -386,8 +406,8 @@ class WeightChart extends StatelessWidget {
     final double minY = (low / step).floor() * step;
     final double maxY = math.max((high / step).ceil() * step, minY + step);
 
-    final double firstX = _x(points.first.at);
-    final double lastX = math.max(_x(points.last.at), firstX + 1);
+    const double firstX = 0;
+    final double lastX = math.max(_x(points.last.at), 1);
     final DateFormat dates =
         range == WeightRange.month || range == WeightRange.quarter
         ? DateFormat.MMMd(formatLocale)
@@ -426,6 +446,7 @@ class WeightChart extends StatelessWidget {
               math.min(4, width ~/ (dateWidth * 1.6)),
             );
             final double span = lastX - firstX;
+            final double every = span / (labels - 1);
             return LineChart(
               duration: trainStill(context)
                   ? Duration.zero
@@ -467,25 +488,30 @@ class WeightChart extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: foot,
-                      interval: span / (labels - 1),
+                      interval: every,
                       getTitlesWidget: (double v, TitleMeta meta) =>
-                          SideTitleWidget(
-                            meta: meta,
-                            fitInside: SideTitleFitInsideData.fromTitleMeta(
-                              meta,
-                              distanceFromEdge: 0,
-                            ),
-                            child: Text(
-                              dates.format(
-                                DateTime.fromMillisecondsSinceEpoch(
-                                  (v * Duration.millisecondsPerDay).round(),
-                                ),
+                          ((v / every) - (v / every).round()).abs() > 0.01
+                          ? const SizedBox.shrink()
+                          : SideTitleWidget(
+                              meta: meta,
+                              fitInside: SideTitleFitInsideData.fromTitleMeta(
+                                meta,
+                                distanceFromEdge: 0,
                               ),
-                              style: axis,
-                              maxLines: 1,
-                              softWrap: false,
+                              child: Text(
+                                dates.format(
+                                  points.first.at.add(
+                                    Duration(
+                                      minutes: (v * Duration.minutesPerDay)
+                                          .round(),
+                                    ),
+                                  ),
+                                ),
+                                style: axis,
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
                             ),
-                          ),
                     ),
                   ),
                 ),

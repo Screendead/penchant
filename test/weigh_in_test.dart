@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/train/body/body_fat.dart';
+import 'package:tracker/train/body/coach_body.dart';
 import 'package:tracker/train/body/weigh_in_notice.dart';
 import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/body/weight_trend.dart';
@@ -175,5 +176,61 @@ void main() {
       );
       expect(nudgeActionFor('weigh-in-later', payload: weighInPayload), isNull);
     });
+  });
+
+  test('the coach gets the body block functions/coach_talk.test.js sends', () {
+    expect(
+      coachBodyJson(
+        newestFirst: <LoggedWeighIn>[
+          LoggedWeighIn(
+            WeighIn(
+              at: DateTime(2026, 12, 7, 8, 12),
+              kg: 82.4,
+              waistCm: 90,
+              neckCm: 38,
+            ),
+            id: 'b',
+            createdAt: DateTime(2026, 12, 7, 8, 12),
+          ),
+          _w('a', DateTime(2026, 11, 30, 8, 5), 83.1),
+        ],
+        today: DateTime(2026, 12, 9, 18),
+        tape: BodyFatEstimate(
+          pct: 19.93,
+          at: DateTime(2026, 12, 7, 8, 12),
+          method: BodyFatMethod.tape,
+        ),
+      ),
+      <String, Object?>{
+        'weighIns': <Object?>[
+          <String, Object?>{
+            'at': '2026-12-07T08:12',
+            'kg': 82.4,
+            'waistCm': 90.0,
+            'neckCm': 38.0,
+          },
+          <String, Object?>{'at': '2026-11-30T08:05', 'kg': 83.1},
+        ],
+        'weeks': <Object?>[
+          <String, Object?>{
+            'weekStart': '2026-11-30',
+            'meanKg': 83.1,
+            'count': 1,
+          },
+          <String, Object?>{
+            'weekStart': '2026-12-07',
+            'meanKg': 82.4,
+            'count': 1,
+          },
+        ],
+        'fat': <Object?>[
+          <String, Object?>{
+            'pct': 19.9,
+            'date': '2026-12-07',
+            'method': 'tape',
+          },
+        ],
+      },
+    );
   });
 }

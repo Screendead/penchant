@@ -37,7 +37,7 @@ String weighNumber(double kg, {required bool pounds}) =>
 String tapeLabel(Tape t, NavySex? sex) => switch (t) {
   Tape.waist when sex == NavySex.female => 'Waist at its narrowest',
   Tape.waist => 'Waist at the navel',
-  Tape.neck => 'Neck, just below the Adam’s apple',
+  Tape.neck => 'Neck, just below the voice box',
   Tape.hips => 'Hips at their widest',
 };
 

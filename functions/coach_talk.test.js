@@ -315,6 +315,7 @@ test('the reply schema is a union of one closed object per action', () => {
       'credit_workout', 'commit',
       'set_block', 'record_retest',
       'end_session', 'decide',
+      'log_weight',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);
@@ -323,10 +324,12 @@ test('the reply schema is a union of one closed object per action', () => {
 test('the tools are one per action the model may take, the reads and the photos, standing alone', () => {
   const names = talk.TOOLS3.map((t) => t.name);
   const actions = talk.REPLY_SCHEMA.properties.actions.items.anyOf.map((a) => a.properties.type.const);
-  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in'), ...READS, 'see_photos']);
+  const older = actions.filter((t) => t !== 'schedule_check_in' && t !== 'log_weight');
+  assert.deepEqual(names, [...older, ...READS, 'see_photos']);
+  assert.deepEqual(talk.TOOLS6.map((t) => t.name), [...older, 'log_weight', ...READS, 'see_photos']);
   const food = ['fix_meal', 'save_food', 'note_photo', 'see_photos'];
   assert.deepEqual(talk.TOOLS.map((t) => t.name), names.filter((n) => !food.includes(n)));
-  for (const t of [...talk.TOOLS, ...talk.TOOLS3]) {
+  for (const t of [...talk.TOOLS, ...talk.TOOLS3, ...talk.TOOLS6]) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
     assert.ok(!('type' in t.input_schema.properties), t.name);
@@ -820,6 +823,44 @@ test('creatine is kept only by an app with train5, and the guide says how to log
   assert.deepEqual(now.turn.types, ['log_meal']);
   assert.ok(GUIDES5.food.rules.startsWith(GUIDES4.food.rules) && !GUIDES5.food.rules.includes('<!--'));
   assert.ok(GUIDES5.food.rules.includes('creatineG') && !GUIDES4.food.rules.includes('creatineG'));
+});
+
+const T6 = ['train2', 'train3', 'train4', 'train5', 'train6'];
+const body = () => ({
+  weighIns: [{ at: '2026-12-07T08:12', kg: 82.4, waistCm: 90, neckCm: 38 }, { at: '2026-11-30T08:05', kg: 83.1 }],
+  weeks: [{ weekStart: '2026-11-30', meanKg: 83.1, count: 1 }, { weekStart: '2026-12-07', meanKg: 82.4, count: 1 }],
+  fat: [{ pct: 19.9, date: '2026-12-07', method: 'tape' }],
+});
+
+test('log_weight is offered to, and kept by, only an app with train6', async () => {
+  const weigh = { kg: 82.4, waistCm: 90, neckCm: 38, at: '2026-12-09T07:40' };
+  const old = await turnOf(food({ caps: ['train2', 'train3', 'train4', 'train5'] }), [use('a', 'log_weight', weigh)]);
+  assert.deepEqual(old.turn.types, []);
+  assert.match(old.results(1)[0], /^Refused: needs_update \(their app is older and cannot keep a weigh-in/);
+  assert.ok(!old.sent[0].tools.some((t) => t.name === 'log_weight'));
+  const now = await turnOf(food({ caps: T6 }), [
+    use('a', 'log_weight', weigh),
+    use('b', 'log_weight', { kg: 82, at: '2026-12-09T18:30' }),
+    use('c', 'log_weight', { kg: 82, at: '2026-12-01T08:00' }),
+    use('d', 'log_weight', { kg: 900 }),
+  ]);
+  assert.ok(now.sent[0].tools.some((t) => t.name === 'log_weight'));
+  assert.deepEqual(now.turn.types, ['log_weight']);
+  assert.equal(now.results(1)[0], 'Accepted.');
+  assert.match(now.results(1)[1], /^Refused: future/);
+  assert.match(now.results(1)[2], /^Refused: too_old \(more than 6 days back\)/);
+  assert.match(now.results(1)[3], /^Refused: shape/);
+});
+
+test('weigh-ins and body fat reach the brief only from an app with train6', () => {
+  assert.equal(talk.validInput(food({ caps: ['train2', 'train3', 'train4', 'train5'], body: body() })), null);
+  const input = food({ caps: T6, body: body() });
+  assert.ok(talk.validInput(input));
+  const sent = JSON.stringify(talk.messageRequest(input));
+  assert.match(sent, /Their weigh-ins, newest first/);
+  assert.match(sent, /82.4 kg \(waist 90, neck 38 cm\)/);
+  assert.match(sent, /about 19.9% on Mon 2026-12-07, from a tape measure by the US Navy formula/);
+  assert.equal(talk.validInput(food({ caps: T6, body: { ...body(), fat: [{ pct: 80, date: '2026-12-07', method: 'tape' }] } })), null);
 });
 
 test('a food saved and eaten in one turn gives the totals, the meal\'s and the day\'s', async () => {

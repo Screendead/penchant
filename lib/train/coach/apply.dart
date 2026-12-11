@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/event_desk.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
@@ -54,6 +56,7 @@ class Applied {
     this.extra, [
     this.meals = const <MealWrite>[],
     this.entries = const <EntryChange>[],
+    this.weighIns = const <WeighInWrite>[],
   ]);
 
   final CoachState state;
@@ -65,6 +68,9 @@ class Applied {
 
   /// The tracker's entries those meals count as, in order, made before them.
   final List<EntryChange> entries;
+
+  /// The weigh-ins log_weight made, written once [state] is.
+  final List<WeighInWrite> weighIns;
 }
 
 /// The food log as a reply's actions change it: several may fix one meal.
@@ -188,9 +194,11 @@ Applied applyActions({
   Map<String, LoggedMeal> meals = const <String, LoggedMeal>{},
   String Function()? newMealId,
   EventDesk? desk,
+  String Function()? newWeighInId,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
+  final List<WeighInWrite> weighIns = <WeighInWrite>[];
   final List<ExtraMessage> extra = <ExtraMessage>[];
   final _MealLog log = _MealLog(
     meals,
@@ -228,6 +236,30 @@ Applied applyActions({
             _ when stateless == 'energy' => _energyHint(a),
             _ => null,
           },
+        ),
+      );
+      continue;
+    }
+    // A weigh-in is its own document, never the coach state's, and the
+    // editor takes it back, so it has no undo.
+    if (a is LogWeight) {
+      final WeighIn w = a.weighIn(now);
+      weighIns.add(
+        WeighInWrite(
+          (newWeighInId ?? newMessageId)(),
+          createdAt: w.at,
+          creates: true,
+          entry: w,
+        ),
+      );
+      outcomes.add(
+        ActionOutcome(
+          type: a.type,
+          applied: true,
+          summary:
+              'Logged a weigh-in: ${w.kg.toStringAsFixed(1)} kg, '
+              '${dateWords(w.at)} ${w.at.hour.toString().padLeft(2, '0')}:'
+              '${w.at.minute.toString().padLeft(2, '0')}',
         ),
       );
       continue;
@@ -301,7 +333,14 @@ Applied applyActions({
       );
     }
   }
-  return Applied(_pruned(s, now), outcomes, extra, log.writes, log.entries);
+  return Applied(
+    _pruned(s, now),
+    outcomes,
+    extra,
+    log.writes,
+    log.entries,
+    weighIns,
+  );
 }
 
 CoachState _pruned(CoachState s, DateTime now) {
@@ -1269,6 +1308,10 @@ MealEntry _bare(MealEntry m) => m.copyWith(
 
     case Decide():
       throw const _Refused('no_breach');
+
+    // applyActions writes it before this is reached.
+    case LogWeight():
+      throw StateError('a weigh-in is not the coach state');
 
     case RefusedAction(:final String reason):
       throw _Refused(reason);

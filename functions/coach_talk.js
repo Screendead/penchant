@@ -9,7 +9,7 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, train4, train5, turn } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, turn } = require('./coach/brief.js');
 const {
   AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
 } = require('./coach/food.js');
@@ -309,6 +309,12 @@ const LOG_MEAL4 = action('log_meal', {
 }, ['day', 'text', 'items']);
 const ACTIONS3 = ACTIONS.flatMap((a) => (typeOf(a) === 'log_meal' ? FOOD_ACTIONS : [a]));
 const ACTIONS4 = ACTIONS3.map((a) => (typeOf(a) === 'log_meal' ? LOG_MEAL4 : a));
+// What an app with train6 may be sent besides.
+const num = { type: 'number' };
+const LOG_WEIGHT = action('log_weight', { kg: num, waistCm: num, neckCm: num, hipsCm: num, at: str }, ['kg']);
+const ACTIONS6 = [...ACTIONS4, LOG_WEIGHT];
+// A weigh-in's bounds, as lib/train/body/weigh_in.dart's.
+const WEIGH_BOUNDS = { kg: [20, 400], waistCm: [40, 250], neckCm: [20, 80], hipsCm: [50, 250] };
 
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
@@ -340,6 +346,10 @@ const FOOD_WORDS = {
   save_food: `Save a food by name, replacing one of that name. nutrients are the figures for basis g or ml of it: 100 from a per-100 column, else the serving the label prints them for. Keys, each in the unit it ends in: ${KEYS.join(', ')}; or, as the label prints it, kj, sodiumMg, totalCarbG (US Total Carbohydrate, fibre included), abv (% vol). serving and pack are sizes in the food's unit. photo is the label's id.`,
   note_photo: 'Say what a photo shows, for their album: 120 characters.',
   see_photos: 'See up to 4 photos from their album again, by id. Call it before anything else in the turn, and only when the words about a photo are not enough.',
+};
+
+const WEIGHT_WORDS = {
+  log_weight: 'Log a weigh-in they tell you: kg, 20 to 400 (convert pounds or stones), and waistCm, neckCm and hipsCm only when they give a tape measurement. at is when they weighed (yyyy-MM-ddTHH:mm, up to 6 days back), left out for just now.',
 };
 
 const FOOD_WORDS4 = {
@@ -394,7 +404,10 @@ const SEE_PHOTOS = {
 };
 const TOOLS3 = [...actionTools(ACTIONS3, { ...TOOL_WORDS, ...FOOD_WORDS }), ...readTools([TRAIN3]), SEE_PHOTOS];
 const TOOLS4 = [...actionTools(ACTIONS4, { ...TOOL_WORDS, ...FOOD_WORDS4 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
-const toolsFor = (input) => (train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
+const TOOLS6 = [
+  ...actionTools(ACTIONS6, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WEIGHT_WORDS }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS,
+];
+const toolsFor = (input) => (train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
 
 // The reply's shape as a JSON schema: a union of one closed object per
 // action. Not sent (messageRequest says why); kept as the shape's one
@@ -404,7 +417,7 @@ const REPLY_SCHEMA = {
   $defs: DEFS,
   properties: {
     message: { type: 'string' },
-    actions: { type: 'array', items: { anyOf: ACTIONS4 } },
+    actions: { type: 'array', items: { anyOf: ACTIONS6 } },
   },
   required: ['message', 'actions'],
   additionalProperties: false,
@@ -590,6 +603,29 @@ const ALBUM_KEYS = {
   kind: S.oneOf(PHOTO_KINDS),
   note: S.str(120),
 };
+
+// Weigh-ins, the weeks' means and body-fat estimates (train6).
+const WEIGH_IN = S.obj(
+  {
+    at: S.str(16, { pattern: BUSY_STAMP }),
+    kg: S.num(20, 400),
+    waistCm: S.num(40, 250),
+    neckCm: S.num(20, 80),
+    hipsCm: S.num(50, 250),
+  },
+  ['at', 'kg'],
+);
+const BODY_IN = S.obj({
+  weighIns: S.arr(WEIGH_IN, 8),
+  weeks: S.arr(
+    S.obj({ weekStart: S.str(10, { pattern: DAY }), meanKg: S.num(20, 400), count: S.int(1, 100) }, ['weekStart', 'meanKg']),
+    12,
+  ),
+  fat: S.arr(
+    S.obj({ pct: S.num(2, 60), date: S.str(10, { pattern: DAY }), method: S.oneOf(['tape', 'scale']) }, ['pct', 'date', 'method']),
+    2,
+  ),
+});
 
 const REQUEST = S.obj(
   {
@@ -954,10 +990,12 @@ const REQUEST = S.obj(
     album: S.arr(S.obj(ALBUM_KEYS, ['id', 'day']), 60),
     photos: S.arr(S.obj({ ...ALBUM_KEYS, data: { t: 'jpeg' } }, ['id', 'day', 'data']), MAX_PHOTOS),
     again: S.oneOf([true]),
+    body: BODY_IN,
   },
   ['v', 'triggers', 'now', 'menu'],
 );
 const REQUEST4 = { ...REQUEST, keys: { ...REQUEST.keys, food: FOOD4_IN } };
+
 
 // A turn the player asks because a session bound broke.
 function isBreachTurn(input) {
@@ -1025,6 +1063,7 @@ function validInput(data) {
   if (data.triggers.length === 0) return null;
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
   if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
+  if (!train6(data) && data.body !== undefined) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
   if (new Set((data.photos || []).map((p) => p.id)).size !== (data.photos || []).length) return null;
   if (isBreachTurn(data) && data.live?.breach == null) return null;
@@ -1349,6 +1388,10 @@ function readsAs(a) {
     case 'save_food':
     case 'note_photo':
       return foodReads(a, (d) => dayOf(d) != null, (t) => typeof t === 'string' && TIME.test(t));
+    case 'log_weight':
+      return Object.entries(WEIGH_BOUNDS).every(([k, [min, max]]) => (a[k] == null && k !== 'kg') ||
+        (typeof a[k] === 'number' && Number.isFinite(a[k]) && a[k] >= min && a[k] <= max)) &&
+        (a.at == null || (typeof a.at === 'string' && BUSY_STAMP.test(a.at) && dayOf(a.at.slice(0, 10)) != null));
     case 'remember':
       return text(a.note, 200) != null && MEMORY_TOPICS.includes(a.topic);
     case 'forget':
@@ -1486,9 +1529,9 @@ function stepAt(ref, index, context) {
 // plan's specs by ref (specs, a Map).
 function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
-  if (!ACTIONS3.some((s) => typeOf(s) === a.type)) return 'unknown_type';
+  if (!ACTIONS6.some((s) => typeOf(s) === a.type)) return 'unknown_type';
   if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a)) ||
-    (!train5(context) && usesTrain5(a))) return 'needs_update';
+    (!train5(context) && usesTrain5(a)) || (!train6(context) && a.type === 'log_weight')) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -1571,6 +1614,13 @@ function checkTurnAction(a, menu, now, context = {}) {
     }
     case 'save_food':
       return figuresRefusal(a)?.[0] ?? null;
+    case 'log_weight': {
+      if (a.at == null) return null;
+      const day = dayOf(a.at.slice(0, 10));
+      if (daysBetween(today, day) > 0 || (daysBetween(today, day) === 0 && a.at.slice(11) > now.time)) return 'future';
+      if (daysBetween(day, today) > 6) return 'too_old';
+      return null;
+    }
     case 'weekly_verdict': {
       const week = dayOf(a.week);
       if (weekdayIndex(week) !== 0) return 'week_start';
@@ -1760,6 +1810,11 @@ const HINTS = {
 // the kg it gave.
 function hintFor(why, a, menu, context) {
   if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
+  if (why === 'needs_update' && a?.type === 'log_weight') {
+    return 'their app is older and cannot keep a weigh-in: tell them to log it in the app once they update it';
+  }
+  if (a?.type === 'log_weight' && why === 'shape') return WEIGHT_WORDS.log_weight;
+  if (a?.type === 'log_weight' && why === 'too_old') return 'more than 6 days back';
   if (why === 'needs_update' && isObject(a) && train3(context) && usesTrain5(a)) {
     return 'their app is older and cannot keep creatine: leave creatineG out, and tell them it will count once they update the app';
   }
@@ -2037,6 +2092,7 @@ module.exports = {
   TOOLS,
   TOOLS3,
   TOOLS4,
+  TOOLS6,
   checkTurnAction,
   checkTurnReply,
   coachTalk,

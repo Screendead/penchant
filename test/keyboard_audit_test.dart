@@ -47,6 +47,11 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_sheet.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/widgets/strength_field.dart';
 import 'package:tracker/data/habit_strength.dart';
@@ -756,6 +761,48 @@ void main() {
           _Field('weight', _plain(find.byType(TextField).last)),
         ],
         action: find.widgetWithText(TrainButton, TrainAboutPage.save),
+      ),
+    );
+  });
+
+  testWidgets('a weigh-in', (WidgetTester tester) async {
+    final Finder tape = find.byType(Switch);
+    _report(
+      await _audit(
+        tester,
+        surface: 'a weigh-in',
+        open: (WidgetTester t) => _openRoute(t, <Override>[
+          userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+          weighInsProvider.overrideWithValue(
+            const AsyncData<List<LoggedWeighIn>>(<LoggedWeighIn>[]),
+          ),
+          coachStateProvider.overrideWithValue(
+            AsyncData<CoachState?>(
+              CoachState(
+                intake: IntakeState(
+                  answers: <String, IntakeAnswer>{
+                    sexId: IntakeAnswer(
+                      at: DateTime(2026, 12),
+                      choices: const <String>[sexFemale],
+                    ),
+                  },
+                ),
+              ),
+            ),
+          ),
+        ], (BuildContext c) => showWeighInSheet(c)),
+        fields: <_Field>[
+          _Field(
+            'weight',
+            _plain(find.byKey(const ValueKey<String>('weigh-in-kg'))),
+          ),
+          for (final String t in <String>['waist', 'hips', 'neck'])
+            _Field(
+              t,
+              _after(tape, find.byKey(ValueKey<String>('weigh-in-$t'))),
+            ),
+        ],
+        action: find.widgetWithText(TrainButton, WeighInWords.save),
       ),
     );
   });

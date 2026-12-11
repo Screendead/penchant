@@ -3325,6 +3325,79 @@
         "no_breach",
         null
       ]
+    },
+    {
+      "name": "weigh-ins",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6"
+        ]
+      },
+      "reply": {
+        "message": "Logged.",
+        "actions": [
+          {
+            "type": "log_weight",
+            "kg": 82.4,
+            "waistCm": 90,
+            "neckCm": 38,
+            "at": "2026-12-09T07:40"
+          },
+          {
+            "type": "log_weight",
+            "kg": 82
+          },
+          {
+            "type": "log_weight",
+            "kg": 82,
+            "at": "2026-12-09T18:30"
+          },
+          {
+            "type": "log_weight",
+            "kg": 82,
+            "at": "2026-12-02T08:00"
+          },
+          {
+            "type": "log_weight",
+            "kg": 82,
+            "at": "2026-12-03T08:00"
+          },
+          {
+            "type": "log_weight",
+            "kg": 900
+          },
+          {
+            "type": "log_weight",
+            "kg": 82,
+            "waistCm": 300
+          },
+          {
+            "type": "log_weight",
+            "kg": 82,
+            "at": "2026-12-09 07:40"
+          },
+          {
+            "type": "log_weight",
+            "waistCm": 90
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "future",
+        "too_old",
+        null,
+        "shape",
+        "shape",
+        "shape",
+        "shape"
+      ]
     }
   ],
   "request": {

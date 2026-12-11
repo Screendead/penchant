@@ -5,6 +5,7 @@
 // the checks against the stored plan, memory and ledger are the applier's.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
@@ -85,6 +86,7 @@ sealed class CoachAction {
     'record_retest',
     'end_session',
     'decide',
+    'log_weight',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -119,6 +121,7 @@ sealed class CoachAction {
       'record_retest' => RecordRetest._read(m),
       'end_session' => EndSession._read(m),
       'decide' => Decide._read(m),
+      'log_weight' => LogWeight._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -1230,6 +1233,88 @@ final class RecordRetest extends CoachAction {
   }
 }
 
+/// A weigh-in the person told the coach (training.md, "Weigh-ins"); [at]
+/// absent for just now.
+final class LogWeight extends CoachAction {
+  const LogWeight({
+    required this.kg,
+    this.waistCm,
+    this.neckCm,
+    this.hipsCm,
+    this.at,
+  });
+
+  final double kg;
+  final double? waistCm;
+  final double? neckCm;
+  final double? hipsCm;
+  final DateTime? at;
+
+  /// How far back a weigh-in may be placed, in days.
+  static const int backDays = 6;
+
+  @override
+  String get type => 'log_weight';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'kg': kg,
+    'waistCm': ?waistCm,
+    'neckCm': ?neckCm,
+    'hipsCm': ?hipsCm,
+    if (at case final DateTime t)
+      'at':
+          '${dayKey(t)}T${t.hour.toString().padLeft(2, '0')}:'
+          '${t.minute.toString().padLeft(2, '0')}',
+  };
+
+  WeighIn weighIn(DateTime now) => WeighIn(
+    at: at ?? DateTime(now.year, now.month, now.day, now.hour, now.minute),
+    kg: kg,
+    waistCm: waistCm,
+    neckCm: neckCm,
+    hipsCm: hipsCm,
+    via: WeighInVia.coach,
+  );
+
+  static LogWeight? _read(Map<String, Object?> m) {
+    final double? kg = boundedKg(m['kg']);
+    if (kg == null) return null;
+    final Map<Tape, double?> cm = <Tape, double?>{};
+    for (final Tape t in Tape.values) {
+      final Object? given = m[t.field];
+      if (given == null) continue;
+      final double? v = t.bounded(given);
+      if (v == null) return null;
+      cm[t] = v;
+    }
+    DateTime? at;
+    if (m['at'] != null) {
+      final Object? raw = m['at'];
+      final RegExpMatch? match = raw is String
+          ? ScheduleCheckIn.atPattern.firstMatch(raw)
+          : null;
+      final DateTime? day = match == null ? null : parseDayKey(match[1]!);
+      if (day == null) return null;
+      at = DateTime(
+        day.year,
+        day.month,
+        day.day,
+        int.parse(match![2]!),
+        int.parse(match[3]!),
+      );
+    }
+    return LogWeight(
+      kg: kg,
+      waistCm: cm[Tape.waist],
+      neckCm: cm[Tape.neck],
+      hipsCm: cm[Tape.hips],
+      at: at,
+    );
+  }
+}
+
 /// Ends the session the person is doing in the player, from the player's
 /// coach only; refused as `no_live` anywhere else.
 final class EndSession extends CoachAction {
@@ -1540,6 +1625,13 @@ String? checkAction(
       if (session != null) {
         if (daysBetween(today, session.day) > 0) return 'future';
         if (daysBetween(session.day, today) > creditBackDays) return 'too_old';
+      }
+    case LogWeight(:final DateTime? at):
+      if (at != null) {
+        if (at.isAfter(now)) return 'future';
+        if (daysBetween(startOfDay(at), today) > LogWeight.backDays) {
+          return 'too_old';
+        }
       }
     case Commit(:final DateTime by):
       if (past(by)) return 'past';
