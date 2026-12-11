@@ -6284,6 +6284,67 @@
         ]
       },
       {
+        "name": "an estimate of a drink carries its alcohol",
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "time": "16:00",
+            "text": "A pint of cider",
+            "items": [
+              {
+                "name": "Cider",
+                "amount": 568,
+                "unit": "ml",
+                "nutrients": {
+                  "kcal": 240,
+                  "proteinG": 0,
+                  "carbG": 25,
+                  "fatG": 0,
+                  "alcoholG": 20
+                }
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "time": "16:00",
+            "items": [
+              {
+                "name": "Cider",
+                "amount": 568,
+                "unit": "ml",
+                "est": true,
+                "nutrients": {
+                  "kcal": 240,
+                  "proteinG": 0,
+                  "carbG": 25,
+                  "fatG": 0,
+                  "alcoholG": 20
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 240,
+              "proteinG": 0,
+              "carbG": 25,
+              "fatG": 0,
+              "alcoholG": 20
+            }
+          }
+        ],
+        "counts": [
+          [
+            []
+          ]
+        ]
+      },
+      {
         "name": "another as false",
         "actions": [
           {

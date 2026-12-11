@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/activity_content.dart';
+import 'package:tracker/data/category.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
@@ -53,6 +54,7 @@ Future<Applied> _reply(
   List<Map<String, Object?>> actions, {
   Map<String, LoggedMeal> meals = const <String, LoggedMeal>{},
   DateTime? when,
+  String mealId = 'told',
 }) async {
   final DateTime t = when ?? now;
   final EventDesk Function() desk = await d.events.coachDesk(
@@ -71,7 +73,7 @@ Future<Applied> _reply(
     table: const <ScheduledSession>[],
     logs: const <SessionLog>[],
     newMessageId: () => 'message',
-    newMealId: () => 'told',
+    newMealId: () => mealId,
     meals: meals,
     desk: desk(),
   );
@@ -1148,6 +1150,136 @@ void main() {
       await phone.settle();
       await tapped(phone, when: at(17));
       expect(phone.amounts(junk), <num>[1, 1]);
+    });
+
+    test('lager the usual: a cider the coach logs counts once, saved or an '
+        'estimate, and a later answer in Saved foods changes it', () async {
+      final Food cider = Food(
+        name: 'Cider',
+        unit: FoodUnit.ml,
+        per100: const Nutrients(<Nutrient, double>{
+          Nutrient.kcal: 42,
+          Nutrient.alcoholG: 3.6,
+        }),
+        pack: 500,
+        source: FoodSource.label,
+        at: DateTime(2026, 12),
+      );
+      final Food lager = drink(
+        name: 'Lager',
+        as: counts(330, <String, double>{beer.id: 1}),
+      );
+      phone.coach.set(
+        joined(
+          foods: <Food>[lager, cider],
+          usuals: <String, Usual>{beer.id: usual(lager)},
+        ),
+      );
+      await phone.settle();
+      await _reply(phone, <Map<String, Object?>>[
+        _told(food: 'Cider', time: '12:00'),
+      ]);
+      expect(phone.amounts(beer), <num>[1]);
+      final ViceActivity saved = phone.entries.values.single;
+      expect(saved.abv, 6.91);
+      await _reply(phone, <Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'log_meal',
+          'day': '2026-12-09',
+          'time': '16:30',
+          'text': 'A pint of cider',
+          'items': <Object?>[
+            <String, Object?>{
+              'name': 'Cider',
+              'amount': 568,
+              'unit': 'ml',
+              'nutrients': <String, Object?>{
+                'kcal': 240,
+                'proteinG': 0,
+                'carbG': 25,
+                'fatG': 0,
+                'alcoholG': 20,
+              },
+            },
+          ],
+        },
+      ], mealId: 'pint');
+      expect(phone.amounts(beer), <num>[1, 1]);
+      expect(phone.meals['pint']!.entry.items.single.counts, hasLength(1));
+
+      await atTime(
+        now,
+        () => phone.events.answer(
+          foodNamed(phone.coach.state.foods, 'Cider')!,
+          counts: counts(500, <String, double>{beer.id: 2}),
+          usual: const <String>{},
+          unshared: const <String>{},
+        ),
+      );
+      await phone.settle();
+      expect(phone.entries, hasLength(2));
+      expect(phone.of(saved.id).measure, 2);
+      expect(
+        phone.meals['told']!.entry.items.single.counts!.single.entry,
+        saved.id,
+      );
+    });
+
+    test('two habits of one kind the name does not settle are asked on the '
+        'chat row; a kind with one habit counts at once', () async {
+      final Vice wine = habit('wines', category: ViceCategory.alcohol);
+      final Device d = await device(habits: <Vice>[energy, junk, beer, wine]);
+      Map<String, Object?> estimate(String name, Map<String, Object?> holds) =>
+          <String, Object?>{
+            'type': 'log_meal',
+            'day': '2026-12-09',
+            'time': '15:00',
+            'text': name,
+            'items': <Object?>[
+              <String, Object?>{
+                'name': name,
+                'amount': 1,
+                'unit': 'serving',
+                'nutrients': <String, Object?>{
+                  'kcal': 150,
+                  'proteinG': 0,
+                  'carbG': 10,
+                  'fatG': 0,
+                  ...holds,
+                },
+              },
+            ],
+          };
+      await _reply(d, <Map<String, Object?>>[
+        estimate('Cider', <String, Object?>{'alcoholG': 16}),
+      ], mealId: 'cider');
+      expect(d.entries, isEmpty);
+      expect(d.meals['cider']!.entry.items.single.counts, isNull);
+      await d.events.chooseFor(d.meals['cider']!, 0, beer.id);
+      await d.settle();
+      expect(d.amounts(beer), <num>[1]);
+
+      await _reply(d, <Map<String, Object?>>[
+        estimate('Red wine', <String, Object?>{'alcoholG': 14}),
+      ], mealId: 'wine');
+      expect(d.amounts(wine), <num>[1]);
+
+      await _reply(d, <Map<String, Object?>>[
+        estimate('Perry', <String, Object?>{'alcoholG': 14}),
+      ], mealId: 'perry');
+      await d.events.chooseFor(d.meals['perry']!, 0, null);
+      await d.settle();
+      expect(d.meals['perry']!.entry.items.single.counts, isEmpty);
+
+      await _reply(d, <Map<String, Object?>>[
+        estimate('Flat white', <String, Object?>{
+          'kcal': 85,
+          'fatG': 5,
+          'caffeineMg': 130,
+        }),
+      ], mealId: 'coffee');
+      expect(d.amounts(energy), <num>[1]);
+      expect(d.entries, hasLength(3));
     });
 
     test('taking it off the usual leaves another food’s alone', () async {

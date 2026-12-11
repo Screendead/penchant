@@ -136,7 +136,8 @@ abstract interface class OneEvent {
   /// What [food] counts as, asked once or changed later: [size] of it is each
   /// of [habits]; it becomes the usual of each in [usual] and of no other,
   /// and the coach may not see the taps of each in [unshared]. A [meal] just
-  /// logged counts so too. Throws nothing.
+  /// logged counts so too, and so, at the first answer, does every meal of
+  /// the last week with an item of it. Throws nothing.
   Future<IntakeSave> answer(
     Food food, {
     required FoodCounts counts,
@@ -144,6 +145,11 @@ abstract interface class OneEvent {
     required Set<String> unshared,
     LoggedMeal? meal,
   });
+
+  /// The item at [index] of [meal], which two habits of one kind kept from
+  /// counting, counts as [habit] beside whatever else it holds enough for; as
+  /// only that with none. Null when that changed nothing.
+  Future<EventEdit?> chooseFor(LoggedMeal meal, int index, String? habit);
 
   /// The food that goes with [habit]; null for none.
   Future<IntakeSave> setUsual(String habit, Usual? usual);

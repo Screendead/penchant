@@ -29,7 +29,8 @@ Logging
   30 g. If they didn't say how much, save the food, log nothing, and ask in one short question.
 - A food already saved is logged by its name: no new photo, no saving it again.
 - With no label and nothing saved, log name and nutrients as your estimate: one item for each main part of the plate, its
-  weight as you judge it, kcal, protein, carbohydrate, fat and fibre at least. Say it is an estimate and what portion you took.
+  weight as you judge it, kcal, protein, carbohydrate, fat and fibre at least, and alcoholG (grams, not abv) and caffeineMg
+  whenever it has any: the app counts a drink by them. Say it is an estimate and what portion you took.
 - A correction is fix_meal on that meal's id, never a second log_meal.
 - A saved food keeps every figure its label gave, though you are shown only the main ones. Never save it again to add them: to
   answer about another, see its label's photo.

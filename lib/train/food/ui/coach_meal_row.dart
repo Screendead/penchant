@@ -102,9 +102,31 @@ class CoachMealRow extends ConsumerWidget {
         : figures.isEmpty
         ? 'Counted once.'
         : '$figures. Counted once.';
-    final Food? unasked = !logged || habits.isEmpty
+    // Two habits of one kind that its name does not tell apart: which one.
+    final (int, List<Vice>)? choose = !logged
+        ? null
+        : <(int, List<Vice>)>[
+            for (final (int i, MealItem x) in items.indexed)
+              if (x.counts == null)
+                (
+                  i,
+                  fitting(
+                    x.name,
+                    x.nutrients.scaled(1 / onesIn(x)),
+                    habits,
+                  ).open,
+                ),
+          ].where(((int, List<Vice>) c) => c.$2.isNotEmpty).firstOrNull;
+    final Food? unasked = !logged || habits.isEmpty || choose != null
         ? null
         : items.map((MealItem i) => unaskedFood(i, foods)).nonNulls.firstOrNull;
+    void chosen(Vice? v) => unawaited(
+      sayEdit(
+        ScaffoldMessenger.of(context),
+        () => ref.read(oneEventProvider).chooseFor(meal!, choose!.$1, v?.id),
+        done: v == null ? 'Counted as neither' : 'Counted as ${v.name}',
+      ),
+    );
     final List<Widget> steps = <Widget>[
       if (meal != null && taps.isNotEmpty)
         action(
@@ -133,6 +155,12 @@ class CoachMealRow extends ConsumerWidget {
           () => unawaited(askCounts(context, unasked, meal: meal)),
         ),
     ];
+    final List<Widget> choices = <Widget>[
+      if (choose != null && meal != null) ...<Widget>[
+        for (final Vice v in choose.$2) action(v.name, () => chosen(v)),
+        action('Neither', () => chosen(null)),
+      ],
+    ];
     return TrainChangeRow(
       glyph: TrainGlyph.food,
       what: taps.isNotEmpty
@@ -155,6 +183,16 @@ class CoachMealRow extends ConsumerWidget {
           ),
         CountChips(countedIn(items), gap: 7),
         ...below,
+        if (choices.isNotEmpty) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${items[choose!.$1].name}: which does it count as?',
+              style: DialTypeScale.bodyS,
+            ),
+          ),
+          Wrap(spacing: 20, children: choices),
+        ],
         if (steps.isNotEmpty) Wrap(spacing: 20, children: steps),
       ],
     );

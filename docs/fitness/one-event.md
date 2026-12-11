@@ -14,7 +14,8 @@ field and its shape does not change.
   each habit (a habit's document id; 1 to 4 of them). `{size: 500, habits: [{energy, 1}, {junk, 1}]}`. An empty `habits`
   means asked, and it counts as none.
 - **A meal's item** gains `counts?: [{habit, amount, entry}]`, `entry` the activity's id, and `guess?: true` while its
-  figures are only the habit's usual food and nobody has said so.
+  figures are only the habit's usual food and nobody has said so. An empty `counts` means asked on the chat row, and it
+  counts as none.
 - **A meal** gains `via?`: `"tap"` when a tap in the tracker made it, `"food"` when it was picked from the Log button;
   absent, the person told the coach. A tap's meal has the entry's id and the `createdAt` the entry had when the meal was
   made, so two devices finishing one tap write the same document; the rules let `createdAt` never change after that, so a
@@ -47,8 +48,8 @@ usual whose food is gone is no usual, until the food is back. A restore re-point
 |---|---|
 | A tap in the app (tile, fan, sheet, menu, Say it, Catch up) on a habit with a usual | The entry, its meal (`guess`), and an entry for each other habit the food counts as |
 | A widget, control, Siri, the Watch, the menu bar | The entry. The rest is completed when the app is next open |
-| The coach's `log_meal` with a saved food that has `counts` | The meal, and an entry for each habit |
-| Food picked from the Log button, or a meal had again | The meal and its entries, offline too; a meal's items count as their foods do, or as they did then |
+| The coach's `log_meal`, saved food or estimate | The meal, and an entry for each habit an item counts as: by its food's `counts`, else by what it holds (Counting before anyone is asked) |
+| Food picked from the Log button, or a meal had again | The meal and its entries, offline too; a meal's items count as their foods do, or as they did then, else by what they hold |
 
 - **No cost.** Nothing above calls Claude except what the person tells the coach. A tap never does.
 - **Completing** runs on open and on resume, for entries of a habit with a usual, made after the usual was set and in the
@@ -80,14 +81,46 @@ goes with that tap: it is never a candidate alone. Picking a food from the Log b
 - **Told, then tapped:** a tap always counts. If the coach logged one within 2 hours that no tap has answered, the bar
   says "Your coach has one at 14:10" and offers "Same one", which takes the tap back.
 
+## Counting before anyone is asked
+
+Logging counts wherever it is done (Jack, 2026-12-11: "logging should count anywhere"). An item whose food has no
+`counts`, and an estimate, which has no food, counts at once by what one of it holds, from the coach or the Log button:
+
+- **What fits.** One of a category when one of the item holds 20 mg of caffeine or more, or 1 g of alcohol or more, among
+  the person's unarchived, unlocked habits. Where the category has several, the one its name names (a word of both, a
+  plural's s aside: "Red wine" is Wine's); where the name names none or several, that category is asked (below), and
+  nothing of the item counts until it is answered. Never two of one category. Nothing fits, nothing counts, and a saved
+  food is still asked about.
+- **How much.** Nobody said how much of it is one, so it counts as drinks are counted: an item given in servings or packs is
+  that many, one in g or ml is one, for a 330 ml can, a 500 ml can and a pint are each one drink. A habit's own unit label
+  ("units", "mg") is not read: where the habit has a strength, the entry's `abv` or `caffeineMg` comes from the item as
+  under Amounts, so its units, grams and milligrams come out right whatever the count, and a strength outside what an entry
+  takes leaves it as it was. Habits with no strength count drinks. Thresholds per one are the item's figures over that
+  count.
+- **Matching** is as for any coach's item (The same thing told twice): such an item takes a tap of its habit within 2
+  hours.
+- **Changing it.** The entry and its item change as any do (the entry's sheet, Change, delete). A saved food's chat row and
+  Change still offer "What does it count as?", whose answer is kept for next time.
+- **Habits not loaded** when the item is logged (the list loads with the app, so rarely): nothing counts, and a saved
+  food's "What does it count as?" is the way to count it.
+
 ## Asked once
 
-A food with no `counts` is asked about the first time it is logged, on the device: what it counts as (the person's
-unarchived habits: the one tapped, and one of a category when a serving has 20 mg of caffeine or more, or 1 g of alcohol
-or more, chosen by name where the category has several, never two of one category), how much of it is one, whether it is
-the usual for each habit (on only for the habit that was tapped or, from the coach, the one its name settled, and only
-when that habit has none; every other starts off), and whether the coach may see each tap (on). "None of these" is an
-answer. Never a blocking step: the log is already made, and the sheet opens from the bar or the chat row. The tracker's entry sheet and Saved foods change all of it later.
+A saved food with no `counts` is asked about from the bar, the chat row or Change: what it counts as (the person's
+unarchived habits, ticked as above, and the habit tapped), how much of it is one, whether it is the usual for each habit
+(on only for the habit that was tapped or, from the coach, the one its name settled, and only when that habit has none;
+every other starts off), and whether the coach may see each tap (on). "None of these" is an answer. Never a blocking step:
+the log is already made, and counted as above. The tracker's entry sheet and Saved foods change all of it later.
+
+- **The answer counts what was logged.** The meal it was asked from takes it, whenever it is given. The first answer for a
+  food also recounts every meal logged in the last 7 days with an item of it, from the coach or the Log button; an older
+  one keeps what it counted. A later change of answer changes only the meal it was asked from. An item keeps its entries
+  for the habits it still counts as, at the new amount; one it no longer counts as goes, unless it was a tap the item had
+  taken, which stays as the person's own.
+- **Two of a kind** an item could be (two alcohol habits and a "Cider") are asked on the coach's chat row for that meal:
+  "Cider: which does it count as?", a step for each habit and Neither. The answer counts that item alone, beside what else
+  it fits; Neither leaves it counting only that, or nothing (`counts: []`). Nothing is kept for next time: a saved food's
+  sheet does that.
 
 ## What the coach gets
 
@@ -105,7 +138,7 @@ answer. Never a blocking step: the log is already made, and the sheet opens from
   the person did not tell the coach.
 - A `fix_meal` that replaces a tap's items keeps its counts and entries, on the item that stands for the tapped food (the
   same name, else the first), scaled as under Amounts. In any other meal an item of the same name keeps its own, and a new
-  one counts as its food does.
+  one counts as its food does, or by what it holds (Counting before anyone is asked).
 - `another` is an item's of `log_meal` alone: on `fix_meal`, or as anything but `true`, it is `shape`.
 - The server shows the new ones in the brief of every turn but a breach or a live one: the newest 12, a line each (when,
   what, kcal, protein, caffeine and alcohol), and any before them as a count with their totals. They are background: the
