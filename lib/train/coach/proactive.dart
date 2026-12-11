@@ -134,7 +134,7 @@ ProactiveTurn? dueTurn({
   }
 
   final Set<CoachTrigger> due = <CoachTrigger>{?tapped};
-  if (logs.any((SessionLog l) => wantsFeedback(l, now))) {
+  if (logs.any((SessionLog l) => wantsFeedback(l, now, messages))) {
     return tapped == null ? null : ProactiveTurn(<CoachTrigger>[tapped]);
   }
 
@@ -166,7 +166,9 @@ ProactiveTurn? dueTurn({
   }
 
   if (lastCoachAt ?? state.takenOverAt case final DateTime since
-      when logs.any((SessionLog l) => l.loggedAt?.isAfter(since) ?? false)) {
+      when logs.any(
+        (SessionLog l) => !l.isSnack && (l.loggedAt?.isAfter(since) ?? false),
+      )) {
     due.add(CoachTrigger.afterSession);
   }
 
@@ -483,9 +485,7 @@ class ProactiveCoach extends Notifier<ProactiveView> {
       logs: logs,
       weeks: read.weeks,
     );
-    final List<LogFact> facts = <LogFact>[
-      for (final SessionLog l in logs) logFact(l),
-    ];
+    final List<LogFact> facts = logFacts(logs);
     final Set<SessionRef> served = <SessionRef>{
       for (final SessionLog l in logs)
         if (l.served != null)

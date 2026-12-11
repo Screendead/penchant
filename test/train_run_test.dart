@@ -881,4 +881,109 @@ void main() {
       expect(repsWords(null), '');
     });
   });
+
+  group('the last step running on', () {
+    // Player steps: 0 the warm-up (60 s), 1 the walk (120 s), 2 the
+    // cool-down (60 s), each after a 3 s lead-in.
+    const SessionPlan walk = SessionPlan(
+      key: 'c-walk',
+      kind: SessionKind.walk,
+      title: 'Walk',
+      minutes: 4,
+      warmup: <Block>[Block(name: 'Warm-up', duration: Duration(minutes: 1))],
+      groups: <BlockGroup>[
+        BlockGroup(
+          blocks: <Block>[Block(name: 'Walk', duration: Duration(minutes: 2))],
+        ),
+      ],
+      cooldown: <Block>[
+        Block(name: 'Cool-down', duration: Duration(minutes: 1)),
+      ],
+    );
+    // The cool-down's planned end.
+    const int end = 3 + 60 + 3 + 120 + 3 + 60;
+
+    SessionRun walking(_Clock clock, {bool runsOn = true}) =>
+        SessionRun(playerSteps(walk), now: clock.call, runsOn: runsOn)..start();
+
+    test('goes past its planned time until it is finished, as done', () {
+      final _Clock clock = _Clock();
+      final SessionRun run = walking(clock);
+      clock.to(end + 600);
+      run.tick();
+      expect((run.over, run.finished, run.index), (true, false, 2));
+      expect(run.overBy, const Duration(minutes: 10));
+      expect(run.remaining, isNull);
+      expect(run.stepDone, 1);
+      run.next();
+      expect(run.finished, isTrue);
+      expect(run.outcome, SessionOutcome.done);
+      expect(run.elapsed, const Duration(seconds: end + 600));
+    });
+
+    test('without it the clock ends the session at its planned time', () {
+      final _Clock clock = _Clock();
+      final SessionRun run = walking(clock, runsOn: false);
+      clock.to(end + 600);
+      run.tick();
+      expect(run.finished, isTrue);
+      expect(run.elapsed, const Duration(seconds: end));
+    });
+
+    test('an End or a Done from the Watch over time is done, '
+        'even before the clock caught up', () {
+      final _Clock clock = _Clock();
+      final SessionRun ended = walking(clock);
+      clock.to(end + 300);
+      ended.endEarly();
+      expect((ended.finished, ended.endedEarly), (true, false));
+      expect(ended.outcome, SessionOutcome.done);
+      expect(ended.elapsed, const Duration(seconds: end + 300));
+
+      final _Clock later = _Clock();
+      final SessionRun done = walking(later);
+      later.to(end + 420);
+      done.done();
+      expect(done.outcome, SessionOutcome.done);
+      expect(done.elapsed, const Duration(seconds: end + 420));
+    });
+
+    test('a pause over time is not counted as over time', () {
+      final _Clock clock = _Clock();
+      final SessionRun run = walking(clock);
+      clock.to(end + 60);
+      run
+        ..tick()
+        ..pause();
+      clock.to(end + 260);
+      run.resume();
+      clock.to(end + 290);
+      expect(run.overBy, const Duration(seconds: 90));
+      expect(run.overSince, clock.at(end + 200));
+    });
+
+    test('says so outside the app before its end, and counts up after', () {
+      final _Clock clock = _Clock();
+      final SessionRun run = walking(clock);
+      clock.to(end - 30);
+      run.tick();
+      final SessionCue before = sessionCue(run, 'Walk')!;
+      expect(before.runsOn, isTrue);
+      expect(before.ends, clock.at(end));
+      expect(before.over, overTimeLine);
+      final StepAlert last = stepAlerts(run, 'Walk').last;
+      expect(last.at, clock.at(end));
+      expect(last.title, isNot('Session done'));
+
+      clock.to(end + 45);
+      run.tick();
+      final SessionCue after = sessionCue(run, 'Walk')!;
+      expect((after.runsOn, after.done), (true, false));
+      expect(after.ends, clock.at(end));
+      expect(stepAlerts(run, 'Walk'), isEmpty);
+      final LiveCue watch = liveCue(run)!;
+      expect(watch.label, 'Over time');
+      expect((watch.endsAt, watch.secondsLeft), (null, null));
+    });
+  });
 }

@@ -306,7 +306,7 @@ class CoachTalk {
         await settledValue(ref, everySessionLogProvider) ?? logs;
     final RewardsReport record = rewardsReport(
       state: state,
-      logs: <LogFact>[for (final SessionLog l in every) logFact(l)],
+      logs: logFacts(every),
       now: now,
     );
 

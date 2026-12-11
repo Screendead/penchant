@@ -47,6 +47,7 @@ SessionLog? awaitingNextDayCheck(List<SessionLog> logs, DateTime now) {
   DateTime? oldestAt;
   for (final SessionLog log in logs) {
     if (log.outcome == SessionOutcome.skipped ||
+        log.isSnack ||
         answered.contains(startOfDay(log.plannedFor))) {
       continue;
     }

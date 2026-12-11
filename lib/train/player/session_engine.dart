@@ -62,6 +62,8 @@ class SessionEngine implements LiveTurn, BreachDoer {
          kit: kit,
          lastSets: lastSets,
          inPounds: inPounds,
+         // A movement snack is a nudge, done when its time is.
+         runsOn: plan.kind != SessionKind.snack,
        ),
        heart = HeartLog(hrMax: hrMax),
        stopBpm = hrMax == null
@@ -198,6 +200,11 @@ class SessionEngine implements LiveTurn, BreachDoer {
   /// Done on the set under way: kept as filled in, judged against its
   /// bounds, and on to its rest.
   void done() {
+    run.tick();
+    if (run.over) {
+      next();
+      return;
+    }
     if (run.phase != PlayerPhase.waiting || run.paused) return;
     final int at = run.index;
     final SetLog? set = run.confirm();

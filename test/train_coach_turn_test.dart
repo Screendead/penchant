@@ -152,7 +152,7 @@ CoachState state({
   ],
 );
 
-final List<SessionLog> logs = <SessionLog>[
+final List<SessionLog> _logs = <SessionLog>[
   SessionLog(
     id: 'log-secret-id',
     sessionKey: 'n-w02-str-a',
@@ -462,8 +462,10 @@ Map<String, Object?> request({
   bool block = false,
   bool food = false,
   Map<String, Object?>? live,
+  List<SessionLog>? withLogs,
 }) {
   final TrainingProfile p = profile(health: shareHealth, seen: seen);
+  final List<SessionLog> logs = withLogs ?? _logs;
   final Map<String, Object?> r = coachTurnRequest(
     triggers: const <CoachTrigger>[CoachTrigger.message],
     text: 'Skipping today, wiped out.',
@@ -827,6 +829,22 @@ void main() {
         'db': <num>[2, 4.5, 7, 9.5, 12, 14.5, 17],
         'db2': <num>[2, 4.5, 7, 9.5],
       },
+    );
+  });
+
+  test('a movement snack is never sent, so it cannot read as the day’s '
+      'session', () {
+    final SessionLog snack = SessionLog(
+      id: 'snack-1',
+      sessionKey: 'snack',
+      plannedFor: startOfDay(now),
+      outcome: SessionOutcome.done,
+      startedAt: now.subtract(const Duration(minutes: 4)),
+      loggedAt: now,
+    );
+    expect(
+      request(withLogs: <SessionLog>[snack, ..._logs])['logs'],
+      request()['logs'],
     );
   });
 

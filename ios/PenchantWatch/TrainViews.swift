@@ -169,7 +169,8 @@ struct WorkoutWait: View {
 }
 
 // The step and its clock at the top, the heart rate against the step's range
-// at the foot, and a button only when the step waits on one: Done for a set,
+// at the foot, and a button only when the step waits on one: Done for a set or
+// for the session's last step once its time is up (it runs on until then),
 // Resume when paused. Pause, End and Skip are a swipe away (WorkoutControls),
 // so the whole face fits the smallest watch without scrolling.
 struct WorkoutMetrics: View {
@@ -188,6 +189,10 @@ struct WorkoutMetrics: View {
 
   private var cue: TrainCue? { face.cue }
   private var paused: Bool { face.phase == .paused }
+
+  // The last step past its end before the iPhone has said so: it runs on
+  // until the wearer finishes.
+  private func overTime(_ now: Date) -> Bool { cue?.next == nil && face.overdue(now) }
 
   private func page(_ now: Date) -> some View {
     GeometryReader { box in
@@ -213,7 +218,7 @@ struct WorkoutMetrics: View {
           StepBar(share: share(now))
           Spacer(minLength: 6)
           HeartRow(face: face, gauge: !paused)
-          button
+          button(now)
         }
         .padding(.horizontal, 6)
         // Clear of the page dots.
@@ -227,6 +232,7 @@ struct WorkoutMetrics: View {
   private func label(_ now: Date) -> String {
     if paused { return "Paused" }
     guard let cue else { return "Steps show from your iPhone" }
+    if overTime(now) { return "Over time" }
     if face.overdue(now) { return cue.next.map { "Next: \($0)" } ?? "Open Penchant on your iPhone" }
     return cue.label ?? ""
   }
@@ -236,7 +242,9 @@ struct WorkoutMetrics: View {
     if let cue, let left = cue.left {
       Text(trainClock(TimeInterval(left)))
     } else if let end = cue?.endDate {
-      if paused || end <= now {
+      if overTime(now) {
+        Text(timerInterval: end...end.addingTimeInterval(86_400), countsDown: false)
+      } else if paused || end <= now {
         Text(trainClock(max(0, end.timeIntervalSince(now))))
       } else {
         Text(timerInterval: now...end, countsDown: true)
@@ -265,11 +273,11 @@ struct WorkoutMetrics: View {
     return min(1, max(0, end.timeIntervalSince(now) / Double(total)))
   }
 
-  @ViewBuilder private var button: some View {
+  @ViewBuilder private func button(_ now: Date) -> some View {
     if paused {
       WorkoutButton(title: "Resume", glyph: "play.fill", action: actions.resume)
         .padding(.top, 6)
-    } else if let cue, !cue.timed {
+    } else if let cue, !cue.timed || overTime(now) {
       WorkoutButton(title: "Done", glyph: "checkmark", action: actions.done)
         .padding(.top, 6)
     }

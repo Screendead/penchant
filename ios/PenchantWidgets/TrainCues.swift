@@ -23,6 +23,10 @@
       // Shown once the countdown has ended with no update: "Now: Squat, set 2
       // of 3", "Session done".
       var over: String?
+      // The session's last step, which runs on past `ends` until the person
+      // finishes it: the countdown then counts the time over up. Optional so
+      // a state saved by an older build still decodes.
+      var runsOn: Bool?
       var done: Bool
     }
 

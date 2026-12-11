@@ -446,7 +446,10 @@ void main() {
       expect(engine.run.paused, isFalse);
       expect(live.stopsCleared, 0);
 
+      // The cool-down runs on past its time until the session is finished.
       _runTo(engine, clock, 1040);
+      expect(engine.run.over, isTrue);
+      engine.next();
       expect(engine.run.finished, isTrue);
       final RunLog log = engine.log;
       expect(log.outcome, SessionOutcome.partial);
@@ -704,6 +707,9 @@ void main() {
       expect((engine.run.started, engine.run.finished), (false, false));
       engine.start();
       _runTo(engine, clock, 1200);
+      expect((engine.run.over, live.cues.last.label), (true, 'Over time'));
+      // Done on the wrist finishes it.
+      live.send(const RemoteCommand(RemoteCommandKind.done));
       expect(engine.run.finished, isTrue);
       expect(engine.log.outcome, SessionOutcome.done);
       expect(live.cues.last.title, 'Session done');

@@ -312,6 +312,10 @@ enum PlayerPhase {
 
   /// A set, waiting for Done.
   waiting,
+
+  /// The session's last step, timed, past its planned time: it runs on
+  /// until the person finishes it ([SessionRun.runsOn]).
+  over,
   finished,
 }
 
@@ -344,12 +348,16 @@ class SessionRun {
   /// [lastSets] what was done last time by variant id, which fills a set
   /// in; [inPounds] the unit a load steps by when the kit gives no list
   /// (5 lb, else 2.5 kg).
+  /// [runsOn]: the last step, when timed, does not end the session at its
+  /// planned time but runs on ([PlayerPhase.over]) until the person
+  /// finishes; else the clock ends it.
   SessionRun(
     this.steps, {
     required DateTime Function() now,
     this.kit,
     this.lastSets = const <String, LastDone>{},
     this.inPounds = false,
+    this.runsOn = false,
   }) : _now = now;
 
   static const Duration leadIn = Duration(seconds: 3);
@@ -360,6 +368,7 @@ class SessionRun {
   final KitLoads? kit;
   final Map<String, LastDone> lastSets;
   final bool inPounds;
+  final bool runsOn;
 
   int _index = 0;
   PlayerPhase _phase = PlayerPhase.ready;
@@ -372,6 +381,9 @@ class SessionRun {
   bool _held = false;
   bool _endedEarly = false;
   bool _cut = false;
+
+  // [elapsed] when the last step's planned time ran out.
+  Duration? _overFrom;
 
   // By player step: each set as filled in, those confirmed (a set by Done,
   // a hold by its time), and those the person then said they did not do.
@@ -389,6 +401,32 @@ class SessionRun {
   bool get started => _startedAt != null;
   bool get paused => _pausedAt != null;
   bool get finished => _phase == PlayerPhase.finished;
+  bool get over => _phase == PlayerPhase.over;
+
+  /// Whether the step under way is the last and will run on past its
+  /// planned time.
+  bool get lastRunsOn =>
+      runsOn &&
+      !finished &&
+      steps.isNotEmpty &&
+      _index == steps.length - 1 &&
+      step.kind == PlayerStepKind.timed;
+
+  /// How long the last step has run past its planned time, less pauses;
+  /// null unless [over] (or finished from it).
+  Duration? get overBy {
+    final Duration? from = _overFrom;
+    return from == null ? null : elapsed - from;
+  }
+
+  /// When the last step's planned time ran out, moved on by any pause since:
+  /// counting up from here gives [overBy]. Null unless [over] and running.
+  DateTime? get overSince {
+    final DateTime? start = _startedAt;
+    final Duration? from = _overFrom;
+    if (!over || paused || start == null || from == null) return null;
+    return start.add(_pausedFor + from);
+  }
 
   /// When Start was tapped.
   DateTime? get startedAt => _startedAt;
@@ -422,8 +460,9 @@ class SessionRun {
 
   /// When the clock alone will move the player on, as long as nobody touches
   /// it: each step's start (`step` its index; `steps.length` for the end of
-  /// the session), up to [within] from now and at most [max] of them. Stops
-  /// at a set, which waits for Done; empty while paused or at a set.
+  /// the last step, which ends the session unless [lastRunsOn]), up to
+  /// [within] from now and at most [max] of them. Stops at a set, which
+  /// waits for Done; empty while paused, at a set or [over].
   List<({DateTime at, int step})> changesAhead(
     Duration within, {
     int max = 12,
@@ -452,6 +491,7 @@ class SessionRun {
   /// The share of the current timed step or rest gone, 0 to 1; 0 in the
   /// lead-in.
   double get stepDone {
+    if (over) return 1;
     final Duration? d = step.duration;
     final Duration? left = remaining;
     if (_phase != PlayerPhase.running || d == null || left == null) return 0;
@@ -470,9 +510,11 @@ class SessionRun {
     if (moves.length < 2 || step.kind != PlayerStepKind.timed || d == null) {
       return null;
     }
-    final Duration into = _phase == PlayerPhase.running
-        ? d - (remaining ?? Duration.zero)
-        : Duration.zero;
+    final Duration into = switch (_phase) {
+      PlayerPhase.running => d - (remaining ?? Duration.zero),
+      PlayerPhase.over => d,
+      _ => Duration.zero,
+    };
     final DateTime? end = started ? endsAt : null;
     Duration from = Duration.zero;
     for (final (int i, BlockMove m) in moves.indexed) {
@@ -536,7 +578,8 @@ class SessionRun {
   }
 
   /// Catches up with the clock: ends every lead-in, step and rest whose end
-  /// has passed, stopping at a set (which waits for Done) or the end.
+  /// has passed, stopping at a set (which waits for Done), at the last step
+  /// running on ([lastRunsOn]) or the end.
   void tick() {
     if (paused) return;
     while (true) {
@@ -545,6 +588,11 @@ class SessionRun {
       if (_phase == PlayerPhase.leadIn) {
         _phase = PlayerPhase.running;
         _endsAt = end.add(step.duration!);
+      } else if (lastRunsOn && _phase == PlayerPhase.running) {
+        _phase = PlayerPhase.over;
+        _endsAt = null;
+        _overFrom = end.difference(_startedAt!) - _pausedFor;
+        return;
       } else {
         _keepHold(_index, step.duration);
         _advance(end);
@@ -552,9 +600,18 @@ class SessionRun {
     }
   }
 
-  /// A set is done: on to its rest, which starts at once.
+  /// A set is done: on to its rest, which starts at once. Over time, the
+  /// session is finished.
   void done() {
-    if (_phase != PlayerPhase.waiting || paused) return;
+    if (paused) return;
+    // A Done from the Watch may arrive after a suspension the clock has not
+    // caught up with.
+    tick();
+    if (_phase == PlayerPhase.over) {
+      next();
+      return;
+    }
+    if (_phase != PlayerPhase.waiting) return;
     _advance(_now());
   }
 
@@ -670,10 +727,13 @@ class SessionRun {
   }
 
   /// Ends the session where it is, as "Ended early": nothing resumes it.
+  /// Over time it has run its whole plan, so it ends as done.
   void endEarly() {
     if (!started || finished) return;
+    tick();
+    if (finished) return;
     _keepHoldSoFar();
-    _endedEarly = true;
+    _endedEarly = !over;
     finish();
   }
 
@@ -892,14 +952,24 @@ class SessionRun {
     final PlayerStep s = steps[i];
     if (!s.recordable || s.kind != PlayerStepKind.timed) return;
     if (_confirmed.contains(i) || held == null || held.inSeconds < 1) return;
-    _entries[i] = SetLog(step: s.stepIndex!, seconds: held.inSeconds);
+    // A log reads no hold past an hour.
+    _entries[i] = SetLog(
+      step: s.stepIndex!,
+      seconds: held.inSeconds.clamp(1, 3600),
+    );
     _confirmed.add(i);
   }
 
-  // Leaving a hold part-way keeps the seconds held so far.
+  // Leaving a hold part-way keeps the seconds held so far, and over time
+  // every second of it.
   void _keepHoldSoFar() {
     final Duration? d = step.duration;
-    if (_phase != PlayerPhase.running || d == null) return;
+    if (d == null) return;
+    if (_phase == PlayerPhase.over) {
+      _keepHold(_index, d + (overBy ?? Duration.zero));
+      return;
+    }
+    if (_phase != PlayerPhase.running) return;
     _keepHold(_index, d - (remaining ?? Duration.zero));
   }
 
@@ -962,6 +1032,7 @@ class SessionRun {
 
   void _enter(int i, DateTime at) {
     _index = i;
+    _overFrom = null;
     switch (steps[i].kind) {
       case PlayerStepKind.set:
         _phase = PlayerPhase.waiting;

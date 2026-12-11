@@ -47,16 +47,17 @@ bool plannedWorkout(WorkoutRecord w, Iterable<LogFact> logs) => logs.any(
       !l.loggedAt!.isAfter(w.end.add(const Duration(hours: 3))),
 );
 
-/// What [plannedWorkout] reads of each log: its outcome and when it was
-/// logged.
+/// What [plannedWorkout] reads of each log but a movement snack's: its
+/// outcome and when it was logged.
 List<LogFact> logTimes(Iterable<SessionLog> logs) => <LogFact>[
   for (final SessionLog l in logs)
-    LogFact(
-      day: l.plannedFor,
-      key: l.sessionKey,
-      outcome: l.outcome,
-      loggedAt: l.loggedAt,
-    ),
+    if (!l.isSnack)
+      LogFact(
+        day: l.plannedFor,
+        key: l.sessionKey,
+        outcome: l.outcome,
+        loggedAt: l.loggedAt,
+      ),
 ];
 
 /// [state] with every workout in [found] it does not hold yet (by start),

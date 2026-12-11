@@ -569,6 +569,11 @@ class SessionLog {
   /// Never sent.
   final List<StepMark> timeline;
 
+  /// A movement snack's (`snackSession`, `stairSnackSession`): not a
+  /// session of the plan, so nothing counts it as one, asks how it went or
+  /// takes it for the day's session.
+  bool get isSnack => sessionKey == 'snack' || sessionKey.startsWith('snack-');
+
   SessionLog withNextDay(Felt felt) => _with(feltNextDay: felt);
 
   SessionLog withHeart(SessionHeart heart) => _with(heart: heart);

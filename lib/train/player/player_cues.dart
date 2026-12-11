@@ -70,6 +70,7 @@ class SessionCue {
     this.ends,
     this.left,
     this.over,
+    this.runsOn = false,
     this.done = false,
   });
 
@@ -89,6 +90,10 @@ class SessionCue {
   /// What is shown once the countdown has ended with no update (the app
   /// suspended): "Now: Squat, set 2 of 3", "Session done".
   final String? over;
+
+  /// The step is the session's last and runs on past [ends] until the
+  /// person finishes: past it the Live Activity counts the time over up.
+  final bool runsOn;
   final bool done;
 
   Map<String, Object?> toMap() => <String, Object?>{
@@ -100,6 +105,7 @@ class SessionCue {
     'ends': ends?.millisecondsSinceEpoch,
     'left': left,
     'over': over,
+    'runsOn': runsOn,
     'done': done,
   };
 
@@ -114,11 +120,22 @@ class SessionCue {
       other.ends == ends &&
       other.left == left &&
       other.over == over &&
+      other.runsOn == runsOn &&
       other.done == done;
 
   @override
-  int get hashCode =>
-      Object.hash(title, step, detail, next, from, ends, left, over, done);
+  int get hashCode => Object.hash(
+    title,
+    step,
+    detail,
+    next,
+    from,
+    ends,
+    left,
+    over,
+    runsOn,
+    done,
+  );
 
   @override
   String toString() => 'SessionCue(${toMap()})';
@@ -153,15 +170,36 @@ class StepAlert {
   String toString() => 'StepAlert(${toMap()})';
 }
 
-/// The Live Activity's content for where [run] is; null before Start.
+/// What the Live Activity says once the last step's planned time is up.
+const String overTimeLine = 'Over time: finish in Penchant when you stop';
+
+/// The Live Activity's content for where [run] is; null before Start. The
+/// last step, when it runs on, says so before its planned end, since the
+/// app may be suspended when that comes.
 SessionCue? sessionCue(SessionRun run, String title) {
   if (!run.started) return null;
   if (run.finished) return SessionCue(title: title, step: title, done: true);
   final PlayerStep step = run.step;
+  final Duration? d = step.duration;
+  if (run.over) {
+    final DateTime? since = run.overSince;
+    final Duration? held = run.paused ? run.overBy : null;
+    return SessionCue(
+      title: title,
+      step: stepName(step.block),
+      detail: run.paused ? 'Paused' : 'Over time',
+      next: overTimeLine,
+      from: since == null || d == null ? null : since.subtract(d),
+      ends: since,
+      left: held?.inSeconds,
+      over: overTimeLine,
+      runsOn: true,
+    );
+  }
   final bool rest = step.kind == PlayerStepKind.rest;
   final PlayerStep? next = run.nextStep;
   final DateTime? end = run.endsAt;
-  final Duration? d = step.duration;
+  final bool runsOn = run.lastRunsOn;
   final ({DateTime from, DateTime ends})? count = switch ((end, d)) {
     (final DateTime e, final Duration d) when run.phase == PlayerPhase.leadIn =>
       (from: e, ends: e.add(d)),
@@ -183,12 +221,15 @@ SessionCue? sessionCue(SessionRun run, String title) {
               label,
           ].join(' · ').emptyToNull,
     next: nextLine(next),
-    over: next == null
+    over: runsOn
+        ? overTimeLine
+        : next == null
         ? 'Session done'
         : nextLine(next).replaceFirst('Then', 'Now'),
     from: count?.from,
     ends: count?.ends,
     left: left == null ? null : (left.inMilliseconds + 999) ~/ 1000,
+    runsOn: runsOn,
   );
 }
 
@@ -200,7 +241,13 @@ List<StepAlert> stepAlerts(SessionRun run, String title) => <StepAlert>[
     max: PlayerCues.maxAlerts,
   ))
     if (c.step >= run.steps.length)
-      StepAlert(at: c.at, title: 'Session done', body: title)
+      run.runsOn
+          ? StepAlert(
+              at: c.at,
+              title: 'Time’s up: keep going',
+              body: 'Finish in Penchant when you stop',
+            )
+          : StepAlert(at: c.at, title: 'Session done', body: title)
     else if (run.steps[c.step] case final PlayerStep s
         when s.kind == PlayerStepKind.rest)
       StepAlert(
@@ -245,6 +292,18 @@ LiveCue? liveCue(SessionRun run, {LiveBounds? bounds, bool inPounds = false}) {
     return LiveCue(title: run.endedEarly ? 'Ended early' : 'Session done');
   }
   final PlayerStep step = run.step;
+  // Over time the Watch shows the session's clock and a Done that finishes.
+  if (run.over) {
+    final int? low = bounds?.hr?.low?.round();
+    final int? high = bounds?.hr?.high?.round();
+    return LiveCue(
+      title: stepName(step.block),
+      label: 'Over time',
+      bpmLow: low,
+      bpmHigh: high,
+      paused: run.paused,
+    );
+  }
   final PlayerStep? next = run.nextStep;
   final String? after = next == null
       ? null

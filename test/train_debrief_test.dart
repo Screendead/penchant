@@ -195,6 +195,18 @@ void main() {
       DebriefWant want(SessionLog log, List<CoachMessage> messages) =>
           debriefWant(log, messages: messages, now: debriefNow, coachOn: true);
       expect(want(strengthLog(), const <CoachMessage>[]), DebriefWant.feedback);
+      // The coach already answered the session unheard: nothing more is
+      // asked of it, so the row can go and the coach's own turns resume.
+      expect(
+        want(strengthLog(), <CoachMessage>[debriefMessage()]),
+        DebriefWant.nothing,
+      );
+      expect(
+        wantsFeedback(strengthLog(), debriefNow, <CoachMessage>[
+          debriefMessage(),
+        ]),
+        isFalse,
+      );
       expect(want(said, const <CoachMessage>[]), DebriefWant.debrief);
       expect(want(said, <CoachMessage>[debriefMessage()]), DebriefWant.nothing);
       expect(
@@ -219,6 +231,29 @@ void main() {
         ),
         DebriefWant.nothing,
       );
+    });
+
+    test('a movement snack asks nothing and gets no debrief', () {
+      final SessionLog snack = SessionLog(
+        id: 'snack-1',
+        sessionKey: 'snack',
+        plannedFor: DateTime(2026, 12, 9),
+        outcome: SessionOutcome.done,
+        loggedAt: debriefLogged,
+        startedAt: debriefLogged.subtract(const Duration(minutes: 4)),
+      );
+      expect(snack.isSnack, isTrue);
+      expect(
+        debriefWant(
+          snack,
+          messages: const <CoachMessage>[],
+          now: debriefNow,
+          coachOn: true,
+        ),
+        DebriefWant.nothing,
+      );
+      expect(wantsFeedback(snack, debriefNow, const <CoachMessage>[]), isFalse);
+      expect(canAskDebrief(snack, debriefNow), isFalse);
     });
 
     test('its debrief is the after-session message that follows it', () {

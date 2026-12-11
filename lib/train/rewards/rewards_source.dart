@@ -38,6 +38,13 @@ class RewardsInputs {
   final String Function(String variant)? nameOf;
 }
 
+/// What the engine reads of [logs]: each but a movement snack's, which is
+/// no session of the plan.
+List<LogFact> logFacts(Iterable<SessionLog> logs) => <LogFact>[
+  for (final SessionLog l in logs)
+    if (!l.isSnack) logFact(l),
+];
+
 /// What the engine reads of [log]. A make-up counts on the day it was done,
 /// any other log on its planned day. Each set result names its variant
 /// through the served snapshot; one whose step it no longer has is dropped.
@@ -108,7 +115,7 @@ final rewardsInputsProvider = Provider.autoDispose<AsyncValue<RewardsInputs?>>((
       .whenData(
         (List<SessionLog> logs) => RewardsInputs(
           state: state,
-          logs: <LogFact>[for (final SessionLog l in logs) logFact(l)],
+          logs: logFacts(logs),
           now: clock.now(),
           workoutKm: km,
           nameOf: (String id) => variantName(id) ?? id,
