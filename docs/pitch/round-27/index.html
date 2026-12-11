@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Penchant: one way to log, stale answers, merged drinks, long sessions</title>
+<meta name="claude:search" content="Four calls for Jack on Penchant: cutting the many ways to log down to one Log button plus the coach; keeping survey answers and weight current with dated answers and a weekly weigh-in reminder; whether a tapped drink and a different drink told to the coach soon after merge into one entry; and what happens when a timed session runs long past its plan.">
+<style>
+:root{
+  --bg:#F6F4EF;--surface:#FFFFFF;--surface2:#EFECE5;--text:#1D1C1A;--muted:#635E56;--line:#1D1C1A1A;--outline:#1D1C1A8C;
+  --accent:#1D1C1A;--on-accent:#F6F4EF;--danger:#B42A37;--clear:#E3EFE4;--clear-ink:#276B43;--danger-c:#F8E4E2;
+  --d1:#FFB347;--d2:#FF7A59;--d3:#E8505B;--d4:#9B5DE5;--d5:#4D96FF;--go:#F03D9A;
+  --display:'Red Hat Display',system-ui,-apple-system,sans-serif;--body:'Red Hat Text',system-ui,-apple-system,sans-serif;--mono:'Red Hat Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#151412;--surface:#1F1D1B;--surface2:#2A2825;--text:#F3F0EA;--muted:#ACA79D;--line:#F3F0EA1F;--outline:#F3F0EA66;
+  --accent:#F3F0EA;--on-accent:#1D1C1A;--danger:#FF8A8F;--clear:#15241B;--clear-ink:#9ED8B0;--danger-c:#3A1D1E;
+  --d3:#E95963;--d4:#A973E9;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.5 var(--body);font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:40px max(20px,env(safe-area-inset-right)) 72px max(20px,env(safe-area-inset-left))}
+h1,h2,h3,p,figure,ul,ol,dl,dd{margin:0}
+h1{font:900 clamp(38px,6vw,64px)/1.02 var(--display);letter-spacing:-.02em;text-wrap:balance;max-width:16ch}
+h2{font:900 clamp(30px,4.2vw,46px)/1.06 var(--display);letter-spacing:-.015em;text-wrap:balance;max-width:22ch}
+h3{font:700 21px/1.25 var(--display);text-wrap:balance}
+p{max-width:64ch;text-wrap:pretty}
+.lede{font-size:19px;margin-top:16px}
+.muted{color:var(--muted)}
+b,strong{font-weight:700}
+.summary{list-style:none;padding:0;margin-top:26px;display:grid;gap:0;max-width:900px}
+.summary li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 16px;padding:14px 0;border-top:1px solid var(--line);align-items:baseline}
+.summary .num{font:500 15px/1 var(--mono);color:var(--muted)}
+.summary .pk{background:var(--accent);color:var(--on-accent);border-radius:99px;padding:4px 12px;font-size:15px;font-weight:700;white-space:nowrap}
+.call{margin-top:72px;padding-top:36px;border-top:2px solid var(--text)}
+.which{font:700 14px/1 var(--body);margin-bottom:14px;display:block;color:var(--muted)}
+.rec{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:24px;padding:14px 20px;margin-top:22px;max-width:64ch;font-size:17px;line-height:1.45}
+.part{margin-top:48px}
+.part>p{margin-top:8px}
+.quote{margin-top:18px;padding-left:16px;border-left:3px solid var(--outline);font-style:italic;max-width:60ch}
+.row{display:grid;gap:28px 24px;margin-top:22px}
+.r2{grid-template-columns:repeat(2,minmax(0,300px))}
+.r4{grid-template-columns:repeat(4,minmax(0,1fr))}
+figcaption{margin-top:12px;font-size:16px;line-height:1.42;max-width:38ch}
+.sk{font-size:14px;color:var(--muted);margin-top:10px}
+/* drawn phone parts */
+.phone{border-radius:30px;border:1px solid var(--line);background:var(--bg);padding:16px 14px 0;overflow:hidden}
+.ph-h{font:700 13px/1 var(--body);color:var(--muted);margin-bottom:10px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:9px 10px;position:relative;min-height:62px}
+.tile .nm{font-size:13px;font-weight:500;display:flex;align-items:center;gap:6px}
+.tile .nm i{width:9px;height:9px;border-radius:99px;display:inline-block}
+.tile .ct{font:500 22px/1.1 var(--mono);margin-top:4px}
+.tile .ct small{font:400 12px var(--body);color:var(--muted);margin-left:4px}
+.tile .add{position:absolute;right:7px;bottom:7px;width:26px;height:26px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);font:400 17px/24px var(--body);text-align:center}
+.tile.x{outline:2px dashed var(--danger);outline-offset:-2px}
+.navbar{display:flex;justify-content:space-around;align-items:center;margin:14px -14px 0;padding:10px 6px 14px;border-top:1px solid var(--line);background:var(--surface);font-size:11px;color:var(--muted)}
+.navbar .lg{width:40px;height:40px;border-radius:99px;background:var(--accent);color:var(--on-accent);font:400 24px/38px var(--body);text-align:center}
+.fanbox{background:var(--surface2);border-radius:30px;padding:18px;border:1px solid var(--line)}
+.fanbox svg{display:block;width:100%;height:auto;max-width:260px;margin:0 auto}
+.fanbox .tip{text-align:center;font-size:12px;color:var(--muted);margin-bottom:8px}
+.mark{display:inline-block;border-radius:99px;padding:1px 9px;font-size:13px;font-weight:700;white-space:nowrap}
+.m-keep{background:var(--surface2);color:var(--text)}
+.m-go{background:var(--danger-c);color:var(--danger)}
+.m-new{background:var(--clear);color:var(--clear-ink)}
+.m-move{background:var(--accent);color:var(--on-accent)}
+.notif{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:12px 14px;box-shadow:0 6px 18px #0000001a}
+.notif .top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.notif .t{font-weight:700;font-size:15px;margin-top:4px}
+.notif .s{font-size:14px;margin-top:2px}
+.notif .acts{display:flex;gap:8px;margin-top:10px}
+.notif .acts span{flex:1;text-align:center;background:var(--surface2);border-radius:12px;padding:7px 4px;font-size:13px;font-weight:600}
+.lock{background:var(--surface2);border-radius:30px;padding:26px 14px 30px;border:1px solid var(--line)}
+.lock .clock{text-align:center;font:700 46px/1 var(--display);margin-bottom:4px}
+.lock .day{text-align:center;font-size:13px;color:var(--muted);margin-bottom:22px}
+.prompt{font:500 13px/1.55 var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;white-space:pre-wrap}
+.prompt .hl{background:var(--clear);color:var(--clear-ink);border-radius:4px;padding:0 3px}
+.prompt .bad{color:var(--danger)}
+.chartbox{overflow-x:auto;margin-top:22px}
+svg.chart{display:block;width:100%;min-width:640px;height:auto;max-width:900px}
+.tablebox{margin-top:22px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{text-align:left;vertical-align:top;padding:12px 16px;border-top:1px solid var(--line);font-size:16px;line-height:1.42}
+thead th:first-child{padding-left:0}
+thead th{border-top:0;font:700 18px/1.2 var(--display);padding-top:0}
+tbody th{font-weight:700;padding-left:0}
+col.side{width:22%}
+td.pick,th.pick{background:var(--surface2)}
+thead th.pick{border-radius:18px 18px 0 0;padding-top:12px}
+tbody tr:last-child td.pick{border-radius:0 0 18px 18px}
+.map th.grp{font:700 13px/1 var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding-top:22px;border-top:0}
+.facts{margin-top:48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px}
+.facts>div{padding:18px 0;border-top:1px solid var(--line)}
+dt{font-weight:700;margin-bottom:3px}
+dd{max-width:60ch}
+dd+dd{margin-top:8px}
+.opts{display:grid;gap:16px;margin-top:22px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.opt{border:1px solid var(--outline);border-radius:24px;padding:20px 22px;background:var(--surface)}
+.opt.pick{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.opt .tag{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.opt h3{font-size:19px}
+.opt p,.opt li{margin-top:8px;font-size:16px;line-height:1.45}
+.opt ul{padding-left:18px}
+.answer{margin-top:30px;font-size:18px;max-width:64ch}
+@media (max-width:860px){
+  .wrap{padding-top:28px}
+  .r4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts,.opts{grid-template-columns:minmax(0,1fr)}
+  .summary li{grid-template-columns:32px minmax(0,1fr)}
+  .summary .pk{grid-column:2;justify-self:start}
+  .call{margin-top:56px}
+  table.stack,table.stack thead,table.stack tbody,table.stack tr,table.stack th,table.stack td{display:block;width:auto}
+  table.stack thead{display:none}
+  table.stack tbody tr{border-top:1px solid var(--line);padding:14px 0}
+  table.stack tbody th{padding:0 0 6px;border:0;font:700 17px/1.2 var(--display)}
+  table.stack tbody td{border:0;padding:6px 0 6px 92px;position:relative}
+  table.stack tbody td::before{content:attr(data-o);position:absolute;left:0;top:6px;font-weight:700;width:86px;font-size:14px;color:var(--muted)}
+  table.stack td.pick{border-radius:14px!important;padding:8px 12px 8px 104px}
+  table.stack td.pick::before{left:12px;top:8px}
+  .map col.side{width:55%}
+}
+@media (max-width:520px){
+  .r2,.r4{grid-template-columns:minmax(0,1fr)}
+  .r2>figure,.r4>figure{max-width:320px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Four calls on logging and the coach</h1>
+<p class="lede">You asked for one easy way to do each thing, whether old survey answers go stale, and whether you will be told to weigh yourself. Two changes that went in this week also need a ruling. Each call below stands alone.</p>
+<ol class="summary">
+<li><span class="num">1</span><span><b>One way to log.</b> One Log button in the app, plus the coach. Today’s duplicates go; the Watch, widgets, menu bar and Siri stay as that same button on other devices.</span><span class="pk">Recommend B</span></li>
+<li><span class="num">2</span><span><b>Stale answers and weigh-ins.</b> Date every survey answer for the coach, let it flag an old one to be asked again, notify when a re-ask is due, and add a weekly weigh-in reminder.</span><span class="pk">Recommend B</span></li>
+<li><span class="num">3</span><span><b>A tapped drink, then a different drink told to the coach.</b> Keep merging them into one entry within two hours; “It was another” splits them in one tap.</span><span class="pk">Recommend A</span></li>
+<li><span class="num">4</span><span><b>A session running past its planned time.</b> One “Still going?” notification 30 minutes over; it never ends on its own.</span><span class="pk">Recommend B</span></li>
+</ol>
+<p class="lede">To take every recommendation, reply <b>“1B 2B 3A 4B”</b>. The screens below are sketches drawn for this page, with an invented day.</p>
+</header>
+
+<!-- CALL 1 -->
+<section class="call" id="call-1">
+<span class="which">Call 1 of 4</span>
+<h2>Cut logging down to one Log button, plus the coach?</h2>
+<p class="quote">“I’m getting a bit lost with all the various ways of doing the same things… best if there’s just one supported, easy way to do everything (or at most, one button in one place, plus via the coach).” You also decided yesterday that something logged anywhere should count everywhere.</p>
+<p class="rec"><b>Recommended: B.</b> One Log button in the app and the coach do everything. The Watch, widgets, Control Centre, menu bar, Siri and the daily notification stay, because each is that same button on another device, not a second way.</p>
+
+<div class="part">
+<h3>What changes on Today</h3>
+<p>Under B the habit tiles stop logging. They show the day’s count, and a tap opens the entries to change or delete. All logging moves to the Log button, which gains a Workout wedge.</p>
+<div class="row r4">
+<figure><div class="phone"><div class="ph-h">Today, now</div>
+<div class="tiles">
+<div class="tile x"><div class="nm"><i style="background:var(--d1)"></i>Coffee</div><div class="ct">2<small>cups</small></div><span class="add">+</span></div>
+<div class="tile x"><div class="nm"><i style="background:var(--d2)"></i>Junk food</div><div class="ct">1<small>item</small></div><span class="add">+</span></div>
+<div class="tile x"><div class="nm"><i style="background:var(--d3)"></i>Alcohol</div><div class="ct">0<small>drinks</small></div><span class="add">+</span></div>
+<div class="tile x"><div class="nm"><i style="background:var(--d4)"></i>Late nights</div><div class="ct">1<small>time</small></div><span class="add">+</span></div>
+</div>
+<div class="navbar"><span>Today</span><span>Plan</span><span class="lg">+</span><span>Progress</span><span>Coach</span></div></div>
+<figcaption><b>Now.</b> Each tile’s + logs one; a long press opens Amount. That is a second way beside the Log button.</figcaption></figure>
+<figure><div class="phone"><div class="ph-h">Today, under B</div>
+<div class="tiles">
+<div class="tile"><div class="nm"><i style="background:var(--d1)"></i>Coffee</div><div class="ct">2<small>cups</small></div></div>
+<div class="tile"><div class="nm"><i style="background:var(--d2)"></i>Junk food</div><div class="ct">1<small>item</small></div></div>
+<div class="tile"><div class="nm"><i style="background:var(--d3)"></i>Alcohol</div><div class="ct">0<small>drinks</small></div></div>
+<div class="tile"><div class="nm"><i style="background:var(--d4)"></i>Late nights</div><div class="ct">1<small>time</small></div></div>
+</div>
+<div class="navbar"><span>Today</span><span>Plan</span><span class="lg">+</span><span>Progress</span><span>Coach</span></div></div>
+<figcaption><b>Under B.</b> Tiles show and edit. Logging is the + in the bar, in the same place on every screen.</figcaption></figure>
+<figure><div class="fanbox"><div class="tip">Log button, now</div><svg viewBox="0 0 200 200" role="img"><polygon points="100,100 100.0,8.0 179.7,54.0" style="fill:var(--d1);stroke:var(--bg);stroke-width:2"/><text x="129.0" y="47.8" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Coffee</text><text x="129.0" y="59.8" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 cup</text><polygon points="100,100 179.7,54.0 179.7,146.0" style="fill:var(--d2);stroke:var(--bg);stroke-width:2"/><text x="158.0" y="98.0" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Junk food</text><text x="158.0" y="110.0" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 item</text><polygon points="100,100 179.7,146.0 100.0,192.0" style="fill:var(--d3);stroke:var(--bg);stroke-width:2"/><text x="129.0" y="148.2" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Alcohol</text><text x="129.0" y="160.2" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 drink</text><polygon points="100,100 100.0,192.0 20.3,146.0" style="fill:var(--d4);stroke:var(--bg);stroke-width:2"/><text x="71.0" y="148.2" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Late nights</text><text x="71.0" y="160.2" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 time</text><polygon points="100,100 20.3,146.0 20.3,54.0" style="fill:var(--d5);stroke:var(--bg);stroke-width:2"/><text x="42.0" y="98.0" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Energy</text><text x="42.0" y="110.0" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 can</text><polygon points="100,100 20.3,54.0 100.0,8.0" style="fill:var(--surface);stroke:var(--bg);stroke-width:2"/><text x="71.0" y="47.8" text-anchor="middle" style="fill:var(--text);font:700 8.5px var(--body)">Food</text><polygon points="100.0,8.0 179.7,54.0 179.7,146.0 100.0,192.0 20.3,146.0 20.3,54.0" style="fill:none;stroke:var(--outline);stroke-width:1"/><circle cx="100" cy="100" r="25" style="fill:var(--surface);stroke:var(--line);stroke-width:3"/><text x="100" y="104" text-anchor="middle" style="fill:var(--text);font:600 9.5px var(--body)">Say it</text></svg></div>
+<figcaption><b>Now.</b> Habits, Food and Say it. No way to start or mark a workout here.</figcaption></figure>
+<figure><div class="fanbox"><div class="tip">Log button, under B</div><svg viewBox="0 0 200 200" role="img"><polygon points="100,100 100.0,8.0 171.9,42.6" style="fill:var(--d1);stroke:var(--bg);stroke-width:2"/><text x="125.2" y="45.7" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Coffee</text><text x="125.2" y="57.7" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 cup</text><polygon points="100,100 171.9,42.6 189.7,120.5" style="fill:var(--d2);stroke:var(--bg);stroke-width:2"/><text x="156.5" y="85.1" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Junk food</text><text x="156.5" y="97.1" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 item</text><polygon points="100,100 189.7,120.5 139.9,182.9" style="fill:var(--d3);stroke:var(--bg);stroke-width:2"/><text x="145.3" y="134.2" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Alcohol</text><text x="145.3" y="146.2" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 drink</text><polygon points="100,100 139.9,182.9 60.1,182.9" style="fill:var(--d4);stroke:var(--bg);stroke-width:2"/><text x="100.0" y="156.0" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Late nights</text><text x="100.0" y="168.0" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 time</text><polygon points="100,100 60.1,182.9 10.3,120.5" style="fill:var(--d5);stroke:var(--bg);stroke-width:2"/><text x="54.7" y="134.2" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Energy</text><text x="54.7" y="146.2" text-anchor="middle" style="fill:#120F0C;font:500 7.5px var(--mono)">+1 can</text><polygon points="100,100 10.3,120.5 28.1,42.6" style="fill:#F03D9A;stroke:var(--bg);stroke-width:2"/><text x="43.5" y="85.1" text-anchor="middle" style="fill:#120F0C;font:700 8.5px var(--body)">Workout</text><polygon points="100,100 28.1,42.6 100.0,8.0" style="fill:var(--surface);stroke:var(--bg);stroke-width:2"/><text x="74.8" y="45.7" text-anchor="middle" style="fill:var(--text);font:700 8.5px var(--body)">Food</text><polygon points="100.0,8.0 171.9,42.6 189.7,120.5 139.9,182.9 60.1,182.9 10.3,120.5 28.1,42.6" style="fill:none;stroke:var(--outline);stroke-width:1"/><circle cx="100" cy="100" r="25" style="fill:var(--surface);stroke:var(--line);stroke-width:3"/><text x="100" y="104" text-anchor="middle" style="fill:var(--text);font:600 9.5px var(--body)">Say it</text></svg></div>
+<figcaption><b>Under B.</b> A Workout wedge starts the planned session or marks one done. Say it also takes past days, replacing Catch up.</figcaption></figure>
+</div>
+</div>
+
+<div class="part">
+<h3>Every way to log today, and what B does to it</h3>
+<div class="tablebox">
+<table class="map stack">
+<colgroup><col class="side" style="width:46%"><col><col style="width:30%"></colgroup>
+<thead><tr><th>Way to log, today</th><th>Under B</th><th></th></tr></thead>
+<tbody>
+<tr><th class="grp" colspan="3">Habit entries</th></tr>
+<tr><th>Log button: tap, hold for amount and time, drag, Say it</th><td data-o="Under B"><span class="mark m-keep">Stays</span></td><td data-o="">The one way in the app.</td></tr>
+<tr><th>Today’s tiles: tap logs one; long press opens Amount</th><td data-o="Under B"><span class="mark m-go">Goes</span></td><td data-o="">Tiles show and edit only.</td></tr>
+<tr><th>Urge sheet: “had one”</th><td data-o="Under B"><span class="mark m-move">Hands to Log button</span></td><td data-o="">Opens the Log button on that habit.</td></tr>
+<tr><th>Catch up, for past days by voice or text</th><td data-o="Under B"><span class="mark m-move">Folds into Say it</span></td><td data-o="">Say it already does the same.</td></tr>
+<tr><th>Notification “Log something”; Siri “Log one”; widget, Control Centre, Watch complication and list; Mac menu bar</th><td data-o="Under B"><span class="mark m-keep">Stays</span></td><td data-o="">The same button, away from the phone.</td></tr>
+<tr><th>The coach</th><td data-o="Under B"><span class="mark m-new">New</span></td><td data-o="">Gets tools to log habit entries and weight. Today it can do neither.</td></tr>
+<tr><th class="grp" colspan="3">Food</th></tr>
+<tr><th>Log button’s Food wedge: saved foods; Photo and “Say or type it” go to the coach</th><td data-o="Under B"><span class="mark m-keep">Stays</span></td><td data-o=""></td></tr>
+<tr><th>Food page’s own add buttons (reached from Plan, Today’s meal rows, the day line, the coach)</th><td data-o="Under B"><span class="mark m-go">Goes</span></td><td data-o="">The page lists and edits. Saved foods stay.</td></tr>
+<tr><th>Coach chat; Siri “Tell your coach”</th><td data-o="Under B"><span class="mark m-keep">Stays</span></td><td data-o=""></td></tr>
+<tr><th>Two separate delete buttons for one meal</th><td data-o="Under B"><span class="mark m-go">One goes</span></td><td data-o="">Tap any entry or meal: one editor, one delete.</td></tr>
+<tr><th class="grp" colspan="3">Workouts</th></tr>
+<tr><th>Start from Plan or Today; mark done without the player; make-up session; movement snacks</th><td data-o="Under B"><span class="mark m-move">Into Log button</span></td><td data-o="">A Workout wedge does all of these.</td></tr>
+<tr><th>Finished on the Watch; the coach matching an outside workout</th><td data-o="Under B"><span class="mark m-keep">Stays</span></td><td data-o=""></td></tr>
+<tr><th class="grp" colspan="3">Weight</th></tr>
+<tr><th>One undated number in Train settings; Apple Health</th><td data-o="Under B"><span class="mark m-new">Coach can log it</span></td><td data-o="">No weight logging exists in the app today.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="part">
+<h3>The options</h3>
+<div class="opts">
+<div class="opt"><span class="tag">A</span><h3>Keep everything</h3><p>Every way above stays.</p><p><b>Cost:</b> nothing to build.</p><p><b>Risk:</b> the confusion you described stays, and each new feature tends to add another way.</p></div>
+<div class="opt pick"><span class="tag">B · recommended</span><h3>One Log button in the app, plus the coach</h3>
+<ul><li>Remove the tiles’ tap and Amount, the Food page’s add buttons, the urge sheet’s direct record, Catch up as its own place, and the second meal delete.</li><li>Tap any entry or meal to open one editor.</li><li>Add a Workout wedge.</li><li>Give the coach tools to log habit entries and weight.</li><li>Keep Watch, widgets, Control Centre, menu bar, Siri and the notification.</li></ul>
+<p><b>Cost:</b> about a day of work.</p><p><b>Risk:</b> tapping a tile is the fastest way to log one today. Under B it takes two taps: the + then the wedge.</p></div>
+<div class="opt"><span class="tag">C</span><h3>Strict: B, and nothing outside the app</h3><p>B, and also remove logging from the Watch, widgets, menu bar and Siri.</p><p><b>Cost:</b> B’s day, plus removing those.</p><p><b>Risk:</b> a beer on a night out means taking out the phone and unlocking it. Quick logging away from the phone is lost.</p></div>
+</div>
+</div>
+
+<dl class="facts">
+<div><dt>Why B</dt><dd>It removes every in-app duplicate, which is where the confusion comes from, and keeps the quick logging from your wrist or menu bar that has no in-app equivalent.</dd></div>
+<div><dt>Why now</dt><dd>You asked, and Today was just rebuilt as one screen for habits and training. Removing ways to log is cheapest before more is built on them.</dd></div>
+<div><dt>What waits on this</dt><dd>The Workout wedge, the single editor, and the coach’s tools for habit entries and weight.</dd></div>
+<div><dt>If you do nothing</dt><dd>Same as A: every way stays and nothing is removed.</dd></div>
+</dl>
+<p class="answer">To answer, say <b>“1A”</b>, <b>“1B”</b> or <b>“1C”</b>.</p>
+</section>
+
+<!-- CALL 2 -->
+<section class="call" id="call-2">
+<span class="which">Call 2 of 4</span>
+<h2>Keep survey answers and weight current?</h2>
+<p class="quote">You asked: is the onboarding survey ever asked again, do outdated answers still reach the coach, and will you be told when to weigh yourself?</p>
+<p class="rec"><b>Recommended: B.</b> The coach sees how old each answer is and can send one back to be asked again. A notification tells you when questions are due, and a weekly weigh-in reminder comes at a time you pick.</p>
+
+<div class="part">
+<h3>The answers, as it works today</h3>
+<div class="tablebox">
+<table class="stack">
+<colgroup><col class="side" style="width:30%"><col><col></colgroup>
+<thead><tr><th></th><th>Today</th><th class="pick">Under B</th></tr></thead>
+<tbody>
+<tr><th>Asked again?</th><td data-o="Today">Only the “Where you are now” questions, 8 weeks after the last answer, as a card in the app. Every other question is never asked again.</td><td data-o="Under B" class="pick">The same, and any question the coach marks out of date comes back on that card.</td></tr>
+<tr><th>Told when it is due?</th><td data-o="Today">No. The card appears only if you open the app.</td><td data-o="Under B" class="pick">A notification when the card is due.</td></tr>
+<tr><th>What the coach sees</th><td data-o="Today">Every answer, on every turn, with no date. Only when the 8-week re-ask is due is it told “it is a while since they answered”. An outdated answer not on that list looks current forever.</td><td data-o="Under B" class="pick">Every answer with its age.</td></tr>
+<tr><th>Can the coach change an answer?</th><td data-o="Today">No. It can ask again or keep its own dated notes.</td><td data-o="Under B" class="pick">It can mark one out of date, which puts the question back to you. It still cannot rewrite your answer.</td></tr>
+<tr><th>Can you edit an answer?</th><td data-o="Today">Yes, any answer, in Coach settings.</td><td data-o="Under B" class="pick">Unchanged.</td></tr>
+<tr><th>Weigh-in reminder</th><td data-o="Today">None. Weight comes from Apple Health as weekly averages, and from one undated number in settings. The coach sees which weeks had a weighing, never the date.</td><td data-o="Under B" class="pick">Weekly, on a day and time you pick (Monday morning to start), and can be switched off. Log the weight from the notification or by telling the coach, who gets a tool to log weight.</td></tr>
+<tr><th>The weight in settings</th><td data-o="Today">One number, no date.</td><td data-o="Under B" class="pick">Your latest weigh-in, with its date.</td></tr>
+<tr><th>Progress photos and retests</th><td data-o="Today">No photo reminders. Retests only when the coach schedules them.</td><td data-o="Under B" class="pick">Unchanged.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="part">
+<h3>What you and the coach would see</h3>
+<div class="row r4">
+<figure><div class="lock"><div class="clock">08:00</div><div class="day">Monday</div>
+<div class="notif"><div class="top"><span>PENCHANT</span><span>now</span></div><div class="t">Weigh-in</div><div class="s">Step on the scale and log it.</div><div class="acts"><span>Log weight</span><span>Later</span></div></div></div>
+<figcaption><b>Weekly weigh-in.</b> Day and time are yours; it can be switched off.</figcaption></figure>
+<figure><div class="lock"><div class="clock">19:30</div><div class="day">Saturday</div>
+<div class="notif"><div class="top"><span>PENCHANT</span><span>now</span></div><div class="t">Your coach has questions</div><div class="s">A few answers are out of date. Two minutes.</div></div></div>
+<figcaption><b>Re-ask due.</b> Today this is a card you only see if you open the app.</figcaption></figure>
+<figure><div class="prompt"><span class="muted">What the coach reads, now</span>
+Goal: lose fat
+Training days: 4 a week
+Injuries: <span class="bad">none</span>
+Weight: 82 kg</div>
+<figcaption><b>Now.</b> No dates. An injury since the survey would never show.</figcaption></figure>
+<figure><div class="prompt"><span class="muted">What the coach reads, under B</span>
+Goal: lose fat <span class="hl">· 7 months ago</span>
+Training days: 4 a week <span class="hl">· 2 weeks</span>
+Injuries: none <span class="hl">· 7 months ago</span>
+Weight: 82 kg <span class="hl">· Mon 7 Dec</span></div>
+<figcaption><b>Under B.</b> The coach can judge an old answer and send it back to you.</figcaption></figure>
+</div>
+</div>
+
+<div class="part">
+<h3>The options</h3>
+<div class="opts">
+<div class="opt"><span class="tag">A</span><h3>Leave as is</h3><p><b>Cost:</b> nothing to build.</p><p><b>Risk:</b> the coach plans around answers that may no longer be true, and weighings happen only when you remember.</p></div>
+<div class="opt pick"><span class="tag">B · recommended</span><h3>Dated answers, re-ask notification, weekly weigh-in</h3><ul><li>Each answer’s age goes to the coach; it can mark one out of date to bring it back.</li><li>A notification when questions are due.</li><li>A weekly weigh-in notification, your day and time, switchable off; weight logged from it or by the coach.</li><li>The settings weight becomes your dated latest weigh-in.</li></ul><p><b>Cost:</b> about half a day.</p><p><b>Risk:</b> one more notification a week.</p></div>
+<div class="opt"><span class="tag">C</span><h3>B, reminders through the coach only</h3><p>Dated answers as in B, but no fixed reminders: the coach asks for a weigh-in or re-ask in its own check-ins when it judges one is due.</p><p><b>Cost:</b> about the same as B.</p><p><b>Risk:</b> no predictable weigh-in day, so weekly weights are less comparable, and nothing arrives while the coach is off.</p></div>
+</div>
+</div>
+
+<dl class="facts">
+<div><dt>Why B</dt><dd>It fixes the real fault, answers that look current when they are not, and makes weighing regular, which is what makes the coach’s weight trend mean anything.</dd></div>
+<div><dt>Why now</dt><dd>You asked, and the coach now writes your plan from these answers, so a stale one changes what you are told to do.</dd></div>
+<div><dt>What waits on this</dt><dd>The dated answers, both notifications and the coach’s weight tool.</dd></div>
+<div><dt>If you do nothing</dt><dd>Same as A: answers stay undated and no reminder is ever sent.</dd></div>
+</dl>
+<p class="answer">To answer, say <b>“2A”</b>, <b>“2B”</b> or <b>“2C”</b>.</p>
+</section>
+
+<!-- CALL 3 -->
+<section class="call" id="call-3">
+<span class="which">Call 3 of 4</span>
+<h2>A tapped drink, then a different drink told to the coach: one entry or two?</h2>
+<p class="rec"><b>Recommended: A, keep merging.</b> It is what keeps one drink from counting twice, and splitting a wrong merge is one tap.</p>
+
+<div class="part">
+<h3>How it works now</h3>
+<p>A tap on a habit assumes your usual drink for it. If you then tell the coach about a drink of that same habit within two hours, the two become one entry: the coach’s drink replaces the tap’s guess, and the coach’s chat row shows an “It was another” button that splits them into two. That is what stops a beer tapped on the Watch and then described to the coach from counting twice.</p>
+<p>A fix that went in today means drinks the app has never been told about, such as a cider, now count by their alcohol or caffeine. So they now take part in this merge too, which is why it reaches more cases than before.</p>
+<div class="chartbox"><svg class="chart" viewBox="0 0 900 230" role="img" aria-label="Timeline: an energy drink tapped at 14:10 and a coffee told to the coach at 15:00, inside the two-hour window, merged into one entry">
+<rect x="60" y="70" width="780" height="46" rx="10" style="fill:var(--surface2)"/>
+<text x="64" y="60" style="fill:var(--muted);font:600 13px var(--body)">Two hours either side of the tap</text>
+<line x1="60" y1="140" x2="840" y2="140" style="stroke:var(--outline);stroke-width:1"/>
+<g style="fill:var(--muted);font:500 13px var(--mono)"><text x="60" y="160" text-anchor="middle">12:10</text><text x="255" y="160" text-anchor="middle">13:10</text><text x="450" y="160" text-anchor="middle">14:10</text><text x="645" y="160" text-anchor="middle">15:10</text><text x="840" y="160" text-anchor="middle">16:10</text></g>
+<circle cx="450" cy="93" r="11" style="fill:var(--d5)"/>
+<text x="440" y="40" text-anchor="end" style="fill:var(--text);font:700 14px var(--body)">14:10 tap: Energy drinks</text>
+<text x="440" y="56" text-anchor="end" style="fill:var(--muted);font:400 13px var(--body)">assumes your usual can</text>
+<rect x="602" y="82" width="22" height="22" rx="5" style="fill:var(--accent)"/>
+<text x="600" y="40" style="fill:var(--text);font:700 14px var(--body)">15:00 to the coach: “I had a coffee”</text>
+<text x="600" y="56" style="fill:var(--muted);font:400 13px var(--body)">counts by caffeine, on Energy drinks</text>
+<path d="M461 93 Q531 93 600 93" style="fill:none;stroke:var(--text);stroke-width:2;stroke-dasharray:4 4"/>
+<text x="60" y="200" style="fill:var(--text);font:700 15px var(--body)">Today: one entry, the coffee, on Energy drinks, until you tap “It was another”.</text>
+</svg></div>
+<p class="sk">The example assumes Energy drinks is your only habit counted by caffeine.</p>
+</div>
+
+<div class="part">
+<h3>The options, on that example</h3>
+<div class="tablebox">
+<table class="stack">
+<colgroup><col class="side" style="width:18%"><col><col><col></colgroup>
+<thead><tr><th></th><th class="pick">A. Keep merging</th><th>B. Same food only</th><th>C. Never by content</th></tr></thead>
+<tbody>
+<tr><th>The rule</th><td data-o="A" class="pick">Any drink on the same habit within two hours merges.</td><td data-o="B">Merges only when it is the same food as the tap assumed.</td><td data-o="C">Drinks counted by their alcohol or caffeine never merge.</td></tr>
+<tr><th>Energy drink 14:10, coffee 15:00</th><td data-o="A" class="pick">1 entry until you tap “It was another”, then 2.</td><td data-o="B">2 entries.</td><td data-o="C">2 entries.</td></tr>
+<tr><th>Beer tapped, then the same beer described</th><td data-o="A" class="pick">1 entry.</td><td data-o="B">1 entry.</td><td data-o="C">1 entry, since beer is a known drink.</td></tr>
+<tr><th>Alcohol tapped (usual: beer), then “I had a cider”</th><td data-o="A" class="pick">1 entry, the cider.</td><td data-o="B">2 entries: counted twice unless you delete one.</td><td data-o="C">2 entries: counted twice unless you delete one.</td></tr>
+<tr><th>When it is wrong</th><td data-o="A" class="pick">Two real drinks show as one. You see it on the coach’s row and split it with one tap.</td><td data-o="B">One real drink counts twice whenever the tap’s guess and the description differ. Nothing on screen says so.</td><td data-o="C">The same as B, for every drink the app did not already know.</td></tr>
+<tr><th>Cost</th><td data-o="A" class="pick">Nothing to build.</td><td data-o="B">Small change.</td><td data-o="C">Small change.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<dl class="facts">
+<div><dt>Why A</dt><dd>A wrong merge is shown on screen with its fix beside it. A wrong double count under B or C is silent and inflates your totals.</dd></div>
+<div><dt>Why now</dt><dd>Today’s fix widened the merge to drinks counted by their alcohol or caffeine, so it now catches pairs like the one above.</dd></div>
+<div><dt>Also worth knowing</dt><dd>Anything with at least 1 g of alcohol or 20 mg of caffeine in a serving now counts, so a tiramisu or a cola lands on your only matching habit. Change, on what was logged, takes it off.</dd></div>
+<div><dt>What waits on this</dt><dd>Nothing else. A is what runs now.</dd></div>
+<div><dt>If you do nothing</dt><dd>A stays: drinks keep merging within two hours.</dd></div>
+</dl>
+<p class="answer">To answer, say <b>“3A”</b>, <b>“3B”</b> or <b>“3C”</b>.</p>
+</section>
+
+<!-- CALL 4 -->
+<section class="call" id="call-4">
+<span class="which">Call 4 of 4</span>
+<h2>When a session runs long past its plan, what should stop it?</h2>
+<p class="rec"><b>Recommended: B.</b> One “Still going?” notification 30 minutes over. It never ends on its own, so stopping stays your choice, and a forgotten session gets caught.</p>
+
+<div class="part">
+<h3>What happens now</h3>
+<p>As you asked, a timed session now keeps running past its planned end until you stop it, and the real length is recorded. The catch: a session you forget to stop never ends, and the Watch keeps recording heart rate and using battery.</p>
+<div class="chartbox"><svg class="chart" viewBox="0 0 900 200" role="img" aria-label="A 40-minute session with marks at the planned end, 30 minutes over and 2 hours over">
+<rect x="40" y="70" width="160" height="40" rx="10" style="fill:var(--go)"/>
+<text x="120" y="95" text-anchor="middle" style="fill:#120F0C;font:700 14px var(--body)">Planned: 40 min</text>
+<rect x="200" y="70" width="660" height="40" rx="10" style="fill:none;stroke:var(--go);stroke-width:2;stroke-dasharray:6 5"/>
+<text x="530" y="95" text-anchor="middle" style="fill:var(--muted);font:500 14px var(--body)">Keeps running until you stop it</text>
+<line x1="200" y1="50" x2="200" y2="130" style="stroke:var(--text);stroke-width:2"/>
+<text x="200" y="40" text-anchor="middle" style="fill:var(--text);font:700 13px var(--body)">Planned end</text>
+<line x1="320" y1="50" x2="320" y2="130" style="stroke:var(--text);stroke-width:2"/>
+<text x="320" y="40" text-anchor="middle" style="fill:var(--text);font:700 13px var(--body)">+30 min</text>
+<text x="320" y="152" text-anchor="middle" style="fill:var(--text);font:400 13px var(--body)">B and C: “Still going?”</text>
+<line x1="680" y1="50" x2="680" y2="130" style="stroke:var(--text);stroke-width:2"/>
+<text x="680" y="40" text-anchor="middle" style="fill:var(--text);font:700 13px var(--body)">+2 hours</text>
+<text x="680" y="152" text-anchor="middle" style="fill:var(--text);font:400 13px var(--body)">C only: ends on its own</text>
+<text x="860" y="185" text-anchor="end" style="fill:var(--muted);font:400 13px var(--body)">A: nothing at any point</text>
+</svg></div>
+</div>
+
+<div class="part">
+<h3>The options</h3>
+<div class="opts">
+<div class="opt"><span class="tag">A</span><h3>No limit</h3><p>Runs until you stop it, however long.</p><p><b>Cost:</b> nothing to build.</p><p><b>Risk:</b> a forgotten session records a wrong length and drains the Watch.</p></div>
+<div class="opt pick"><span class="tag">B · recommended</span><h3>“Still going?” at 30 minutes over</h3><p>One notification, with a button to end it. The session never ends by itself.</p><p><b>Cost:</b> small.</p><p><b>Risk:</b> if you miss the notification, the session still runs on.</p></div>
+<div class="opt"><span class="tag">C</span><h3>B, and end on its own at 2 hours over</h3><p><b>Cost:</b> small.</p><p><b>Risk:</b> a genuinely long session, a hike for example, is cut off and its length recorded short.</p></div>
+</div>
+</div>
+
+<dl class="facts">
+<div><dt>Why B</dt><dd>It keeps the choice to stop with you, which is what you asked for, and still catches the forgotten case.</dd></div>
+<div><dt>Why now</dt><dd>Sessions running past their plan went in this week; this is its one gap.</dd></div>
+<div><dt>What waits on this</dt><dd>Nothing else.</dd></div>
+<div><dt>If you do nothing</dt><dd>Same as A: no limit and no reminder.</dd></div>
+</dl>
+<p class="answer">To answer, say <b>“4A”</b>, <b>“4B”</b> or <b>“4C”</b>.</p>
+</section>
+</div>
+</body>
+</html>
