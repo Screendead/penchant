@@ -8,6 +8,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder_settings.dart' show nudgeTimeLabel;
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_store.dart';
@@ -303,7 +304,7 @@ class _Rows extends ConsumerWidget {
                 title: TrainSettingsPage.aboutTitle,
                 detail: <String>[
                   'Born ${p.birthYear}',
-                  if (p.bodyKg case final double kg)
+                  if (ref.watch(bodyKgProvider) case final double kg)
                     bodyWeightWords(kg, pounds: p.liftsInPounds),
                 ].join(' · '),
                 onTap: () =>

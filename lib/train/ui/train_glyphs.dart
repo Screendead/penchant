@@ -55,6 +55,11 @@ enum TrainGlyph {
   food(<String>[
     'M4 12h16a8 8 0 01-5 7.4H9A8 8 0 014 12z',
     'M9.5 8.5c-1-1.6 1-2.4 0-4M14.5 8.5c-1-1.6 1-2.4 0-4',
+  ]),
+  scale(<String>[
+    'M7 4h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7a3 3 0 013-3z',
+    'M8.5 10.5a3.5 3.5 0 017 0',
+    'M12 10.5l1.6-2',
   ]);
 
   const TrainGlyph(this.paths);

@@ -294,10 +294,14 @@ const List<String> weighInsCsvHeader = <String>[
 
 // One row per weigh-in, oldest first; one that will not open is left out.
 String exportWeighInsCsv(AccountData data) {
-  final List<(String, WeighIn)> rows = <(String, WeighIn)>[
-    for (final StoredDocument w in data.weighIns)
-      if (WeighIn.fromJson(w.data) case final WeighIn e) (w.id, e),
-  ]..sort(((String, WeighIn) a, (String, WeighIn) b) => a.$2.at.compareTo(b.$2.at));
+  final List<(String, WeighIn)> rows =
+      <(String, WeighIn)>[
+        for (final StoredDocument w in data.weighIns)
+          if (WeighIn.fromJson(w.data) case final WeighIn e) (w.id, e),
+      ]..sort(
+        ((String, WeighIn) a, (String, WeighIn) b) =>
+            a.$2.at.compareTo(b.$2.at),
+      );
   final StringBuffer csv = StringBuffer()..write(_csvRow(weighInsCsvHeader));
   for (final (String id, WeighIn e) in rows) {
     csv.write(

@@ -12,6 +12,7 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/ask/ask_journal_setting.dart';
 import 'package:tracker/ask/ask_page.dart';
 import 'package:tracker/insights_page.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/say_it/entry_reader.dart';
 import 'package:tracker/say_it/entry_words_page.dart';
 import 'package:tracker/letter/letter_page.dart';
@@ -22,6 +23,7 @@ import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/sync_status_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/body/weigh_in_sheet.dart';
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/food/ui/food_sheet.dart';
 import 'package:tracker/train/home/home_providers.dart';
@@ -252,6 +254,10 @@ class ShellLog extends ConsumerWidget {
       onSay: ref.watch(entryReaderProvider(EntryMode.now)) == null
           ? null
           : () => Navigator.of(context).pushNamed(EntryWordsPage.sayRoute),
+      // Weigh-ins are Train's: offered once a plan is set up.
+      onWeight: ref.watch(trainingProfileProvider).value == null
+          ? null
+          : () => unawaited(showWeighInSheet(context)),
     );
   }
 }

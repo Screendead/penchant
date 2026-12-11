@@ -34,6 +34,7 @@ class LogButton extends StatefulWidget {
     required this.onRecord,
     required this.onFood,
     this.onSay,
+    this.onWeight,
     this.look = LogButtonLook.disc,
   });
 
@@ -42,6 +43,8 @@ class LogButton extends StatefulWidget {
   final VoidCallback onFood;
   // Opens Say it to log from the fan's hub; null hides it.
   final VoidCallback? onSay;
+  // Opens the weigh-in sheet from a wedge before Food; null leaves it out.
+  final VoidCallback? onWeight;
   // [from] is where the bead leaves from, in global coordinates.
   final void Function(Vice vice, Offset from) onLog;
   // Opens the record dialog, with [vice] chosen when there is one.
@@ -53,6 +56,8 @@ class LogButton extends StatefulWidget {
   static const String sayItLabel = 'Say it to log';
   static const String food = 'Food';
   static const String foodLabel = 'Log food';
+  static const String weight = 'Weight';
+  static const String weightLabel = 'Log a weigh-in';
   static const String word = 'Log';
 
   @override
@@ -76,7 +81,7 @@ class _LogButtonState extends State<LogButton> {
       return;
     }
     // With no habit to choose, food is all there is to log.
-    if (widget.habits.isEmpty) {
+    if (widget.habits.isEmpty && widget.onWeight == null) {
       widget.onFood();
       return;
     }
@@ -87,6 +92,7 @@ class _LogButtonState extends State<LogButton> {
       onRecord: widget.onRecord,
       onFood: widget.onFood,
       onSay: widget.onSay,
+      onWeight: widget.onWeight,
     );
     _fan = fan;
     Navigator.of(context).push(fan).whenComplete(() {
@@ -101,7 +107,7 @@ class _LogButtonState extends State<LogButton> {
     _moved = false;
     // A sheet takes its place under the finger at once; the fan is meant to
     // be dragged onto.
-    if (widget.habits.isNotEmpty) {
+    if (widget.habits.isNotEmpty || widget.onWeight != null) {
       _open();
     }
   }
@@ -124,6 +130,7 @@ class _LogButtonState extends State<LogButton> {
     _down = null;
     if (fan == null || !_moved) {
       if (widget.habits.isEmpty &&
+          widget.onWeight == null &&
           _anchor().inflate(8).contains(event.position)) {
         _open();
       }
@@ -148,6 +155,8 @@ class _LogButtonState extends State<LogButton> {
         for (final FanHabit h in widget.habits)
           CustomSemanticsAction(label: logOneLabel(h.vice)): () =>
               widget.onLog(h.vice, _anchor().center),
+        if (widget.onWeight case final VoidCallback weigh)
+          const CustomSemanticsAction(label: LogButton.weightLabel): weigh,
         const CustomSemanticsAction(label: LogButton.foodLabel): widget.onFood,
       },
       child: FocusableActionDetector(
@@ -223,7 +232,8 @@ class _FanRoute extends PopupRoute<void> {
     required this.onRecord,
     required this.onFood,
     this.onSay,
-  }) : slots = fanSlots(habits, others: 1);
+    this.onWeight,
+  }) : slots = fanSlots(habits, others: onWeight == null ? 1 : 2);
 
   final Rect anchor;
   final List<FanHabit> habits;
@@ -232,11 +242,14 @@ class _FanRoute extends PopupRoute<void> {
   final void Function(Vice? vice) onRecord;
   final VoidCallback onFood;
   final VoidCallback? onSay;
+  final VoidCallback? onWeight;
   final ValueNotifier<int?> hot = ValueNotifier<int?>(null);
 
-  // The habits, More when there are others, then Food.
-  int get count => slots.shown.length + (slots.more ? 1 : 0) + 1;
+  // The habits, More when there are others, Weight, then Food.
+  int get count =>
+      slots.shown.length + (slots.more ? 1 : 0) + (onWeight == null ? 1 : 2);
   bool isFood(int slot) => slot == count - 1;
+  bool isWeight(int slot) => onWeight != null && slot == count - 2;
 
   // Set by the page once laid out: the fan's centre and scale, globally.
   Offset centre = Offset.zero;
@@ -254,6 +267,8 @@ class _FanRoute extends PopupRoute<void> {
     }
     if (isFood(slot)) {
       onFood();
+    } else if (isWeight(slot)) {
+      onWeight!();
     } else if (vice != null && !hold) {
       onLog(vice, from);
     } else {
@@ -552,9 +567,14 @@ class _FanPageState extends State<_FanPage>
             ),
           child: _Wedge(
             key: ValueKey<String>(
-              'fan-wedge-${route.isFood(k) ? 'food' : habit?.vice.id ?? 'more'}',
+              'fan-wedge-${route.isFood(k)
+                  ? 'food'
+                  : route.isWeight(k)
+                  ? 'weight'
+                  : habit?.vice.id ?? 'more'}',
             ),
             food: route.isFood(k),
+            weight: route.isWeight(k),
             index: k,
             count: n,
             scale: scale,
@@ -585,9 +605,11 @@ class _Wedge extends StatefulWidget {
     required this.onTap,
     required this.onHold,
     this.food = false,
+    this.weight = false,
   });
 
   final bool food;
+  final bool weight;
   final int index;
   final int count;
   final double scale;
@@ -618,8 +640,14 @@ class _WedgeState extends State<_Wedge> {
     final DialColors colors = DialColors.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final Vice? vice = habit?.vice;
-    final bool food = widget.food;
-    final String name = food ? LogButton.food : vice?.name ?? 'More';
+    final bool weight = widget.weight;
+    // Food and Weight are drawn alike: an outlined wedge with a glyph.
+    final bool food = widget.food || weight;
+    final String name = weight
+        ? LogButton.weight
+        : food
+        ? LogButton.food
+        : vice?.name ?? 'More';
     final String detail = vice == null
         ? 'all habits'
         : _Wedge.amount(vice.units);
@@ -638,7 +666,9 @@ class _WedgeState extends State<_Wedge> {
 
         return Semantics(
           button: true,
-          label: food
+          label: weight
+              ? LogButton.weightLabel
+              : food
               ? LogButton.foodLabel
               : vice == null
               ? 'More habits'
@@ -734,7 +764,9 @@ class _WedgeState extends State<_Wedge> {
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 2),
                                     child: TrainIcon(
-                                      TrainGlyph.food,
+                                      weight
+                                          ? TrainGlyph.scale
+                                          : TrainGlyph.food,
                                       size: 18,
                                       color: scheme.onSurface,
                                     ),

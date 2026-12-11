@@ -14,12 +14,7 @@ void main() {
     // Worked through DoD Instruction 1308.3's inch formulas by hand.
     test('a man: abdomen 90, neck 38, height 180 cm', () {
       expect(
-        navyBodyFat(
-          sex: NavySex.male,
-          heightCm: 180,
-          waistCm: 90,
-          neckCm: 38,
-        ),
+        navyBodyFat(sex: NavySex.male, heightCm: 180, waistCm: 90, neckCm: 38),
         closeTo(19.93, 0.01),
       );
     });
@@ -48,12 +43,7 @@ void main() {
         isNull,
       );
       expect(
-        navyBodyFat(
-          sex: NavySex.male,
-          heightCm: 180,
-          waistCm: 38,
-          neckCm: 40,
-        ),
+        navyBodyFat(sex: NavySex.male, heightCm: 180, waistCm: 38, neckCm: 40),
         isNull,
       );
       expect(
@@ -78,18 +68,21 @@ void main() {
     });
   });
 
-  test('a stored weigh-in out of bounds reads as none; a measure as absent', () {
-    expect(WeighIn.fromJson(<String, Object?>{'at': 1, 'kg': 900}), isNull);
-    final WeighIn? w = WeighIn.fromJson(<String, Object?>{
-      'at': 1,
-      'kg': 82.456,
-      'waistCm': 400,
-      'neckCm': 38.04,
-    });
-    expect(w?.kg, 82.46);
-    expect(w?.waistCm, isNull);
-    expect(w?.neckCm, 38);
-  });
+  test(
+    'a stored weigh-in out of bounds reads as none; a measure as absent',
+    () {
+      expect(WeighIn.fromJson(<String, Object?>{'at': 1, 'kg': 900}), isNull);
+      final WeighIn? w = WeighIn.fromJson(<String, Object?>{
+        'at': 1,
+        'kg': 82.456,
+        'waistCm': 400,
+        'neckCm': 38.04,
+      });
+      expect(w?.kg, 82.46);
+      expect(w?.waistCm, isNull);
+      expect(w?.neckCm, 38);
+    },
+  );
 
   test('a Health day with a weigh-in on it is left out of the series', () {
     final List<WeightPoint> s = weightSeries(
@@ -99,9 +92,10 @@ void main() {
         DateTime(2026, 12, 8): 81.9,
       },
     );
-    expect(<(double, bool)>[
-      for (final WeightPoint p in s) (p.kg, p.health),
-    ], <(double, bool)>[(82, false), (81.9, true)]);
+    expect(
+      <(double, bool)>[for (final WeightPoint p in s) (p.kg, p.health)],
+      <(double, bool)>[(82, false), (81.9, true)],
+    );
   });
 
   test('the trend moves half way to a new level in a week', () {

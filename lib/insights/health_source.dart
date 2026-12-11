@@ -123,6 +123,12 @@ enum HealthMetric {
   /// it), never an Insights outcome.
   bodyMass('bodyMass'),
 
+  /// The day's average body fat as a smart scale wrote it, a fraction from 0
+  /// to 1; most days have none. An estimate, never a measurement. Read for
+  /// Train's weight page, and its coach while the person shares Health at
+  /// the words naming it, never an Insights outcome.
+  bodyFatPercentage('bodyFatPercentage'),
+
   /// The day's average height, in centimetres; most days have none. Read for
   /// Train's intake alone, to suggest an answer, never an Insights outcome.
   height('height');

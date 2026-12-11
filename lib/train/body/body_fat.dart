@@ -12,10 +12,7 @@ import 'package:tracker/train/coach/intake_bank.dart';
 /// formula.
 enum NavySex { male, female }
 
-NavySex? navySexOf(IntakeState intake) => switch (intakeChoice(
-  intake,
-  sexId,
-)) {
+NavySex? navySexOf(IntakeState intake) => switch (intakeChoice(intake, sexId)) {
   sexMale => NavySex.male,
   sexFemale => NavySex.female,
   _ => null,

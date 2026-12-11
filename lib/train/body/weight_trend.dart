@@ -91,7 +91,8 @@ List<({DateTime weekStart, double meanKg, int count})> weeklyMeans(
     for (final DateTime m in byWeek.keys.toList()..sort())
       (
         weekStart: m,
-        meanKg: byWeek[m]!.reduce((double a, double b) => a + b) /
+        meanKg:
+            byWeek[m]!.reduce((double a, double b) => a + b) /
             byWeek[m]!.length,
         count: byWeek[m]!.length,
       ),

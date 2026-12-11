@@ -753,7 +753,10 @@ void main() {
       final RestoreWrite w = plan.writes['weighIns']!.single;
       expect(w.id, isNot('w1'));
       expect(w.data['ownerID'], _to);
-      expect(w.data.keys, unorderedEquals(<String>['ownerID', 'sealed', 'createdAt']));
+      expect(
+        w.data.keys,
+        unorderedEquals(<String>['ownerID', 'sealed', 'createdAt']),
+      );
       expect(
         jsonDecode(
           utf8.decode(
