@@ -25,7 +25,7 @@ class HabitUse {
   /// The urge noted on the entry, 1 to 5; null when unanswered or locked.
   final int? urge;
 
-  /// Logged through Catch up: the day is what the person recalled, the time
+  /// Logged in Say it for earlier days: the day is what the person recalled, the time
   /// of day a guess. False when locked.
   final bool caughtUp;
 

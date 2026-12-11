@@ -50,7 +50,6 @@ class Homepage extends ConsumerStatefulWidget {
   static const String searchItem = 'Search';
   static const String askItem = 'Ask your journal';
   static const String letterItem = 'Letter';
-  static const String catchUpItem = 'Catch up';
   static const String settingsItem = 'Settings';
 
   @override
@@ -255,7 +254,9 @@ class ShellLog extends ConsumerWidget {
           : () => unawaited(
               WorkoutSheet.show(context, TrainActions(ref, context)),
             ),
-      onSay: ref.watch(entryReaderProvider(EntryMode.now)) == null
+      onSay:
+          ref.watch(entryReaderProvider(EntryMode.now)) == null &&
+              ref.watch(entryReaderProvider(EntryMode.days)) == null
           ? null
           : () => Navigator.of(context).pushNamed(EntryWordsPage.sayRoute),
     );
@@ -295,7 +296,6 @@ class PenchantMenu extends ConsumerWidget {
         ref.watch(claudeAllowedProvider);
     final bool letter =
         ref.watch(letterEnabledProvider) && ref.watch(claudeAllowedProvider);
-    final bool catchUp = ref.watch(entryReaderProvider(EntryMode.days)) != null;
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final DialColors colors = DialColors.of(context);
@@ -378,15 +378,6 @@ class PenchantMenu extends ConsumerWidget {
                   onPressed: () =>
                       Navigator.of(context).pushNamed(LetterPage.route),
                   child: const Text(Homepage.letterItem),
-                ),
-              if (catchUp)
-                MenuItemButton(
-                  style: itemStyle,
-                  leadingIcon: const StrokeIcon(DialGlyph.pencil, size: 20),
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).pushNamed(EntryWordsPage.catchUpRoute),
-                  child: const Text(Homepage.catchUpItem),
                 ),
               MenuItemButton(
                 style: itemStyle,
