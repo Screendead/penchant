@@ -101,7 +101,13 @@ CoachTrigger? coachTriggerOfPayload(String? payload) =>
       _ => null,
     };
 
+/// The weekly weigh-in's (lib/train/body/weigh_in_notice.dart).
+const String weighInPayload = 'train-weigh-in';
+
+bool isWeighInPayload(String? payload) => payload == weighInPayload;
+
 bool isTrainPayload(String? payload) =>
+    isWeighInPayload(payload) ||
     trainSessionOfPayload(payload) != null ||
     trainCheckOfPayload(payload) != null ||
     coachTriggerOfPayload(payload) != null;

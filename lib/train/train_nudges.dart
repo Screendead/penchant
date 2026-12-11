@@ -7,6 +7,9 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_notice.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
@@ -31,13 +34,29 @@ final trainNoticesProvider = Provider.autoDispose<List<TrainNotice>?>((ref) {
   // A coach state that fails to load leaves Train's own notices standing.
   final AsyncValue<CoachState?> coach = ref.watch(coachStateProvider);
   if (!coach.hasValue && !coach.hasError) return null;
-  return trainNotices(
+  final List<TrainNotice> train = trainNotices(
     profile: profile.value,
     upcoming: upcoming.requireValue,
     logs: logs.requireValue,
     now: clock.now(),
     coach: coach.hasError ? null : coach.value,
   );
+  // The weigh-in is the phone's alone: the scale is not beside a Mac.
+  if (defaultTargetPlatform != TargetPlatform.iOS) return train;
+  final AsyncValue<WeighInNoticeSetting?> weigh = ref.watch(
+    weighInNoticeProvider,
+  );
+  final AsyncValue<List<LoggedWeighIn>> weighIns = ref.watch(weighInsProvider);
+  if (!weigh.hasValue || weigh.value == null) return null;
+  if (!weighIns.hasValue && !weighIns.hasError) return null;
+  return <TrainNotice>[
+    ...train,
+    ...weighInNotices(
+      weigh.requireValue!,
+      weighIns: weighIns.value ?? const <LoggedWeighIn>[],
+      now: clock.now(),
+    ),
+  ];
 });
 
 /// Keeps Train's notifications in step with its profile and logs for the

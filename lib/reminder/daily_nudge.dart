@@ -13,6 +13,7 @@ import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/heavy_day.dart';
 import 'package:tracker/reminder/heavy_day_nudge.dart';
+import 'package:tracker/train/body/weigh_in_notice.dart';
 import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
 import 'package:tracker/train/train_notices.dart';
 
@@ -65,6 +66,8 @@ enum NudgeAction {
   train,
   // Train's next-morning check tapped: Train, and the check's sheet.
   trainCheck,
+  // The weekly weigh-in tapped, or its Log weight: the weigh-in sheet.
+  weighIn,
 }
 
 /// A press on a notification, with the day a day-note one is about or the
@@ -126,6 +129,8 @@ NudgeAction? nudgeActionFor(String? actionId, {String? payload}) =>
         checkInStrengthOfAction(actionId) == null
             ? NudgeAction.checkIn
             : NudgeAction.checkInAnswer,
+      _ when isWeighInPayload(payload) =>
+        actionId == _weighLaterId ? null : NudgeAction.weighIn,
       _ when trainCheckOfPayload(payload) != null => NudgeAction.trainCheck,
       _ when trainSessionOfPayload(payload) != null => NudgeAction.train,
       _ when coachTriggerOfPayload(payload) != null => NudgeAction.train,
@@ -224,6 +229,9 @@ const String _experimentPayload = 'experiment';
 // Room for the longest plan run on many times over.
 const int _experimentIds = 1000;
 const String _trainCategory = 'train';
+const String _weighCategory = 'weigh-in';
+const String _weighLogId = 'weigh-in-log';
+const String _weighLaterId = 'weigh-in-later';
 
 /// When the weekly review notification comes: Monday morning.
 const int reviewWeekday = DateTime.monday;
@@ -351,6 +359,23 @@ class LocalNudgeScheduler implements NudgeScheduler {
         ),
         // No actions: a tap brings the app forward, where the journal key is.
         DarwinNotificationCategory(_trainCategory),
+        // Later does nothing, so it needs no foreground.
+        DarwinNotificationCategory(
+          _weighCategory,
+          actions: <DarwinNotificationAction>[
+            DarwinNotificationAction.plain(
+              _weighLogId,
+              WeighInNoticeCopy.logAction,
+              options: <DarwinNotificationActionOption>{
+                DarwinNotificationActionOption.foreground,
+              },
+            ),
+            DarwinNotificationAction.plain(
+              _weighLaterId,
+              WeighInNoticeCopy.laterAction,
+            ),
+          ],
+        ),
       ];
 
   @override
@@ -631,16 +656,21 @@ class LocalNudgeScheduler implements NudgeScheduler {
       categoryIdentifier: _trainCategory,
       presentBadge: false,
     );
+    const DarwinNotificationDetails weigh = DarwinNotificationDetails(
+      categoryIdentifier: _weighCategory,
+      presentBadge: false,
+    );
     for (final TrainNotice n in notices) {
+      final bool weighIn = isWeighInPayload(n.payload);
       await _plugin.zonedSchedule(
         id: n.id,
+        title: weighIn ? WeighInNoticeCopy.title : null,
         body: n.body,
         payload: n.payload,
         scheduledDate: tz.TZDateTime.from(n.at, tz.local),
-        notificationDetails: const NotificationDetails(
-          iOS: darwin,
-          macOS: darwin,
-        ),
+        notificationDetails: weighIn
+            ? const NotificationDetails(iOS: weigh, macOS: weigh)
+            : const NotificationDetails(iOS: darwin, macOS: darwin),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }
@@ -1025,6 +1055,8 @@ final dailyNudgeStartupProvider = FutureProvider<void>((Ref ref) async {
         if (tap.trainCheckLogID case final String id) {
           ref.read(pendingTrainCheckProvider.notifier).request(id);
         }
+      case NudgeAction.weighIn:
+        ref.read(pendingWeighInProvider.notifier).request();
       case NudgeAction.clean:
         break;
     }

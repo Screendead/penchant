@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/train/body/body_fat.dart';
+import 'package:tracker/train/body/weigh_in_notice.dart';
 import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/body/weight_trend.dart';
+import 'package:tracker/train/train_notices.dart';
 
 LoggedWeighIn _w(String id, DateTime at, double kg) => LoggedWeighIn(
   WeighIn(at: at, kg: kg),
@@ -119,5 +122,58 @@ void main() {
       (DateTime(2026, 11, 30), 81.5, 2),
       (DateTime(2026, 12, 7), 80.0, 1),
     ]);
+  });
+
+  group('the weekly weigh-in notification', () {
+    // Wednesday 9 December 2026.
+    final DateTime now = DateTime(2026, 12, 9, 18);
+
+    test('the next four Mondays at 08:00, by default', () {
+      final List<TrainNotice> n = weighInNotices(
+        const WeighInNoticeSetting(),
+        weighIns: const <LoggedWeighIn>[],
+        now: now,
+      );
+      expect(n.map((TrainNotice t) => t.at), <DateTime>[
+        DateTime(2026, 12, 14, 8),
+        DateTime(2026, 12, 21, 8),
+        DateTime(2026, 12, 28, 8),
+        DateTime(2027, 1, 4, 8),
+      ]);
+      expect(n.every((TrainNotice t) => isTrainPayload(t.payload)), isTrue);
+      expect(n.map((TrainNotice t) => t.body).toSet(), <String>{
+        WeighInNoticeCopy.body,
+      });
+    });
+
+    test('not on a day already weighed, and none when switched off', () {
+      final DateTime monday = DateTime(2026, 12, 14, 7);
+      final List<TrainNotice> n = weighInNotices(
+        const WeighInNoticeSetting(),
+        weighIns: <LoggedWeighIn>[_w('a', monday, 82)],
+        now: monday,
+      );
+      expect(n.first.at, DateTime(2026, 12, 21, 8));
+      expect(
+        weighInNotices(
+          const WeighInNoticeSetting(on: false),
+          weighIns: const <LoggedWeighIn>[],
+          now: now,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a tap or Log weight opens the sheet; Later does nothing', () {
+      expect(
+        nudgeActionFor(null, payload: weighInPayload),
+        NudgeAction.weighIn,
+      );
+      expect(
+        nudgeActionFor('weigh-in-log', payload: weighInPayload),
+        NudgeAction.weighIn,
+      );
+      expect(nudgeActionFor('weigh-in-later', payload: weighInPayload), isNull);
+    });
   });
 }
