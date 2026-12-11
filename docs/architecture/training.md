@@ -13,8 +13,8 @@ The shell).
 sealed log (Heart rate against target) and what goes through the coach's switches in Train's settings, each off by
 default (Jack, 2026-12-08; Coach switches): the Health switch sends weekly trends, daily steps and workout minutes,
 each recent workout's type, start, length, distance and average heart rate, each logged session's heart rate against
-its target, the weekly weight and, at its current words, the heart rate during a session when a bound breaks or the
-person talks to the coach mid-session; habits sends daily totals and Insights findings; calendar sends busy spans
+its target, the weekly weight, the heart rate during a session when a bound breaks or the person talks to the coach
+mid-session, and at its current words a scale's latest body fat; habits sends daily totals and Insights findings; calendar sends busy spans
 only; an intake answer the person accepted from Health or the log goes as any answer does. HRV, resting heart rate
 and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the device, and only its plain sentences
 are shown; the coach is sent its level alone. Notifications carry a session's title and length, never a Health
@@ -382,7 +382,8 @@ the ledger's sessions owed, excused or written off and never logged, newest firs
 reads `everySessionLogProvider` once and lays out 4 more weeks (`ProgressPlace.weeksAtATime`) as the scroll nears its
 end. The standing and medals cards open the record, `RewardsPage` (`/train/record`): the standing chart and its rule
 (`standingRuleWords`, worded from the ledger's constants), streaks, the block, the medal cabinet, commendations,
-verdicts and settled commitments. Owed sessions and making one up belong to Today.
+verdicts and settled commitments. Owed sessions and making one up belong to Today. The Weight card opens the weight
+page (Weigh-ins).
 
 **A session's detail** (`SessionDetailPage(logId)`). It watches `sessionLogByIdProvider` and, on iOS,
 `sessionWorkoutHeartProvider`, which matches the log to a Health workout (`matchWorkout`, taking the one Penchant's
@@ -647,9 +648,49 @@ starts with it as its usual. The entry's sheet, a saved food, the habit form
 (held until Save) and Settings' Coach page ("Each tap your coach sees", `tap_shares.dart`) change the answers later.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
-time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); the player's
+time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); 6080 to 6083
+the weekly weigh-in (Weigh-ins); the player's
 step alerts keep 7000 to 7099. A tap opens `/train`; a check's tap also sets `pendingTrainCheckProvider`, which Train
 answers once the logs and the journal key are there. Sign-out cancels them.
+
+**Weigh-ins** (round 27, Jack, 2026-12-11; `lib/train/body/`, `test/weigh_in_test.dart`, renders in
+`test/weight_render_test.dart`). Each weigh-in is a `weighIns` document (`data-model.md`, Train): its time to the
+minute, kg and optional waist, neck and hips in cm, sealed in the file envelope; `via` says whether the sheet,
+settings or the coach made it. `weighInsProvider` reads them all by owner and sorts by the sealed time.
+`bodyKgProvider` is the weight Train reads everywhere (the meal guide, readiness's alcohol bands, the coach's
+`profile.bodyKg`, settings): the latest weigh-in, else the profile's undated `bodyKg`, which is kept as it was and never
+rewritten. About you shows that weight; a changed one is saved as a weigh-in now (`via` settings), never into the
+profile. First run asks no weight, and an intake `body.weight` answer still updates the profile's number, which any
+weigh-in outranks.
+
+*The editor* (`WeighInSheet`, `showWeighInSheet`) is one sheet for a new weigh-in and for changing or deleting one
+(Undo brings a deleted one back): weight in the person's unit (kg or lb, from Units), when (date and time pickers,
+never ahead), and a "Tape measurements" switch with the sites DoD Instruction 1308.3 names (the waist at the navel for
+a man, at its narrowest for a woman, hips for a woman only, the neck below the voice box; waist and neck when the
+intake has no sex). It opens from the Log button's Weight wedge (only once a training profile exists), the weekly
+notification, the weight page and About you's "Every weigh-in".
+
+*The weight page* (`WeightPage`, `/train/weight`, from Progress's Weight card above Photos): 1 month, 3 months, 1 year
+or all; weigh-ins as filled points and Health's days of `bodyMass` (`bodyHealthProvider`, five years back, iPhone only)
+as hollow ones against real time, and a trend line (`weightTrend`: an exponentially weighted mean whose weight halves
+each week, taken over the whole history and then cut to the range; evidence §8.1). A Health day with a weigh-in on it
+is left out. Then body fat, "estimated": the latest Navy estimate from a weigh-in's tape (`navyBodyFat`, sex and height
+from the intake) and the latest `bodyFatPercentage` a scale wrote to Health, each with its date and method, `~` and
+rounded, under one line on accuracy (the tape within about 3 to 4 points, a scale moving with water); no ranges,
+colours or advice. Then the 10 latest weigh-ins, Earlier for the rest, each opening the editor. Penchant writes no
+weigh-in to Health: `bodyMass` is in `readTypes`, and Health writes stay out of it (`insights.md`), so a weigh-in never
+comes back as a Health point either.
+
+*The weekly notification* (`weigh_in_notice.dart`) is the iPhone's alone, since the scale is not beside a Mac. Its
+setting (on, a weekday and a quarter hour from 05:00 to 23:00; Monday 08:00 to start) is kept in shared_preferences per
+uid on the device, so an older build saving the profile cannot switch it back on; it sits in Schedule under the
+sessions' switch. Once a training profile exists it is scheduled at the next 4 such times (ids 6080 to 6083, so a week
+without opening the app still leaves some), skipping a day that already has a weigh-in. Title "Weigh-in", body "Step on
+the scale and log it.", never a number; "Log weight" and a tap bring the app forward (`pendingWeighInProvider`, which
+`TrainHost` answers with the sheet once the journal key can seal it); "Later" does nothing.
+
+*The coach* is sent them as Train data, as it is the food log (coach-contract.md, `body`), and logs one with
+`log_weight`; a scale's body fat goes only under the Health switch at words 5.
 
 **Watch scheduling** (`watch_workouts.dart`, `ios/Runner/WorkoutChannel.swift`, `train_watch.dart`). iOS 17 and later.
 `trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`

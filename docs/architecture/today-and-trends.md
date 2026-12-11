@@ -46,8 +46,11 @@ apart along the arc, never off it. The dial's side follows the window, never the
 (`ViceTracker.dialSide`).
 
 The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) has up to eight wedges: the
-habits, More when they do not fit, then Food in ink, which opens `showFoodSheet`; Say it is the hub. Over a button at the
-foot of the screen it opens above, beside one in the rail (`fanPlace`). With no habit Log opens the food sheet at once.
+habits, More when they do not fit, then Weight (once a training profile exists; `showWeighInSheet`, `training.md`
+Weigh-ins) and Food in ink, which opens `showFoodSheet`; Say it is the hub. Weight takes a wedge rather than a place in
+a sheet: a wedge is one tap, and the eight still leave six for habits (five beside another of Train's). Over a button
+at the foot of the screen it opens above, beside one in the rail (`fanPlace`). With no habit and no Weight wedge, Log
+opens the food sheet at once.
 
 Face, hand and beads are `CustomPainter`s; each bead is also a `Semantics` button opening its entry's editor,
 and a pointer tap goes to the nearest bead within 44 pt. Above 48 entries a day (`DialFace.mergeAbove`), each hour

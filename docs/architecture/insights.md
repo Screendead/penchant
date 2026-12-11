@@ -5,7 +5,7 @@ Health leaves the device: not Firestore, analytics or crash reports. One excepti
 "Share Health with your coach" is on, each coach request carries weekly means of HRV, resting heart rate and sleep and
 VO2max medians, and, once the person has agreed to the switch's second wording (`coachHealthSeen` 2), the chat coach's
 requests add 14 days of daily steps and workout minutes (Coach, `training.md`). Workout distance is read for medals
-and never sent. `vo2Max` is read for that alone and kept out of Insights' outcomes. `height` (version 8) is read only for Train's intake suggestions (`training.md`, Intake) and kept out too. The only writes besides the workouts Train's watch app saves (`training.md`) are a strength habit's entries, on
+and never sent. `vo2Max` is read for that alone and kept out of Insights' outcomes. `height` (version 8) is read only for Train's intake suggestions (`training.md`, Intake) and kept out too. `bodyFatPercentage` (version 9) is read for Train's weight page and, under the Health switch at words 5, the coach's latest body fat (`training.md`, Weigh-ins), and kept out too; `bodyMass` is drawn on the same page. Weigh-ins are never written to Health, since `bodyMass` is in `readTypes`. The only writes besides the workouts Train's watch app saves (`training.md`) are a strength habit's entries, on
 the person's say-so (A habit's strength, `data-model.md`): `numberOfAlcoholicBeverages` and `dietaryCaffeine`, never in
 `readTypes`, so Insights cannot read Penchant's own samples back as an outcome; keep them out of it. Insights' daily values live in
 `health-daily.json` in Caches (not backed up; `lib/insights/health_sync.dart`); each open asks the channel's

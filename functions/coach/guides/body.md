@@ -7,3 +7,8 @@
 - A medicine that holds their heart rate down (health.hrMeds Yes): a percentage of a predicted HRmax means nothing. No hr
   ranges, in zones or bounds; steps by effort; hrStop only from a peak they have reached on the medicine.
 - body.sex "Neither of these fits me", or no answer: use no figure that depends on it and ask nothing more about it.
+- Weight: a weight or a tape measurement they tell you is a log_weight (with when, if it was not just now). Read the
+  trend of their weigh-ins and the weekly means, never one day's reading; a weekly weigh-in at the same time keeps the
+  weeks comparable. Body fat is only ever an estimate: say which (the tape's Navy formula, within about 3 to 4 points,
+  or a scale's, which moves with how much water they hold), give it as about a whole number, and never call it a
+  measurement; a true one needs a DEXA scan.

@@ -1035,6 +1035,24 @@ shaming and contemptuous coaching.
   work by 3.03 in cardiometabolic patients (Weston 2014). **Inference:** from a low start, 5–9 mL/kg/min over 12–16
   weeks is plausible; the Watch's error is as large, so the trend needs several weeks.
 
+### 8.1 Body weight and body fat (round 27, Jack, 2026-12-11)
+
+- **Body fat is never measured here.** A true figure needs a DEXA scan or underwater weighing; everything the app has
+  is an estimate and is labelled one (`lib/train/body/body_fat.dart`).
+- **Tape (US Navy formula):** Hodgdon and Beckett's circumference equations (Naval Health Research Center reports
+  84-11, men, and 84-29, women, 1984), in inches as DoD Instruction 1308.3 gives them: men
+  86.010 log10(abdomen − neck) − 70.041 log10(height) + 36.76; women 163.205 log10(waist + hip − neck) −
+  97.684 log10(height) − 78.387. Sites as the Instruction sets them: a man's abdomen at the navel; a woman's natural
+  waist (its narrowest), and hips at their widest; the neck just below the larynx. Against underwater weighing the
+  formula is usually quoted within about 3 to 4 percentage points (one standard error); the app says so and shows a
+  whole number with `~`. Sex and height come from the intake; another answer to sex, or none, gives no estimate.
+- **Scale (bioimpedance), as written to Health:** shown as the scale gave it, as an estimate whose reading moves with
+  hydration (a drink, a workout, the time of day); never compared with the tape's as though either were the truth.
+- **Weight trend** (*Judgement*): day-to-day weight moves by a kilogram or more with water and food in the gut, so the
+  page and the coach read a smoothed trend rather than one weighing: an exponentially weighted mean whose weight halves
+  each week, about the 10 % a day of Walker's "Hacker's Diet" moving average, and the weekly means of the weigh-ins.
+  A fixed weekly weigh-in at one time and day makes weeks comparable (round 27's pitch).
+
 ---
 
 ## 9. Health for anyone: dose, sitting, later life, common conditions
@@ -1395,6 +1413,10 @@ menopause: §9.3.
 ---
 
 ## 14. Could not source (left out, or labelled as judgement above)
+
+**Body composition**
+- The text of NHRC reports 84-11 and 84-29 was not re-read for §8.1: the equations are DoD Instruction 1308.3's and
+  the "3 to 4 points" is the figure usually quoted for them.
 
 **Intensity, bounds and the Watch**
 - Primary standard errors for Tanaka, Gellish and Gulati; Garber 2011's intensity table itself (other summaries give
