@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/account/account.dart';
 import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/account/auth_errors.dart';
 import 'package:tracker/auth_form.dart';
+import 'package:tracker/design/apple_button.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
@@ -13,10 +15,12 @@ import 'package:tracker/widgets/penchant_mark.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 // One screen for signing in and creating an account: the icon and wordmark,
-// a segmented control between the two forms, and the privacy line.
+// Sign in with Apple first (Jack, 2026-12-11: the preferred way), then email
+// behind a segmented control between its two forms, and the privacy line.
 class Authenticate extends StatefulWidget {
   const Authenticate({super.key});
 
+  static const Key appleStart = Key('auth-apple');
   static const Key signInTab = Key('auth-sign-in');
   static const Key registerTab = Key('auth-register');
   static const Key guestStart = Key('auth-guest');
@@ -89,6 +93,8 @@ class _AuthenticateState extends State<Authenticate> {
                                 ),
                               ),
                               const SizedBox(height: 28),
+                              const _AppleStart(),
+                              const AuthOrDivider(AccountCopy.orUseEmail),
                               _AuthSegments(
                                 register: _register,
                                 onChanged: (bool register) =>
@@ -330,6 +336,69 @@ class _GuestStartState extends ConsumerState<_GuestStart> {
               : const Text(AccountCopy.startAsGuest),
         ),
         if (_error != null) AuthErrorPill(_error!),
+      ],
+    );
+  }
+}
+
+// Signs in with Apple; main.dart then shows the journal as for any user. The
+// hint keeps someone with an email account from starting a second, empty one
+// under their Apple ID.
+class _AppleStart extends ConsumerStatefulWidget {
+  const _AppleStart();
+
+  @override
+  ConsumerState<_AppleStart> createState() => _AppleStartState();
+}
+
+class _AppleStartState extends ConsumerState<_AppleStart> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _start() async {
+    if (_busy) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(accountProvider).signInWithApple();
+    } catch (e, stack) {
+      if (!isAppleCancel(e)) {
+        reportError(e, stack, context: 'while signing in with Apple');
+        if (mounted) {
+          setState(
+            () => _error = AccountCopy.appleSignInFailed(authErrorMessage(e)),
+          );
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        AppleSignInButton(
+          key: Authenticate.appleStart,
+          label: AccountCopy.continueWithApple,
+          busy: _busy,
+          onPressed: _start,
+        ),
+        if (_error != null) AuthErrorPill(_error!),
+        const SizedBox(height: DialSpace.xs),
+        Text(
+          AccountCopy.appleHint,
+          textAlign: TextAlign.center,
+          style: CardStyles.foot(context),
+        ),
       ],
     );
   }

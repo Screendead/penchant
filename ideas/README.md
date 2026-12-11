@@ -24,7 +24,7 @@ the counts. The evidence behind the market and platform claims is in [market-sca
 
 Effort runs S, M, L, XL.
 
-**22 ideas: 7 release blockers, 3 v1 must-haves, 6 insights, 3 monetisation, 3 growth/later. None needs a call from
+**21 ideas: 7 release blockers, 2 v1 must-haves, 6 insights, 3 monetisation, 3 growth/later. None needs a call from
 Jack.** What this rework removed is under "Set aside, with reasons" in `HANDOVER.md`.
 
 Each list is in the recommended build order.
@@ -39,10 +39,9 @@ Each list is in the recommended build order.
 - [Frame the store screenshots and add the Mac set](release-blockers/store-icon-and-screenshots.md). S
 - [Ship a signed iOS build through TestFlight, then the store](release-blockers/ios-release-pipeline-and-testflight.md). L. Decided (C6, `r2-testflight`); blocked on the paid team
 
-## v1 must-haves (3)
+## v1 must-haves (2)
 
 - [Add only content-free product analytics, if any](v1-must-haves/crash-reporting-and-analytics.md). S. Decided (`r10-analytics` A: none beyond Crashlytics)
-- [Add Sign in with Apple to the guest start](v1-must-haves/guest-mode-and-sign-in.md). S. Guest start shipped; waits on the paid team
 - [Ship macOS as a full target on the same App Store record](v1-must-haves/macos-target.md). L. Decided (C6, `r2-mac`)
 
 ## Insights (6)
@@ -80,7 +79,7 @@ menu bar and end-to-end encryption of the journal (its open follow-ups are in `H
 3. **Soon** (Jack, 2026-11-07): widgets, Control Centre controls, Siri and Shortcuts through App Intents; where they
    stand is `HANDOVER.md` queue item 6.
 4. **Store material, once there is a paid Apple team** (none for now, `HANDOVER.md`): screenshots, the support and
-   legal pages, 18+, TestFlight, Sign in with Apple, then the store. The privacy policy waits until and unless Jack
+   legal pages, 18+, TestFlight, then the store. The privacy policy waits until and unless Jack
    decides to sell (`r2-privacy`).
 5. **Later:** self-experiments (randomised n-of-1 tests of a found association), optional goals, and import from other
    journals.

@@ -56,6 +56,29 @@ class DeletionIncompleteException implements Exception {
   final Object cause;
 }
 
+/// Firebase's id for Sign in with Apple, in a user's `providerData` and in an
+/// ID token's `firebase.identities`.
+const String appleProviderId = 'apple.com';
+
+/// Whether [user] can sign in with Apple. Apple verifies every Apple ID's
+/// email, so such an account counts as verified wherever the app asks.
+bool signsInWithApple(User? user) =>
+    user?.providerData.any(
+      (UserInfo info) => info.providerId == appleProviderId,
+    ) ??
+    false;
+
+/// Whether [user] can sign in with an email and password.
+bool signsInWithPassword(User? user) =>
+    user?.providerData.any(
+      (UserInfo info) => info.providerId == EmailAuthProvider.PROVIDER_ID,
+    ) ??
+    false;
+
+/// Whether [error] is the person closing Apple's sheet, which needs no words.
+bool isAppleCancel(Object error) =>
+    error is FirebaseAuthException && error.code == 'canceled';
+
 // Every Firebase Auth call the app makes, and the account-wide Firestore work
 // that goes with them: export, deletion and clearing the on-device cache.
 class Account {
@@ -119,6 +142,28 @@ class Account {
   Future<void> signIn({required String email, required String password}) {
     return _auth.signInWithEmailAndPassword(email: email, password: password);
   }
+
+  // The plugin asks Apple only for the scopes added here. Without the email
+  // the account would have no address at all.
+  static AppleAuthProvider _apple() => AppleAuthProvider()
+    ..addScope('email')
+    ..addScope('name');
+
+  // An Apple ID Firebase has not seen becomes a new, empty account; one
+  // already linked signs in to its account, same uid.
+  Future<void> signInWithApple() => _auth.signInWithProvider(_apple());
+
+  // Linking keeps the uid, so the journal, its key and its sealed entries stay
+  // this account's. An Apple ID that already has an account is refused
+  // (`credential-already-in-use`); nothing is merged.
+  Future<void> linkApple() async {
+    await _signedInUser().linkWithProvider(_apple());
+    await reloadUser();
+  }
+
+  // Read live, like [isGuest]: the User a provider holds is a snapshot that
+  // linking leaves without Apple.
+  bool get hasApple => signsInWithApple(_auth.currentUser);
 
   Future<void> register({
     required String email,
@@ -256,8 +301,19 @@ class Account {
   // Data goes before the Auth user: Firebase never reissues a uid, so
   // documents left behind a deleted user could never be reached again.
   // A guest has no password to confirm with, so [password] is null for one.
+  // An account with Apple confirms with Apple's sheet instead, whatever else
+  // it has: the App Store requires its Apple token revoked, and only a fresh
+  // sign-in gives the one-use code that revokes it.
   Future<void> deleteAccount({String? password}) async {
-    if (password != null) {
+    String? appleCode;
+    if (hasApple) {
+      final UserCredential credential = await _signedInUser()
+          .reauthenticateWithProvider(_apple());
+      appleCode = credential.additionalUserInfo?.authorizationCode;
+      if (appleCode == null) {
+        throw StateError('Apple gave no authorization code to revoke.');
+      }
+    } else if (password != null) {
       await reauthenticate(password);
     } else if (!_signedInUser().isAnonymous) {
       throw StateError('Deleting an account with an email needs its password.');
@@ -269,6 +325,11 @@ class Account {
       await _firestore.waitForPendingWrites().timeout(_syncWait);
     } on TimeoutException {
       throw const UnsyncedEntriesException();
+    }
+    // Before anything is removed, so a refusal leaves the account whole. If
+    // the sweep then fails, the same Apple ID still signs in to this uid.
+    if (appleCode != null) {
+      await _auth.revokeTokenWithAuthorizationCode(appleCode);
     }
     bool removing = false;
     try {

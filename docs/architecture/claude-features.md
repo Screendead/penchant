@@ -14,12 +14,13 @@ exchanges; the rule, organization, service account and workspace ids are reposit
 writes to `functions/.env.screendead-vice-tracker` at deploy (unset, it answers `failed-precondition`). Abuse is
 bounded by `maxInstances: 2`, 60 reads a day per uid per instance in memory, and the workspace's spend and rate
 limits in the Claude Console. `functions/tools/note-reader-trial.js` runs 12 made-up notes through the same prompt
-with an API key from the environment. Only an account with a verified email may use Claude (Jack, 2026-11-15:
+with an API key from the environment. Only an account with a verified email, or with Sign in with Apple, may use Claude (Jack, 2026-11-15:
 "Yes, refuse guests"), here and in the four features below: `claudeAllowedProvider`
-(`lib/account/claude_access.dart`: the profile's `emailVerified` by `select`, and `Account.isGuest`) makes every
+(`lib/account/claude_access.dart`: the profile's `emailVerified` or an `apple.com` provider by `select`, and
+`Account.isGuest`) makes every
 Claude provider null otherwise, and each Settings row is then off with "Add and verify an email address first.",
-opening Account Settings. Each callable refuses a guest or an unverified email with `permission-denied`
-(`verifiedCaller`, `functions/caller.js`) before its cap and any model call; since a token minted before verification
+opening Account Settings. Each callable refuses a guest or an unverified email without Apple with `permission-denied`
+(`verifiedCaller`, `functions/caller.js`; `server.md`) before its cap and any model call; since a token minted before verification
 still says unverified, `callClaude` refreshes the ID token once on that answer and calls again.
 
 **Follow-up question** (`lib/notes/follow_up*.dart`, off by default; Settings' "Ask one question about a note",

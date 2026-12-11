@@ -38,6 +38,15 @@ class FakeAccount implements Account {
       });
 
   @override
+  Future<void> signInWithApple() => _call('signInWithApple');
+
+  @override
+  Future<void> linkApple() => _call('linkApple');
+
+  @override
+  bool hasApple = false;
+
+  @override
   bool isGuest = false;
 
   @override

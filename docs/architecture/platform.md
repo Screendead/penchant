@@ -6,7 +6,7 @@
 helper launches PenchantSync to write the widgets' queued logs: `LSBackgroundOnly`, prohibited activation, a headless
 `FlutterEngine` on `macSyncFlushMain` (`lib/main.dart`) over the enclosing app's `App.framework` and `FlutterMacOS.framework`. It
 links the plugins itself, copies `GoogleService-Info.plist` with the strip phase, and has no Crashlytics upload phase.
-Its entitlements files copy Runner's, keychain group included, so that it reads the Auth session and journal key (not
+Its entitlements files copy Runner's, keychain group included, less Sign in with Apple (it never signs in), so that it reads the Auth session and journal key (not
 yet confirmed in a signed build). Its sandbox container is its own, out of reach of sign-out's clearing, so that entry
 point keeps Firestore's cache in memory (`initializeFirebase(diskCache: false)`) and the write journal in memory
 (`memoryJournal()`): nothing of the user's outlives a run. A log leaves the App Group queue only once the server
