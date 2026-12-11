@@ -145,6 +145,11 @@ abstract interface class OneEvent {
     LoggedMeal? meal,
   });
 
+  /// The item at [index] of [meal], which two habits of one kind kept from
+  /// counting, counts as [habit] beside whatever else it holds enough for; as
+  /// only that with none. Null when that changed nothing.
+  Future<EventEdit?> chooseFor(LoggedMeal meal, int index, String? habit);
+
   /// The food that goes with [habit]; null for none.
   Future<IntakeSave> setUsual(String habit, Usual? usual);
 

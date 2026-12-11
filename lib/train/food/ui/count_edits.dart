@@ -1,7 +1,6 @@
 // What the person is asked about a food, and what they answered
 // (docs/fitness/one-event.md, "Asked once"). Pure.
 
-import 'package:tracker/data/category.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/one_event/asking.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -78,45 +77,14 @@ class CountsAnswer {
 typedef Ticked = ({Set<String> habits, String? lead});
 
 /// What to tick before the person says: [tapped], which led here, then those its
-/// figures suggest ([likelyHabits]). Two habits of one kind are told apart by
-/// name, and neither is ticked when that says nothing, or one drink would
-/// count twice. With none tapped, the one habit the name settled leads.
+/// figures suggest ([fitting]). With none tapped, the one habit the name
+/// settled leads.
 Ticked tickedFor(Food food, List<Vice> habits, {String? tapped}) {
-  final Set<String> ticked = <String>{?tapped};
-  final Set<String> byName = <String>{};
-  final Set<ViceCategory> settled = <ViceCategory>{
-    for (final Vice v in habits)
-      if (ticked.contains(v.id)) v.category,
-  };
-  final List<Vice> likely = <Vice>[
-    for (final Vice v in likelyHabits(food, habits))
-      if (!settled.contains(v.category)) v,
-  ];
-  Set<String> words(String s) => <String>{
-    for (final String w in s.toLowerCase().split(RegExp('[^a-z0-9]+')))
-      if (w.length > 2) w.endsWith('s') ? w.substring(0, w.length - 1) : w,
-  };
-  final Set<String> name = words(food.name);
-  for (final ViceCategory c in <ViceCategory>{
-    for (final Vice v in likely) v.category,
-  }) {
-    final List<Vice> of = <Vice>[
-      for (final Vice v in likely)
-        if (v.category == c) v,
-    ];
-    final List<Vice> named = <Vice>[
-      for (final Vice v in of)
-        if (words(v.name).intersection(name).isNotEmpty) v,
-    ];
-    if (named.length == 1) {
-      ticked.add(named.single.id);
-      byName.add(named.single.id);
-    } else if (of.length == 1) {
-      ticked.add(of.single.id);
-    }
-  }
-  return (
-    habits: ticked,
-    lead: tapped ?? (byName.length == 1 ? byName.single : null),
+  final ({Set<String> habits, String? lead, List<Vice> open}) fit = fitting(
+    food.name,
+    food.per100.scaled(usualSize(food) / 100),
+    habits,
+    tapped: tapped,
   );
+  return (habits: fit.habits, lead: fit.lead);
 }

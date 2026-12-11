@@ -9,6 +9,7 @@ import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/vice.dart';
+import 'package:tracker/one_event/asking.dart';
 import 'package:tracker/one_event/event_book.dart';
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/train/coach/messages.dart' show MatchedEntry;
@@ -416,7 +417,8 @@ class EventDesk {
   // ----------------------------------------------------------- told, picked
 
   /// A meal the coach was told of ([via] null) or a food picked, logged under
-  /// [id]: its items count as their foods do, the coach's taking the taps
+  /// [id]: its items count as their foods do, or did when had again, or as
+  /// what they hold says while nobody was asked; the coach's take the taps
   /// they match. [another] holds the items that are one more.
   MealEntry log(
     String id,
@@ -429,7 +431,7 @@ class EventDesk {
       for (final (int i, MealItem x) in entry.items.indexed)
         _count(
           x,
-          _asFood(x) ?? _asBefore(x),
+          _asFood(x) ?? _asBefore(x) ?? countsByContent(x, habits),
           at: at,
           known: known,
           match: entry.via == null && !another.contains(i),
@@ -440,6 +442,11 @@ class EventDesk {
     _write(id, counted, createdAt: now);
     return counted;
   }
+
+  // What [x] counts as by its food, else by what it holds while that was
+  // never asked; null when neither says.
+  List<HabitAmount>? _asOwn(MealItem x) =>
+      _asFood(x) ?? countsByContent(x, habits);
 
   // What [x] counts as by its food; null when that was never asked.
   List<HabitAmount>? _asFood(MealItem x) {
@@ -626,7 +633,7 @@ class EventDesk {
       if (stands.containsKey(at)) at = -1;
       if (at < 0 && had.length == 1 && (tap || to.items.length == 1)) {
         final bool ownWay =
-            !tap && to.items.length == 1 && _asFood(to.items.single) != null;
+            !tap && to.items.length == 1 && _asOwn(to.items.single) != null;
         if (!ownWay) at = 0;
       }
       if (at >= 0) {
@@ -645,7 +652,7 @@ class EventDesk {
         items.add(
           _count(
             x,
-            _asFood(x),
+            _asOwn(x),
             at: at,
             known: known,
             match: m.entry.via == null,
@@ -794,16 +801,52 @@ class EventDesk {
       _eat(_entries[id]!, x);
       return;
     }
+    _countAgain(id, index, _wanted(counts, of));
+  }
+
+  /// The item at [index] of meal [id], which two habits of one kind kept from
+  /// counting, counts as [habit] beside whatever else it holds enough for;
+  /// with none, as only that. False when that is not known.
+  bool chooseFor(String id, int index, String? habit) {
+    final MealItem? x = _meals[id]?.entry.items.elementAtOrNull(index);
+    final List<HabitAmount>? wanted = x == null
+        ? null
+        : countsByContent(x, habits, chosen: habit, answered: true);
+    if (wanted == null) return false;
+    _countAgain(id, index, wanted);
+    return true;
+  }
+
+  // The item at [index] of meal [id] as [wanted]: the entries it named go to
+  // those habits first, and one left over goes unless it was a tap.
+  void _countAgain(String id, int index, List<HabitAmount> wanted) {
+    final LoggedMeal m = _meals[id]!;
+    final MealItem x = m.entry.items[index];
     _claimed.clear();
+    final Map<String, List<String>> pool = <String, List<String>>{};
+    for (final ItemCount c in x.counts ?? const <ItemCount>[]) {
+      (pool[c.habit] ??= <String>[]).add(c.entry);
+    }
     final (DateTime at, bool known) = _when(m.entry);
     final MealItem eaten = _count(
       x,
-      _wanted(counts, of),
+      wanted,
       at: at,
       known: known,
       match: m.entry.via == null,
       via: m.entry.via == null ? LoggedVia.coach : LoggedVia.food,
+      pool: pool,
+      was: x,
     );
+    for (final List<String> ids in pool.values) {
+      for (final String e in ids) {
+        final LoggedVia? via = _entries[e]?.content.loggedVia;
+        if (!_claimed.contains(e) &&
+            (via == LoggedVia.coach || via == LoggedVia.food)) {
+          _drop(e);
+        }
+      }
+    }
     _write(id, m.entry.withItem(index, eaten));
   }
 

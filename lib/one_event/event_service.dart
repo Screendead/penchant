@@ -762,42 +762,88 @@ class EventService implements OneEvent {
     final DateTime now = clock.now();
     CoachState edit(CoachState s) =>
         answered(s, food.name, counts, usual, unshared, now);
-    if (meal?.id case final String id) {
+    bool names(MealItem x) =>
+        x.saved && x.name.toLowerCase() == food.name.toLowerCase();
+    // The first answer is what the meals logged before it were waiting for.
+    final bool first = foodNamed(_state.foods, food.name)?.counts == null;
+    final Map<String, LoggedMeal> meals = <String, LoggedMeal>{
+      if (first)
+        for (final LoggedMeal m in _book.meals)
+          if (m.id != null &&
+              now.difference(m.createdAt) <= finishWithin &&
+              m.entry.items.any(names))
+            m.id!: m,
+      if (meal?.id case final String id) id: meal!,
+    };
+    if (meals.isNotEmpty) {
       final CoachState after = edit(_state);
-      try {
-        // What it takes is not known before it is read.
-        await _next(() async {
-          final String? uid = _uid;
-          final LoggedMeal? m = await _stored(id, meal);
-          if (m == null) return;
-          final (DateTime, DateTime) span = mealSpan(m.entry, now);
-          final List<ViceActivity> entries = <ViceActivity>[
-            ...await _read(<String>[if (m.entry.via == MealVia.tap) id]),
-            if (uid != null && m.entry.via == null)
-              ...?await _ref
-                  .read(eventReadsProvider)
-                  .between(uid, span.$1, span.$2, server: false),
-          ];
-          final EventDesk desk = _desk(
-            entries,
-            _holding(m),
-            foods: after.foods,
-          );
-          for (final (int i, MealItem x) in m.entry.items.indexed) {
-            if (x.saved && x.name.toLowerCase() == food.name.toLowerCase()) {
-              desk.countItem(id, i, counts);
+      for (final MapEntry<String, LoggedMeal> m in meals.entries) {
+        try {
+          await _onMeal(m.key, m.value, (EventDesk desk, LoggedMeal now) {
+            for (final (int i, MealItem x) in now.entry.items.indexed) {
+              if (names(x)) desk.countItem(m.key, i, counts);
             }
-          }
-          await _write(desk.take());
-        });
-      } on Exception catch (e, stack) {
-        reportError(e, stack, context: 'while counting what was eaten');
+            return true;
+          }, foods: after.foods);
+        } on Exception catch (e, stack) {
+          reportError(e, stack, context: 'while counting what was eaten');
+        }
       }
     }
     return _ref
         .read(intakeStoreProvider)
         .update(edit, what: 'Not saved: what a food counts as');
   }
+
+  @override
+  Future<EventEdit?> chooseFor(
+    LoggedMeal meal,
+    int index,
+    String? habit,
+  ) async {
+    final (EventChange, EventDesk)? done = await _onMeal(
+      meal.id!,
+      meal,
+      (EventDesk desk, _) => desk.chooseFor(meal.id!, index, habit),
+    );
+    return done == null
+        ? null
+        : _Edit(
+            this,
+            Future<EventChange>.value(done.$1),
+            meal: done.$2.meal(meal.id!),
+          );
+  }
+
+  // [plan] run on meal [id] as stored, with the entries it names and, for one
+  // the coach was told of, the taps it may take, and written. Null when the
+  // meal is gone or [plan] changed nothing.
+  Future<(EventChange, EventDesk)?> _onMeal(
+    String id,
+    LoggedMeal? shown,
+    bool Function(EventDesk desk, LoggedMeal meal) plan, {
+    List<Food>? foods,
+  }) => _next(() async {
+    final String? uid = _uid;
+    final LoggedMeal? m = await _stored(id, shown);
+    if (m == null) return null;
+    final (DateTime, DateTime) span = mealSpan(m.entry, clock.now());
+    final List<ViceActivity> entries = <ViceActivity>[
+      ...await _read(<String>{
+        if (m.entry.via == MealVia.tap) id,
+        ..._named(m),
+      }),
+      if (uid != null && m.entry.via == null)
+        ...?await _ref
+            .read(eventReadsProvider)
+            .between(uid, span.$1, span.$2, server: false),
+    ];
+    final EventDesk desk = _desk(entries, _holding(m), foods: foods);
+    if (!plan(desk, m)) return null;
+    final EventChange change = desk.take();
+    await _write(change);
+    return (change, desk);
+  });
 
   @override
   Future<IntakeSave> setUsual(String habit, Usual? usual) => _ref

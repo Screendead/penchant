@@ -337,7 +337,7 @@ Future<void> _change(
         container.read(coachStateProvider).value?.foods ?? const <Food>[],
         item.name,
       );
-      if (food != null) await askCounts(context, food);
+      if (food != null) await askCounts(context, food, meal: meal);
     case FoodChange.remove when entry == null:
       await FoodEdits.over(container, messenger).deleteMeal(meal);
     case FoodChange.remove:
