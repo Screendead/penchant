@@ -84,44 +84,48 @@ class ChangeFoodSheet extends StatelessWidget {
           ),
           if (figures.isNotEmpty) Text(figures, style: foodSmall(context)),
           const SizedBox(height: 14),
-          TrainCard(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: TrainRows(
-              children: <Widget>[
-                if (items case final List<({String title, String detail})> all)
-                  for (final (int i, ({String title, String detail}) item)
-                      in all.indexed)
+          if (items?.isEmpty ?? false)
+            const SizedBox.shrink()
+          else
+            TrainCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: TrainRows(
+                children: <Widget>[
+                  if (items
+                      case final List<({String title, String detail})> all)
+                    for (final (int i, ({String title, String detail}) item)
+                        in all.indexed)
+                      TrainInboxRow(
+                        icon: const StrokeIcon(DialGlyph.pencil),
+                        title: item.title,
+                        detail: item.detail,
+                        onTap: () => onItem?.call(i),
+                      )
+                  else ...<Widget>[
                     TrainInboxRow(
                       icon: const StrokeIcon(DialGlyph.pencil),
-                      title: item.title,
-                      detail: item.detail,
-                      onTap: () => onItem?.call(i),
-                    )
-                else ...<Widget>[
-                  TrainInboxRow(
-                    icon: const StrokeIcon(DialGlyph.pencil),
-                    title: howMuch,
-                    detail: amount,
-                    onTap: () => onPick(FoodChange.amount),
-                  ),
-                  if (canSwap)
-                    TrainInboxRow(
-                      icon: const TrainIcon(TrainGlyph.swap),
-                      title: another,
-                      detail: anotherDetail,
-                      onTap: () => onPick(FoodChange.food),
+                      title: howMuch,
+                      detail: amount,
+                      onTap: () => onPick(FoodChange.amount),
                     ),
-                  if (counts case final String words)
-                    TrainInboxRow(
-                      icon: const TrainIcon(TrainGlyph.flag),
-                      title: countsAs,
-                      detail: words.isEmpty ? nothing : words,
-                      onTap: () => onPick(FoodChange.counts),
-                    ),
+                    if (canSwap)
+                      TrainInboxRow(
+                        icon: const TrainIcon(TrainGlyph.swap),
+                        title: another,
+                        detail: anotherDetail,
+                        onTap: () => onPick(FoodChange.food),
+                      ),
+                    if (counts case final String words)
+                      TrainInboxRow(
+                        icon: const TrainIcon(TrainGlyph.flag),
+                        title: countsAs,
+                        detail: words.isEmpty ? nothing : words,
+                        onTap: () => onPick(FoodChange.counts),
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           const SizedBox(height: DialSpace.xs),
           TrainButton(
             label: ofEntry ? takeOff : deleteMeal,

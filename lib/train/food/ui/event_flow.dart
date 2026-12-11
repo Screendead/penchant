@@ -282,12 +282,11 @@ Future<(FoodChange, LoggedMeal, int)?> _askChange(
     builder: (BuildContext context, WidgetRef ref, _) {
       final EntryFood? at = read(ref);
       if (at == null) return const SizedBox.shrink();
-      final MealItem item = at.item;
       final List<Food> foods =
           ref.watch(savedFoodsProvider).value ?? const <Food>[];
-      final List<CountedHabit> counted = countedIn(<MealItem>[item]);
       final List<MealItem> all = at.meal.entry.items;
-      if (wholeMeal && all.length > 1) {
+      // A meal of words alone has no item, so only its delete.
+      if (wholeMeal && all.length != 1) {
         return ChangeFoodSheet(
           title: at.meal.entry.text,
           figures: mealFigures(
@@ -312,6 +311,8 @@ Future<(FoodChange, LoggedMeal, int)?> _askChange(
               Navigator.of(context).pop((c, at.meal, at.index)),
         );
       }
+      final MealItem item = at.item;
+      final List<CountedHabit> counted = countedIn(<MealItem>[item]);
       return ChangeFoodSheet(
         title: itemTitle(item, foods),
         figures: mealFigures(item.nutrients, est: item.est, sugar: true),
@@ -334,10 +335,14 @@ Future<void> _change(
   String? entry,
 }) async {
   final (FoodChange change, LoggedMeal meal, int index) = chosen;
-  final MealItem item = meal.entry.items[index];
   final NavigatorState navigator = Navigator.of(context);
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   final ProviderContainer container = _containerOf(navigator);
+  if (change == FoodChange.remove && entry == null) {
+    await FoodEdits.over(container, messenger).deleteMeal(meal);
+    return;
+  }
+  final MealItem item = meal.entry.items[index];
   final String? of = entry ?? item.counts?.firstOrNull?.entry;
   switch (change) {
     case FoodChange.amount:
@@ -368,8 +373,6 @@ Future<void> _change(
         item.name,
       );
       if (food != null) await askCounts(context, food, meal: meal);
-    case FoodChange.remove when entry == null:
-      await FoodEdits.over(container, messenger).deleteMeal(meal);
     case FoodChange.remove:
       await sayEdit(
         messenger,

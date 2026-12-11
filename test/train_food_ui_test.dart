@@ -155,6 +155,34 @@ void main() {
     });
   });
 
+  testWidgets('a meal of words alone opens to its one delete', (
+    WidgetTester tester,
+  ) async {
+    await withClock(Clock.fixed(foodNow), () async {
+      final FakeMealStore store = FakeMealStore();
+      final LoggedMeal words = meal(
+        'words',
+        foodToday,
+        'Something at the cafe',
+        const <MealItem>[],
+        time: '11:00',
+      );
+      await _pump(
+        tester,
+        const FoodPage(),
+        log: <LoggedMeal>[words],
+        store: store,
+      );
+      await tester.tap(find.text('Something at the cafe'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ChangeFoodSheet.deleteMeal));
+      await _beat(tester);
+      expect(store.writes.single.id, words.id);
+      expect(store.writes.single.entry, isNull);
+      await tester.pumpAndSettle();
+    });
+  });
+
   testWidgets('a change refused says so and offers no Undo', (
     WidgetTester tester,
   ) async {
