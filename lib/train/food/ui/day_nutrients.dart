@@ -17,7 +17,9 @@ const String notKnown = 'Not known';
 
 /// "82% known", when the day's figure for [n] is not all of it.
 String? knownWords(FoodDay day, Nutrient n) {
-  if (day.totals[n] == null) return null;
+  // A supplement's share of the day's energy says nothing of how much was
+  // taken.
+  if (day.totals[n] == null || n == Nutrient.creatineG) return null;
   final double share = day.totals.shareOf(n);
   if (share >= 1) return null;
   return '${math.max(1, math.min(99, (share * 100).round()))}% known';

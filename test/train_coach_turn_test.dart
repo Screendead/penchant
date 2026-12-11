@@ -819,7 +819,7 @@ void main() {
 
   test('it says what this build reads, and the loads the kit makes', () {
     final Map<String, Object?> off = request();
-    expect(off['caps'], <String>['train2', 'train3', 'train4']);
+    expect(off['caps'], <String>['train2', 'train3', 'train4', 'train5']);
     // One dumbbell may use both pairs of each size; two share them.
     expect(
       (off['profile']! as Map<String, Object?>)['loads'],

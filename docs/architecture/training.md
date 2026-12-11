@@ -448,8 +448,9 @@ With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged s
 food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3", "train4"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
-and `decide`, the second photos and food, the third the meals logged since the coach last spoke; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+`caps: ["train2", "train3", "train4", "train5"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
+(`creatineG`); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the callable 120 s,
@@ -585,7 +586,9 @@ muscle; building muscle alone is gain; anything else keeps. Energy and weekly-we
 drops the deficit, the weight target and creatine; feeding a baby adds 300 to 500 kcal; a vegan diet adds B12 and
 sources by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. At most 10
 lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
-lines) both get the guide for the person's answers.
+lines) both get the guide for the person's answers. `NutritionGuide.taken` ties the creatine and B12 lines to their
+nutrients; under each, `EatingPage` shows what today's food log holds of it, which only the coach records
+(`docs/fitness/coach-food-photos.md`, "Supplements").
 
 **Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures, the Log button's Food and
 Change on the chat's row for a meal of several things (`FoodPage.open(day:, meal:)` opens that meal on whichever day it

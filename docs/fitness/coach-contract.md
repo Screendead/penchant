@@ -77,13 +77,14 @@ verdict due, quiet, check-in, intake done, breach)
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
   is `ok`.
 
-**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4"]`
+**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
 The server checks this per call, so the tool list, and with it the cached prefix, never varies. `v` stays 1. `train3` is
 photos and food (`coach-food-photos.md`); `train4`, which counts only beside it, is the meals logged since the coach last
-spoke (`one-event.md`).
+spoke (`one-event.md`); `train5`, only beside `train4`, is the `creatineG` nutrient, refused as `needs_update` without
+it (`coach-food-photos.md`, "Supplements").
 
 ## Variant ids and the menu
 
@@ -325,7 +326,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `refused`, `applied` | the last turn's refused actions, and its applied ones with their summaries |
 | `commitments` | the newest 20: `{id, what, made, by, measure, target, have, status}` |
 | `menu` | as above |
-| `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md`; with `train4`, `food.new`, a day's `partial`, and an item's `tap`, `caffeineMg` and `alcoholG`: `one-event.md` |
+| `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md`; with `train4`, `food.new`, a day's `partial`, and an item's `tap`, `caffeineMg` and `alcoholG`: `one-event.md`; an item's `creatineG`: `coach-food-photos.md` |
 
 **While "Share Health with your coach" is on** (`TrainingProfile.coachSeesHealth`), what goes depends on the version
 of the switch's words the person last agreed to (`coachHealthSeen`, sealed; the switch and Today's inbox ask once

@@ -58,7 +58,8 @@ enum Nutrient {
   seleniumUg('Selenium', 'µg', 0, NutrientGroup.mineral),
   iodineUg('Iodine', 'µg', 0, NutrientGroup.mineral),
   chlorideMg('Chloride', 'mg', 0, NutrientGroup.mineral),
-  cholineMg('Choline', 'mg', 0, NutrientGroup.vitamin);
+  cholineMg('Choline', 'mg', 0, NutrientGroup.vitamin),
+  creatineG('Creatine', 'g', 1, NutrientGroup.more);
 
   const Nutrient(this.label, this.unit, this.places, this.group);
 

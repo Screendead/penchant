@@ -37,7 +37,12 @@ const int requestVersion = 1;
 
 /// What this build reads beyond the first contract, so the server sends
 /// newer shapes only to a build that takes them.
-const List<String> requestCaps = <String>['train2', 'train3', 'train4'];
+const List<String> requestCaps = <String>[
+  'train2',
+  'train3',
+  'train4',
+  'train5',
+];
 const int logDays = 28;
 const int chatTurns = 20;
 

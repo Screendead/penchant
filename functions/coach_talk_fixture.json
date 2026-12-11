@@ -5927,6 +5927,89 @@
         "expect": [
           "same"
         ]
+      },
+      {
+        "name": "creatine taken with breakfast, kcal 0 so the protein stays whole",
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5"
+        ],
+        "actions": [
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Skyr and my creatine",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 1,
+                "unit": "serving"
+              },
+              {
+                "name": "Creatine",
+                "amount": 5,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 0,
+                  "creatineG": 5
+                }
+              }
+            ]
+          }
+        ],
+        "expect": [
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Skyr",
+                "food": true,
+                "amount": 1,
+                "unit": "serving",
+                "est": false,
+                "nutrients": {
+                  "kcal": 93,
+                  "proteinG": 16.5,
+                  "carbG": 5.55,
+                  "sugarG": 5.55,
+                  "fatG": 0.3,
+                  "satFatG": 0.15,
+                  "saltG": 0.15,
+                  "calciumMg": 225
+                }
+              },
+              {
+                "name": "Creatine",
+                "amount": 5,
+                "unit": "g",
+                "est": true,
+                "nutrients": {
+                  "kcal": 0,
+                  "creatineG": 5
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 93,
+              "proteinG": 16.5,
+              "carbG": 5.55,
+              "sugarG": 5.55,
+              "fatG": 0.3,
+              "satFatG": 0.15,
+              "saltG": 0.15,
+              "calciumMg": 225,
+              "creatineG": 5
+            },
+            "known": {
+              "creatineG": 0
+            }
+          }
+        ]
       }
     ],
     "request": {

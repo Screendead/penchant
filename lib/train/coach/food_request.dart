@@ -143,6 +143,7 @@ Map<String, Object?> foodRequest(
                 for (final Nutrient n in const <Nutrient>[
                   Nutrient.caffeineMg,
                   Nutrient.alcoholG,
+                  Nutrient.creatineG,
                 ])
                   if (i.nutrients[n] case final double v when v > 0)
                     n.name: numberOut(v),

@@ -9,7 +9,7 @@ const fixture = require('./coach_talk_fixture.json');
 const talk = require('./coach_talk.js');
 const { PARTS } = require('./coach/brief.js');
 const { FoodState, totalsOf } = require('./coach/food.js');
-const { EVIDENCE, GUIDES, GUIDES3, GUIDES4, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
+const { EVIDENCE, GUIDES, GUIDES3, GUIDES4, GUIDES5, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
 
 const request = () => JSON.parse(JSON.stringify({
@@ -711,7 +711,7 @@ const f3 = fixture.train3;
 const food = (over = {}) => JSON.parse(JSON.stringify({ ...request(), ...f3.request, ...over }));
 
 test('the food actions give the fixture\'s outcome for every case, as the device does', () => {
-  const each = (f) => f.cases.map((c) => ({ c, foods: f.foods, album: (f.album ?? []).map((p) => p.id), meals: f.meals, caps: f.request.caps }));
+  const each = (f) => f.cases.map((c) => ({ c, foods: f.foods, album: (f.album ?? []).map((p) => p.id), meals: f.meals, caps: c.caps ?? f.request.caps }));
   for (const { c, caps, ...has } of [...each(f3), ...each(fixture.train4)]) {
     const state = new FoodState(has);
     const apply = state.apply.bind(state);
@@ -808,6 +808,18 @@ test('an app without train3 is refused the food actions', async () => {
   assert.equal(results(1)[2], 'Accepted.');
   const old = await turnOf(request(), [use('a', 'log_meal', { day: '2026-12-08' }), use('b', 'log_meal', { day: '2026-11-01', text: 'Soup' })]);
   assert.deepEqual(old.results(1), ['Refused: shape.', 'Refused: too_old (more than 13 days back).']);
+});
+
+test('creatine is kept only by an app with train5, and the guide says how to log it only to one', async () => {
+  const dose = { day: '2026-12-08', text: 'Creatine', items: [{ name: 'Creatine', amount: 5, unit: 'g', nutrients: { kcal: 0, creatineG: 5 } }] };
+  const b12 = { day: '2026-12-08', text: 'B12', items: [{ name: 'B12 tablet', amount: 1, unit: 'serving', nutrients: { kcal: 0, b12Ug: 25 } }] };
+  const old = await turnOf(food({ caps: ['train2', 'train3', 'train4'] }), [use('a', 'log_meal', dose), use('b', 'log_meal', b12)]);
+  assert.deepEqual(old.turn.types, ['log_meal']);
+  assert.match(old.results(1)[0], /^Refused: needs_update \(their app is older and cannot keep creatine/);
+  const now = await turnOf(food({ caps: ['train2', 'train3', 'train4', 'train5'] }), [use('a', 'log_meal', dose)]);
+  assert.deepEqual(now.turn.types, ['log_meal']);
+  assert.ok(GUIDES5.food.rules.startsWith(GUIDES4.food.rules) && !GUIDES5.food.rules.includes('<!--'));
+  assert.ok(GUIDES5.food.rules.includes('creatineG') && !GUIDES4.food.rules.includes('creatineG'));
 });
 
 test('a food saved and eaten in one turn gives the totals, the meal\'s and the day\'s', async () => {

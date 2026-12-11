@@ -9,7 +9,7 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, train4, turn } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, train5, turn } = require('./coach/brief.js');
 const {
   AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
 } = require('./coach/food.js');
@@ -335,7 +335,7 @@ const TOOL_WORDS = {
 };
 
 const FOOD_WORDS = {
-  log_meal: 'Log what they ate: day up to 6 days back, text what they said (300 characters), items 1 to 12. An item is food (a saved food\'s name) with amount and unit, or, when it is not saved, name, amount, unit and nutrients: your estimate for that whole amount, keys as in save_food. The result gives the totals.',
+  log_meal: 'Log what they ate: day up to 6 days back, text what they said (300 characters), items 1 to 12. An item is food (a saved food\'s name) with amount and unit, or, when it is not saved, name, amount, unit and nutrients: your estimate for that whole amount, keys as in save_food. A supplement they took is an item too, with kcal 0. The result gives the totals.',
   fix_meal: 'Correct a logged meal by its id (e1): give only what changes (items replaces them all), or remove: true.',
   save_food: `Save a food by name, replacing one of that name. nutrients are the figures for basis g or ml of it: 100 from a per-100 column, else the serving the label prints them for. Keys, each in the unit it ends in: ${KEYS.join(', ')}; or, as the label prints it, kj, sodiumMg, totalCarbG (US Total Carbohydrate, fibre included), abv (% vol). serving and pack are sizes in the food's unit. photo is the label's id.`,
   note_photo: 'Say what a photo shows, for their album: 120 characters.',
@@ -582,7 +582,7 @@ const FOOD_IN = (more = {}) => S.obj(
 const FOOD4_IN = FOOD_IN({
   food: { new: S.arr(S.str(4, { pattern: MEAL_ID }), 60) },
   day: { partial: S.oneOf([true]) },
-  item: { tap: S.oneOf([true]), caffeineMg: S.num(0, 1e6), alcoholG: S.num(0, 1e6) },
+  item: { tap: S.oneOf([true]), caffeineMg: S.num(0, 1e6), alcoholG: S.num(0, 1e6), creatineG: S.num(0, 1e6) },
 });
 const ALBUM_KEYS = {
   id: S.str(7, { pattern: PHOTO_ID }),
@@ -1451,6 +1451,14 @@ function usesTrain3(a) {
   return FOOD_TYPES.includes(a.type) && (a.type !== 'log_meal' || a.items != null);
 }
 
+// Whether [a] gives creatine, which an app without train5 refuses as a
+// nutrient it does not know.
+function usesTrain5(a) {
+  if (!FOOD_TYPES.includes(a.type)) return false;
+  const gives = (n) => isObject(n) && n.creatineG != null;
+  return gives(a.nutrients) || (Array.isArray(a.items) && a.items.some((i) => isObject(i) && gives(i.nutrients)));
+}
+
 // In a breach turn an end_session is the decide "end" (coach-contract.md).
 function asTurnAction(a, context = {}) {
   if (context.live?.breach != null && isObject(a) && a.type === 'end_session') {
@@ -1479,7 +1487,8 @@ function stepAt(ref, index, context) {
 function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
   if (!ACTIONS3.some((s) => typeOf(s) === a.type)) return 'unknown_type';
-  if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a))) return 'needs_update';
+  if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a)) ||
+    (!train5(context) && usesTrain5(a))) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -1751,6 +1760,9 @@ const HINTS = {
 // the kg it gave.
 function hintFor(why, a, menu, context) {
   if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
+  if (why === 'needs_update' && isObject(a) && train3(context) && usesTrain5(a)) {
+    return 'their app is older and cannot keep creatine: leave creatineG out, and tell them it will count once they update the app';
+  }
   if (train3(context) && FOOD_TYPES.includes(a?.type)) {
     if (why === 'too_old') return 'more than 6 days back';
     if (why === 'shape') return (train4(context) ? FOOD_WORDS4 : FOOD_WORDS)[a.type];
