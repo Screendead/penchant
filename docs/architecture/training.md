@@ -292,7 +292,13 @@ and "finish in Penchant when you stop"; once over, the cue's `ends` is `overSinc
 the clock alone will make in the next 15 minutes (`stepAlerts` over `SessionRun.changesAhead`, stopping at a set,
 which waits for Done, and none while paused; the last step's end, when it runs on, alerts "Time’s up: keep going"
 rather than "Session done"), at most 12, scheduled natively under identifiers 7000 to 7011 (7000 to
-7099 kept for them), cancelled on return, on closing the player and at launch. `liveCue` is what the Watch shows, move
+7099 kept for them), cancelled on return, on closing the player and at launch. A last step that runs on also gets
+one "Still going?" alert ("Finish in Penchant when you stop") 30 minutes past its planned end (`stillGoingAt`, sent
+by `PlayerCues.stillGoing` whenever it moves, set from before the end since the app may be suspended then), under
+identifier 7100, apart from the step alerts so a return to the app keeps it; a pause cancels it and resuming sets it
+again. It goes when the session finishes or ends from the phone, the Watch or the Live Activity, on closing the
+player and at launch; a tap opens the app on the player. Snacks never run on, so never get it, and the session never
+ends by itself. `liveCue` is what the Watch shows, move
 by move inside a timed step. On iOS the Watch channel's `keepAwake` and `chime` hold the screen on and sound each step
 change (`player_effects.dart`). Exercise names and counts only; the player asks for no permission of its own.
 
