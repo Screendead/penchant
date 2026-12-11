@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/train_notices.dart';
 
@@ -169,5 +171,57 @@ void main() {
     );
     expect(nudgeActionFor(null, payload: session), NudgeAction.train);
     expect(nudgeActionFor('log', payload: session), NudgeAction.train);
+  });
+
+  test('answers due again are told once: the 8-week day, or the training '
+      'time after the coach marks some, never naming one', () {
+    final DateTime finished = DateTime(2026, 10, 1, 9);
+    IntakeAnswer given(DateTime at) => IntakeAnswer(at: at, number: 9);
+    CoachState coach({Map<String, DateTime> stale = const {}}) => CoachState(
+      intake: IntakeState(
+        answers: <String, IntakeAnswer>{'push.overall': given(finished)},
+        finishedAt: finished,
+        stale: stale,
+      ),
+    );
+    TrainNotice? at(DateTime now, CoachState c) =>
+        reaskNotice(profile: _profile(), coach: c, now: now);
+
+    final TrainNotice due = at(DateTime(2026, 11, 1), coach())!;
+    expect(due.at, DateTime(2026, 11, 26, 18, 30));
+    expect(due.payload, trainReaskPayload);
+    expect(due.body, TrainCopy.reaskBody);
+    expect(nudgeTapFor(null, payload: due.payload)!.reask, isTrue);
+    expect(isTrainPayload(due.payload), isTrue);
+    // Past it, it has been told: nothing is scheduled again.
+    expect(at(DateTime(2026, 11, 26, 19), coach()), isNull);
+
+    final CoachState marked = coach(
+      stale: <String, DateTime>{'push.overall': DateTime(2026, 11, 27, 18)},
+    );
+    expect(
+      at(DateTime(2026, 11, 27, 18), marked)!.at,
+      DateTime(2026, 11, 28, 18, 30),
+    );
+    final CoachState morning = coach(
+      stale: <String, DateTime>{'push.overall': DateTime(2026, 11, 27, 9)},
+    );
+    expect(
+      at(DateTime(2026, 11, 27, 9), morning)!.at,
+      DateTime(2026, 11, 27, 18, 30),
+    );
+    // Answered since the mark, nothing is due.
+    final CoachState answered = CoachState(
+      intake: IntakeState(
+        answers: <String, IntakeAnswer>{
+          'push.overall': given(DateTime(2026, 11, 27, 10)),
+        },
+        finishedAt: finished,
+        reaskedAt: DateTime(2026, 11, 27, 10),
+        stale: <String, DateTime>{'push.overall': DateTime(2026, 11, 27, 9)},
+      ),
+    );
+    expect(answered.intake.staleIds, isEmpty);
+    expect(at(DateTime(2026, 11, 27, 11), answered)!.at.month, 1);
   });
 }

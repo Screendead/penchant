@@ -801,7 +801,7 @@ final class LogHabit extends CoachAction {
   Map<String, Object?> toJson() => <String, Object?>{
     'type': type,
     'habit': habit,
-    'amount': amount,
+    'amount': amount == amount.roundToDouble() ? amount.round() : amount,
     'day': dayKey(day),
     'time': ?time,
     if (another) 'another': true,
@@ -1463,6 +1463,7 @@ List<String?> checkReply(
   DateTime now, {
   Iterable<String> habits = const <String>[],
   Iterable<String>? shared,
+  Iterable<String>? answered,
   CoachLoads? loads,
   LiveContext? live,
 }) {
@@ -1476,6 +1477,7 @@ List<String?> checkReply(
           now,
           habits: habits,
           shared: shared,
+          answered: answered,
           loads: loads,
           live: live,
         );
@@ -1505,6 +1507,7 @@ String? checkAction(
   DateTime now, {
   Iterable<String> habits = const <String>[],
   Iterable<String>? shared,
+  Iterable<String>? answered,
   CoachLoads? loads,
   LiveContext? live,
 }) {
@@ -1659,6 +1662,10 @@ String? checkAction(
     case Commit(:final DateTime by):
       if (past(by)) return 'past';
       if (daysBetween(today, by) > commitAheadDays) return 'too_far';
+    case MarkStale(:final List<String> answers):
+      if (answered != null && !answers.every(answered.contains)) {
+        return 'no_answer';
+      }
     case LogHabit(:final String habit, :final DateTime day):
       if (daysBetween(day, today) > 6) return 'too_old';
       if (daysBetween(today, day) > 0) return 'future';
@@ -1666,7 +1673,6 @@ String? checkAction(
     case Remember() ||
         Forget() ||
         AskIntake() ||
-        MarkStale() ||
         Commend() ||
         SuggestPurchase() ||
         EndSession():

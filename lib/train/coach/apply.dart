@@ -239,6 +239,10 @@ Applied applyActions({
       now,
       habits: habits,
       shared: shared,
+      answered: <String>[
+        for (final MapEntry<String, IntakeAnswer> e in s.intake.answers.entries)
+          if (!e.value.skipped) e.key,
+      ],
       loads: loads,
       live: live,
     );
@@ -1011,10 +1015,6 @@ MealEntry _bare(MealEntry m) => m.copyWith(
 
     case MarkStale(:final List<String> answers):
       final IntakeState intake = s.intake;
-      for (final String id in answers) {
-        final IntakeAnswer? given = intake.answers[id];
-        if (given == null || given.skipped) throw const _Refused('no_answer');
-      }
       final Set<String> already = intake.staleIds;
       if (answers.every(already.contains)) throw const _Refused('same');
       return (
