@@ -47,8 +47,7 @@ abstract final class AccountCopy {
   static const String continueWithApple = 'Continue with Apple';
   static const String orUseEmail = 'or use email';
   static const String appleHint =
-      'Already use email? Sign in with it below, then add Apple in Account '
-      'Settings.';
+      'Have an email account? Sign in below, then add Apple.';
   static const String appleEmailHasAccount =
       'The email on this Apple ID already has a Penchant account. Sign in with '
       'that email and password, then add Apple in Account Settings.';

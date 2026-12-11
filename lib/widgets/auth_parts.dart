@@ -137,7 +137,7 @@ class AuthOrDivider extends StatelessWidget {
       child: Divider(height: 1, thickness: 1, color: colors.line),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 18),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         children: <Widget>[
           line,

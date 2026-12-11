@@ -1667,7 +1667,8 @@ call is picked.
   regenerate both development profiles with the two `-allowProvisioningUpdates` commands in `CLAUDE.md` (the Runners
   now carry `com.apple.developer.applesignin`), ticking the capability on the App ID if Xcode does not; then, on the
   installed build, sign in with email as now and tap Account Settings > Sign in with Apple > Add *before* tapping
-  Continue with Apple anywhere (else his Apple ID gets a second, empty account). The production Anonymous provider
+  Continue with Apple anywhere (else his Apple ID gets a second, empty account). Until the console holds the key, an
+  account with Apple cannot be deleted (revocation fails first, removing nothing). The production Anonymous provider
   switch (guest start) is still his too.
 - **Waits on a release:** the domain variant (`penchant.com` is held, `penchant.app` parked) and the support and
   legal pages it addresses, an App Store search for Penchant, and the privacy-policy and support details

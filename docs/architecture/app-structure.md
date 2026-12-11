@@ -80,12 +80,14 @@ plugin runs natively (`ASAuthorizationController`) on iOS and macOS alike; it as
 `Account` adds `email` and `name`. An Apple ID Firebase has not seen becomes a new, empty account, so an existing
 account adds Apple from Account Settings ("Sign in with Apple", or "Continue with Apple" in a guest's "Save your
 journal"): linking keeps the uid, and with it the journal key (`keys/{uid}`, keychain `penchant.journal-key.<uid>`)
-and every sealed entry. Nothing is ever merged or migrated: an Apple ID that already has an account
+and every sealed entry. The app never merges or migrates accounts: an Apple ID that already has an account
 (`credential-already-in-use`), or whose email belongs to another (`email-already-in-use`), is refused with words that
 say what to do, and the screen never uses the updated credential Firebase's error carries. On the sign-in screen,
 `account-exists-with-different-credential` (the Apple ID's email has an email account) says to sign in with that
 email and add Apple; a line under the button says the same in advance, since under Hide My Email an existing user
-would get a second, empty account instead. Closing Apple's sheet (`canceled`, `isAppleCancel`) says nothing. An
+would get a second, empty account instead. Firebase itself may link on sign-in: its users page lists Apple as a
+trusted provider that "overwrites" an untrusted one with the same email, such as an unverified password (read from
+firebase.google.com/docs/auth/users, not seen on a device). Closing Apple's sheet (`canceled`, `isAppleCancel`) says nothing. An
 account that signs in only with Apple shows its email read-only (changing it needs a password it lacks) and no
 verification row; Apple counts as verified for Claude in the app (`signsInWithApple`) and on the server
 (`claude-features.md`, `server.md`). Deleting an account with Apple, whatever else it has, re-authenticates with

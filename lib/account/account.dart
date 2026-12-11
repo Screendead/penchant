@@ -155,7 +155,7 @@ class Account {
 
   // Linking keeps the uid, so the journal, its key and its sealed entries stay
   // this account's. An Apple ID that already has an account is refused
-  // (`credential-already-in-use`); nothing is merged.
+  // (`credential-already-in-use`), and the app never merges the two.
   Future<void> linkApple() async {
     await _signedInUser().linkWithProvider(_apple());
     await reloadUser();

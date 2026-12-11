@@ -49,7 +49,7 @@ class _AuthenticateState extends State<Authenticate> {
                       minHeight: viewport.maxHeight,
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(26, 73, 26, 6),
+                      padding: const EdgeInsets.fromLTRB(26, 36, 26, 6),
                       child: Column(
                         // The privacy line sits at the foot of a tall
                         // screen and after the form on a short one.
@@ -92,7 +92,7 @@ class _AuthenticateState extends State<Authenticate> {
                                   color: muted,
                                 ),
                               ),
-                              const SizedBox(height: 28),
+                              const SizedBox(height: 24),
                               const _AppleStart(),
                               const AuthOrDivider(AccountCopy.orUseEmail),
                               _AuthSegments(

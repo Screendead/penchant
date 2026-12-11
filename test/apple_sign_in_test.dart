@@ -8,6 +8,7 @@ import 'package:tracker/account_settings.dart';
 import 'package:tracker/authenticate.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/widgets/auth_parts.dart';
 
 import 'fake_account.dart';
 import 'fake_writes.dart';
@@ -93,8 +94,7 @@ void main() {
     testWidgets('closing Apple\'s sheet says nothing', (tester) async {
       await _pump(tester, _refusing('canceled'), const Authenticate());
       await _tap(tester, find.byKey(Authenticate.appleStart));
-      expect(find.textContaining('Apple.'), findsNothing);
-      expect(find.textContaining("Couldn't"), findsNothing);
+      expect(find.byType(AuthErrorPill), findsNothing);
     });
   });
 
