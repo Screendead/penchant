@@ -18,7 +18,6 @@ import 'package:tracker/train/food/ui/count_chips.dart';
 import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/train/food/ui/event_words.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
-import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
@@ -140,14 +139,7 @@ class CoachMealRow extends ConsumerWidget {
           ),
         )
       else if (meal != null)
-        action(
-          changeFoodLabel,
-          () => unawaited(
-            items.length == 1
-                ? changeMealFood(context, meal)
-                : FoodPage.open(context, day: meal.entry.day, meal: meal.id),
-          ),
-        ),
+        action(changeFoodLabel, () => unawaited(changeMealFood(context, meal))),
       ?undo,
       if (unasked != null)
         action(

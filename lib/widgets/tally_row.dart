@@ -4,13 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/vice.dart';
-import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/widgets/bead_painter.dart';
-import 'package:tracker/writes/log_one.dart';
 
 // The day's habits as tiles, two across: one across at large text, where
 // half the width no longer holds a name beside the +.
@@ -61,8 +59,8 @@ class TallyGrid extends StatelessWidget {
   }
 }
 
-// One habit's total for the shown day as a tile, with a + that logs one now.
-// Nothing in it may be a LayoutBuilder: TallyGrid asks for its intrinsic
+// One habit's total for the shown day as a tile. A tap opens its entries;
+// logging is the Log button's. Nothing in it may be a LayoutBuilder: TallyGrid asks for its intrinsic
 // height.
 class TallyRow extends StatefulWidget {
   const TallyRow({
@@ -71,7 +69,7 @@ class TallyRow extends StatefulWidget {
     required this.mark,
     required this.total,
     required this.day,
-    required this.onLog,
+    this.onTap,
     this.trailing,
     this.lineTotal,
     this.actions = const <TileAction>[],
@@ -82,9 +80,8 @@ class TallyRow extends StatefulWidget {
   // Null while the day loads.
   final num? total;
   final DateTime day;
-  // [from] is the + button's centre, in global coordinates. Null shows no +.
-  final void Function(Offset from)? onLog;
-  // Shown in place of the + while set.
+  // Opens the habit's entries; null, the tile is not a button.
+  final VoidCallback? onTap;
   final Widget? trailing;
   // What the habit's line is read against: the day's total for a day line,
   // the last 7 days' for a week line. Null shows no line, as while it loads.
@@ -93,8 +90,8 @@ class TallyRow extends StatefulWidget {
   // menu. Each available one is also a screen reader's custom action.
   final List<TileAction> actions;
 
-  static const String amountAction = 'Log an amount';
   static const String urgeAction = 'Urge';
+  static const String entriesHint = 'Opens its entries';
 
   static String label(Vice vice, num total) =>
       '${vice.name}, ${vice.units.label(total)}';
@@ -211,6 +208,7 @@ class _TallyRowState extends State<TallyRow>
     );
 
     return _TileSemantics(
+      onTap: widget.onTap,
       onLongPress: widget.actions.isEmpty ? null : _openMenu,
       actions: widget.actions,
       child: AnimatedBuilder(
@@ -279,11 +277,6 @@ class _TallyRowState extends State<TallyRow>
                   ),
                   if (widget.trailing case final Widget trailing)
                     trailing
-                  else if (widget.onLog case final void Function(Offset) onLog)
-                    _PlusButton(
-                      label: logOneLabel(widget.vice),
-                      onPressed: onLog,
-                    )
                   else
                     const SizedBox(width: 8),
                 ],
@@ -496,11 +489,13 @@ class LineBarPainter extends CustomPainter {
 class _TileSemantics extends StatelessWidget {
   const _TileSemantics({
     required this.child,
+    this.onTap,
     this.onLongPress,
     this.actions = const <TileAction>[],
   });
 
   final Widget child;
+  final VoidCallback? onTap;
   // Opens the tile's menu, by touch, a secondary click or a screen reader's
   // long press.
   final VoidCallback? onLongPress;
@@ -508,9 +503,12 @@ class _TileSemantics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _TileBoundary(
-    child: onLongPress == null
+    child: onTap == null && onLongPress == null
         ? child
         : Semantics(
+            button: onTap != null,
+            hint: onTap == null ? null : TallyRow.entriesHint,
+            onTap: onTap,
             onLongPress: onLongPress,
             customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
               for (final TileAction a in actions)
@@ -518,6 +516,8 @@ class _TileSemantics extends StatelessWidget {
                   CustomSemanticsAction(label: a.label): a.onSelected,
             },
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
               onLongPress: onLongPress,
               onSecondaryTap: onLongPress,
               child: child,
@@ -539,60 +539,5 @@ class _RenderTileSemantics extends RenderProxyBox {
   void describeSemanticsConfiguration(SemanticsConfiguration config) {
     super.describeSemanticsConfiguration(config);
     config.isSemanticBoundary = true;
-  }
-}
-
-class _PlusButton extends StatelessWidget {
-  const _PlusButton({required this.label, required this.onPressed});
-
-  final String label;
-  final void Function(Offset from) onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final DialColors colors = DialColors.of(context);
-
-    // 32 pt drawn in a 44 pt target.
-    return SizedBox.square(
-      dimension: DialSize.minTapTarget,
-      child: Center(
-        child: Tooltip(
-          message: label,
-          child: SizedBox.square(
-            dimension: DialSize.minTapTarget,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkResponse(
-                radius: DialSize.minTapTarget / 2,
-                onTap: () {
-                  final RenderBox box =
-                      context.findRenderObject()! as RenderBox;
-                  onPressed(box.localToGlobal(box.size.center(Offset.zero)));
-                },
-                child: Center(
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      shape: CircleBorder(side: BorderSide(color: colors.line)),
-                    ),
-                    child: SizedBox.square(
-                      dimension: DialSize.tallyPlus,
-                      child: Center(
-                        child: StrokeIcon(
-                          DialGlyph.plus,
-                          size: 16,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

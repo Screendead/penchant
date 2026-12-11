@@ -270,7 +270,6 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   ),
   'coach-off': _Scene(_chat),
   'food-day': _Scene(const FoodPage()),
-  'food-day-open': _Scene(const FoodPage(meal: 'drink')),
   'food-empty': _Scene(const FoodPage(), meals: const <LoggedMeal>[]),
   'food-sheet': _Scene(
     const Homepage(),

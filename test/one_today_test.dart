@@ -25,7 +25,7 @@ import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
-import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/food/ui/change_food_sheet.dart';
 import 'package:tracker/train/home/session_preview_page.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
@@ -137,8 +137,8 @@ void main() {
         find.semantics.byLabel(RegExp(r'^Porridge, 224 kcal, at ')),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<FoodPage>(find.byType(FoodPage)).meal, breakfast.id);
-      await tester.tap(find.byTooltip('Back'));
+      expect(find.byType(ChangeFoodSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(ChangeFoodSheet))).pop();
       await tester.pumpAndSettle();
 
       tester.semantics.tap(
@@ -180,7 +180,7 @@ void main() {
                 (dial.width / DialFace.side),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<FoodPage>(find.byType(FoodPage)).meal, breakfast.id);
+      expect(find.byType(ChangeFoodSheet), findsOneWidget);
     });
   });
 

@@ -35,11 +35,14 @@ after a refusal as after success), reads each document's server copy with an `ow
 rules deny a get of a missing document), and names in the banner each write that copy lacks (`refusedAmong`). A failed
 check keeps its writes for the next launch; sign-out and account deletion clear the journal with the cache.
 
-The amount sheet (`RecordNewActivityDialog`, `lib/widgets/record_new_activity_dialog.dart`, a modal bottom sheet)
-takes one `newActivityID()` per sheet, so a retry after a failed save writes the same document. The entry editor
-(`ViceActivityEditorPage`) is the same sheet over the stored entry, with Delete. Their stepper (`AmountFields`) steps
+The amount sheet (`RecordNewActivityDialog`, `lib/widgets/record_new_activity_dialog.dart`, a modal bottom sheet), the
+Log button held (`TodayLogTarget.hold`, `today-and-trends.md`), takes one `newActivityID()` per sheet, so a retry after a failed save writes the same document. The entry editor
+(`ViceActivityEditorPage`) is the same sheet over the stored entry, with Delete: the one editor every entry opens, from
+its bead, its row in the habit's entries or a deep link. A meal's one editor is `changeMealFood`
+(`lib/train/food/ui/event_flow.dart`): the change sheet, which for a meal of several items lists each item's amount, with
+the meal's only delete. Their stepper (`AmountFields`) steps
 by 5 for a habit whose stored typical is 10 or more (`storedTypicalsProvider`), landing on multiples of 5, else by 1. One-tap "log one"
-(`logOne`, `lib/writes/log_one.dart`: a tally's `+`, a Log-fan wedge tap) logs the habit's default quantity now with a
+(`logOne`, `lib/writes/log_one.dart`: a Log-fan wedge tap, a habit key, the Mac's Log menu) logs the habit's default quantity now with a
 new id per tap, so two taps are two entries. Its Undo bar (`showUndoBar`, `lib/widgets/undo_bar.dart`;
 `undo-duration`: 8 seconds) also asks "What was going on?" (`askWhatWasGoingOn`, `lib/writes/what_was_going_on.dart`:
 the trigger picker for that entry, its pick saved by `updateActivity`, nothing after Undo; opening it closes the bar,

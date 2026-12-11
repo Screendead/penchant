@@ -80,11 +80,11 @@ class EntryReadingSetting extends ConsumerWidget {
       'training and deletes it within 30 days. Switch this off to stop '
       'sending.';
 
-  static const String catchUpLabel = 'Catch up in words';
-  static const String catchUpSubtitle =
-      'Describe missed days; check the entries, then save.';
-  static const String catchUpTitle = 'Send your account of missed days?';
-  static const String catchUpDisclosure =
+  static const String daysLabel = 'Say it for earlier days';
+  static const String daysSubtitle =
+      'Describe days you missed in Say it; check the entries, then save.';
+  static const String daysTitle = 'Send your account of missed days?';
+  static const String daysDisclosure =
       'When you tap Read it, what you typed, the days you picked, the time '
       'now, and your unarchived habits’ names and units are sent to '
       'Penchant’s server and on to Anthropic’s Claude, which suggests '
@@ -97,7 +97,7 @@ class EntryReadingSetting extends ConsumerWidget {
   static const String turnOn = 'Turn on';
   static const String notNow = 'Not now';
 
-  String get label => mode == EntryMode.now ? sayLabel : catchUpLabel;
+  String get label => mode == EntryMode.now ? sayLabel : daysLabel;
 
   Future<void> _set(BuildContext context, WidgetRef ref, bool on) async {
     final EntryReadingEnabled notifier = ref.read(
@@ -110,10 +110,8 @@ class EntryReadingSetting extends ConsumerWidget {
     final bool? agreed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: Text(mode == EntryMode.now ? sayTitle : catchUpTitle),
-        content: Text(
-          mode == EntryMode.now ? sayDisclosure : catchUpDisclosure,
-        ),
+        title: Text(mode == EntryMode.now ? sayTitle : daysTitle),
+        content: Text(mode == EntryMode.now ? sayDisclosure : daysDisclosure),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -138,7 +136,7 @@ class EntryReadingSetting extends ConsumerWidget {
     return MergeSemantics(
       child: CardRow(
         label: label,
-        subtitle: mode == EntryMode.now ? saySubtitle : catchUpSubtitle,
+        subtitle: mode == EntryMode.now ? saySubtitle : daysSubtitle,
         onTap: () => _set(context, ref, !on),
         trailing: Switch.adaptive(
           value: on,

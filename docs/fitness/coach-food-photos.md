@@ -164,8 +164,9 @@ be read within 3 s. `e<n>` is given per request, oldest first; the device keeps 
 
 ## The Food page
 
-Route `/train/food`, from Plan's "Eating to match" card, the chat's meal rows and Today. A day at a time: energy, protein
-against the meal guide's range, the other label nutrients, then vitamins and minerals against reference intakes, each
-with how much of the day is known; the day's meals, each opening to its items, where an amount can be changed or the
-meal deleted; trends over 7, 30 and 90 days for any nutrient; and saved foods, whose figures can be read and corrected.
+Route `/train/food`, from Plan's "Eating to match" card and Today. It lists and edits; adding food is the Log button's
+Food and the coach (Jack, 2026-12-11, round 27 call 1B). A day at a time: energy, protein against the meal guide's
+range, the other label nutrients, then vitamins and minerals against reference intakes, each with how much of the day
+is known; the day's meals, each opening its one editor (`changeMealFood`), where an amount can be changed or the meal
+deleted; trends over 7, 30 and 90 days for any nutrient; and saved foods, whose figures can be read and corrected.
 An estimate is always marked as one. Reference intakes and their source are in `evidence.md`.

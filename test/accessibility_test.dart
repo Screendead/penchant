@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,6 @@ import 'package:tracker/trends/trends_chart.dart';
 import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/tally_row.dart';
-import 'package:tracker/writes/log_one.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
 
 import 'fake_writes.dart';
@@ -110,7 +110,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('hear each tally once, and a + named for what it logs', (
+    testWidgets('hear each tally once, as a button to its entries', (
       WidgetTester tester,
     ) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
@@ -119,13 +119,11 @@ void main() {
       expect(find.bySemanticsLabel('coffee, 2 items'), findsOneWidget);
       expect(find.bySemanticsLabel('beer, 0 items'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^2\$')), findsNothing);
-      // The last row can sit below the fold.
-      for (final Vice vice in _three) {
-        expect(
-          find.byTooltip(logOneLabel(vice), skipOffstage: false),
-          findsOneWidget,
-        );
-      }
+      final SemanticsData tile = tester
+          .getSemantics(find.byKey(const ValueKey<String>('tally-coffee')))
+          .getSemanticsData();
+      expect(tile.hasAction(SemanticsAction.tap), isTrue);
+      expect(tile.hint, TallyRow.entriesHint);
       expect(find.bySemanticsLabel(LogButton.label), findsOneWidget);
       semantics.dispose();
     });

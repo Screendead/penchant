@@ -29,32 +29,38 @@ import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
-/// Say it to log ([EntryMode.now]) and Catch up ([EntryMode.days]): the
-/// person's words, read by Claude into draft entries, which the person
-/// checks, edits or removes before anything is written.
+/// Say it to log: the person's words about now ([EntryMode.now]) or about
+/// days they missed ([EntryMode.days]), read by Claude into draft entries,
+/// which the person checks, edits or removes before anything is written.
+/// Each kind is offered while its own switch in Settings is on.
 class EntryWordsPage extends ConsumerStatefulWidget {
-  const EntryWordsPage({super.key, required this.mode, this.initialDays});
+  const EntryWordsPage({
+    super.key,
+    this.mode = EntryMode.now,
+    this.initialDays,
+  });
 
+  /// The kind it opens on, when its switch is on.
   final EntryMode mode;
 
-  /// Catch up's picked days, for tests and renders; else yesterday.
+  /// The missed days picked at first, for tests and renders; else yesterday.
   final List<DateTime>? initialDays;
 
   static const String sayRoute = '/say-it';
   static const Key micKey = ValueKey<String>('say-it-mic');
-  static const String catchUpRoute = '/catch-up';
 
   static const String sayTitle = 'Say it to log';
-  static const String catchUpTitle = 'Catch up';
+  static const String nowChoice = 'Now';
+  static const String daysChoice = 'Earlier days';
   static const String sayHint =
       'Two pints at the pub with Sam, about an hour ago';
-  static const String catchUpHint =
+  static const String daysHint =
       'Fri about 4 pints from 7. Sat two glasses of wine over dinner, two '
       'coffees. Sun nothing.';
   static const String sayIntro =
       'Say or type what you had. Claude suggests entries; you check them '
       'before anything is saved.';
-  static const String catchUpIntro =
+  static const String daysIntro =
       'Pick the days you missed, then describe each one. Claude suggests '
       'entries, marked as caught up; you check them before anything is '
       'saved.';
@@ -118,7 +124,7 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
   int _dropped = 0;
   bool _saving = false;
 
-  EntryMode get _mode => widget.mode;
+  late EntryMode _mode = widget.mode;
 
   @override
   void dispose() {
@@ -303,28 +309,30 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final EntryReader? reader = ref.watch(entryReaderProvider(_mode));
+    final bool now = ref.watch(entryReaderProvider(EntryMode.now)) != null;
+    final bool days = ref.watch(entryReaderProvider(EntryMode.days)) != null;
     // Kept listened, so Save reads the signed-in user at once.
     ref.watch(userProvider);
-    final String title = _mode == EntryMode.now
-        ? EntryWordsPage.sayTitle
-        : EntryWordsPage.catchUpTitle;
-    if (reader == null) {
-      return CardPage(
-        title: title,
-        children: const <Widget>[CardFoot(EntryWordsPage.off)],
+    if (!now && !days) {
+      return const CardPage(
+        title: EntryWordsPage.sayTitle,
+        children: <Widget>[CardFoot(EntryWordsPage.off)],
       );
+    }
+    // A kind whose switch is off is never sent, nor offered.
+    if (!(_mode == EntryMode.now ? now : days)) {
+      _mode = now ? EntryMode.now : EntryMode.days;
     }
     final List<DraftEntry>? drafts = _drafts;
     return CardPage(
-      title: title,
+      title: EntryWordsPage.sayTitle,
       children: drafts == null || drafts.isEmpty
-          ? _compose(context)
+          ? _compose(context, both: now && days)
           : _review(context, drafts),
     );
   }
 
-  List<Widget> _compose(BuildContext context) {
+  List<Widget> _compose(BuildContext context, {required bool both}) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final DialColors colors = DialColors.of(context);
@@ -333,10 +341,34 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
         (ref.watch(speechAvailableProvider).value ?? false);
     final DateTime today = startOfDay(clock.now());
     return <Widget>[
+      if (both) ...<Widget>[
+        const SizedBox(height: DialSpace.s),
+        SegmentedButton<EntryMode>(
+          showSelectedIcon: false,
+          segments: const <ButtonSegment<EntryMode>>[
+            ButtonSegment<EntryMode>(
+              value: EntryMode.now,
+              label: Text(EntryWordsPage.nowChoice),
+            ),
+            ButtonSegment<EntryMode>(
+              value: EntryMode.days,
+              label: Text(EntryWordsPage.daysChoice),
+            ),
+          ],
+          selected: <EntryMode>{_mode},
+          onSelectionChanged: _reading
+              ? null
+              : (Set<EntryMode> picked) => setState(() {
+                  _mode = picked.single;
+                  _error = null;
+                }),
+        ),
+        const SizedBox(height: DialSpace.s),
+      ],
       CardFoot(
         _mode == EntryMode.now
             ? EntryWordsPage.sayIntro
-            : EntryWordsPage.catchUpIntro,
+            : EntryWordsPage.daysIntro,
       ),
       if (_mode == EntryMode.days) ...<Widget>[
         const CardSectionLabel(EntryWordsPage.daysLabel),
@@ -364,7 +396,7 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
           labelText: EntryWordsPage.fieldLabel,
           hintText: _mode == EntryMode.now
               ? EntryWordsPage.sayHint
-              : EntryWordsPage.catchUpHint,
+              : EntryWordsPage.daysHint,
           hintMaxLines: 3,
           alignLabelWithHint: true,
           border: const OutlineInputBorder(),

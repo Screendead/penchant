@@ -275,7 +275,6 @@ void main() {
                     mark: const HabitMark(0),
                     total: 0,
                     day: DateTime(2026, 11, 16),
-                    onLog: (_) {},
                     actions: <TileAction>[
                       TileAction(
                         label: TallyRow.urgeAction,

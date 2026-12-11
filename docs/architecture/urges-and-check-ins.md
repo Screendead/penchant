@@ -16,8 +16,9 @@ filtered on the device. If the person turns on "Ask “Still there?” in 15 min
 Passed, Still there and Had one under category `urge-check`. All three are foreground actions: iOS hands a background
 action to a separate engine with no sign-in or journal key to seal with. The answer waits in
 `pendingUrgeAnswerProvider` until Today has a key, reads the urge (`TrackerWrites.readUrge`), reseals it with the
-outcome (`answerUrge`), and for Had one opens the amount sheet on that habit; a tap on the notification opens the
-urge's sheet. Answering in the app, Undo and Delete cancel that urge's check-in; sign-out and deletion cancel them all.
+outcome (`answerUrge`), and for Had one opens the amount sheet on that habit, as the urge sheet's "Had one" does: the
+Log button held on it (`TodayLogTarget.hold`), never a sheet of its own; a tap on the notification opens the urge's
+sheet. Answering in the app, Undo and Delete cancel that urge's check-in; sign-out and deletion cancel them all.
 Trends draws the chosen habit's urges as hollow rings along the chart's foot at their times (`urgeChartPositions`), a
 bar after every other so touch indices hold, and names their count in the summary and the readout; Trends' day view
 lists the day's urges (`UrgeRow`), each opening its sheet (strength, "What happened?", Delete). Never in totals,

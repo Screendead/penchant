@@ -37,6 +37,7 @@ import 'package:tracker/one_event/event_book.dart';
 import 'package:tracker/data/dial_layout.dart' show DialFace;
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/train/food/meal.dart' show LoggedMeal;
+import 'package:tracker/train/food/ui/event_flow.dart' show changeMealFood;
 import 'package:tracker/train/food/ui/food_day.dart' show FoodDay;
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/day_line.dart';
@@ -135,6 +136,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     super.initState();
     _logTarget.add(_log);
     _logTarget.addUrge(_urge);
+    _logTarget.addHold(_record);
     _position.addListener(_onSheet);
     pinnedDay =
         PageStorage.maybeOf(context)?.readState(context, identifier: _storageID)
@@ -218,6 +220,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
   void dispose() {
     _logTarget.remove(_log);
     _logTarget.removeUrge(_urge);
+    _logTarget.removeHold(_record);
     _position.dispose();
     _sheet.dispose();
     _scroll.dispose();
@@ -659,8 +662,11 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
           food,
           beads: <String>{for (final DialEntry e in entries) e.id},
           alwaysUse24HourFormat: h24,
-          onTap: (LoggedMeal m) =>
-              unawaited(FoodPage.open(context, day: day, meal: m.id)),
+          onTap: (LoggedMeal m) => unawaited(
+            m.editable
+                ? changeMealFood(context, m)
+                : FoodPage.open(context, day: day),
+          ),
         ),
     ];
     final String? spoken = summary == null
@@ -704,7 +710,6 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             ...?allVices,
           ].where((Vice v) => v.id == night.viceID).firstOrNull;
     List<TileAction> tileActions(Vice vice) => <TileAction>[
-      TileAction(label: TallyRow.amountAction, onSelected: () => _record(vice)),
       TileAction(label: TallyRow.urgeAction, onSelected: () => _urge(vice)),
       if (nightOut != null && !vice.locked)
         TileAction(
@@ -797,7 +802,9 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
                   mark: markOf(vice),
                   total: entries == null ? null : totals[vice.id],
                   day: day,
-                  onLog: (Offset from) => _log(vice, from: from),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pushNamed('/vices/${vice.id}/activities'),
                   actions: tileActions(vice),
                   lineTotal: switch (vice.line?.period) {
                     null => null,
