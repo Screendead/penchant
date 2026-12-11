@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/actions.dart' show CheckInTopic;
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
 import 'package:tracker/train/model.dart';
 
@@ -23,6 +24,9 @@ const int coachQuietNoticeId = trainNoticeBase + 50;
 const int coachCheckInNoticeBase = coachQuietNoticeId + 1;
 const int coachCheckInsAhead = 3;
 
+/// The notice that intake answers are due again.
+const int intakeReaskNoticeId = trainNoticeBase + 60;
+
 /// How long after the last contact the coach's quiet notice fires, at the
 /// profile's training time.
 const Duration coachQuietAfter = Duration(hours: 48);
@@ -42,6 +46,8 @@ class TrainCopy {
   // names a habit, an amount or a Health figure (noticeRefusal).
   static const String coachQuietBody =
       'Your coach is waiting to hear from you.';
+  static const String reaskBody =
+      'A few of your answers are due for an update.';
   static String coachCheckInBody(CheckInTopic topic) => switch (topic) {
     CheckInTopic.session => 'Your coach wants to hear how the session went.',
     CheckInTopic.week => 'Your coach is checking in on your week.',
@@ -81,6 +87,9 @@ const String _sessionPrefix = 'train:';
 const String _checkPrefix = 'train-check:';
 const String _coachPrefix = 'coach:';
 
+/// The re-ask notice's payload: it opens the questions.
+const String trainReaskPayload = 'train-reask';
+
 // Ids alone: a payload names nothing personal.
 String trainSessionPayload(String scheduledID) => '$_sessionPrefix$scheduledID';
 
@@ -108,6 +117,7 @@ bool isWeighInPayload(String? payload) => payload == weighInPayload;
 
 bool isTrainPayload(String? payload) =>
     isWeighInPayload(payload) ||
+    payload == trainReaskPayload ||
     trainSessionOfPayload(payload) != null ||
     trainCheckOfPayload(payload) != null ||
     coachTriggerOfPayload(payload) != null;
@@ -172,11 +182,53 @@ List<TrainNotice> coachNotices({
   return notices;
 }
 
+/// The notice for the next time intake answers fall due, once each time:
+/// the 8-week questions at the training time on the day they come due, and
+/// answers the coach marked out of date at the first training time an hour
+/// or more after the newest mark. Null when neither is still ahead.
+TrainNotice? reaskNotice({
+  required TrainingProfile profile,
+  required CoachState? coach,
+  required DateTime now,
+}) {
+  final IntakeState? intake = coach?.intake;
+  if (intake == null || intake.finishedAt == null) return null;
+  final DateTime since = intake.reaskedAt ?? intake.finishedAt!;
+  final List<DateTime> due = <DateTime>[
+    _onDay(
+      addDays(startOfDay(since), intakeReaskWeeks * 7),
+      profile.trainAtMinute,
+    ),
+  ];
+  final Set<String> stale = intake.staleIds;
+  if (stale.isNotEmpty) {
+    final DateTime marked = <DateTime>[
+      for (final String id in stale) intake.stale[id]!,
+    ].reduce((DateTime a, DateTime b) => a.isAfter(b) ? a : b);
+    final DateTime earliest = marked.add(const Duration(hours: 1));
+    final DateTime at = _onDay(startOfDay(earliest), profile.trainAtMinute);
+    due.add(
+      at.isBefore(earliest)
+          ? _onDay(addDays(startOfDay(earliest), 1), profile.trainAtMinute)
+          : at,
+    );
+  }
+  final List<DateTime> ahead =
+      due.where((DateTime d) => d.isAfter(now)).toList()..sort();
+  if (ahead.isEmpty) return null;
+  return TrainNotice(
+    id: intakeReaskNoticeId,
+    at: ahead.first,
+    body: TrainCopy.reaskBody,
+    payload: trainReaskPayload,
+  );
+}
+
 /// What Train should have waiting at [now]: the next [trainSessionsAhead]
 /// main sessions not yet logged, at the profile's time on their days, a
 /// 09:00 check the morning after the newest done session still without one,
-/// and the coach's notices ([coachNotices]). Nothing before setup or with
-/// notifications off.
+/// the coach's notices ([coachNotices]) and the intake's ([reaskNotice]).
+/// Nothing before setup or with notifications off.
 List<TrainNotice> trainNotices({
   required TrainingProfile? profile,
   required List<ScheduledSession> upcoming,
@@ -233,6 +285,10 @@ List<TrainNotice> trainNotices({
     );
   }
   notices.addAll(coachNotices(profile: profile, coach: coach, now: now));
+  if (reaskNotice(profile: profile, coach: coach, now: now)
+      case final TrainNotice n) {
+    notices.add(n);
+  }
   return notices;
 }
 
@@ -243,6 +299,20 @@ final pendingTrainOpenProvider = NotifierProvider<PendingTrainOpen, bool>(
 );
 
 class PendingTrainOpen extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void request() => state = true;
+
+  void clear() => state = false;
+}
+
+/// A tap on the re-ask notice waiting for the app to open the questions.
+final pendingReaskOpenProvider = NotifierProvider<PendingReaskOpen, bool>(
+  PendingReaskOpen.new,
+);
+
+class PendingReaskOpen extends Notifier<bool> {
   @override
   bool build() => false;
 

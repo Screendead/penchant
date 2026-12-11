@@ -500,10 +500,23 @@ class _Renames {
         if (dropped is Map<String, dynamic>) food(dropped['v']);
       }
     }
+    if (json['took'] case final List<dynamic> took) {
+      json['took'] = <dynamic>[
+        for (final Object? t in took) t is String ? id('activities', t) : t,
+      ];
+    }
+    if (json['logged'] case final Map<String, dynamic> logged) {
+      _change(logged);
+    }
     final Object? of = json['meal'];
     if (of is! Map<String, dynamic>) return;
     _field(of, 'doc', _isTap(of['was']) ? 'activities' : mealsCollection);
     meal(of['was']);
+    _change(of);
+  }
+
+  // An event's entries before and after, and the taps' meals it changed.
+  void _change(Map<String, dynamic> of) {
     for (final Object? entry in _list(of, 'entries')) {
       if (entry is! Map<String, dynamic>) continue;
       for (final String side in <String>['was', 'now']) {

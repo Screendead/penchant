@@ -147,6 +147,11 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   bool get _reask => widget.mode == IntakeMode.reask;
   DateTime? get _roundStart => _reask ? _opened : null;
 
+  // What the round asks, as it stood when the page opened: answering a
+  // marked question unmarks it, and its page must stay.
+  bool _due = true;
+  Set<String> _stale = const <String>{};
+
   @override
   void dispose() {
     _flushAll();
@@ -166,6 +171,8 @@ class _IntakePageState extends ConsumerState<IntakePage> {
     _runsPlan = state.runsPlan;
     _writable = state.writable;
     if (!_writable) _save = IntakeSave.readOnly;
+    _stale = state.intake.staleIds;
+    _due = state.intake.reaskDue(_opened) || _stale.isEmpty;
     _pages = _build(state.intake);
     _at = switch (widget.mode) {
       IntakeMode.review => _pages.length - 1,
@@ -208,7 +215,13 @@ class _IntakePageState extends ConsumerState<IntakePage> {
   List<_Page> _build(IntakeState intake) {
     // Every question the mode holds: one that applies only after an answer
     // on its page (the cycle after sex) shows as soon as it is given.
-    final List<IntakeQuestion> asked = askedIn(widget.mode, intake, all: true);
+    final List<IntakeQuestion> asked = askedIn(
+      widget.mode,
+      intake,
+      all: true,
+      due: _due,
+      stale: _stale,
+    );
     return <_Page>[
       for (final IntakeSection s in IntakeSection.values)
         if (<IntakeQuestion>[
@@ -349,7 +362,12 @@ class _IntakePageState extends ConsumerState<IntakePage> {
     if (_writable && widget.mode != IntakeMode.review) {
       final bool first = _draft!.finishedAt == null;
       final IntakeSave saved = await _send(
-        finishEdit(clock.now(), reask: _reask),
+        finishEdit(
+          clock.now(),
+          reask: _reask,
+          due: _due,
+          roundStart: _roundStart,
+        ),
       );
       if (saved == IntakeSave.saved && (first || _reask)) {
         unawaited(_store.intakeDone(reask: _reask));

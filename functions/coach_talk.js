@@ -141,6 +141,10 @@ const TRAIN2 = 'train2';
 const TRAIN3 = 'train3';
 // Meals logged since the coach last spoke, and "another" (one-event.md).
 const TRAIN4 = 'train4';
+// The intake answers' dates, mark_stale and log_habit (coach-contract.md).
+const TRAIN6 = 'train6';
+const MAX_STALE = 12;
+const MAX_HABIT_AMOUNT = 1000;
 const OLD_MAX_MINUTES = 150;
 const MAX_MINUTES = 240;
 const OLD_MAX_SECONDS = 7200;
@@ -312,9 +316,19 @@ const ACTIONS4 = ACTIONS3.map((a) => (typeOf(a) === 'log_meal' ? LOG_MEAL4 : a))
 // What an app with train6 may be sent besides.
 const num = { type: 'number' };
 const LOG_WEIGHT = action('log_weight', { kg: num, waistCm: num, neckCm: num, hipsCm: num, at: str }, ['kg']);
-const ACTIONS6 = [...ACTIONS4, LOG_WEIGHT];
 // A weigh-in's bounds, as lib/train/body/weigh_in.dart's.
 const WEIGH_BOUNDS = { kg: [20, 400], waistCm: [40, 250], neckCm: [20, 80], hipsCm: [50, 250] };
+const ACTIONS6_MORE = [
+  action('mark_stale', { answers: { type: 'array', items: str }, why: str }, ['answers']),
+  action(
+    'log_habit',
+    { habit: str, amount: num, day: str, time: str, another: { type: 'boolean', enum: [true] } },
+    ['habit', 'amount', 'day'],
+  ),
+  LOG_WEIGHT,
+];
+const TRAIN6_TYPES = ACTIONS6_MORE.map(typeOf);
+const ACTIONS6 = [...ACTIONS4, ...ACTIONS6_MORE];
 
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
@@ -348,7 +362,9 @@ const FOOD_WORDS = {
   see_photos: 'See up to 4 photos from their album again, by id. Call it before anything else in the turn, and only when the words about a photo are not enough.',
 };
 
-const WEIGHT_WORDS = {
+const WORDS6 = {
+  mark_stale: 'Mark intake answers out of date, by the ids the intake gives (1 to 12 answered ones): their questions come back on their "bring up to date" card and they are told so, while each answer stands until they give a new one. For an answer old enough, or that what they have told you since contradicts; not for one you could simply ask about in the chat. Say in your message why.',
+  log_habit: 'Log an entry on one of their habits, by its name as the habits list gives it: amount in its unit, day up to 6 days back, time HH:mm when they said. Only while you can see their habits. Food and drink go through log_meal, which counts them on their habits already; this is for the rest (a late night, a cigarette), or a habit entry they ask for by name. another: true when they say it is one more of something they logged already; else it takes their own entry of that habit within 2 hours, so it counts once.',
   log_weight: 'Log a weigh-in they tell you: kg, 20 to 400 (convert pounds or stones), and waistCm, neckCm and hipsCm only when they give a tape measurement. at is when they weighed (yyyy-MM-ddTHH:mm, up to 6 days back), left out for just now.',
 };
 
@@ -404,10 +420,9 @@ const SEE_PHOTOS = {
 };
 const TOOLS3 = [...actionTools(ACTIONS3, { ...TOOL_WORDS, ...FOOD_WORDS }), ...readTools([TRAIN3]), SEE_PHOTOS];
 const TOOLS4 = [...actionTools(ACTIONS4, { ...TOOL_WORDS, ...FOOD_WORDS4 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
-const TOOLS6 = [
-  ...actionTools(ACTIONS6, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WEIGHT_WORDS }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS,
-];
-const toolsFor = (input) => (train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
+// An app with train6 but not train4 is no build there is.
+const TOOLS6 = [...actionTools(ACTIONS6, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
+const toolsFor = (input) => (train4(input) && train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
 
 // The reply's shape as a JSON schema: a union of one closed object per
 // action. Not sent (messageRequest says why); kept as the shape's one
@@ -995,7 +1010,27 @@ const REQUEST = S.obj(
   ['v', 'triggers', 'now', 'menu'],
 );
 const REQUEST4 = { ...REQUEST, keys: { ...REQUEST.keys, food: FOOD4_IN } };
-
+// train6: each answer's date, and whether the coach marked it out of date.
+const withDatedAnswers = (r) => {
+  const intake = r.keys.intake;
+  const answers = intake.keys.answers;
+  const answer = answers.of;
+  return {
+    ...r,
+    keys: {
+      ...r.keys,
+      intake: {
+        ...intake,
+        keys: {
+          ...intake.keys,
+          answers: { ...answers, of: { ...answer, keys: { ...answer.keys, at: S.str(10, { pattern: DAY }), stale: S.oneOf([true]) } } },
+        },
+      },
+    },
+  };
+};
+const REQUEST6 = withDatedAnswers(REQUEST);
+const REQUEST46 = withDatedAnswers(REQUEST4);
 
 // A turn the player asks because a session bound broke.
 function isBreachTurn(input) {
@@ -1058,7 +1093,10 @@ function validInput(data) {
     return null;
   }
   if (size > MAX_REQUEST_CHARS) return null;
-  if (!fits(Array.isArray(data.caps) && train4(data) ? REQUEST4 : REQUEST, data)) return null;
+  const caps = Array.isArray(data.caps);
+  const four = caps && train4(data);
+  const six = caps && train6(data);
+  if (!fits(four ? (six ? REQUEST46 : REQUEST4) : six ? REQUEST6 : REQUEST, data)) return null;
   if ((data.food?.new || []).some((id) => !data.food.meals.some((m) => m.id === id))) return null;
   if (data.triggers.length === 0) return null;
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
@@ -1308,6 +1346,8 @@ function refOf(value) {
 }
 
 const INTAKE_KINDS = ['text', 'choice', 'multi', 'scale', 'number', 'yesNo'];
+// lib/train/coach/intake.dart's intakeIdPattern.
+const INTAKE_ID = /^(?:[a-z]+\.[a-z][a-zA-Z0-9]{0,30}|c\d{1,4})$/;
 
 const AT = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -1462,6 +1502,14 @@ function readsAs(a) {
         retests.every((t) => isObject(t) && t.id === undefined && dayOf(t.day) != null && text(t.title, 40) != null &&
           MEASURES.includes(t.measure));
     }
+    case 'mark_stale':
+      return Array.isArray(a.answers) && a.answers.length >= 1 && a.answers.length <= MAX_STALE &&
+        a.answers.every((id) => typeof id === 'string' && INTAKE_ID.test(id)) &&
+        new Set(a.answers).size === a.answers.length && (a.why == null || text(a.why, 200) != null);
+    case 'log_habit':
+      return text(a.habit, 60) != null && typeof a.amount === 'number' && Number.isFinite(a.amount) && a.amount > 0 &&
+        a.amount <= MAX_HABIT_AMOUNT && dayOf(a.day) != null && (a.time == null || (typeof a.time === 'string' && TIME.test(a.time))) &&
+        (a.another == null || a.another === true);
     case 'record_retest':
       return typeof a.retest === 'string' && RETEST_ID.test(a.retest) && dayOf(a.day) != null &&
         typeof a.value === 'number' && Number.isFinite(a.value) && a.value > 0 && a.value <= 100000;
@@ -1531,7 +1579,7 @@ function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
   if (!ACTIONS6.some((s) => typeOf(s) === a.type)) return 'unknown_type';
   if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a)) ||
-    (!train5(context) && usesTrain5(a)) || (!train6(context) && a.type === 'log_weight')) return 'needs_update';
+    (!train5(context) && usesTrain5(a)) || (!train6(context) && TRAIN6_TYPES.includes(a.type))) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -1679,6 +1727,21 @@ function checkTurnAction(a, menu, now, context = {}) {
       if (daysBetween(today, by) > 28) return 'too_far';
       return null;
     }
+    case 'mark_stale': {
+      const answers = context.intake?.answers;
+      if (answers == null) return null;
+      const given = new Set(answers.filter((x) => x.a != null && !x.skipped).map((x) => x.id));
+      return a.answers.every((id) => given.has(id)) ? null : 'no_answer';
+    }
+    case 'log_habit': {
+      const day = dayOf(a.day);
+      if (daysBetween(day, today) > 6) return 'too_old';
+      if (daysBetween(today, day) > 0) return 'future';
+      const habits = context.habits || [];
+      if (habits.length === 0) return 'no_habits';
+      const named = habits.filter((h) => h.toLowerCase() === a.habit.toLowerCase()).length;
+      return named === 0 ? 'unknown_habit' : named > 1 ? 'same_name' : null;
+    }
     default:
       return null;
   }
@@ -1804,6 +1867,10 @@ const HINTS = {
   no_meal: 'no logged meal has that id',
   same: 'that changes nothing',
   breach_turn: 'a breach turn takes only decide, remember, and adjust_dose or swap_exercise on the session under way',
+  no_answer: 'name answered intake questions by the ids the intake gives',
+  no_habits: 'they do not share their habits with you, so none can be logged',
+  unknown_habit: 'use a habit\'s name as their habits list gives it',
+  same_name: 'two of their habits have that name: ask them to rename one',
 };
 
 // The hint for a refused call: for a load, the two of their loads nearest
@@ -1813,8 +1880,11 @@ function hintFor(why, a, menu, context) {
   if (why === 'needs_update' && a?.type === 'log_weight') {
     return 'their app is older and cannot keep a weigh-in: tell them to log it in the app once they update it';
   }
-  if (a?.type === 'log_weight' && why === 'shape') return WEIGHT_WORDS.log_weight;
-  if (a?.type === 'log_weight' && why === 'too_old') return 'more than 6 days back';
+  if (why === 'needs_update' && isObject(a) && TRAIN6_TYPES.includes(a.type)) {
+    return 'their app is older and cannot take it: ask the question again in the chat, or tell them to update the app to log it';
+  }
+  if (a?.type === 'log_weight' && why === 'shape') return WORDS6.log_weight;
+  if ((a?.type === 'log_habit' || a?.type === 'log_weight') && why === 'too_old') return 'more than 6 days back';
   if (why === 'needs_update' && isObject(a) && train3(context) && usesTrain5(a)) {
     return 'their app is older and cannot keep creatine: leave creatineG out, and tell them it will count once they update the app';
   }
@@ -1951,6 +2021,7 @@ async function coachTalk(client, input, options = {}) {
   for (const d of input.plan?.days || []) for (const p of d.sessions || []) if (p.spec) specs.set(p.ref, p.spec);
   const context = {
     habits: (input.habits || []).map((h) => h.name),
+    intake: input.intake,
     urls: [],
     pending: (input.records?.checkIns || []).map((c) => c.at).filter((at) => at > stamp),
     live: input.live,

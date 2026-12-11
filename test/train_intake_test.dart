@@ -318,6 +318,65 @@ void main() {
   });
 
   group('edits', () {
+    test('answers the coach marked out of date bring the card back alone; an '
+        'answer or the round ends the mark, and the 8-week clock stays', () {
+      final DateTime then = DateTime(2026, 10, 1);
+      final DateTime marked = DateTime(2026, 11, 3);
+      final DateTime round = DateTime(2026, 11, 4);
+      final IntakeState s = IntakeState.fromJson(
+        IntakeState(
+          answers: <String, IntakeAnswer>{
+            'body.weight': _number(90, then),
+            'sleep.hours': _number(7, then),
+            'c1': IntakeAnswer(at: then, text: 'Sore knee'),
+          },
+          finishedAt: then,
+          coachQuestions: <IntakeQuestion>[
+            IntakeQuestion.fromJson(<String, Object?>{
+              'id': 'c1',
+              'section': 'health',
+              'kind': 'text',
+              'text': 'How is the knee?',
+            }, coachAdded: true)!,
+          ],
+          nextCoachQuestion: 2,
+          stale: <String, DateTime>{'sleep.hours': marked, 'c1': marked},
+        ).toJson(),
+      );
+      expect(s.staleIds, <String>{'sleep.hours', 'c1'});
+      expect(s.reaskDue(round), isFalse);
+      expect(intakeCardState(s, round), IntakeCardState.reask);
+      expect(
+        askedIn(
+          IntakeMode.reask,
+          s,
+          all: true,
+          due: false,
+          stale: s.staleIds,
+        ).map((IntakeQuestion q) => q.id),
+        <String>['sleep.hours', 'c1'],
+      );
+
+      final IntakeState answered = withAnswer(
+        s,
+        'sleep.hours',
+        _number(6, round),
+        roundStart: round,
+      );
+      expect(answered.staleIds, <String>{'c1'});
+
+      final IntakeState ended = finished(
+        answered,
+        round,
+        reask: true,
+        due: false,
+        roundStart: round,
+      );
+      expect(ended.staleIds, isEmpty);
+      expect(ended.reaskedAt, isNull);
+      expect(intakeCardState(ended, round), isNull);
+    });
+
     test('a re-ask round keeps the old answer in history, six at most', () {
       final DateTime round = DateTime(2027, 2, 2);
       IntakeState s = IntakeState(

@@ -62,6 +62,20 @@ const HabitMark _mark = HabitMark(0);
 
 Finder _button(String tooltip) => find.byTooltip(tooltip);
 
+// Logs one of [vice] through the Log button: its fan, then the habit's wedge,
+// whose label is what a tap hits.
+Future<void> _logOne(WidgetTester tester, Vice vice) async {
+  await tester.tap(find.byType(LogButton));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(
+    find.descendant(
+      of: find.byKey(ValueKey<String>('fan-wedge-${vice.id}')),
+      matching: find.text(vice.name),
+    ),
+  );
+}
+
 bool _enabled(WidgetTester tester, String tooltip) =>
     tester
         .widget<IconButton>(
@@ -1073,13 +1087,13 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('+ logs one now, says so, and Undo deletes that entry', (
+    testWidgets('Log logs one now, says so, and Undo deletes that entry', (
       WidgetTester tester,
     ) async {
       await _pumpApp(tester, overrides(), const Homepage());
 
       final DateTime before = DateTime.now();
-      await tester.tap(_button(logOneLabel(tea)));
+      await _logOne(tester, tea);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -1113,7 +1127,7 @@ void main() {
         ),
       ], const Homepage());
 
-      await tester.tap(_button(logOneLabel(tea)));
+      await _logOne(tester, tea);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       final String logged = writes.writes.single.id;
@@ -1157,7 +1171,7 @@ void main() {
     ) async {
       await _pumpApp(tester, overrides(), const Homepage());
 
-      await tester.tap(_button(logOneLabel(tea)));
+      await _logOne(tester, tea);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       final Write logged = writes.writes.single;
@@ -1200,7 +1214,7 @@ void main() {
       (WidgetTester tester) async {
         await _pumpApp(tester, overrides(), const Homepage());
 
-        await tester.tap(_button(logOneLabel(tea)));
+        await _logOne(tester, tea);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.text('Undo'));
@@ -1224,7 +1238,7 @@ void main() {
           ),
         ], const Homepage());
 
-        await tester.tap(_button(logOneLabel(tea)));
+        await _logOne(tester, tea);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         final String logged = writes.writes.single.id;
@@ -1459,22 +1473,22 @@ void main() {
     testWidgets('two taps are two entries', (WidgetTester tester) async {
       await _pumpApp(tester, overrides(), const Homepage());
 
-      await tester.tap(_button(logOneLabel(coffee)));
+      await _logOne(tester, coffee);
       await tester.pump();
-      await tester.tap(_button(logOneLabel(coffee)));
+      await _logOne(tester, coffee);
       await tester.pump();
 
       expect(writes.writes.map((Write w) => w.id).toSet(), hasLength(2));
       await tester.pumpAndSettle();
     });
 
-    testWidgets('+ without the journal key logs nothing and says why', (
+    testWidgets('Log without the journal key logs nothing and says why', (
       WidgetTester tester,
     ) async {
       writes.canCreate = false;
       await _pumpApp(tester, overrides(), const Homepage());
 
-      await tester.tap(_button(logOneLabel(tea)));
+      await _logOne(tester, tea);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -1490,7 +1504,7 @@ void main() {
       writes.respond = (_) => Future<void>.delayed(const Duration(minutes: 1));
       await _pumpApp(tester, overrides(), const Homepage());
 
-      await tester.tap(_button(logOneLabel(coffee)));
+      await _logOne(tester, coffee);
       await tester.pump();
       expect(find.textContaining('Logged 1 drink of Coffee'), findsOneWidget);
 
@@ -1501,7 +1515,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('on a past day, + logs now and turns to today', (
+    testWidgets('on a past day, Log logs now and turns to today', (
       WidgetTester tester,
     ) async {
       await _pumpApp(tester, overrides(), const Homepage());
@@ -1509,7 +1523,7 @@ void main() {
       await tester.pump();
       expect(find.text('Yesterday'), findsOneWidget);
 
-      await tester.tap(_button(logOneLabel(coffee)));
+      await _logOne(tester, coffee);
       await tester.pump();
       await tester.pump();
 
@@ -1521,99 +1535,106 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a logged bead flies in from the + and lands on the dial, and '
-        'leaving mid-flight leaves nothing behind', (
-      WidgetTester tester,
-    ) async {
-      final StreamController<List<ViceActivity>> day =
-          StreamController<List<ViceActivity>>.broadcast();
-      addTearDown(day.close);
-      // A live day, so the logged entry arrives as it would from Firestore.
-      final ValueNotifier<bool> shown = ValueNotifier<bool>(true);
-      addTearDown(shown.dispose);
-      _useTallView(tester);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            ...habitOverrides([coffee, tea]),
-            userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
-            offlineProvider.overrideWith((ref) => Stream.value(false)),
-            trackerWritesProvider.overrideWithValue(writes),
-            memoryJournal(),
-            viceActivityDayForUserProvider.overrideWith(
-              (ref, key) => day.stream,
-            ),
-          ],
-          child: MaterialApp(
-            home: Consumer(
-              builder: (BuildContext context, WidgetRef ref, _) {
-                ref.watch(userProvider);
-                return Scaffold(
-                  body: ValueListenableBuilder<bool>(
-                    valueListenable: shown,
-                    builder: (_, bool on, _) =>
-                        on ? const ViceTracker() : const SizedBox(),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      day.add(const <ViceActivity>[]);
-      await tester.pumpAndSettle();
-
-      final List<ViceActivity> logged = <ViceActivity>[];
-      Future<String> logAndArrive() async {
-        // The last log's bar would cover the row.
-        tester
-            .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
-            .removeCurrentSnackBar();
-        await tester.pump();
-        await tester.tap(_button(logOneLabel(tea)));
-        await tester.pump();
-        final Write write = writes.writes.last;
-        logged.add(
-          ViceActivity(
-            id: write.id,
-            viceID: tea.id,
-            quantity: 1,
-            ownerID: ownerID,
-            createdAt: Timestamp.fromDate(
-              write.fields['createdAt']! as DateTime,
+    testWidgets(
+      'a logged bead flies in from its wedge and lands on the dial, and '
+      'leaving mid-flight leaves nothing behind',
+      (WidgetTester tester) async {
+        final StreamController<List<ViceActivity>> day =
+            StreamController<List<ViceActivity>>.broadcast();
+        addTearDown(day.close);
+        // A live day, so the logged entry arrives as it would from Firestore.
+        final ValueNotifier<bool> shown = ValueNotifier<bool>(true);
+        addTearDown(shown.dispose);
+        _useTallView(tester);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ...habitOverrides([coffee, tea]),
+              userProvider.overrideWith(
+                (ref) => Stream.value(FakeUser(ownerID)),
+              ),
+              offlineProvider.overrideWith((ref) => Stream.value(false)),
+              trackerWritesProvider.overrideWithValue(writes),
+              memoryJournal(),
+              viceActivityDayForUserProvider.overrideWith(
+                (ref, key) => day.stream,
+              ),
+            ],
+            child: MaterialApp(
+              home: Consumer(
+                builder: (BuildContext context, WidgetRef ref, _) {
+                  ref.watch(userProvider);
+                  return Scaffold(
+                    body: ValueListenableBuilder<bool>(
+                      valueListenable: shown,
+                      builder: (_, bool on, _) =>
+                          on ? const ViceTracker() : const SizedBox(),
+                    ),
+                    bottomNavigationBar: const Center(
+                      heightFactor: 1,
+                      child: ShellLog(),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         );
-        day.add([...logged]);
         await tester.pump();
+        day.add(const <ViceActivity>[]);
+        await tester.pumpAndSettle();
+
+        final List<ViceActivity> logged = <ViceActivity>[];
+        Future<String> logAndArrive() async {
+          // The last log's bar would cover the row.
+          tester
+              .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+              .removeCurrentSnackBar();
+          await tester.pump();
+          await _logOne(tester, tea);
+          await tester.pump();
+          final Write write = writes.writes.last;
+          logged.add(
+            ViceActivity(
+              id: write.id,
+              viceID: tea.id,
+              quantity: 1,
+              ownerID: ownerID,
+              createdAt: Timestamp.fromDate(
+                write.fields['createdAt']! as DateTime,
+              ),
+            ),
+          );
+          day.add([...logged]);
+          await tester.pump();
+          await tester.pump();
+          return write.id;
+        }
+
+        final Finder flight = find.byWidgetPredicate(
+          (Widget w) => w.runtimeType.toString() == '_BeadFlight',
+        );
+        await logAndArrive();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(flight, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 800));
+        expect(flight, findsNothing);
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('1 entry'), findsOneWidget);
+
+        // Gone within the flight: the dial takes its flight with it.
+        await logAndArrive();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(flight, findsOneWidget);
+        shown.value = false;
         await tester.pump();
-        return write.id;
-      }
-
-      final Finder flight = find.byWidgetPredicate(
-        (Widget w) => w.runtimeType.toString() == '_BeadFlight',
-      );
-      await logAndArrive();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(flight, findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 800));
-      expect(flight, findsNothing);
-      expect(tester.takeException(), isNull);
-      expect(find.textContaining('1 entry'), findsOneWidget);
-
-      // Gone within the flight: the dial takes its flight with it.
-      await logAndArrive();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(flight, findsOneWidget);
-      shown.value = false;
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(flight, findsNothing);
-      expect(tester.takeException(), isNull);
-      await tester.pumpAndSettle();
-    });
+        await tester.pump(const Duration(seconds: 1));
+        expect(flight, findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets('a total that changes rolls to its new value', (
       WidgetTester tester,
@@ -1625,13 +1646,8 @@ void main() {
           home: Scaffold(
             body: ValueListenableBuilder<int>(
               valueListenable: count,
-              builder: (_, int total, _) => TallyRow(
-                vice: coffee,
-                mark: _mark,
-                total: total,
-                day: today,
-                onLog: (_) {},
-              ),
+              builder: (_, int total, _) =>
+                  TallyRow(vice: coffee, mark: _mark, total: total, day: today),
             ),
           ),
         ),
@@ -1945,8 +1961,7 @@ void main() {
         const Homepage(),
       );
 
-      // The tally's + under the fan reads the same label; only the wedge
-      // carries the hold hint.
+      // Only the wedge carries the hold hint.
       SemanticsFinder wedgeNode(String label) => find.semantics.byPredicate(
         (SemanticsNode node) =>
             node.label == label && node.hint == 'Hold to set amount and time',

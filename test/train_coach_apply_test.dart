@@ -148,9 +148,15 @@ void main() {
           c['context'] as Map<String, Object?>? ?? const <String, Object?>{};
       // An app this build is not: the server alone answers for it.
       if (context['caps'] case final List<Object?> caps
-          when !caps.contains('train2')) {
+          when !caps.contains('train2') ||
+              (c['actions']! as List<Object?>).contains('needs_update')) {
         continue;
       }
+      final List<String> habits = <String>[
+        for (final Object? h
+            in (context['habits'] ?? _fixture['habits'])! as List<Object?>)
+          h! as String,
+      ];
       test('${c['name']}', () {
         final CoachReply? reply = CoachReply.fromJson(c['reply']);
         expect(reply == null ? 'shape' : 'ok', c['expect']);
@@ -160,10 +166,15 @@ void main() {
             reply.actions,
             menu,
             at,
-            habits: <String>[
-              for (final Object? h in _fixture['habits']! as List<Object?>)
-                h! as String,
-            ],
+            habits: habits,
+            shared: habits,
+            answered: switch (context['intake']) {
+              final Map<String, Object?> intake => <String>[
+                for (final Object? a in intake['answers']! as List<Object?>)
+                  if (a case {'a': final Object _, 'id': final String id}) id,
+              ],
+              _ => null,
+            },
             loads: switch (context['loads']) {
               final Map<String, Object?> lists => CoachLoads(
                 <LoadKind, List<double>>{

@@ -16,7 +16,7 @@ const Duration finishWithin = Duration(days: 7);
 
 /// The entries of [entries] whose habit has a usual, made since it was set
 /// and in the last [finishWithin], that no item names and that have no meal
-/// of their own; oldest first.
+/// of their own, and that the coach did not log; oldest first.
 List<ViceActivity> unfinished(
   Iterable<ViceActivity> entries,
   EventBook book,
@@ -26,6 +26,7 @@ List<ViceActivity> unfinished(
   for (final ViceActivity a in entries)
     if (state.usualOf(a.viceID) case (:final Usual usual, food: _)
         when !a.locked &&
+            _tapped(a) &&
             !isBeside(a.id, a.viceID) &&
             a.createdAt.toDate().isAfter(usual.at) &&
             now.difference(a.createdAt.toDate()) <= finishWithin &&

@@ -11,6 +11,7 @@ import 'package:tracker/train/coach/apply.dart' show mealDays;
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/ui/count_chips.dart';
+import 'package:tracker/train/food/ui/event_flow.dart' show changeMealFood;
 import 'package:tracker/train/food/ui/event_words.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
@@ -18,17 +19,14 @@ import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
-/// The day's meals, the latest first and those without a time last, each
-/// opening to its items.
+/// The day's meals, the latest first and those without a time last. A tap
+/// opens a meal's one editor ([changeMealFood]); one an older Penchant
+/// logged, which cannot be changed, opens to its items.
 class DayMeals extends StatefulWidget {
-  const DayMeals({super.key, required this.day, this.opened});
+  const DayMeals({super.key, required this.day});
 
   final FoodDay day;
 
-  /// The meal open and in view at first.
-  final String? opened;
-
-  static const String deleteMeal = 'Delete meal';
   static const String olderNote =
       'An older Penchant logged this one. It can’t be changed, and goes '
       '$mealDays days after its day.';
@@ -38,19 +36,7 @@ class DayMeals extends StatefulWidget {
 }
 
 class _DayMealsState extends State<DayMeals> {
-  late String? _open = widget.opened;
-  final GlobalKey _first = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.opened == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_first.currentContext case final BuildContext c) {
-        unawaited(Scrollable.ensureVisible(c, alignment: 0.2));
-      }
-    });
-  }
+  String? _open;
 
   static String _keyOf(LoggedMeal m) =>
       m.id ?? 'older ${m.createdAt.microsecondsSinceEpoch} ${m.entry.text}';
@@ -68,13 +54,14 @@ class _DayMealsState extends State<DayMeals> {
           ...widget.day.meals.where((LoggedMeal m) => m.entry.time == null),
         ])
           _Meal(
-            key: m.id != null && m.id == widget.opened
-                ? _first
-                : ValueKey<String>(_keyOf(m)),
+            key: ValueKey<String>(_keyOf(m)),
             meal: m,
             open: _open == _keyOf(m),
-            onTap: () =>
-                setState(() => _open = _open == _keyOf(m) ? null : _keyOf(m)),
+            onTap: m.editable
+                ? () => unawaited(changeMealFood(context, m))
+                : () => setState(
+                    () => _open = _open == _keyOf(m) ? null : _keyOf(m),
+                  ),
           ),
       ],
     ),
@@ -108,13 +95,14 @@ class _Meal extends ConsumerWidget {
       children: <Widget>[
         Semantics(
           button: true,
-          expanded: open,
+          expanded: meal.editable ? null : open,
           label: <String>[
             ?e.time,
             e.text,
             spokenFigure(detail.replaceAll(' · ', ', ')),
             ?countedWords(ref, counted),
           ].join(', '),
+          hint: meal.editable ? 'Changes or deletes it' : null,
           excludeSemantics: true,
           onTap: onTap,
           child: InkWell(
@@ -150,11 +138,14 @@ class _Meal extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  AnimatedRotation(
-                    turns: open ? 0.5 : 0,
-                    duration: trainDuration(context, TrainMotion.chipSelect),
-                    child: StrokeIcon(DialGlyph.down, size: 18, color: muted),
-                  ),
+                  if (meal.editable)
+                    StrokeIcon(DialGlyph.pencil, size: 16, color: muted)
+                  else
+                    AnimatedRotation(
+                      turns: open ? 0.5 : 0,
+                      duration: trainDuration(context, TrainMotion.chipSelect),
+                      child: StrokeIcon(DialGlyph.down, size: 18, color: muted),
+                    ),
                 ],
               ),
             ),
@@ -175,57 +166,37 @@ class _Meal extends ConsumerWidget {
   }
 }
 
-class _Items extends ConsumerWidget {
+// An older meal's items, which cannot be changed.
+class _Items extends StatelessWidget {
   const _Items({required this.meal});
 
   final LoggedMeal meal;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
+  Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(DialSpace.s, 0, DialSpace.s, 8),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (meal.editable || meal.entry.items.length > 1)
-          for (final (int i, MealItem item) in meal.entry.items.indexed)
+        if (meal.entry.items.length > 1)
+          for (final MealItem item in meal.entry.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: _Item(
-                item: item,
-                onTap: meal.editable
-                    ? () => unawaited(
-                        showAmountSheet(context, meal: meal, index: i),
-                      )
-                    : null,
-              ),
+              child: _Item(item: item),
             ),
-        if (meal.editable)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TrainButton(
-              label: DayMeals.deleteMeal,
-              kind: TrainButtonKind.quiet,
-              expand: false,
-              danger: true,
-              onPressed: () =>
-                  unawaited(FoodEdits(ref, context).deleteMeal(meal)),
-            ),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-            child: Text(DayMeals.olderNote, style: foodSmall(context)),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+          child: Text(DayMeals.olderNote, style: foodSmall(context)),
+        ),
       ],
     ),
   );
 }
 
 class _Item extends ConsumerWidget {
-  const _Item({required this.item, required this.onTap});
+  const _Item({required this.item});
 
   final MealItem item;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -240,44 +211,26 @@ class _Item extends ConsumerWidget {
     ].join(' · ');
     final List<CountedHabit> counted = countedIn(<MealItem>[item]);
     return Semantics(
-      button: onTap != null,
       label: <String>[
         words,
         spokenFigure(detail.replaceAll(' · ', ', ')),
         ?countedWords(ref, counted),
       ].join(', '),
-      hint: onTap == null ? null : 'Changes the amount',
       excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: dial.surface2,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        words,
-                        style: foodTitle(context).copyWith(fontSize: 14),
-                      ),
-                      Text(detail, style: foodSmall(context)),
-                      CountChips(counted, gap: 3),
-                    ],
-                  ),
-                ),
-                if (onTap != null) ...<Widget>[
-                  const SizedBox(width: 10),
-                  StrokeIcon(DialGlyph.pencil, size: 16, color: dial.muted),
-                ],
-              ],
-            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: dial.surface2,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(words, style: foodTitle(context).copyWith(fontSize: 14)),
+              Text(detail, style: foodSmall(context)),
+              CountChips(counted, gap: 3),
+            ],
           ),
         ),
       ),

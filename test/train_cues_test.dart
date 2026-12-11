@@ -124,6 +124,42 @@ void main() {
       expect(run.changesAhead(PlayerCues.alertsAhead), isEmpty);
     });
 
+    test('"Still going?" comes 30 minutes past a last step that runs on', () {
+      DateTime now = t0;
+      final SessionRun run = SessionRun(
+        playerSteps(_intervals),
+        runsOn: true,
+        now: () => now,
+      )..start();
+      final DateTime due = t0.add(
+        const Duration(seconds: 315) + stillGoingAfter,
+      );
+      expect(stillGoingAt(run), isNull);
+      now = t0.add(const Duration(seconds: 260));
+      run.tick();
+      expect(stillGoingAt(run), due);
+      now = t0.add(const Duration(seconds: 400));
+      run.tick();
+      expect(run.over, isTrue);
+      expect(stillGoingAt(run), due);
+      run.pause();
+      expect(stillGoingAt(run), isNull);
+      now = now.add(const Duration(minutes: 1));
+      run.resume();
+      expect(stillGoingAt(run), due.add(const Duration(minutes: 1)));
+      run.finish();
+      expect(stillGoingAt(run), isNull);
+
+      now = t0;
+      final SessionRun snack = SessionRun(
+        playerSteps(_intervals),
+        now: () => now,
+      )..start();
+      now = t0.add(const Duration(seconds: 260));
+      snack.tick();
+      expect(stillGoingAt(snack), isNull);
+    });
+
     test('a rest is cued with its next set, and the alerts stop there', () {
       DateTime now = t0;
       final SessionRun run = SessionRun(playerSteps(_strength), now: () => now);

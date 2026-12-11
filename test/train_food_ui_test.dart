@@ -8,20 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
-import 'package:tracker/train/coach/chat_page.dart' show coachDraftProvider;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/food/ui/change_food_sheet.dart';
 import 'package:tracker/train/food/ui/day_meals.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_figures_page.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
-import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 
 import 'fake_intake_store.dart';
@@ -141,7 +139,7 @@ void main() {
       );
       await tester.tap(find.text('Porridge with skyr'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(DayMeals.deleteMeal));
+      await tester.tap(find.text(ChangeFoodSheet.deleteMeal));
       await _beat(tester);
       expect(store.writes.single.entry, isNull);
 
@@ -153,6 +151,34 @@ void main() {
       expect(back.creates, isTrue);
       expect(back.createdAt, breakfast.createdAt);
       expect(back.entry, same(breakfast.entry));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  testWidgets('a meal of words alone opens to its one delete', (
+    WidgetTester tester,
+  ) async {
+    await withClock(Clock.fixed(foodNow), () async {
+      final FakeMealStore store = FakeMealStore();
+      final LoggedMeal words = meal(
+        'words',
+        foodToday,
+        'Something at the cafe',
+        const <MealItem>[],
+        time: '11:00',
+      );
+      await _pump(
+        tester,
+        const FoodPage(),
+        log: <LoggedMeal>[words],
+        store: store,
+      );
+      await tester.tap(find.text('Something at the cafe'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ChangeFoodSheet.deleteMeal));
+      await _beat(tester);
+      expect(store.writes.single.id, words.id);
+      expect(store.writes.single.entry, isNull);
       await tester.pumpAndSettle();
     });
   });
@@ -169,7 +195,7 @@ void main() {
       );
       await tester.tap(find.text('Porridge with skyr'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(DayMeals.deleteMeal));
+      await tester.tap(find.text(ChangeFoodSheet.deleteMeal));
       await _beat(tester);
       expect(find.text(FoodEdits.tooLong), findsOneWidget);
       expect(find.text('Undo'), findsNothing);
@@ -203,7 +229,7 @@ void main() {
         );
         await tester.tap(find.text('Porridge with skyr'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(DayMeals.deleteMeal));
+        await tester.tap(find.text(ChangeFoodSheet.deleteMeal));
         await _beat(tester);
         await tester.pump(after);
         await tester.pumpAndSettle();
@@ -215,46 +241,6 @@ void main() {
       });
     });
   }
-
-  testWidgets('a meal opened from the chat is open, on the day it is by now', (
-    WidgetTester tester,
-  ) async {
-    await withClock(Clock.fixed(foodNow), () async {
-      await _pump(
-        tester,
-        FoodPage(day: addDays(foodToday, -3), meal: breakfast.id),
-        log: <LoggedMeal>[lunch, breakfast],
-      );
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('150 g Skyr, plain'), findsOneWidget);
-    });
-  });
-
-  testWidgets('an empty day leads to the coach, ready to type', (
-    WidgetTester tester,
-  ) async {
-    await withClock(Clock.fixed(foodNow), () async {
-      await _pump(
-        tester,
-        Builder(
-          builder: (BuildContext context) => TextButton(
-            onPressed: () => FoodPage.open(context),
-            child: const Text('open'),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      final ProviderContainer container = ProviderScope.containerOf(
-        tester.element(find.byType(FoodPage)),
-      );
-      await tester.tap(find.text(FoodPage.tellCoach));
-      await tester.pumpAndSettle();
-      expect(find.byType(FoodPage), findsNothing);
-      expect(container.read(trainPlaceProvider), TrainPlace.coach);
-      expect(container.read(coachDraftProvider), isNotNull);
-    });
-  });
 
   testWidgets('a food corrected changes the food and no meal', (
     WidgetTester tester,

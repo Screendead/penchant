@@ -25,7 +25,7 @@ import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/food/meal.dart';
-import 'package:tracker/train/food/ui/day_meals.dart';
+import 'package:tracker/train/food/ui/change_food_sheet.dart';
 import 'package:tracker/train/food/ui/food_figures_page.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/train_shell.dart';
@@ -104,9 +104,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     log: _day,
     act: (WidgetTester t) async {
       await _tap(t, find.text('Porridge with skyr'));
-      await t.ensureVisible(find.text(DayMeals.deleteMeal));
-      await t.pumpAndSettle();
-      await t.tap(find.text(DayMeals.deleteMeal));
+      await t.tap(find.text(ChangeFoodSheet.deleteMeal));
       // Settling would run out the bar's eight seconds.
       for (int i = 0; i < 6; i++) {
         await t.pump(const Duration(milliseconds: 100));

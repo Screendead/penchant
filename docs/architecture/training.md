@@ -292,7 +292,13 @@ and "finish in Penchant when you stop"; once over, the cue's `ends` is `overSinc
 the clock alone will make in the next 15 minutes (`stepAlerts` over `SessionRun.changesAhead`, stopping at a set,
 which waits for Done, and none while paused; the last step's end, when it runs on, alerts "Time’s up: keep going"
 rather than "Session done"), at most 12, scheduled natively under identifiers 7000 to 7011 (7000 to
-7099 kept for them), cancelled on return, on closing the player and at launch. `liveCue` is what the Watch shows, move
+7099 kept for them), cancelled on return, on closing the player and at launch. A last step that runs on also gets
+one "Still going?" alert ("Finish in Penchant when you stop") 30 minutes past its planned end (`stillGoingAt`, sent
+by `PlayerCues.stillGoing` whenever it moves, set from before the end since the app may be suspended then), under
+identifier 7100, apart from the step alerts so a return to the app keeps it; a pause cancels it and resuming sets it
+again. It goes when the session finishes or ends from the phone, the Watch or the Live Activity, on closing the
+player and at launch; a tap opens the app on the player. Snacks never run on, so never get it, and the session never
+ends by itself. `liveCue` is what the Watch shows, move
 by move inside a timed step. On iOS the Watch channel's `keepAwake` and `chime` hold the screen on and sound each step
 change (`player_effects.dart`). Exercise names and counts only; the player asks for no permission of its own.
 
@@ -536,7 +542,8 @@ them.
 `test/train_coach_render_test.dart`). Under the inbox, the one place the coach speaks at length: `CoachConversation`, newest at the foot, grouped
 by local day, 50 messages at a time. Each coach message carries its outcomes as rows in plain words (`outcomeLine`:
 the stored summary, what a change replaced and became, Undo while it lives, a purchase's Copy link; a refusal says why through `refusalWords`, a refused
-load adds the stored hint, and `needs_update` asks for an update). A question from `ask_intake` is answered in its row
+load adds the stored hint, and `needs_update` asks for an update). A `log_habit` that took a tap reads "Matched to
+your 23:10 Late nights" with It was another and Undo, while its undo record holds the tap (`one-event.md`). A question from `ask_intake` is answered in its row
 when it is a choice or yes or no, otherwise through the intake. From the logs the thread adds, at each log's time, the
 person's structured feedback as what they said (`feedbackSentences`) and each breach the device decided itself
 (`deviceDecisionLine`); an after-session message links to the log it speaks of (`debriefedLog`). A turn the person
@@ -583,7 +590,9 @@ each saying nothing was sent. The words are never logged.
 **Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`). 110 questions in
 15 sections, one section to a full-screen page, every question skippable, each answer saved as given into
 `coachState`'s `intake` through `IntakeStore`, and a last page listing every answer with the "Let the coach run my
-plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask) and
+plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask, and the answers the
+coach marked out of date with `mark_stale`, which `intake.stale` keeps until a newer answer or the round's end; the
+round fixes what it asks when it opens, and restamps `reaskedAt` only when the 8-week questions were due) and
 `/train/answers`. Ids are stable, and answers store the choice text, so the bank only ever adds choices; a question
 keeps at most 8 (older builds cut there), wider lists going in sibling questions (`goals.more`, `kit.more`).
 `IntakeQuestion.askIf` says whether a question applies, from the answers so far and the age from the profile's birth
@@ -613,11 +622,11 @@ lines) both get the guide for the person's answers. `NutritionGuide.taken` ties 
 nutrients; under each, `EatingPage` shows what today's food log holds of it, which only the coach records
 (`docs/fitness/coach-food-photos.md`, "Supplements").
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures, the Log button's Food and
-Change on the chat's row for a meal of several things (`FoodPage.open(day:, meal:)` opens that meal on whichever day it
-is by now). Three views. *Day*
+**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures and
+a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
+and the coach (Jack, 2026-12-11, round 27 call 1B). Three views. *Day*
 (`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
-habits it counted as; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
+habits it counted as, each opening its one editor, `changeMealFood`, which holds the meal's only delete; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
 of the day's energy whose food gives it; a nutrient nobody gave is named under "Not known" and never shown as 0, and a
 figure with an estimate in it starts with `~`. *Trends*: the average is over days with a meal that give the figure, so
 an unlogged day is a gap in the chart and not a zero; a part-known day is a paler bar. *Saved foods*: search, figures,
@@ -637,7 +646,8 @@ the journal key loads the page shows loading, never an empty day.
 `test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.
 `event_flow.dart` is what they share: `tapBar` gives any bar after a tap its line and steps (what went with it and
 Change, or "Your coach has one at 14:10" and Same one, or Add food for a habit of something eaten or drunk with no
-usual), `changeEntryFood` and `changeMealFood` the sheet that changes a food, `askCounts` the question asked once
+usual), `changeEntryFood` the sheet that changes an entry's food and `changeMealFood` a meal's one editor (the same sheet, listing
+each item's amount for a meal of several), `askCounts` the question asked once
 (`CountsSheet`), `sayEdit` one change with one Undo; until it is answered an item counts by what it holds
 (`countsByContent`, `lib/one_event/asking.dart`), and `CoachMealRow` asks which habit where two of one kind fit
 (`OneEvent.chooseFor`). `showFoodSheet(context)` (`food_sheet.dart`) logs food from
@@ -649,10 +659,12 @@ starts with it as its usual. The entry's sheet, a saved food, the habit form
 (held until Save) and Settings' Coach page ("Each tap your coach sees", `tap_shares.dart`) change the answers later.
 
 **Notifications** (`train_notices.dart`, `train_nudges.dart`). Ids 6000 to 6007: the next 7 sessions at the profile's
-time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); 6080 to 6083
-the weekly weigh-in (Weigh-ins); the player's
-step alerts keep 7000 to 7099. A tap opens `/train`; a check's tap also sets `pendingTrainCheckProvider`, which Train
-answers once the logs and the journal key are there. Sign-out cancels them.
+time and one 09:00 check the morning after a done session; 6050 to 6053 the coach's (Proactive turns); 6060 that
+intake answers are due again (`reaskNotice`: the 8-week day, or the training time after the coach marks some out of
+date; each once, since a time passed is never scheduled again; it names nothing); 6080 to 6083 the weekly weigh-in
+(Weigh-ins); the player's step alerts keep 7000 to 7099. A tap opens `/train`; a check's tap also sets
+`pendingTrainCheckProvider`, which Train answers once the logs and the journal key are there; the re-ask's sets
+`pendingReaskOpenProvider`, and `MyApp` pushes `/train/intake/now`. Sign-out cancels them.
 
 **Weigh-ins** (round 27, Jack, 2026-12-11; `lib/train/body/`, `test/weigh_in_test.dart`, renders in
 `test/weight_render_test.dart`). Each weigh-in is a `weighIns` document (`data-model.md`, Train): its time to the

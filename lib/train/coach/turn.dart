@@ -518,6 +518,7 @@ Map<String, Object?> coachTurnRequest({
     ...questions,
     for (final IntakeQuestion q in state.intake.coachQuestions) q.id: q,
   };
+  final Set<String> stale = state.intake.staleIds;
   final DateTime logsFrom = addDays(today, -logDays);
   final bool heart =
       profile.coachSeesHealth &&
@@ -575,6 +576,8 @@ Map<String, Object?> coachTurnRequest({
                   'skipped': true
                 else
                   'a': coachText(_answerText(e.value), 1000, lines: true),
+                'at': dayKey(e.value.at),
+                if (stale.contains(e.key)) 'stale': true,
               },
       ],
       'coachQuestions': <Map<String, Object?>>[
@@ -767,7 +770,9 @@ Map<String, Object?> coachTurnRequest({
               .take(maxActionsPerReply))
         <String, Object?>{
           'type': o.type,
-          'summary': ?coachText(o.summary, 200),
+          // It names the habit, which only sharing lets the coach see.
+          if (o.type != 'log_habit' || state.seesHabits)
+            'summary': ?coachText(o.summary, 200),
         },
     ],
     'commitments': <Map<String, Object?>>[

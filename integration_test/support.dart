@@ -509,17 +509,20 @@ Future<void> recordActivity(
   await pumpUntil(tester, dialog, present: false);
 }
 
-// Logs one of [viceName] now with its tally's +.
+// Logs one of [viceName] now through Today's Log fan: a tap on its wedge.
 Future<void> logOne(WidgetTester tester, String viceName) async {
-  final Finder row = find.byWidgetPredicate(
-    (Widget w) => w is TallyRow && w.vice.name == viceName,
-    skipOffstage: false,
-  );
-  await pumpUntil(tester, row);
-  final TallyRow tally = tester.widget<TallyRow>(row);
-  final String label = 'Log ${tally.vice.unit.label(1)} of $viceName';
-  await scrollIntoView(tester, find.byTooltip(label, skipOffstage: false));
-  await tap(tester, find.byTooltip(label));
+  // Frames draw only on a pump here, and the fan keeps the habits the button
+  // held when it opened.
+  await tester.pump();
+  await tap(tester, find.byType(LogButton));
+  final Finder wedge = fanWedge(viceName);
+  await pumpUntil(tester, wedge.hitTestable());
+  // Let the wedges finish springing out before tapping one.
+  await pumpFor(tester, const Duration(milliseconds: 800));
+  await tap(tester, wedge);
+  // The button opens no second fan while the first is still closing.
+  await pumpUntil(tester, wedge, present: false);
+  await pumpFor(tester, const Duration(milliseconds: 300));
 }
 
 // Scrolls Today, or the open Trends sheet, until [finder] is in the middle of
@@ -748,8 +751,8 @@ Set<String>? todayTallies(WidgetTester tester) {
   final List<TallyRow> rows = tester
       .widgetList<TallyRow>(
         find.byWidgetPredicate(
-          // A day opened from Trends draws its tallies without a +.
-          (Widget w) => w is TallyRow && w.onLog != null,
+          // A day opened from Trends draws its tallies with no way in.
+          (Widget w) => w is TallyRow && w.onTap != null,
           skipOffstage: false,
         ),
       )

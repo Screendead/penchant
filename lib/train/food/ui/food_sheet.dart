@@ -18,7 +18,6 @@ import 'package:tracker/train/food/ui/event_words.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_edits.dart';
 import 'package:tracker/train/food/ui/food_list.dart';
-import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/train/food/ui/pick_food.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
@@ -88,15 +87,8 @@ class FoodSheet extends ConsumerWidget {
           else if (meal != null)
             (
               label: changeFoodLabel,
-              onPressed: () => unawaited(
-                meal.entry.items.length == 1
-                    ? changeMealFood(navigator.context, meal)
-                    : FoodPage.open(
-                        navigator.context,
-                        day: meal.entry.day,
-                        meal: meal.id,
-                      ),
-              ),
+              onPressed: () =>
+                  unawaited(changeMealFood(navigator.context, meal)),
             ),
         ],
       );

@@ -1,6 +1,6 @@
-// Say it to log and Catch up: the words, the draft entries, Save and Stop.
-// With a directory, also renders the fan's Say it hub, listening, the
-// catch-up page and the drafts at 390x844 in light and dark:
+// Say it to log, about now or earlier days: the words, the draft entries,
+// Save and Stop. With a directory, also renders the fan's Say it hub,
+// listening, earlier days and the drafts at 390x844 in light and dark:
 //   flutter test test/entry_words_page_test.dart --dart-define=RENDER_DIR=<dir>
 import 'dart:async';
 import 'dart:io';
@@ -120,6 +120,7 @@ class _Speech implements SpeechSource {
 
 List<Override> _overrides(
   _Reader reader, {
+  Set<EntryMode> on = const <EntryMode>{EntryMode.now, EntryMode.days},
   FakeTrackerWrites? writes,
   SpeechSource? speech,
   Map<String, double> typicals = const <String, double>{},
@@ -127,7 +128,9 @@ List<Override> _overrides(
   ...habitOverrides(<Vice>[_beer, _wine, _coffee], storedTypicals: typicals),
   userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
   trackerWritesProvider.overrideWithValue(writes ?? FakeTrackerWrites()),
-  entryReaderProvider.overrideWith((Ref ref, EntryMode m) => reader),
+  entryReaderProvider.overrideWith(
+    (Ref ref, EntryMode m) => on.contains(m) ? reader : null,
+  ),
   speechSourceProvider.overrideWithValue(speech),
   claudeWorkingMarksProvider.overrideWithValue(const <JournalMark>[]),
   memoryJournal(),
@@ -276,7 +279,7 @@ void main() {
     });
   });
 
-  testWidgets('Catch up sends the picked days and marks entries caught up', (
+  testWidgets('earlier days send the picked days and mark entries caught up', (
     WidgetTester tester,
   ) async {
     await withClock(Clock.fixed(_now), () async {
@@ -286,7 +289,6 @@ void main() {
         _app(
           _overrides(reader, writes: writes),
           EntryWordsPage(
-            mode: EntryMode.days,
             initialDays: <DateTime>[
               DateTime(2026, 11, 13),
               DateTime(2026, 11, 14),
@@ -295,7 +297,11 @@ void main() {
           ),
         ),
       );
+      await tester.tap(find.text(EntryWordsPage.daysChoice));
+      await tester.pumpAndSettle();
       await _type(tester, 'Fri about 4 pints from 7.');
+      await tester.ensureVisible(find.text(EntryWordsPage.read));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(EntryWordsPage.read));
       await tester.pumpAndSettle();
       expect(
@@ -321,6 +327,27 @@ void main() {
     });
   });
 
+  // Each kind sends under its own switch's disclosure.
+  testWidgets('earlier days are offered only while their switch is on', (
+    WidgetTester tester,
+  ) async {
+    await withClock(Clock.fixed(_now), () async {
+      final _Reader reader = _Reader((EntryMode m) async => _drafts(m));
+      await tester.pumpWidget(
+        _app(
+          _overrides(reader, on: <EntryMode>{EntryMode.now}),
+          const EntryWordsPage(mode: EntryMode.days),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(EntryWordsPage.daysChoice), findsNothing);
+      await _type(tester, 'two pints');
+      await tester.tap(find.text(EntryWordsPage.read));
+      await tester.pumpAndSettle();
+      expect(reader.sent.single['mode'], 'now');
+    });
+  });
+
   group('renders', () {
     setUpAll(() async {
       for (final (String family, String file) in <(String, String)>[
@@ -339,8 +366,8 @@ void main() {
         'fan',
         'listening',
         'confirm',
-        'catch-up',
-        'catch-up-confirm',
+        'days',
+        'days-confirm',
       ]) {
         testWidgets('say it, $scene, ${brightness.name}', (
           WidgetTester tester,
@@ -355,7 +382,7 @@ void main() {
           final GlobalKey frame = GlobalKey();
           await withClock(Clock.fixed(_now), () async {
             final _Reader reader = _Reader((EntryMode m) async => _drafts(m));
-            final bool days = scene.startsWith('catch-up');
+            final bool days = scene.startsWith('days');
             final Map<String, HabitMark> marks = habitMarks(<Vice>[
               _beer,
               _wine,
@@ -405,7 +432,7 @@ void main() {
               case 'listening':
                 await tester.tap(find.byKey(EntryWordsPage.micKey));
                 await tester.pumpAndSettle();
-              case 'catch-up':
+              case 'days':
                 await _type(
                   tester,
                   'Fri about 4 pints from 7. Sat a bottle of wine over '

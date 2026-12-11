@@ -531,6 +531,19 @@ Map<String, Object?> without(Map<String, Object?> m, String key) =>
     <String, Object?>{...m}..remove(key);
 
 // What a build without `train4` sent of the same food log.
+// [intake] as a build before train6 sent it: no answer's date or mark.
+Map<String, Object?> _undated(Map<String, Object?> intake) => <String, Object?>{
+  ...intake,
+  'answers': <Map<String, Object?>>[
+    for (final Object? a in intake['answers']! as List<Object?>)
+      <String, Object?>{
+        for (final MapEntry<String, Object?> e
+            in (a! as Map<String, Object?>).entries)
+          if (e.key != 'at' && e.key != 'stale') e.key: e.value,
+      },
+  ],
+};
+
 Map<String, Object?> _asTrain3(Map<String, Object?> food) => <String, Object?>{
   ...food,
   'meals': <Object?>[
@@ -992,6 +1005,12 @@ void main() {
     // capabilities, and what one_event_test.dart pins of `train4.request`.
     const List<String> added = <String>['caps', 'food', 'album', 'photos'];
     all['caps'] = <String>['train2'];
+    // `train6.request` is this build's intake, each answer dated.
+    final Map<String, Object?> train6 = <String, Object?>{
+      'caps': requestCaps,
+      'intake': all['intake'],
+    };
+    all['intake'] = _undated(all['intake']! as Map<String, Object?>);
     final Map<String, Object?> withFood = request(
       runsPlan: true,
       shareHealth: true,
@@ -1009,12 +1028,14 @@ void main() {
     if (Platform.environment['UPDATE_COACH_REQUEST'] == '1') {
       fixture['request'] = all;
       (fixture['train3']! as Map<String, Object?>)['request'] = train3;
+      (fixture['train6']! as Map<String, Object?>)['request'] = train6;
       file.writeAsStringSync(
         '${const JsonEncoder.withIndent('  ').convert(fixture)}\n',
       );
     }
     expect(all, fixture['request']);
     expect(train3, (fixture['train3']! as Map<String, Object?>)['request']);
+    expect(train6, (fixture['train6']! as Map<String, Object?>)['request']);
     expect(
       <String, Object?>{...withFood, ...all},
       <String, Object?>{

@@ -45,7 +45,7 @@ service-account file or `privateKey.json`; `admin/.gitignore` and the root `.git
 **Emulator wiring.** `lib/firebase_init.dart` does all Firebase setup. Without the `USE_FIREBASE_EMULATORS` dart-define
 it is the original `initializeApp` against production; with it, the default app gets `demo-tracker` options, Firestore
 persistence is off, Auth and Firestore point at `localhost`, and startup throws if the default app resolves to a
-non-`demo-` project. App Check is activated right after `initializeApp` in production only and enforced nowhere; flagged
+non-`demo-` project. App Check is activated right after `initializeApp` in production only and enforced (App Check, below); flagged
 builds never activate it, since the emulators check no App Check token (Jack, 2026-11-07; App Check, below). On iOS and
 macOS, firebase_core configures the native default app from the bundled `GoogleService-Info.plist` before Dart runs, so
 each Runner target's "Strip Firebase plist for emulators" build phase (`tools/strip-firebase-plist.sh`) moves it out of
@@ -65,6 +65,11 @@ line, `App Check (<provider>): ...`, with the outcome, error codes and time, nev
 uncached token, since the keychain group gives it the app's. On the Mac it goes through `logToMacConsole`: the macOS
 engine sends Dart's prints to stdout, so `debugPrint`, `reportError`'s included, never reaches Console.app there. State,
 Jack's console steps, the switches and the lock-out risks: `ideas/release-blockers/backend-hardening.md`.
+Enforced since 2026-12-11 on Cloud Firestore, Cloud Storage and Authentication (Jack, in the console) and on every
+callable (`enforceAppCheck` in `CALLABLE`). The Firebase iOS app's Team ID must be the signing team, `8N575942RT`, or
+every token is refused with `PERMISSION_DENIED`. After a refusal the SDK waits before asking again (a day after a 400
+or 404, else from 1 s doubling to 4 h), in memory: a change to App Check's settings reaches a running app only when it
+is quit and reopened. A development-signed Mac passes DeviceCheck.
 
 **Native auth fields on macOS.** Flutter's macOS text input has no real AutoFill: the engine's
 `shell/platform/darwin/macos/framework/Source/FlutterTextInputPlugin.mm` only sets an `NSTextContentType` on a

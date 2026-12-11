@@ -19,8 +19,11 @@ Done (PR #55):
 Left before strangers install:
 
 - **The vice lists are unbounded,** by decision: no cap for 1.0 (`r4-vice-cap`, Jack, 2026-11-06).
-- **App Check is enforced nowhere, and no device's token is accepted yet** (function logs, 2026-12-10). The app's side
-  is built; Jack's console steps, the watch and the two switches are left. The plan is below.
+- **App Check is enforced** (2026-12-11): Jack did the console steps and switched on enforcement for Cloud Firestore,
+  Cloud Storage and Authentication; the callables enforce it in code. The Team ID was first set to another team, which
+  refused every token until corrected to `8N575942RT`. Every device in use (two iPhones and the Mac) was accepted the
+  same evening, once each app was quit and reopened. Authentication's enforcement is a Firebase preview, kept on by
+  Jack's choice. The plan below is the record.
 - **Budget alerts** on the production project.
 
 ## App Check: the plan (Jack, 2026-12-10: the next task after the coach's photos and food log)

@@ -36,7 +36,16 @@ class PlayerCues {
     'alerts': <Object>[for (final StepAlert a in alerts) a.toMap()],
   });
 
-  /// Ends the Live Activity and cancels the alerts.
+  /// Sets the one "Still going?" alert for [at], replacing any set before;
+  /// null cancels it. Kept apart from [alerts], which the player replaces
+  /// on every return to the foreground.
+  void stillGoing(DateTime? at) => _invoke('stillGoing', <String, Object?>{
+    'at': at?.millisecondsSinceEpoch,
+    'title': stillGoingTitle,
+    'body': stillGoingBody,
+  });
+
+  /// Ends the Live Activity and cancels the alerts, "Still going?" too.
   void end() => _invoke('sessionEnd', null);
 
   void _invoke(String method, Object? args) {
@@ -53,6 +62,9 @@ class _NoCues extends PlayerCues {
 
   @override
   void alerts(List<StepAlert> alerts) {}
+
+  @override
+  void stillGoing(DateTime? at) {}
 
   @override
   void end() {}
@@ -231,6 +243,27 @@ SessionCue? sessionCue(SessionRun run, String title) {
     left: left == null ? null : (left.inMilliseconds + 999) ~/ 1000,
     runsOn: runsOn,
   );
+}
+
+const String stillGoingTitle = 'Still going?';
+const String stillGoingBody = 'Finish in Penchant when you stop';
+
+/// How long past the last step's planned end "Still going?" comes.
+const Duration stillGoingAfter = Duration(minutes: 30);
+
+/// When "Still going?" should sound for [run]: [stillGoingAfter] past the
+/// planned end of a last step that runs on, set from before that end since
+/// the app may be suspended then. Null while paused, for a snack, or for
+/// any other step; the session never ends by itself.
+DateTime? stillGoingAt(SessionRun run) {
+  if (run.paused || run.finished) return null;
+  if (run.over) return run.overSince?.add(stillGoingAfter);
+  if (!run.lastRunsOn) return null;
+  final DateTime? end = run.endsAt;
+  final Duration? d = run.step.duration;
+  if (end == null || d == null) return null;
+  final DateTime planned = run.phase == PlayerPhase.leadIn ? end.add(d) : end;
+  return planned.add(stillGoingAfter);
 }
 
 /// The alerts for each step change in the next [PlayerCues.alertsAhead]:

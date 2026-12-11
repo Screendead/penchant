@@ -27,6 +27,7 @@ IntakeState _intake(
   Map<String, List<IntakeAnswer>>? history,
   DateTime? finishedAt,
   DateTime? reaskedAt,
+  Map<String, DateTime>? stale,
 }) => IntakeState(
   answers: answers ?? s.answers,
   history: history ?? s.history,
@@ -34,6 +35,7 @@ IntakeState _intake(
   nextCoachQuestion: s.nextCoachQuestion,
   finishedAt: finishedAt ?? s.finishedAt,
   reaskedAt: reaskedAt ?? s.reaskedAt,
+  stale: stale ?? s.stale,
 );
 
 /// [s] with [id]'s answer set to [answer], or cleared when null. In a re-ask
@@ -85,11 +87,26 @@ IntakeState withAnswer(
   return _intake(s, answers: answers, history: history);
 }
 
-/// [s] marked as reached the end: the first full run sets `finishedAt`, a
-/// re-ask round `reaskedAt`.
-IntakeState finished(IntakeState s, DateTime now, {required bool reask}) =>
-    reask
-    ? _intake(s, reaskedAt: now)
+/// [s] marked as reached the end: the first full run sets `finishedAt`. A
+/// re-ask round that began at [roundStart] sets `reaskedAt` when the 8-week
+/// questions were [due] then, and clears the marks made before it: it asked
+/// those questions, answered or skipped.
+IntakeState finished(
+  IntakeState s,
+  DateTime now, {
+  required bool reask,
+  bool due = true,
+  DateTime? roundStart,
+}) => reask
+    ? _intake(
+        s,
+        reaskedAt: due ? now : null,
+        stale: <String, DateTime>{
+          for (final MapEntry<String, DateTime> e in s.stale.entries)
+            if (roundStart != null && e.value.isAfter(roundStart))
+              e.key: e.value,
+        },
+      )
     : _intake(s, finishedAt: s.finishedAt ?? now);
 
 /// [state] with its intake replaced and the switches the intake sets. The
@@ -126,8 +143,16 @@ CoachEdit answerEdit(String id, IntakeAnswer? answer, {DateTime? roundStart}) =>
           : answer?.yes ?? false,
     );
 
-CoachEdit finishEdit(DateTime now, {required bool reask}) =>
-    (CoachState c) => withIntake(c, finished(c.intake, now, reask: reask));
+CoachEdit finishEdit(
+  DateTime now, {
+  required bool reask,
+  bool due = true,
+  DateTime? roundStart,
+}) =>
+    (CoachState c) => withIntake(
+      c,
+      finished(c.intake, now, reask: reask, due: due, roundStart: roundStart),
+    );
 
 CoachEdit runsPlanEdit(bool on, DateTime now) =>
     (CoachState c) => withIntake(c, c.intake, runsPlan: on, now: now);
@@ -136,18 +161,24 @@ const String habitsShareId = 'habits.share';
 
 /// Questions asked in [mode], in order: those that apply to [state] and
 /// [age], or with [all] every one the mode holds, for pages that show or
-/// hide questions as answers change.
+/// hide questions as answers change. A re-ask round asks the 8-week
+/// questions while they are [due], and the answers in [stale].
 List<IntakeQuestion> askedIn(
   IntakeMode mode,
   IntakeState state, {
   int? age,
   bool all = false,
+  bool due = true,
+  Set<String> stale = const <String>{},
 }) => <IntakeQuestion>[
   for (final IntakeQuestion q in intakeBank)
-    if ((mode != IntakeMode.reask || q.reask) &&
+    if ((mode != IntakeMode.reask ||
+            (due && q.reask) ||
+            stale.contains(q.id)) &&
         (all || q.asks(state, age: age)))
       q,
-  if (mode != IntakeMode.reask) ...state.coachQuestions,
+  for (final IntakeQuestion q in state.coachQuestions)
+    if (mode != IntakeMode.reask || stale.contains(q.id)) q,
 ];
 
 /// Whether [a] holds an answer, as opposed to a skip.

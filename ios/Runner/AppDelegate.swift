@@ -30,6 +30,7 @@ import UserNotifications
       Task { await TrainSessionActivity.end() }
     }
     PlayerCues.cancelAlerts()
+    PlayerCues.cancelStillGoing()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

@@ -18,6 +18,7 @@ import 'package:tracker/one_event/asking.dart';
 import 'package:tracker/one_event/event_book.dart';
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/event_desk.dart';
+import 'package:tracker/one_event/finishing.dart';
 import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/log_zone_provider.dart';
 import 'package:tracker/train/coach/actions.dart';
@@ -55,6 +56,7 @@ Future<Applied> _reply(
   Map<String, LoggedMeal> meals = const <String, LoggedMeal>{},
   DateTime? when,
   String mealId = 'told',
+  Iterable<String>? shared,
 }) async {
   final DateTime t = when ?? now;
   final EventDesk Function() desk = await d.events.coachDesk(
@@ -76,6 +78,7 @@ Future<Applied> _reply(
     newMealId: () => mealId,
     meals: meals,
     desk: desk(),
+    shared: shared,
   );
   // A transaction may run it more than once.
   run();
@@ -964,6 +967,131 @@ void main() {
         foodNamed(phone.coach.state.foods, 'Energy drink')!.counts!.habits,
         hasLength(2),
       );
+    });
+  });
+
+  group('a habit entry from the coach', () {
+    Map<String, Object?> logged({
+      num amount = 2,
+      String time = '15:00',
+      bool another = false,
+    }) => <String, Object?>{
+      'type': 'log_habit',
+      'habit': 'Beers',
+      'amount': amount,
+      'day': '2026-12-09',
+      'time': time,
+      if (another) 'another': true,
+    };
+    const List<String> shared = <String>['beers'];
+
+    Future<Applied> told(Device d, Map<String, Object?> a) {
+      d.coach.set(d.coach.state.copyWith(seesHabits: true));
+      return _reply(d, <Map<String, Object?>>[a], shared: shared);
+    }
+
+    test('takes a tap within two hours, once; "It was another" splits it and '
+        'Undo then takes back only its own', () async {
+      final LoggedEvent e = await tapped(phone, vice: beer);
+      final Applied done = await told(phone, logged());
+      expect(phone.amounts(beer), <num>[2]);
+      expect(done.outcomes.single.matched.single.entry, e.id);
+      expect(phone.coach.state.undos.single.took, <String>[e.id]);
+
+      // Told again without "another", it does not take the same tap twice.
+      await told(phone, logged(amount: 1, time: '15:10'));
+      expect(phone.amounts(beer)..sort(), <num>[1, 2]);
+
+      final String undo = phone.coach.state.undos.first.id;
+      expect(await phone.events.itWasAnotherEntry(undo), isNotNull);
+      expect(phone.of(e.id).measure, 1);
+      expect(phone.amounts(beer)..sort(), <num>[1, 1, 2]);
+      expect(phone.coach.state.undos.first.took, isEmpty);
+      expect(await phone.events.itWasAnotherEntry(undo), isNull);
+
+      final UndoRecord u = phone.coach.state.undos.first;
+      final EventDesk desk = (await phone.events.coachDesk(
+        now: now,
+        entries: <String>[for (final EntryChange c in u.logged.entries) c.id],
+      ))();
+      await phone.events.write(loggedUndone(u.logged, desk));
+      expect(phone.amounts(beer)..sort(), <num>[1, 1]);
+      expect(phone.entries.containsKey(e.id), isTrue);
+    });
+
+    test('said to be another, or with no tap near, is an entry of its own '
+        'that is never finished with food', () async {
+      await tapped(phone, vice: beer);
+      await told(phone, logged(another: true));
+      expect(phone.amounts(beer)..sort(), <num>[1, 2]);
+      final ViceActivity mine = phone.entries.values.firstWhere(
+        (ViceActivity a) => a.loggedVia == LoggedVia.coach,
+      );
+      expect(mine.createdAt.toDate(), at(15));
+      expect(
+        unfinished(
+          phone.entries.values,
+          EventBook(const <LoggedMeal>[]),
+          phone.coach.state.copyWith(
+            usuals: <String, Usual>{beer.id: usual(both)},
+          ),
+          now,
+        ).map((ViceActivity a) => a.id),
+        isNot(contains(mine.id)),
+      );
+    });
+
+    test('of the amount tapped still takes the tap, once, and a split counts '
+        'only the habit it took', () async {
+      final LoggedEvent b = await tapped(phone, vice: beer);
+      final Applied same = await told(phone, logged(amount: 1));
+      expect(phone.amounts(beer), <num>[1]);
+      expect(same.outcomes.single.matched.single.entry, b.id);
+      expect(same.outcomes.single.undo, isNotNull);
+      expect(phone.coach.state.undos.single.took, <String>[b.id]);
+
+      // A drink whose usual counts junk food too: the split leaves both as
+      // tapped and gives the coach's 2 an entry of its own.
+      final LoggedEvent e = await tapped(phone);
+      await _reply(
+        phone,
+        <Map<String, Object?>>[
+          <String, Object?>{...logged(), 'habit': 'EnergyDrinks'},
+        ],
+        shared: const <String>['energyDrinks'],
+      );
+      expect(phone.amounts(energy), <num>[2]);
+      expect(phone.amounts(junk), <num>[2]);
+      await phone.events.itWasAnotherEntry(phone.coach.state.undos.last.id);
+      expect(phone.of(e.id).measure, 1);
+      expect(phone.amounts(energy)..sort(), <num>[1, 2]);
+      expect(phone.amounts(junk), <num>[1]);
+    });
+
+    test(
+      'a meal in the same reply that counted the habit refuses it',
+      () async {
+        await tapped(phone);
+        phone.coach.set(phone.coach.state.copyWith(seesHabits: true));
+        final Applied done = await _reply(
+          phone,
+          <Map<String, Object?>>[
+            _told(),
+            <String, Object?>{...logged(amount: 1), 'habit': 'energyDrinks'},
+          ],
+          shared: const <String>['energyDrinks'],
+        );
+        expect(done.outcomes.last.reason, 'counted');
+        expect(phone.amounts(energy), <num>[1]);
+      },
+    );
+
+    test('is refused while habits are not shared', () async {
+      final Applied done = await _reply(phone, <Map<String, Object?>>[
+        logged(),
+      ], shared: shared);
+      expect(done.outcomes.single.reason, 'no_habits');
+      expect(phone.amounts(beer), isEmpty);
     });
   });
 

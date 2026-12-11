@@ -11,7 +11,6 @@ import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/ask/ask_page.dart';
 import 'package:tracker/claude/claude_working_gallery.dart';
 import 'package:tracker/letter/letter_page.dart';
-import 'package:tracker/say_it/entry_reader.dart';
 import 'package:tracker/say_it/entry_words_page.dart';
 import 'package:tracker/notes/older_notes_page.dart';
 import 'package:tracker/notes/tag_tidy_page.dart';
@@ -197,6 +196,10 @@ class _MyAppState extends ConsumerState<MyApp> {
       // A coach notice goes on to Coach by itself.
       if (ref.read(pendingCoachOpenProvider) == null) {
         _showPlace(TrainPlace.today);
+      }
+      if (ref.read(pendingReaskOpenProvider)) {
+        ref.read(pendingReaskOpenProvider.notifier).clear();
+        navigatorKey.currentState?.pushNamed(IntakePage.reaskRoute);
       }
     });
   }
@@ -391,9 +394,7 @@ Widget routePage(String? name, {DateTime? now}) {
     case ['letter']:
       return const LetterPage();
     case ['say-it']:
-      return const EntryWordsPage(mode: EntryMode.now);
-    case ['catch-up']:
-      return const EntryWordsPage(mode: EntryMode.days);
+      return const EntryWordsPage();
     case ['claude-working'] when useFirebaseEmulators:
       return const ClaudeWorkingGallery();
     case ['manage-data']:

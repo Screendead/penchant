@@ -179,6 +179,11 @@ class _MealUnread implements Exception {
   final MealUndo undo;
 }
 
+class _EntriesUnread implements Exception {
+  const _EntriesUnread(this.logged);
+  final EventChange logged;
+}
+
 class CoachTalk {
   CoachTalk(this.ref);
 
@@ -493,6 +498,7 @@ class CoachTalk {
             for (final CoachHabitShare h in habits ?? const <CoachHabitShare>[])
               h.name,
           ],
+          shared: habits?.map((CoachHabitShare h) => h.name),
           loads: loads,
           live: context,
           inPounds: profile.liftsInPounds,
@@ -521,7 +527,7 @@ class CoachTalk {
     }
 
     final Applied done = applied!;
-    if (done.meals.isNotEmpty) {
+    if (done.meals.isNotEmpty || done.entries.isNotEmpty) {
       await ref
           .read(oneEventProvider)
           .write(EventChange(entries: done.entries, meals: done.meals));
@@ -613,9 +619,14 @@ class CoachTalk {
     EventDesk Function()? desk;
     Future<void> run() => store.update(user.uid, (CoachState current) {
       final (CoachState next, String said) = undoAction(current, id, now);
-      final MealUndo? undo = current.undos
-          .firstWhere((UndoRecord u) => u.id == id)
-          .meal;
+      final UndoRecord record = current.undos.firstWhere(
+        (UndoRecord u) => u.id == id,
+      );
+      final MealUndo? undo = record.meal;
+      if (!record.logged.isEmpty) {
+        if (desk == null) throw _EntriesUnread(record.logged);
+        back = loggedUndone(record.logged, desk());
+      }
       if (undo != null) {
         if (desk == null) throw _MealUnread(undo);
         final MealWrite meal = mealUndone(undo, stored);
@@ -630,6 +641,16 @@ class CoachTalk {
     });
     try {
       try {
+        await run();
+      } on _EntriesUnread catch (e) {
+        desk = await ref
+            .read(oneEventProvider)
+            .coachDesk(
+              now: now,
+              entries: <String>[
+                for (final EntryChange c in e.logged.entries) c.id,
+              ],
+            );
         await run();
       } on _MealUnread catch (e) {
         stored = await ref.read(mealStoreProvider).read(e.undo.doc);
@@ -688,7 +709,17 @@ class CoachTalk {
         ) ??
         false;
     for (final CoachAction a in actions) {
-      if (a is LogMeal && counts(a.items)) {
+      if (a is LogHabit) {
+        look(
+          MealEntry(
+            day: a.day,
+            time: a.time,
+            text: '',
+            items: const <MealItem>[],
+            at: now,
+          ),
+        );
+      } else if (a is LogMeal && counts(a.items)) {
         look(
           MealEntry(
             day: a.day,

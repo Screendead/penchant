@@ -3398,6 +3398,346 @@
         "shape",
         "shape"
       ]
+    },
+    {
+      "name": "intake answers marked out of date (train6)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6"
+        ],
+        "intake": {
+          "answers": [
+            {
+              "id": "push.overall",
+              "section": "push",
+              "a": "9",
+              "at": "2026-10-01"
+            },
+            {
+              "id": "diet.pattern",
+              "section": "diet",
+              "skipped": true,
+              "at": "2026-10-01"
+            },
+            {
+              "id": "c3",
+              "section": "health",
+              "q": "How is the knee?",
+              "a": "Sore on stairs",
+              "at": "2026-11-20"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Your push answer is two months old.",
+        "actions": [
+          {
+            "type": "mark_stale",
+            "answers": [
+              "push.overall"
+            ],
+            "why": "It is two months old"
+          },
+          {
+            "type": "mark_stale",
+            "answers": [
+              "push.overall",
+              "c3"
+            ]
+          },
+          {
+            "type": "mark_stale",
+            "answers": [
+              "diet.pattern"
+            ]
+          },
+          {
+            "type": "mark_stale",
+            "answers": [
+              "sleep.hours"
+            ]
+          },
+          {
+            "type": "mark_stale",
+            "answers": []
+          },
+          {
+            "type": "mark_stale",
+            "answers": [
+              "push.overall",
+              "push.overall"
+            ]
+          },
+          {
+            "type": "mark_stale",
+            "answers": [
+              "Push overall"
+            ]
+          },
+          {
+            "type": "mark_stale",
+            "answers": [
+              "push.overall"
+            ],
+            "why": ""
+          },
+          {
+            "type": "mark_stale",
+            "answers": [
+              "c1",
+              "c2",
+              "c3",
+              "c4",
+              "c5",
+              "c6",
+              "c7",
+              "c8",
+              "c9",
+              "c10",
+              "c11",
+              "c12",
+              "c13"
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "no_answer",
+        "no_answer",
+        "shape",
+        "shape",
+        "shape",
+        "shape",
+        "shape"
+      ]
+    },
+    {
+      "name": "habit entries (train6)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6"
+        ]
+      },
+      "reply": {
+        "message": "Logged.",
+        "actions": [
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 2,
+            "day": "2026-12-09"
+          },
+          {
+            "type": "log_habit",
+            "habit": "gin",
+            "amount": 1,
+            "day": "2026-12-09",
+            "time": "21:30",
+            "another": true
+          },
+          {
+            "type": "log_habit",
+            "habit": "Wine",
+            "amount": 1,
+            "day": "2026-12-09"
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-02"
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-03"
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-10"
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 0,
+            "day": "2026-12-09"
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1001,
+            "day": "2026-12-09"
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-09",
+            "another": false
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-09",
+            "time": "9pm"
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "day": "2026-12-09"
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "unknown_habit",
+        "too_old",
+        null,
+        "future",
+        "shape",
+        "shape",
+        "shape",
+        "shape",
+        "shape"
+      ]
+    },
+    {
+      "name": "a habit entry while habits are not shared",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6"
+        ],
+        "habits": []
+      },
+      "reply": {
+        "message": "Logged.",
+        "actions": [
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-09"
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "no_habits"
+      ]
+    },
+    {
+      "name": "a habit entry where two habits share the name",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6"
+        ],
+        "habits": [
+          "Beer",
+          "beer"
+        ]
+      },
+      "reply": {
+        "message": "Logged.",
+        "actions": [
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-09"
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "same_name"
+      ]
+    },
+    {
+      "name": "an app without train6 (server only)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5"
+        ],
+        "intake": {
+          "answers": [
+            {
+              "id": "push.overall",
+              "section": "push",
+              "a": "9",
+              "at": "2026-10-01"
+            },
+            {
+              "id": "diet.pattern",
+              "section": "diet",
+              "skipped": true,
+              "at": "2026-10-01"
+            },
+            {
+              "id": "c3",
+              "section": "health",
+              "q": "How is the knee?",
+              "a": "Sore on stairs",
+              "at": "2026-11-20"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Noted.",
+        "actions": [
+          {
+            "type": "mark_stale",
+            "answers": [
+              "push.overall"
+            ]
+          },
+          {
+            "type": "log_habit",
+            "habit": "Beer",
+            "amount": 1,
+            "day": "2026-12-09"
+          },
+          {
+            "type": "log_weight",
+            "kg": 82
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "needs_update",
+        "needs_update",
+        "needs_update"
+      ]
     }
   ],
   "request": {
@@ -7170,6 +7510,66 @@
         "new": [
           "e3"
         ]
+      }
+    }
+  },
+  "train6": {
+    "request": {
+      "caps": [
+        "train2",
+        "train3",
+        "train4",
+        "train5",
+        "train6"
+      ],
+      "intake": {
+        "answers": [
+          {
+            "id": "push.overall",
+            "section": "push",
+            "a": "9",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "body.sex",
+            "section": "body",
+            "a": "Male",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "health.hrMeds",
+            "section": "health",
+            "a": "Yes",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "goals.sport",
+            "section": "goals",
+            "a": "Swimming, A racket sport",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "diet.pattern",
+            "section": "diet",
+            "skipped": true,
+            "at": "2026-12-01"
+          },
+          {
+            "id": "style.tone",
+            "section": "style",
+            "a": "Warm: encouraging and kind",
+            "at": "2026-12-01"
+          },
+          {
+            "id": "style.skip",
+            "section": "style",
+            "a": "Let it go, and help me get back to it",
+            "at": "2026-12-01"
+          }
+        ],
+        "coachQuestions": [],
+        "finished": false,
+        "reaskDue": false
       }
     }
   }

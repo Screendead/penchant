@@ -170,6 +170,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
   Timer? _fillTimer;
   late _Seen _seen;
   SessionCue? _cue;
+  DateTime? _stillGoing;
 
   // The set whose arc is filling, and how many were confirmed with Done.
   int? _filled;
@@ -420,6 +421,9 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
     final SessionCue? cue = sessionCue(_run, _engine.plan.title);
     if (cue != null && cue != _cue) widget.cues.show(cue);
     _cue = cue ?? _cue;
+    final DateTime? at = stillGoingAt(_run);
+    if (at != _stillGoing) widget.cues.stillGoing(at);
+    _stillGoing = at;
   }
 
   // Something may have changed in the engine: by a tap, the clock, the

@@ -97,11 +97,12 @@ Insights; starting an experiment from it is not built. Cap 3 a day per uid per i
 withheld reasons up to any colon. `functions/tools/letter-review.js` writes letters for 5 made-up journals with an API
 key, printing each letter, what was withheld and why, and the seconds taken.
 
-**Say it to log and Catch up** (`lib/say_it/`, each off by default; Settings' "Say it to log" and "Catch up in words",
-`EntryReadingSetting`, per device, whose disclosure says what is sent; round 24). One page, `EntryWordsPage` (routes
-`/say-it`, opened from the Log fan's hub, which becomes a "Say it" button only while that switch is on, and
-`/catch-up`, in the Penchant menu), in two modes: `now` (a sentence about now; yesterday and today allowed) and `days`
-(1 to 7 picked days of the last 14). The person types, or on iOS taps the microphone: `ios/Runner/SpeechChannel.swift`
+**Say it to log, now and earlier days** (`lib/say_it/`, each off by default; Settings' "Say it to log" and "Say it for
+earlier days", `EntryReadingSetting`, per device, whose disclosure says what is sent; round 24; Catch up folded in on
+2026-12-11, round 27 call 1B). One page, `EntryWordsPage` (route `/say-it`, opened from the Log fan's hub, which becomes
+a "Say it" button while either switch is on), in two modes: `now` (a sentence about now; yesterday and today allowed)
+and `days` (1 to 7 picked days of the last 14). With both switches on a Now / Earlier days choice heads the page; a
+mode whose switch is off is neither offered nor sent. The person types, or on iOS taps the microphone: `ios/Runner/SpeechChannel.swift`
 (`lib/say_it/speech.dart`) runs `SFSpeechRecognizer` with `requiresOnDeviceRecognition`, so the recording never leaves
 the device; where the locale has no on-device model the microphone is not offered. The macOS app compiles and registers
 the same channel for Train's coach (speech and its talk mode, `training.md`), but Say it offers the microphone on iOS

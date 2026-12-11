@@ -43,7 +43,6 @@ void main() {
                 mark: const HabitMark(1),
                 total: 2,
                 day: DateTime(2026, 11, 13),
-                onLog: (_) {},
                 lineTotal: vice.line == null ? null : lineTotal,
               ),
             ),
