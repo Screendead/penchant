@@ -233,6 +233,19 @@ void main() {
         'why': 'Your heart is over the range: sit for a minute.',
         'restSec': 60,
       },
+      <String, Object?>{
+        'type': 'mark_stale',
+        'answers': <String>['push.overall', 'c3'],
+        'why': 'Two months old',
+      },
+      <String, Object?>{
+        'type': 'log_habit',
+        'habit': 'Late nights',
+        'amount': 1,
+        'day': '2026-12-08',
+        'time': '23:30',
+        'another': true,
+      },
     ];
 
     test('every type has a sample', () {
@@ -252,6 +265,7 @@ void main() {
             a,
             menu,
             now,
+            shared: const <String>['Late nights'],
             live: a is Decide
                 ? const LiveContext(
                     ref: '2026-12-08/1',

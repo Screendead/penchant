@@ -19,9 +19,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/account/claude_access.dart';
+import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
@@ -256,6 +258,62 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
         'Strength B.',
         matched: <MatchedEntry>[
           (entry: entryId(energy, drinkAt), habit: 'energy', at: drinkAt),
+        ],
+      ),
+    ],
+  ),
+  'coach-habit-matched': _Scene(
+    _chat,
+    now: at(23, 40),
+    state: eventState(
+      undos: <UndoRecord>[
+        UndoRecord(
+          id: 'u1',
+          at: at(23, 40),
+          until: DateTime(2026, 12, 16),
+          summary: 'Logged 2 times of Late nights',
+          changes: const <String, Object?>{},
+          took: const <String>['tap'],
+          logged: EventChange(
+            entries: <EntryChange>[
+              EntryChange(
+                was: EntryRecord(
+                  id: 'tap',
+                  habit: late.id,
+                  quantity: 1,
+                  at: at(23, 10),
+                  content: const ActivityContent(),
+                ),
+                now: EntryRecord(
+                  id: 'tap',
+                  habit: late.id,
+                  quantity: 2,
+                  at: at(23, 10),
+                  content: const ActivityContent(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+    messages: <CoachMessage>[
+      _said(at(23, 40), 'Up late again, past midnight twice this week'),
+      CoachMessage(
+        role: MessageRole.coach,
+        at: at(23, 40),
+        trigger: CoachTrigger.message,
+        text: 'Logged. Phone down, lights out: Strength B is at 7.',
+        outcomes: <ActionOutcome>[
+          ActionOutcome(
+            type: 'log_habit',
+            applied: true,
+            summary: 'Logged 2 times of Late nights',
+            undo: 'u1',
+            matched: <MatchedEntry>[
+              (entry: 'tap', habit: late.id, at: at(23, 10)),
+            ],
+          ),
         ],
       ),
     ],

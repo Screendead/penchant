@@ -12,6 +12,7 @@ import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/food/counts.dart' show countOf;
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/nutrients.dart';
@@ -85,6 +86,8 @@ sealed class CoachAction {
     'record_retest',
     'end_session',
     'decide',
+    'mark_stale',
+    'log_habit',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -119,6 +122,8 @@ sealed class CoachAction {
       'record_retest' => RecordRetest._read(m),
       'end_session' => EndSession._read(m),
       'decide' => Decide._read(m),
+      'mark_stale' => MarkStale._read(m),
+      'log_habit' => LogHabit._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -719,6 +724,113 @@ final class AskIntake extends CoachAction {
     if (q == null) return null;
     final Object? why = m['why'];
     return AskIntake(question: q, why: why == null ? null : textIn(why, 200));
+  }
+}
+
+/// The most answers one `mark_stale` names.
+const int maxStaleAnswers = 12;
+
+/// Marks intake answers out of date: their questions come back on the
+/// re-ask card, and each answer stands until a new one is given.
+final class MarkStale extends CoachAction {
+  const MarkStale(this.answers, {this.why});
+
+  /// The answers' ids as the request sent them, 1 to [maxStaleAnswers].
+  final List<String> answers;
+  final String? why;
+
+  @override
+  String get type => 'mark_stale';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'answers': answers,
+    'why': ?why,
+  };
+
+  static MarkStale? _read(Map<String, Object?> m) {
+    final List<Object?> raw = listIn(m['answers']);
+    final List<String> ids = <String>[
+      for (final Object? id in raw)
+        if (id is String && intakeIdPattern.hasMatch(id)) id,
+    ];
+    if (ids.isEmpty ||
+        ids.length != raw.length ||
+        ids.length > maxStaleAnswers ||
+        ids.toSet().length != ids.length) {
+      return null;
+    }
+    final Object? why = m['why'];
+    final String? said = why == null ? null : textIn(why, 200);
+    if (why != null && said == null) return null;
+    return MarkStale(ids, why: said);
+  }
+}
+
+/// The most one `log_habit` counts.
+const double maxHabitAmount = 1000;
+
+/// An entry on one of the person's habits, by the name the request's habits
+/// gave it, counted through the one-event service.
+final class LogHabit extends CoachAction {
+  const LogHabit({
+    required this.habit,
+    required this.amount,
+    required this.day,
+    this.time,
+    this.another = false,
+  });
+
+  final String habit;
+
+  /// To 2 decimals, at least 0.01.
+  final double amount;
+  final DateTime day;
+
+  /// "HH:mm", local.
+  final String? time;
+
+  /// One more of what is logged already: it takes no tap.
+  final bool another;
+
+  @override
+  String get type => 'log_habit';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'habit': habit,
+    'amount': amount == amount.roundToDouble() ? amount.round() : amount,
+    'day': dayKey(day),
+    'time': ?time,
+    if (another) 'another': true,
+  };
+
+  static LogHabit? _read(Map<String, Object?> m) {
+    final String? habit = textIn(m['habit'], 60);
+    final Object? amount = m['amount'];
+    final DateTime? day = dayIn(m['day']);
+    final Object? time = m['time'];
+    final Object? another = m['another'];
+    if (habit == null || day == null) return null;
+    if (amount is! num ||
+        !amount.isFinite ||
+        amount <= 0 ||
+        amount > maxHabitAmount) {
+      return null;
+    }
+    if (time != null && (time is! String || !mealTimePattern.hasMatch(time))) {
+      return null;
+    }
+    if (another != null && another != true) return null;
+    return LogHabit(
+      habit: habit,
+      amount: countOf(amount.toDouble()),
+      day: day,
+      time: time as String?,
+      another: another == true,
+    );
   }
 }
 
@@ -1350,6 +1462,8 @@ List<String?> checkReply(
   CoachMenu menu,
   DateTime now, {
   Iterable<String> habits = const <String>[],
+  Iterable<String>? shared,
+  Iterable<String>? answered,
   CoachLoads? loads,
   LiveContext? live,
 }) {
@@ -1362,6 +1476,8 @@ List<String?> checkReply(
           menu,
           now,
           habits: habits,
+          shared: shared,
+          answered: answered,
           loads: loads,
           live: live,
         );
@@ -1390,6 +1506,8 @@ String? checkAction(
   CoachMenu menu,
   DateTime now, {
   Iterable<String> habits = const <String>[],
+  Iterable<String>? shared,
+  Iterable<String>? answered,
   CoachLoads? loads,
   LiveContext? live,
 }) {
@@ -1544,6 +1662,14 @@ String? checkAction(
     case Commit(:final DateTime by):
       if (past(by)) return 'past';
       if (daysBetween(today, by) > commitAheadDays) return 'too_far';
+    case MarkStale(:final List<String> answers):
+      if (answered != null && !answers.every(answered.contains)) {
+        return 'no_answer';
+      }
+    case LogHabit(:final String habit, :final DateTime day):
+      if (daysBetween(day, today) > 6) return 'too_old';
+      if (daysBetween(today, day) > 0) return 'future';
+      return habitRefusal(habit, shared);
     case Remember() ||
         Forget() ||
         AskIntake() ||
@@ -1553,6 +1679,20 @@ String? checkAction(
       break;
   }
   return null;
+}
+
+/// Why `log_habit` cannot name [habit] among [shared], the names of the
+/// habits the request shared (null when it shared none), or null.
+String? habitRefusal(String habit, Iterable<String>? shared) {
+  if (shared == null || shared.isEmpty) return 'no_habits';
+  final int named = shared
+      .where((String h) => h.toLowerCase() == habit.toLowerCase())
+      .length;
+  return named == 0
+      ? 'unknown_habit'
+      : named > 1
+      ? 'same_name'
+      : null;
 }
 
 /// The reply as the model returns it: a message and its actions.

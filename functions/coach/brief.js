@@ -31,6 +31,8 @@ const train3 = (input) => (input.caps || []).includes('train3');
 const train4 = (input) => train3(input) && input.caps.includes('train4');
 // And creatine, which an older app's nutrients refuse (coach-food-photos.md, "Supplements").
 const train5 = (input) => train4(input) && input.caps.includes('train5');
+// And each intake answer's date, mark_stale and log_habit (coach-contract.md).
+const train6 = (input) => (input.caps || []).includes('train6');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
 const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|creatine|supplements?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
@@ -306,7 +308,7 @@ const PARTS = {
   intake: {
     holds: 'every intake question in its full wording, with the answer or that they skipped it',
     title: 'The intake, question by question',
-    words: (r) => block(PARTS.intake.title, (r.intake?.answers || []).map((a) => `${a.id} "${flat(a.q ?? '')}" ${a.a != null && !a.skipped ? flat(a.a) : '(skipped)'}`)),
+    words: (r) => block(PARTS.intake.title, (r.intake?.answers || []).map((a) => `${a.id}${a.at ? ` (${join([a.at, a.stale && 'out of date'], ', ')})` : ''} "${flat(a.q ?? '')}" ${a.a != null && !a.skipped ? flat(a.a) : '(skipped)'}`)),
   },
   meals: {
     holds: 'every recent meal they logged',
@@ -361,12 +363,14 @@ function intakeWords(intake) {
   const answers = intake.answers || [];
   const bySection = new Map();
   for (const a of answers.filter((x) => x.a != null && !x.skipped)) {
-    const [section, key] = /^[a-z]+\.\w+$/i.test(a.id) ? a.id.split('.') : [a.section, `"${flat(a.q ?? a.id)}"`];
-    bySection.set(section, [...(bySection.get(section) || []), `${key}: ${flat(a.a)}`]);
+    const [section, key] = /^[a-z]+\.\w+$/i.test(a.id) ? a.id.split('.') : [a.section, `${a.id} "${flat(a.q ?? a.id)}"`];
+    const when = join([a.at, a.stale && 'out of date'], ', ');
+    bySection.set(section, [...(bySection.get(section) || []), `${key}${when ? ` (${when})` : ''}: ${flat(a.a)}`]);
   }
   const skipped = answers.filter((x) => x.skipped).map((x) => x.id);
   const open = (intake.coachQuestions || []).filter((q) => q.state === 'open').map((q) => `"${flat(q.q)}"`);
-  return block('Their intake, answer by answer (an id is section.name; push is out of 10)', [
+  const dated = answers.some((x) => x.at != null);
+  return block(`Their intake, answer by answer (an id is section.name; push is out of 10${dated ? '; the date each was given' : ''})`, [
     ...[...bySection].map(([section, list]) => `${section}. ${list.join(' | ')}`),
     skipped.length && `Skipped: ${skipped.join(', ')}`,
     open.length && `Your questions still open: ${open.join(', ')}`,
@@ -646,4 +650,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, turn };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, turn };

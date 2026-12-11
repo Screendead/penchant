@@ -50,10 +50,12 @@ usual whose food is gone is no usual, until the food is back. A restore re-point
 | A widget, control, Siri, the Watch, the menu bar | The entry. The rest is completed when the app is next open |
 | The coach's `log_meal`, saved food or estimate | The meal, and an entry for each habit an item counts as: by its food's `counts`, else by what it holds (Counting before anyone is asked) |
 | Food picked from the Log button, or a meal had again | The meal and its entries, offline too; a meal's items count as their foods do, or as they did then, else by what they hold |
+| The coach's `log_habit` | The entry, or the taps it matches; no meal (A habit entry from the coach) |
 
 - **No cost.** Nothing above calls Claude except what the person tells the coach. A tap never does.
 - **Completing** runs on open and on resume, for entries of a habit with a usual, made after the usual was set and in the
-  last 7 days, that no item names and that have no meal of their id. Another habit's entry made this way has the id
+  last 7 days, that no item names, that have no meal of their id, and that the coach did not log: a `log_habit` entry
+  is whole as it is, and never given the usual's food. Another habit's entry made this way has the id
   `<entry id>-<first 8 of the habit's id>`, so it too is written once. An entry with such an id is never completed on its
   own. Entries a coach's or picked meal makes have fresh ids: two items of one meal may count as the same habit.
 - **Two devices.** The rules make a second `set` of one id an update, so the last to arrive wins whole. A completion
@@ -80,6 +82,31 @@ goes with that tap: it is never a candidate alone. Picking a food from the Log b
   kept beside the chat row and never sent: it would tell the coach of a tap kept from it.
 - **Told, then tapped:** a tap always counts. If the coach logged one within 2 hours that no tap has answered, the bar
   says "Your coach has one at 14:10" and offers "Same one", which takes the tap back.
+
+## A habit entry from the coach
+
+`log_habit` (`train6`; Jack, 2026-12-11, call 1B) logs an entry on one of the person's habits, named as the request's
+`habits` names it, with an amount and a day and optional time. Only while "Share habits with your coach" is on: without
+it the coach was never told the habits. Food and drink go through `log_meal`, which counts them already; the guide
+says so, and a `log_habit` is refused (`counted`) when a meal earlier in the same reply made an entry of that habit that
+day.
+
+- **Matched as an item is** (Jack, 2026-12-11, call 3A: keep merging). Unless it is `another`, it takes the taps of
+  that habit within 2 hours (or, with no time on an earlier day, of that day) whose food is missing or a guess,
+  nearest first, as many as make up its amount, or the nearest alone, which takes its amount. Only taps: an entry the
+  coach logged, or a food picked from the Log button made, is never taken. A tap's guessed meal scales with it. No
+  tap near, it is an entry of its own, `loggedVia: coach`, at the time told.
+- **Taken once.** The taps it took are on its undo record (`took`, even when the count did not change them; `logged`
+  holds the entries before and after), and no later `log_habit` takes them again while the record lives (7 days).
+- **"It was another"** on its chat row ("Matched to your 23:10 Late nights", "Counted once.") puts each tap back to
+  what it was (and with it what came with the tap, its other habit's entry and guessed meal) and gives the coach's
+  count an entry of its own at the first tap's time; its record then holds that entry alone and no taps, so Undo
+  takes back only it.
+- **Undo** puts the taps back, or deletes its own entry; refused `changed` once either has changed since.
+- **Told, then tapped**: its entry is the coach's as any is, so a tap within 2 hours gets "Your coach has one".
+- A restore re-points `took` and `logged` as it does a meal's undo.
+- Its summary ("Logged 2 times of Late nights") names the habit: it is sent back as `applied` only while habits are
+  shared.
 
 ## Counting before anyone is asked
 

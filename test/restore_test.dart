@@ -909,6 +909,22 @@ void main() {
                 'was': meal(via: 'tap', restored: restored),
               },
             },
+            <String, Object?>{
+              'id': 'u3',
+              'changes': <String, Object?>{},
+              'took': <Object?>[id('activities', 'a1')],
+              'logged': <String, Object?>{
+                'entries': <Object?>[
+                  <String, Object?>{'was': entry(), 'now': entry()},
+                ],
+                'taps': <Object?>[
+                  <String, Object?>{
+                    'doc': id('activities', 'a1'),
+                    'was': meal(via: 'tap', restored: restored),
+                  },
+                ],
+              },
+            },
           ],
         };
       }

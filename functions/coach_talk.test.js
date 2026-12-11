@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const fixture = require('./coach_talk_fixture.json');
 const talk = require('./coach_talk.js');
-const { PARTS } = require('./coach/brief.js');
+const { PARTS, person } = require('./coach/brief.js');
 const { FoodState, totalsOf } = require('./coach/food.js');
 const { EVIDENCE, GUIDES, GUIDES3, GUIDES4, GUIDES5, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
@@ -314,19 +314,22 @@ test('the reply schema is a union of one closed object per action', () => {
       'note_photo', 'remember', 'forget', 'ask_intake', 'commend', 'weekly_verdict', 'write_off_owed', 'suggest_purchase', 'schedule_check_in', 'notify',
       'credit_workout', 'commit',
       'set_block', 'record_retest',
-      'end_session', 'decide',
+      'end_session', 'decide', 'mark_stale', 'log_habit',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);
 });
 
 test('the tools are one per action the model may take, the reads and the photos, standing alone', () => {
+  const six = ['mark_stale', 'log_habit'];
   const names = talk.TOOLS3.map((t) => t.name);
   const actions = talk.REPLY_SCHEMA.properties.actions.items.anyOf.map((a) => a.properties.type.const);
-  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in'), ...READS, 'see_photos']);
+  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in' && !six.includes(t)), ...READS, 'see_photos']);
   const food = ['fix_meal', 'save_food', 'note_photo', 'see_photos'];
   assert.deepEqual(talk.TOOLS.map((t) => t.name), names.filter((n) => !food.includes(n)));
-  for (const t of [...talk.TOOLS, ...talk.TOOLS3]) {
+  const at = names.indexOf(READS[0]);
+  assert.deepEqual(talk.TOOLS6.map((t) => t.name), [...names.slice(0, at), ...six, ...names.slice(at)]);
+  for (const t of [...talk.TOOLS, ...talk.TOOLS3, ...talk.TOOLS6]) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
     assert.ok(!('type' in t.input_schema.properties), t.name);
@@ -1034,4 +1037,25 @@ test('the food log and the album are shown only where food or photos come up', (
   assert.deepEqual(shown({ text: 'Same granola as yesterday.', chat: [], food: saved }), all);
   assert.deepEqual(shown({ triggers: ['retry'], retryOf: 'message', text: 'Two slices of toast.', chat: [] }), all);
   assert.deepEqual(shown({ triggers: ['weekStart'], chat: [{ role: 'person', text: 'I ate a pack.' }] }), [false, false, false]);
+});
+
+test('an app with train6 dates each answer, and the brief and tools follow', () => {
+  const six = () => JSON.parse(JSON.stringify({ ...fixture.request, ...fixture.train6.request }));
+  assert.deepEqual(talk.validInput(six()), six());
+  const marked = six();
+  marked.intake.answers[0].stale = true;
+  assert.ok(talk.validInput(marked));
+  marked.intake.answers[0].stale = false;
+  assert.equal(talk.validInput(marked), null);
+  const old = six();
+  old.caps = ['train2'];
+  assert.equal(talk.validInput(old), null);
+  const dated = six();
+  dated.intake.answers[0].stale = true;
+  const words = person(dated);
+  assert.match(words, /overall \(2026-12-01, out of date\): 9/);
+  assert.match(words, /the date each was given/);
+  assert.doesNotMatch(person(fixture.request), /\(20\d\d-/);
+  assert.deepEqual(talk.messageRequest(six()).tools.map((t) => t.name).filter((n) => ['mark_stale', 'log_habit'].includes(n)), ['mark_stale', 'log_habit']);
+  assert.ok(!talk.messageRequest(fixture.request).tools.some((t) => t.name === 'log_habit'));
 });

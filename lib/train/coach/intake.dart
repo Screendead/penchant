@@ -241,6 +241,7 @@ class IntakeState {
     this.nextCoachQuestion = 1,
     this.finishedAt,
     this.reaskedAt,
+    this.stale = const <String, DateTime>{},
   });
 
   /// The current answer to each question by id.
@@ -256,6 +257,29 @@ class IntakeState {
 
   /// When the re-ask questions were last answered or skipped as a set.
   final DateTime? reaskedAt;
+
+  /// When the coach marked each answer out of date (`mark_stale`). A mark
+  /// holds until an answer newer than it is given or a re-ask round asks it.
+  final Map<String, DateTime> stale;
+
+  /// The answers marked out of date and not answered since, by id.
+  Set<String> get staleIds => <String>{
+    for (final MapEntry<String, DateTime> e in stale.entries)
+      if (answers[e.key] case final IntakeAnswer a
+          when !a.skipped && !a.at.isAfter(e.value))
+        e.key,
+  };
+
+  /// [this] with [stale]'s marks replaced by [to].
+  IntakeState withStale(Map<String, DateTime> to) => IntakeState(
+    answers: answers,
+    history: history,
+    coachQuestions: coachQuestions,
+    nextCoachQuestion: nextCoachQuestion,
+    finishedAt: finishedAt,
+    reaskedAt: reaskedAt,
+    stale: to,
+  );
 
   /// Whether the "where you are now" questions are due again.
   bool reaskDue(DateTime now) {
@@ -281,6 +305,11 @@ class IntakeState {
     'nextCoachQuestion': nextCoachQuestion,
     if (finishedAt != null) 'finishedAt': instantOut(finishedAt!),
     if (reaskedAt != null) 'reaskedAt': instantOut(reaskedAt!),
+    if (stale.isNotEmpty)
+      'stale': <String, Object?>{
+        for (final MapEntry<String, DateTime> e in stale.entries)
+          e.key: instantOut(e.value),
+      },
   };
 
   static IntakeState fromJson(Object? json) {
@@ -313,6 +342,11 @@ class IntakeState {
       nextCoachQuestion: intIn(m['nextCoachQuestion'], 1, 9999) ?? 1,
       finishedAt: instantIn(m['finishedAt']),
       reaskedAt: instantIn(m['reaskedAt']),
+      stale: <String, DateTime>{
+        for (final MapEntry<String, Object?> e in mapIn(m['stale']).entries)
+          if (intakeIdPattern.hasMatch(e.key))
+            if (instantIn(e.value) case final DateTime at) e.key: at,
+      },
     );
   }
 }

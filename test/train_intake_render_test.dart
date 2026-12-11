@@ -261,6 +261,24 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       finishedAt: _then,
     ),
   ),
+  // Marked out of date before the 8-week questions are due: those alone, a
+  // question of the coach's among them.
+  'reask-stale': _Scene(
+    IntakeMode.reask,
+    IntakeState(
+      answers: <String, IntakeAnswer>{
+        'sleep.hours': _n(7, DateTime(2026, 11, 2, 8)),
+        'c3': _n(6, DateTime(2026, 11, 2, 8)),
+      },
+      coachQuestions: _coachAsks,
+      nextCoachQuestion: 4,
+      finishedAt: DateTime(2026, 11, 2, 8),
+      stale: <String, DateTime>{
+        'sleep.hours': DateTime(2026, 12, 7),
+        'c3': DateTime(2026, 12, 7),
+      },
+    ),
+  ),
 };
 
 class _Look {

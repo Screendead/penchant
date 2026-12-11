@@ -58,6 +58,8 @@ const Map<String, String> actionWords = <String, String>{
   'commit': 'Hold you to it',
   'end_session': 'End the session',
   'decide': 'Make the call mid-session',
+  'mark_stale': 'Ask an answer again',
+  'log_habit': 'Log a habit',
 };
 
 /// Why an action was not done, as the end of a sentence. Every refusal code
@@ -129,6 +131,11 @@ const Map<String, String> refusalWords = <String, String>{
   'nutrients': 'the figures can’t be right',
   'energy': 'the energy doesn’t match the macros',
   'no_decide': 'it didn’t make the call in time, so the app did',
+  'no_answer': 'there’s no such answer',
+  'no_habits': 'your habits aren’t shared with your coach',
+  'unknown_habit': 'there’s no habit of that name',
+  'same_name': 'two of your habits have that name',
+  'counted': 'a meal it logged already counts it',
   'needs_update': _update,
   'unknown_type': _update,
   'shape': 'it didn’t read',

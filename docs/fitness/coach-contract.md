@@ -57,7 +57,8 @@ verdict due, quiet, check-in, intake done, breach)
   the three blocks ends at a breakpoint (four is the API's limit), so a second message within five minutes re-reads
   all that has not changed. When the model reads something, the last breakpoint moves to it. Nothing that varies may go
   in `TOOLS`, `core.md` or a guide's `when`. An app with `train3` has a prefix of its own (`TOOLS3`, and two more lines of
-  index), 11,884 tokens against 10,452 without, and one with `train4` too (`TOOLS4`, `another` on a meal's item), 11,924.
+  index), 11,884 tokens against 10,452 without, and one with `train4` too (`TOOLS4`, `another` on a meal's item), 11,924,
+  and one with `train6` beside `train4` too (`TOOLS6`, adding `mark_stale` and `log_habit`).
   The one other prefix is a turn whose buying guide is open: `web_search` joins
   the tools, from the next call on when the model opened the guide itself, and the thinking written before it is dropped,
   since the API ties thinking to the tools it was written under.
@@ -77,14 +78,16 @@ verdict due, quiet, check-in, intake done, breach)
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
   is `ok`.
 
-**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5"]`
+**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5", "train6"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
 The server checks this per call, so the tool list, and with it the cached prefix, never varies. `v` stays 1. `train3` is
 photos and food (`coach-food-photos.md`); `train4`, which counts only beside it, is the meals logged since the coach last
 spoke (`one-event.md`); `train5`, only beside `train4`, is the `creatineG` nutrient, refused as `needs_update` without
-it (`coach-food-photos.md`, "Supplements").
+it (`coach-food-photos.md`, "Supplements"); `train6` is each intake answer's `at` and `stale`, and the `mark_stale`
+and `log_habit` actions, refused as `needs_update` without it, whose tools only an app with `train4` and `train6` is
+given.
 
 ## Variant ids and the menu
 
@@ -233,8 +236,9 @@ rescales its moves; if any would leave 10 to 600 s the step becomes one move.
 
 The reply is `{message: 1–1500 chars, actions: [≤12]}` (`CoachReply`). Each action is `{type, ...}`. An action that
 fails to read becomes a `RefusedAction(type, reason)`, an unknown type is `unknown_type`, and anything past 12 is
-`too_many`. None of these stops the rest of the reply from applying. `checkAction(action, menu, now, habits:, loads:, live:)`
-runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, then applies all accepted actions in one
+`too_many`. None of these stops the rest of the reply from applying. `checkAction(action, menu, now, habits:, shared:,
+answered:, loads:, live:)` runs the stateless checks: `shared` the names of the habits the request carried, `answered`
+the ids of the answers given. The applier (`apply.dart`) runs the stateful ones, then applies all accepted actions in one
 `coachState` transaction, in the order given. **No action touches a day before today.**
 
 | type | fields | stateless checks | stateful checks and effect |
@@ -260,6 +264,8 @@ runs the stateless checks. The applier (`apply.dart`) runs the stateful ones, th
 | `record_retest` | `retest` (`t<n>`), `day`, `value` > 0 | day not ahead, ≤13 back | One per re-test (`no_retest`, `already_given`). |
 | `end_session` | `why` ≤200 | only in a turn carrying `live` (else `no_live`) | Ends the session under way; in a breach reply it reads as `decide` `end`. |
 | `decide` | `verdict`, `why` 1–240, `restSec` 15–600 | only in a turn whose `live` has a `breach` (else `no_breach`); A breach, below | Goes to the running session, never to `coachState`. |
+| `mark_stale` (`train6`) | `answers` 1–12 intake ids, distinct; `why` ≤200? | each an answer the request sent, not skipped (`no_answer`) | Not all already marked (`same`). Marks each in `intake.stale` with the time; its question comes back on the re-ask card (Intake). The answer stands, and is sent, until a newer one is given. |
+| `log_habit` (`train6`) | `habit` ≤60 (a name from the request's `habits`), `amount` 0.01–1000, `day`, `time` HH:mm?, `another: true`? | within the last 7 days, not future; habits shared (`no_habits`); the name one of theirs, any case (`unknown_habit`), and only one (`same_name`) | Habits shared on the device too, the habit unarchived and unlocked. Not when a meal earlier in the reply made an entry of that habit that day (`counted`). An entry through the one-event service, matched as a coach's item is (`one-event.md`, "A habit entry from the coach"). |
 
 **Outcomes.** The applier writes each action's `ActionOutcome {type, applied, reason, summary, undo, link, what, was,
 now, day, meal, est}` on the coach message. `summary` is a line for the chat ("Moved Strength A to Thursday"), or a refusal's hint;
@@ -268,7 +274,8 @@ shown on the device and never sent; nor are a meal's `day`, `meal` and `est` (`c
 summary}]` from the last turn, so the coach knows what took and can correct what did not.
 
 **Undo.** Every applied action except a verdict, a commendation or a `decide` leaves an `UndoRecord` in `coachState`
-(field diffs, at most 24), and the outcome's `undo` names it. The chat offers Undo while the record lives (a change to
+(field diffs, at most 24; a meal's documents in `meal`, a `log_habit`'s in `logged` with the taps it took in `took`), and the outcome's `undo` names
+it. A `log_habit`'s `summary` names the habit, so it is not sent once habits stop being shared. The chat offers Undo while the record lives (a change to
 the plan until midnight, anything else for 7 days) and nothing it made has changed since; undoing writes the event
 "Undid: ..." that the coach reads on its next turn.
 
@@ -296,7 +303,8 @@ only earlier logs and no readiness. An occasion is done once any proactive coach
 start.
 
 **Notifications.** Ids 6050 (quiet) and 6051 to 6053 (check-ins), inside Train's 6000 to 6099 block. Payload
-`coach:quiet` or `coach:checkIn`; a tap opens the Coach place and starts the turn. They never carry a habit, a Health
+`coach:quiet` or `coach:checkIn`; a tap opens the Coach place and starts the turn. Id 6060 says answers are due again
+(Intake), payload `train-reask`, whatever `runsPlan` is; a tap opens the re-ask. They never carry a habit, a Health
 figure, an amount or a digit. Sign-out and deletion cancel them with Train's.
 
 ## What is sent (allowlist)
@@ -314,7 +322,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `v`, `caps`, `triggers`, `retryOf?`, `text?` (≤1000), `checkInTopic?` | the turn |
 | `now` | `{date: "yyyy-MM-dd", weekday, time: "HH:mm"}` |
 | `profile` | age (from birth year), body kg, typed resting HR, weekdays, training time, kit, cardio activity, `loads` |
-| `intake` | every answered question that still applies as `{id, section, q, a}` (skipped ones as `skipped: true`), the coach's questions with their state, and `reaskDue` |
+| `intake` | every answered question that still applies as `{id, section, q, a}` (skipped ones as `skipped: true`), the coach's questions with their state, and `reaskDue`. With `train6` (Jack, 2026-12-11) each answer has `at`, the day it was given, and `stale: true` while marked out of date; the brief writes them beside the answer, a date and not an age, so the cached part changes only when an answer does |
 | `memory` | `[{id, topic, note, at: date}]` |
 | `plan` | the table's week and lighter week; readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; whether this week and next are authored, with their Mondays as `weekStarts` (the only weeks `set_week` takes); `runsPlan` |
 | `logs` | the last 28 days (`logDays`): `{ref?, day, title, kind, outcome, effort, after, nextDay, note, minutes, spec, results?, heart?, feedback?, breaches?}`, with the snapshot as served, movement snacks' left out; `heart` only while Health is shared at words 3; `breaches` without a heart-rate kind's `value` unless Health is shared at words 4 |
@@ -441,8 +449,9 @@ every result.
 
 `checkTurnReply` in `functions/coach_talk.js` and `CoachReply.fromJson` plus `checkAction` in Dart run the same
 fixture (`test/train_coach_apply_test.dart`). Each case gives a reply and a menu with today's date, and may carry a
-`context` (`caps`, `loads`, `live`); cases whose `caps` lack `train2` are the server's alone. The expected outcome is
-`ok` or a reason for the whole reply, and one reason (or `null`) per action.
+`context` (`caps`, `loads`, `live`, `habits` in place of the top-level shared names, `intake` with the answers the
+request sent); cases whose `caps` lack `train2`, or that expect `needs_update`, are the server's alone. The expected
+outcome is `ok` or a reason for the whole reply, and one reason (or `null`) per action.
 
 - **Whole reply**: `message` 1 to 1500 chars, no control or format characters other than newlines, no link; `actions`
   an array. Anything else gets `shape`, and the device shows the error with Try again.
@@ -628,6 +637,15 @@ Each Claude feature is off by default or sent only on a tap. The coach keeps to 
   one is given; any other edit replaces the answer.
 - **Re-ask every 8 weeks** (`intakeReaskWeeks`): Today's inbox opens the intake on the `reask` questions only.
   Finishing sets `reaskedAt` and starts an `intakeDone` turn. The coach sees `reaskDue`.
+- **Answers the coach marks out of date** (`mark_stale`; Jack, 2026-12-11) are kept in `intake.stale` (id to when).
+  One stays marked until an answer newer than the mark is given. While any is, the card ("A few answers to bring up
+  to date") shows. The round asks those questions, a coach-added one included, and, only if they are due as well, the
+  8-week ones. Finishing a round clears the marks made before it opened, answered or skipped. It sets `reaskedAt`
+  only when the 8-week questions were due, so a mark never moves the 8-week clock.
+- **Told when due** (Jack, 2026-12-11): one local notification, "A few of your answers are due for an update.", at
+  the profile's training time on the day the 8-week questions fall due, or at the first training time an hour or more
+  after the newest mark. Whichever is next is scheduled; once its time has passed it is not scheduled again, so each
+  falls due once (`reaskNotice`, `lib/train/train_notices.dart`). It names no question, answer or habit.
 - **Coach-added questions** come from `ask_intake`, ids `c1`, `c2` and so on, asked in the chat and on their own page,
   "From your coach". They are never re-asked.
 - **Writes.** Every change is a pure `CoachState -> CoachState` edit applied by `IntakeStore.update` to a fresh read in

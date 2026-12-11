@@ -471,7 +471,12 @@ class EventService implements OneEvent {
                 false,
           ),
     );
-    if (uid == null || !told) return null;
+    final bool logged = _state.undos.any(
+      (UndoRecord u) => u.logged.entries.any(
+        (EntryChange c) => habits.contains((c.now ?? c.was)!.habit),
+      ),
+    );
+    if (uid == null || !(told || logged)) return null;
     final List<ViceActivity>? near = await _ref
         .read(eventReadsProvider)
         .between(
@@ -747,6 +752,44 @@ class EventService implements OneEvent {
       meal: meal,
       of: meal,
     );
+  }
+
+  @override
+  Future<EventEdit?> itWasAnotherEntry(String undo) async {
+    final UndoRecord? record = _state.undos
+        .where((UndoRecord u) => u.id == undo)
+        .firstOrNull;
+    if (record == null || record.took.isEmpty) return null;
+    EntryRecord? mine;
+    final (EventChange, EventDesk)? done = await _step(
+      (_) => <String>{
+        ...record.took,
+        for (final EntryChange c in record.logged.entries) c.id,
+      },
+      (EventDesk desk, _) =>
+          (mine = desk.splitHabit(record.logged, record.took)) != null,
+    );
+    if (done == null) return null;
+    // Undo now takes back the coach's own entry, and the taps are free again.
+    await _ref
+        .read(intakeStoreProvider)
+        .update(
+          (CoachState s) => s.copyWith(
+            undos: <UndoRecord>[
+              for (final UndoRecord u in s.undos)
+                u.id == undo
+                    ? u.withLogged(
+                        EventChange(
+                          entries: <EntryChange>[EntryChange(now: mine)],
+                        ),
+                        const <String>[],
+                      )
+                    : u,
+            ],
+          ),
+          what: 'Not saved: an entry your coach logged',
+        );
+    return _Edit(this, Future<EventChange>.value(done.$1));
   }
 
   // ------------------------------------------------------------ asked once
