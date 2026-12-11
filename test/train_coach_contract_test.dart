@@ -246,6 +246,13 @@ void main() {
         'time': '23:30',
         'another': true,
       },
+      <String, Object?>{
+        'type': 'log_weight',
+        'kg': 82.4,
+        'waistCm': 90.0,
+        'neckCm': 38.0,
+        'at': '2026-12-08T07:40',
+      },
     ];
 
     test('every type has a sample', () {

@@ -58,6 +58,11 @@ enum HealthChannel {
       // Train's coach alone reads it, as a weekly trend, while the person
       // shares Health with the coach.
       return Statistic(type: HKQuantityType(.bodyMass), unit: .gramUnit(with: .kilo), options: average)
+    case "bodyFatPercentage":
+      // A smart scale's estimate, for Train's weight page, and for the coach
+      // only while the person shares Health with it at the words naming it.
+      // A fraction, 0 to 1.
+      return Statistic(type: HKQuantityType(.bodyFatPercentage), unit: .percent(), options: average)
     case "height":
       // Train's intake alone reads it, to suggest an answer on the device.
       return Statistic(type: HKQuantityType(.height), unit: .meterUnit(with: .centi), options: average)
@@ -69,6 +74,7 @@ enum HealthChannel {
   private static let quantityMetrics = [
     "heartRateVariabilitySDNN", "restingHeartRate", "respiratoryRate", "oxygenSaturation",
     "appleSleepingWristTemperature", "stepCount", "activeEnergyBurned", "vo2Max", "bodyMass", "height",
+    "bodyFatPercentage",
   ]
 
   // Session types, read as minutes a day (HealthDays.sessionMinuteRows): only

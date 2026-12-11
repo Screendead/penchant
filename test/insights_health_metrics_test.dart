@@ -32,6 +32,7 @@ void main() {
         if (m != HealthMetric.sleepingHeartRate &&
             m != HealthMetric.vo2Max &&
             m != HealthMetric.bodyMass &&
+            m != HealthMetric.bodyFatPercentage &&
             m != HealthMetric.height)
           m,
     });

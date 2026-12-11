@@ -31,7 +31,8 @@ const train3 = (input) => (input.caps || []).includes('train3');
 const train4 = (input) => train3(input) && input.caps.includes('train4');
 // And creatine, which an older app's nutrients refuse (coach-food-photos.md, "Supplements").
 const train5 = (input) => train4(input) && input.caps.includes('train5');
-// And each intake answer's date, mark_stale and log_habit (coach-contract.md).
+// And weigh-ins (the body block and log_weight; training.md, "Weigh-ins"), each intake answer's date,
+// mark_stale and log_habit (coach-contract.md).
 const train6 = (input) => (input.caps || []).includes('train6');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
@@ -457,6 +458,27 @@ function healthWords(h) {
   ])]);
 }
 
+// Weigh-ins they logged and body fat, always an estimate (training.md,
+// "Weigh-ins").
+function bodyWords(body, today) {
+  if (body == null) return null;
+  const tape = (w) => join([w.waistCm != null && `waist ${w.waistCm}`, w.neckCm != null && `neck ${w.neckCm}`, w.hipsCm != null && `hips ${w.hipsCm}`], ', ');
+  const weighIns = body.weighIns || [];
+  const last = weighIns[0];
+  const METHOD = {
+    tape: 'from a tape measure by the US Navy formula, within about 3 to 4 points of a lab test',
+    scale: 'from a scale through Health, which moves with how much water they hold',
+  };
+  return join([
+    block('Their weigh-ins, newest first (log_weight adds one)', weighIns.map((w) =>
+      `${dated(w.at.slice(0, 10))} ${w.at.slice(11)}: ${w.kg} kg${tape(w) ? ` (${tape(w)} cm)` : ''}`)) ?? 'Their weigh-ins: none logged yet.',
+    last && `Last weighed ${dated(last.at.slice(0, 10))}, ${daysApart(last.at.slice(0, 10), today)} days ago.`,
+    body.weeks?.length && `Weekly mean of their weigh-ins in kg, by the week's Monday: ${series(body.weeks, 'weekStart', 'meanKg')}`,
+    block('Body fat, estimates only (never call one a measurement, never a figure from a photo)', (body.fat || []).map((f) =>
+      `about ${f.pct}% on ${dated(f.date)}, ${METHOD[f.method]}`)),
+  ], '\n');
+}
+
 function habitWords(input) {
   const today = input.now.date;
   const total = (h, from, to) => Math.round(h.days.filter((d) => {
@@ -528,6 +550,7 @@ function state(input) {
     recordWords(input.records),
     block('Meals, yesterday and today', meals.map(mealWords)),
     healthWords(input.health),
+    bodyWords(input.body, today),
     block('Workouts outside the plan, not yet credited', workouts.map(workoutWords)),
     habitWords(input),
     block('What Insights found in their own data (associations: use them plainly, never as more than they say)',

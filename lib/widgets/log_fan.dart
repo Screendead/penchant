@@ -36,6 +36,7 @@ class LogButton extends StatefulWidget {
     required this.onFood,
     this.onWorkout,
     this.onSay,
+    this.onWeight,
     this.look = LogButtonLook.disc,
   });
 
@@ -46,6 +47,8 @@ class LogButton extends StatefulWidget {
   final VoidCallback? onWorkout;
   // Opens Say it to log from the fan's hub; null hides it.
   final VoidCallback? onSay;
+  // Opens the weigh-in sheet from a wedge before Food; null leaves it out.
+  final VoidCallback? onWeight;
   // [from] is where the bead leaves from, in global coordinates.
   final void Function(Vice vice, Offset from) onLog;
   // Opens the record dialog, with [vice] chosen when there is one.
@@ -59,6 +62,8 @@ class LogButton extends StatefulWidget {
   static const String foodLabel = 'Log food';
   static const String workout = 'Workout';
   static const String workoutLabel = 'Log a workout';
+  static const String weight = 'Weight';
+  static const String weightLabel = 'Log a weigh-in';
   static const String word = 'Log';
 
   @override
@@ -73,7 +78,10 @@ class _LogButtonState extends State<LogButton> {
   bool _moved = false;
 
   // With nothing to choose between, food is all there is to log.
-  bool get _foodOnly => widget.habits.isEmpty && widget.onWorkout == null;
+  bool get _foodOnly =>
+      widget.habits.isEmpty &&
+      widget.onWorkout == null &&
+      widget.onWeight == null;
 
   Rect _anchor() {
     final RenderBox box = context.findRenderObject()! as RenderBox;
@@ -96,6 +104,7 @@ class _LogButtonState extends State<LogButton> {
       onFood: widget.onFood,
       onWorkout: widget.onWorkout,
       onSay: widget.onSay,
+      onWeight: widget.onWeight,
     );
     _fan = fan;
     Navigator.of(context).push(fan).whenComplete(() {
@@ -158,6 +167,8 @@ class _LogButtonState extends State<LogButton> {
               widget.onLog(h.vice, _anchor().center),
         if (widget.onWorkout case final VoidCallback onWorkout)
           const CustomSemanticsAction(label: LogButton.workoutLabel): onWorkout,
+        if (widget.onWeight case final VoidCallback weigh)
+          const CustomSemanticsAction(label: LogButton.weightLabel): weigh,
         const CustomSemanticsAction(label: LogButton.foodLabel): widget.onFood,
       },
       child: FocusableActionDetector(
@@ -234,7 +245,11 @@ class _FanRoute extends PopupRoute<void> {
     required this.onFood,
     this.onWorkout,
     this.onSay,
-  }) : slots = fanSlots(habits, others: onWorkout == null ? 1 : 2);
+    this.onWeight,
+  }) : slots = fanSlots(
+         habits,
+         others: 1 + (onWorkout == null ? 0 : 1) + (onWeight == null ? 0 : 1),
+       );
 
   final Rect anchor;
   final List<FanHabit> habits;
@@ -244,16 +259,20 @@ class _FanRoute extends PopupRoute<void> {
   final VoidCallback onFood;
   final VoidCallback? onWorkout;
   final VoidCallback? onSay;
+  final VoidCallback? onWeight;
   final ValueNotifier<int?> hot = ValueNotifier<int?>(null);
 
-  // The habits, More when there are others, Workout, then Food.
+  // The habits, More when there are others, Workout, Weight, then Food.
   int get count =>
       slots.shown.length +
       (slots.more ? 1 : 0) +
       (onWorkout == null ? 0 : 1) +
+      (onWeight == null ? 0 : 1) +
       1;
   bool isFood(int slot) => slot == count - 1;
-  bool isWorkout(int slot) => onWorkout != null && slot == count - 2;
+  bool isWeight(int slot) => onWeight != null && slot == count - 2;
+  bool isWorkout(int slot) =>
+      onWorkout != null && slot == count - (onWeight == null ? 2 : 3);
 
   // Set by the page once laid out: the fan's centre and scale, globally.
   Offset centre = Offset.zero;
@@ -271,6 +290,8 @@ class _FanRoute extends PopupRoute<void> {
     }
     if (isFood(slot)) {
       onFood();
+    } else if (isWeight(slot)) {
+      onWeight!();
     } else if (isWorkout(slot)) {
       onWorkout!();
     } else if (vice != null && !hold) {
@@ -573,11 +594,14 @@ class _FanPageState extends State<_FanPage>
             key: ValueKey<String>(
               'fan-wedge-${route.isFood(k)
                   ? 'food'
+                  : route.isWeight(k)
+                  ? 'weight'
                   : route.isWorkout(k)
                   ? 'workout'
                   : habit?.vice.id ?? 'more'}',
             ),
             food: route.isFood(k),
+            weight: route.isWeight(k),
             workout: route.isWorkout(k),
             index: k,
             count: n,
@@ -609,10 +633,12 @@ class _Wedge extends StatefulWidget {
     required this.onTap,
     required this.onHold,
     this.food = false,
+    this.weight = false,
     this.workout = false,
   });
 
   final bool food;
+  final bool weight;
   final bool workout;
   final int index;
   final int count;
@@ -645,11 +671,14 @@ class _WedgeState extends State<_Wedge> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final Vice? vice = habit?.vice;
     final bool food = widget.food;
+    final bool weight = widget.weight;
     final bool workout = widget.workout;
-    // Food and Workout are drawn alike, in ink: colour means habits.
-    final bool ink = food || workout;
+    // Food, Weight and Workout are drawn alike, in ink: colour means habits.
+    final bool ink = food || weight || workout;
     final String name = food
         ? LogButton.food
+        : weight
+        ? LogButton.weight
         : workout
         ? LogButton.workout
         : vice?.name ?? 'More';
@@ -671,7 +700,9 @@ class _WedgeState extends State<_Wedge> {
 
         return Semantics(
           button: true,
-          label: food
+          label: weight
+              ? LogButton.weightLabel
+              : food
               ? LogButton.foodLabel
               : workout
               ? LogButton.workoutLabel
@@ -771,6 +802,8 @@ class _WedgeState extends State<_Wedge> {
                                     child: TrainIcon(
                                       food
                                           ? TrainGlyph.food
+                                          : weight
+                                          ? TrainGlyph.scale
                                           : TrainGlyph.dumbbell,
                                       size: 18,
                                       color: scheme.onSurface,

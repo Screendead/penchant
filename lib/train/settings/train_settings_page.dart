@@ -8,6 +8,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder_settings.dart' show nudgeTimeLabel;
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/intake/intake_store.dart';
@@ -80,14 +81,15 @@ class TrainSettingsPage extends ConsumerWidget {
   static const String healthLabel = 'Share Health with your coach';
   static const String healthSubtitle =
       'Heart, sleep, VO2max and weight trends, 14 days of steps and workout '
-      'minutes, each workout, and your heart rate during a session when it '
-      'leaves the range your coach set.';
+      'minutes, each workout, your heart rate during a session when it '
+      'leaves the range your coach set, and a scale’s latest body fat.';
   static const String healthAgainSubtitle =
       'Your coach can also see daily steps and workout minutes, each '
       'workout’s type, length, distance and heart rate, each session’s heart '
-      'rate against its target, your weekly weight, and your heart rate '
-      'during a session when it leaves the range your coach set. Tap to '
-      'choose; until then it gets what you agreed to before.';
+      'rate against its target, your weekly weight, your heart rate '
+      'during a session when it leaves the range your coach set, and the '
+      'latest body fat a scale wrote to Health. Tap to choose; until then it '
+      'gets what you agreed to before.';
   static const String healthTitle = 'Share Health with your coach?';
   static const String healthAgainTitle = 'Share more with your coach?';
   static const String healthDisclosure =
@@ -104,7 +106,8 @@ class TrainSettingsPage extends ConsumerWidget {
       'rate during a session when it leaves the range your coach set, or '
       'when you ask your coach mid-session: what it is then, its average '
       'over the last half minute, its peak so far, the maximum your ranges '
-      'are worked out from, and the last ten minutes of it. While you also '
+      'are worked out from, and the last ten minutes of it; and the latest '
+      'body fat a scale wrote to Health, with its date. While you also '
       'share habits, what Insights found about how they go with your sleep '
       'and heart goes too. Your total distance for medals is worked out on '
       'this device. Nothing else from Health is sent. Anthropic does not use '
@@ -303,7 +306,7 @@ class _Rows extends ConsumerWidget {
                 title: TrainSettingsPage.aboutTitle,
                 detail: <String>[
                   'Born ${p.birthYear}',
-                  if (p.bodyKg case final double kg)
+                  if (ref.watch(bodyKgProvider) case final double kg)
                     bodyWeightWords(kg, pounds: p.liftsInPounds),
                 ].join(' · '),
                 onTap: () =>

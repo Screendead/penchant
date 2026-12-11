@@ -1,8 +1,12 @@
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/reminder_settings.dart' show nudgeTimeLabel;
+import 'package:tracker/train/body/weigh_in_notice.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart' show IntakeAnswer;
 import 'package:tracker/train/coach/intake_bank.dart';
@@ -49,6 +53,11 @@ class TrainSchedulePage extends ConsumerWidget {
   static const String lengthUnset =
       'Not set yet: your coach plans to the programme’s lengths.';
   static const String needDay = 'Keep at least one day.';
+  static const String weighLabel = 'Weekly weigh-in';
+  static const String weighDay = 'Day';
+  static const String weighFoot =
+      'A notification on this iPhone to step on the scale and log it. It '
+      'never shows a number.';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -136,7 +145,67 @@ class TrainSchedulePage extends ConsumerWidget {
           ),
         ),
         const SettingsFoot(TrainSetupWords.notifyFoot),
+        if (defaultTargetPlatform == TargetPlatform.iOS) ...<Widget>[
+          settingsGap,
+          const _WeighInNoticeCard(),
+          const SettingsFoot(weighFoot),
+        ],
       ],
+    );
+  }
+}
+
+class _WeighInNoticeCard extends ConsumerWidget {
+  const _WeighInNoticeCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final WeighInNoticeSetting? s = ref.watch(weighInNoticeProvider).value;
+    if (s == null) return const SettingsLoading();
+    final WeighInNotice notice = ref.read(weighInNoticeProvider.notifier);
+    final List<int> times = trainTimes(s.minute);
+    final DateFormat weekday = DateFormat.EEEE(formatLocale);
+    return TrainCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: TrainRows(
+        inset: 16,
+        children: <Widget>[
+          TrainSwitchRow(
+            title: TrainSchedulePage.weighLabel,
+            value: s.on,
+            onChanged: (bool on) async {
+              if (on) await askToNotifyFor(ref, notify: true);
+              await notice.set(s.copyWith(on: on));
+            },
+          ),
+          if (s.on) ...<Widget>[
+            TrainStepperRow(
+              label: TrainSchedulePage.weighDay,
+              values: <String>[
+                // 5 January 2026 is a Monday.
+                for (int d = 0; d < 7; d++)
+                  weekday.format(DateTime(2026, 1, 5 + d)),
+              ],
+              index: s.weekday - 1,
+              width: 196,
+              onChanged: (int i) => notice.set(s.copyWith(weekday: i + 1)),
+            ),
+            TrainStepperRow(
+              label: TrainSchedulePage.timeLabel,
+              values: <String>[
+                for (final int m in times)
+                  nudgeTimeLabel(
+                    context,
+                    TimeOfDay(hour: m ~/ 60, minute: m % 60),
+                  ),
+              ],
+              index: times.indexOf(s.minute),
+              width: 196,
+              onChanged: (int i) => notice.set(s.copyWith(minute: times[i])),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

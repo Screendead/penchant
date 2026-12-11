@@ -2221,9 +2221,9 @@ describe('coachMessages', () => {
   });
 });
 
-// Train's food log and the photos sent to its coach: the file envelope at two
-// sizes; a meal may be replaced, a photo never.
-for (const [name, bucket, updates] of [['meals', 16384, true], ['coachPhotos', 524288, false]]) {
+// Train's food log, weigh-ins and the photos sent to its coach: the file
+// envelope at three sizes; a meal or a weigh-in may be replaced, a photo never.
+for (const [name, bucket, updates] of [['meals', 16384, true], ['weighIns', 4096, true], ['coachPhotos', 524288, false]]) {
   describe(name, () => {
     const at = new Date('2026-12-08T18:40:00Z');
     const newDoc = (overrides = {}) => ({ sealed: bytesOf(29 + 4096), ownerID: ALICE, createdAt: at, ...overrides });
@@ -2274,12 +2274,12 @@ for (const [name, bucket, updates] of [['meals', 16384, true], ['coachPhotos', 5
 
     it(updates ? 'lets only the owner replace the envelope, and nothing else' : 'never allows an update', async () => {
       const own = doc(asAlice(), `${name}/alice1`);
-      await (updates ? assertSucceeds : assertFails)(updateDoc(own, { sealed: bytesOf(29 + 8192) }));
+      await (updates ? assertSucceeds : assertFails)(updateDoc(own, { sealed: bytesOf(29 + bucket / 2) }));
       await assertFails(updateDoc(own, { sealed: bytesOf(29 + bucket + 1) }));
       await assertFails(updateDoc(own, { createdAt: new Date() }));
       await assertFails(updateDoc(own, { ownerID: BOB }));
       await assertFails(updateDoc(own, { text: 'Skyr' }));
-      await assertFails(updateDoc(doc(asBob(), `${name}/alice1`), { sealed: bytesOf(29 + 8192) }));
+      await assertFails(updateDoc(doc(asBob(), `${name}/alice1`), { sealed: bytesOf(29 + bucket / 2) }));
     });
 
     it('lets only the owner delete', async () => {

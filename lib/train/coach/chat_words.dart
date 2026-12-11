@@ -40,6 +40,7 @@ const Map<String, String> actionWords = <String, String>{
   'swap_exercise': 'Swap an exercise',
   'adjust_dose': 'Change a dose',
   'log_meal': 'Log a meal',
+  'log_weight': 'Log a weigh-in',
   'fix_meal': 'Change a meal',
   'save_food': 'Save a food',
   'note_photo': 'Note a photo',

@@ -222,8 +222,8 @@ enum Equipment {
 /// and workout minutes, 3 each workout (type, time, minutes, distance and
 /// average heart rate), each session's heart rate against its target and
 /// the weekly body weight trend, 4 the heart rate during a session when it
-/// leaves the range the coach set.
-const int coachHealthWords = 4;
+/// leaves the range the coach set, 5 a scale's latest body fat.
+const int coachHealthWords = 5;
 
 /// The words version that daily steps and workout minutes need.
 const int coachHealthSeriesWords = 2;
@@ -235,6 +235,10 @@ const int coachHealthDetailWords = 3;
 /// The words version that the heart rate during a session needs: the
 /// request's `live.hr`, and the measured value of a heart-rate breach.
 const int coachHealthLiveWords = 4;
+
+/// The words version that a scale's body fat from Health needs: one of the
+/// request's `body.fat`.
+const int coachHealthBodyFatWords = 5;
 
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {

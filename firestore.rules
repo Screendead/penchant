@@ -358,6 +358,29 @@ service cloud.firestore {
         && validSealedMeal(request.resource.data.get('sealed', null));
     }
 
+    // A weigh-in: its time, weight and any tape measurements, born sealed
+    // with the file envelope, at most 4 KiB; lib/train/body/weigh_in.dart is
+    // the only guard of what is inside. `createdAt` stays as first written;
+    // the weigh-in's own time is inside. A change replaces the envelope and
+    // nothing else.
+    match /weighIns/{weighInID} {
+      function validSealedWeighIn(sealed) {
+        return sealed is bytes && sealed.size() > 29 && sealed.size() <= 4096 + 29;
+      }
+
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedWeighIn(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedWeighIn(request.resource.data.get('sealed', null));
+    }
+
     // A photo sent to Train's coach: one JPEG in the file envelope, at most
     // 512 KiB, and never changed.
     match /coachPhotos/{photoID} {

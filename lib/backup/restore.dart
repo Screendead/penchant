@@ -28,6 +28,7 @@ const List<String> restorableCollections = <String>[
   'coachState',
   'coachMessages',
   'meals',
+  weighInsCollection,
 ];
 
 // The create rules each collection's plaintext fields must pass, beside
@@ -43,6 +44,7 @@ const Map<String, List<String>> _structuralFields = <String, List<String>>{
   'coachState': <String>['createdAt', 'rev'],
   'coachMessages': <String>['createdAt'],
   'meals': <String>['createdAt'],
+  weighInsCollection: <String>['createdAt'],
 };
 
 // Rules allow at most 20 document access calls in a batched write
@@ -61,6 +63,7 @@ const Map<String, int> _batchSize = <String, int>{
   'coachMessages': 400,
   // Up to 16 KiB each, under the 10 MiB a request may be.
   'meals': 200,
+  weighInsCollection: 400,
 };
 
 enum SkipReason {
@@ -335,7 +338,8 @@ Map<String, Object> _structural(
         'trainingProfiles' ||
         'trainingSessions' ||
         'coachMessages' ||
-        'meals':
+        'meals' ||
+        weighInsCollection:
       return <String, Object>{'createdAt': createdAt};
     case 'coachState':
       // The rules create a state only at rev 1.

@@ -35,6 +35,9 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/say_it/entry_reader.dart';
+import 'package:tracker/train/body/body_health.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -583,6 +586,16 @@ List<Override> _overrides(_Scene s) {
       AsyncData<TrainingProfile?>(s.trained ? s.profile ?? _p : null),
     ),
     sessionLogsProvider.overrideWithValue(AsyncData<List<SessionLog>>(logs)),
+    weighInsProvider.overrideWithValue(
+      AsyncData<List<LoggedWeighIn>>(<LoggedWeighIn>[
+        LoggedWeighIn(
+          WeighIn(at: DateTime(2026, 12, 7, 7, 40), kg: 82.4),
+          id: 'w1',
+          createdAt: DateTime(2026, 12, 7, 7, 40),
+        ),
+      ]),
+    ),
+    bodyHealthProvider.overrideWith((ref) async => BodyHealth.none),
     everySessionLogProvider.overrideWithValue(
       AsyncData<List<SessionLog>>(logs),
     ),

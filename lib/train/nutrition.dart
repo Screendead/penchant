@@ -99,15 +99,18 @@ NutritionGoal nutritionGoalOf(IntakeState? intake) {
   return NutritionGoal.keep;
 }
 
-/// The guide for [profile]'s weight and age and, when given, what [intake]
-/// says of goal, height, meals, way of eating, pregnancy and menopause.
+/// The guide for [profile]'s age and the weight [bodyKg] (the latest
+/// weigh-in, bodyKgProvider; else the profile's number) and, when given,
+/// what [intake] says of goal, height, meals, way of eating, pregnancy and
+/// menopause.
 NutritionGuide nutritionFor(
   TrainingProfile profile, {
   required bool strengthDay,
   IntakeState? intake,
   DateTime? now,
+  double? bodyKg,
 }) {
-  final double? given = profile.bodyKg;
+  final double? given = bodyKg ?? profile.bodyKg;
   final bool known = given != null && given > 0;
   final double kg = known ? given : _fallbackKg;
   final int age = (now ?? clock.now()).year - profile.birthYear;

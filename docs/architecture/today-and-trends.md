@@ -50,16 +50,18 @@ apart along the arc, never off it. The dial's side follows the window, never the
 
 The Log fan (`LogButton`, `lib/widgets/log_fan.dart`; geometry in `lib/data/fan_layout.dart`) is the app's one way to log,
 beside the coach. It has up to eight wedges: the habits, More when they do not fit, Workout in ink while Train is set up
-(`trainHomeProvider` has a value), then Food in ink, which opens `showFoodSheet`; Say it is the hub, about now or, under
-its own switch, earlier days (`claude-features.md`). Workout opens `WorkoutSheet` (`lib/train/home/workout_sheet.dart`),
-which offers what Train's home already does (`TrainActions`): each of today's sessions still to do, to start or mark done
-without the player; an owed one to make up; the movement snack while the plan has snacks; and, with nothing planned
-today and the coach usable, "Log a workout done", which opens the coach ready to type. With nothing to offer it goes to
-Plan. A hold on Log, on a habit's wedge or on More, and the urge sheet's "had one", all open the amount sheet through
-`TodayLogTarget.hold`, which Today registers. Over a button at the foot of the screen the fan opens above, beside one in
-the rail (`fanPlace`). With no habit and no Workout wedge, Log opens the food sheet at once. The Watch, the widgets,
-Control Centre, the menu bar, Siri and the daily notification's "Log something" stay: each is the same button on another
-device.
+(`trainHomeProvider` has a value), Weight in ink once a training profile exists (`showWeighInSheet`, `training.md`
+Weigh-ins), then Food in ink, which opens `showFoodSheet`; Say it is the hub, about now or, under its own switch, earlier
+days (`claude-features.md`). Weight takes a wedge rather than a place in a sheet: a wedge is one tap, and the eight still
+leave five for habits beside Workout and Food (four and More past that). Workout opens `WorkoutSheet`
+(`lib/train/home/workout_sheet.dart`), which offers what Train's home already does (`TrainActions`): each of today's
+sessions still to do, to start or mark done without the player; an owed one to make up; the movement snack while the
+plan has snacks; and, with nothing planned today and the coach usable, "Log a workout done", which opens the coach ready
+to type. With nothing to offer it goes to Plan. A hold on Log, on a habit's wedge or on More, and the urge sheet's "had
+one", all open the amount sheet through `TodayLogTarget.hold`, which Today registers. Over a button at the foot of the
+screen the fan opens above, beside one in the rail (`fanPlace`). With no habit, no Workout and no Weight wedge, Log opens
+the food sheet at once. The Watch, the widgets, Control Centre, the menu bar, Siri and the daily notification's "Log
+something" stay: each is the same button on another device.
 
 Face, hand and beads are `CustomPainter`s; each bead is also a `Semantics` button opening its entry's editor,
 and a pointer tap goes to the nearest bead within 44 pt. Above 48 entries a day (`DialFace.mergeAbove`), each hour

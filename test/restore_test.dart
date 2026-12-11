@@ -720,6 +720,56 @@ void main() {
       );
     });
 
+    test('a weigh-in is sealed again for its new id, unchanged', () async {
+      const Map<String, Object?> entry = <String, Object?>{
+        'v': 1,
+        'at': 1796716800000,
+        'kg': 82.4,
+        'waistCm': 90.5,
+        'via': 'sheet',
+      };
+      final Map<String, List<StoredDocument>> stored = await journal();
+      stored['weighIns'] = <StoredDocument>[
+        (
+          id: 'w1',
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'sealed': Blob(
+              await _source.sealFile(
+                utf8.encode(jsonEncode(entry)),
+                context: sealContext('weighIns', 'w1'),
+              ),
+            ),
+          },
+        ),
+      ];
+      final RestorePlan plan = await planRestore(
+        await _backup(stored),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      final RestoreWrite w = plan.writes['weighIns']!.single;
+      expect(w.id, isNot('w1'));
+      expect(w.data['ownerID'], _to);
+      expect(
+        w.data.keys,
+        unorderedEquals(<String>['ownerID', 'sealed', 'createdAt']),
+      );
+      expect(
+        jsonDecode(
+          utf8.decode(
+            await destination.openFile(
+              (w.data['sealed']! as Blob).bytes,
+              context: sealContext('weighIns', w.id),
+            ),
+          ),
+        ),
+        entry,
+      );
+    });
+
     test('restored state bytes that are not a JSON map pass on unchanged', () {
       final List<int> bytes = utf8.encode('[1, 2]');
       expect(

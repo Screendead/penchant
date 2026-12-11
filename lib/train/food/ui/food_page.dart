@@ -6,6 +6,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -145,7 +146,12 @@ class _FoodPageState extends ConsumerState<FoodPage> {
     final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
     return profile == null
         ? null
-        : nutritionFor(profile, strengthDay: false, intake: _intake);
+        : nutritionFor(
+            profile,
+            strengthDay: false,
+            intake: _intake,
+            bodyKg: ref.watch(bodyKgProvider),
+          );
   }
 
   FoodPerson _person(DateTime today) {

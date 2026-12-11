@@ -264,6 +264,7 @@ class FirestoreCoachStore implements CoachStore {
     await _stateDoc(uid).delete();
     await _forgetAll(coachMessagesCollection, uid, page: 400);
     await _forgetAll(mealsCollection, uid, page: 400);
+    await _forgetAll(weighInsCollection, uid, page: 400);
     await _forgetAll(coachPhotosCollection, uid, page: Account.photoPageSize);
   }
 

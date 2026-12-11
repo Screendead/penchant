@@ -8,6 +8,8 @@ import 'package:tracker/providers/insights_provider.dart'
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/body/weigh_in_notice.dart';
+import 'package:tracker/train/body/weigh_in_sheet.dart';
 import 'package:tracker/train/coach/messages.dart' show CoachTrigger;
 import 'package:tracker/train/coach/proactive.dart';
 import 'package:tracker/train/debrief/debrief_ask.dart'
@@ -61,7 +63,15 @@ class _TrainHostState extends ConsumerState<TrainHost> {
     // The answer waits for the logs and the journal key, which may load
     // after the tap.
     ref.listenManual(sessionLogsProvider, (_, _) => _answerPendingCheck());
-    ref.listenManual(sealerProvider, (_, _) => _answerPendingCheck());
+    ref.listenManual(sealerProvider, (_, _) {
+      _answerPendingCheck();
+      _openPendingWeighIn();
+    });
+    ref.listenManual<DateTime?>(
+      pendingWeighInProvider,
+      (_, _) => _openPendingWeighIn(),
+      fireImmediately: true,
+    );
     ref.listenManual<TrainPlace>(trainPlaceProvider, (_, _) {
       _openCoachWhenInFront();
       WidgetsBinding.instance.addPostFrameCallback(
@@ -153,6 +163,21 @@ class _TrainHostState extends ConsumerState<TrainHost> {
     } finally {
       _awarding = false;
     }
+  }
+
+  // A tap on the weekly weigh-in: its sheet over whatever is in front, once
+  // the journal key can seal the answer.
+  void _openPendingWeighIn() {
+    if (ref.read(pendingWeighInProvider) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          ref.read(pendingWeighInProvider) == null ||
+          !ref.read(trackerWritesProvider).canCreate) {
+        return;
+      }
+      ref.read(pendingWeighInProvider.notifier).clear();
+      unawaited(showWeighInSheet(context));
+    });
   }
 
   // A tap on the next-morning notification. After the frame, as it may fire

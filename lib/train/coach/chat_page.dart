@@ -1407,6 +1407,7 @@ TrainGlyph _glyphFor(ActionOutcome o) {
     'log_habit' => TrainGlyph.progress,
     'schedule_check_in' || 'notify' => TrainGlyph.today,
     'log_meal' || 'fix_meal' || 'save_food' => TrainGlyph.food,
+    'log_weight' => TrainGlyph.scale,
     'note_photo' => TrainGlyph.photo,
     _ => TrainGlyph.swap,
   };

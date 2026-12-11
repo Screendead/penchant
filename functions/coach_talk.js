@@ -313,14 +313,19 @@ const LOG_MEAL4 = action('log_meal', {
 }, ['day', 'text', 'items']);
 const ACTIONS3 = ACTIONS.flatMap((a) => (typeOf(a) === 'log_meal' ? FOOD_ACTIONS : [a]));
 const ACTIONS4 = ACTIONS3.map((a) => (typeOf(a) === 'log_meal' ? LOG_MEAL4 : a));
-// What an app with train6 may be asked besides.
+// What an app with train6 may be sent besides.
+const num = { type: 'number' };
+const LOG_WEIGHT = action('log_weight', { kg: num, waistCm: num, neckCm: num, hipsCm: num, at: str }, ['kg']);
+// A weigh-in's bounds, as lib/train/body/weigh_in.dart's.
+const WEIGH_BOUNDS = { kg: [20, 400], waistCm: [40, 250], neckCm: [20, 80], hipsCm: [50, 250] };
 const ACTIONS6_MORE = [
   action('mark_stale', { answers: { type: 'array', items: str }, why: str }, ['answers']),
   action(
     'log_habit',
-    { habit: str, amount: { type: 'number' }, day: str, time: str, another: { type: 'boolean', enum: [true] } },
+    { habit: str, amount: num, day: str, time: str, another: { type: 'boolean', enum: [true] } },
     ['habit', 'amount', 'day'],
   ),
+  LOG_WEIGHT,
 ];
 const TRAIN6_TYPES = ACTIONS6_MORE.map(typeOf);
 const ACTIONS6 = [...ACTIONS4, ...ACTIONS6_MORE];
@@ -360,6 +365,7 @@ const FOOD_WORDS = {
 const WORDS6 = {
   mark_stale: 'Mark intake answers out of date, by the ids the intake gives (1 to 12 answered ones): their questions come back on their "bring up to date" card and they are told so, while each answer stands until they give a new one. For an answer old enough, or that what they have told you since contradicts; not for one you could simply ask about in the chat. Say in your message why.',
   log_habit: 'Log an entry on one of their habits, by its name as the habits list gives it: amount in its unit, day up to 6 days back, time HH:mm when they said. Only while you can see their habits. Food and drink go through log_meal, which counts them on their habits already; this is for the rest (a late night, a cigarette), or a habit entry they ask for by name. another: true when they say it is one more of something they logged already; else it takes their own entry of that habit within 2 hours, so it counts once.',
+  log_weight: 'Log a weigh-in they tell you: kg, 20 to 400 (convert pounds or stones), and waistCm, neckCm and hipsCm only when they give a tape measurement. at is when they weighed (yyyy-MM-ddTHH:mm, up to 6 days back), left out for just now.',
 };
 
 const FOOD_WORDS4 = {
@@ -612,6 +618,29 @@ const ALBUM_KEYS = {
   kind: S.oneOf(PHOTO_KINDS),
   note: S.str(120),
 };
+
+// Weigh-ins, the weeks' means and body-fat estimates (train6).
+const WEIGH_IN = S.obj(
+  {
+    at: S.str(16, { pattern: BUSY_STAMP }),
+    kg: S.num(20, 400),
+    waistCm: S.num(40, 250),
+    neckCm: S.num(20, 80),
+    hipsCm: S.num(50, 250),
+  },
+  ['at', 'kg'],
+);
+const BODY_IN = S.obj({
+  weighIns: S.arr(WEIGH_IN, 8),
+  weeks: S.arr(
+    S.obj({ weekStart: S.str(10, { pattern: DAY }), meanKg: S.num(20, 400), count: S.int(1, 100) }, ['weekStart', 'meanKg']),
+    12,
+  ),
+  fat: S.arr(
+    S.obj({ pct: S.num(2, 60), date: S.str(10, { pattern: DAY }), method: S.oneOf(['tape', 'scale']) }, ['pct', 'date', 'method']),
+    2,
+  ),
+});
 
 const REQUEST = S.obj(
   {
@@ -976,6 +1005,7 @@ const REQUEST = S.obj(
     album: S.arr(S.obj(ALBUM_KEYS, ['id', 'day']), 60),
     photos: S.arr(S.obj({ ...ALBUM_KEYS, data: { t: 'jpeg' } }, ['id', 'day', 'data']), MAX_PHOTOS),
     again: S.oneOf([true]),
+    body: BODY_IN,
   },
   ['v', 'triggers', 'now', 'menu'],
 );
@@ -1071,6 +1101,7 @@ function validInput(data) {
   if (data.triggers.length === 0) return null;
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
   if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
+  if (!train6(data) && data.body !== undefined) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
   if (new Set((data.photos || []).map((p) => p.id)).size !== (data.photos || []).length) return null;
   if (isBreachTurn(data) && data.live?.breach == null) return null;
@@ -1397,6 +1428,10 @@ function readsAs(a) {
     case 'save_food':
     case 'note_photo':
       return foodReads(a, (d) => dayOf(d) != null, (t) => typeof t === 'string' && TIME.test(t));
+    case 'log_weight':
+      return Object.entries(WEIGH_BOUNDS).every(([k, [min, max]]) => (a[k] == null && k !== 'kg') ||
+        (typeof a[k] === 'number' && Number.isFinite(a[k]) && a[k] >= min && a[k] <= max)) &&
+        (a.at == null || (typeof a.at === 'string' && BUSY_STAMP.test(a.at) && dayOf(a.at.slice(0, 10)) != null));
     case 'remember':
       return text(a.note, 200) != null && MEMORY_TOPICS.includes(a.topic);
     case 'forget':
@@ -1627,6 +1662,13 @@ function checkTurnAction(a, menu, now, context = {}) {
     }
     case 'save_food':
       return figuresRefusal(a)?.[0] ?? null;
+    case 'log_weight': {
+      if (a.at == null) return null;
+      const day = dayOf(a.at.slice(0, 10));
+      if (daysBetween(today, day) > 0 || (daysBetween(today, day) === 0 && a.at.slice(11) > now.time)) return 'future';
+      if (daysBetween(day, today) > 6) return 'too_old';
+      return null;
+    }
     case 'weekly_verdict': {
       const week = dayOf(a.week);
       if (weekdayIndex(week) !== 0) return 'week_start';
@@ -1835,10 +1877,14 @@ const HINTS = {
 // the kg it gave.
 function hintFor(why, a, menu, context) {
   if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
+  if (why === 'needs_update' && a?.type === 'log_weight') {
+    return 'their app is older and cannot keep a weigh-in: tell them to log it in the app once they update it';
+  }
   if (why === 'needs_update' && isObject(a) && TRAIN6_TYPES.includes(a.type)) {
     return 'their app is older and cannot take it: ask the question again in the chat, or tell them to update the app to log it';
   }
-  if (a?.type === 'log_habit' && why === 'too_old') return 'more than 6 days back';
+  if (a?.type === 'log_weight' && why === 'shape') return WORDS6.log_weight;
+  if ((a?.type === 'log_habit' || a?.type === 'log_weight') && why === 'too_old') return 'more than 6 days back';
   if (why === 'needs_update' && isObject(a) && train3(context) && usesTrain5(a)) {
     return 'their app is older and cannot keep creatine: leave creatineG out, and tell them it will count once they update the app';
   }

@@ -509,6 +509,8 @@ Map<String, Object?> coachTurnRequest({
   Map<String, Object?>? live,
   List<LoggedMeal>? meals,
   List<(AlbumPhoto, Uint8List)> photos = const <(AlbumPhoto, Uint8List)>[],
+  double? bodyKg,
+  Map<String, Object?>? body,
 }) {
   final DateTime today = startOfDay(now);
   final DateTime monday = mondayOf(today);
@@ -538,7 +540,8 @@ Map<String, Object?> coachTurnRequest({
     },
     'profile': <String, Object?>{
       'age': (now.year - profile.birthYear).clamp(10, 110),
-      if (profile.bodyKg case final double kg when kg >= 20 && kg <= 400)
+      if (bodyKg ?? profile.bodyKg case final double kg
+          when kg >= 20 && kg <= 400)
         'bodyKg': double.parse(kg.toStringAsFixed(1)),
       if (profile.restingHr case final int hr when hr >= 20 && hr <= 150)
         'restingHr': hr,
@@ -793,6 +796,7 @@ Map<String, Object?> coachTurnRequest({
         },
     ],
     'menu': menu.toJson(),
+    'body': ?body,
     if (profile.coachSeesHealth && health != null)
       'health': health.toJson(words: profile.coachHealthSeen),
     if (heart) 'workouts': _workouts(state, logs, today),

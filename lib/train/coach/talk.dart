@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/event_desk.dart';
@@ -21,6 +22,11 @@ import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
+import 'package:tracker/train/body/body_fat.dart';
+import 'package:tracker/train/body/body_health.dart';
+import 'package:tracker/train/body/coach_body.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/apply.dart';
@@ -47,6 +53,8 @@ import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 /// The device waits this long; the callable gives up at 120 s.
 const Duration coachTalkTimeout = Duration(seconds: 125);
@@ -323,6 +331,18 @@ class CoachTalk {
     final Map<String, AlbumPhoto> album = <String, AlbumPhoto>{
       for (final AlbumPhoto p in state.album) p.doc: p,
     };
+    // Null when they did not load: the coach is then told nothing of them,
+    // rather than that there are none.
+    final List<LoggedWeighIn>? weighIns = await settledValue(
+      ref,
+      weighInsProvider,
+      wait: mealsWait,
+    );
+    final BodyFatEstimate? scaleFat =
+        profile.coachSeesHealth &&
+            profile.coachHealthSeen >= coachHealthBodyFatWords
+        ? (await _share(() => ref.read(bodyHealthProvider.future)))?.latestFat
+        : null;
 
     final LiveTurn? live = ask.live;
     final String? liveAt = live == null ? null : liveRef(live, plan, now);
@@ -350,6 +370,7 @@ class CoachTalk {
       mealGuide: nutritionFor(
         profile,
         intake: state.intake,
+        bodyKg: weighIns?.firstOrNull?.kg,
         strengthDay: plan.any(
           (ScheduledSession s) =>
               s.plan.kind == SessionKind.strength &&
@@ -375,6 +396,19 @@ class CoachTalk {
         for (final SentPhoto p in sent)
           if (album[p.doc] case final AlbumPhoto a) (a, p.jpeg),
       ],
+      bodyKg: weighIns?.firstOrNull?.kg,
+      body: weighIns == null
+          ? null
+          : coachBodyJson(
+              newestFirst: weighIns,
+              today: now,
+              tape: tapeEstimates(
+                weighIns,
+                sex: navySexOf(state.intake),
+                heightCm: heightCmOf(state.intake),
+              ).firstOrNull,
+              scale: scaleFat,
+            ),
     );
     // Read from the request, not the player: a heart-rate breach the
     // request may not carry is one the coach was not told of.
@@ -470,6 +504,7 @@ class CoachTalk {
           inPounds: profile.liftsInPounds,
           meals: shown,
           newMealId: () => ref.read(mealStoreProvider).newId(),
+          newWeighInId: () => ref.read(weighInStoreProvider).newId(),
           desk: desk(),
         );
         applied = a;
@@ -496,6 +531,18 @@ class CoachTalk {
       await ref
           .read(oneEventProvider)
           .write(EventChange(entries: done.entries, meals: done.meals));
+    }
+    for (final WeighInWrite w in done.weighIns) {
+      try {
+        final SentWrite sent = await ref
+            .read(weighInStoreProvider)
+            .write(user.uid, w);
+        unawaited(
+          settleWeighIn(ref.read(rejectedWritesProvider.notifier), sent, w),
+        );
+      } on CoachStateRefused catch (e, stack) {
+        reportError(e, stack, context: 'while writing the coach\'s weigh-in');
+      }
     }
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
     final List<ActionOutcome> merged = <ActionOutcome>[

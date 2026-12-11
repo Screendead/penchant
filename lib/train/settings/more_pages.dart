@@ -6,7 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/training.dart' show maxBodyKg, minBodyKg;
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/body/weigh_in_sheet.dart';
+import 'package:tracker/train/body/weigh_in_store.dart';
+import 'package:tracker/train/body/weight_page.dart';
+import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart' show programmeWeeks;
@@ -18,6 +25,9 @@ import 'package:tracker/train/train_actions.dart' show movedToWeek;
 import 'package:tracker/train/train_setup.dart' show TrainSetupWords;
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/widgets/undo_bar.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/tracker_writes.dart';
 
 const String _eyebrow = 'Train settings';
 
@@ -274,11 +284,19 @@ class _TrainWatchPageState extends ConsumerState<TrainWatchPage> {
 }
 
 /// Year of birth and weight, typed; saved together with the pinned button.
+/// The weight shown is the latest weigh-in, else the profile's number; a
+/// changed one is saved as a new weigh-in, and the profile's number is kept
+/// as it was.
 class TrainAboutPage extends ConsumerStatefulWidget {
   const TrainAboutPage({super.key});
 
   static const String title = 'About you';
   static const String save = 'Save';
+  static const String weightFoot =
+      'Your year of birth sets your heart-rate targets. Your weight is your '
+      'latest weigh-in; a new one here is saved as a weigh-in today, and '
+      'sets the protein guide. Both are sealed in your journal.';
+  static const String allWeighIns = 'Every weigh-in';
   static String weightError(bool pounds) =>
       pounds ? 'Enter your weight in pounds.' : TrainSetupWords.weightError;
 
@@ -294,16 +312,33 @@ class _TrainAboutPageState extends ConsumerState<TrainAboutPage> {
   late final TextEditingController _year = TextEditingController(
     text: _initial == null ? '' : '${_initial.birthYear}',
   );
-  late final TextEditingController _weight = TextEditingController(
-    text: switch (_initial?.bodyKg) {
-      null => '',
-      final double kg =>
-        _pounds
-            ? weightNumber((kg / kgPerPound).roundToDouble())
-            : weightNumber(kg),
-    },
-  );
+  double? _shownKg;
+  final TextEditingController _weight = TextEditingController();
+  bool _typed = false;
   bool _saving = false;
+
+  // The latest weigh-in may arrive after the page opens; it fills the field
+  // until something is typed there.
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual<double?>(bodyKgProvider, (_, double? kg) {
+      if (_typed) return;
+      _shownKg = kg;
+      // The controller tells the field; the Save button reads it on build.
+      _weight.text = switch (kg) {
+        null => '',
+        final double kg =>
+          _pounds
+              ? weightNumber((kg / kgPerPound).roundToDouble())
+              : weightNumber(kg),
+      };
+      if (_listening) setState(() {});
+    }, fireImmediately: true);
+    _listening = true;
+  }
+
+  bool _listening = false;
 
   @override
   void dispose() {
@@ -331,23 +366,52 @@ class _TrainAboutPageState extends ConsumerState<TrainAboutPage> {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final NavigatorState navigator = Navigator.of(context);
     setState(() => _saving = true);
-    // An unchanged weight keeps its stored value, not its rounding.
+    // An unchanged weight is no new weigh-in; the profile's own number is
+    // never rewritten.
     final double? kg = _bodyKg;
-    final double? stored = _initial?.bodyKg;
+    final double? shown = _shownKg;
     final bool same =
-        stored != null &&
-        kg != null &&
-        (_pounds
-            ? (stored / kgPerPound).round() == (kg / kgPerPound).round()
-            : (stored - kg).abs() < 0.05);
-    final bool saved = await saveProfileEdit(
+        kg == null ||
+        (shown != null &&
+            (_pounds
+                ? (shown / kgPerPound).round() == (kg / kgPerPound).round()
+                : (shown - kg).abs() < 0.05));
+    bool saved = await saveProfileEdit(
       ref,
       messenger,
-      withAbout(_birthYear!, same ? stored : kg),
+      withAbout(_birthYear!, _initial?.bodyKg),
     );
+    if (saved && !same) saved = await _weighIn(messenger, kg);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) navigator.pop();
+  }
+
+  Future<bool> _weighIn(ScaffoldMessengerState messenger, double kg) async {
+    final String? uid = ref.read(userProvider).value?.uid;
+    if (uid == null) return false;
+    final WeighInStore store = ref.read(weighInStoreProvider);
+    final DateTime now = clock.now();
+    final WeighInWrite change = WeighInWrite(
+      store.newId(),
+      createdAt: now,
+      creates: true,
+      entry: WeighIn(
+        at: DateTime(now.year, now.month, now.day, now.hour, now.minute),
+        kg: kg,
+        via: WeighInVia.settings,
+      ),
+    );
+    try {
+      final SentWrite sent = await store.write(uid, change);
+      unawaited(
+        settleWeighIn(ref.read(rejectedWritesProvider.notifier), sent, change),
+      );
+      return true;
+    } on CoachStateRefused {
+      showUndoBar(messenger, const TextSpan(text: WeighInWords.noKey));
+      return false;
+    }
   }
 
   @override
@@ -391,9 +455,25 @@ class _TrainAboutPageState extends ConsumerState<TrainAboutPage> {
             suffixText: _pounds ? 'lb' : 'kg',
             errorText: _weightOk ? null : TrainAboutPage.weightError(_pounds),
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _typed = true),
         ),
-        const SettingsFoot(TrainSetupWords.aboutFoot),
+        const SettingsFoot(TrainAboutPage.weightFoot),
+        const SizedBox(height: DialSpace.s),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TrainButton(
+            label: TrainAboutPage.allWeighIns,
+            kind: TrainButtonKind.quiet,
+            expand: false,
+            flush: true,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                settings: const RouteSettings(name: WeightPage.route),
+                builder: (_) => WeightPage(today: ref.read(todayProvider)),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -10,6 +10,7 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/body/weight_page.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
@@ -253,6 +254,7 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
                 _Medals(view: view.value, onTap: () => _openRecord(today)),
                 const SizedBox(height: DialSpace.xl),
               ],
+              WeightCard(today: today),
               BodyPhotosCard(today: today),
               TrainSectionLabel(
                 'History',
