@@ -300,6 +300,8 @@ void main() {
       await tester.tap(find.text(EntryWordsPage.daysChoice));
       await tester.pumpAndSettle();
       await _type(tester, 'Fri about 4 pints from 7.');
+      await tester.ensureVisible(find.text(EntryWordsPage.read));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(EntryWordsPage.read));
       await tester.pumpAndSettle();
       expect(

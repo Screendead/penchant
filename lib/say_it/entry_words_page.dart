@@ -342,6 +342,7 @@ class _EntryWordsPageState extends ConsumerState<EntryWordsPage> {
     final DateTime today = startOfDay(clock.now());
     return <Widget>[
       if (both) ...<Widget>[
+        const SizedBox(height: DialSpace.s),
         SegmentedButton<EntryMode>(
           showSelectedIcon: false,
           segments: const <ButtonSegment<EntryMode>>[

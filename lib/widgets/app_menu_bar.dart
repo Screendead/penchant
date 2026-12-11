@@ -84,8 +84,7 @@ class TodayLogTarget {
   void removeUrge(void Function(Vice vice) target) =>
       _urgeTargets.remove(target);
 
-  final List<void Function(Vice? vice)> _holdTargets =
-      <void Function(Vice?)>[];
+  final List<void Function(Vice? vice)> _holdTargets = <void Function(Vice?)>[];
 
   /// The Log button held: the amount sheet, with [vice] chosen when given.
   void Function(Vice? vice)? get hold =>
