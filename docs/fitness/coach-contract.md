@@ -317,7 +317,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `intake` | every answered question that still applies as `{id, section, q, a}` (skipped ones as `skipped: true`), the coach's questions with their state, and `reaskDue` |
 | `memory` | `[{id, topic, note, at: date}]` |
 | `plan` | the table's week and lighter week; readiness as `go`/`easy`/`rest`; from today to today+13, each day's sessions as `{ref, key, title, kind, minutes, spec}`; whether this week and next are authored, with their Mondays as `weekStarts` (the only weeks `set_week` takes); `runsPlan` |
-| `logs` | the last 28 days (`logDays`): `{ref?, day, title, kind, outcome, effort, after, nextDay, note, minutes, spec, results?, heart?, feedback?, breaches?}`, with the snapshot as served; `heart` only while Health is shared at words 3; `breaches` without a heart-rate kind's `value` unless Health is shared at words 4 |
+| `logs` | the last 28 days (`logDays`): `{ref?, day, title, kind, outcome, effort, after, nextDay, note, minutes, spec, results?, heart?, feedback?, breaches?}`, with the snapshot as served, movement snacks' left out; `heart` only while Health is shared at words 3; `breaches` without a heart-rate kind's `value` unless Health is shared at words 4 |
 | `ledger` | the last 28 days' entries: `{ref, title, status}` (kept, partial, missed, owed, excused, writtenOff, madeUp), and every open owed entry |
 | `stats` | `CoachStats`: standing points and level, its change this week, current and longest streak, sessions and minutes this week and last, done share over 4 weeks, owed count, moves in 14 days, medals in 14 days, `nextMedals` |
 | `records` | the last 8 verdicts `{week, grade}`, the last 4 commendation titles, open purchase suggestions, pending check-ins |
@@ -643,7 +643,7 @@ Each Claude feature is off by default or sent only on a tap. The coach keeps to 
 
 All of this is derived from the ledger and the logs, never from the current plan. The engine is
 `lib/train/rewards/ledger_engine.dart` (re-exported from `lib/train/coach/ledger_engine.dart`); it reads `LogFact`s,
-not `SessionLog`s, and the logs must be the whole history (`everySessionLogProvider`).
+not `SessionLog`s, and the logs must be the whole history (`everySessionLogProvider`), less movement snacks' (`logFacts`), which are no session of the plan.
 
 **Closing days.** At each open, every day from `closedThrough + 1` to yesterday closes. For each session the plan had
 on that day that has no ledger entry yet, a `LedgerEntry {ref, snapshot, closedAt, miss}` is appended (dedup by ref),

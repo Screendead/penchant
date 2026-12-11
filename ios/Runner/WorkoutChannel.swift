@@ -354,7 +354,8 @@ enum PlayerCues {
       let state = TrainSessionAttributes.ContentState(
         step: step, detail: args["detail"] as? String, next: args["next"] as? String,
         from: date(args["from"]), ends: date(args["ends"]), left: (args["left"] as? NSNumber)?.intValue,
-        over: args["over"] as? String, done: args["done"] as? Bool ?? false)
+        over: args["over"] as? String, runsOn: args["runsOn"] as? Bool,
+        done: args["done"] as? Bool ?? false)
       Task { @MainActor in
         do {
           try await TrainSessionActivity.show(title: title, state: state)

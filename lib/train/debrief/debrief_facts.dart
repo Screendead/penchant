@@ -25,7 +25,8 @@ const int maxDebriefNote = 300;
 
 /// What a log still waits on.
 enum DebriefWant {
-  /// The person has said nothing about it yet.
+  /// The person has said nothing about it yet, and the coach has not
+  /// written since.
   feedback,
 
   /// They have, and the coach has not answered since.
@@ -43,16 +44,23 @@ bool saidAnything(SessionLog log) =>
     log.feltAfter != null;
 
 /// Whether [log] still waits for the person's word on it at [now]: it
-/// happened, it is fresh, and they have said nothing. While one does, the
-/// coach opens no turn of its own (`dueTurn`): the debrief asks for the
-/// session's answer once they have spoken.
-bool wantsFeedback(SessionLog log, DateTime now) =>
-    _fresh(log, now) && !saidAnything(log);
+/// happened, it is fresh, they have said nothing, and the coach has not
+/// written since (it has then looked at the session already, and nothing
+/// asks it to again). While one does, the coach opens no turn of its own
+/// (`dueTurn`): the debrief asks for the session's answer once they have
+/// spoken.
+bool wantsFeedback(
+  SessionLog log,
+  DateTime now,
+  Iterable<CoachMessage> messages,
+) => _fresh(log, now) && !saidAnything(log) && !coachSpokeSince(log, messages);
 
-// The session happened and was logged under [debriefFreshFor] ago.
+// The session happened, is one of the plan's (a movement snack asks
+// nothing), and was logged under [debriefFreshFor] ago.
 bool _fresh(SessionLog log, DateTime now) {
   final DateTime? at = log.loggedAt;
   return log.outcome != SessionOutcome.skipped &&
+      !log.isSnack &&
       at != null &&
       now.difference(at) < debriefFreshFor;
 }
@@ -115,6 +123,7 @@ CoachMessage? debriefOf(
 bool canAskDebrief(SessionLog log, DateTime now) {
   final DateTime? at = log.loggedAt;
   return log.outcome != SessionOutcome.skipped &&
+      !log.isSnack &&
       at != null &&
       now.difference(at) < const Duration(days: logDays - 1);
 }
@@ -128,10 +137,11 @@ DebriefWant debriefWant(
   required bool coachOn,
 }) {
   if (!_fresh(log, now)) return DebriefWant.nothing;
-  if (!saidAnything(log)) return DebriefWant.feedback;
-  return coachOn && !coachSpokeSince(log, messages)
-      ? DebriefWant.debrief
-      : DebriefWant.nothing;
+  final bool spoke = coachSpokeSince(log, messages);
+  if (!saidAnything(log)) {
+    return spoke ? DebriefWant.nothing : DebriefWant.feedback;
+  }
+  return coachOn && !spoke ? DebriefWant.debrief : DebriefWant.nothing;
 }
 
 /// One exercise of a session as it was done, for its row of the feedback

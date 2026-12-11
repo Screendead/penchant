@@ -208,7 +208,14 @@ strength set as a draft (`draft`: what was entered, else today's last set of the
 struck afterwards; holds record their seconds. `timeline` is a `StepMark` per step or rest entered, in wall-clock
 seconds since Start, pauses included; past 80 marks it drops rests and collapses repeats. `engine.log` (a `RunLog`)
 and `loggedRun` make the `SessionLog`: outcome, results (the first 24 sets; the coach is sent the last 24), breaches,
-`startedAt` and the timeline. `servedInPlayer` gives the log the session as it ended.
+`startedAt` and the timeline. `servedInPlayer` gives the log the session as it ended. **The last step runs on**
+(`SessionRun.runsOn`, every kind but a snack): when the session's last step is timed, its planned end does not end
+the session; the run goes to `PlayerPhase.over`, counting `overBy` (pauses left out) until the person finishes, by
+Finish, Next, Done on the wrist or End, each of which ends it as done with `_finishedAt` then. Earlier steps, rests
+and intervals still move on by the clock, so a locked phone never stalls mid-session. Nothing caps the time over. The
+Watch's saved workout holds the real length, which a session's detail and Progress read first; the log's `loggedAt`
+less `startedAt` matches it when the phone finishes the session, and runs late when an end from the wrist reaches a
+suspended phone late. A hold left over time keeps its real seconds (at most 3600).
 
 **A breach** (`BreachFlow`, `BreachBook`). A breach holds the run (`SessionRun.hold`, which Resume cannot lift) and
 opens one panel at a time; a second breach while one is open is dropped (it can break again), except a stop the Watch
@@ -279,9 +286,12 @@ a change.
 set, side; "Get ready" in a lead-in, "Paused"), the next line, and the countdown as a wall-clock `from` and `ends`, or
 the seconds left while paused. The Live Activity draws it with the system's timer text, so it ticks with no update;
 past its stale date it shows the cue's `over` line ("Now: Squat, set 2 of 3 · open Penchant", or "Session done"),
-since a suspended app cannot advance it. In the background the player sets an alert with sound for each step change
+since a suspended app cannot advance it. A last step that runs on carries `runsOn` from before its end, so a
+suspended app still shows it right: the timer counts down to the planned end and then up past it, under "Over time"
+and "finish in Penchant when you stop"; once over, the cue's `ends` is `overSince`. In the background the player sets an alert with sound for each step change
 the clock alone will make in the next 15 minutes (`stepAlerts` over `SessionRun.changesAhead`, stopping at a set,
-which waits for Done, and none while paused), at most 12, scheduled natively under identifiers 7000 to 7011 (7000 to
+which waits for Done, and none while paused; the last step's end, when it runs on, alerts "Time’s up: keep going"
+rather than "Session done"), at most 12, scheduled natively under identifiers 7000 to 7011 (7000 to
 7099 kept for them), cancelled on return, on closing the player and at launch. `liveCue` is what the Watch shows, move
 by move inside a timed step. On iOS the Watch channel's `keepAwake` and `chime` hold the screen on and sound each step
 change (`player_effects.dart`). Exercise names and counts only; the player asks for no permission of its own.
@@ -313,7 +323,9 @@ time, so the iPhone sends its begin and last cue again, and what the watch said 
 held natively (720 readings) and replayed when Dart attaches. Pause and resume are not replayed after a drop. The
 watch checks the stop ceiling itself (`StopCeiling`: 20 s at or over it on at least 3 readings with no gap over 20 s,
 re-armed 10 bpm under, not while paused), fills its screen with a stop, haptics included, and tells the iPhone; it
-never ends the workout by itself. An end is `stopActivity`, then `endCollection` and `finishWorkout` (or
+never ends the workout by itself. The last step's cue has no `next`: past its end the watch shows "Over time", counts
+up from it and offers Done (`overTime` in `TrainViews.swift`), and the iPhone's over-time cue (no countdown, label
+"Over time") gives the session's clock and the same Done, which finishes the session there. An end is `stopActivity`, then `endCollection` and `finishWorkout` (or
 `discardWorkout`: an end at the wrist under 60 s is a mis-tap) once stopped, then the ended message with the summary,
 then `end()`; the ended message also goes as a WatchConnectivity user info, so the iPhone learns of an end made out of
 its reach. Dart sees all of it as `LiveWorkout` (`live_workout.dart`, `liveWorkoutProvider`, null off iOS,
@@ -343,8 +355,17 @@ answers to reach `sessionLogsProvider`, so the request carries them. Otherwise t
 debrief". The reply is `debriefOf(log, messages)`: the first coach message after the log from an `afterSession`
 turn, else the first after it the coach opened itself. Its applied plan changes show as was-and-now rows from
 `ActionOutcome.what`, `was` and `now`, and "Undo these changes" undoes them newest first (`undoOrder`). Today reads
-`debriefWant`: feedback while a log is under `debriefFreshFor` (48 hours) old and nothing was said, a debrief while
-something was said and the coach has not answered since.
+`debriefWant`: feedback while a log is under `debriefFreshFor` (48 hours) old, nothing was said and the coach has not
+written since (once it has, it has looked at the session, and the row goes; `wantsFeedback`, which holds back the
+coach's own turns, reads the same), a debrief while something was said and the coach has not answered since.
+
+**Movement snacks** (`SessionLog.isSnack`: key `snack` or `snack-…`). Plan's "Do one now" plays a snack in the player
+with no Watch. Its log has no `ref` and no snapshot, so nothing may take it for the day's session: the player closes
+on it with a line instead of the debrief; it asks no feedback, debrief or next-morning check and starts no
+`afterSession` turn; standing, medals, the week's counts and the outside-workout match leave it out (`logFacts`,
+`logTimes`); its title comes from `planForKey`. The coach is not sent it (`logs` leaves it out): the server names a
+ref-less log by its day, renders no kind and takes a day's last listed log as the session just done, so a snack
+would read as the day's session. Progress still lists it.
 
 **Structured feedback** (`SessionFeedback`, `lib/train/feedback.dart`; sealed log key `fb` with one-letter keys and
 enum names): `enjoy` 1 to 5; `load` easy, right or hard; up to 12 `[step, feel]` pairs (easy, right, hard, pain); up

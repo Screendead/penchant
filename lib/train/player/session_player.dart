@@ -786,6 +786,17 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
     _engine.close(save: true);
     final NavigatorState navigator = Navigator.of(context);
     _popAbove();
+    // A movement snack has no debrief: nothing asks how it went.
+    if (log.isSnack) {
+      say('${widget.session.plan.title} done');
+      final ModalRoute<Object?>? route = _route;
+      if (route != null && route.isActive) {
+        navigator.removeRoute(route);
+      } else {
+        unawaited(navigator.maybePop());
+      }
+      return;
+    }
     final MaterialPageRoute<void> debrief = MaterialPageRoute<void>(
       settings: RouteSettings(name: '/train/debrief/$id'),
       builder: (BuildContext context) =>

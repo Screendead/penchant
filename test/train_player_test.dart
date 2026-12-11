@@ -168,9 +168,11 @@ void main() {
     rig.live.send(const RemoteCommand(RemoteCommandKind.resume));
     await rig.after(tester, 1);
 
-    // The cool-down it was sent to runs out, and the session saves itself.
-    expect(rig.writes.sessionLogs, isEmpty);
+    // The cool-down it was sent to runs on past its time until Finish.
     await rig.after(tester, 70);
+    expect(rig.writes.sessionLogs, isEmpty);
+    expect(rig.live.ended, isEmpty);
+    await rig.tap(tester, PlayerViews.finishLabel);
     await tester.pumpAndSettle();
 
     final SessionLog log = rig.writes.sessionLogs.values.single;

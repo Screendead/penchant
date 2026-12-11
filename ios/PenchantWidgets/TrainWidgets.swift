@@ -41,6 +41,13 @@ struct TrainSessionWidget: Widget {
 @available(iOS 17.0, *)
 private func stepEnded(_ context: ActivityViewContext<TrainSessionAttributes>) -> Bool {
   context.isStale && context.state.over != nil && !context.state.done
+    && context.state.runsOn != true
+}
+
+// Past the last step's planned end: it runs on until finished in the app.
+@available(iOS 17.0, *)
+private func overTime(_ context: ActivityViewContext<TrainSessionAttributes>) -> Bool {
+  context.isStale && context.state.runsOn == true && !context.state.done
 }
 
 @available(iOS 17.0, *)
@@ -74,7 +81,10 @@ private struct TrainStepLabel: View {
   var body: some View {
     let state = context.state
     VStack(alignment: .leading, spacing: 2) {
-      Text(stepEnded(context) ? "Step over" : (state.detail ?? context.attributes.title))
+      Text(
+        overTime(context)
+          ? (state.left == nil ? "Over time" : "Paused")
+          : stepEnded(context) ? "Step over" : (state.detail ?? context.attributes.title))
         .font(Typeface.text(13))
         .foregroundStyle(Palette.muted)
         .lineLimit(1)
@@ -92,19 +102,24 @@ private struct TrainNextLine: View {
   let context: ActivityViewContext<TrainSessionAttributes>
 
   var body: some View {
-    if let line = stepEnded(context) ? context.state.over.map({ "\($0) · open Penchant" }) : context.state.next,
+    let ended = stepEnded(context)
+    let loud = ended || overTime(context)
+    if let line = ended
+      ? context.state.over.map({ "\($0) · open Penchant" })
+      : overTime(context) ? context.state.over : context.state.next,
       !context.state.done
     {
       Text(line)
-        .font(Typeface.text(13, stepEnded(context) ? .semibold : .regular))
-        .foregroundStyle(stepEnded(context) ? Palette.text : Palette.muted)
+        .font(Typeface.text(13, loud ? .semibold : .regular))
+        .foregroundStyle(loud ? Palette.text : Palette.muted)
         .lineLimit(2)
     }
   }
 }
 
 // The system's timer text from the wall-clock end, so it ticks with no update
-// and stops at zero; the time left while paused; nothing for a set.
+// and stops at zero, or for a last step that runs on, counts down to the end
+// and then up past it; the time left (or over) while paused; nothing for a set.
 @available(iOS 17.0, *)
 private struct TrainCountdown: View {
   let context: ActivityViewContext<TrainSessionAttributes>
@@ -117,6 +132,8 @@ private struct TrainCountdown: View {
         Image(systemName: "checkmark").font(.system(size: size * 0.8, weight: .bold))
       } else if let left = state.left {
         Text(clock(left))
+      } else if state.runsOn == true, let ends = state.ends {
+        Text(ends, style: .timer)
       } else if let ends = state.ends {
         let from = min(state.from ?? ends, ends)
         Text(timerInterval: from...ends, countsDown: true, showsHours: false)

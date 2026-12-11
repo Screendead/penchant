@@ -259,7 +259,8 @@ class _DebriefPageState extends ConsumerState<DebriefPage> {
     ];
     final DebriefAsk? ask = ref.watch(debriefAsksProvider)[widget.logId];
     final bool coachOn = ref.watch(coachCallProvider) != null;
-    final CoachMessage? debrief = debriefOf(session, messages) ?? ask?.reply;
+    final CoachMessage? debrief =
+        debriefOf(session, messages, logs: logs) ?? ask?.reply;
     final bool said = saidAnything(session);
 
     if (_part == null) {

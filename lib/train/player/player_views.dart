@@ -104,6 +104,8 @@ class PlayerViews {
   static const String pauseLabel = 'Pause';
   static const String resumeLabel = 'Resume';
   static const String stopLabel = 'Stop';
+  static const String finishLabel = 'Finish';
+  static const String overTimeWord = 'Over time';
   static const String skipRestLabel = 'Skip rest';
   static const String addRestLabel = '+15 s';
   static const String howToLabel = 'How to do it';
@@ -648,22 +650,29 @@ class PlayerViews {
     final TrainHue hue = _train.phase(phaseOf(step));
     final int at = _run.index;
     final bool lead = _run.phase == PlayerPhase.leadIn;
+    final bool over = _run.over;
+    final Duration overBy = _run.overBy ?? Duration.zero;
     final MoveNow? move = _run.move;
     final bool hold = step.set != null;
     final Duration whole = step.duration ?? Duration.zero;
     final Duration left = lead ? whole : _run.remaining ?? Duration.zero;
     final bool heart = heartCard && pulse != null && !hold;
 
-    // What the big clock counts: a hold up, a move or a step down.
-    final Duration shown = hold
+    // What the big clock counts: a hold up, a move or a step down, and past
+    // the last step's planned time, the time over it up.
+    final Duration shown = over
+        ? overBy
+        : hold
         ? whole - left
         : move != null
         ? (lead ? move.length : move.left)
         : left;
-    final String clock = clockWords(
-      hold ? shown : Duration(seconds: secondsUp(shown)),
-    );
-    final String spoken = hold
+    final String clock = over
+        ? '+${clockWords(shown)}'
+        : clockWords(hold ? shown : Duration(seconds: secondsUp(shown)));
+    final String spoken = over
+        ? '${spokenTime(shown)} over time'
+        : hold
         ? '${spokenTime(shown)} held'
         : '${spokenTime(shown)} left';
 
@@ -780,7 +789,9 @@ class PlayerViews {
 
     final Widget head = PlayerStepHead(
       hue: hue,
-      eyebrow: stepEyebrow(step, move: move),
+      eyebrow: over
+          ? '$overTimeWord · ${durationWords(whole)} planned'
+          : stepEyebrow(step, move: move),
       name: name,
       dose: dose,
     );
@@ -840,7 +851,14 @@ class PlayerViews {
       actions: PlayerActions(
         onBack: hands.previous,
         onSkip: hands.next,
-        main: hold && !lead
+        main: over
+            ? _mainButton(
+                label: finishLabel,
+                hue: hue,
+                icon: const StrokeIcon(DialGlyph.check),
+                onPressed: hands.next,
+              )
+            : hold && !lead
             ? _mainButton(
                 label: stopLabel,
                 hue: hue,

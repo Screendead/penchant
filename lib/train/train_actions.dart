@@ -137,6 +137,12 @@ TrainingProfile movedToWeek(TrainingProfile profile, int week, DateTime now) {
 /// The plan a log's key was served as, rebuilt from the programme with the
 /// profile's kit; null for a key the programme no longer makes.
 SessionPlan? planForKey(String key, TrainingProfile profile) {
+  for (final SessionPlan snack in <SessionPlan>[
+    snackSession(),
+    stairSnackSession(),
+  ]) {
+    if (snack.key == key) return snack;
+  }
   final int mark = key.indexOf(readinessKeyMark);
   final String base = mark < 0 ? key : key.substring(0, mark);
   final int? week = sessionKeyWeek(base);

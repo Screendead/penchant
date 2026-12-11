@@ -202,7 +202,12 @@ void main() {
               as List<Object?>;
       expect(alerts, hasLength(5));
       expect((alerts.first! as Map<Object?, Object?>)['title'], 'Hard pace');
-      expect((alerts.last! as Map<Object?, Object?>)['title'], 'Session done');
+      // The last step runs on past its planned time: its end is not the
+      // session's.
+      expect(
+        (alerts.last! as Map<Object?, Object?>)['title'],
+        'Time’s up: keep going',
+      );
 
       calls.clear();
       rig.t = t0.add(const Duration(seconds: 70));

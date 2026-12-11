@@ -629,10 +629,17 @@ Map<String, Object?> coachTurnRequest({
           },
       ],
     },
+    // A movement snack's log is left out: the server names a log by its day
+    // when it has no ref, reads the kind of none, and takes a day's last
+    // listed log for the session just done, so a snack would read as the
+    // day's session.
     'logs': <Map<String, Object?>>[
       for (final SessionLog l
           in logs
-              .where((SessionLog l) => !l.plannedFor.isBefore(logsFrom))
+              .where(
+                (SessionLog l) =>
+                    !l.isSnack && !l.plannedFor.isBefore(logsFrom),
+              )
               .take(60))
         <String, Object?>{
           'ref': ?l.ref,
