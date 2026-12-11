@@ -21,7 +21,7 @@ import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 import 'package:tracker/writes/what_was_going_on.dart';
 
-// What a tally's + and a tap on a Log-fan wedge record.
+// What a tap on a Log-fan wedge records.
 const int defaultQuantity = 1;
 
 const String removedMessage = 'Activity removed';
