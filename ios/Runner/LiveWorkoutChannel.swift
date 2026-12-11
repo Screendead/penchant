@@ -46,6 +46,7 @@ enum LiveWorkoutChannel {
         case "availability": result("unsupported")
         case "status": result(["t": "s", "st": "idle"])
         case "requestAccess", "start": result(false)
+        case "accessAnswer": result("unasked")
         default: result(nil)
         }
         return
@@ -147,6 +148,13 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
       Task {
         let allowed = await self.authorised()
         await MainActor.run { result(allowed) }
+      }
+    case "accessAnswer":
+      // HealthKit tells an app its share status, never its read status.
+      switch store.authorizationStatus(for: HKObjectType.workoutType()) {
+      case .sharingAuthorized: result("allowed")
+      case .sharingDenied: result("refused")
+      default: result("unasked")
       }
     case "status":
       result(status())

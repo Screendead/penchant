@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -132,9 +134,29 @@ class TrainWatchPage extends ConsumerStatefulWidget {
 }
 
 class _TrainWatchPageState extends ConsumerState<TrainWatchPage> {
-  // What asking Health said this visit; iOS does not say before asking.
+  // Null until the person has answered whether workouts may be shared.
   bool? _allowed;
   bool _asking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_readAnswer());
+  }
+
+  Future<void> _readAnswer() async {
+    final LiveWorkout? live = ref.read(liveWorkoutProvider);
+    if (live == null) return;
+    bool? answer;
+    try {
+      answer = await live.accessAnswer();
+    } catch (_) {
+      return;
+    }
+    if (mounted && _allowed == null && answer != null) {
+      setState(() => _allowed = answer);
+    }
+  }
 
   Future<void> _allowLive(LiveWorkout live) async {
     setState(() => _asking = true);

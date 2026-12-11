@@ -30,7 +30,7 @@ closed. The Health sheet resets the anchors; a store over 30 days old is read ag
 1, of its daily-mood logs, else its momentary emotions (`HealthDays.moodRows`). Insights judges it only from 14 days
 with a log (`withEnoughMood`), floors it at half the SD of the person's daily valence (`FloorRule.ownSpread`; Jack,
 round 16 `mood-floor` A, after Norman 2003) and words it without numbers (`MetricCopy.inWords`: "slightly less
-pleasant", Health's labels for levels). Each change to `readTypes` raises `healthReadTypesVersion`.
+pleasant", Health's labels for levels). Each change to `readTypes` raises `healthReadTypesVersion`. The device keeps the version it last showed the sheet for (`healthAskedVersion`), and `healthAskAgainProvider` (Insights' "Allow new Health data" card, and the sheet `askHealthAgainOnce` shows once a run from Train and the intake) asks only while that is below the current one: HealthKit's `getRequestStatusForAuthorization` can only veto (`unnecessary`), never ask again for a set already asked for, since it says `shouldRequest` for as long as any type stays undetermined and HealthKit never says what was allowed to be read.
 
 **Calendar and Reminders** (iOS, plus the Mac's tag picker below; EventKit, full access asked from a card on Insights, read-only, nothing kept on
 the device or sent anywhere: each open reads again). `ios/Runner/CalendarChannel.swift` gives each timed event's start,

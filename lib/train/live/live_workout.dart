@@ -216,6 +216,10 @@ abstract class LiveWorkout {
   /// where the person turns the Watch on in Train, never at launch.
   Future<bool> requestAccess();
 
+  /// What the person last answered about sharing workouts, without asking:
+  /// null while never asked.
+  Future<bool?> accessAnswer();
+
   /// Makes the Watch app's list of today's sessions the ones in [sessions]
   /// that fall on [now]'s day (snacks left out, 6 at most). [stopBpm] gives
   /// a session's stop ceiling in bpm, [hrMax] what the Watch colours zones
@@ -465,6 +469,9 @@ class FakeLiveWorkout implements LiveWorkout {
 
   @override
   Future<bool> requestAccess() async => access;
+
+  @override
+  Future<bool?> accessAnswer() async => null;
 
   @override
   Future<void> publishToday(
