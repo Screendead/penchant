@@ -52,11 +52,13 @@ Map<String, Object?> coachBodyJson({
       },
   ],
   'fat': <Map<String, Object?>>[
+    // The server refuses the whole request over a figure past its 2 to 60.
     for (final BodyFatEstimate e in <BodyFatEstimate>[?tape, ?scale])
-      <String, Object?>{
-        'pct': _one(e.pct),
-        'date': dayKey(e.at),
-        'method': e.method.name,
-      },
+      if (e.pct >= 2 && e.pct <= 60)
+        <String, Object?>{
+          'pct': _one(e.pct),
+          'date': dayKey(e.at),
+          'method': e.method.name,
+        },
   ],
 };

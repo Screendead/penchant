@@ -301,7 +301,7 @@ change (`player_effects.dart`). Exercise names and counts only; the player asks 
 of the chat, Talk on at once where the device can listen, quick replies ("Too heavy", "Too easy", "Add a set",
 "Something hurts") and a composer; the timers run on under it. Each turn's `TurnAsk.live` is the running session
 (`LiveTurn`, which `SessionEngine` implements): the request carries `live` (the session as served, the step, the
-confirmed sets, the heart rate while Health is shared at its current words, and a breach under way), and
+confirmed sets, the heart rate while Health is shared at words 4 or later, and a breach under way), and
 `swap_exercise` or `adjust_dose` naming its ref, `end_session`, or a `decide` go to the run instead of the coach's
 state. A change touches only the steps ahead: `editLive` rebuilds the changed blocks with `blockForStep`, and
 `SessionRun.revise` keeps the steps done and maps the person's place by part, round, slot, set and side. The ref is
@@ -518,8 +518,9 @@ coach" (`TrainingProfile.coachSeesHealth`) sends the weekly summary (7-day means
 for this week and last, VO2max medians); what else goes depends on the words last agreed to (`coachHealthSeen`): at
 `coachHealthSeriesWords` (2) the daily `steps` and `workoutMinutes` for 14 days; at `coachHealthDetailWords` (3) the
 last 14 days' workouts (type, start, minutes, distance, average heart rate), each log's `heart` and 12 weekly means of
-body mass; at `coachHealthLiveWords` (4, `coachHealthWords`, the current words) `live.hr` and the value of a
-heart-rate breach, live or on a log. Until the person agrees to the current words, the row and Coach's inbox ask once.
+body mass; at `coachHealthLiveWords` (4) `live.hr` and the value of a heart-rate breach, live or on a log; at
+`coachHealthBodyFatWords` (5, `coachHealthWords`, the current words; round 27) a scale's latest body fat as `body.fat`'s
+`scale` entry (Weigh-ins). Until the person agrees to the current words, the row and Coach's inbox ask once.
 Medal distance never goes. "Share habits with your coach" (`coachState.seesHabits`, the same answer as the intake's
 `habits.share`) sends each unarchived, readable habit's name, unit and daily totals for 28 days (`coachHabitShares`),
 never notes, tags, triggers, times, urges or check-ins, and never in a notification; under the words that name them

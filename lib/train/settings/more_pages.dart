@@ -312,17 +312,33 @@ class _TrainAboutPageState extends ConsumerState<TrainAboutPage> {
   late final TextEditingController _year = TextEditingController(
     text: _initial == null ? '' : '${_initial.birthYear}',
   );
-  late final double? _shownKg = ref.read(bodyKgProvider);
-  late final TextEditingController _weight = TextEditingController(
-    text: switch (_shownKg) {
-      null => '',
-      final double kg =>
-        _pounds
-            ? weightNumber((kg / kgPerPound).roundToDouble())
-            : weightNumber(kg),
-    },
-  );
+  double? _shownKg;
+  final TextEditingController _weight = TextEditingController();
+  bool _typed = false;
   bool _saving = false;
+
+  // The latest weigh-in may arrive after the page opens; it fills the field
+  // until something is typed there.
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual<double?>(bodyKgProvider, (_, double? kg) {
+      if (_typed) return;
+      _shownKg = kg;
+      // The controller tells the field; the Save button reads it on build.
+      _weight.text = switch (kg) {
+        null => '',
+        final double kg =>
+          _pounds
+              ? weightNumber((kg / kgPerPound).roundToDouble())
+              : weightNumber(kg),
+      };
+      if (_listening) setState(() {});
+    }, fireImmediately: true);
+    _listening = true;
+  }
+
+  bool _listening = false;
 
   @override
   void dispose() {
@@ -439,7 +455,7 @@ class _TrainAboutPageState extends ConsumerState<TrainAboutPage> {
             suffixText: _pounds ? 'lb' : 'kg',
             errorText: _weightOk ? null : TrainAboutPage.weightError(_pounds),
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _typed = true),
         ),
         const SettingsFoot(TrainAboutPage.weightFoot),
         const SizedBox(height: DialSpace.s),

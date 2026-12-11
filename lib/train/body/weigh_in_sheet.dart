@@ -93,11 +93,25 @@ class _WeighInSheetState extends ConsumerState<WeighInSheet> {
   late final WeighIn? _was = widget.editing?.entry;
   late DateTime _at = _was?.at ?? _minute(clock.now());
   late final TextEditingController _kg = TextEditingController(
-    text: switch (_was?.kg ?? ref.read(bodyKgProvider)) {
+    text: switch (_was?.kg) {
       null => '',
       final double kg => weighNumber(kg, pounds: _pounds),
     },
   );
+  bool _typed = false;
+
+  // A new weigh-in starts at the latest weight, which may arrive after the
+  // sheet opens, until something is typed.
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editing != null) return;
+    ref.listenManual<double?>(bodyKgProvider, (_, double? kg) {
+      if (_typed || kg == null) return;
+      _kg.text = weighNumber(kg, pounds: _pounds);
+    }, fireImmediately: true);
+  }
+
   late final Map<Tape, TextEditingController> _tape =
       <Tape, TextEditingController>{
         for (final Tape t in Tape.values)
@@ -308,7 +322,7 @@ class _WeighInSheetState extends ConsumerState<WeighInSheet> {
               suffixText: _pounds ? 'lb' : 'kg',
               errorText: kgOk ? null : WeighInWords.weightError(_pounds),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _typed = true),
           ),
           const SizedBox(height: DialSpace.s),
           TrainCard(

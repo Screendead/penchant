@@ -93,7 +93,9 @@ made elsewhere), Settings (a `select` on email and guest status), and Today's `g
 guest leaves `userProvider`'s `User` anonymous, so guest checks ask `Account.isGuest`; the chain stays on
 `userProvider`.
 
-**Query bounds.** Day and graph queries are bounded by their date window; Today follows the last 100 days of meals
+**Query bounds.** Day and graph queries are bounded by their date window, but for weigh-ins, which are listened to
+whole by owner while a screen or Train's notices need them (a few hundred small documents in years; `training.md`,
+Weigh-ins); Today follows the last 100 days of meals
 (`mealLogDays`, for someone with coach state) and Train's logs of `sessionLogDays`; history pages 50 at a time
 (`ViceActivityHistoryPage.pageSize`, plus one to learn whether older entries exist); the calendar sheet reads one
 month for its dots (the day query's shape and index); the editor listens to its one document; Manage Data counts each

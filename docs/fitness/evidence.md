@@ -1415,8 +1415,9 @@ menopause: §9.3.
 ## 14. Could not source (left out, or labelled as judgement above)
 
 **Body composition**
-- The text of NHRC reports 84-11 and 84-29 was not re-read for §8.1: the equations are DoD Instruction 1308.3's and
-  the "3 to 4 points" is the figure usually quoted for them.
+- The text of NHRC reports 84-11 and 84-29 was not re-read for §8.1: the six coefficients were checked against a
+  secondary statement of the inch formulas (calculator.net's body fat calculator, which also gives the metric form;
+  the two agree within half a point), and the "3 to 4 points" is the figure usually quoted for them.
 
 **Intensity, bounds and the Watch**
 - Primary standard errors for Tanaka, Gellish and Gulati; Garber 2011's intensity table itself (other summaries give

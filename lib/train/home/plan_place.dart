@@ -54,6 +54,8 @@ class PlanPlace extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<TrainHome?> value = ref.watch(trainHomeProvider);
     final TrainHome? home = value.value;
+    // Watched, so the weigh-ins are loaded by the time the card is tapped.
+    final double? bodyKg = ref.watch(bodyKgProvider);
     final ProgrammePlace? at = home?.programme;
 
     Widget page(List<Widget> children) => TrainScaffold(
@@ -391,7 +393,7 @@ class PlanPlace extends ConsumerWidget {
                             home.profile,
                             strengthDay: strengthDay,
                             intake: ref.read(coachStateProvider).value?.intake,
-                            bodyKg: ref.read(bodyKgProvider),
+                            bodyKg: bodyKg,
                           ),
                         ),
                       ),

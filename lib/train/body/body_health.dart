@@ -62,8 +62,8 @@ final bodyHealthProvider = FutureProvider.autoDispose<BodyHealth>((ref) async {
       fatPct: <DateTime, double>{
         for (final DailyOutcome v in read.values)
           if (v.metricId == HealthMetric.bodyFatPercentage.id &&
-              v.value > 0.02 &&
-              v.value < 0.7)
+              v.value >= 0.02 &&
+              v.value <= 0.6)
             v.date: v.value * 100,
       },
     );
