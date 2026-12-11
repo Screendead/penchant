@@ -63,28 +63,69 @@ List<double> commonWeights(Equipment which, {required bool pounds}) =>
       ],
     };
 
-/// One tap for a dumbbell set by a dial: its name and its weights.
-typedef DialSet = ({String name, List<double> weights});
+/// How a rack is made up, as the editor's chips offer it.
+enum LoadsMode { adjustable, plates, fixed }
 
-List<double> _steps(double from, double to, double by) => <double>[
-  for (double w = from; w <= to + 1e-9; w += by) w,
+/// Common adjustable sets, one tap each, in the unit they are sold in.
+List<({String name, DialRange range})> dialPresets({required bool pounds}) =>
+    pounds
+    ? const <({String name, DialRange range})>[
+        (name: '5 to 25 lb in 2.5s', range: (from: 5, to: 25, by: 2.5)),
+        (name: '5 to 50 lb in 5s', range: (from: 5, to: 50, by: 5)),
+        (name: '10 to 90 lb in 5s', range: (from: 10, to: 90, by: 5)),
+      ]
+    : const <({String name, DialRange range})>[
+        (name: '2 to 24 kg in 2s', range: (from: 2, to: 24, by: 2)),
+        (name: '2.5 to 25 kg in 2.5s', range: (from: 2.5, to: 25, by: 2.5)),
+        (name: '5 to 40 kg in 2.5s', range: (from: 5, to: 40, by: 2.5)),
+      ];
+
+/// Steps an adjustable implement's increment can take, in the person's
+/// unit.
+List<double> dialIncrements({required bool pounds}) => pounds
+    ? const <double>[1, 2, 2.5, 3, 5, 10]
+    : const <double>[0.5, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5];
+
+/// Lightest settings offered for an adjustable implement, in the person's
+/// unit: halves to 50 kg or 100 lb.
+List<double> dialStarts({required bool pounds}) => <double>[
+  for (int i = 1; i <= (pounds ? 200 : 100); i++) i / 2,
 ];
 
-/// The common dial sets, in the unit they are sold in.
-List<DialSet> dialSets({required bool pounds}) => pounds
-    ? <DialSet>[
-        (
-          name: '5 to 52.5 lb',
-          weights: <double>[..._steps(5, 25, 2.5), ..._steps(30, 50, 5), 52.5],
-        ),
-        (name: '5 to 50 lb in 5s', weights: _steps(5, 50, 5)),
-        (name: '10 to 90 lb in 5s', weights: _steps(10, 90, 5)),
-      ]
-    : <DialSet>[
-        (name: '2 to 24 kg in 2s', weights: _steps(2, 24, 2)),
-        (name: '2.5 to 25 kg in 2.5s', weights: _steps(2.5, 25, 2.5)),
-        (name: '5 to 40 kg in 2.5s', weights: _steps(5, 40, 2.5)),
-      ];
+/// [shown] (in one unit, any unit) with its top moved onto a setting: from
+/// one step above its lightest to the most a list holds, and no heavier
+/// than [maxShown].
+DialRange snapRange(DialRange shown, {required double maxShown}) {
+  final int from = (shown.from * 100).round();
+  final int by = (shown.by * 100).round();
+  if (by <= 0) return shown;
+  final int most = ((maxShown * 100).round() - from) ~/ by;
+  final int steps = (((shown.to * 100).round() - from) / by).round().clamp(
+    1,
+    (maxListWeights - 1).clamp(1, most < 1 ? 1 : most),
+  );
+  return (from: shown.from, to: (from + steps * by) / 100, by: shown.by);
+}
+
+/// Every setting of [shown], in the same unit: its lightest, then one step
+/// at a time to its heaviest, at most [maxListWeights].
+List<double> rangeSettings(DialRange shown) {
+  final int from = (shown.from * 100).round();
+  final int to = (shown.to * 100).round();
+  final int by = (shown.by * 100).round();
+  if (by <= 0 || from <= 0) return const <double>[];
+  return <double>[
+    for (int c = from, i = 0; c <= to && i < maxListWeights; c += by, i++)
+      c / 100,
+  ];
+}
+
+/// [range] (kilograms) in the person's unit.
+DialRange shownRange(DialRange range, {required bool pounds}) => (
+  from: shownLoad(range.from, pounds: pounds, fine: true),
+  to: shownLoad(range.to, pounds: pounds, fine: true),
+  by: shownLoad(range.by, pounds: pounds, fine: true),
+);
 
 /// What the editor holds while the person works: both ways of loading at
 /// once, so switching between them loses nothing until Save.
@@ -96,6 +137,9 @@ class LoadsDraft {
     required this.plateRows,
     required this.weights,
     required this.count,
+    this.dial = false,
+    this.range = const (from: 2, to: 24, by: 2),
+    this.rangeWeights = const <double>[],
   });
 
   /// Plates on handles; otherwise fixed weights.
@@ -109,13 +153,56 @@ class LoadsDraft {
   /// Fixed weights, in kilograms, ascending.
   final List<double> weights;
 
-  /// How many of each fixed weight: 1 or 2.
+  /// How many of each fixed weight or adjustable implement: 1 or 2.
   final int count;
+
+  /// Not on plates: an adjustable implement's [range] rather than fixed
+  /// [weights].
+  final bool dial;
+
+  /// The adjustable range, in kilograms.
+  final DialRange range;
+
+  /// The range's settings, in kilograms, worked out in the unit it was
+  /// entered in.
+  final List<double> rangeWeights;
+
+  LoadsMode get mode => plates
+      ? LoadsMode.plates
+      : dial
+      ? LoadsMode.adjustable
+      : LoadsMode.fixed;
+
+  LoadsDraft withMode(LoadsMode mode) => copyWith(
+    plates: mode == LoadsMode.plates,
+    dial: mode == LoadsMode.adjustable,
+  );
+
+  /// The adjustable range set to [shown], in the person's unit, its top
+  /// moved onto a setting.
+  LoadsDraft withRange(DialRange shown, {required bool pounds}) {
+    final DialRange snapped = snapRange(
+      shown,
+      maxShown: shownLoad(maxRackKg, pounds: pounds, fine: true),
+    );
+    return copyWith(
+      plates: false,
+      dial: true,
+      range: (
+        from: kgOf(snapped.from, pounds: pounds),
+        to: kgOf(snapped.to, pounds: pounds),
+        by: kgOf(snapped.by, pounds: pounds),
+      ),
+      rangeWeights: <double>[
+        for (final double w in rangeSettings(snapped)) kgOf(w, pounds: pounds),
+      ],
+    );
+  }
 
   /// The draft a rack reopens as, or a starting point for [which] in the
   /// person's unit.
   factory LoadsDraft.of(Rack? rack, Equipment which, {required bool pounds}) {
-    final LoadsDraft fresh = LoadsDraft(
+    final LoadsDraft blank = LoadsDraft(
       plates: which == Equipment.dumbbells,
       handles: 2,
       handleKg: kgOf(pounds ? 5 : 2, pounds: pounds),
@@ -129,6 +216,9 @@ class LoadsDraft {
       weights: const <double>[],
       count: which == Equipment.dumbbells ? 2 : 1,
     );
+    final LoadsDraft fresh = blank
+        .withRange(dialPresets(pounds: pounds).first.range, pounds: pounds)
+        .copyWith(plates: blank.plates, dial: false);
     return switch (rack) {
       PlateRack(:final int handles, :final double handleKg) => fresh.copyWith(
         plates: true,
@@ -137,6 +227,14 @@ class LoadsDraft {
         plateRows: <Plates>[...rack.plates]
           ..sort((Plates a, Plates b) => a.kg.compareTo(b.kg)),
       ),
+      ListRack(:final int count, range: final DialRange range) =>
+        fresh.copyWith(
+          plates: false,
+          dial: true,
+          range: range,
+          rangeWeights: <double>[...rack.weights]..sort(),
+          count: count,
+        ),
       ListRack(:final int count) => fresh.copyWith(
         plates: false,
         weights: <double>[...rack.weights]..sort(),
@@ -153,6 +251,9 @@ class LoadsDraft {
     List<Plates>? plateRows,
     List<double>? weights,
     int? count,
+    bool? dial,
+    DialRange? range,
+    List<double>? rangeWeights,
   }) => LoadsDraft(
     plates: plates ?? this.plates,
     handles: handles ?? this.handles,
@@ -160,6 +261,9 @@ class LoadsDraft {
     plateRows: plateRows ?? this.plateRows,
     weights: weights ?? this.weights,
     count: count ?? this.count,
+    dial: dial ?? this.dial,
+    range: range ?? this.range,
+    rangeWeights: rangeWeights ?? this.rangeWeights,
   );
 
   /// [plateRows] with [kg]'s count set to [count].
@@ -200,26 +304,11 @@ class LoadsDraft {
       ? this
       : copyWith(weights: <double>[...weights, _centi(kg)]..sort());
 
-  /// The fixed weights exactly [set] (kilograms), a pair of each.
-  LoadsDraft withWeights(List<double> set) => copyWith(
-    weights: <double>{for (final double w in set) _centi(w)}.toList()..sort(),
-    count: 2,
-  );
-
   /// The draft as it would be saved: plate rows at 0 left out, since a
   /// stored row of none makes the whole rack unreadable. Null when it makes
   /// no load, so the kit goes back to any load rather than to none.
   Rack? get rack {
-    final Rack candidate = plates
-        ? PlateRack(
-            handleKg: _centi(handleKg),
-            handles: handles,
-            plates: <Plates>[
-              for (final Plates p in plateRows)
-                if (p.count > 0) (kg: _centi(p.kg), count: p.count),
-            ],
-          )
-        : ListRack(weights: weights, count: count);
+    final Rack candidate = shownRack;
     if (rackLoads(candidate).isEmpty) return null;
     // Only what reads back whole is saved.
     return Rack.fromJson(candidate.toJson());
@@ -235,6 +324,8 @@ class LoadsDraft {
               if (p.count > 0) (kg: _centi(p.kg), count: p.count),
           ],
         )
+      : dial
+      ? ListRack(weights: rangeWeights, count: count, range: range)
       : ListRack(weights: weights, count: count);
 }
 
@@ -336,8 +427,9 @@ LoadsView loadsView(LoadsDraft draft, Equipment which, {required bool pounds}) {
       pairNote: !dumbbells || one.isEmpty
           ? null
           : draft.count < 2
-          ? 'With one of each there is no pair, so exercises with a '
-                'dumbbell in each hand get no load set.'
+          ? '${draft.dial ? 'With only one' : 'With one of each'} there is '
+                'no pair, so exercises with a dumbbell in each hand get no '
+                'load set.'
           : 'For anything that takes one in each hand.',
       topPlates: const <double>[],
     );
@@ -426,6 +518,16 @@ String? rackSummary(Rack? rack, Equipment which, {required bool pounds}) {
   final String range = one.length == 1
       ? w(one.first)
       : '${w(one.first)} to ${w(one.last)}';
+  if (rack case ListRack(range: final DialRange r)) {
+    final DialRange shown = shownRange(r, pounds: pounds);
+    final String set = one.length == 1
+        ? range
+        : '${weightNumber(one.first)} to ${w(one.last)} in '
+              '${weightNumber(shown.by)}s';
+    return which == Equipment.dumbbells && rack.count == 2
+        ? 'A pair, $set'
+        : set;
+  }
   if (rack is ListRack) {
     final String list = one.length <= 4
         ? '${_join(<String>[for (final double v in one) weightNumber(v)])} $unit'

@@ -159,7 +159,9 @@ given when the session is placed, unique on its day, and never reused.
   made up, so the editor reopens as it was left. `{"db": Rack, "kb": Rack}`, each optional. A `Rack` is
   `{"t": "plates", "h": <handle kg>, "n": <handles, 1 or 2>, "p": [[<plate kg>, <how many plates>], ...]}` (at most 12
   plate sizes, at most 40 plates of a size) or `{"t": "list", "n": <how many of each, 1 or 2>, "w": [<kg>, ...]}` (at
-  most 40). All weights in kg to 0.01, whatever unit the editor shows.
+  most 40), which for an adjustable implement also holds `"r": [<lightest kg>, <heaviest kg>, <step kg>]`. Loads come
+  from `w` alone; `r` only reopens the editor as a range, and one that will not read is dropped, keeping `w`. All
+  weights in kg to 0.01, whatever unit the editor shows.
 - **What a rack can be set to** (`lib/train/loads.dart`, pure): `rackLoads(rack, {together})`, ascending and unique,
   at most 200 kg. For `plates`, a handle carries plates in pairs (one each end): one implement may use every pair; two
   implements at the same load (`together: 2`, which needs `n` 2) share them. For `list`, `together: 2` needs `n` 2.
@@ -173,8 +175,8 @@ given when the session is placed, unique on its day, and never reused.
   `load` with the two nearest in the hint ("Goblet squat: 8 kg is not a load the kit makes; nearest 7.5 or 10 kg").
   `adjust_dose` takes `kg` too; it is checked against the step itself when the request holds the session.
 - **In a session** (`SessionRun`, `lib/train/player/session_run.dart`) a set's load steps through the item's list
-  (2.5 kg or 5 lb steps when there is none), starting at the step's `kg`, else the last logged load for the variant
-  moved to the nearest in the list. The player Start opens today does not use it yet and steps 2.5 kg or 5 lb from the
+  (2.5 kg or 5 lb steps when there is none), starting at the step's `kg`, else the last logged load for the variant,
+  either moved to the nearest in the list (a step planned before the kit changed may hold a load it cannot make). The player Start opens today does not use it yet and steps 2.5 kg or 5 lb from the
   last load.
 - **A logged set can be corrected**: `SessionLog.withResults` and `updateSessionLog`.
 

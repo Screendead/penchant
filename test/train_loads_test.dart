@@ -143,6 +143,16 @@ void main() {
       ]) {
         expect(Rack.fromJson(bad), isNull, reason: '$bad');
       }
+      final ListRack keptList =
+          Rack.fromJson(<String, Object?>{
+                't': 'list',
+                'n': 2,
+                'w': <Object?>[3, 4.5, 6],
+                'r': <Object?>[6, 3, 1.5],
+              })!
+              as ListRack;
+      expect(keptList.range, isNull);
+      expect(rackLoads(keptList), <double>[3, 4.5, 6]);
       final KitLoads half = KitLoads.fromJson(<String, Object?>{
         'db': 7,
         'kb': <String, Object?>{
@@ -231,6 +241,8 @@ void main() {
       expect(nextLoad(loads, 9.5, up: true), isNull);
       expect(nextLoad(loads, 2, up: false), isNull);
       expect(startingLoad(loads, stepKg: 7, lastKg: 4.5), 7);
+      expect(startingLoad(loads, stepKg: 8.4, lastKg: 4.5), 9.5);
+      expect(startingLoad(const <double>[], stepKg: 8.4), 8.4);
       expect(startingLoad(loads, lastKg: 10), 9.5);
       expect(startingLoad(const <double>[], lastKg: 10), 10);
       expect(startingLoad(loads), isNull);

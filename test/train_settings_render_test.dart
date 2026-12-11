@@ -221,10 +221,36 @@ final Map<String, _Case> _cases = <String, _Case>{
   'loads-list': _case(const LoadsEditorPage(kit: Equipment.kettlebell)),
   'loads-dial': _case(
     const LoadsEditorPage(kit: Equipment.dumbbells),
+    profile: _profile(
+      kit: KitLoads(
+        db: ListRack(
+          weights: <double>[for (int i = 0; i < 15; i++) 3 + 1.5 * i],
+          count: 2,
+          range: (from: 3, to: 24, by: 1.5),
+        ),
+        kb: _bells,
+      ),
+    ),
+  ),
+  'loads-dial-pick': _case(
+    const LoadsEditorPage(kit: Equipment.dumbbells),
     act: (WidgetTester tester) async {
-      await _tap(tester, find.text(LoadsEditorPage.fixedMode));
-      await _tap(tester, find.text('2 to 24 kg in 2s'));
+      await _tap(tester, find.text(LoadsEditorPage.adjustableMode));
+      await _tap(tester, find.text('2.5 to 25 kg in 2.5s'));
     },
+  ),
+  'kit-dial': _case(
+    const TrainKitPage(),
+    profile: _profile(
+      kit: KitLoads(
+        db: ListRack(
+          weights: <double>[for (int i = 0; i < 15; i++) 3 + 1.5 * i],
+          count: 2,
+          range: (from: 3, to: 24, by: 1.5),
+        ),
+        kb: _bells,
+      ),
+    ),
   ),
   'schedule': _case(const TrainSchedulePage()),
   'coach': _case(const TrainCoachSettingsPage()),

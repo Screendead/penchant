@@ -36,8 +36,14 @@ class LoadsEditorPage extends ConsumerStatefulWidget {
   final ValueChanged<Rack?>? onDone;
 
   static const String eyebrow = 'Kit and loads';
-  static const String platesMode = 'Plates on handles';
-  static const String fixedMode = 'Fixed weights';
+  static const String adjustableMode = 'Adjustable';
+  static const String platesMode = 'Plates';
+  static const String fixedMode = 'Fixed';
+  static const String rangeLabel = 'Its settings';
+  static String lightest(String unit) => 'Lightest, $unit';
+  static String heaviest(String unit) => 'Heaviest, $unit';
+  static String increment(String unit) => 'Goes up in, $unit';
+  static const String presetsLabel = 'Or a common set';
   static const String handlesLabel = 'Handles';
   static const String howMany = 'How many';
   static String eachWeighs(String unit) => 'Each weighs, $unit';
@@ -47,7 +53,6 @@ class LoadsEditorPage extends ConsumerStatefulWidget {
   static const String addPlateTitle = 'Add a plate size';
   static const String otherPlate = 'Another size';
   static const String plateLabel = 'Each plate weighs';
-  static const String dialLabel = 'Set by a dial';
   static String whichLabel(String unit) => 'Which do you have? $unit';
   static const String otherWeight = 'Another weight';
   static const String otherWeightTitle = 'Another weight';
@@ -232,14 +237,15 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
         onPressed: _saving ? null : () => _save(rack),
       ),
       children: <Widget>[
-        TrainChoiceChips<bool>(
-          options: const <(bool, String)>[
-            (true, LoadsEditorPage.platesMode),
-            (false, LoadsEditorPage.fixedMode),
+        TrainChoiceChips<LoadsMode>(
+          options: const <(LoadsMode, String)>[
+            (LoadsMode.adjustable, LoadsEditorPage.adjustableMode),
+            (LoadsMode.plates, LoadsEditorPage.platesMode),
+            (LoadsMode.fixed, LoadsEditorPage.fixedMode),
           ],
-          selected: <bool>{_draft.plates},
+          selected: <LoadsMode>{_draft.mode},
           even: true,
-          onTap: (bool plates) => _set(_draft.copyWith(plates: plates)),
+          onTap: (LoadsMode mode) => _set(_draft.withMode(mode)),
         ),
         settingsGap,
         AnimatedSwitcher(
@@ -251,10 +257,14 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
             children: <Widget>[...previous, ?current],
           ),
           child: KeyedSubtree(
-            key: ValueKey<bool>(_draft.plates),
+            key: ValueKey<LoadsMode>(_draft.mode),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _draft.plates ? _plates(train) : _fixed(train),
+              children: switch (_draft.mode) {
+                LoadsMode.adjustable => _adjustable(),
+                LoadsMode.plates => _plates(train),
+                LoadsMode.fixed => _fixed(train),
+              },
             ),
           ),
         ),
@@ -306,6 +316,90 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
         ],
       ],
     );
+  }
+
+  List<Widget> _adjustable() {
+    final DialRange shown = shownRange(_draft.range, pounds: _pounds);
+    final double maxShown = shownLoad(maxRackKg, pounds: _pounds, fine: true);
+    void setRange(DialRange next) =>
+        _set(_draft.withRange(next, pounds: _pounds));
+    int at(List<double> values, double v) =>
+        values.indexWhere((double x) => (x - v).abs() < 1e-6);
+    final List<double> starts = _with(dialStarts(pounds: _pounds), shown.from);
+    final List<double> bys = _with(dialIncrements(pounds: _pounds), shown.by);
+    final double most = snapRange((
+      from: shown.from,
+      to: maxShown,
+      by: shown.by,
+    ), maxShown: maxShown).to;
+    final List<double> tops = <double>[
+      for (final double w in rangeSettings((
+        from: shown.from,
+        to: most,
+        by: shown.by,
+      )).skip(1))
+        w,
+    ];
+    final List<({String name, DialRange range})> presets = dialPresets(
+      pounds: _pounds,
+    );
+    bool matches(DialRange r) =>
+        (r.from - shown.from).abs() < 1e-6 &&
+        (r.to - shown.to).abs() < 1e-6 &&
+        (r.by - shown.by).abs() < 1e-6;
+    return <Widget>[
+      const TrainSectionLabel(LoadsEditorPage.rangeLabel),
+      TrainCard(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: TrainRows(
+          inset: 16,
+          children: <Widget>[
+            TrainStepperRow(
+              label: LoadsEditorPage.lightest(_unit),
+              values: <String>[for (final double v in starts) weightNumber(v)],
+              index: at(starts, shown.from),
+              onChanged: (int i) =>
+                  setRange((from: starts[i], to: shown.to, by: shown.by)),
+            ),
+            if (tops.isNotEmpty)
+              TrainStepperRow(
+                label: LoadsEditorPage.heaviest(_unit),
+                values: <String>[for (final double v in tops) weightNumber(v)],
+                index: at(tops, shown.to).clamp(0, tops.length - 1),
+                onChanged: (int i) =>
+                    setRange((from: shown.from, to: tops[i], by: shown.by)),
+              ),
+            TrainStepperRow(
+              label: LoadsEditorPage.increment(_unit),
+              values: <String>[for (final double v in bys) weightNumber(v)],
+              index: at(bys, shown.by),
+              onChanged: (int i) =>
+                  setRange((from: shown.from, to: shown.to, by: bys[i])),
+            ),
+            if (_dumbbells)
+              TrainStepperRow(
+                label: LoadsEditorPage.howMany,
+                values: const <String>['1', '2'],
+                index: _draft.count - 1,
+                onChanged: (int i) => _set(_draft.copyWith(count: i + 1)),
+              ),
+          ],
+        ),
+      ),
+      settingsGap,
+      const TrainSectionLabel(LoadsEditorPage.presetsLabel),
+      TrainChoiceChips<int>(
+        options: <(int, String)>[
+          for (int i = 0; i < presets.length; i++) (i, presets[i].name),
+        ],
+        selected: <int>{
+          for (int i = 0; i < presets.length; i++)
+            if (matches(presets[i].range)) i,
+        },
+        dense: true,
+        onTap: (int i) => setRange(presets[i].range),
+      ),
+    ];
   }
 
   List<Widget> _plates(TrainColors train) {
@@ -398,30 +492,7 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
         shownLoad(kg, pounds: _pounds, fine: true),
     };
     final List<double> shown = <double>{...common, ...chosen}.toList()..sort();
-    final List<DialSet> sets = dialSets(pounds: _pounds);
-    bool matches(DialSet set) =>
-        set.weights.length == chosen.length &&
-        set.weights.every(chosen.contains);
     return <Widget>[
-      if (_dumbbells) ...<Widget>[
-        const TrainSectionLabel(LoadsEditorPage.dialLabel),
-        TrainChoiceChips<int>(
-          options: <(int, String)>[
-            for (int i = 0; i < sets.length; i++) (i, sets[i].name),
-          ],
-          selected: <int>{
-            for (int i = 0; i < sets.length; i++)
-              if (matches(sets[i])) i,
-          },
-          dense: true,
-          onTap: (int i) => _set(
-            _draft.withWeights(<double>[
-              for (final double w in sets[i].weights) kgOf(w, pounds: _pounds),
-            ]),
-          ),
-        ),
-        settingsGap,
-      ],
       TrainSectionLabel(LoadsEditorPage.whichLabel(_unit)),
       TrainChoiceChips<double>(
         options: <(double, String)>[

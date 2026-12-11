@@ -83,11 +83,26 @@ sealed class Rack {
           if (kg == null) return null;
           weights.add(kg);
         }
-        return ListRack(count: n, weights: weights);
+        return ListRack(count: n, weights: weights, range: _range(m['r']));
     }
     return null;
   }
 }
+
+// An unreadable range is dropped and the list kept: the weights are what
+// loads come from, the range only how the editor reopens.
+DialRange? _range(Object? value) {
+  if (value is! List || value.length != 3) return null;
+  final double? from = _weight(value[0]);
+  final double? to = _weight(value[1]);
+  final double? by = _weight(value[2]);
+  if (from == null || to == null || by == null || to < from) return null;
+  return (from: from, to: to, by: by);
+}
+
+/// An adjustable implement's lightest and heaviest setting and the step
+/// between settings, as the person entered them, in kilograms.
+typedef DialRange = ({double from, double to, double by});
 
 /// Plates of one size: each weighs [kg], and there are [count] of them.
 typedef Plates = ({double kg, int count});
@@ -120,19 +135,25 @@ final class PlateRack extends Rack {
 }
 
 /// Weights that come whole (selector dumbbells, fixed pairs, kettlebells):
-/// [count] of each of [weights].
+/// [count] of each of [weights]. [range] is set when the weights are an
+/// adjustable implement's settings, so the editor reopens as a range; the
+/// loads still come from [weights] alone, which a build without ranges
+/// reads as it always did.
 final class ListRack extends Rack {
-  const ListRack({required this.weights, this.count = 1});
+  const ListRack({required this.weights, this.count = 1, this.range});
 
   @override
   final int count;
   final List<double> weights;
+  final DialRange? range;
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
     't': 'list',
     'n': count,
     'w': <double>[for (final double w in weights) _kg(_centi(w))],
+    if (range case final DialRange r)
+      'r': <double>[_kg(_centi(r.from)), _kg(_centi(r.to)), _kg(_centi(r.by))],
   };
 }
 
@@ -236,12 +257,13 @@ List<double> nearestLoads(List<double> loads, double kg) {
 }
 
 /// The load a set starts at: the step's own, else the last one logged for
-/// the exercise moved to the nearest of [loads] (as logged when [loads] is
-/// empty); null when neither is known.
+/// the exercise, moved to the nearest of [loads] (as given when [loads] is
+/// empty); null when neither is known. A step's load is moved too, since it
+/// may have been planned before the kit changed.
 double? startingLoad(List<double> loads, {double? stepKg, double? lastKg}) {
-  if (stepKg != null) return stepKg;
-  if (lastKg == null) return null;
-  return nearestLoad(loads, lastKg) ?? lastKg;
+  final double? kg = stepKg ?? lastKg;
+  if (kg == null) return null;
+  return nearestLoad(loads, kg) ?? kg;
 }
 
 /// [kg] as the person reads it: kilograms as stored, to 0.01, or pounds to
