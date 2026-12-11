@@ -1448,6 +1448,18 @@ possible to estimate (or better: calculate) bodyfat percentage?"
 - **A second person will use the app** on her own iPhone and account; Jack is adding the phone to his team. She has
   agreed to the coach's no-doctor-talk terms, so the coach's opening lines hold for her as written and no acceptance
   step is built. Her equipment is entered again on her phone; nothing shares kit between accounts.
+- **Built and installed (2026-12-11, build 2256 on Jack's iPhone and Mac and the second person's iPhone):** 1B (#425),
+  the coach's dated answers, `mark_stale`, the re-ask notification and `log_habit` (#426), dated weigh-ins with the
+  graph, body fat as an estimate and `log_weight` (#428; all three coach tools under `train6`), 4B (#423), and Sign in
+  with Apple (#427; Jack did its console steps). None has had real use yet. An existing email account must link Apple
+  from Account Settings before anyone taps "Continue with Apple", or that Apple ID gets a second, empty account.
+- **App Check is enforced** (2026-12-11) on Cloud Firestore, Cloud Storage and Authentication (Jack, in the console)
+  and on every callable (#424). Every device in use was accepted once each app was quit and reopened; the record and
+  the lessons are in `ideas/release-blockers/backend-hardening.md`.
+- **Still owed:** the coach's self-research design (a pitch, nothing built); the Dependabot alerts and PRs; raising
+  with Jack the CLAUDE.md lines that have gone stale (`coachStateVersion`, the Train caps, `monthlySummaries`'
+  fields, Catch up, the Health wording that now covers a scale's body fat); whether "Do one now" and Today's Start
+  stay beside the Log button's Workout wedge; and whether `coachStateVersion` should rise for `intake.stale`.
 
 ## Calls waiting on Jack (UNDECIDED)
 
