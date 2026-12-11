@@ -1,15 +1,24 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/tokens.dart';
 
 // Apple's Human Interface Guidelines allow a Sign in with Apple button only in
 // black or white, logo and title the same colour; the shape, size and title
-// font may follow the app. The logo is the Apple glyph of the system font.
-const String _appleLogo = '';
+// font may follow the app. The logo is the Apple glyph (U+F8FF) of the system
+// font, which the app's fonts lack.
+const String _appleLogo = '\u{F8FF}';
 
-const TextStyle _system = TextStyle(
+const TextStyle _logo = TextStyle(
   fontFamily: 'CupertinoSystemText',
   fontFamilyFallback: <String>['.AppleSystemUIFont'],
-  fontWeight: FontWeight.w600,
+  fontSize: 19,
   height: 1,
+);
+
+const TextStyle _title = TextStyle(
+  fontFamily: DialFonts.text,
+  fontWeight: FontWeight.w600,
+  fontSize: 16,
+  height: 1.2,
 );
 
 // Full width, as tall as the sign-in screen's primary button: black on a light
@@ -60,17 +69,14 @@ class AppleSignInButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 ExcludeSemantics(
-                  child: Text(
-                    _appleLogo,
-                    style: _system.copyWith(fontSize: 19, color: ink),
-                  ),
+                  child: Text(_appleLogo, style: _logo.copyWith(color: ink)),
                 ),
                 const SizedBox(width: 7),
                 Flexible(
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: _system.copyWith(fontSize: 17, color: ink),
+                    style: _title.copyWith(color: ink),
                   ),
                 ),
               ],
