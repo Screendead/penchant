@@ -1421,6 +1421,34 @@ Round 26 (`docs/pitch/round-26/index.html`).
 - **Not started: the coach researching for itself.** Jack asked for it with the photos ("I know that's a big ask to be able
   to do that safely and sensibly"); Claude owes him a design to decide on before any of it is built.
 
+## Jack's calls, feedback on the one app (2026-12-11)
+
+Round 27 (`docs/pitch/round-27/index.html`). "1B 2B 3A 4B -- but also log weight with dates and graph over time. is it
+possible to estimate (or better: calculate) bodyfat percentage?"
+
+- **Fixed the same day, from his feedback:** a drink told to the coach counts on its habit, saved or an estimate (#418);
+  adjustable dumbbells take a range and a step (#417); the Health sheet stops coming back (#416); the coach records
+  creatine and B12 (#420); snacks stay snacks, an answered session stops asking, the last timed step runs on until
+  finished (#419).
+- **1B, one way to log.** One Log button in the app, plus the coach. Tiles show and edit, and no longer log on a tap.
+  The Food page loses its own add buttons, the urge sheet hands to the Log button, Catch up folds into Say it, a meal has
+  one delete, and every entry opens one editor. The Log button gains a Workout wedge. The coach gains tools to log
+  habit entries and weight. The Watch, widgets, Control Centre, menu bar, Siri and the notification stay: they are the
+  same button on another device.
+- **2B, stale answers and weigh-ins.** The coach sees each survey answer's age and can mark one out of date, which
+  brings its question back. A notification tells him when a re-ask is due. A weekly weigh-in notification goes out on a
+  day and time he picks (default Monday morning, can be switched off). The settings weight becomes the latest weigh-in.
+  **Added:** weigh-ins are kept with their dates and drawn over time. **Body fat:** Claude's answer is that a true
+  measurement needs a scan (DEXA) or a weighing under water. Tape measures give an estimate (the US Navy formula: waist,
+  neck and height, plus hips for women), and a smart scale writing body fat to Health gives another; both are shown as
+  estimates.
+- **3A.** A tap, then a different drink of the same habit told to the coach within two hours, still merge into one
+  entry; "It was another" splits them.
+- **4B.** A session past its planned end gets one "Still going?" notification 30 minutes over and never ends by itself.
+- **A second person will use the app** on her own iPhone and account; Jack is adding the phone to his team. She has
+  agreed to the coach's no-doctor-talk terms, so the coach's opening lines hold for her as written and no acceptance
+  step is built. Her equipment is entered again on her phone; nothing shares kit between accounts.
+
 ## Calls waiting on Jack (UNDECIDED)
 
 Round 25 (`docs/pitch/round-25/index.html`, https://claude.ai/artifact/Pn7BJkeUUjNA3W8urddqi7), sent 2026-11-16.
