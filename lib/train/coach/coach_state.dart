@@ -14,6 +14,7 @@ import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/one_event/event_change.dart';
+import 'package:tracker/train/food/counts.dart' show maxItemCounts;
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart' show MealWrite;
@@ -551,6 +552,7 @@ class UndoRecord {
     required this.changes,
     this.meal,
     this.logged = EventChange.none,
+    this.took = const <String>[],
   });
 
   /// `u12`: the id an [ActionOutcome] points at.
@@ -573,16 +575,13 @@ class UndoRecord {
   /// What a `log_habit` did to the entries, and to the taps' meals.
   final EventChange logged;
 
-  /// The taps a `log_habit` took (docs/fitness/one-event.md), which no later
-  /// one takes again.
-  Iterable<String> get taken => <String>[
-    for (final EntryChange c in logged.entries)
-      if (c.was != null && c.now != null) c.id,
-  ];
+  /// The taps a `log_habit` took (docs/fitness/one-event.md), changed or
+  /// not, which no later one takes again.
+  final List<String> took;
 
   static final RegExp idPattern = RegExp(r'^u\d{1,6}$');
 
-  UndoRecord withLogged(EventChange to) => UndoRecord(
+  UndoRecord withLogged(EventChange to, List<String> took) => UndoRecord(
     id: id,
     at: at,
     until: until,
@@ -590,6 +589,7 @@ class UndoRecord {
     changes: changes,
     meal: meal,
     logged: to,
+    took: took,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -600,6 +600,7 @@ class UndoRecord {
     'changes': changes,
     'meal': ?meal?.toJson(),
     if (!logged.isEmpty) 'logged': MealUndo.changeOut(logged),
+    if (took.isNotEmpty) 'took': took,
   };
 
   static UndoRecord? fromJson(Object? json) {
@@ -614,8 +615,13 @@ class UndoRecord {
     final MealUndo? meal = MealUndo.fromJson(m['meal']);
     if (m['meal'] != null && meal == null) return null;
     final EventChange logged = MealUndo.changeIn(mapIn(m['logged']));
+    final List<String> took = listOf<String>(
+      m['took'],
+      (Object? t) => textIn(t, 128),
+      max: maxItemCounts,
+    );
     if (changes is! Map<String, Object?> ||
-        (changes.isEmpty && meal == null && logged.isEmpty)) {
+        (changes.isEmpty && meal == null && logged.isEmpty && took.isEmpty)) {
       return null;
     }
     return UndoRecord(
@@ -626,6 +632,7 @@ class UndoRecord {
       changes: changes,
       meal: meal,
       logged: logged,
+      took: took,
     );
   }
 }

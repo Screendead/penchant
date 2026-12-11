@@ -1573,7 +1573,7 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
                     ?.undos
                     .where((UndoRecord u) => u.id == widget.undo)
                     .firstOrNull
-                    ?.taken
+                    ?.took
                     .isNotEmpty ??
                 false)
         ? o.matched.first

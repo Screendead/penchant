@@ -273,6 +273,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
           until: DateTime(2026, 12, 16),
           summary: 'Logged 2 times of Late nights',
           changes: const <String, Object?>{},
+          took: const <String>['tap'],
           logged: EventChange(
             entries: <EntryChange>[
               EntryChange(

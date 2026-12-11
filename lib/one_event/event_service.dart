@@ -759,12 +759,15 @@ class EventService implements OneEvent {
     final UndoRecord? record = _state.undos
         .where((UndoRecord u) => u.id == undo)
         .firstOrNull;
-    if (record == null || record.taken.isEmpty) return null;
-    final EventChange before = record.logged;
+    if (record == null || record.took.isEmpty) return null;
     EntryRecord? mine;
     final (EventChange, EventDesk)? done = await _step(
-      (_) => <String>[for (final EntryChange c in before.entries) c.id],
-      (EventDesk desk, _) => (mine = desk.splitHabit(before)) != null,
+      (_) => <String>{
+        ...record.took,
+        for (final EntryChange c in record.logged.entries) c.id,
+      },
+      (EventDesk desk, _) =>
+          (mine = desk.splitHabit(record.logged, record.took)) != null,
     );
     if (done == null) return null;
     // Undo now takes back the coach's own entry, and the taps are free again.
@@ -779,6 +782,7 @@ class EventService implements OneEvent {
                         EventChange(
                           entries: <EntryChange>[EntryChange(now: mine)],
                         ),
+                        const <String>[],
                       )
                     : u,
             ],

@@ -22,6 +22,7 @@ import 'package:tracker/train/coach/read.dart';
 import 'package:tracker/train/coach/outside.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/food/counts.dart' show ItemCount;
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart' show MealWrite;
@@ -125,6 +126,11 @@ class _MealLog {
     desk.foods = foods;
     desk.log(id, entry, another: another);
     last = desk.meal(id);
+    for (final MealItem i in last?.entry.items ?? const <MealItem>[]) {
+      for (final ItemCount c in i.counts ?? const <ItemCount>[]) {
+        if (desk.entry(c.entry) case final EntryRecord e) counted.add(e);
+      }
+    }
     _undo = _made(id);
   }
 
@@ -153,11 +159,15 @@ class _MealLog {
   }
 
   EventChange _logged = EventChange.none;
+  List<String> _took = const <String>[];
+
+  /// The entries the meals this reply logged count as, made or taken.
+  final List<EntryRecord> counted = <EntryRecord>[];
 
   /// An entry of [habit] as `log_habit` gives it; null when the habit is
   /// gone. [taken] are the taps earlier ones took.
   EntryRecord? logHabit(String habit, LogHabit a, Iterable<String> taken) {
-    final EntryRecord? e = desk.logHabit(
+    final ({EntryRecord entry, List<String> took})? done = desk.logHabit(
       habit,
       a.amount,
       a.day,
@@ -169,14 +179,16 @@ class _MealLog {
     writes.addAll(c.meals);
     entries.addAll(c.entries);
     _logged = c;
+    _took = done?.took ?? const <String>[];
     day = a.day;
-    return e;
+    return done?.entry;
   }
 
-  /// What the last `log_habit` did.
-  EventChange takeLogged() {
-    final EventChange c = _logged;
+  /// What the last `log_habit` did, and the taps it took.
+  (EventChange, List<String>) takeLogged() {
+    final (EventChange, List<String>) c = (_logged, _took);
     _logged = EventChange.none;
+    _took = const <String>[];
     return c;
   }
 }
@@ -283,10 +295,13 @@ Applied applyActions({
         log,
       );
       final MealUndo? meal = log.take();
-      final EventChange logged = log.takeLogged();
+      final (EventChange logged, List<String> took) = log.takeLogged();
       final Map<String, Object?> changes = _changes(s, next);
       String? undo;
-      if ((changes.isNotEmpty || meal != null || !logged.isEmpty) &&
+      if ((changes.isNotEmpty ||
+              meal != null ||
+              !logged.isEmpty ||
+              took.isNotEmpty) &&
           a is! WeeklyVerdict &&
           a is! Commend) {
         undo = 'u${next.nextUndo}';
@@ -305,6 +320,7 @@ Applied applyActions({
               changes: changes,
               meal: meal,
               logged: logged,
+              took: took,
             ),
           ],
         );
@@ -1046,16 +1062,13 @@ MealEntry _bare(MealEntry m) => m.copyWith(
       final Vice v = named.single;
       // A meal in this reply that already counted it.
       if (!a.another &&
-          log.entries.any(
-            (EntryChange c) =>
-                c.was == null &&
-                c.now?.habit == v.id &&
-                daysBetween(c.now!.at, day) == 0,
+          log.counted.any(
+            (EntryRecord e) => e.habit == v.id && daysBetween(e.at, day) == 0,
           )) {
         throw const _Refused('counted');
       }
       final EntryRecord? e = log.logHabit(v.id, a, <String>[
-        for (final UndoRecord u in s.undos) ...u.taken,
+        for (final UndoRecord u in s.undos) ...u.took,
       ]);
       if (e == null) throw const _Refused('unknown_habit');
       return (s, 'Logged ${v.unit.label(e.measure)} of ${v.name}', null);

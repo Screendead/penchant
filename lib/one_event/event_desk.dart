@@ -446,8 +446,9 @@ class EventDesk {
   /// An entry of [habit] the coach was told of, on [day] at [time] as a meal
   /// keeps them: the taps it matches take its count, as an item's do, unless
   /// it is [another]; else it is an entry of its own. [taken] are taps an
-  /// earlier one took. Null when the habit is gone or archived.
-  EntryRecord? logHabit(
+  /// earlier one took. The entry, the first tap where it took any, and the
+  /// taps it took; null when the habit is gone or archived.
+  ({EntryRecord entry, List<String> took})? logHabit(
     String habit,
     double amount,
     DateTime day,
@@ -477,10 +478,15 @@ class EventDesk {
       _claimed.add(e.id);
       editEntry(e.counting(n));
     }
-    if (taps.isNotEmpty) return _entries[taps.first.$1.id];
+    if (taps.isNotEmpty) {
+      return (
+        entry: _entries[taps.first.$1.id]!,
+        took: <String>[for (final (EntryRecord e, _) in taps) e.id],
+      );
+    }
     final EntryRecord made = _made(newEntryId(), h, at, LoggedVia.coach);
     _put(made);
-    return made;
+    return (entry: made, took: const <String>[]);
   }
 
   // What [x] counts as by its food, else by what it holds while that was
@@ -975,25 +981,26 @@ class EventDesk {
     return true;
   }
 
-  /// The taps a `log_habit` took, back to what [before] says they were, and
-  /// an entry of the coach's own for what they counted, at the first one's
-  /// time. Null when none of them is left.
-  EntryRecord? splitHabit(EventChange before) {
-    final List<EntryChange> taken = <EntryChange>[
-      for (final EntryChange c in before.entries)
-        if (c.was != null && c.now != null && _entries[c.id] != null) c,
+  /// The taps [took] a `log_habit` took, back to what [before] says they
+  /// were, and an entry of the coach's own for what they counted, at the
+  /// first one's time. Null when none of them is left.
+  EntryRecord? splitHabit(EventChange before, List<String> took) {
+    final List<EntryRecord> left = <EntryRecord>[
+      for (final String id in took) ?_entries[id],
     ];
-    if (taken.isEmpty) return null;
-    final EntryRecord first = taken.first.now!;
+    if (left.isEmpty) return null;
     double counted = 0;
-    for (final EntryChange c in taken) {
-      counted += c.now!.measure;
-      editEntry(_entries[c.id]!.counting(c.was!.measure));
+    for (final EntryRecord e in left) {
+      final EntryChange? c = before.entries
+          .where((EntryChange c) => c.id == e.id && c.was != null)
+          .firstOrNull;
+      counted += c?.now?.measure ?? e.measure;
+      if (c != null) editEntry(e.counting(c.was!.measure));
     }
     final EntryRecord mine = _made(
       newEntryId(),
-      HabitAmount(first.habit, countOf(counted)),
-      first.at,
+      HabitAmount(left.first.habit, countOf(counted)),
+      left.first.at,
       LoggedVia.coach,
     );
     _put(mine);
