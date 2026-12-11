@@ -127,25 +127,54 @@ void main() {
     expect(kgOf(45, pounds: true), 20.41);
   });
 
-  test('a dial set picks its weights as a pair', () {
-    final DialSet set = dialSets(pounds: true).first;
-    final LoadsDraft draft =
-        LoadsDraft.of(
-          null,
-          Equipment.dumbbells,
-          pounds: true,
-        ).copyWith(plates: false).withWeights(<double>[
-          for (final double lb in set.weights) kgOf(lb, pounds: true),
-        ]);
+  test('an adjustable range makes every setting, and reopens as a range', () {
+    final LoadsDraft draft = LoadsDraft.of(
+      null,
+      Equipment.dumbbells,
+      pounds: false,
+    ).withRange((from: 3, to: 24, by: 1.5), pounds: false);
     final ListRack rack = draft.rack! as ListRack;
-    expect(rack.count, 2);
+    expect(rackLoads(rack), <double>[for (int i = 0; i < 15; i++) 3 + 1.5 * i]);
+    expect(rackLoads(rack, together: 2), rackLoads(rack));
+    final ListRack read = Rack.fromJson(rack.toJson())! as ListRack;
+    expect(read.range, (from: 3.0, to: 24.0, by: 1.5));
+    final LoadsDraft reopened = LoadsDraft.of(
+      read,
+      Equipment.dumbbells,
+      pounds: false,
+    );
+    expect(reopened.mode, LoadsMode.adjustable);
+    expect(reopened.rack!.toJson(), rack.toJson());
+    expect(
+      rackSummary(read, Equipment.dumbbells, pounds: false),
+      'A pair, 3 to 24 kg in 1.5s',
+    );
+  });
+
+  test('a range steps in the unit it was entered in, and caps its top', () {
+    final ListRack lb =
+        LoadsDraft.of(
+              null,
+              Equipment.dumbbells,
+              pounds: true,
+            ).withRange((from: 5, to: 52, by: 2.5), pounds: true).rack!
+            as ListRack;
     expect(
       <String>[
-        for (final double kg in rackLoads(rack))
+        for (final double kg in rackLoads(lb))
           loadNumber(kg, pounds: true, fine: true),
       ],
-      <String>[for (final double lb in set.weights) weightNumber(lb)],
+      <String>[for (int i = 0; i < 20; i++) weightNumber(5 + 2.5 * i)],
     );
+    final ListRack wide =
+        LoadsDraft.of(
+              null,
+              Equipment.dumbbells,
+              pounds: false,
+            ).withRange((from: 1, to: 100, by: 0.5), pounds: false).rack!
+            as ListRack;
+    expect(wide.weights.length, maxListWeights);
+    expect(wide.weights.last, 20.5);
   });
 
   test('the kit row says what a saved rack makes', () {

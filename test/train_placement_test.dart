@@ -218,14 +218,15 @@ void main() {
       await _tap(tester, find.text('Dumbbells'));
       await _tap(tester, next);
 
-      // Loads: a dial set, saved back into first run, not the profile.
+      // Loads: an adjustable set, saved back into first run, not the
+      // profile.
       expect(find.text(TrainFirstRun.loadsTitle), findsOneWidget);
       await _tap(tester, find.text(TrainFirstRun.set));
-      await _tap(tester, find.text(LoadsEditorPage.fixedMode));
+      await _tap(tester, find.text(LoadsEditorPage.adjustableMode));
       await _tap(tester, find.text('2 to 24 kg in 2s'));
       await _tap(tester, find.text(LoadsEditorPage.save));
       expect(writes.trainingProfile, isNull);
-      expect(find.text('Pairs: 2 kg to 24 kg'), findsOneWidget);
+      expect(find.text('A pair, 2 to 24 kg in 2s'), findsOneWidget);
       await _tap(tester, next);
 
       await _tap(tester, next); // cardio

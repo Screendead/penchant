@@ -115,15 +115,17 @@ kept.
 
 **Loads** (`lib/train/loads.dart`, pure, `test/train_loads_test.dart`). A profile's `kit` (sealed) holds a dumbbell
 and a kettlebell rack, each plates on handles (`PlateRack`: a handle weight, one or two handles, up to 12 plate sizes
-and 40 plates of a size) or fixed weights (`ListRack`: up to 40, with one count for all of them), in kg to 0.01,
+and 40 plates of a size) or fixed weights (`ListRack`: up to 40, with one count for all of them; an adjustable implement is a `ListRack` of its
+settings with an optional `range`, its lightest, heaviest and step, kept only so the editor reopens as a range), in kg to 0.01,
 whatever unit is shown. `rackLoads` lists what a rack can be set to, ascending, at most 200 kg: plates go on in pairs,
 one each end, and two implements at one load share them. Each weighted menu item says how it is loaded
 (`MenuItem.load`: `db` one dumbbell, `db2` one in each hand, `kb`, `bar`, `machine`); `loadsFor` gives the list that
 holds its loads, and with no list any load goes. `coachLoads` sends the `db`, `db2` and `kb` lists as `profile.loads`,
-at most 40 each, thinned evenly keeping both ends. `startingLoad` is the step's `kg`, else the last logged load moved
-to the nearest in the list; `nextLoad` steps through the list, and without one the player steps 2.5 kg or 5 lb.
-`LoadsEditorPage` sets a rack without typing: handles and a count of each plate size stepped in pairs, or fixed
-weights from chips or a dial-set preset, with "Loads you can make" (`rackLoads` itself, a pair and one alone) and one
+at most 40 each, thinned evenly keeping both ends. `startingLoad` is the step's `kg`, else the last logged load, moved
+to the nearest in the list (a step's too, since it may predate a change of kit); `nextLoad` steps through the list, and without one the player steps 2.5 kg or 5 lb.
+`LoadsEditorPage` sets a rack without typing, as Adjustable, Plates or Fixed: an adjustable range (lightest, heaviest
+and step stepped, or a common set; worked out in the unit shown, so 3 to 24 kg in 1.5s gives 15 settings, at most 40),
+handles and a count of each plate size stepped in pairs, or fixed weights from chips, with "Loads you can make" (`rackLoads` itself, a pair and one alone) and one
 sheet, `askForWeight`, for a size the lists lack. "Use any load instead" clears the rack; taking the kit away keeps it
 for when it returns.
 
