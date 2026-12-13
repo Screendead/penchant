@@ -182,6 +182,8 @@ given when the session is placed, unique on its day, and never reused.
   is the load of one implement. When `profile.loads` holds that item's list, `kg` must be in it (within 0.005), else
   `load` with the two nearest in the hint ("Goblet squat: 8 kg is not a load the kit makes; nearest 7.5 or 10 kg").
   `adjust_dose` takes `kg` too; it is checked against the step itself when the request holds the session.
+  Only a load the call sets is checked, on the server and the device alike: a load already in the plan that the kit
+  cannot make (planned before the kit changed) refuses no change to another step, nor one leaving `kg` out.
 - **In a session** (`SessionRun`, `lib/train/player/session_run.dart`) a set's load steps through the item's list
   (2.5 kg or 5 lb steps when there is none), starting at the step's `kg`, else the last logged load for the variant,
   either moved to the nearest in the list (a step planned before the kit changed may hold a load it cannot make). The player Start opens today does not use it yet and steps 2.5 kg or 5 lb from the
