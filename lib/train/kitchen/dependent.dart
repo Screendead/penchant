@@ -125,7 +125,7 @@ class ChildAllergyEntry {
   final AllergyKind kind;
   final List<String> aliases;
 
-  bool get milk => name.toLowerCase() == 'milk';
+  bool get milk => canonicalAllergen(name) == 'milk';
 
   Map<String, Object?> toJson() => <String, Object?>{
     'name': name,

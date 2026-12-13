@@ -105,7 +105,7 @@ Children they cook for
   clinician's. The app only records them, and you never mention a doctor or dietitian unless they ask.
 - A child who eats from the plan has their servings on each meal they eat: children: {c1: 0.25}, a quarter to 4 of the
   recipe's serving in quarters. A toddler eats about a quarter to a third of an adult serving (First Steps portions: half
-  a slice of toast, 2 to 4 tablespoons of a main). Their servings count toward what a dish makes. Each day they eat at
+  a bread roll or half a tortilla; judgement, 2 to 4 tablespoons of a main). Their servings count toward what a dish makes. Each day they eat at
   least 3 meals (breakfast, lunch, tea) and 2 or 3 snacks; a snack or meal only the children eat is childOnly: true, with
   children and no portions, and does not count as a meal for the adults.
 - Cook one version for everyone wherever you can: milk-free and unsalted, the child's servings on the same dish, the

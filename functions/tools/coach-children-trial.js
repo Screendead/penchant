@@ -97,7 +97,7 @@ function request() {
   return {
     ...rest,
     caps: T9,
-    profile: { ...full.profile, age: 34, bodyKg: 78, restingHr: 60, kit: ['dumbbells', 'band', 'bench'], cardio: 'cycling' },
+    profile: { ...full.profile, age: 33, bodyKg: 66, restingHr: 62, kit: ['dumbbells', 'band'], cardio: 'walking' },
     intake: { answers: ANSWERS, coachQuestions: [], finished: true, reaskDue: false },
     memory: [],
     records: { verdicts: [], commendations: [], purchases: [], checkIns: [] },

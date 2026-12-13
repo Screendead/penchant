@@ -17,13 +17,32 @@ const MILK = [
   'caseinate', 'whey', 'lactalbumin', 'lactoglobulin', 'lactoferrin', 'lactose', 'margarine', 'custard', 'kefir', 'quark',
   'skyr', 'labneh', 'paneer', 'ricotta', 'mascarpone', 'mozzarella', 'parmesan', 'cheddar', 'feta', 'halloumi', 'brie',
   'camembert', 'gouda', 'edam', 'emmental', 'gruyère', 'gruyere', 'stilton', 'burrata', 'pecorino', 'béchamel', 'bechamel',
-  'tzatziki', 'raita', 'lassi', 'ice cream',
+  'tzatziki', 'raita', 'lassi', 'ice cream', 'cheesecake', 'cheeseburger', 'milkshake', 'buttercream', 'butterscotch',
+  'shortbread',
 ];
 const SOYA = ['soya', 'soy', 'soybean', 'edamame', 'tofu', 'tempeh', 'miso', 'tamari'];
 const EGG = ['egg', 'mayonnaise', 'mayo', 'meringue', 'albumen'];
-// An allergy's own words by the name it is given; any other allergy is its
-// name and the aliases the parent gave.
-const ALLERGENS = { milk: MILK, soya: SOYA, egg: EGG };
+const NUT = ['nut', 'almond', 'cashew', 'walnut', 'hazelnut', 'pecan', 'pistachio', 'macadamia', 'brazil nut', 'praline', 'marzipan', 'frangipane'];
+const PEANUT = ['peanut', 'groundnut', 'monkey nut', 'satay'];
+const SESAME = ['sesame', 'tahini', 'halva', 'hummus'];
+// An allergy's own words by the name it is given (canonicalAllergen's);
+// any other allergy is its name and the aliases the parent gave.
+const ALLERGENS = { milk: MILK, soya: SOYA, egg: EGG, nut: NUT, peanut: PEANUT, sesame: SESAME };
+// Other names a parent may give an allergy, to the name its words are under.
+const SYNONYMS = {
+  dairy: 'milk', 'cow\'s milk': 'milk', 'cows milk': 'milk', 'cows\' milk': 'milk', 'cow milk': 'milk', 'milk protein': 'milk',
+  'cow\'s milk protein': 'milk', 'cows milk protein': 'milk', cmpa: 'milk', cmpi: 'milk',
+  soy: 'soya', soybean: 'soya', 'soya bean': 'soya', 'soy bean': 'soya',
+  'tree nut': 'nut', 'tree-nut': 'nut', groundnut: 'peanut',
+};
+// The name an allergy's words are under: synonyms folded, a plural made
+// singular ("eggs", "peanuts", "tree nuts").
+function canonicalAllergen(name) {
+  const n = name.toLowerCase().replace(/[’']/g, '\'').replace(/\s+/g, ' ').trim();
+  if (ALLERGENS[n] || SYNONYMS[n]) return SYNONYMS[n] ?? n;
+  const one = n.length > 3 && n.endsWith('s') ? n.slice(0, -1) : n;
+  return SYNONYMS[one] ?? one;
+}
 
 // A milk word is excused only right after one of these ("oat milk", "coconut
 // cream", "peanut butter", "dairy-free cheese", "bean curd"), or right
@@ -65,6 +84,7 @@ const UNDER_SIXTEEN = [{ words: ['shark', 'swordfish', 'marlin'], instead: 'no s
 const UNVERIFIED = [
   'bread', 'roll', 'brioche', 'naan', 'pesto', 'chocolate', 'biscuit', 'cake', 'cracker', 'pastry', 'croissant',
   'pancake', 'waffle', 'crumpet', 'wrap', 'breadcrumbs', 'batter', 'fish finger', 'nugget', 'spread', 'sauce mix',
+  'flatbread', 'breadstick', 'scone', 'muffin',
 ];
 const FREE_FROM = ['dairy-free', 'dairy free', 'milk-free', 'milk free', 'free-from', 'free from', 'vegan'];
 
@@ -99,14 +119,14 @@ const milkWord = (name) => firstHit(name, MILK, PLANT, AFTER);
 function exclusionsOf(child) {
   const out = [];
   for (const a of child.allergies || []) {
-    const key = lower(a.name).trim();
+    const key = canonicalAllergen(a.name);
     const own = ALLERGENS[key] ?? [key];
     out.push({ words: [...own, ...(a.aliases || []).map((w) => lower(w).trim())], milk: key === 'milk' });
   }
   if (child.soya === false && !out.some((x) => x.words.includes('soya'))) out.push({ words: SOYA, milk: false });
   return out;
 }
-const allergicToMilk = (child) => (child.allergies || []).some((a) => lower(a.name).trim() === 'milk');
+const allergicToMilk = (child) => (child.allergies || []).some((a) => canonicalAllergen(a.name) === 'milk');
 
 // Why [name], on a meal [child] eats, is refused: [code, word, way out] or null.
 function childRefusal(name, child) {
@@ -130,4 +150,7 @@ function childRefusal(name, child) {
   return null;
 }
 
-module.exports = { ALLERGENS, AFTER, EGG, FREE_FROM, MILK, PLANT, SOYA, UNDER_FIVE, UNDER_SIXTEEN, UNVERIFIED, childRefusal, milkWord };
+module.exports = {
+  ALLERGENS, AFTER, EGG, FREE_FROM, MILK, NUT, PEANUT, PLANT, SESAME, SOYA, SYNONYMS, UNDER_FIVE, UNDER_SIXTEEN, UNVERIFIED,
+  canonicalAllergen, childRefusal, milkWord,
+};

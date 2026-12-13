@@ -22,6 +22,10 @@ void main() {
     expect(milkWords, words('milk'));
     expect(soyaWords, words('soya'));
     expect(eggWords, words('egg'));
+    expect(nutWords, words('nut'));
+    expect(peanutWords, words('peanut'));
+    expect(sesameWords, words('sesame'));
+    expect(allergenSynonyms, f['synonyms']);
     expect(plantWords, words('plant'));
     expect(milkAfter, words('after'));
     expect(unverifiedWords, words('unverified'));
@@ -70,6 +74,30 @@ void main() {
     expect(code('Whole almonds'), 'child_food');
     expect(code('Rice drink'), 'child_food');
     expect(code('Naan'), 'child_unverified');
+    for (final String compound in <String>[
+      'Cheesecake',
+      'Milkshake',
+      'Buttercream',
+      'Shortbread',
+    ]) {
+      expect(code(compound), 'child_allergen', reason: compound);
+    }
+    expect(code('Flatbread'), 'child_unverified');
+    String? as(String allergy, String food) => childFoodRefusal(
+      food,
+      ChildCheck(
+        ref: 'c1',
+        ageMonths: 72,
+        eats: true,
+        allergies: <ChildAllergy>[(name: allergy, aliases: const <String>[])],
+      ),
+    )?.$1;
+    expect(as('dairy', 'Butter'), 'child_allergen');
+    expect(as('eggs', 'Egg noodles'), 'child_allergen');
+    expect(as('soy', 'Tofu'), 'child_allergen');
+    expect(as('peanuts', 'Peanut butter'), 'child_allergen');
+    expect(as('nuts', 'Ground almonds'), 'child_allergen');
+    expect(as('nuts', 'Nutmeg'), isNull);
     expect(milkWordIn('Oat milk'), isNull);
     expect(milkWordIn('Greek yoghurt'), 'yoghurt');
   });

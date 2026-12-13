@@ -25825,7 +25825,13 @@
       "tzatziki",
       "raita",
       "lassi",
-      "ice cream"
+      "ice cream",
+      "cheesecake",
+      "cheeseburger",
+      "milkshake",
+      "buttercream",
+      "butterscotch",
+      "shortbread"
     ],
     "soya": [
       "soya",
@@ -25844,6 +25850,51 @@
       "meringue",
       "albumen"
     ],
+    "nut": [
+      "nut",
+      "almond",
+      "cashew",
+      "walnut",
+      "hazelnut",
+      "pecan",
+      "pistachio",
+      "macadamia",
+      "brazil nut",
+      "praline",
+      "marzipan",
+      "frangipane"
+    ],
+    "peanut": [
+      "peanut",
+      "groundnut",
+      "monkey nut",
+      "satay"
+    ],
+    "sesame": [
+      "sesame",
+      "tahini",
+      "halva",
+      "hummus"
+    ],
+    "synonyms": {
+      "dairy": "milk",
+      "cow's milk": "milk",
+      "cows milk": "milk",
+      "cows' milk": "milk",
+      "cow milk": "milk",
+      "milk protein": "milk",
+      "cow's milk protein": "milk",
+      "cows milk protein": "milk",
+      "cmpa": "milk",
+      "cmpi": "milk",
+      "soy": "soya",
+      "soybean": "soya",
+      "soya bean": "soya",
+      "soy bean": "soya",
+      "tree nut": "nut",
+      "tree-nut": "nut",
+      "groundnut": "peanut"
+    },
     "plant": [
       "oat",
       "oats",
@@ -25994,7 +26045,11 @@
       "fish finger",
       "nugget",
       "spread",
-      "sauce mix"
+      "sauce mix",
+      "flatbread",
+      "breadstick",
+      "scone",
+      "muffin"
     ],
     "freeFrom": [
       "dairy-free",

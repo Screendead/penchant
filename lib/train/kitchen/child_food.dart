@@ -22,7 +22,8 @@ const List<String> milkWords = <String>[
   'paneer', 'ricotta', 'mascarpone', 'mozzarella', 'parmesan', 'cheddar',
   'feta', 'halloumi', 'brie', 'camembert', 'gouda', 'edam', 'emmental',
   'gruyère', 'gruyere', 'stilton', 'burrata', 'pecorino', 'béchamel',
-  'bechamel', 'tzatziki', 'raita', 'lassi', 'ice cream',
+  'bechamel', 'tzatziki', 'raita', 'lassi', 'ice cream', 'cheesecake',
+  'cheeseburger', 'milkshake', 'buttercream', 'butterscotch', 'shortbread',
 ];
 const List<String> soyaWords = <String>[
   'soya', 'soy', 'soybean', 'edamame', 'tofu', 'tempeh', 'miso', 'tamari', //
@@ -30,6 +31,51 @@ const List<String> soyaWords = <String>[
 const List<String> eggWords = <String>[
   'egg', 'mayonnaise', 'mayo', 'meringue', 'albumen', //
 ];
+const List<String> nutWords = <String>[
+  'nut', 'almond', 'cashew', 'walnut', 'hazelnut', 'pecan', 'pistachio', //
+  'macadamia', 'brazil nut', 'praline', 'marzipan', 'frangipane',
+];
+const List<String> peanutWords = <String>[
+  'peanut', 'groundnut', 'monkey nut', 'satay', //
+];
+const List<String> sesameWords = <String>[
+  'sesame', 'tahini', 'halva', 'hummus', //
+];
+
+/// Other names a parent may give an allergy, to the name its words are
+/// under.
+const Map<String, String> allergenSynonyms = <String, String>{
+  'dairy': 'milk',
+  'cow\'s milk': 'milk',
+  'cows milk': 'milk',
+  'cows\' milk': 'milk',
+  'cow milk': 'milk',
+  'milk protein': 'milk',
+  'cow\'s milk protein': 'milk',
+  'cows milk protein': 'milk',
+  'cmpa': 'milk',
+  'cmpi': 'milk',
+  'soy': 'soya',
+  'soybean': 'soya',
+  'soya bean': 'soya',
+  'soy bean': 'soya',
+  'tree nut': 'nut',
+  'tree-nut': 'nut',
+  'groundnut': 'peanut',
+};
+
+/// The name an allergy's words are under: synonyms folded, a plural made
+/// singular ("eggs", "peanuts", "tree nuts").
+String canonicalAllergen(String name) {
+  final String n = _lower(name).trim();
+  if (allergenWords.containsKey(n) || allergenSynonyms.containsKey(n)) {
+    return allergenSynonyms[n] ?? n;
+  }
+  final String one = n.length > 3 && n.endsWith('s')
+      ? n.substring(0, n.length - 1)
+      : n;
+  return allergenSynonyms[one] ?? one;
+}
 
 /// An allergy's own words by the name it is given; any other allergy is its
 /// name and the aliases the parent gave.
@@ -37,6 +83,9 @@ const Map<String, List<String>> allergenWords = <String, List<String>>{
   'milk': milkWords,
   'soya': soyaWords,
   'egg': eggWords,
+  'nut': nutWords,
+  'peanut': peanutWords,
+  'sesame': sesameWords,
 };
 
 /// A milk word is excused only right after one of these ("oat milk",
@@ -128,7 +177,7 @@ const List<String> unverifiedWords = <String>[
   'bread', 'roll', 'brioche', 'naan', 'pesto', 'chocolate', 'biscuit', //
   'cake', 'cracker', 'pastry', 'croissant', 'pancake', 'waffle', 'crumpet',
   'wrap', 'breadcrumbs', 'batter', 'fish finger', 'nugget', 'spread',
-  'sauce mix',
+  'sauce mix', 'flatbread', 'breadstick', 'scone', 'muffin',
 ];
 const List<String> freeFromWords = <String>[
   'dairy-free', 'dairy free', 'milk-free', 'milk free', 'free-from', //
@@ -199,7 +248,7 @@ class ChildCheck {
   final List<String> checked;
 
   bool get allergicToMilk =>
-      allergies.any((ChildAllergy a) => _lower(a.name).trim() == 'milk');
+      allergies.any((ChildAllergy a) => canonicalAllergen(a.name) == 'milk');
 
   /// One of a request's `dependents`, or null.
   static ChildCheck? fromJson(Object? json) {
@@ -236,7 +285,7 @@ class ChildCheck {
 /// or null.
 (String, String, String)? childFoodRefusal(String name, ChildCheck child) {
   for (final ChildAllergy a in child.allergies) {
-    final String key = _lower(a.name).trim();
+    final String key = canonicalAllergen(a.name);
     final bool milk = key == 'milk';
     final List<String> words = <String>[
       ...allergenWords[key] ?? <String>[key],
@@ -258,9 +307,7 @@ class ChildCheck {
   }
   final bool soyaListed = child.allergies.any(
     (ChildAllergy a) =>
-        (allergenWords[_lower(a.name).trim()] ?? <String>[_lower(a.name)])
-            .contains('soya') ||
-        a.aliases.contains('soya'),
+        canonicalAllergen(a.name) == 'soya' || a.aliases.contains('soya'),
   );
   if (child.soya == false && !soyaListed) {
     final String? hit = firstFoodHit(

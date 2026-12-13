@@ -1060,7 +1060,7 @@ Coach rules:
 ### 6.6 Cooking for a young child with a cow's milk allergy, and a parent who cuts out dairy
 
 What the app records of a child is the parent's account of what their clinician decided; the plan follows it and
-proposes none of it. Read on 2026-12-13.
+proposes none of it. Sources read on 2026-12-13 unless an item says otherwise.
 
 1. **What holds cow's milk protein:** lactose-free cow's milk still holds the whole protein, and goat's and sheep's milk
    hold proteins similar enough to react to (BDA). The label words for milk: milk in any form, milk powder, milk solids,
@@ -1082,11 +1082,12 @@ proposes none of it. Read on 2026-12-13.
    and other salty foods; no added sugar, honey, syrup or juice to age 4, and no honey under 1; no whole nuts under 5
    (crushed, ground or a nut butter spread thinly is fine); no raw jelly cubes; no shark, swordfish or marlin under 16;
    British Lion eggs may be soft, other eggs cooked solid (NHS foods to avoid). Small round foods are quartered
-   lengthways and sausage shapes cut into strips (FSA early years choking hazards).
+   lengthways and sausage shapes cut into strips (FSA early years choking hazards; the table's link returned 404, so this
+   is the usual statement of it, not read there).
 6. **A toddler's day:** three meals (about 20 % of the day's energy each), two or three snacks (about 10 % each) and a
-   pudding with one meal; portions far smaller than an adult's, such as half a slice of toast or 2 to 4 tablespoons of
-   a main (First Steps). About 400 ml of milk a day at 1 to 2, 300 to 350 ml at 2 to 4 (First Steps). Calcium 350 mg and
-   iodine 70 µg a day at 1 to 3 (UK reference intakes, PHE 2016). Vitamins A, C and D drops from 6 months to 5 years,
+   pudding with one meal; portions far smaller than an adult's, such as half a bread roll or half a tortilla (First
+   Steps; "2 to 4 tablespoons of a main" is *judgement*, not read there). About 400 ml of milk a day at 1 to 2, 300 to 350 ml at 2 to 4 (First Steps). Calcium 350 mg and
+   iodine 70 µg a day at 1 to 3 (UK reference nutrient intakes as the brief gave them; not read here). Vitamins A, C and D drops from 6 months to 5 years,
    vitamin D 10 µg, unless the child drinks more than 500 ml of formula a day (NHS vitamins for children).
 7. **A breastfeeding parent who cuts out dairy:** about 1,250 mg calcium, 200 µg iodine and 10 µg vitamin D a day; a
    breastfeeding vitamin gives about 700 mg calcium, 150 µg iodine and 10 µg vitamin D, food the rest (UH Sussex); CUH

@@ -14,6 +14,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
+import 'package:tracker/train/kitchen/child_food.dart' show canonicalAllergen;
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
@@ -299,24 +300,7 @@ class _ChildEditPageState extends ConsumerState<ChildEditPage> {
       at: clock.now(),
       eats: _eats,
       nameToCoach: _nameToCoach,
-      allergies: <ChildAllergyEntry>[
-        if (_milk case final ChildAllergyEntry milk)
-          ChildAllergyEntry(
-            name: 'milk',
-            kind: milk.kind,
-            aliases: _list(
-              _milkWords.text,
-              DependentBounds.aliases,
-              DependentBounds.allergyName,
-            ),
-          ),
-        for (final String other in _list(
-          _others.text,
-          DependentBounds.allergies - 1,
-          DependentBounds.allergyName,
-        ))
-          if (other.toLowerCase() != 'milk') ChildAllergyEntry(name: other),
-      ],
+      allergies: _allergies(),
       mayContain: _mayContain,
       soya: _soya,
       bakedMilk: _bakedMilk,
@@ -350,6 +334,35 @@ class _ChildEditPageState extends ConsumerState<ChildEditPage> {
         DependentBounds.checkedName,
       ),
     );
+  }
+
+  // Milk typed under other allergies ("dairy", "cow's milk") is the milk
+  // allergy, so its words are the checks' whole list.
+  List<ChildAllergyEntry> _allergies() {
+    final List<String> others = _list(
+      _others.text,
+      DependentBounds.allergies - 1,
+      DependentBounds.allergyName,
+    );
+    final ChildAllergyEntry? milk =
+        _milk ??
+        (others.any((String o) => canonicalAllergen(o) == 'milk')
+            ? const ChildAllergyEntry(name: 'milk')
+            : null);
+    return <ChildAllergyEntry>[
+      if (milk != null)
+        ChildAllergyEntry(
+          name: 'milk',
+          kind: milk.kind,
+          aliases: _list(
+            _milkWords.text,
+            DependentBounds.aliases,
+            DependentBounds.allergyName,
+          ),
+        ),
+      for (final String other in others)
+        if (canonicalAllergen(other) != 'milk') ChildAllergyEntry(name: other),
+    ];
   }
 
   Future<void> _write(DependentWrite change, String done) async {
@@ -491,11 +504,15 @@ class _ChildEditPageState extends ConsumerState<ChildEditPage> {
           children: <Widget>[
             CardRow(
               label: ChildrenWords.born,
+              subtitle: born == null
+                  ? null
+                  : ChildrenWords.age(
+                      Dependent(name: '-', born: born, at: now).ageMonths(now),
+                    ),
               value: Text(
                 born == null
                     ? ChildrenWords.pickBorn
-                    : '${DateFormat.yMMMd(formatLocale).format(born)} · '
-                          '${ChildrenWords.age(Dependent(name: '-', born: born, at: now).ageMonths(now))}',
+                    : DateFormat.yMMMd(formatLocale).format(born),
               ),
               glyph: DialGlyph.right,
               onTap: _pickBorn,

@@ -1476,6 +1476,10 @@ test('the words that refuse a child\'s meal are the fixture\'s, which the device
   assert.deepEqual(f.milk, c.MILK);
   assert.deepEqual(f.soya, c.SOYA);
   assert.deepEqual(f.egg, c.EGG);
+  assert.deepEqual(f.nut, c.NUT);
+  assert.deepEqual(f.peanut, c.PEANUT);
+  assert.deepEqual(f.sesame, c.SESAME);
+  assert.deepEqual(f.synonyms, c.SYNONYMS);
   assert.deepEqual(f.plant, c.PLANT);
   assert.deepEqual(f.after, c.AFTER);
   assert.deepEqual(f.unverified, c.UNVERIFIED);
@@ -1498,6 +1502,18 @@ test('the words that refuse a child\'s meal are the fixture\'s, which the device
   assert.equal(c.childRefusal('Honey', { ageMonths: 72 }), null);
   assert.equal(c.childRefusal('Egg noodles', { ageMonths: 72, allergies: [{ name: 'egg' }] })?.[0], 'child_allergen');
   assert.equal(c.childRefusal('Sesame bagel', { ageMonths: 72, allergies: [{ name: 'sesame', aliases: ['tahini'] }] })?.[0], 'child_allergen');
+  // An allergy by another name, or a plural, holds the same words.
+  const as = (name, food) => c.childRefusal(food, { ageMonths: 72, allergies: [{ name }] })?.[0] ?? null;
+  assert.equal(as('dairy', 'Butter'), 'child_allergen');
+  assert.equal(as('Cow\'s milk', 'Butter'), 'child_allergen');
+  assert.equal(as('eggs', 'Egg noodles'), 'child_allergen');
+  assert.equal(as('soy', 'Tofu'), 'child_allergen');
+  assert.equal(as('peanuts', 'Peanut butter'), 'child_allergen');
+  assert.equal(as('nuts', 'Ground almonds'), 'child_allergen');
+  assert.equal(as('tree nuts', 'Coconut milk'), null);
+  assert.equal(as('nuts', 'Nutmeg'), null);
+  for (const name of ['Cheesecake', 'Cheeseburger', 'Milkshake', 'Buttercream', 'Shortbread']) assert.equal(no(name), 'child_allergen', name);
+  for (const name of ['Flatbread', 'Breadsticks']) assert.equal(no(name), 'child_unverified', name);
   assert.equal(c.childRefusal('Hummus with tahini', { ageMonths: 72, allergies: [{ name: 'sesame', aliases: ['tahini'] }] })?.[0], 'child_allergen');
 });
 
