@@ -4,6 +4,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/food_pages.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
@@ -20,5 +21,6 @@ List<Widget> foodSettingsRows(BuildContext context, WidgetRef ref) {
         glyph: DialGlyph.right,
         onTap: () => pushSettings<void>(context, const SupermarketPage()),
       ),
+    if (profile != null) ...foodBudgetRows(context, profile),
   ];
 }

@@ -69,6 +69,7 @@ class KitchenLog {
     required List<LoggedMealPlan> plans,
     required this.newItemId,
     required this.newPlanId,
+    this.currency,
   }) : _handles = handles {
     for (final LoggedKitchenItem i in items) {
       _items[i.id] = i.entry;
@@ -81,6 +82,9 @@ class KitchenLog {
 
   final String Function() newItemId;
   final String Function() newPlanId;
+
+  /// The request's currency, which a plan's prices are in.
+  final String? currency;
 
   /// Document id to item, as the reply has left it.
   final Map<String, KitchenItem> _items = <String, KitchenItem>{};
@@ -253,7 +257,8 @@ class KitchenLog {
       avoid: given.avoid,
       days: given.days,
       at: now,
-    ).over(had?.$2, now);
+      prices: given.prices,
+    ).inCurrency(currency).over(had?.$2, now);
     if (utf8.encode(jsonEncode(stamped.toJson())).length > maxPlanBytes) {
       throw const KitchenRefused('too_big');
     }

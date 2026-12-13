@@ -32,6 +32,7 @@ import 'package:tracker/train/coach/intake_bank.dart' show intakeNumber;
 import 'package:tracker/formats.dart' show deviceCurrency;
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/food/spend/food_spend_store.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/coach_kitchen.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -416,8 +417,11 @@ class CoachTalk {
         },
       ),
       now: now,
+      currency: deviceCurrency(),
       items: kitchenItems,
       plans: mealPlans,
+      buying: profile.buying,
+      budget: profile.foodBudget,
     );
 
     final LiveTurn? live = ask.live;
@@ -482,7 +486,14 @@ class CoachTalk {
               shops,
               today: now,
               fallbackCurrency: deviceCurrency(),
-              budget: ref.read(weeklyFoodBudgetProvider),
+              // The setting, as kitchen.budget carries it, when it is in
+              // the spend's currency.
+              budget: switch (profile.foodBudget) {
+                final FoodBudget b
+                    when b.currency == spendCurrency(shops, deviceCurrency()) =>
+                  b.amount,
+                _ => null,
+              },
             ),
     );
     // The checks read the kitchen as the request told it.

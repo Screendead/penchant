@@ -7,6 +7,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
@@ -32,6 +33,11 @@ ProfileEdit withCardio(CardioActivity cardio) =>
 ProfileEdit withPounds(bool on) =>
     (TrainingProfile p) => p.copyWith(liftsInPounds: on);
 
+ProfileEdit withBuying(BuyingLevel? level) =>
+    (TrainingProfile p) => p.copyWith(buying: () => level);
+
+ProfileEdit withFoodBudget(FoodBudget? budget) =>
+    (TrainingProfile p) => p.copyWith(foodBudget: () => budget);
 ProfileEdit withSupermarket(Supermarket? shop) =>
     (TrainingProfile p) => p.copyWith(supermarket: () => shop);
 

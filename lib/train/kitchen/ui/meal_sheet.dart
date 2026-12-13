@@ -15,6 +15,7 @@ import 'package:tracker/train/food/ui/tell_coach.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/ui/cost_line.dart';
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
@@ -179,6 +180,14 @@ class MealSheet extends ConsumerWidget {
                     _IngredientRow(
                       ingredient: i,
                       held: held.contains(sameName(i.name)),
+                      price: switch (plan.priceOf(i.name)) {
+                        final double p
+                            when i.unit != IngredientUnit.tsp &&
+                                i.unit != IngredientUnit.tbsp =>
+                          '${CostWords.est(p, plan.currency)} '
+                              '${CostWords.forTheWeek}',
+                        _ => null,
+                      },
                     ),
                 ],
               ),
@@ -229,10 +238,17 @@ class MealSheet extends ConsumerWidget {
 }
 
 class _IngredientRow extends StatelessWidget {
-  const _IngredientRow({required this.ingredient, required this.held});
+  const _IngredientRow({
+    required this.ingredient,
+    required this.held,
+    this.price,
+  });
 
   final Ingredient ingredient;
   final bool held;
+
+  /// "£1.50 est. for the week"
+  final String? price;
 
   @override
   Widget build(BuildContext context) {
@@ -243,6 +259,7 @@ class _IngredientRow extends StatelessWidget {
         ingredient.name,
         amount,
         if (held) MealSheetWords.held,
+        ?price,
       ].join(', '),
       excludeSemantics: true,
       child: Padding(
@@ -271,6 +288,7 @@ class _IngredientRow extends StatelessWidget {
                         ),
                       ],
                     ),
+                  if (price != null) Text(price!, style: foodSmall(context)),
                 ],
               ),
             ),

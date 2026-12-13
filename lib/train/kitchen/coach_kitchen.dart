@@ -5,6 +5,7 @@
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/plan_check.dart';
@@ -13,11 +14,15 @@ import 'package:tracker/train/kitchen/plan_check.dart';
 /// oldest item `i1`.
 typedef CoachKitchen = (Map<String, Object?> json, Map<String, String> handles);
 
+/// [currency] is what plans are priced in: the budget's when one is set.
 CoachKitchen coachKitchenJson({
   required MealTargets targets,
   required DateTime now,
+  required String currency,
   List<LoggedKitchenItem>? items,
   List<LoggedMealPlan>? plans,
+  BuyingLevel? buying,
+  FoodBudget? budget,
 }) {
   final Map<String, String> handles = <String, String>{};
   final Map<String, String> handleOf = <String, String>{};
@@ -39,6 +44,9 @@ CoachKitchen coachKitchenJson({
   return (
     <String, Object?>{
       'targets': targets.toJson(),
+      'currency': budget?.currency ?? currency,
+      'buying': ?buying?.name,
+      'budget': ?budget?.amount,
       if (items != null)
         'items': <Object?>[
           for (final LoggedKitchenItem i in byPlace(items))
@@ -94,4 +102,7 @@ Map<String, Object?> _plan(MealPlan p) => <String, Object?>{
         ],
       },
   ],
+  if (p.prices.isNotEmpty)
+    'prices': <Object?>[for (final PlanPrice x in p.prices) x.toJson()],
+  'currency': ?p.currency,
 };

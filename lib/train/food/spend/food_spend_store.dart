@@ -16,6 +16,7 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/providers/signed_in_user.dart';
+import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/writes/rejected_writes.dart';
@@ -195,8 +196,9 @@ final Provider<AsyncValue<List<LoggedFoodSpend>>> foodSpendProvider =
       (ref) => watchForSignedInUser(ref, foodSpendForUserProvider.call),
     );
 
-/// The weekly food budget the spend is shown against, in the shops'
-/// currency; null while none is set, which is always until the setting lands.
-final Provider<double?> weeklyFoodBudgetProvider = Provider<double?>(
-  (Ref ref) => null,
-);
+/// The weekly food budget the spend is shown against, from Settings > Food,
+/// in [weeklyFoodBudgetCurrencyProvider]'s currency; null while none is set.
+final Provider<double?> weeklyFoodBudgetProvider =
+    Provider.autoDispose<double?>(
+      (Ref ref) => ref.watch(foodBudgetProvider)?.amount,
+    );

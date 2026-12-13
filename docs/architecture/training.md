@@ -526,9 +526,9 @@ With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged s
 food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3", "train4", "train5", "train6", "train7"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+`caps: ["train2", "train3", "train4", "train5", "train6", "train7", "train8"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
-(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below), the seventh buying, the budget and a plan's prices; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the device
@@ -724,7 +724,11 @@ tick off as bought: a tick adds the line to the kitchen and records what it adde
 ticks are a second sealed field `ticks` on the plan document, written by a plain update so they queue offline, reset by
 the plan's `at` (`shopping_ticks.dart`; the contract's "Ticks"). With "Your supermarket" set (the profile's sealed `supermarket`),
 each line links to that shop's search for it (`supermarket.dart`, `openLinkProvider`, url_launcher). Seven optional diet questions
-(`diet.skill` to `diet.budget`) tell the coach how they cook. A message asking for a week of meals gets 16000 tokens.
+(`diet.skill` to `diet.budget`) tell the coach how they cook. Settings > Food's "Buying" and "Weekly food budget" (the
+profile's sealed `buying` and `foodBudget`; `food_pages.dart`) reach it as `kitchen.buying` and `kitchen.budget`
+(`train8`): from the kitchen alone a plan may use only what the kitchen holds, a budget needs every bought thing priced
+and the total within 110 % of it, both checked on both sides; the plan, the meal and the list show the coach's prices as
+"est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 16000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
 
 **Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
@@ -733,7 +737,7 @@ note and day; it is opened from the Food place's Spend tab and from the Log butt
 the fan holds eight). The receipt is read on the iPhone by the label reader (`labelSourceProvider`, Vision's text
 recognition; nothing kept or sent), and `readReceipt` proposes a total only when every line naming one agrees, else
 offers each figure to tap; the person saves it. The Spend tab shows this week's total and the four weeks before it,
-against `weeklyFoodBudgetProvider`, which is null until a budget setting exists, and each shop of those weeks to edit or
+against `weeklyFoodBudgetProvider`, the Settings > Food budget when it is in the spend's currency, and each shop of those weeks to edit or
 delete. The coach is sent the weekly totals only (`spend`, `train7`; `docs/fitness/coach-contract.md`), never a shop,
 note or day; stills in `test/food_spend_render_test.dart`.
 

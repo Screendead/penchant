@@ -1,14 +1,15 @@
 'use strict';
 
-// Three made-up turns of the kitchen and the week's meals through the coach's
-// real turn (docs/fitness/coach-kitchen.md): a drawn fridge photo, "make me a
-// meal plan for next week", and a dish from the plan cooked. A simulated
+// Made-up turns of the kitchen and the week's meals through the coach's real
+// turn (docs/fitness/coach-kitchen.md): a drawn fridge photo, "make me a meal
+// plan for next week", a dish from the plan cooked, and (d, e) a plan from a
+// small kitchen alone and one within a 40 GBP budget. A simulated
 // device applies each reply and builds the next request from it, as
 // lib/train/coach does. It prints every call with what the checks answered,
 // the plan's day totals against the targets, the replies and the spend.
 // Nothing here is a real person's, product's or kitchen's. From the
 // repository's root:
-//   node functions/tools/coach-kitchen-trial.js [--turn a|b|c] [--dry] [folder]
+//   node functions/tools/coach-kitchen-trial.js [--turn a,b,c,d,e] [--dry] [folder]
 // The key is ANTHROPIC_API_KEY, else read from the file ANTHROPIC_ENV names
 // (a line ANTHROPIC_API_KEY=...); never printed. --dry builds and checks the
 // requests without calling the API. It stops once TRIAL_BUDGET dollars
@@ -26,10 +27,25 @@ const { fullRequest } = require('./coach-full-request.js');
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
-const only = args.includes('--turn') ? args[args.indexOf('--turn') + 1] : null;
+const only = args.includes('--turn') ? args[args.indexOf('--turn') + 1].split(',') : null;
 const folder = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--turn') ?? path.join(os.tmpdir(), 'coach-kitchen-trial');
 
-const T7 = ['train2', 'train3', 'train4', 'train5', 'train6', 'train7'];
+const T8 = ['train2', 'train3', 'train4', 'train5', 'train6', 'train7', 'train8'];
+// A small kitchen for the plan from it alone.
+const SMALL = [
+  { name: 'Chicken thighs', place: 'fridge', amount: 1000, unit: 'g' },
+  { name: 'Eggs', place: 'fridge', amount: 12, unit: 'item' },
+  { name: 'Greek yoghurt', place: 'fridge', amount: 1000, unit: 'g' },
+  { name: 'Milk', place: 'fridge', amount: 2000, unit: 'ml' },
+  { name: 'Cheddar', place: 'fridge', amount: 300, unit: 'g' },
+  { name: 'Rice', place: 'cupboard', amount: 1000, unit: 'g' },
+  { name: 'Oats', place: 'cupboard', amount: 750, unit: 'g' },
+  { name: 'Chopped tomatoes', place: 'cupboard', amount: 2, unit: 'item' },
+  { name: 'Onion', place: 'cupboard', amount: 3, unit: 'item' },
+  { name: 'Olive oil', place: 'cupboard' },
+  { name: 'Frozen peas', place: 'freezer', amount: 800, unit: 'g' },
+  { name: 'Frozen berries', place: 'freezer', amount: 500, unit: 'g' },
+].map((i) => ({ ...i, day: '2026-12-12' }));
 
 // The person: 34, 78 kg, 178 cm, losing fat while getting stronger. The meal
 // guide's figures are nutritionFor's for them (training protein 1.6, aim
@@ -69,6 +85,8 @@ const TURNS = [
   { name: 'a', at: ['2026-12-13', '16:00'], text: 'Here is my fridge, that is everything in it.', photo: true },
   { name: 'b', at: ['2026-12-13', '17:00'], text: 'Make me a meal plan for next week.' },
   { name: 'c', at: ['2026-12-14', '20:00'], text: 'I cooked the chicken dish from the plan tonight and had a portion.', needsPlan: '2026-12-14' },
+  { name: 'd', at: ['2026-12-13', '17:30'], text: 'Make me a meal plan for next week.', fresh: SMALL, shop: { buying: 'kitchen' } },
+  { name: 'e', at: ['2026-12-13', '18:00'], text: 'Make me a meal plan for next week.', fresh: SMALL, shop: { buying: 'few', budget: 40 } },
 ];
 
 // A fridge drawn with labelled shelves, in the shapes and words a photo of
@@ -145,10 +163,12 @@ class Device {
     this.handles = new Map();
   }
 
-  kitchen() {
+  kitchen(shop = {}) {
     this.handles = new Map(this.items.map((item, i) => [`i${i + 1}`, item]));
     return {
       targets: TARGETS,
+      currency: 'GBP',
+      ...shop,
       items: [...this.handles].map(([id, i]) => ({
         id, name: i.name, place: i.place, ...(i.amount != null ? { amount: i.amount, unit: i.unit } : {}),
         ...(i.opened ? { opened: true } : {}), ...(i.useBy ? { useBy: i.useBy } : {}), day: i.day,
@@ -159,6 +179,7 @@ class Device {
           day: d.day, ...(d.kcal ? { kcal: d.kcal } : {}), ...(d.offTarget ? { offTarget: d.offTarget } : {}),
           meals: d.meals.map(({ steps: _s, ...m }) => m),
         })),
+        ...(p.prices?.length ? { prices: p.prices, currency: 'GBP' } : {}),
       })),
     };
   }
@@ -182,14 +203,14 @@ class Device {
     })();
     return {
       ...rest,
-      caps: T7,
+      caps: T8,
       profile: { ...full.profile, age: 34, bodyKg: 78, restingHr: 60, kit: ['dumbbells', 'band', 'bench'], cardio: 'cycling' },
       intake: { answers: ANSWERS, coachQuestions: [], finished: true, reaskDue: false },
       memory: [],
       records: { verdicts: [], commendations: [], purchases: [], checkIns: [] },
       meals: { recent: [], guide: GUIDE },
       food,
-      kitchen: this.kitchen(),
+      kitchen: this.kitchen(turn.shop),
       album: this.album.map(({ data: _d, ...p }) => p),
       ...(photo ? { photos: [photo] } : {}),
     };
@@ -263,7 +284,12 @@ async function main() {
   const device = new Device();
   let spent = 0;
   for (const turn of TURNS) {
-    if (only && turn.name !== only) continue;
+    if (only && !only.includes(turn.name)) continue;
+    if (turn.fresh) {
+      device.items = turn.fresh.map((i) => ({ ...i }));
+      device.plans = [];
+      device.chat = [];
+    }
     if (spent >= budget) {
       console.log(`\nstopped: $${spent.toFixed(2)} spent`);
       break;
@@ -304,6 +330,14 @@ async function main() {
     console.log(`\n${message}\n`);
     for (const a of actions.filter((x) => x.type === 'set_meal_plan')) {
       console.log(`  plan for the week of ${a.weekStart}, ${a.kcal} kcal a day; avoid ${JSON.stringify(a.avoid ?? [])}; why: ${a.why ?? ''}`);
+      if (a.prices?.length) {
+        console.log(`  prices (GBP): ${a.prices.map((p) => `${p.name} ${p.price.toFixed(2)}`).join(', ')}; ` +
+          `total ${a.prices.reduce((t, p) => t + p.price, 0).toFixed(2)}${turn.shop?.budget ? ` against ${turn.shop.budget}` : ''}`);
+      }
+      const held = new Set(device.items.map((i) => same(i.name)));
+      const bought = [...new Set(a.days.flatMap((d) => d.meals.flatMap((m) => (m.ingredients || [])
+        .filter((i) => !['tsp', 'tbsp'].includes(i.unit)).map((i) => i.name))))];
+      console.log(`  ingredients not in the kitchen: ${bought.filter((n) => !held.has(same(n))).join(', ') || 'none'}`);
       for (const d of a.days) {
         const t = totalOf(a, d);
         console.log(`    ${d.day}: ${Math.round(t.kcal)} kcal (target ${d.kcal ?? a.kcal}), protein ${Math.round(t.proteinG)} g ` +

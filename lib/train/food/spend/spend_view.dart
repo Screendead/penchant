@@ -13,6 +13,7 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/food/spend/food_spend_store.dart';
+import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/food/spend/shop_sheet.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -45,7 +46,8 @@ class SpendView extends ConsumerWidget {
     final AsyncValue<List<LoggedFoodSpend>> all = ref.watch(foodSpendProvider);
     final bool locked = ref.watch(sealerProvider) == null;
     final DateTime today = ref.watch(todayProvider);
-    final double? budget = ref.watch(weeklyFoodBudgetProvider);
+    final double? setBudget = ref.watch(weeklyFoodBudgetProvider);
+    final String? budgetCurrency = ref.watch(weeklyFoodBudgetCurrencyProvider);
     final Widget log = TrainButton(
       key: const ValueKey<String>('spend-log'),
       label: SpendWords.log,
@@ -97,6 +99,11 @@ class SpendView extends ConsumerWidget {
           if (!s.at.isBefore(from)) s,
       ];
       String money(double v) => formatMoney(v, currency);
+      // A budget set in another currency is not this spend's.
+      final double? budget =
+          budgetCurrency == null || budgetCurrency == currency
+          ? setBudget
+          : null;
       body = <Widget>[
         log,
         const SizedBox(height: DialSpace.l),

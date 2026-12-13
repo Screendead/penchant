@@ -9,13 +9,14 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, turn } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, train8, turn } = require('./coach/brief.js');
 const {
   AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
 } = require('./coach/food.js');
 const { READS, Reading, SYSTEM, askedFor, preload, readTools, systemFor } = require('./coach/guides.js');
 const {
-  INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PLACES, SLOTS, kitchenReads, kitchenRefusal,
+  BUYING, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PLACES, SLOTS, heldAfter, heldOf, kitchenReads,
+  kitchenRefusal,
 } = require('./coach/kitchen.js');
 
 // Chat on Sonnet; the week's plan, the verdict and a week of meals on Opus.
@@ -153,6 +154,8 @@ const TRAIN4 = 'train4';
 const TRAIN6 = 'train6';
 // The kitchen and the week's meals (coach-kitchen.md).
 const TRAIN7 = 'train7';
+// Buying, the budget and a plan's prices (coach-kitchen.md, "Buying and the budget").
+const TRAIN8 = 'train8';
 const MAX_STALE = 12;
 const MAX_HABIT_AMOUNT = 1000;
 const OLD_MAX_MINUTES = 150;
@@ -372,6 +375,10 @@ const ACTIONS7_MORE = [
   }, ['weekStart', 'kcal', 'why', 'days']),
 ];
 const ACTIONS7 = [...ACTIONS6, ...ACTIONS7_MORE];
+// train8: a plan's prices.
+const ACTIONS8 = ACTIONS7.map((a) => (typeOf(a) !== 'set_meal_plan' ? a : {
+  ...a, properties: { ...a.properties, prices: { type: 'array', items: closed({ name: str, price: num }, ['name', 'price']) } },
+}));
 
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
@@ -416,6 +423,10 @@ const WORDS7 = {
   kitchen_add: 'Add items to their kitchen, each with its place (fridge, freezer or cupboard): from a photo of part of a place, shopping, or their words. An item of that name already in that place takes the new amount, added when the unit is the same.',
   kitchen_use: 'Take what they used out of their kitchen, by the ids the kitchen list gives: amount in that item\'s own unit, or all: true when it is used up; an item with no amount takes only all. A leftover meal uses nothing.',
   set_meal_plan: 'Plan their meals for one Monday-to-Sunday week, this one (today on) or next. kcal: the day\'s energy target you worked out, why: how, in a sentence. avoid: what they avoid or are allergic to, as plain food terms. Each day lists the meals they eat: cooked, {slot, time HH:mm, name, servings the recipe makes, per (one serving: kcal, proteinG, carbG, fatG, fibreG), minutes active, ingredients for the whole recipe (g, ml, item, tsp or tbsp), steps: 3 to 6 of a few words}; or eaten from a dish cooked earlier that week, {slot, time, name, leftover: the day it was cooked}. Write each recipe once: a meal eaten on several days (the same breakfast, a batch dish) is one cooked meal with servings for every day, and a leftover on each later day; about 8 recipes a week at most. offTarget on a day not held to the targets (a meal out, a fast day). Open the kitchen guide first. The result gives each day\'s totals.',
+};
+
+const WORDS8 = {
+  set_meal_plan: `${WORDS7.set_meal_plan} prices: your estimate of what buying each thing costs for the week, in the currency the shopping line names, from usual supermarket prices you know (UK ones for GBP): whole packs, each thing once however many meals use it, nothing for what the kitchen already holds enough of, nor spoonfuls or water. Required for everything they buy when they set a budget. The result adds them up.`,
 };
 
 const FOOD_WORDS4 = {
@@ -475,7 +486,12 @@ const TOOLS6 = [...actionTools(ACTIONS6, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WOR
 const TOOLS7 = [
   ...actionTools(ACTIONS7, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7 }), ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7]), SEE_PHOTOS,
 ];
-const toolsFor = (input) => (train4(input) && train6(input) && train7(input) ? TOOLS7
+const TOOLS8 = [
+  ...actionTools(ACTIONS8, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8 }),
+  ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7]), SEE_PHOTOS,
+];
+const toolsFor = (input) => (train4(input) && train6(input) && train8(input) ? TOOLS8
+  : train4(input) && train6(input) && train7(input) ? TOOLS7
   : train4(input) && train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
 
 // The reply's shape as a JSON schema: a union of one closed object per
@@ -486,7 +502,7 @@ const REPLY_SCHEMA = {
   $defs: DEFS,
   properties: {
     message: { type: 'string' },
-    actions: { type: 'array', items: { anyOf: ACTIONS7 } },
+    actions: { type: 'array', items: { anyOf: ACTIONS8 } },
   },
   required: ['message', 'actions'],
   additionalProperties: false,
@@ -737,6 +753,22 @@ const KITCHEN_IN = S.obj({
     }, ['day', 'meals']), 7),
   }, ['weekStart', 'kcal', 'days']), 2),
 }, ['targets']);
+// train8: the person's buying level, budget and currency, and a stored plan's prices.
+const PRICES_IN = S.arr(S.obj({ name: S.str(60), price: S.num(0, 500) }, ['name', 'price']), 60);
+const CURRENCY_IN = S.str(3, { pattern: /^[A-Z]{3}$/ });
+const KITCHEN8_IN = {
+  ...KITCHEN_IN,
+  keys: {
+    ...KITCHEN_IN.keys,
+    currency: CURRENCY_IN,
+    buying: S.oneOf(BUYING),
+    budget: S.num(1, 10000),
+    plans: {
+      ...KITCHEN_IN.keys.plans,
+      of: { ...KITCHEN_IN.keys.plans.of, keys: { ...KITCHEN_IN.keys.plans.of.keys, prices: PRICES_IN, currency: CURRENCY_IN } },
+    },
+  },
+};
 
 // Food shopping's weekly totals, numbers only (train7; data-model.md, "Food
 // spend"): never a shop's name, note or day.
@@ -1207,7 +1239,8 @@ function validInput(data) {
   const caps = Array.isArray(data.caps);
   const four = caps && train4(data);
   const six = caps && train6(data);
-  if (!fits(four ? (six ? REQUEST46 : REQUEST4) : six ? REQUEST6 : REQUEST, data)) return null;
+  const spec = four ? (six ? REQUEST46 : REQUEST4) : six ? REQUEST6 : REQUEST;
+  if (!fits(train8(data) ? { ...spec, keys: { ...spec.keys, kitchen: KITCHEN8_IN } } : spec, data)) return null;
   if ((data.food?.new || []).some((id) => !data.food.meals.some((m) => m.id === id))) return null;
   if (data.triggers.length === 0) return null;
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
@@ -1694,7 +1727,8 @@ function checkTurnAction(a, menu, now, context = {}) {
   if (!ACTIONS7.some((s) => typeOf(s) === a.type)) return 'unknown_type';
   if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a)) ||
     (!train5(context) && usesTrain5(a)) || (!train6(context) && TRAIN6_TYPES.includes(a.type)) ||
-    (!train7(context) && KITCHEN_TYPES.includes(a.type))) return 'needs_update';
+    (!train7(context) && KITCHEN_TYPES.includes(a.type)) ||
+    (!train8(context) && a.type === 'set_meal_plan' && a.prices !== undefined)) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -1877,17 +1911,21 @@ function checkTurnReply(reply, menuList, now, context = {}) {
   if (message == null || !Array.isArray(raw) || LINK.test(message)) return { reason: 'shape', actions: [] };
   const menu = new Map((menuList || []).map((i) => [i.id, i]));
   let decided = false;
+  // What the kitchen holds as the reply's accepted sets and adds leave it.
+  const ctx = { ...context, held: context.held !== undefined ? context.held : heldOf(context.kitchen) };
   return {
     reason: 'ok',
     actions: raw.map((raw, i) => {
       if (i >= 12) return 'too_many';
-      const a = asTurnAction(raw, context);
-      const why = checkTurnAction(a, menu, now, context);
+      const a = asTurnAction(raw, ctx);
+      const why = checkTurnAction(a, menu, now, ctx);
       if (why == null && a.type === 'decide') {
         if (decided) return 'one_decide';
         decided = true;
       }
-      return why ?? context.food?.apply(a).why ?? null;
+      const out = why ?? ctx.food?.apply(a).why ?? null;
+      if (out == null) ctx.held = heldAfter(ctx.held, a);
+      return out;
     }),
   };
 }
@@ -2005,8 +2043,9 @@ const HINTS = {
 // the kg it gave.
 function hintFor(why, a, menu, context) {
   if (isObject(a) && KITCHEN_TYPES.includes(a.type)) {
+    if (why === 'needs_update' && train7(context)) return 'their app is older and cannot keep prices: leave prices out';
     if (why === 'needs_update') return 'their app is older and cannot keep the kitchen or a meal plan: tell them to update the app';
-    if (why === 'shape') return WORDS7[a.type];
+    if (why === 'shape') return (train8(context) ? WORDS8[a.type] : null) ?? WORDS7[a.type];
     const found = context.now ? kitchenRefusal(a, dayOf(context.now.date), context) : null;
     if (found?.[0] === why) return found[1];
   }
@@ -2173,6 +2212,8 @@ async function coachTalk(client, input, options = {}) {
     now: input.now,
     kitchen: input.kitchen,
     kitchenState: train7(input) ? new KitchenState(input.kitchen) : null,
+    // What the kitchen holds as this turn's accepted sets and adds leave it.
+    held: heldOf(input.kitchen),
   };
   const reading = new Reading(input);
   const messages = [firstMessage(input, reading)];
@@ -2262,6 +2303,7 @@ async function coachTalk(client, input, options = {}) {
         why ??= did?.why;
         if (why == null) {
           actions.push(a);
+          context.held = heldAfter(context.held, a);
           if (a.type === 'notify' && a.at != null && !context.pending.includes(a.at)) context.pending.push(a.at);
         } else {
           refused++;
@@ -2322,6 +2364,7 @@ module.exports = {
   TOOLS4,
   TOOLS6,
   TOOLS7,
+  TOOLS8,
   checkTurnAction,
   checkTurnReply,
   coachTalk,

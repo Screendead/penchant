@@ -1251,3 +1251,67 @@ test('an accepted meal plan is answered with each day\'s totals, and kitchen_use
   assert.match(again, /^Refused: no_item \(used up earlier in this turn/);
   assert.match(low, /^Refused: kcal \(2026-12-14 comes to 2250 kcal against 3000 \(within 300\)\)/);
 });
+
+const T8 = [...T7, 'train8'];
+const eight = (kitchen = {}, more = {}) => {
+  const r = seven({ caps: T8, ...more });
+  r.kitchen = { ...r.kitchen, currency: 'GBP', ...kitchen };
+  return r;
+};
+const PRICES = [
+  { name: 'Greek yoghurt', price: 3.5 }, { name: 'Oats', price: 1.5 }, { name: 'Frozen berries', price: 3 },
+  { name: 'Rice', price: 2 }, { name: 'Beef mince', price: 5 }, { name: 'Kidney beans', price: 1.5 },
+  { name: 'Chopped tomatoes', price: 1.5 },
+];
+
+test('buying, the budget and prices reach the server only from an app with train8, and show in the brief', () => {
+  assert.ok(talk.validInput(eight({ buying: 'kitchen', budget: 40 })));
+  for (const k of [{ buying: 'kitchen' }, { budget: 40 }, { currency: 'GBP' }]) {
+    const old = seven();
+    old.kitchen = { ...old.kitchen, ...k };
+    assert.equal(talk.validInput(old), null, JSON.stringify(k));
+  }
+  assert.equal(talk.validInput(eight({ buying: 'some' })), null);
+  assert.equal(talk.validInput(eight({ budget: 0 })), null);
+  const priced = eight();
+  priced.kitchen.plans[0].prices = [{ name: 'Rice', price: 2 }];
+  priced.kitchen.plans[0].currency = 'GBP';
+  assert.ok(talk.validInput(priced));
+  const oldPriced = seven();
+  oldPriced.kitchen.plans[0].prices = [{ name: 'Rice', price: 2 }];
+  assert.equal(talk.validInput(oldPriced), null);
+
+  const brief = JSON.stringify(talk.messageRequest(eight({ buying: 'few', budget: 40 })));
+  assert.match(brief, /Shopping: they buy a few things, about 3 to 8; weekly food budget 40\.00 GBP; prices in GBP\./);
+  assert.doesNotMatch(JSON.stringify(talk.messageRequest(seven())), /Shopping: they buy/);
+  const plan = (r) => talk.messageRequest(r).tools.find((t) => t.name === 'set_meal_plan');
+  assert.ok(plan(eight()).input_schema.properties.prices);
+  assert.ok(!plan(seven()).input_schema.properties.prices);
+  // A budget question brings the kitchen guide.
+  assert.match(JSON.stringify(talk.messageRequest(eight({}, { text: 'What should my food budget be?' }))), /<guide name=\\"kitchen\\">/);
+});
+
+test('an accepted priced plan is answered with its estimate against the budget; one over is refused with a hint', async () => {
+  const body = (({ type: _t, ...a }) => a)(mealPlan());
+  const { results } = await turnOf(eight({ budget: 40 }, { text: 'Plan next week.' }), [
+    use('a', 'set_meal_plan', { ...body, prices: PRICES.map((p) => (p.name === 'Beef mince' ? { ...p, price: 32 } : p)) }),
+    use('b', 'set_meal_plan', { ...body, prices: PRICES }),
+  ]);
+  const [over, ok] = results(1);
+  assert.match(over, /^Refused: over_budget \(the prices come to 45\.00 against their budget of 40\.00 \(up to 44\.00\)/);
+  assert.match(ok, /Estimated shopping: 18\.00 GBP against their budget of 40\.00 \(an estimate: say so\)\.$/);
+});
+
+test('from the kitchen alone, a plan may use what a kitchen_add earlier in the turn put there', async () => {
+  const body = (({ type: _t, ...a }) => a)(mealPlan());
+  const r = eight({ buying: 'kitchen' }, { text: 'Plan next week from what I have.' });
+  const { results } = await turnOf(r, [
+    use('a', 'set_meal_plan', body),
+    use('b', 'kitchen_add', { items: ['Greek yoghurt', 'Oats', 'Frozen berries', 'Rice', 'Beef mince', 'Kidney beans', 'Chopped tomatoes'].map((name) => ({ name, place: 'cupboard' })) }),
+    use('c', 'set_meal_plan', body),
+  ]);
+  const [refused, added, ok] = results(1);
+  assert.match(refused, /^Refused: kitchen_only \(they cook only from their kitchen, and it holds no Greek yoghurt, Oats, Frozen berries, Rice, Beef mince, Kidney beans and 1 more/);
+  assert.match(added, /^Accepted/);
+  assert.match(ok, /^Accepted/);
+});

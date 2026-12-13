@@ -7,6 +7,7 @@ import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/read.dart' show intIn, mapIn;
 import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/loads.dart';
 
@@ -259,6 +260,8 @@ class TrainingProfile {
     this.coachHealthSeen = 0,
     this.liftsInPounds = false,
     this.kit,
+    this.buying,
+    this.foodBudget,
     this.supermarket,
   });
 
@@ -305,6 +308,12 @@ class TrainingProfile {
   /// person sets them up, and then any load is taken.
   final KitLoads? kit;
 
+  /// How much a meal plan may buy; null for not said.
+  final BuyingLevel? buying;
+
+  /// The weekly food budget; null for none.
+  final FoodBudget? foodBudget;
+
   /// Where the shopping list's lines search; null for none.
   final Supermarket? supermarket;
 
@@ -324,6 +333,8 @@ class TrainingProfile {
     int? coachHealthSeen,
     bool? liftsInPounds,
     KitLoads? kit,
+    BuyingLevel? Function()? buying,
+    FoodBudget? Function()? foodBudget,
     Supermarket? Function()? supermarket,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
@@ -341,6 +352,8 @@ class TrainingProfile {
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
+    buying: buying == null ? this.buying : buying(),
+    foodBudget: foodBudget == null ? this.foodBudget : foodBudget(),
     supermarket: supermarket == null ? this.supermarket : supermarket(),
   );
 }

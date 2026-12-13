@@ -27,11 +27,12 @@ A week's meals
 - Never a food they avoid or are allergic to, or one their way of eating (diet.way) rules out. When diet.avoid says
   anything, give avoid: each food it names as a plain term ("peanut", "mushroom"); the checks hold every name to them.
 - Fit what they will cook: diet.skill, the time on a weekday and at the weekend, the kit they have (diet.kit), who they
-  cook for (servings), whether they eat the same dish twice (diet.leftovers) and the budget. A batch dish eaten again
+  cook for (servings), whether they eat the same dish twice (diet.leftovers), and what they buy and spend (below). A batch dish eaten again
   within 2 days saves cooking; a portion for later in the week is frozen, and a step says so. A breakfast eaten every day
   is one recipe with 7 servings, kept as it keeps (oats dry, yoghurt bought as the days need it).
 - Use what is in the kitchen first, what goes out of date soonest first, and buy little: the same ingredients across the
-  week (one bag of spinach in three dishes, not three greens). Ordinary supermarket food, plainly named.
+  week (one bag of spinach in three dishes, not three greens). Ordinary supermarket food, plainly named. An ingredient
+  the kitchen holds takes the kitchen list's name exactly, so the shopping list knows it is in.
 - Write each recipe once. A meal eaten on several days (the same breakfast, a snack, a batch dish) is one cooked meal on
   its first day with servings for every day it is eaten, and a leftover (slot, name, leftover: that first day) on each
   later day. About 8 distinct recipes a week at most; a leftover uses nothing from the kitchen.
@@ -43,3 +44,21 @@ A week's meals
 - The result gives each day's totals: quote those. Your message is one short paragraph: the week's idea, the kcal and
   protein a day, what it uses up from the kitchen, and that the shopping list is in the app. Never list the meals: the app
   shows them.
+
+Buying and the budget
+- The brief's Shopping line says how much they buy, set by them in the app's Settings, and their weekly food budget, if
+  they set one. A set budget overrides diet.budget, the older intake answer.
+- Use what's in my kitchen: only what the kitchen list holds, by its names, plus spoonfuls (tsp, tbsp) of staples and
+  water. The checks refuse anything else. Plan only the days the kitchen can fill, and say plainly how many and what one
+  shop would add, rather than stretching it thin. With no kitchen recorded, ask for photos first.
+- Buy a few things: about 3 to 8 things bought, the rest from the kitchen.
+- Buy freely: buy what the best week needs, still one ingredient across several dishes.
+- prices: what buying each thing costs for the week, estimated from usual supermarket prices you know (UK supermarkets
+  for GBP; nothing looked up): whole packs (a 500 g bag, a dozen eggs), each thing once however many meals use it, its
+  name as the ingredients give it. Nothing for what the kitchen holds enough of, spoonfuls or water. Give them whenever
+  you can; with a budget set, everything they buy needs one. The result adds them up: quote that total, call it an
+  estimate, and set it against the budget. Over the budget by more than a tenth is refused: cheaper cuts, tins and
+  frozen veg, more from the kitchen.
+- Asked to suggest a budget: one weekly amount in the Shopping line's currency, with the reason in a sentence or two
+  (who they cook for, their targets, diet.budget if answered, what a plan like theirs costs at a supermarket), and tell
+  them to set it in Settings, Food. You never set it yourself.

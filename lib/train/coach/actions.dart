@@ -17,6 +17,7 @@ import 'package:tracker/train/food/counts.dart' show countOf;
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/plan_check.dart';
@@ -1685,6 +1686,7 @@ final class SetMealPlan extends CoachAction {
       'why',
       'avoid',
       'days',
+      'prices',
     };
     if (m.keys.any((String k) => !keys.contains(k))) return null;
     final MealPlan? plan = MealPlan.read(
@@ -1696,19 +1698,72 @@ final class SetMealPlan extends CoachAction {
 }
 
 /// What a request told the coach of the kitchen, for the checks: each item's
-/// handle and whether it has an amount, the plan's targets, and whether the
-/// intake's diet.avoid says anything.
+/// handle and whether it has an amount, the names each place holds, the
+/// plan's targets, whether the intake's diet.avoid says anything, and the
+/// person's buying level, budget and currency.
 class KitchenContext {
   const KitchenContext({
     required this.targets,
     this.items,
+    this.held,
     this.avoidAnswered = false,
+    this.buying,
+    this.budget,
+    this.currency,
   });
 
   /// By handle: whether it has an amount. Null when the request sent none.
   final Map<String, bool>? items;
+
+  /// By place, the names it holds as [sameName] reads them; null when the
+  /// kitchen is not known.
+  final Map<KitchenPlace, Set<String>>? held;
   final MealTargets targets;
   final bool avoidAnswered;
+  final BuyingLevel? buying;
+  final double? budget;
+  final String? currency;
+
+  /// Every name the kitchen holds, or null when it is not known.
+  Set<String>? get heldNames => held == null
+      ? null
+      : <String>{for (final Set<String> names in held!.values) ...names};
+
+  /// This context after [a], accepted earlier in the same reply: a kitchen
+  /// set or add changes what is held.
+  KitchenContext after(CoachAction a) {
+    final Map<KitchenPlace, Set<String>> next;
+    switch (a) {
+      case KitchenSet(
+        :final KitchenPlace place,
+        :final List<KitchenEntry> items,
+      ):
+        next = <KitchenPlace, Set<String>>{
+          ...?held,
+          place: <String>{for (final KitchenEntry e in items) sameName(e.name)},
+        };
+      case KitchenAdd(:final List<KitchenEntry> items):
+        next = <KitchenPlace, Set<String>>{
+          for (final MapEntry<KitchenPlace, Set<String>> e
+              in (held ?? const <KitchenPlace, Set<String>>{}).entries)
+            e.key: <String>{...e.value},
+        };
+        for (final KitchenEntry e in items) {
+          (next[e.place] ??= <String>{}).add(sameName(e.name));
+        }
+      default:
+        return this;
+    }
+    return KitchenContext(
+      targets: targets,
+      items: items,
+      held: next,
+      avoidAnswered: avoidAnswered,
+      buying: buying,
+      budget: budget,
+      currency: currency,
+    );
+  }
 
   /// The request's `kitchen` and the intake's answers, as the fixture gives
   /// them; null without targets.
@@ -1723,16 +1778,37 @@ class KitchenContext {
         avoid = answer['a']! as String;
       }
     }
+    final bool known = k['items'] is List;
+    final Map<KitchenPlace, Set<String>> held = <KitchenPlace, Set<String>>{};
+    for (final Object? i in listIn(k['items'])) {
+      final Map<String, Object?> item = mapIn(i);
+      if ((KitchenPlace.read(item['place']), item['name']) case (
+        final KitchenPlace place,
+        final String name,
+      )) {
+        (held[place] ??= <String>{}).add(sameName(name));
+      }
+    }
     return KitchenContext(
       targets: targets,
-      items: k['items'] is List
+      items: known
           ? <String, bool>{
               for (final Object? i in listIn(k['items']))
                 if (mapIn(i)['id'] case final String id)
                   id: mapIn(i)['amount'] != null,
             }
           : null,
+      held: known ? held : null,
       avoidAnswered: avoidSays(avoid),
+      buying: BuyingLevel.read(k['buying']),
+      budget: switch (k['budget']) {
+        final num b when b.isFinite && b > 0 => b.toDouble(),
+        _ => null,
+      },
+      currency: switch (k['currency']) {
+        final String c when RegExp(r'^[A-Z]{3}$').hasMatch(c) => c,
+        _ => null,
+      },
     );
   }
 }
@@ -1864,6 +1940,8 @@ List<String?> checkReply(
   KitchenContext? kitchen,
 }) {
   bool decided = false;
+  // What the kitchen holds as the reply's accepted sets and adds leave it.
+  KitchenContext? pantry = kitchen;
   return <String?>[
     for (final CoachAction a in turnActions(actions, live))
       () {
@@ -1876,8 +1954,9 @@ List<String?> checkReply(
           answered: answered,
           loads: loads,
           live: live,
-          kitchen: kitchen,
+          kitchen: pantry,
         );
+        if (why == null) pantry = pantry?.after(a);
         if (why != null || a is! Decide) return why;
         if (decided) return 'one_decide';
         decided = true;
@@ -2096,6 +2175,9 @@ String? checkAction(
         now,
         targets: kitchen.targets,
         avoidAnswered: kitchen.avoidAnswered,
+        held: kitchen.heldNames,
+        buying: kitchen.buying,
+        budget: kitchen.budget,
       )?.$1;
     case Remember() ||
         Forget() ||

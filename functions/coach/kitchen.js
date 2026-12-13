@@ -19,7 +19,11 @@ const PER_MAX = { kcal: 2500, proteinG: 300, carbG: 500, fatG: 300, fibreG: 100 
 const PLAN = {
   minKcal: 1200, maxKcal: 6000, why: 400, offTarget: 200, maxAvoid: 20, avoidMin: 2, avoidMax: 40, maxDays: 7,
   maxMeals: 8, maxServings: 12, maxMinutes: 240, maxIngredients: 15, minSteps: 3, maxSteps: 6, step: 200,
+  maxPrices: 60, maxPrice: 500,
 };
+const BUYING = ['kitchen', 'few', 'free'];
+// Names never bought (plan_check.dart's freeIngredients).
+const FREE = ['water', 'tap water'];
 const ITEM_ID = /^i\d{1,5}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -114,8 +118,13 @@ function dayReads(d) {
     Array.isArray(d.meals) && d.meals.length >= 1 && d.meals.length <= PLAN.maxMeals && d.meals.every(mealReads);
 }
 
+const priceReads = (p) => isObject(p) && onlyKeys(p, ['name', 'price']) && kitchenName(p.name) != null &&
+  typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0 && p.price <= PLAN.maxPrice;
+
 function planReads(a) {
   if (dayOf(a.weekStart) == null || !kcalReads(a.kcal)) return false;
+  if (a.prices != null && !(Array.isArray(a.prices) && a.prices.length >= 1 && a.prices.length <= PLAN.maxPrices &&
+    a.prices.every(priceReads))) return false;
   if (a.why != null && textIn(a.why, PLAN.why) == null) return false;
   if (a.avoid != null && !(Array.isArray(a.avoid) && a.avoid.length >= 1 && a.avoid.length <= PLAN.maxAvoid &&
     a.avoid.every((t) => textIn(t, PLAN.avoidMax, PLAN.avoidMin) != null))) return false;
@@ -136,7 +145,7 @@ function kitchenReads(a) {
         a.items.every(useReads) && new Set(a.items.map((u) => u.item)).size === a.items.length &&
         (a.why == null || textIn(a.why, 200) != null);
     case 'set_meal_plan':
-      return onlyKeys(a, ['type', 'weekStart', 'kcal', 'why', 'avoid', 'days']) && planReads(a);
+      return onlyKeys(a, ['type', 'weekStart', 'kcal', 'why', 'avoid', 'days', 'prices']) && planReads(a);
     default:
       return false;
   }
@@ -188,9 +197,47 @@ function totalOf(plan, day) {
 }
 const fromMacros = (p) => 4 * p.proteinG + 4 * p.carbG + 9 * p.fatG + 2 * p.fibreG;
 
+// The names each place holds, as sameName reads them (KitchenContext.held):
+// place to Set, or null when the request could not say.
+function heldOf(kitchen) {
+  if (kitchen?.items == null) return null;
+  const held = new Map();
+  for (const i of kitchen.items) {
+    if (!held.has(i.place)) held.set(i.place, new Set());
+    held.get(i.place).add(sameName(i.name));
+  }
+  return held;
+}
+
+// [held] after [a], accepted earlier in the same reply (KitchenContext.after).
+function heldAfter(held, a) {
+  if (a?.type === 'kitchen_set') {
+    const next = new Map(held || []);
+    next.set(a.place, new Set(a.items.map((i) => sameName(i.name))));
+    return next;
+  }
+  if (a?.type === 'kitchen_add') {
+    const next = new Map([...(held || new Map())].map(([p, names]) => [p, new Set(names)]));
+    for (const i of a.items) {
+      if (!next.has(i.place)) next.set(i.place, new Set());
+      next.get(i.place).add(sameName(i.name));
+    }
+    return next;
+  }
+  return held;
+}
+
+const heldNames = (held) => (held == null ? null : new Set([...held.values()].flatMap((names) => [...names])));
+const bought = (i) => i.unit !== 'tsp' && i.unit !== 'tbsp' && !FREE.includes(sameName(i.name));
+const some = (names) => names.slice(0, 6).join(', ') + (names.length > 6 ? ` and ${names.length - 6} more` : '');
+const money = (v) => v.toFixed(2);
+// The plan's prices added up (MealPlan.estimatedCost), or null with none.
+const costOf = (plan) => (plan.prices?.length ? plan.prices.reduce((sum, p) => sum + p.price, 0) : null);
+
 // plan_check.dart's mealPlanRefusal: [code, hint] or null. [today] a UTC
-// midnight; [targets] the request's, when it sent them.
-function planRefusal(plan, today, { targets, avoidAnswered }) {
+// midnight; [targets] the request's, when it sent them; [held] the names the
+// kitchen holds (a Set), or null; [buying] and [budget] the person's.
+function planRefusal(plan, today, { targets, avoidAnswered, held = null, buying, budget }) {
   const monday = addDays(today, -weekdayIndex(today));
   const start = dayOf(plan.weekStart);
   if (start.getTime() !== monday.getTime() && start.getTime() !== addDays(monday, 7).getTime()) {
@@ -266,6 +313,48 @@ function planRefusal(plan, today, { targets, avoidAnswered }) {
       return ['fat', `${d.day} has ${round(total.fatG)} g of fat; it needs ${b.fatMin} to ${b.fatMax}`];
     }
   }
+
+  // What the meals use, each name once as the plan first gives it.
+  const used = new Map();
+  const buys = new Map();
+  for (const d of plan.days) {
+    for (const m of d.meals) {
+      for (const i of m.ingredients || []) {
+        const key = sameName(i.name);
+        const name = i.name.trim().replace(/\s+/g, ' ');
+        if (!used.has(key)) used.set(key, name);
+        if (bought(i) && !buys.has(key)) buys.set(key, name);
+      }
+    }
+  }
+
+  if (buying === 'kitchen' && held != null) {
+    const missing = [...buys].filter(([key]) => !held.has(key)).map(([, name]) => name);
+    if (missing.length) {
+      return ['kitchen_only', `they cook only from their kitchen, and it holds no ${some(missing)}: use the kitchen ` +
+        'list\'s names as they are, spoonfuls aside, and plan fewer days when it cannot fill the week'];
+    }
+  }
+
+  const priced = new Set();
+  for (const p of plan.prices || []) {
+    const key = sameName(p.name);
+    const name = p.name.trim().replace(/\s+/g, ' ');
+    if (!used.has(key)) return ['prices', `${name} is no ingredient of the plan`];
+    if (priced.has(key)) return ['prices', `${name} is priced twice`];
+    priced.add(key);
+  }
+  if (budget != null) {
+    const unpriced = [...buys].filter(([key]) => !held?.has(key) && !priced.has(key)).map(([, name]) => name);
+    if (unpriced.length) {
+      return ['prices', `they set a budget: price everything they will buy; ${some(unpriced)} ${unpriced.length === 1 ? 'has' : 'have'} no price`];
+    }
+    const cost = costOf(plan) ?? 0;
+    if (cost > budget * 1.1) {
+      return ['over_budget', `the prices come to ${money(cost)} against their budget of ${money(budget)} (up to ` +
+        `${money(budget * 1.1)}): cheaper ingredients, fewer of them, or more from the kitchen`];
+    }
+  }
   return null;
 }
 
@@ -295,7 +384,13 @@ function kitchenRefusal(a, today, context = {}) {
       return null;
     }
     case 'set_meal_plan':
-      return planRefusal(a, today, { targets: context.kitchen?.targets, avoidAnswered: avoidSays(context.intake) });
+      return planRefusal(a, today, {
+        targets: context.kitchen?.targets,
+        avoidAnswered: avoidSays(context.intake),
+        held: heldNames(context.held !== undefined ? context.held : heldOf(context.kitchen)),
+        buying: context.kitchen?.buying,
+        budget: context.kitchen?.budget,
+      });
     default:
       return null;
   }
@@ -311,6 +406,8 @@ class KitchenState {
     this.items = new Map((kitchen?.items || []).map((i) => [i.id, i]));
     this.left = new Map((kitchen?.items || []).map((i) => [i.id, i.amount ?? null]));
     this.targets = kitchen?.targets;
+    this.budget = kitchen?.budget;
+    this.currency = kitchen?.currency;
   }
 
   // {why?, words?} for an action that passed the stateless checks.
@@ -338,15 +435,16 @@ class KitchenState {
         return { words: `Left: ${words.join('; ')}.` };
       }
       case 'set_meal_plan':
-        return { words: planWords(a, this.targets) };
+        return { words: planWords(a, this.targets, this.budget, this.currency) };
       default:
         return {};
     }
   }
 }
 
-// An accepted plan's days, a serving of each meal, against their targets.
-function planWords(plan, targets) {
+// An accepted plan's days, a serving of each meal, against their targets,
+// and its prices added up against the budget.
+function planWords(plan, targets, budget, currency) {
   const b = targets ? boundsOf(targets) : null;
   const days = plan.days.map((d) => {
     const t = totalOf(plan, d);
@@ -355,7 +453,10 @@ function planWords(plan, targets) {
       `${b ? ` (${b.proteinMin} to ${b.proteinMax})` : ''}, fat ${round(t.fatG)} g, carbohydrate ${round(t.carbG)} g, ` +
       `fibre ${round(t.fibreG)} g${d.offTarget != null ? `, off target: ${d.offTarget.trim()}` : ''}`;
   });
-  return `A serving of each meal a day: ${days.join('; ')}.`;
+  const cost = costOf(plan);
+  const costWords = cost == null ? '' : ` Estimated shopping: ${money(cost)} ${currency || ''}`.trimEnd() +
+    `${budget != null ? ` against their budget of ${money(budget)}` : ''} (an estimate: say so).`;
+  return `A serving of each meal a day: ${days.join('; ')}.${costWords}`;
 }
 
 // ------------------------------------------------------------- the brief
@@ -386,7 +487,8 @@ function plansWords(kitchen) {
   if (kitchen?.plans == null) return null;
   if (kitchen.plans.length === 0) return 'Their meal plans: none for this week or next.';
   return kitchen.plans.map((plan) => [
-    `Meal plan for the week of ${plan.weekStart}, ${plan.kcal} kcal a day${plan.avoid?.length ? `, avoiding ${plan.avoid.join(', ')}` : ''}`,
+    `Meal plan for the week of ${plan.weekStart}, ${plan.kcal} kcal a day${plan.avoid?.length ? `, avoiding ${plan.avoid.join(', ')}` : ''}` +
+      `${plan.prices?.length ? `, estimated shopping ${money(costOf(plan))}${plan.currency ? ` ${plan.currency}` : ''} (${plan.prices.map((p) => `${p.name} ${money(p.price)}`).join(', ')})` : ''}`,
     ...plan.days.map((d) => `${dated(d.day)}${d.kcal ? ` (${d.kcal} kcal)` : ''}${d.offTarget ? ` (off target: ${d.offTarget})` : ''}: ${
       d.meals.map((m) => `${m.slot}${m.time ? ` ${m.time}` : ''} ${m.name}${m.leftover ? ` (from ${m.leftover})` : ''}` +
         `${m.servings ? `, makes ${m.servings}` : ''}${m.per ? `, ${perWords(m.per)}` : ''}` +
@@ -408,6 +510,16 @@ function kitchenBrief(kitchen, today) {
   } else {
     lines.push('Their kitchen could not be read for this turn.');
   }
+  const buyingWords = {
+    kitchen: 'only what their kitchen holds (spoonfuls aside)',
+    few: 'a few things, about 3 to 8',
+    free: 'whatever the plan needs',
+  };
+  if (kitchen.currency != null) {
+    lines.push(`Shopping: they buy ${buyingWords[kitchen.buying] || 'as they have not said'}; ` +
+      `${kitchen.budget != null ? `weekly food budget ${money(kitchen.budget)} ${kitchen.currency}` : 'no budget set'}; ` +
+      `prices in ${kitchen.currency}.`);
+  }
   if (kitchen.plans != null) {
     const monday = keyOf(addDays(dayOf(today), -weekdayIndex(dayOf(today))));
     const next = keyOf(addDays(dayOf(monday), 7));
@@ -418,6 +530,6 @@ function kitchenBrief(kitchen, today) {
 }
 
 module.exports = {
-  INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS,
-  avoidSays, holdsTerm, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, plansWords, totalOf,
+  BUYING, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS,
+  avoidSays, heldAfter, heldOf, holdsTerm, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, plansWords, totalOf,
 };
