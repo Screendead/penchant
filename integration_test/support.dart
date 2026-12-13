@@ -110,8 +110,9 @@ Future<void> clearEmulators() async {
         '$emulatorProjectId/accounts',
       ),
     ]) {
-      final HttpClientResponse response = await (await client.deleteUrl(uri))
-          .close();
+      final HttpClientResponse response = await (await client.deleteUrl(
+        uri,
+      )).close();
       await response.drain<void>();
       if (response.statusCode != HttpStatus.ok) {
         throw StateError('DELETE $uri returned ${response.statusCode}');
