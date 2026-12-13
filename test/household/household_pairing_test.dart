@@ -23,6 +23,7 @@ import 'package:tracker/household/ui/share_page.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
@@ -72,7 +73,7 @@ class _BringIn implements KitchenBringIn {
 }
 
 /// A personal store that records the leaver's copy, or refuses it.
-class _OwnStores implements KitchenStore, MealPlanStore {
+class _OwnStores implements KitchenStore, MealPlanStore, DependentStore {
   _OwnStores({this.fails = false});
 
   final bool fails;
@@ -94,6 +95,7 @@ class _OwnStores implements KitchenStore, MealPlanStore {
     final String id = switch (change) {
       KitchenWrite(:final String id) => id,
       MealPlanWrite(:final String id) => id,
+      DependentWrite(:final String id) => id,
       _ => throw ArgumentError(change),
     };
     ids.add(id);
@@ -512,6 +514,7 @@ void main() {
         extra: <Override>[
           personalKitchenStoreProvider.overrideWithValue(own),
           personalMealPlanStoreProvider.overrideWithValue(own),
+          personalDependentStoreProvider.overrideWithValue(own),
         ],
       );
       await settle(tester);
@@ -547,6 +550,7 @@ void main() {
         extra: <Override>[
           personalKitchenStoreProvider.overrideWithValue(own),
           personalMealPlanStoreProvider.overrideWithValue(own),
+          personalDependentStoreProvider.overrideWithValue(own),
         ],
       );
       await settle(tester);

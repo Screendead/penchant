@@ -27,6 +27,8 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
+import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -282,6 +284,109 @@ class HouseholdMealPlanStore implements MealPlanStore {
       op: WriteOp.update,
     );
   }
+}
+
+/// The household's children at `households/{hid}/dependents`, rev-checked
+/// as its kitchen items are.
+class HouseholdDependentStore implements DependentStore {
+  HouseholdDependentStore(this._remote, this.household);
+
+  final HouseholdRemote _remote;
+  final HouseholdOpen household;
+  final _Revs _revs = _Revs();
+
+  String get _path =>
+      householdShelfPath(household.hid, HouseholdShelf.dependents);
+
+  @override
+  Stream<List<LoggedDependent>> watch(String uid) => _remote
+      .watch(household.hid, HouseholdShelf.dependents)
+      .asyncMap((List<SealedRecord> records) async {
+        _revs.saw(records);
+        return oldestFirst(<LoggedDependent>[
+          for (final SealedRecord r in records) ?await _open(r),
+        ]);
+      });
+
+  Future<LoggedDependent?> _open(SealedRecord r) async {
+    final Dependent? entry = Dependent.fromJson(
+      await openHouseholdJson(household, HouseholdShelf.dependents, r),
+    );
+    if (entry == null) return null;
+    return LoggedDependent(
+      entry,
+      id: r.id,
+      createdAt: r.createdAt ?? entry.at,
+      rev: r.rev,
+    );
+  }
+
+  @override
+  String newId() => _remote.newId();
+
+  @override
+  Future<SentWrite> write(String uid, DependentWrite change) async {
+    final Dependent? entry = change.entry;
+    final int? base = change.baseRev ?? _revs.of(change.id);
+    final String path = '$_path/${change.id}';
+    final Future<int?> sent = _remote.change(
+      household.hid,
+      HouseholdShelf.dependents,
+      change.id,
+      (SealedRecord? current) async {
+        _check(
+          current,
+          base: base,
+          creates: change.creates,
+          deletes: entry == null,
+          path: path,
+        );
+        if (entry == null) return current == null ? null : const SealedDelete();
+        return SealedPut(
+          await sealHouseholdJson(
+            household,
+            HouseholdShelf.dependents,
+            change.id,
+            entry.toJson(),
+          ),
+          createdAt: change.createdAt,
+        );
+      },
+    );
+    return SentWrite(
+      _done(sent, _revs, change.id),
+      collection: _path,
+      id: change.id,
+      op: entry == null
+          ? WriteOp.delete
+          : change.creates
+          ? WriteOp.create
+          : WriteOp.update,
+    );
+  }
+}
+
+/// [UnavailableKitchenStore]'s twin for the children.
+class UnavailableDependentStore implements DependentStore {
+  UnavailableDependentStore({this.error});
+
+  final Object? error;
+  final UnavailableKitchenStore _ids = UnavailableKitchenStore();
+
+  @override
+  Stream<List<LoggedDependent>> watch(String uid) {
+    final Object? e = error;
+    return e == null
+        ? StreamController<List<LoggedDependent>>().stream
+        : Stream<List<LoggedDependent>>.error(e);
+  }
+
+  @override
+  String newId() => _ids.newId();
+
+  @override
+  Future<SentWrite> write(String uid, DependentWrite change) async =>
+      throw const CoachStateRefused('no_key');
 }
 
 /// The stores while the household is loading or its key will not open

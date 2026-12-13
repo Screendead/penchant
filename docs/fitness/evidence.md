@@ -1057,6 +1057,55 @@ Coach rules:
   freezer, and the step says so.
 - Fit the plan to what they will actually cook (time, skill, kit); a plan they keep beats a better one they drop.
 
+### 6.6 Cooking for a young child with a cow's milk allergy, and a parent who cuts out dairy
+
+What the app records of a child is the parent's account of what their clinician decided; the plan follows it and
+proposes none of it. Sources read on 2026-12-13 unless an item says otherwise.
+
+1. **What holds cow's milk protein:** lactose-free cow's milk still holds the whole protein, and goat's and sheep's milk
+   hold proteins similar enough to react to (BDA). The label words for milk: milk in any form, milk powder, milk solids,
+   milk protein, butter (butterfat, butter oil), buttermilk, ghee, cream (soured, artificial), crème fraîche, cheese in
+   any form, curds, yoghurt, fromage frais, ice cream, casein and caseinates (hydrolysed too), whey (hydrolysed too),
+   lactalbumin, lactoglobulin, lactoferrin, lactose, margarine, evaporated and condensed milk (CUH; UH Sussex). Milk is
+   one of the 14 allergens a label must emphasise in its ingredients, and "may contain" is not a legal
+   requirement (FSA consumer advice); it says nothing of the amount: how to treat it is the child's dietitian's call (BDA; CUH).
+2. **Soya:** most children with the allergy tolerate soya; some with the delayed (non-IgE) kind react, so it is
+   introduced as their dietitian says (UH Sussex). Soya formula is not a first choice under 6 months (iMAP 2017).
+3. **Reintroduction:** a home milk ladder is for mild to moderate non-IgE allergy, ideally led by a dietitian (iMAP
+   2017); with an immediate (IgE) allergy milk is not reintroduced without medical advice (BDA). The app records the
+   step the parent reports and keeps every milk food, baked milk included, out of the plan.
+4. **Main milk:** fortified plant drinks (soya, oat, pea, coconut, nut, hemp) can be a child's drink, unsweetened and
+   calcium-fortified; not as the main drink under 1 year (UH Sussex), or under 2 unless the dietitian says so (CUH).
+   Rice drink is not given under 5 (NHS: arsenic; BDA and CUH say 4½). A fortified drink holds about 120 mg calcium and
+   6–31 µg iodine per 100 ml; organic ones are often unfortified (First Steps).
+5. **What a child under 5 does not eat:** no added salt, stock cubes or gravy, and little of bacon, sausages, crisps
+   and other salty foods; no added sugar, honey, syrup or juice to age 4, and no honey under 1; no whole nuts under 5
+   (crushed, ground or a nut butter spread thinly is fine); no raw jelly cubes; no shark, swordfish or marlin under 16;
+   British Lion eggs may be soft, other eggs cooked solid (NHS foods to avoid). Small round foods are quartered
+   lengthways and sausage shapes cut into strips (FSA early years choking hazards; the table's link returned 404, so this
+   is the usual statement of it, not read there).
+6. **A toddler's day:** three meals (about 20 % of the day's energy each), two or three snacks (about 10 % each) and a
+   pudding with one meal; portions far smaller than an adult's, such as half a bread roll or half a tortilla (First
+   Steps; "2 to 4 tablespoons of a main" is *judgement*, not read there). About 400 ml of milk a day at 1 to 2, 300 to 350 ml at 2 to 4 (First Steps). Calcium 350 mg and
+   iodine 70 µg a day at 1 to 3 (UK reference nutrient intakes as the brief gave them; not read here). Vitamins A, C and D drops from 6 months to 5 years,
+   vitamin D 10 µg, unless the child drinks more than 500 ml of formula a day (NHS vitamins for children).
+7. **A breastfeeding parent who cuts out dairy:** about 1,250 mg calcium, 200 µg iodine and 10 µg vitamin D a day; a
+   breastfeeding vitamin gives about 700 mg calcium, 150 µg iodine and 10 µg vitamin D, food the rest (UH Sussex); CUH
+   gives the same 1,250 mg. Cutting dairy out is for when a breastfed baby has symptoms, after talking to a dietitian
+   (BDA, CUH): the app records the parent's answer and never suggests it.
+
+Coach rules:
+- Every meal a child eats holds none of their allergens' words, by name or in its ingredients (a leftover by the dish
+  it came from); plant versions pass by name (oat drink, coconut milk, dairy-free spread, soya yoghurt where soya is
+  allowed). Products whose recipe varies (bread, wraps, crackers, biscuits, cake, pastry, pesto, chocolate, spreads)
+  go on a milk-allergic child's plate only by a free-from name or one the parent recorded as checked.
+- No milk-ladder or baked-milk food in the plan, and never a step, a reintroduction or a word on whether to cut dairy.
+- One version for the household where it can be: milk-free and unsalted, adults seasoning at the table; else the
+  child's own version, taken from the pot before the rest goes in.
+- A child who eats from the plan has at least 3 meals a day and snacks as First Steps sets them, toddler portions,
+  calcium about 350 mg and iodine about 70 µg from food; their supplements are theirs, never prescribed.
+- A parent who cuts out dairy eats milk-free too, aiming for 1,250 mg calcium and 200 µg iodine a day.
+
 ---
 
 ## 7. Keeping people training: habits, prompts and tone
@@ -1699,6 +1748,15 @@ menopause: §9.3.
 - Fransen M et al. 2015. Br J Sports Med. https://doi.org/10.1136/bjsports-2015-095424 [abs]
 - Fredette A et al. 2022. J Athl Train. https://doi.org/10.4085/1062-6050-0195.21 [abs]
 - Freedman RR. 2013. J Steroid Biochem Mol Biol 142:115–120. https://doi.org/10.1016/j.jsbmb.2013.08.010 [full]
+- BDA (British Dietetic Association). Milk allergy: food fact sheet. https://www.bda.uk.com/resource/milk-allergy.html [full]
+- CUH (Cambridge University Hospitals). Milk allergy: patient information. https://www.cuh.nhs.uk/patient-information/milk-allergy/ [full]
+- First Steps Nutrition Trust. 2021. Good food choices and portion sizes for 1–4 year olds. https://www.firststepsnutrition.org/s/Good-Food-choices-May-2021-for-web.pdf [full]
+- FSA (Food Standards Agency). Early years choking hazards table. https://www.food.gov.uk/sites/default/files/media/document/Early%20Years%20Choking%20Hazards%20Table_English.pdf [link given; it returned 404 on 2026-12-13, so the cutting rules are as commonly stated, not read there]
+- FSA (Food Standards Agency). Food allergy and intolerance advice for consumers. https://www.gov.uk/government/publications/food-allergy-and-intolerance-advice-for-consumers/food-allergy-and-intolerance-advice-for-consumers [full]
+- NHS. Foods to avoid giving babies and young children. https://www.nhs.uk/conditions/baby/weaning-and-feeding/foods-to-avoid-giving-babies-and-young-children/ [full]
+- NHS. Vitamins for children. https://www.nhs.uk/conditions/baby/weaning-and-feeding/vitamins-for-children/ [full]
+- UH Sussex (University Hospitals Sussex). Managing cows' milk protein allergy (CMPA). https://www.uhsussex.nhs.uk/resources/managing-cows-milk-protein-allergy-cmpa/ [full]
+- Venter C, Brown T, Meyer R et al. 2017. Better recognition, diagnosis and management of non-IgE-mediated cow's milk allergy in infancy: iMAP. Clin Transl Allergy 7:26. https://pmc.ncbi.nlm.nih.gov/articles/PMC5567723 [full]
 - FSA (Food Standards Agency). How to chill, freeze and defrost food safely. https://www.gov.uk/government/publications/how-to-chill-freeze-and-defrost-food-safely/how-to-chill-freeze-and-defrost-food-safely [full]
 - Fyfe JJ, Hamilton DL, Daly RM. 2022. Sports Med. https://doi.org/10.1007/s40279-021-01605-8 [abs]
 - Garber CE et al. 2011. ACSM position stand. Med Sci Sports Exerc. https://doi.org/10.1249/MSS.0b013e318213fefb [abs]

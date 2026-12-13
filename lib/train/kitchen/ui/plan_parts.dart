@@ -101,3 +101,11 @@ PlannedMeal? nextMeal(MealPlan plan, DateTime now) {
   }
   return null;
 }
+
+/// [servings] in quarters as a cook reads them: "¼", "1½".
+String quarterWords(double servings) {
+  final int quarters = (servings * 4).round();
+  final int whole = quarters ~/ 4;
+  final String part = const <String>['', '¼', '½', '¾'][quarters % 4];
+  return whole == 0 ? (part.isEmpty ? '0' : part) : '$whole$part';
+}

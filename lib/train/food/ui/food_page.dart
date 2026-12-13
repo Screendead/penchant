@@ -298,6 +298,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         sexFemale => ReferenceSex.female,
         _ => null,
       },
+      dairyFree: intakeDairyFree(_intake),
     );
   }
 

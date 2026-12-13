@@ -46,7 +46,13 @@ int? _int(Object? v, int min, int max) =>
     v is int && v >= min && v <= max ? v : null;
 
 class SummaryDiet {
-  const SummaryDiet({this.way, this.pattern, this.meals, this.avoid});
+  const SummaryDiet({
+    this.way,
+    this.pattern,
+    this.meals,
+    this.avoid,
+    this.dairyFree = false,
+  });
 
   final String? way;
   final String? pattern;
@@ -55,11 +61,16 @@ class SummaryDiet {
   /// Their own words for what they won't or can't eat or are allergic to.
   final String? avoid;
 
+  /// They cut out dairy for their baby (intakeDairyFree): every meal they
+  /// eat is planned milk-free.
+  final bool dairyFree;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'way': ?way,
     'pattern': ?pattern,
     'meals': ?meals,
     'avoid': ?avoid,
+    if (dairyFree) 'dairyFree': true,
   };
 
   static SummaryDiet? fromJson(Object? json) {
@@ -69,6 +80,7 @@ class SummaryDiet {
       pattern: _text(json['pattern'], 80),
       meals: _int(json['meals'], 1, 8),
       avoid: _text(json['avoid'], 300),
+      dairyFree: json['dairyFree'] == true,
     );
   }
 }
@@ -301,6 +313,7 @@ HouseholdSummary summaryOf({
                 ? meals.round()
                 : null,
             avoid: _answer(intake, 'diet.avoid', 300),
+            dairyFree: intakeDairyFree(intake),
           )
         : null,
     targets: profile.sharesWithHousehold(HouseholdShare.targets)

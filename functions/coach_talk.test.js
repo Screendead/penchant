@@ -1262,7 +1262,7 @@ test('an accepted meal plan is answered with each day\'s totals, and kitchen_use
   assert.match(plan, /^Accepted\. A serving of each meal a day: Mon 2026-12-14 2250 kcal \(target 2300\), protein 157 g \(135 to 201\), fat 70 g, carbohydrate 237 g, fibre 31 g; Tue 2026-12-15 2250 kcal/);
   assert.equal(used, 'Accepted. Left: Chicken thighs 200 g left; Onion used up; Soy sauce used up.');
   assert.match(again, /^Refused: no_item \(used up earlier in this turn/);
-  assert.match(low, /^Refused: kcal \(2026-12-14 comes to 2250 kcal against 3000 \(within 300\)\)/);
+  assert.equal(low, 'Refused: kcal (2 to fix: 2026-12-14 comes to 2250 kcal against 3000 (within 300) | 2026-12-15 comes to 2250 kcal against 3000 (within 300)).');
 });
 
 const T8 = [...T7, 'train8'];
@@ -1416,4 +1416,132 @@ test('an app with train8 but in no household is offered nothing of a household\'
   assert.equal(talk.messageRequest(lone).max_tokens, 8000);
   assert.equal(talk.messageRequest(household({ text: 'Make us a meal plan for next week.' })).max_tokens, 24000);
   assert.equal(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })).max_tokens, 24000);
+});
+
+// ------------------------------------------------- children (train9)
+
+const T9 = [...T8, 'train9'];
+const nine = (more = {}) => ({ ...JSON.parse(JSON.stringify({ ...fixture.request, ...fixture.train9.request })), ...more });
+const childPlan = () => fixture.cases.find((c) => c.name === 'a week of meals with a child who has a milk allergy (train9)').reply.actions[0];
+
+test('children reach the server only from an app with train9, as age in months and what the parent recorded', () => {
+  assert.ok(talk.validInput(nine()));
+  assert.equal(talk.validInput(nine({ caps: T8 })), null);
+  const born = nine();
+  born.dependents[0].birthday = '2025-11-01';
+  assert.equal(talk.validInput(born), null);
+  const twice = nine();
+  twice.dependents[1].ref = 'c1';
+  assert.equal(talk.validInput(twice), null);
+  const fifth = nine();
+  fifth.dependents[0].ref = 'c5';
+  assert.equal(talk.validInput(fifth), null);
+  const partner = household();
+  partner.household.partner.diet.dairyFree = true;
+  assert.equal(talk.validInput(partner), null);
+  assert.ok(talk.validInput({ ...partner, caps: T9 }));
+  const stored = seven({ caps: T8 });
+  stored.kitchen.plans = [JSON.parse(JSON.stringify(childPlan()))];
+  delete stored.kitchen.plans[0].type;
+  delete stored.kitchen.plans[0].why;
+  for (const d of stored.kitchen.plans[0].days) for (const m of d.meals) delete m.steps && delete m.minutes;
+  assert.equal(talk.validInput(stored), null);
+  assert.ok(talk.validInput({ ...stored, caps: T9 }));
+});
+
+test('a turn with children offers their servings and brings their rules; one without offers neither', () => {
+  const body = talk.messageRequest(nine());
+  const plan = body.tools.find((t) => t.name === 'set_meal_plan');
+  assert.ok(plan.input_schema.properties.days.items.properties.meals.items.properties.children);
+  assert.match(plan.description, /childOnly: true/);
+  const none = talk.messageRequest(nine({ dependents: undefined }));
+  assert.ok(!none.tools.find((t) => t.name === 'set_meal_plan').input_schema.properties.days.items.properties.meals.items.properties.children);
+  assert.deepEqual(none.system, body.system);
+  const brief = JSON.stringify(body);
+  assert.match(brief, /Children: c1 13 months, allergic to milk; c2 60 months, not from the plan/);
+  const asked = JSON.stringify(talk.messageRequest(nine({ text: 'Make us a meal plan for next week.' })));
+  assert.match(asked, /Children they cook for/);
+  assert.match(asked, /c1, 13 months, eats from the plan: allergic to milk \(non-IgE, delayed\); ask them about \\"may contain\\" foods; soya allowed; main milk: oat drink, about 350 ml a day; takes Vitamin D drops; eats soft finger foods\./);
+  assert.doesNotMatch(JSON.stringify(talk.messageRequest(seven({ caps: T9, text: 'Make me a meal plan for next week.' }))), /Children they cook for/);
+});
+
+test('a parent cutting out dairy is briefed, and their meals held milk-free', () => {
+  const r = nine({ dependents: undefined, intake: { answers: [{ id: 'body.dairyFree', section: 'body', a: 'Yes', at: '2026-12-01' }] } });
+  assert.match(JSON.stringify(talk.messageRequest(r)), /They cut out dairy for their baby: every meal they eat is milk-free/);
+});
+
+test('the words that refuse a child\'s meal are the fixture\'s, which the device holds too', () => {
+  const c = require('./coach/children.js');
+  const f = fixture.childFood;
+  assert.deepEqual(f.milk, c.MILK);
+  assert.deepEqual(f.soya, c.SOYA);
+  assert.deepEqual(f.egg, c.EGG);
+  assert.deepEqual(f.nut, c.NUT);
+  assert.deepEqual(f.peanut, c.PEANUT);
+  assert.deepEqual(f.sesame, c.SESAME);
+  assert.deepEqual(f.synonyms, c.SYNONYMS);
+  assert.deepEqual(f.plant, c.PLANT);
+  assert.deepEqual(f.after, c.AFTER);
+  assert.deepEqual(f.unverified, c.UNVERIFIED);
+  assert.deepEqual(f.freeFrom, c.FREE_FROM);
+  assert.deepEqual(f.underFive, c.UNDER_FIVE.map((r) => ({ words: r.words, before: r.before || [], after: r.after || [] })));
+  assert.deepEqual(f.underSixteen, c.UNDER_SIXTEEN.map((r) => ({ words: r.words, before: r.before || [], after: r.after || [] })));
+  const kid = { ageMonths: 13, allergies: [{ name: 'milk' }], soya: false };
+  const no = (name) => c.childRefusal(name, kid)?.[0] ?? null;
+  for (const name of ['Coconut milk', 'Cocoa butter', 'Butter beans', 'Butternut squash', 'Cream of tartar', 'Oat cream', 'Dairy-free cheese', 'Eggplant']) {
+    assert.equal(no(name), null, name);
+  }
+  for (const name of ['Lactose-free milk', 'Goat\'s milk', 'Sheep milk yoghurt', 'Buttered toast', 'Crème fraîche', 'Parmesan', 'Whey protein', 'Soya yoghurt', 'Tofu']) {
+    assert.equal(no(name), 'child_allergen', name);
+  }
+  for (const name of ['Whole almonds', 'Maple syrup', 'Chicken stock', 'Sausages', 'Orange juice', 'Swordfish steak']) assert.equal(no(name), 'child_food', name);
+  for (const name of ['Ground almonds', 'Lemon juice', 'Sugar snap peas', 'Unsalted cashew butter']) assert.equal(no(name), null, name);
+  assert.equal(no('Naan'), 'child_unverified');
+  assert.equal(c.childRefusal('Naan', { ...kid, checked: ['naan'] }), null);
+  assert.equal(c.childRefusal('Naan', { ageMonths: 13 }), null);
+  assert.equal(c.childRefusal('Honey', { ageMonths: 72 }), null);
+  assert.equal(c.childRefusal('Egg noodles', { ageMonths: 72, allergies: [{ name: 'egg' }] })?.[0], 'child_allergen');
+  assert.equal(c.childRefusal('Sesame bagel', { ageMonths: 72, allergies: [{ name: 'sesame', aliases: ['tahini'] }] })?.[0], 'child_allergen');
+  // An allergy by another name, or a plural, holds the same words.
+  const as = (name, food) => c.childRefusal(food, { ageMonths: 72, allergies: [{ name }] })?.[0] ?? null;
+  assert.equal(as('dairy', 'Butter'), 'child_allergen');
+  assert.equal(as('Cow\'s milk', 'Butter'), 'child_allergen');
+  assert.equal(as('eggs', 'Egg noodles'), 'child_allergen');
+  assert.equal(as('soy', 'Tofu'), 'child_allergen');
+  assert.equal(as('peanuts', 'Peanut butter'), 'child_allergen');
+  assert.equal(as('nuts', 'Ground almonds'), 'child_allergen');
+  assert.equal(as('tree nuts', 'Coconut milk'), null);
+  assert.equal(as('nuts', 'Nutmeg'), null);
+  for (const name of ['Cheesecake', 'Cheeseburger', 'Milkshake', 'Buttercream', 'Shortbread']) assert.equal(no(name), 'child_allergen', name);
+  for (const name of ['Flatbread', 'Breadsticks']) assert.equal(no(name), 'child_unverified', name);
+  assert.equal(c.childRefusal('Hummus with tahini', { ageMonths: 72, allergies: [{ name: 'sesame', aliases: ['tahini'] }] })?.[0], 'child_allergen');
+});
+
+test('a plan refused for an ingredient\'s shape names the ingredient', () => {
+  const { planShapeHint } = require('./coach/kitchen.js');
+  const odd = JSON.parse(JSON.stringify(childPlan()));
+  odd.days[0].meals[1].ingredients[0] = { name: 'Chicken thighs', amount: 600, tbsp: 0, unit: 'g' };
+  assert.equal(planShapeHint(odd), 'Chicken, rice and peas on 2026-12-14: ingredient Chicken thighs has tbsp, which an ingredient has not: only name, amount and unit');
+  odd.days[0].meals[1].ingredients[0] = { name: 'Chicken thighs', amount: 6000, unit: 'g' };
+  assert.match(planShapeHint(odd), /Chicken thighs is 6000 g, over 5000: give it as items/);
+  odd.days[0].meals[1].ingredients[0] = { name: 'Chicken thighs', amount: 600, unit: 'cup' };
+  assert.match(planShapeHint(odd), /ingredient Chicken thighs is \{name, amount above 0 to 5000/);
+});
+
+test('a week of meals with a child runs at effort low; the refusal lists every failure, and a milk term on a plant milk says why', () => {
+  const asked = nine({ text: 'Make us a meal plan for next week.' });
+  assert.equal(talk.messageRequest(asked).output_config.effort, 'low');
+  assert.equal(talk.messageRequest(asked).max_tokens, 32000);
+  assert.equal(talk.messageRequest(seven({ caps: T9, text: 'Make me a meal plan for next week.' })).output_config.effort, 'medium');
+  const { kitchenRefusal } = require('./coach/kitchen.js');
+  const plan = JSON.parse(JSON.stringify(childPlan()));
+  const meal = plan.days[0].meals.find((m) => m.leftover == null && (m.children?.c1 ?? 0) > 0);
+  meal.ingredients.push({ name: 'Butter', amount: 10, unit: 'g' }, { name: 'Cheddar', amount: 40, unit: 'g' });
+  const [code, hint] = kitchenRefusal(plan, new Date(Date.UTC(2026, 11, 13)), asked);
+  assert.equal(code, 'child_allergen');
+  assert.match(hint, /^2 to fix: Butter on .* \| Cheddar on /);
+  const milky = JSON.parse(JSON.stringify(childPlan()));
+  milky.avoid = ['milk'];
+  milky.days[0].meals.find((m) => m.leftover == null).ingredients.push({ name: 'Coconut milk', amount: 200, unit: 'ml' });
+  assert.match(kitchenRefusal(milky, new Date(Date.UTC(2026, 11, 13)), asked)[1], /Coconut milk on .* holds "milk": .* the one avoid term "cow's milk"/);
 });

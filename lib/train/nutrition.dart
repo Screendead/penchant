@@ -37,6 +37,7 @@ enum GuideTopic {
   energy,
   feedingAsk,
   breastfeeding,
+  dairyFree,
   caffeine,
   creatine,
   afterLifting,
@@ -206,6 +207,9 @@ NutritionGuide nutritionFor(
   final Feeding? feeding = intakeFeeding(state);
   final bool feeds = feeding == Feeding.only || feeding == Feeding.partly;
   final bool feedingUnknown = intakeHadBaby(state) && feeding == null;
+  // Cut out dairy for the baby: milk-free sources, and calcium and iodine
+  // the guide sets.
+  final bool dairyFree = feeds && intakeDairyFree(state);
   final int? babyWeeks = intakeBabyWeeks(state, today);
   // An unknown age counts as the first six months: the larger allowance is
   // the safer error for milk (judgement).
@@ -356,6 +360,10 @@ NutritionGuide nutritionFor(
     GuideItem(
       GuideTopic.sources,
       switch (way) {
+        _ when dairyFree && way != 'Vegan' =>
+          'Use two or more sources, such as ${way == 'Vegetarian' ? 'eggs' : 'meat or fish, eggs'}, '
+              'tofu and beans, with no dairy while you cut it out. Add it up '
+              'from the labels.',
         'Vegan' =>
           'Use two or more sources, such as tofu, tempeh, soya milk, lentils '
               'and beans. Add it up from the labels.',
@@ -416,6 +424,28 @@ NutritionGuide nutritionFor(
         does: 'Until then, creatine is left out.',
       ),
     if (feeds) _feedingSupplements(plant: plant),
+    if (dairyFree)
+      const GuideItem(
+        GuideTopic.dairyFree,
+        'While you cut out dairy: about 1,250 mg of calcium and 200 µg of '
+        'iodine a day, from fortified plant drinks and yoghurts, tinned fish '
+        'with bones, calcium-set tofu, eggs and white fish, with your '
+        'breastfeeding vitamin.',
+        why:
+            'Milk is where most calcium and iodine in a UK diet come from, '
+            'and your milk passes iodine to your baby.',
+        does:
+            'A breastfeeding vitamin gives about 150 µg of iodine and some '
+            'calcium; food makes up the rest. The coach plans your meals '
+            'milk-free and the food page counts both.',
+        wont:
+            'Organic plant drinks are often not fortified: check the label '
+            'says calcium and iodine.',
+        evidence:
+            'NHS dietitians’ guidance for breastfeeding mothers avoiding '
+            'cow’s milk (UH Sussex, Cambridge University Hospitals).',
+        taken: Nutrient.calciumMg,
+      ),
     if (feeds || pregnant)
       GuideItem(
         GuideTopic.caffeine,

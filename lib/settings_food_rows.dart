@@ -8,6 +8,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/children_pages.dart';
 import 'package:tracker/train/settings/food_pages.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/widgets/settings_card.dart';
@@ -26,6 +27,7 @@ List<Widget> foodSettingsRows(BuildContext context, WidgetRef ref) {
       ),
     if (ref.watch(foodSettingsProvider) case final FoodSettings food)
       ...foodBudgetRows(context, ref, food),
+    const ChildrenRow(),
     CardRow(
       label: HouseholdCopy.settingsLabel,
       value: Text(HouseholdPage.rowValue(ref.watch(householdProvider))),

@@ -9,14 +9,14 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, train8, turn } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, turn, withChildren } = require('./coach/brief.js');
 const {
   AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
 } = require('./coach/food.js');
 const { READS, Reading, SYSTEM, askedFor, preload, readTools, systemFor } = require('./coach/guides.js');
 const {
-  BUYING, COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PLACES, SLOTS, WHO, heldAfter, heldOf, kitchenReads,
-  kitchenRefusal, kitchenView, planShapeHint, usesHousehold,
+  BUYING, CHILD_MAX, COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PLACES, SLOTS, WHO, heldAfter, heldOf, kitchenReads,
+  kitchenRefusal, kitchenView, planShapeHint, usesChildren, usesHousehold,
 } = require('./coach/kitchen.js');
 
 // Chat on Sonnet; the week's plan, the verdict and a week of meals on Opus.
@@ -33,6 +33,10 @@ const PLAN_MAX_TOKENS = 16000;
 // (trial, 2026-12-13), leaving no room for a retry; a household's two
 // people's portions over the same dishes ran out at 16000 too.
 const MEAL_PLAN_MAX_TOKENS = 24000;
+// The same with children to plan for (train9): their meals and snacks on top
+// of a household's ran a first call to 23763 tokens, then past 24000 in its
+// thinking alone (trials, 2026-12-13).
+const CHILD_MEAL_PLAN_MAX_TOKENS = 32000;
 // Model calls in one turn: actions, their results, the message; a search
 // that pauses takes another.
 const MAX_ROUNDS = 5;
@@ -163,6 +167,10 @@ const TRAIN7 = 'train7';
 // plan: the request's `household`, portions, who cooks, and cooked
 // (coach-kitchen.md, "In a household").
 const TRAIN8 = 'train8';
+// The children a household cooks for: the request's `dependents`, a plan's
+// `children` and `childOnly`, a member's `diet.dairyFree`
+// (coach-kitchen.md, "Children").
+const TRAIN9 = 'train9';
 const MAX_STALE = 12;
 const MAX_HABIT_AMOUNT = 1000;
 const OLD_MAX_MINUTES = 150;
@@ -398,6 +406,33 @@ const PLANNED_MEAL8 = {
     portions: closed(Object.fromEntries(WHO.map((w) => [w, PORTION])), []),
   },
 };
+// train9 with children sent: each meal's children and childOnly.
+const CHILD_PARTS = {
+  children: { type: 'object', properties: Object.fromEntries(['c1', 'c2', 'c3', 'c4'].map((c) => [c, num])), additionalProperties: false },
+  childOnly: { type: 'boolean', enum: [true] },
+};
+const withChildMeals = (actions) => actions.map((a) => (typeOf(a) !== 'set_meal_plan' ? a : {
+  ...a,
+  properties: {
+    ...a.properties,
+    days: {
+      ...a.properties.days,
+      items: {
+        ...a.properties.days.items,
+        properties: {
+          ...a.properties.days.items.properties,
+          meals: {
+            ...a.properties.days.items.properties.meals,
+            items: {
+              ...a.properties.days.items.properties.meals.items,
+              properties: { ...a.properties.days.items.properties.meals.items.properties, ...CHILD_PARTS },
+            },
+          },
+        },
+      },
+    },
+  },
+}));
 const ACTIONS8H = [
   ...ACTIONS8.filter((a) => typeOf(a) !== 'set_meal_plan'),
   action('set_meal_plan', {
@@ -411,6 +446,9 @@ const ACTIONS8H = [
     why: str,
   }, ['slot']),
 ];
+
+const ACTIONS9 = withChildMeals(ACTIONS8);
+const ACTIONS9H = withChildMeals(ACTIONS8H);
 
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
@@ -464,6 +502,10 @@ const WORDS8H = {
   kitchen_use: `${WORDS7.kitchen_use} In a household the ids are the shared kitchen's (k1, k2).`,
   set_meal_plan: `${WORDS8.set_meal_plan} In a household (the request has household) the plan is both people's: kcal is theirs and partnerKcal the partner's, days take no kcal of their own, and every meal has portions, the servings each eats ({you: {servings: 1.5}, partner: {servings: 1}}, in quarters, a person left out or 0 when they do not eat it; the app works out each portion's kcal and protein); cook on a cooked meal says who cooks it (you, partner or both). Servings eaten of a dish, its leftovers included, never pass what it makes. The result gives each person's totals.`,
   cooked: 'In a household, mark a planned meal cooked by its ref in the plan (s1), taking what it used out of the shared kitchen in the same step: uses as kitchen_use\'s items, by the kitchen\'s ids (k1). Refused as already_cooked when either coach marked it; then take nothing out. Not for a leftover meal.',
+};
+
+const WORDS9 = {
+  set_meal_plan: ' children: each child who eats a meal, by handle, with their servings of the recipe ({c1: 0.25}, a quarter to 4 in quarters); childOnly: true on a meal or snack only the children eat (it takes no portions and is no meal of the adults\'). A child who eats from the plan has at least 3 meals a day. The kitchen guide says what the checks refuse on a child\'s plate.',
 };
 
 const FOOD_WORDS4 = {
@@ -531,9 +573,20 @@ const TOOLS8H = [
   ...actionTools(ACTIONS8H, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8, ...WORDS8H }),
   ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7, TRAIN8]), SEE_PHOTOS,
 ];
+const words9 = (words) => ({ ...words, set_meal_plan: `${words.set_meal_plan}${WORDS9.set_meal_plan}` });
+const TOOLS9 = [
+  ...actionTools(ACTIONS9, words9({ ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8 })),
+  ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7]), SEE_PHOTOS,
+];
+const TOOLS9H = [
+  ...actionTools(ACTIONS9H, words9({ ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8, ...WORDS8H })),
+  ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7, TRAIN8]), SEE_PHOTOS,
+];
 // A household's tools only in a household turn: train8 is in every new
 // build's caps, and a person in none is offered nothing of it.
-const toolsFor = (input) => (train4(input) && train6(input) && train8(input) && input.household != null ? TOOLS8H
+const toolsFor = (input) => (train4(input) && train6(input) && withChildren(input) && input.household != null ? TOOLS9H
+  : train4(input) && train6(input) && withChildren(input) ? TOOLS9
+  : train4(input) && train6(input) && train8(input) && input.household != null ? TOOLS8H
   : train4(input) && train6(input) && train8(input) ? TOOLS8
     : train4(input) && train6(input) && train7(input) ? TOOLS7
       : train4(input) && train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
@@ -546,7 +599,7 @@ const REPLY_SCHEMA = {
   $defs: DEFS,
   properties: {
     message: { type: 'string' },
-    actions: { type: 'array', items: { anyOf: ACTIONS8H } },
+    actions: { type: 'array', items: { anyOf: ACTIONS9H } },
   },
   required: ['message', 'actions'],
   additionalProperties: false,
@@ -756,6 +809,39 @@ const BODY_IN = S.obj({
   ),
 });
 
+// The children a turn may name (train9).
+const CHILD_REFS = ['c1', 'c2', 'c3', 'c4'];
+const PLANT_DRINKS = ['oat', 'soya', 'pea', 'coconut', 'almond', 'hemp', 'other'];
+// One child as the parent recorded them (coach-kitchen.md, "Children"): age
+// in months, never a date of birth; a name only when the parent chose to
+// send it.
+const DEPENDENT_IN = S.obj({
+  ref: S.oneOf(CHILD_REFS),
+  name: S.str(40),
+  ageMonths: S.int(0, 215),
+  eats: S.bool(),
+  allergies: S.arr(S.obj({
+    name: S.str(40),
+    kind: S.oneOf(['ige', 'non_ige', 'unknown']),
+    aliases: S.arr(S.str(40), 20),
+  }, ['name']), 12),
+  mayContain: S.oneOf(['avoid', 'allow', 'ask']),
+  soya: S.bool(),
+  bakedMilk: S.bool(),
+  ladder: S.obj({ step: S.int(0, 6), at: S.str(10, { pattern: DAY }), by: S.oneOf(['dietitian', 'doctor', 'parent']) }, ['step']),
+  mainMilk: S.obj({
+    kind: S.oneOf(['breast', 'formula', 'plant', 'cows', 'none']),
+    formula: S.str(40),
+    ml: S.int(0, 1500),
+    plant: S.oneOf(PLANT_DRINKS),
+  }, ['kind']),
+  supplements: S.arr(S.str(40), 6),
+  texture: S.oneOf(['smooth', 'mashed', 'soft', 'family']),
+  dislikes: S.str(200),
+  notes: S.str(300),
+  checked: S.arr(S.str(60), 30),
+}, ['ref', 'ageMonths', 'eats']);
+
 // The kitchen, the meal guide's targets and the stored plans (train7).
 const KITCHEN_PER = S.obj(
   { kcal: S.num(0, 2500), proteinG: S.num(0, 300), carbG: S.num(0, 500), fatG: S.num(0, 300), fibreG: S.num(0, 100) },
@@ -779,6 +865,9 @@ const PLANNED_MEAL_IN = {
   per: KITCHEN_PER,
   minutes: S.int(0, 240),
   ingredients: S.arr(S.obj({ name: S.str(60), amount: S.num(0, 5000), unit: S.oneOf(INGREDIENT_UNITS) }, ['name', 'amount', 'unit']), 15),
+  // train9: each child's servings, and whether only the children eat it.
+  children: S.obj(Object.fromEntries(CHILD_REFS.map((c) => [c, S.num(0.25, CHILD_MAX)]))),
+  childOnly: S.oneOf([true]),
 };
 // A stored plan as the coach reads it, [plan] and [meal] the keys a
 // household's adds.
@@ -809,7 +898,7 @@ const KITCHEN_IN = S.obj({
 // present only while their switch for it is on.
 const SUMMARY_IN = S.obj({
   name: S.str(40),
-  diet: S.obj({ way: S.str(40), pattern: S.str(80), meals: S.int(1, 8), avoid: S.str(300) }),
+  diet: S.obj({ way: S.str(40), pattern: S.str(80), meals: S.int(1, 8), avoid: S.str(300), dairyFree: S.oneOf([true]) }),
   targets: S.obj({ ...TARGETS_IN, kcal: S.int(1200, 6000) }, TARGETS_REQUIRED),
   cooking: S.obj({
     share: S.int(1, 5), skill: S.str(80), weekday: S.str(40), weekend: S.str(40), kit: S.arr(S.str(40), 8), leftovers: S.str(80),
@@ -1238,6 +1327,7 @@ const REQUEST = S.obj(
     body: BODY_IN,
     kitchen: KITCHEN_IN,
     household: HOUSEHOLD_IN,
+    dependents: S.arr(DEPENDENT_IN, 4),
     spend: SPEND_IN,
   },
   ['v', 'triggers', 'now', 'menu'],
@@ -1327,6 +1417,15 @@ function householdReads(data) {
   return (h.recentUses || []).every((u) => (u.amount == null || u.unit != null) && !(u.all && u.amount != null));
 }
 
+// Whether [data] carries anything of train9's: children, a meal's servings
+// for them, or a member's dairyFree.
+function usesTrain9(data) {
+  if (data.dependents !== undefined) return true;
+  if (data.household?.partner?.diet?.dairyFree !== undefined || data.household?.you?.diet?.dairyFree !== undefined) return true;
+  const plans = [...(data.kitchen?.plans || []), ...(data.household?.plans || [])];
+  return plans.some((p) => p.days.some((d) => d.meals.some((m) => m.children !== undefined || m.childOnly !== undefined)));
+}
+
 // The request as sent, or null when any key is unknown, any value out of
 // bounds, or the whole is too long.
 function validInput(data) {
@@ -1351,6 +1450,8 @@ function validInput(data) {
   if (data.spend !== undefined && !train7(data)) return null;
   if (data.kitchen !== undefined && (!train7(data) || (data.kitchen.items || []).some((i) => (i.amount == null) !== (i.unit == null)))) return null;
   if (data.household !== undefined && !householdReads(data)) return null;
+  if (!train9(data) && usesTrain9(data)) return null;
+  if (new Set((data.dependents || []).map((c) => c.ref)).size !== (data.dependents || []).length) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
   if (new Set((data.photos || []).map((p) => p.id)).size !== (data.photos || []).length) return null;
   if (isBreachTurn(data) && data.live?.breach == null) return null;
@@ -1831,7 +1932,8 @@ function checkTurnAction(a, menu, now, context = {}) {
   if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a)) ||
     (!train5(context) && usesTrain5(a)) || (!train6(context) && TRAIN6_TYPES.includes(a.type)) ||
     (!train7(context) && KITCHEN_TYPES.includes(a.type)) ||
-    (!train8(context) && isObject(a) && (usesHousehold(a) || (a.type === 'set_meal_plan' && a.prices !== undefined)))) return 'needs_update';
+    (!train8(context) && isObject(a) && (usesHousehold(a) || (a.type === 'set_meal_plan' && a.prices !== undefined))) ||
+    (!train9(context) && usesChildren(a))) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -2051,6 +2153,11 @@ function modelFor(input) {
   return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
 }
 
+// A week of meals with children to plan for: Opus at effort low, since at
+// medium its first call thought for 206 to 257 s of the 330 s, leaving no
+// time to fix a refusal (trials, 2026-12-13; coach-kitchen.md, "Children").
+const childWeek = (input) => asksMealPlan(input) && withChildren(input);
+
 // One model call of a turn, thinking adaptive: with it off ('between_tools')
 // Sonnet 5.5 once wrote its plan as the message and made no call (trial,
 // 2026-12-08). Sonnet at effort low for chat; Opus 5.5 at medium for the
@@ -2062,9 +2169,9 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
   const opus = model === PLAN_MODEL;
   return {
     model,
-    max_tokens: opus ? (asksMealPlan(input) ? MEAL_PLAN_MAX_TOKENS : PLAN_MAX_TOKENS) : MAX_TOKENS,
+    max_tokens: opus ? (asksMealPlan(input) ? (childWeek(input) ? CHILD_MEAL_PLAN_MAX_TOKENS : MEAL_PLAN_MAX_TOKENS) : PLAN_MAX_TOKENS) : MAX_TOKENS,
     thinking: { type: 'adaptive' },
-    output_config: { effort: opus ? 'medium' : 'low' },
+    output_config: { effort: opus && !childWeek(input) ? 'medium' : 'low' },
     system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],
     tools: reading.searches ? [...toolsFor(input), SEARCH_TOOL] : toolsFor(input),
     messages: content,
@@ -2147,12 +2254,14 @@ const HINTS = {
 // the kg it gave.
 function hintFor(why, a, menu, context) {
   if (isObject(a) && KITCHEN_TYPES.includes(a.type)) {
+    if (why === 'needs_update' && usesChildren(a)) return 'their app is older and cannot keep a child\'s servings: leave children and childOnly out, or tell them to update the app';
     if (why === 'needs_update' && usesHousehold(a)) return 'their app is older and cannot keep a household\'s plan: plan for them alone, or tell them to update the app';
     if (why === 'needs_update' && train7(context)) return 'their app is older and cannot keep prices: leave prices out';
     if (why === 'needs_update') return 'their app is older and cannot keep the kitchen or a meal plan: tell them to update the app';
     if (why === 'shape') {
-      const words = context.household != null ? WORDS8H[a.type] ?? WORDS8[a.type] ?? WORDS7[a.type]
+      const base = context.household != null ? WORDS8H[a.type] ?? WORDS8[a.type] ?? WORDS7[a.type]
         : (train8(context) ? WORDS8[a.type] : null) ?? WORDS7[a.type];
+      const words = withChildren(context) && a.type === 'set_meal_plan' ? `${base}${WORDS9.set_meal_plan}` : base;
       const part = a.type === 'set_meal_plan' ? planShapeHint(a) : null;
       return part ? `${part}. ${words}` : words;
     }
@@ -2265,6 +2374,7 @@ function logFields(input, turn) {
     food: input.food != null,
     kitchen: input.kitchen?.items != null || input.household?.kitchen != null,
     household: input.household != null,
+    children: (input.dependents || []).length,
     photos: (input.photos || []).length,
     again: input.again === true,
     ...(turn.reason === 'photos' ? { want: turn.want.length } : {}),
@@ -2323,6 +2433,7 @@ async function coachTalk(client, input, options = {}) {
     now: input.now,
     kitchen: input.kitchen,
     household: input.household,
+    dependents: input.dependents,
     kitchenState: train7(input) ? new KitchenState(kitchenView(input)) : null,
     // What the kitchen holds as this turn's accepted sets and adds leave it.
     held: heldOf(kitchenView(input)),
@@ -2478,6 +2589,8 @@ module.exports = {
   TOOLS7,
   TOOLS8,
   TOOLS8H,
+  TOOLS9,
+  TOOLS9H,
   checkTurnAction,
   checkTurnReply,
   coachTalk,

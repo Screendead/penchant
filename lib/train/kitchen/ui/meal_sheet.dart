@@ -16,6 +16,7 @@ import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/ui/cost_line.dart';
+import 'package:tracker/train/kitchen/ui/meals_page.dart' show ChildPortions;
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
@@ -130,6 +131,11 @@ class MealSheet extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(leftoverWords(plan, meal), style: foodSmall(context)),
+            ),
+          if (meal.children.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: ChildPortions(meal: meal),
             ),
           if (per != null) ...<Widget>[
             const SizedBox(height: DialSpace.m),

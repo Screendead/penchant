@@ -9,6 +9,8 @@
 // kitchen and plans in place of kitchen.items and kitchen.plans; kitchenView
 // reads either as one.
 
+const { childRefusal, milkWord } = require('./children.js');
+
 const PLACES = ['fridge', 'freezer', 'cupboard'];
 const KITCHEN_UNITS = ['g', 'ml', 'item'];
 const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -37,6 +39,13 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const NAME_CONTROL = /[\u0000-\u001F\u007F]/;
 const TEXT_CONTROL = /[\u0000-\u001F\u007F\u0080-\u009F]/;
 const DAY_MS = 86400000;
+// A child's handle in the request (train9), and how much of a recipe's
+// serving they eat: a quarter to 4, in quarters.
+const CHILD_REF = /^c[1-4]$/;
+const CHILD_MAX = 4;
+// The meals and snacks a toddler eats from the plan on a day held to its
+// targets (First Steps Nutrition Trust: 3 meals, 3 snacks).
+const CHILD_MEALS = 3;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
@@ -119,13 +128,25 @@ function portionsReads(p) {
     figureReads(x.kcal, 30000) && figureReads(x.proteinG, 3600));
 }
 
+// A meal's children (train9): each child's handle to their servings of the
+// recipe, a quarter to 4 in quarters.
+function childrenReads(c) {
+  if (!isObject(c) || Object.keys(c).length === 0 || !Object.keys(c).every((k) => CHILD_REF.test(k))) return false;
+  return Object.values(c).every((v) => servingsReads(v) && v > 0 && v <= CHILD_MAX);
+}
+
+// A meal only the children eat takes children and no portions.
+const childPartsRead = (m) => (m.children === undefined || childrenReads(m.children)) &&
+  (m.childOnly === undefined || (m.childOnly === true && m.children !== undefined && m.portions === undefined));
+
 function mealReads(m) {
   if (!isObject(m) || !SLOTS.includes(m.slot) || kitchenName(m.name) == null) return false;
   if (m.time != null && (typeof m.time !== 'string' || !TIME.test(m.time))) return false;
   if (m.portions !== undefined && !portionsReads(m.portions)) return false;
-  if (m.leftover != null) return dayOf(m.leftover) != null && onlyKeys(m, ['slot', 'time', 'name', 'leftover', 'portions']);
+  if (!childPartsRead(m)) return false;
+  if (m.leftover != null) return dayOf(m.leftover) != null && onlyKeys(m, ['slot', 'time', 'name', 'leftover', 'portions', 'children', 'childOnly']);
   if (m.cook !== undefined && !COOKS.includes(m.cook)) return false;
-  if (!onlyKeys(m, ['slot', 'time', 'name', 'servings', 'per', 'minutes', 'ingredients', 'steps', 'portions', 'cook'])) return false;
+  if (!onlyKeys(m, ['slot', 'time', 'name', 'servings', 'per', 'minutes', 'ingredients', 'steps', 'portions', 'cook', 'children', 'childOnly'])) return false;
   return intIn(m.servings, 1, PLAN.maxServings) && intIn(m.minutes, 0, PLAN.maxMinutes) && figuresRead(m.per) != null &&
     Array.isArray(m.ingredients) && m.ingredients.length >= 1 && m.ingredients.length <= PLAN.maxIngredients &&
     m.ingredients.every(ingredientReads) &&
@@ -179,8 +200,22 @@ function planShapeHint(a) {
       if (isObject(m) && m.portions !== undefined && !portionsReads(m.portions)) {
         return `${name} on ${day}: portions is {you: {servings}, partner: {servings}}, each 0 to ${PLAN.maxPortion} in quarters (0.25, 0.5, 0.75, 1, 1.25...)`;
       }
+      if (isObject(m) && m.children !== undefined && !childrenReads(m.children)) {
+        return `${name} on ${day}: children is {c1: servings}, each a quarter to ${CHILD_MAX} in quarters, for the children the request names`;
+      }
+      if (isObject(m) && m.childOnly !== undefined && !childPartsRead(m)) return `${name} on ${day}: childOnly: true goes with children and no portions`;
       if (isObject(m) && m.leftover != null && m.cook !== undefined) return `${name} on ${day}: a leftover takes no cook`;
       if (isObject(m) && m.cook !== undefined && !COOKS.includes(m.cook)) return `${name} on ${day}: cook is you, partner or both`;
+      const odd = isObject(m) && Array.isArray(m.ingredients) ? m.ingredients.find((i) => !ingredientReads(i)) : null;
+      if (odd != null) {
+        const stray = isObject(odd) ? Object.keys(odd).filter((k) => !['name', 'amount', 'unit'].includes(k)) : [];
+        if (stray.length) return `${name} on ${day}: ingredient ${odd.name} has ${stray.join(', ')}, which an ingredient has not: only name, amount and unit`;
+        if (isObject(odd) && typeof odd.amount === 'number' && odd.amount > MAX_INGREDIENT) {
+          return `${name} on ${day}: ${odd.name} is ${odd.amount} ${odd.unit}, over ${MAX_INGREDIENT}: give it as items (cartons, packs) or make fewer servings`;
+        }
+        return `${name} on ${day}: ingredient ${isObject(odd) && typeof odd.name === 'string' ? odd.name : 'one'} is {name, amount above 0 to ` +
+          `${MAX_INGREDIENT}, unit g, ml, item, tsp or tbsp} and nothing else`;
+      }
       if (isObject(m) && m.per !== undefined && figuresRead(m.per) == null) {
         return `${name} on ${day}: per is all five of kcal, proteinG, carbG, fatG and fibreG, each within its bound`;
       }
@@ -225,6 +260,16 @@ function usesHousehold(a) {
     d.meals.some((m) => isObject(m) && (m.portions !== undefined || m.cook !== undefined))));
 }
 
+// Whether [a] gives a child servings or a meal only children eat (train9).
+const usesChildren = (a) => isObject(a) && a.type === 'set_meal_plan' && Array.isArray(a.days) &&
+  a.days.some((d) => Array.isArray(d?.meals) && d.meals.some((m) => isObject(m) && (m.children !== undefined || m.childOnly !== undefined)));
+
+// Whether the intake says they cut out dairy for their baby (body.dairyFree).
+function dairyFreeSays(intake) {
+  const found = (intake?.answers || []).find((x) => x.id === 'body.dairyFree');
+  return found != null && !found.skipped && found.a === 'Yes';
+}
+
 // Whether a diet.avoid answer says anything: guides.js's `said`.
 const saysSomething = (answer) => !/^(|no|none|nothing|n\/a)[.!]?$/i.test(typeof answer === 'string' ? answer.trim() : '');
 function avoidSays(intake) {
@@ -262,9 +307,10 @@ function cookedOf(plan, m) {
 }
 
 const ZERO = { kcal: 0, proteinG: 0, carbG: 0, fatG: 0, fibreG: 0 };
-// A serving of each of [day]'s meals.
+// A serving of each of [day]'s meals the person eats: not one only the
+// children eat.
 function totalOf(plan, day) {
-  return day.meals.reduce((sum, m) => {
+  return day.meals.filter((m) => m.childOnly !== true).reduce((sum, m) => {
     const per = cookedOf(plan, m)?.per ?? ZERO;
     return Object.fromEntries(Object.keys(ZERO).map((k) => [k, sum[k] + per[k]]));
   }, { ...ZERO });
@@ -273,6 +319,8 @@ const fromMacros = (p) => 4 * p.proteinG + 4 * p.carbG + 9 * p.fatG + 2 * p.fibr
 
 // One person's servings of [m] in a household plan.
 const servingsOf = (m, who) => m.portions?.[who]?.servings ?? 0;
+// The children's servings of [m].
+const childServings = (m) => Object.values(m.children || {}).reduce((s, v) => s + v, 0);
 
 // [who]'s day in a household plan: their servings of each meal.
 function personTotalOf(plan, day, who) {
@@ -325,7 +373,7 @@ const costOf = (plan) => (plan.prices?.length ? plan.prices.reduce((sum, p) => s
 // request's, in a household turn, when each person's day is held to their
 // own servings and targets; [held] the names the kitchen holds (a Set), or
 // null; [buying] and [budget] the person's.
-function planRefusal(plan, today, { targets, avoidAnswered, household, held = null, buying, budget }) {
+function planRefusal(plan, today, { targets, avoidAnswered, household, held = null, buying, budget, dependents, milkFree }) {
   const shared = household != null;
   if (!shared && usesHousehold(plan)) {
     return ['no_household', 'they share no kitchen: give no portions, cook or partnerKcal'];
@@ -350,14 +398,14 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
         return ['day_kcal', `${d.day}: a shared plan's days take no kcal of their own; give kcal and partnerKcal, and offTarget for a day off them`];
       }
       for (const m of d.meals) {
-        if (m.portions == null) return ['portions', `${m.name} on ${d.day} needs portions: servings for you, the partner or both`];
+        if (m.portions == null && m.childOnly !== true) return ['portions', `${m.name} on ${d.day} needs portions: servings for you, the partner or both`];
       }
     }
   }
 
   const cooked = new Map();
   for (const d of plan.days) for (const m of d.meals) if (m.leftover == null) cooked.set(`${d.day} ${sameName(m.name)}`, m);
-  const servings = (m) => (shared ? servingsOf(m, 'you') + servingsOf(m, 'partner') : 1);
+  const servings = (m) => (shared ? servingsOf(m, 'you') + servingsOf(m, 'partner') : m.childOnly === true ? 0 : 1) + childServings(m);
   const eaten = new Map([...cooked.entries()].map(([k, m]) => [k, servings(m)]));
   for (const d of plan.days) {
     for (const m of d.meals) {
@@ -374,23 +422,23 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
       }
     }
   }
-  if (shared) {
-    for (const [key, m] of cooked) {
-      if (eaten.get(key) > m.servings + 1e-9) {
-        return ['leftover', `${m.name} makes ${m.servings} servings and ${eaten.get(key)} are eaten`];
-      }
+  for (const [key, m] of cooked) {
+    if (eaten.get(key) > m.servings + 1e-9) {
+      return ['leftover', `${m.name} makes ${m.servings} servings and ${eaten.get(key)} are eaten`];
     }
   }
 
+  const energy = [];
   for (const d of plan.days) {
     for (const m of d.meals) {
       if (m.per == null) continue;
       const diff = Math.abs(m.per.kcal - fromMacros(m.per));
       if (!(diff <= 30 || diff <= 0.25 * fromMacros(m.per))) {
-        return ['energy', `${m.name}: the macros add up to ${round(fromMacros(m.per))} kcal a serving, not ${round(m.per.kcal)}`];
+        energy.push(['energy', `${m.name}: the macros add up to ${round(fromMacros(m.per))} kcal a serving, not ${round(m.per.kcal)}`]);
       }
     }
   }
+  if (energy.length) return allOf(energy);
 
   const avoid = plan.avoid || [];
   if (avoidAnswered && avoid.length === 0) {
@@ -398,16 +446,26 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
       ? 'one of them names foods they avoid: give what either avoids as avoid terms'
       : 'their intake names foods they avoid: give them as avoid terms'];
   }
+  const avoided = [];
   for (const d of plan.days) {
     for (const m of d.meals) {
       for (const name of [m.name, ...(m.ingredients || []).map((i) => i.name)]) {
-        for (const term of avoid) {
-          if (holdsTerm(name, term)) return ['avoid', `${name.trim().replace(/\s+/g, ' ')} on ${d.day} holds "${term.trim()}"`];
-        }
+        const term = avoid.find((t) => holdsTerm(name, t));
+        if (term == null) continue;
+        const clean = name.trim().replace(/\s+/g, ' ');
+        // A plant milk or dairy-free name, which the milk-free checks pass,
+        // caught by a "milk" or "dairy" term.
+        const plant = milkWord(term) != null && milkWord(name) == null && (dependents?.length || milkFree?.you || milkFree?.partner);
+        avoided.push(['avoid', `${clean} on ${d.day} holds "${term.trim()}"${plant ? `: the milk-free checks already hold every milk word, and pass plant milks and dairy-free names, so give dairy as the one avoid term "cow's milk"` : ''}`]);
       }
     }
   }
+  if (avoided.length) return allOf(avoided);
 
+  const child = childPlanRefusal(plan, { shared, dependents, milkFree });
+  if (child) return child;
+
+  const missed = [];
   if (shared) {
     const people = [
       ['you', '', targets, plan.kcal],
@@ -418,19 +476,19 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
       for (const [who, code, t, kcal] of people) {
         const theirs = d.meals.filter((m) => servingsOf(m, who) > 0).length;
         if (t?.meals != null && theirs !== t.meals) {
-          return [`${code}meals`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${theirs} meals and they eat ${t.meals} a day; give offTarget when that is meant`];
+          missed.push([`${code}meals`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${theirs} meals and they eat ${t.meals} a day; give offTarget when that is meant`]);
         }
         const total = personTotalOf(plan, d, who);
         if (kcal != null && Math.abs(total.kcal - kcal) > kcal * 0.1) {
-          return [`${code}kcal`, `${d.day} comes to ${round(total.kcal)} kcal for ${who === 'you' ? 'them' : 'the partner'} against ${kcal} (within ${round(kcal * 0.1)})`];
+          missed.push([`${code}kcal`, `${d.day} comes to ${round(total.kcal)} kcal for ${who === 'you' ? 'them' : 'the partner'} against ${kcal} (within ${round(kcal * 0.1)})`]);
         }
         if (t == null) continue;
         const b = boundsOf(t);
         if (total.proteinG < b.proteinMin || total.proteinG > b.proteinMax) {
-          return [`${code}protein`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${round(total.proteinG)} g of protein; it needs ${b.proteinMin} to ${b.proteinMax}`];
+          missed.push([`${code}protein`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${round(total.proteinG)} g of protein; it needs ${b.proteinMin} to ${b.proteinMax}`]);
         }
         if (total.fatG < b.fatMin || total.fatG > b.fatMax) {
-          return [`${code}fat`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${round(total.fatG)} g of fat; it needs ${b.fatMin} to ${b.fatMax}`];
+          missed.push([`${code}fat`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${round(total.fatG)} g of fat; it needs ${b.fatMin} to ${b.fatMax}`]);
         }
       }
     }
@@ -439,22 +497,24 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
   const b = targets ? boundsOf(targets) : null;
   for (const d of shared ? [] : plan.days) {
     if (d.offTarget != null) continue;
-    if (targets?.meals != null && d.meals.length !== targets.meals) {
-      return ['meals', `${d.day} has ${d.meals.length} meals and they eat ${targets.meals} a day; give offTarget when that is meant`];
+    const theirs = d.meals.filter((m) => m.childOnly !== true).length;
+    if (targets?.meals != null && theirs !== targets.meals) {
+      missed.push(['meals', `${d.day} has ${theirs} meals for them and they eat ${targets.meals} a day; give offTarget when that is meant`]);
     }
     const total = totalOf(plan, d);
     const target = d.kcal ?? plan.kcal;
     if (Math.abs(total.kcal - target) > target * 0.1) {
-      return ['kcal', `${d.day} comes to ${round(total.kcal)} kcal against ${target} (within ${round(target * 0.1)})`];
+      missed.push(['kcal', `${d.day} comes to ${round(total.kcal)} kcal against ${target} (within ${round(target * 0.1)})`]);
     }
     if (b == null) continue;
     if (total.proteinG < b.proteinMin || total.proteinG > b.proteinMax) {
-      return ['protein', `${d.day} has ${round(total.proteinG)} g of protein; it needs ${b.proteinMin} to ${b.proteinMax}`];
+      missed.push(['protein', `${d.day} has ${round(total.proteinG)} g of protein; it needs ${b.proteinMin} to ${b.proteinMax}`]);
     }
     if (total.fatG < b.fatMin || total.fatG > b.fatMax) {
-      return ['fat', `${d.day} has ${round(total.fatG)} g of fat; it needs ${b.fatMin} to ${b.fatMax}`];
+      missed.push(['fat', `${d.day} has ${round(total.fatG)} g of fat; it needs ${b.fatMin} to ${b.fatMax}`]);
     }
   }
+  if (missed.length) return allOf(missed);
 
   // What the meals use, each name once as the plan first gives it.
   const used = new Map();
@@ -500,6 +560,67 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
   return null;
 }
 
+// One refusal for every failure of a check found across the plan: the
+// first's code (the device's, which stops at the first) and each hint,
+// the same name and day once, so one more call fixes them all.
+const ALL_HINTS = 10;
+function allOf(found) {
+  const hints = [...new Set(found.map(([, hint]) => hint))];
+  const more = hints.length > ALL_HINTS ? `; and ${hints.length - ALL_HINTS} more like these` : '';
+  return [found[0][0], hints.length === 1 ? hints[0] : `${hints.length} to fix: ${hints.slice(0, ALL_HINTS).join(' | ')}${more}`];
+}
+
+// The children's and the milk-free parents' checks, after the avoid terms:
+// [code, hint] or null. A leftover is checked by its source's ingredients.
+function childPlanRefusal(plan, { shared, dependents, milkFree }) {
+  const kids = new Map((dependents || []).map((c) => [c.ref, c]));
+  const found = [];
+  for (const d of plan.days) {
+    for (const m of d.meals) {
+      for (const ref of Object.keys(m.children || {})) {
+        // The device stops at the first failure, so a later meal's stops here.
+        if (!kids.has(ref)) return found.length ? allOf(found) : ['no_child', `${ref} is not one of the children they cook for`];
+        if (!kids.get(ref).eats) return found.length ? allOf(found) : ['child_meals', `${ref} does not eat from the plan: give them no servings`];
+      }
+      const source = cookedOf(plan, m);
+      const names = [m.name, ...(source?.ingredients || []).map((i) => i.name.trim().replace(/\s+/g, ' '))];
+      for (const ref of Object.keys(m.children || {})) {
+        for (const name of names) {
+          const no = childRefusal(name, kids.get(ref));
+          if (no) found.push([no[0], `${name} on ${d.day} holds "${no[1]}", and ${ref} eats it: ${no[2]}`]);
+        }
+      }
+      const eats = [
+        ['you', '', shared ? servingsOf(m, 'you') > 0 : m.childOnly !== true, 'they eat'],
+        ['partner', 'partner_', shared && servingsOf(m, 'partner') > 0, 'the partner eats'],
+      ];
+      for (const [who, code, eaten, words] of eats) {
+        if (!eaten || !milkFree?.[who]) continue;
+        for (const name of names) {
+          const word = milkWord(name);
+          if (word) {
+            found.push([`${code}milk_free`, `${name} on ${d.day} holds "${word}", and ${words} milk-free: a plant version by name (oat drink, dairy-free spread)`]);
+          }
+        }
+      }
+    }
+  }
+  if (found.length) return allOf(found);
+  for (const [ref, kid] of kids) {
+    if (!kid.eats) continue;
+    for (const d of plan.days) {
+      if (d.offTarget != null) continue;
+      const n = d.meals.filter((m) => (m.children?.[ref] ?? 0) > 0).length;
+      if (n < CHILD_MEALS) found.push(['child_meals', `${d.day} gives ${ref} ${n} meals`]);
+    }
+  }
+  if (found.length) {
+    const [code, hint] = allOf(found);
+    return [code, `${hint}; they eat from the plan, so give them at least ${CHILD_MEALS} (breakfast, lunch, tea), on the family's dishes where they can`];
+  }
+  return null;
+}
+
 // The kitchen a turn works on, from [r]'s kitchen and household (a request,
 // or a context holding both): in a household turn the shared items, by
 // their k<n> handles, and the shared plans, else the person's own. Null
@@ -507,7 +628,13 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
 function kitchenView(r) {
   const k = r?.kitchen;
   const h = r?.household;
-  const shopping = { buying: k?.buying, budget: k?.budget, currency: k?.currency };
+  const shopping = {
+    buying: k?.buying,
+    budget: k?.budget,
+    currency: k?.currency,
+    dependents: r?.dependents,
+    milkFree: { you: dairyFreeSays(r?.intake), partner: h?.partner?.diet?.dairyFree === true },
+  };
   if (h == null) return k == null ? null : { targets: k.targets, items: k.items, plans: k.plans, ...shopping };
   return {
     targets: k?.targets,
@@ -569,6 +696,8 @@ function kitchenRefusal(a, today, context = {}) {
         held: heldNames(context.held !== undefined ? context.held : heldOf(view)),
         buying: view?.buying,
         budget: view?.budget,
+        dependents: view?.dependents,
+        milkFree: view?.milkFree,
       });
     }
     case 'cooked': {
@@ -721,6 +850,7 @@ function plansWords(kitchen) {
       d.meals.map((m) => `${m.ref ? `${m.ref} ` : ''}${m.slot}${m.time ? ` ${m.time}` : ''} ${m.name}${m.leftover ? ` (from ${m.leftover})` : ''}` +
         `${m.servings ? `, makes ${m.servings}` : ''}${m.per ? `, ${perWords(m.per)}` : ''}` +
         `${m.cook ? `, cooks: ${m.cook}` : ''}${m.portions ? `, portions: ${portionWords(m.portions)}` : ''}${m.cooked ? ', cooked' : ''}` +
+        `${m.children ? `, children: ${Object.entries(m.children).map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}${m.childOnly ? ' (children only)' : ''}` +
         `${m.ingredients?.length ? ` [${m.ingredients.map(ingredientWords).join(', ')}]` : ''}`).join(' | ')}`),
   ].join('\n')).join('\n\n');
 }
@@ -763,6 +893,41 @@ function householdWords(kitchen) {
   ].join('\n');
 }
 
+const MILK_WORDS = { breast: 'breast milk', formula: 'formula', plant: 'a plant drink', cows: 'cow\'s milk', none: 'no main milk' };
+const KIND_WORDS = { ige: 'IgE, quick reactions', non_ige: 'non-IgE, delayed', unknown: 'type not known' };
+const TEXTURE_WORDS = { smooth: 'smooth purées', mashed: 'mashed with soft lumps', soft: 'soft finger foods', family: 'chopped family food' };
+const MAY_CONTAIN_WORDS = { avoid: 'avoid "may contain" foods', allow: '"may contain" foods are fine', ask: 'ask them about "may contain" foods' };
+
+// One child as the coach reads them: never more than the parent recorded.
+function childWords(c) {
+  const age = c.ageMonths < 24 ? `${c.ageMonths} months` : `${Math.floor(c.ageMonths / 12)} years ${c.ageMonths % 12} months`;
+  const m = c.mainMilk;
+  const milk = m && `main milk: ${m.kind === 'plant' && m.plant ? `${m.plant} drink` : MILK_WORDS[m.kind]}` +
+    `${m.formula ? ` (${m.formula})` : ''}${m.ml != null ? `, about ${m.ml} ml a day` : ''}`;
+  const allergies = (c.allergies || []).map((a) => `${a.name}${a.kind ? ` (${KIND_WORDS[a.kind]})` : ''}` +
+    `${a.aliases?.length ? `, also called ${a.aliases.join(', ')}` : ''}`);
+  return `${c.ref}${c.name ? ` (${c.name})` : ''}, ${age}, ${c.eats ? 'eats from the plan' : 'does not eat from the plan'}: ` + [
+    allergies.length ? `allergic to ${allergies.join('; ')}` : 'no allergies recorded',
+    c.mayContain && MAY_CONTAIN_WORDS[c.mayContain],
+    c.soya === true && 'soya allowed', c.soya === false && 'no soya',
+    c.bakedMilk === true && 'baked milk allowed by their clinician (kept out of the plan)',
+    c.ladder && `milk ladder step ${c.ladder.step} as the parent reports it${c.ladder.at ? ` (${c.ladder.at}${c.ladder.by ? `, set by ${c.ladder.by}` : ''})` : ''}: never suggest a step`,
+    milk,
+    c.supplements?.length && `takes ${c.supplements.join(', ')}`,
+    c.texture && `eats ${TEXTURE_WORDS[c.texture]}`,
+    c.dislikes && `dislikes: ${c.dislikes}`,
+    c.notes && `their clinician's notes: "${c.notes}"`,
+    c.checked?.length && `labels the parent checked: ${c.checked.join(', ')}`,
+  ].filter(Boolean).join('; ') + '.';
+}
+
+// The children they cook for, for look_up and the kitchen guide.
+function dependentsWords(kitchen) {
+  const kids = kitchen?.dependents;
+  if (!kids?.length) return null;
+  return ['Children they cook for (children takes these handles):', ...kids.map(childWords)].join('\n');
+}
+
 // One or two short lines for where things stand. [kitchen] is kitchenView's.
 function kitchenBrief(kitchen, today) {
   if (kitchen == null) return null;
@@ -770,6 +935,11 @@ function kitchenBrief(kitchen, today) {
   if (kitchen.household) {
     lines.push(`Household: kitchen and meal plan shared with ${kitchen.household.partner?.name ?? 'their partner'}; plan for both (the kitchen guide says how).`);
   }
+  if (kitchen.dependents?.length) {
+    lines.push(`Children: ${kitchen.dependents.map((c) => `${c.ref} ${c.ageMonths} months${(c.allergies || []).length ? `, allergic to ${c.allergies.map((a) => a.name).join(', ')}` : ''}${c.eats ? '' : ', not from the plan'}`).join('; ')} (the kitchen guide says how to plan for them).`);
+  }
+  if (kitchen.milkFree?.you) lines.push('They cut out dairy for their baby: every meal they eat is milk-free.');
+  if (kitchen.milkFree?.partner) lines.push('The partner cuts out dairy for their baby: every meal the partner eats is milk-free.');
   if (kitchen.items != null) {
     const count = (p) => kitchen.items.filter((i) => i.place === p).length;
     const soon = kitchen.items.filter((i) => i.useBy && daysBetween(dayOf(today), dayOf(i.useBy)) <= 3)
@@ -800,7 +970,7 @@ function kitchenBrief(kitchen, today) {
 }
 
 module.exports = {
-  BUYING, COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS, WHO,
-  avoidSays, heldAfter, heldOf, holdsTerm, householdWords, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, kitchenView,
-  planShapeHint, plansWords, totalOf, usesHousehold,
+  BUYING, CHILD_MAX, CHILD_MEALS, COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS, WHO,
+  avoidSays, dependentsWords, heldAfter, heldOf, holdsTerm, householdWords, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, kitchenView,
+  dairyFreeSays, planShapeHint, plansWords, totalOf, usesChildren, usesHousehold,
 };

@@ -17,6 +17,7 @@ import 'package:tracker/household/ui/join_page.dart';
 import 'package:tracker/household/ui/share_page.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/model.dart';
@@ -153,6 +154,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                 uid: uid,
                 kitchen: ref.read(personalKitchenStoreProvider),
                 plans: ref.read(personalMealPlanStoreProvider),
+                children: ref.read(personalDependentStoreProvider),
               )
               .timeout(leaveCopyTimeout);
         } on Object catch (e, stack) {

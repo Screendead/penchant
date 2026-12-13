@@ -303,6 +303,15 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
     askIf: _asksFeeding,
   ),
   IntakeQuestion(
+    id: dairyFreeId,
+    section: IntakeSection.body,
+    kind: IntakeKind.choice,
+    text: 'Are you cutting out dairy because of your baby?',
+    choices: <String>[dairyFreeYes, dairyFreeNo],
+    reask: true,
+    askIf: _asksDairyFree,
+  ),
+  IntakeQuestion(
     id: babyMonthsId,
     section: IntakeSection.body,
     kind: IntakeKind.number,
@@ -1390,6 +1399,13 @@ const String feedingOnly = 'Yes, only breast milk';
 const String feedingPartly = 'Partly: breast milk and formula or food';
 const String feedingNo = 'No';
 
+/// Whether a breastfeeding parent cut out dairy because of their baby: their
+/// meals are then planned milk-free (docs/fitness/coach-kitchen.md,
+/// "Children"); functions/coach/kitchen.js reads the same answer.
+const String dairyFreeId = 'body.dairyFree';
+const String dairyFreeYes = 'Yes';
+const String dairyFreeNo = 'No';
+
 const String menopauseNo = 'Not there yet';
 const String menopauseIn = 'Going through it';
 const String menopausePast = 'Past it';
@@ -1461,6 +1477,15 @@ bool intakePregnant(IntakeState s) => intakeTrimester(s) != null;
 bool intakeHadBaby(IntakeState s) => intakeChoice(s, pregnancyId) == hadBaby;
 
 bool _asksFeeding(IntakeState s, int? age) => intakeHadBaby(s);
+
+bool _asksDairyFree(IntakeState s, int? age) => switch (intakeFeeding(s)) {
+  Feeding.only || Feeding.partly => true,
+  _ => false,
+};
+
+/// Whether they cut out dairy for their baby while breastfeeding.
+bool intakeDairyFree(IntakeState s) =>
+    _asksDairyFree(s, null) && intakeChoice(s, dairyFreeId) == dairyFreeYes;
 
 /// How they feed their baby, by their answer.
 enum Feeding { only, partly, no }

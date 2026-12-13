@@ -1485,6 +1485,11 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
   ticked off and used offline, who wins when two linked accounts share a kitchen and plan, how freely the coach may
   suggest buying and a food budget, planning for a dependent child with a cow's milk allergy, supermarket prices and
   filled baskets, food spending. New features among them go to Jack as a round 29 pitch.
+- **Children (Jack approved the recommendation, 2026-12-13):** a profile per child shared by the household, the coach
+  feeding them under `train9` with hard checks on both sides, and a breastfeeding parent's milk-free meals with calcium
+  and iodine targets (#458; `coach-kitchen.md`, "Children"). Open: a household-and-child week does not yet finish in one
+  turn (first call 206 to 257 s; a fix about 50 s); the milk ladder stays out of the plan at every step; a personal
+  child is not brought into a household on joining.
 - **Known gaps:** "don't want to get bigger" recorded in 4 of 8 trial runs; the shopping list matches by name only; a
   multi-day breakfast takes all its ingredients on day one; a plan turn uses about 55 of its 110 s; `fan-food` in
   `test/one_today_render_test.dart` taps an ambiguous "Food" since the bar gained one; the Day tab's date row

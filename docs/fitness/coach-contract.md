@@ -40,7 +40,8 @@ verdict due, quiet, check-in, intake done, breach)
   fix a call in the same turn; the words after the last tool results are the message, and words written beside calls
   give way to them. A message past 1500 characters is cut after its last whole sentence, so the turn's changes are kept. The device still receives `{message, actions}` and checks every action again.
 - **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on
-  `claude-opus-5-5` at effort medium (`max_tokens` 16000); the rest on `claude-sonnet-5-5` at effort low
+  `claude-opus-5-5` at effort medium (`max_tokens` 16000; a week of meals for a household with a child at effort low:
+  `coach-kitchen.md`, "Children"); the rest on `claude-sonnet-5-5` at effort low
   (`max_tokens` 8000, or 24000 for a `train7` message asking for a week of meals: `coach-kitchen.md`, "Models"), all
   with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them (90 s with photos); the
   callable has 120 s and the device waits 125 s. A `breach` turn runs on Sonnet with at most 2 model calls in 25 s,
@@ -276,7 +277,7 @@ the ids of the answers given. The applier (`apply.dart`) runs the stateful ones,
 | `end_session` | `why` ≤200 | only in a turn carrying `live` (else `no_live`) | Ends the session under way; in a breach reply it reads as `decide` `end`. |
 | `log_weight` (`train6`) | `kg` 20–400, `waistCm` 40–250?, `neckCm` 20–80?, `hipsCm` 50–250?, `at` local `yyyy-MM-ddTHH:mm`? (absent: now) | each figure in bounds (else `shape`); `at` not ahead of now (`future`), ≤6 days back (`too_old`) | Writes a `weighIns` document (`training.md`, Weigh-ins) after the state, `via` coach. No undo: the editor changes or deletes it. |
 | `decide` | `verdict`, `why` 1–240, `restSec` 15–600 | only in a turn whose `live` has a `breach` (else `no_breach`); A breach, below | Goes to the running session, never to `coachState`. |
-| `kitchen_set`, `kitchen_add`, `kitchen_use`, `set_meal_plan` (`train7`) | `coach-kitchen.md`, "Actions" | `coach-kitchen.md`, "Actions" and "Plan checks" | Kitchen items and the week's plan are documents of their own (`kitchenItems`, `mealPlans`), written after the state, never in it. No undo: the kitchen page edits the kitchen, and a plan is replaced by another. |
+| `kitchen_set`, `kitchen_add`, `kitchen_use`, `set_meal_plan` (`train7`; a child's servings `train9`) | `coach-kitchen.md`, "Actions" and "Children" | `coach-kitchen.md`, "Actions", "Plan checks" and "Children" | Kitchen items and the week's plan are documents of their own (`kitchenItems`, `mealPlans`), written after the state, never in it. No undo: the kitchen page edits the kitchen, and a plan is replaced by another. |
 | `mark_stale` (`train6`) | `answers` 1–12 intake ids, distinct; `why` ≤200? | each an answer the request sent, not skipped (`no_answer`) | Not all already marked (`same`). Marks each in `intake.stale` with the time; its question comes back on the re-ask card (Intake). The answer stands, and is sent, until a newer one is given. |
 | `log_habit` (`train6`) | `habit` ≤60 (a name from the request's `habits`), `amount` 0.01–1000, `day`, `time` HH:mm?, `another: true`? | within the last 7 days, not future; habits shared (`no_habits`); the name one of theirs, any case (`unknown_habit`), and only one (`same_name`) | Habits shared on the device too, the habit unarchived and unlocked. Not when a meal earlier in the reply made an entry of that habit that day (`counted`). An entry through the one-event service, matched as a coach's item is (`one-event.md`, "A habit entry from the coach"). |
 
@@ -595,7 +596,7 @@ left the steps' planned loads, zones and rests. A test encodes a log at every bo
 ### Everything a collection needs
 
 `Account.ownedCollections` and `OWNED_COLLECTIONS` in `functions/cleanup.js` both hold `coachState`,
-`coachMessages`, `meals`, `coachPhotos`, `weighIns`, `kitchenItems` and `mealPlans` (matched by a test). Export,
+`coachMessages`, `meals`, `coachPhotos`, `weighIns`, `kitchenItems`, `mealPlans` and `dependents` (matched by a test). Export,
 backup, restore, "Start a new journal" (`CoachStore.forget`) and account deletion cover them,
 less the photos in a backup (`Account.leftOutOfBackup`). Restore re-seals the
 state at the new path with `rev` 1 (opening it with `openFile` under the source path, sealing it with `sealFile` under

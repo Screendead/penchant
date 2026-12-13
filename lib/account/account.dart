@@ -28,6 +28,7 @@ class AccountData {
     this.kitchenItems = const <StoredDocument>[],
     this.mealPlans = const <StoredDocument>[],
     this.foodSpend = const <StoredDocument>[],
+    this.dependents = const <StoredDocument>[],
     this.household,
   });
 
@@ -48,6 +49,7 @@ class AccountData {
   final List<StoredDocument> kitchenItems;
   final List<StoredDocument> mealPlans;
   final List<StoredDocument> foodSpend;
+  final List<StoredDocument> dependents;
 
   /// The household's kitchen and plans, opened, and this member's own
   /// summary; null when there is none this device can open.
@@ -148,6 +150,7 @@ class Account {
     kitchenItemsCollection,
     mealPlansCollection,
     foodSpendCollection,
+    dependentsCollection,
   ];
 
   /// What a backup leaves out, and so a restore never writes: the file is
@@ -305,6 +308,7 @@ class Account {
       kitchenItems: await _readOwned(kitchenItemsCollection, uid),
       mealPlans: await _readOwned(mealPlansCollection, uid),
       foodSpend: await _readOwned(foodSpendCollection, uid),
+      dependents: await _readOwned(dependentsCollection, uid),
       household: await _households?.opened(uid),
     );
   }

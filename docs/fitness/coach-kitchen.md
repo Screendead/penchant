@@ -138,7 +138,9 @@ HH:mm; `name` 1-60; `servings` 1-24, what the recipe makes (a week of one breakf
 1-15 of `{name 1-60, amount above 0 to 5000, unit g | ml | item | tsp | tbsp}` for the whole recipe; `steps` 3-6, each
 1-200 characters, one line. A leftover meal takes its source's `per`.
 
-**Plan checks**, in this order, the first failure being the refusal:
+**Plan checks**, in this order, the first failure being the refusal. The server's hint then lists every failure of
+that step across the plan (energy, avoid terms, the children's and milk-free words, each day's targets; `allOf` in
+`functions/coach/kitchen.js`), so one more call fixes them all; the code is the first's, as the device's:
 
 1. Shape: every field above in its bounds (`shape`).
 2. `weekStart` is the Monday of the request's week or the next (`week_start`); every day inside that week (`day`), none
@@ -338,3 +340,95 @@ changes (compared without `at`):
 
 Not built: the meals page showing each person's portion (it totals one serving against the plan's `kcal`, which for
 the member who did not plan it is the other's target).
+
+## Children (train9)
+
+From Jack's approval of 2026-12-13 ("go ahead and do the remaining things you outlined, as well as your
+recommendations"): a profile for each child the household cooks for, shared by both members, holding what their
+clinician decided; the plan feeds them by hard filters on both sides, and a breastfeeding parent who cut out dairy eats
+milk-free. The coach never sets or advances a milk-ladder step, nor suggests whether a parent should cut out dairy:
+there is no tool for either. The evidence is `evidence.md` §6.6.
+
+**Settings > Food > Children** (`lib/train/settings/children_pages.dart`): add or edit a child; one line under the list,
+"The app plans from what you tell it; your child's dietitian decides reintroduction." Each child is a `Dependent`
+(`lib/train/kitchen/dependent.dart`, the only guard): a name or label, the date of birth, whether the plan feeds them
+(`eats`, on by default) and whether the coach is told their name (`nameToCoach`, off by default); allergies (cow's milk
+protein first, with how it shows as told, IgE, non-IgE or not sure, and other words for milk to watch for; others by
+name), "may contain" (avoid, fine, ask me), soya and baked milk (allowed, not allowed, not said), the milk-ladder step
+the parent reports with its date and who set it, notes from their clinician, the main milk (breast milk, formula with its
+name and ml, a plant drink with which and ml, cow's milk only without a milk allergy, none; rice drink is not offered),
+supplements, texture, dislikes, and labels the parent has checked.
+
+**Storage.** Personal: `dependents/{id}`, plaintext `ownerID` and `createdAt`, `sealed` the `Dependent` under
+`sealFile`, at most 16384 + 29 bytes, owner-only rules; in `Account.ownedCollections` and `OWNED_COLLECTIONS`, so
+backup, restore, export, deletion and the orphan sweep cover it. In a household: `households/{hid}/dependents/{id}`
+(`HouseholdShelf.dependents`), the same body under the household key, `rev`-checked like a kitchen item, member-only;
+moved to a fresh key with the other shelves, copied into the leaver's own account with the kitchen, carried by the
+backup and landed in the restored account's own `dependents`. `dependentStoreProvider` follows the household as the
+kitchen's store does. Joining does not bring a personal child in, as it brings no kitchen in yet.
+
+**The request** (`train9`, sent beside `train8`; the server refuses `dependents`, a stored plan's child fields and a
+summary's `diet.dairyFree` without it, and `children`/`childOnly` in set_meal_plan as `needs_update`):
+
+```
+dependents: [{ref: "c1".."c4", name? (only with nameToCoach), ageMonths 0-215, eats: bool,
+  allergies?: [{name <=40, kind?: ige | non_ige | unknown, aliases?: [<=40] <=20}] <=12,
+  mayContain?: avoid | allow | ask, soya?: bool, bakedMilk?: bool, ladder?: {step 0-6, at?, by?: dietitian | doctor | parent},
+  mainMilk?: {kind: breast | formula | plant | cows | none, formula? <=40, ml? 0-1500, plant?: oat | soya | pea | coconut | almond | hemp | other},
+  supplements? [<=40] <=6, texture?: smooth | mashed | soft | family, dislikes? <=200, notes? <=300, checked? [<=60] <=30}] <=4
+```
+
+Handles are given oldest child first; a fifth is not sent. Never the date of birth. A stored plan keeps children by
+document id, and the request renames them `c<n>` (`MealPlan.rekeyedChildren`). The kitchen guide brings the children's
+rules (`functions/coach/guides/kitchen.md`, third part) and §6.6 only when a request names a child, under the same
+guide `when`, so the system prompt is unchanged; the brief has one line for them and one for a milk-free parent.
+
+**set_meal_plan** gains, on any meal: `children` `{c1: servings}`, a quarter to 4 of the recipe's serving in quarters;
+`childOnly: true` on a meal or snack only the children eat (it needs `children` and takes no `portions`). A child's
+servings count toward what a dish makes; a child-only meal is in no adult's day (`totalOf`, the meal count, each
+person's totals) and needs no portions in a household. The meals page and a meal's sheet say "Robin: ¼ serving", and
+"Only the children" on a child-only meal.
+
+**Checks** (server `functions/coach/children.js` and `kitchen.js`, device `lib/train/kitchen/child_food.dart` and
+`plan_check.dart`; the word lists pinned by `coach_talk_fixture.json`'s `childFood`, the cases by its train9 cases),
+after the avoid terms, the first failure the refusal:
+
+1. A child handle the request does not name: `no_child`. Servings for a child who does not eat from the plan:
+   `child_meals`.
+2. On every meal a child eats, the meal's name and its ingredients' (a leftover's from its source): any word of their
+   allergens, `child_allergen`, the hint naming the word and a way out. Milk's words are the label list of §6.6 plus
+   named cheeses and dishes; one is excused only straight after a plant word (oat milk, coconut cream, peanut butter,
+   dairy-free cheese, bean curd) or straight before "-free", "bean(s)" or "of tartar", so "lactose-free milk", goat's and
+   sheep's milk are refused. Soya's words when soya is not allowed; egg's built in; any other allergy by its name and
+   aliases. Words match whole, a plural too.
+3. Under 5 years: rice drink, whole nuts (ground, crushed or a butter, flour, drink or oil excused), honey, syrup,
+   sugar, icing, juice, jam (lemon or lime juice and sugar snap excused), salt, stock, gravy, soy or fish sauce,
+   processed meats, crisps, raw jelly cubes; under 16, shark, swordfish, marlin: `child_food`.
+4. For a child with a milk allergy, products whose recipe varies (bread, rolls, wraps, crackers, biscuits, cake, pastry,
+   pesto, chocolate, spreads and the like) only by a free-from name or a name the parent recorded as checked:
+   `child_unverified`.
+5. A parent whose intake says they cut out dairy (`body.dairyFree`, "Yes"): no milk word on any meal they eat
+   (`milk_free`); the partner whose summary says so (`diet.dairyFree`, sent under "My diet and allergies"):
+   `partner_milk_free`.
+6. A child who eats from the plan: at least 3 meals on each day held to targets (`child_meals`).
+
+Baked-milk and ladder foods stay out of the plan at any step: the checks refuse every milk word whatever the step.
+
+**The parent.** "Are you cutting out dairy because of your baby?" (`body.dairyFree`, asked only while
+`body.feeding` says breastfeeding) puts a meal-guide item in (`GuideTopic.dairyFree`: about 1,250 mg calcium and 200 µg
+iodine a day from fortified foods with the breastfeeding vitamin; the protein sources lose dairy), and the food page's
+calcium and iodine references become 1,250 mg and 200 µg (`referenceIntake(dairyFree: true)`).
+
+**Models.** A week of meals for a turn that names a child runs on Opus at effort low (`childWeek` in `coach_talk.js`),
+with up to 32000 tokens (`CHILD_MEAL_PLAN_MAX_TOKENS`) and the same 330 s. At medium, in three trials (2026-12-13) the
+first call alone took 206 to 257 s and 23k to 29k tokens, nearly all thinking, and no week was accepted within the turn,
+though every plan passed the safety checks. The kitchen guide's children part now asks for one milk-free, unsalted menu
+for the whole family with the child's servings on its dishes (a childOnly snack recipe at most), lists the refused words
+once, and tells the coach to correct from the refusal rather than add every day up first; the refusal lists every
+failure at once. At low, trials of the same household (`functions/tools/coach-children-trial.js`; a breastfeeding parent
+cutting out dairy, a partner, a 13-month-old with a non-IgE milk allergy) were accepted within the turn:
+four runs (2026-12-13) took 135, 248, 183 and 159 s in all, with first calls of 93 to 132 s and 10800 to 15000
+tokens and each fix 34 to 41 s. Their refusals were an ingredient over 5000 ml, a stray key in an ingredient, a "milk"
+avoid term on coconut milk, and missed kcal on up to four days at once, each fixed by the next call; the guide and the
+shape and avoid hints now name the first three. Every accepted week held no allergen, child-food or milk word on the
+child's or the milk-free parent's meals, and none gave the child a snack: three family meals a day.

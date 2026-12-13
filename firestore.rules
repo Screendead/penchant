@@ -426,6 +426,29 @@ service cloud.firestore {
         && validSealedKitchenItem(request.resource.data.get('sealed', null));
     }
 
+    // A child the person cooks for (docs/fitness/coach-kitchen.md,
+    // "Children"): their age, allergies and what their clinician allows, born
+    // sealed with the file envelope, at most 16 KiB;
+    // lib/train/kitchen/dependent.dart is the only guard of what is inside.
+    // A change replaces the envelope and nothing else.
+    match /dependents/{dependentID} {
+      function validSealedDependent(sealed) {
+        return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+      }
+
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedDependent(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedDependent(request.resource.data.get('sealed', null));
+    }
+
     // A week of planned meals, born sealed with the file envelope, at most
     // 256 KiB; lib/train/kitchen/meal_plan.dart is the only guard of what is
     // inside. `createdAt` is the plan's Monday, so it says only which week.
@@ -621,6 +644,31 @@ service cloud.firestore {
           && request.resource.data.rev == resource.data.rev + 1
           && request.resource.data.updatedAt == request.time
           && validSealed(request.resource.data.get('sealed', null));
+      }
+
+      // A child the household cooks for, born sealed: a personal child's
+      // file envelope (at most 16 KiB) under the household key, `rev`-checked
+      // as an item is so one member's change never undoes the other's.
+      match /dependents/{dependentID} {
+        function validSealedChild(sealed) {
+          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+        }
+
+        allow read, delete: if inHousehold(hid);
+
+        allow create: if inHouseholdAfter(hid)
+          && request.resource.data.keys().hasAll(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.rev == 1
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealedChild(request.resource.data.sealed);
+
+        allow update: if inHousehold(hid)
+          && changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.updatedAt == request.time
+          && validSealedChild(request.resource.data.get('sealed', null));
       }
 
       // One week's plan under its Monday, born sealed with the file envelope

@@ -32,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4, train5, train7, train8 } = require('./brief.js');
+const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4, train5, train7, train8, withChildren } = require('./brief.js');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8').trim();
 
@@ -141,7 +141,9 @@ const GUIDES = {
 for (const [name, g] of Object.entries(GUIDES)) g.rules = read('guides', `${name}.md`);
 // kitchen.md is in two parts: for every app with train7, and a household's
 // (train8).
-const [KITCHEN_RULES, HOUSEHOLD_RULES] = read('guides', 'kitchen.md').split(/\n<!-- .* -->\n/);
+// kitchen.md is in three parts: for every app with train7, a household's
+// (train8), and children's (train9, only when the request names one).
+const [KITCHEN_RULES, HOUSEHOLD_RULES, CHILD_RULES] = read('guides', 'kitchen.md').split(/\n<!-- .* -->\n/);
 
 // food.md is in five parts: for every app, for one without train3, for one
 // with it, what one with train4 has besides, and what one with train5 has
@@ -185,7 +187,14 @@ const GUIDES8 = {
     rules: `${KITCHEN_RULES}\n\n${HOUSEHOLD_RULES.trim()}`,
   },
 };
-const guidesFor = (input) => (train5(input) && train7(input) && train8(input) && input.household != null ? GUIDES8
+// A turn with children: the kitchen guide brings their rules too, under the
+// same `when`, so the system prompt is the one it would be without them.
+const withChildRules = (guides) => ({ ...guides, kitchen: { ...guides.kitchen, sections: [...guides.kitchen.sections, '6.6'], rules: `${guides.kitchen.rules}\n\n${CHILD_RULES.trim()}` } });
+const GUIDES9 = withChildRules(GUIDES7);
+const GUIDES9H = withChildRules(GUIDES8);
+const guidesFor = (input) => (train5(input) && withChildren(input) && input.household != null ? GUIDES9H
+  : train5(input) && withChildren(input) ? GUIDES9
+  : train5(input) && train7(input) && train8(input) && input.household != null ? GUIDES8
   : train5(input) && train7(input) ? GUIDES7
   : train5(input) ? GUIDES5 : train4(input) ? GUIDES4 : train3(input) ? GUIDES3 : GUIDES);
 

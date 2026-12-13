@@ -82,6 +82,7 @@ import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/children_pages.dart';
 import 'package:tracker/train/settings/food_pages.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/ui/counts_sheet.dart';
@@ -802,6 +803,27 @@ void main() {
           ),
         ],
         action: find.widgetWithText(TrainButton, FoodSettingsWords.save),
+      ),
+    );
+  });
+
+  testWidgets('a child you cook for', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'a child you cook for',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+            ], home: const ChildEditPage()),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('name', _plain(find.byKey(ChildEditPage.nameField))),
+        ],
+        action: find.byKey(ChildEditPage.saveButton),
       ),
     );
   });

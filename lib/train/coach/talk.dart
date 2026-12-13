@@ -40,6 +40,8 @@ import 'package:tracker/train/coach/kitchen_apply.dart' show HouseholdTurn;
 import 'package:tracker/formats.dart' show deviceCurrency;
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/food/spend/food_spend_store.dart';
+import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/coach_kitchen.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
@@ -397,6 +399,19 @@ class CoachTalk {
       mealPlansProvider,
       wait: mealsWait,
     );
+    final List<LoggedDependent>? children = await settledValue(
+      ref,
+      dependentsProvider,
+      wait: mealsWait,
+    );
+    final (
+      List<Object?> dependentsJson,
+      Map<String, String> childHandles,
+      Map<String, String> childRefs,
+    ) = coachDependentsJson(
+      children ?? const <LoggedDependent>[],
+      now,
+    );
     final List<LoggedFoodSpend>? shops = await settledValue(
       ref,
       foodSpendProvider,
@@ -464,6 +479,7 @@ class CoachTalk {
       plans: members == null ? mealPlans : null,
       buying: buying,
       budget: budget,
+      childRefs: childRefs,
     );
     Map<String, Object?>? householdJson;
     Map<String, SlotRef> slots = const <String, SlotRef>{};
@@ -475,6 +491,7 @@ class CoachTalk {
         plans: mealPlans,
         mine: summaries[members.uid],
         theirs: summaries[members.partner],
+        childRefs: childRefs,
       );
     }
 
@@ -535,6 +552,7 @@ class CoachTalk {
             ),
       kitchen: kitchenJson,
       household: householdJson,
+      dependents: dependentsJson,
       spend: shops == null
           ? null
           : coachSpendJson(
@@ -557,6 +575,7 @@ class CoachTalk {
       request['kitchen'],
       intake: request['intake'],
       household: request['household'],
+      dependents: request['dependents'],
     );
     // Read from the request, not the player: a heart-rate breach the
     // request may not carry is one the coach was not told of.
@@ -667,6 +686,7 @@ class CoachTalk {
           newMealPlanId: () => ref.read(mealPlanStoreProvider).newId(),
           household: members,
           slots: slots,
+          childHandles: childHandles,
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);

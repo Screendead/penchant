@@ -51,7 +51,14 @@ abstract final class PlanBounds {
   static const int step = 200;
   static const int maxPrices = 60;
   static const double maxPrice = 500;
+
+  /// A child's servings of a recipe's serving (train9).
+  static const double maxChildServings = 4;
 }
+
+/// A child as an action names them (`c1` to `c4`); a stored plan names them
+/// by their document's id (MealPlan.rekeyedChildren).
+final RegExp _childRef = RegExp(r'^c[1-4]$');
 
 final RegExp _time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
@@ -251,6 +258,8 @@ class PlannedMeal {
     this.cooks = const <String>{},
     this.portions = const <String, double>{},
     this.made,
+    this.children = const <String, double>{},
+    this.childOnly = false,
   });
 
   final MealSlot slot;
@@ -281,12 +290,25 @@ class PlannedMeal {
   /// In a household plan, when a member marked it cooked.
   final MealMade? made;
 
+  /// Each child's servings of it: by handle (`c1`) in an action, by their
+  /// document's id as stored.
+  final Map<String, double> children;
+
+  /// Only the children eat it: no meal of the adults', counted in no
+  /// adult's day.
+  final bool childOnly;
+
   bool get cooked => leftover == null;
+
+  /// The children's servings, added up.
+  double get childServings =>
+      children.values.fold(0, (double s, double v) => s + v);
 
   PlannedMeal copyWith({
     Set<String>? cooks,
     Map<String, double>? portions,
     MealMade? Function()? made,
+    Map<String, double>? children,
   }) => PlannedMeal(
     slot: slot,
     name: name,
@@ -300,6 +322,8 @@ class PlannedMeal {
     cooks: cooks ?? this.cooks,
     portions: portions ?? this.portions,
     made: made == null ? this.made : made(),
+    children: children ?? this.children,
+    childOnly: childOnly,
   );
 
   /// As stored, or with [action] as the coach writes it: cook as one word,
@@ -329,6 +353,8 @@ class PlannedMeal {
           e.key: action ? <String, Object?>{'servings': e.value} : e.value,
       },
     if (made case final MealMade m when !action) 'made': m.toJson(),
+    if (children.isNotEmpty) 'children': children,
+    if (childOnly) 'childOnly': true,
   };
 
   static const Set<String> _cookedKeys = <String>{
@@ -382,6 +408,29 @@ class PlannedMeal {
     return out;
   }
 
+  /// Each child's servings, as an action (`{c1: 0.25}`) or as stored
+  /// (document id to servings); empty when absent, null when out of bounds.
+  static Map<String, double>? _readChildren(
+    Object? raw, {
+    required bool stored,
+  }) {
+    if (raw == null) return const <String, double>{};
+    if (raw is! Map || raw.isEmpty) return null;
+    final Map<String, double> out = <String, double>{};
+    for (final MapEntry<Object?, Object?> e in raw.entries) {
+      final Object? key = e.key;
+      final double? n = servingsIn(e.value);
+      if (n == null || n <= 0 || n > PlanBounds.maxChildServings) return null;
+      if (stored
+          ? !_memberKey(key)
+          : key is! String || !_childRef.hasMatch(key)) {
+        return null;
+      }
+      out[key! as String] = n;
+    }
+    return out;
+  }
+
   /// Who cooks, as an action (`you`, `partner` or `both`) or as stored (1 or
   /// 2 uids); empty when absent, null when out of bounds.
   static Set<String>? _readCooks(Object? raw, {required bool stored}) {
@@ -416,6 +465,19 @@ class PlannedMeal {
       stored: stored,
     );
     if (portions == null) return null;
+    final Map<String, double>? children = _readChildren(
+      json['children'],
+      stored: stored,
+    );
+    if (children == null) return null;
+    final Object? rawChildOnly = json['childOnly'];
+    if (rawChildOnly != null &&
+        (rawChildOnly != true ||
+            children.isEmpty ||
+            json['portions'] != null)) {
+      return null;
+    }
+    final bool childOnly = rawChildOnly == true;
     if (json['leftover'] != null) {
       final DateTime? day = kitchenDay(json['leftover']);
       if (day == null) return null;
@@ -426,6 +488,8 @@ class PlannedMeal {
           'name',
           'leftover',
           'portions',
+          'children',
+          'childOnly',
         }.contains(k),
       )) {
         return null;
@@ -436,6 +500,8 @@ class PlannedMeal {
         time: time,
         leftover: day,
         portions: portions,
+        children: children,
+        childOnly: childOnly,
       );
     }
     if (json.keys.any(
@@ -443,6 +509,8 @@ class PlannedMeal {
           !_cookedKeys.contains(k) &&
           k != 'portions' &&
           k != 'cook' &&
+          k != 'children' &&
+          k != 'childOnly' &&
           !(stored && k == 'made'),
     )) {
       return null;
@@ -497,6 +565,8 @@ class PlannedMeal {
       cooks: cooks,
       portions: portions,
       made: made,
+      children: children,
+      childOnly: childOnly,
     );
   }
 }
@@ -672,12 +742,15 @@ class MealPlan {
   /// One serving's figures of [m], a leftover's from its source.
   MealFigures? figuresOf(PlannedMeal m) => cookedOf(m)?.per;
 
-  /// A serving of each of [d]'s meals.
-  MealFigures totalOf(PlanDay d) => d.meals.fold(
-    MealFigures.zero,
-    (MealFigures sum, PlannedMeal m) =>
-        sum + (figuresOf(m) ?? MealFigures.zero),
-  );
+  /// A serving of each of [d]'s meals the person eats: not one only the
+  /// children eat.
+  MealFigures totalOf(PlanDay d) => d.meals
+      .where((PlannedMeal m) => !m.childOnly)
+      .fold(
+        MealFigures.zero,
+        (MealFigures sum, PlannedMeal m) =>
+            sum + (figuresOf(m) ?? MealFigures.zero),
+      );
 
   int targetOf(PlanDay d) => d.kcal ?? kcal;
 
@@ -730,6 +803,37 @@ class MealPlan {
       currency: currency,
     );
   }
+
+  /// This plan with its children renamed by [keys] (an action's `c1` to
+  /// document ids, or a stored plan's ids to the request's handles); a
+  /// child [keys] does not name is dropped.
+  MealPlan rekeyedChildren(Map<String, String> keys) => MealPlan(
+    weekStart: weekStart,
+    kcal: kcal,
+    why: why,
+    avoid: avoid,
+    kcals: kcals,
+    days: <PlanDay>[
+      for (final PlanDay d in days)
+        PlanDay(
+          day: d.day,
+          kcal: d.kcal,
+          offTarget: d.offTarget,
+          meals: <PlannedMeal>[
+            for (final PlannedMeal m in d.meals)
+              m.copyWith(
+                children: <String, double>{
+                  for (final MapEntry<String, double> e in m.children.entries)
+                    if (keys[e.key] case final String k) k: e.value,
+                },
+              ),
+          ],
+        ),
+    ],
+    at: at,
+    prices: prices,
+    currency: currency,
+  );
 
   /// This plan's days from [today] on, and before it [stored]'s, if it is a
   /// plan of the same week: set_meal_plan never changes a past day.

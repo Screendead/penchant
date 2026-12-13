@@ -740,6 +740,11 @@ profile's sealed `buying` and `foodBudget`; `food_pages.dart`) reach it as `kitc
 and the total within 110 % of it, both checked on both sides; the plan, the meal and the list show the coach's prices as
 "est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 24000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
+Children (`train9`; `coach-kitchen.md`, "Children"; `children_pages.dart`, `dependent.dart`, `child_food.dart`): each
+child the household cooks for is a sealed `dependents` document (a household shelf in a household), sent as
+`dependents` by `c<n>` with age in months; set_meal_plan's `children` and `childOnly` give their servings, and both sides
+refuse their allergens' words, under-5 foods and unchecked products on any meal they eat, and milk words on a milk-free
+parent's meals (`body.dairyFree`). `functions/tools/coach-children-trial.js` is the household-and-child trial.
 In a household (`train8`; `coach-kitchen.md`, "The coach in a household") the request's `household` carries the shared
 kitchen (`k<n>`) and plans (`s<n>`, each meal's cook, portions and cooked mark), the partner's summary as their switches
 allow and the last 48 hours of uses, under `you` and `partner`, never a uid; `kitchen` keeps only this person's targets.

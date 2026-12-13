@@ -4,6 +4,7 @@
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/train/kitchen/child_food.dart';
 import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -150,7 +151,10 @@ class PartnerTargets {
 /// own servings ([PlannedMeal.portions] by [youKey] and [partnerKey]) and
 /// targets; [plan] is then an action's, keyed by those words. [held]: the
 /// names the kitchen holds, as [sameName] reads them; null when it is not
-/// known. [buying] and [budget]: the person's settings.
+/// known. [buying] and [budget]: the person's settings. [children]: the
+/// children the request names, whose meals are held to their own checks;
+/// [milkFree]: whether this person and the partner cut out dairy for their
+/// baby, when every meal each eats is held to the milk words.
 PlanRefusal? mealPlanRefusal(
   MealPlan plan,
   DateTime now, {
@@ -160,6 +164,8 @@ PlanRefusal? mealPlanRefusal(
   Set<String>? held,
   BuyingLevel? buying,
   double? budget,
+  List<ChildCheck> children = const <ChildCheck>[],
+  ({bool you, bool partner}) milkFree = (you: false, partner: false),
 }) {
   final bool shared = household != null;
   if (!shared && plan.shared) {
@@ -196,7 +202,7 @@ PlanRefusal? mealPlanRefusal(
         );
       }
       for (final PlannedMeal m in d.meals) {
-        if (m.portions.isEmpty) {
+        if (m.portions.isEmpty && !m.childOnly) {
           return (
             'portions',
             '${m.name} on ${_day(d.day)} needs portions: servings for you, '
@@ -210,7 +216,12 @@ PlanRefusal? mealPlanRefusal(
   // A cooked meal by day and name, and how much of it is eaten: a serving
   // a meal, or in a household both people's servings.
   double servings(PlannedMeal m) =>
-      shared ? (m.portions[youKey] ?? 0) + (m.portions[partnerKey] ?? 0) : 1;
+      (shared
+          ? (m.portions[youKey] ?? 0) + (m.portions[partnerKey] ?? 0)
+          : m.childOnly
+          ? 0
+          : 1) +
+      m.childServings;
   final Map<(DateTime, String), PlannedMeal> cooked =
       <(DateTime, String), PlannedMeal>{
         for (final PlanDay d in plan.days)
@@ -248,15 +259,13 @@ PlanRefusal? mealPlanRefusal(
       }
     }
   }
-  if (shared) {
-    for (final MapEntry<(DateTime, String), PlannedMeal> e in cooked.entries) {
-      if (eaten[e.key]! > e.value.servings! + 1e-9) {
-        return (
-          'leftover',
-          '${e.value.name} makes ${e.value.servings} servings and '
-              '${count(eaten[e.key]!)} are eaten',
-        );
-      }
+  for (final MapEntry<(DateTime, String), PlannedMeal> e in cooked.entries) {
+    if (eaten[e.key]! > e.value.servings! + 1e-9) {
+      return (
+        'leftover',
+        '${e.value.name} makes ${e.value.servings} servings and '
+            '${count(eaten[e.key]!)} are eaten',
+      );
     }
   }
 
@@ -295,6 +304,11 @@ PlanRefusal? mealPlanRefusal(
         }
       }
     }
+  }
+
+  if (_childRefusal(plan, shared, children, milkFree)
+      case final PlanRefusal r) {
+    return r;
   }
 
   if (shared) {
@@ -350,10 +364,11 @@ PlanRefusal? mealPlanRefusal(
     if (d.offTarget != null) continue;
     final String day = _day(d.day);
     final int? meals = targets.meals;
-    if (meals != null && d.meals.length != meals) {
+    final int theirs = d.meals.where((PlannedMeal m) => !m.childOnly).length;
+    if (meals != null && theirs != meals) {
       return (
         'meals',
-        '$day has ${d.meals.length} meals and they eat $meals a day; give '
+        '$day has $theirs meals for them and they eat $meals a day; give '
             'offTarget when that is meant',
       );
     }
@@ -442,6 +457,104 @@ PlanRefusal? mealPlanRefusal(
             '${_money(budget)} (up to ${_money(budget * 1.1)}): cheaper '
             'ingredients, fewer of them, or more from the kitchen',
       );
+    }
+  }
+  return null;
+}
+
+/// The meals a child eats from the plan on a day held to its targets (First
+/// Steps Nutrition Trust: 3 meals and 3 snacks).
+const int childMealsADay = 3;
+
+/// The children's and the milk-free parents' checks, after the avoid
+/// terms. A leftover is checked by its source's ingredients.
+PlanRefusal? _childRefusal(
+  MealPlan plan,
+  bool shared,
+  List<ChildCheck> children,
+  ({bool you, bool partner}) milkFree,
+) {
+  final Map<String, ChildCheck> kids = <String, ChildCheck>{
+    for (final ChildCheck c in children) c.ref: c,
+  };
+  for (final PlanDay d in plan.days) {
+    final String day = _day(d.day);
+    for (final PlannedMeal m in d.meals) {
+      for (final String ref in m.children.keys) {
+        final ChildCheck? kid = kids[ref];
+        if (kid == null) {
+          return ('no_child', '$ref is not one of the children they cook for');
+        }
+        if (!kid.eats) {
+          return (
+            'child_meals',
+            '$ref does not eat from the plan: give them no servings',
+          );
+        }
+      }
+      final List<String> names = <String>[
+        m.name,
+        for (final Ingredient i
+            in plan.cookedOf(m)?.ingredients ?? const <Ingredient>[])
+          i.name,
+      ];
+      for (final String ref in m.children.keys) {
+        for (final String name in names) {
+          if (childFoodRefusal(name, kids[ref]!) case (
+            final String code,
+            final String word,
+            final String instead,
+          )) {
+            return (
+              code,
+              '$name on $day holds "$word", and $ref eats it: $instead',
+            );
+          }
+        }
+      }
+      for (final (String code, bool eaten, bool free, String words)
+          in <(String, bool, bool, String)>[
+            (
+              '',
+              shared ? (m.portions[youKey] ?? 0) > 0 : !m.childOnly,
+              milkFree.you,
+              'they eat',
+            ),
+            (
+              'partner_',
+              shared && (m.portions[partnerKey] ?? 0) > 0,
+              milkFree.partner,
+              'the partner eats',
+            ),
+          ]) {
+        if (!eaten || !free) continue;
+        for (final String name in names) {
+          if (milkWordIn(name) case final String word) {
+            return (
+              '${code}milk_free',
+              '$name on $day holds "$word", and $words milk-free: a plant '
+                  'version by name (oat drink, dairy-free spread)',
+            );
+          }
+        }
+      }
+    }
+  }
+  for (final ChildCheck kid in children) {
+    if (!kid.eats) continue;
+    for (final PlanDay d in plan.days) {
+      if (d.offTarget != null) continue;
+      final int n = d.meals
+          .where((PlannedMeal m) => (m.children[kid.ref] ?? 0) > 0)
+          .length;
+      if (n < childMealsADay) {
+        return (
+          'child_meals',
+          '${_day(d.day)} gives ${kid.ref} $n meals; they eat from the plan, '
+              'so give them at least $childMealsADay (breakfast, lunch, tea) '
+              'and snacks, childOnly for what only they eat',
+        );
+      }
     }
   }
   return null;
