@@ -9,11 +9,14 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, turn } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, turn } = require('./coach/brief.js');
 const {
   AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
 } = require('./coach/food.js');
 const { READS, Reading, SYSTEM, askedFor, preload, readTools, systemFor } = require('./coach/guides.js');
+const {
+  INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PLACES, SLOTS, kitchenReads, kitchenRefusal,
+} = require('./coach/kitchen.js');
 
 // Chat on Sonnet; the week's plan and the verdict on Opus.
 const MODEL = 'claude-sonnet-5-5';
@@ -143,6 +146,8 @@ const TRAIN3 = 'train3';
 const TRAIN4 = 'train4';
 // The intake answers' dates, mark_stale and log_habit (coach-contract.md).
 const TRAIN6 = 'train6';
+// The kitchen and the week's meals (coach-kitchen.md).
+const TRAIN7 = 'train7';
 const MAX_STALE = 12;
 const MAX_HABIT_AMOUNT = 1000;
 const OLD_MAX_MINUTES = 150;
@@ -329,6 +334,39 @@ const ACTIONS6_MORE = [
 ];
 const TRAIN6_TYPES = ACTIONS6_MORE.map(typeOf);
 const ACTIONS6 = [...ACTIONS4, ...ACTIONS6_MORE];
+// What an app with train7 may be sent besides (coach-kitchen.md).
+const KITCHEN_ITEM = {
+  name: str, amount: num, unit: { type: 'string', enum: KITCHEN_UNITS }, opened: { type: 'boolean', enum: [true] }, useBy: str,
+};
+const closed = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
+const PLANNED_MEAL = closed({
+  slot: { type: 'string', enum: SLOTS },
+  time: str,
+  name: str,
+  servings: int,
+  leftover: str,
+  per: closed({ kcal: num, proteinG: num, carbG: num, fatG: num, fibreG: num }, ['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG']),
+  minutes: int,
+  ingredients: { type: 'array', items: closed({ name: str, amount: num, unit: { type: 'string', enum: INGREDIENT_UNITS } }, ['name', 'amount', 'unit']) },
+  steps: { type: 'array', items: str },
+}, ['slot', 'name']);
+const ACTIONS7_MORE = [
+  action('kitchen_set', {
+    place: { type: 'string', enum: PLACES }, items: { type: 'array', items: closed(KITCHEN_ITEM, ['name']) },
+  }, ['place', 'items']),
+  action('kitchen_add', {
+    items: { type: 'array', items: closed({ ...KITCHEN_ITEM, place: { type: 'string', enum: PLACES } }, ['name', 'place']) },
+  }, ['items']),
+  action('kitchen_use', {
+    items: { type: 'array', items: closed({ item: str, amount: num, all: { type: 'boolean', enum: [true] } }, ['item']) },
+    why: str,
+  }, ['items']),
+  action('set_meal_plan', {
+    weekStart: str, kcal: int, why: str, avoid: { type: 'array', items: str },
+    days: { type: 'array', items: closed({ day: str, kcal: int, offTarget: str, meals: { type: 'array', items: PLANNED_MEAL } }, ['day', 'meals']) },
+  }, ['weekStart', 'kcal', 'why', 'days']),
+];
+const ACTIONS7 = [...ACTIONS6, ...ACTIONS7_MORE];
 
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
@@ -366,6 +404,13 @@ const WORDS6 = {
   mark_stale: 'Mark intake answers out of date, by the ids the intake gives (1 to 12 answered ones): their questions come back on their "bring up to date" card and they are told so, while each answer stands until they give a new one. For an answer old enough, or that what they have told you since contradicts; not for one you could simply ask about in the chat. Say in your message why.',
   log_habit: 'Log an entry on one of their habits, by its name as the habits list gives it: amount in its unit, day up to 6 days back, time HH:mm when they said. Only while you can see their habits. Food and drink go through log_meal, which counts them on their habits already; this is for the rest (a late night, a cigarette), or a habit entry they ask for by name. another: true when they say it is one more of something they logged already; else it takes their own entry of that habit within 2 hours, so it counts once.',
   log_weight: 'Log a weigh-in they tell you: kg, 20 to 400 (convert pounds or stones), and waistCm, neckCm and hipsCm only when they give a tape measurement. at is when they weighed (yyyy-MM-ddTHH:mm, up to 6 days back), left out for just now.',
+};
+
+const WORDS7 = {
+  kitchen_set: 'Record everything in one place of their kitchen, replacing what it held: only from a photo of the whole place, or when they say it is everything (else kitchen_add). Each item: name as they would say it; amount with unit (g, ml, or item for a count), a rough judgement, left out when you cannot tell; opened: true and useBy (yyyy-MM-dd) only when the photo shows them. Up to 80 items; none for an empty place.',
+  kitchen_add: 'Add items to their kitchen, each with its place (fridge, freezer or cupboard): from a photo of part of a place, shopping, or their words. An item of that name already in that place takes the new amount, added when the unit is the same.',
+  kitchen_use: 'Take what they used out of their kitchen, by the ids the kitchen list gives: amount in that item\'s own unit, or all: true when it is used up; an item with no amount takes only all. A leftover meal uses nothing.',
+  set_meal_plan: 'Plan their meals for one Monday-to-Sunday week, this one (today on) or next. kcal: the day\'s energy target you worked out, why: how, in a sentence. avoid: what they avoid or are allergic to, as plain food terms. Each day lists the meals they eat: cooked, {slot, time HH:mm, name, servings the recipe makes, per (one serving: kcal, proteinG, carbG, fatG, fibreG), minutes active, ingredients for the whole recipe (g, ml, item, tsp or tbsp), steps: 3 to 6 short ones}; or eaten from a dish cooked earlier that week, {slot, time, name, leftover: the day it was cooked}. offTarget on a day not held to the targets (a meal out, a fast day). Open the kitchen guide first. The result gives each day\'s totals.',
 };
 
 const FOOD_WORDS4 = {
@@ -422,7 +467,11 @@ const TOOLS3 = [...actionTools(ACTIONS3, { ...TOOL_WORDS, ...FOOD_WORDS }), ...r
 const TOOLS4 = [...actionTools(ACTIONS4, { ...TOOL_WORDS, ...FOOD_WORDS4 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
 // An app with train6 but not train4 is no build there is.
 const TOOLS6 = [...actionTools(ACTIONS6, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6 }), ...readTools([TRAIN3, TRAIN4]), SEE_PHOTOS];
-const toolsFor = (input) => (train4(input) && train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
+const TOOLS7 = [
+  ...actionTools(ACTIONS7, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7 }), ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7]), SEE_PHOTOS,
+];
+const toolsFor = (input) => (train4(input) && train6(input) && train7(input) ? TOOLS7
+  : train4(input) && train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
 
 // The reply's shape as a JSON schema: a union of one closed object per
 // action. Not sent (messageRequest says why); kept as the shape's one
@@ -432,7 +481,7 @@ const REPLY_SCHEMA = {
   $defs: DEFS,
   properties: {
     message: { type: 'string' },
-    actions: { type: 'array', items: { anyOf: ACTIONS6 } },
+    actions: { type: 'array', items: { anyOf: ACTIONS7 } },
   },
   required: ['message', 'actions'],
   additionalProperties: false,
@@ -641,6 +690,48 @@ const BODY_IN = S.obj({
     2,
   ),
 });
+
+// The kitchen, the meal guide's targets and the stored plans (train7).
+const KITCHEN_PER = S.obj(
+  { kcal: S.num(0, 2500), proteinG: S.num(0, 300), carbG: S.num(0, 500), fatG: S.num(0, 300), fibreG: S.num(0, 100) },
+  ['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'],
+);
+const KITCHEN_IN = S.obj({
+  targets: S.obj({
+    proteinLowG: S.int(0, 1000), proteinAimLowG: S.int(0, 1000), proteinAimHighG: S.int(0, 1000),
+    fatLowG: S.int(0, 1000), fatHighG: S.int(0, 1000), meals: S.int(1, 8),
+  }, ['proteinLowG', 'proteinAimLowG', 'proteinAimHighG', 'fatLowG', 'fatHighG']),
+  items: S.arr(S.obj({
+    id: S.str(6, { pattern: /^i\d{1,5}$/ }),
+    name: S.str(60),
+    place: S.oneOf(PLACES),
+    amount: S.num(0, 100000),
+    unit: S.oneOf(KITCHEN_UNITS),
+    opened: S.oneOf([true]),
+    useBy: S.str(10, { pattern: DAY }),
+    day: S.str(10, { pattern: DAY }),
+  }, ['id', 'name', 'place']), 300),
+  plans: S.arr(S.obj({
+    weekStart: S.str(10, { pattern: DAY }),
+    kcal: S.int(1200, 6000),
+    avoid: S.arr(S.str(40), 20),
+    days: S.arr(S.obj({
+      day: S.str(10, { pattern: DAY }),
+      kcal: S.int(1200, 6000),
+      offTarget: S.str(200),
+      meals: S.arr(S.obj({
+        slot: S.oneOf(SLOTS),
+        time: S.str(5, { pattern: TIME }),
+        name: S.str(60),
+        servings: S.int(1, 12),
+        leftover: S.str(10, { pattern: DAY }),
+        per: KITCHEN_PER,
+        minutes: S.int(0, 240),
+        ingredients: S.arr(S.obj({ name: S.str(60), amount: S.num(0, 5000), unit: S.oneOf(INGREDIENT_UNITS) }, ['name', 'amount', 'unit']), 15),
+      }, ['slot', 'name']), 8),
+    }, ['day', 'meals']), 7),
+  }, ['weekStart', 'kcal', 'days']), 2),
+}, ['targets']);
 
 const REQUEST = S.obj(
   {
@@ -1006,6 +1097,7 @@ const REQUEST = S.obj(
     photos: S.arr(S.obj({ ...ALBUM_KEYS, data: { t: 'jpeg' } }, ['id', 'day', 'data']), MAX_PHOTOS),
     again: S.oneOf([true]),
     body: BODY_IN,
+    kitchen: KITCHEN_IN,
   },
   ['v', 'triggers', 'now', 'menu'],
 );
@@ -1102,6 +1194,7 @@ function validInput(data) {
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
   if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
   if (!train6(data) && data.body !== undefined) return null;
+  if (data.kitchen !== undefined && (!train7(data) || (data.kitchen.items || []).some((i) => (i.amount == null) !== (i.unit == null)))) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
   if (new Set((data.photos || []).map((p) => p.id)).size !== (data.photos || []).length) return null;
   if (isBreachTurn(data) && data.live?.breach == null) return null;
@@ -1390,6 +1483,7 @@ function checkInTime(at, now, today) {
 
 // CoachAction.read: null when the action does not read.
 function readsAs(a) {
+  if (KITCHEN_TYPES.includes(a.type)) return kitchenReads(a);
   switch (a.type) {
     case 'set_week':
       return (
@@ -1577,9 +1671,10 @@ function stepAt(ref, index, context) {
 // plan's specs by ref (specs, a Map).
 function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
-  if (!ACTIONS6.some((s) => typeOf(s) === a.type)) return 'unknown_type';
+  if (!ACTIONS7.some((s) => typeOf(s) === a.type)) return 'unknown_type';
   if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a)) ||
-    (!train5(context) && usesTrain5(a)) || (!train6(context) && TRAIN6_TYPES.includes(a.type))) return 'needs_update';
+    (!train5(context) && usesTrain5(a)) || (!train6(context) && TRAIN6_TYPES.includes(a.type)) ||
+    (!train7(context) && KITCHEN_TYPES.includes(a.type))) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -1727,6 +1822,11 @@ function checkTurnAction(a, menu, now, context = {}) {
       if (daysBetween(today, by) > 28) return 'too_far';
       return null;
     }
+    case 'kitchen_set':
+    case 'kitchen_add':
+    case 'kitchen_use':
+    case 'set_meal_plan':
+      return kitchenRefusal(a, today, context)?.[0] ?? null;
     case 'mark_stale': {
       const answers = context.intake?.answers;
       if (answers == null) return null;
@@ -1876,6 +1976,12 @@ const HINTS = {
 // The hint for a refused call: for a load, the two of their loads nearest
 // the kg it gave.
 function hintFor(why, a, menu, context) {
+  if (isObject(a) && KITCHEN_TYPES.includes(a.type)) {
+    if (why === 'needs_update') return 'their app is older and cannot keep the kitchen or a meal plan: tell them to update the app';
+    if (why === 'shape') return WORDS7[a.type];
+    const found = context.now ? kitchenRefusal(a, dayOf(context.now.date), context) : null;
+    if (found?.[0] === why) return found[1];
+  }
   if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
   if (why === 'needs_update' && a?.type === 'log_weight') {
     return 'their app is older and cannot keep a weigh-in: tell them to log it in the app once they update it';
@@ -1980,6 +2086,7 @@ function logFields(input, turn) {
     health: input.health != null,
     habits: input.habits != null,
     food: input.food != null,
+    kitchen: input.kitchen?.items != null,
     photos: (input.photos || []).length,
     again: input.again === true,
     ...(turn.reason === 'photos' ? { want: turn.want.length } : {}),
@@ -2029,6 +2136,9 @@ async function coachTalk(client, input, options = {}) {
     loads: input.profile?.loads,
     specs,
     food: train3(input) ? FoodState.of(input) : null,
+    now: input.now,
+    kitchen: input.kitchen,
+    kitchenState: train7(input) ? new KitchenState(input.kitchen) : null,
   };
   const reading = new Reading(input);
   const messages = [firstMessage(input, reading)];
@@ -2105,7 +2215,8 @@ async function coachTalk(client, input, options = {}) {
         const a = asTurnAction(labelled({ ...(isObject(call.input) ? call.input : {}), type: call.name }), context);
         let why = actions.length >= 12 ? 'too_many' : checkTurnAction(a, menu, input.now, context);
         if (why == null && a.type === 'decide' && actions.some((x) => x.type === 'decide')) why = 'one_decide';
-        const did = why == null && FOOD_TYPES.includes(a.type) ? context.food?.apply(a) : null;
+        const did = why != null ? null : FOOD_TYPES.includes(a.type) ? context.food?.apply(a)
+          : KITCHEN_TYPES.includes(a.type) ? context.kitchenState?.apply(a) : null;
         why ??= did?.why;
         if (why == null) {
           actions.push(a);
@@ -2164,6 +2275,7 @@ module.exports = {
   TOOLS3,
   TOOLS4,
   TOOLS6,
+  TOOLS7,
   checkTurnAction,
   checkTurnReply,
   coachTalk,

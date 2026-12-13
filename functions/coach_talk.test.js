@@ -9,7 +9,7 @@ const fixture = require('./coach_talk_fixture.json');
 const talk = require('./coach_talk.js');
 const { PARTS, person } = require('./coach/brief.js');
 const { FoodState, totalsOf } = require('./coach/food.js');
-const { EVIDENCE, GUIDES, GUIDES3, GUIDES4, GUIDES5, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
+const { EVIDENCE, GUIDES, GUIDES3, GUIDES4, GUIDES5, GUIDES7, READS, askedFor, preload, sectionsOf, systemFor } = require('./coach/guides.js');
 const { buildEvidence } = require('./tools/coach-evidence.js');
 
 const request = () => JSON.parse(JSON.stringify({
@@ -95,7 +95,11 @@ test('every guide is in the index, and its rules, evidence and data resolve', ()
     for (const input of turns()) for (const id of sectionsOf(name, { ...input, caps })) assert.ok(EVIDENCE.has(id), `${name}: ${id}`);
   }
   const files = fs.readdirSync(path.join(__dirname, 'coach', 'guides')).map((f) => path.parse(f).name);
-  assert.deepEqual(files.sort(), Object.keys(GUIDES3).sort());
+  assert.deepEqual(files.sort(), Object.keys(GUIDES7).sort());
+  const seven = { ...food(), caps: ['train2', 'train3', 'train4', 'train5', 'train6', 'train7'] };
+  assert.ok(systemFor(seven).includes(`- kitchen: ${GUIDES7.kitchen.when}`) && !systemFor(food()).includes('- kitchen:'));
+  assert.ok(GUIDES7.kitchen.rules.length > 100 && GUIDES7.kitchen.data.every((p) => Object.hasOwn(PARTS, p)));
+  for (const id of sectionsOf('kitchen', seven)) assert.ok(EVIDENCE.has(id), `kitchen: ${id}`);
   assert.ok(GUIDES4.food.rules.startsWith(GUIDES3.food.rules) && !GUIDES4.food.rules.includes('<!--'));
   // Every line of the bundle but its rules is in some section.
   const kept = [...EVIDENCE.values()].map((e) => e.text).join('\n');
@@ -315,6 +319,7 @@ test('the reply schema is a union of one closed object per action', () => {
       'credit_workout', 'commit',
       'set_block', 'record_retest',
       'end_session', 'decide', 'mark_stale', 'log_habit', 'log_weight',
+      'kitchen_set', 'kitchen_add', 'kitchen_use', 'set_meal_plan',
     ],
   );
   for (const a of union) assert.equal(a.additionalProperties, false);
@@ -322,14 +327,18 @@ test('the reply schema is a union of one closed object per action', () => {
 
 test('the tools are one per action the model may take, the reads and the photos, standing alone', () => {
   const six = ['mark_stale', 'log_habit', 'log_weight'];
+  const seven = ['kitchen_set', 'kitchen_add', 'kitchen_use', 'set_meal_plan'];
   const names = talk.TOOLS3.map((t) => t.name);
   const actions = talk.REPLY_SCHEMA.properties.actions.items.anyOf.map((a) => a.properties.type.const);
-  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in' && !six.includes(t)), ...READS, 'see_photos']);
+  assert.deepEqual(names, [...actions.filter((t) => t !== 'schedule_check_in' && !six.includes(t) && !seven.includes(t)), ...READS, 'see_photos']);
   const food = ['fix_meal', 'save_food', 'note_photo', 'see_photos'];
   assert.deepEqual(talk.TOOLS.map((t) => t.name), names.filter((n) => !food.includes(n)));
   const at = names.indexOf(READS[0]);
   assert.deepEqual(talk.TOOLS6.map((t) => t.name), [...names.slice(0, at), ...six, ...names.slice(at)]);
-  for (const t of [...talk.TOOLS, ...talk.TOOLS3, ...talk.TOOLS6]) {
+  assert.deepEqual(talk.TOOLS7.map((t) => t.name), [...names.slice(0, at), ...six, ...seven, ...names.slice(at)]);
+  assert.ok(talk.TOOLS7.find((t) => t.name === 'open_guide').input_schema.properties.names.items.enum.includes('kitchen'));
+  assert.ok(!talk.TOOLS6.find((t) => t.name === 'open_guide').input_schema.properties.names.items.enum.includes('kitchen'));
+  for (const t of [...talk.TOOLS, ...talk.TOOLS3, ...talk.TOOLS6, ...talk.TOOLS7]) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
     assert.ok(!('type' in t.input_schema.properties), t.name);
@@ -1096,4 +1105,42 @@ test('an app with train6 dates each answer, and the brief and tools follow', () 
   assert.doesNotMatch(person(fixture.request), /\(20\d\d-/);
   assert.deepEqual(talk.messageRequest(six()).tools.map((t) => t.name).filter((n) => ['mark_stale', 'log_habit'].includes(n)), ['mark_stale', 'log_habit']);
   assert.ok(!talk.messageRequest(fixture.request).tools.some((t) => t.name === 'log_habit'));
+});
+
+// The kitchen and the week's meals (coach-kitchen.md).
+const T7 = ['train2', 'train3', 'train4', 'train5', 'train6', 'train7'];
+const seven = (more = {}) => ({ ...JSON.parse(JSON.stringify({ ...fixture.request, ...fixture.train7.request })), ...more });
+const mealPlan = () => fixture.cases.find((c) => c.name === 'a week of meals (train7)').reply.actions[0];
+
+test('the kitchen reaches the server only from an app with train7, and shows in the brief', () => {
+  assert.ok(talk.validInput(seven()));
+  assert.equal(talk.validInput(seven({ caps: T7.slice(0, 5) })), null);
+  const odd = seven();
+  delete odd.kitchen.items[0].unit;
+  assert.equal(talk.validInput(odd), null);
+  const brief = JSON.stringify(talk.messageRequest(seven()));
+  assert.match(brief, /Kitchen: 1 in the fridge, 1 in the freezer, 2 in the cupboard; use by soon: Chicken thighs 2026-12-11/);
+  assert.match(brief, /Meal plan: this week planned, next week none \(set_meal_plan takes 2026-12-07 or 2026-12-14\)/);
+  assert.ok(talk.messageRequest(seven()).tools.some((t) => t.name === 'set_meal_plan'));
+  assert.ok(!talk.messageRequest(seven({ caps: T7.slice(0, 5) })).tools.some((t) => t.name === 'set_meal_plan'));
+  // Their words bring the guide with the kitchen and the plans in full.
+  const asked = JSON.stringify(talk.messageRequest(seven({ text: 'Make me a meal plan for next week.' })));
+  assert.match(asked, /<guide name=\\"kitchen\\">/);
+  assert.match(asked, /i1 Chicken thighs: 600 g, use by 2026-12-11/);
+  assert.match(asked, /lunch Chicken, rice and peas, makes 2, 780 kcal, 55 g protein a serving \[400 g Chicken thighs/);
+});
+
+test('an accepted meal plan is answered with each day\'s totals, and kitchen_use with what is left', async () => {
+  const { turn, results } = await turnOf(seven({ text: 'Plan next week, I cooked the chicken.' }), [
+    use('a', 'set_meal_plan', (({ type: _t, ...a }) => a)(mealPlan())),
+    use('b', 'kitchen_use', { items: [{ item: 'i1', amount: 400 }, { item: 'i2', amount: 3 }, { item: 'i3', all: true }] }),
+    use('c', 'kitchen_use', { items: [{ item: 'i2', amount: 1 }] }),
+    use('d', 'set_meal_plan', { ...(({ type: _t, ...a }) => a)(mealPlan()), kcal: 3000 }),
+  ]);
+  assert.deepEqual(turn.types, ['set_meal_plan', 'kitchen_use']);
+  const [plan, used, again, low] = results(1);
+  assert.match(plan, /^Accepted\. A serving of each meal a day: Mon 2026-12-14 2250 kcal \(target 2300\), protein 157 g \(135 to 201\), fat 70 g, carbohydrate 237 g, fibre 31 g; Tue 2026-12-15 2250 kcal/);
+  assert.equal(used, 'Accepted. Left: Chicken thighs 200 g left; Onion used up; Soy sauce used up.');
+  assert.match(again, /^Refused: no_item \(used up earlier in this turn/);
+  assert.match(low, /^Refused: kcal \(2026-12-14 comes to 2250 kcal against 3000 \(within 300\)\)/);
 });

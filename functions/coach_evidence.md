@@ -743,6 +743,27 @@ Fibre is 30 g a day (UK advice; §6.3's 25 g is the floor to coach to), and salt
 - *Judgement:* for someone who has not said their sex, or whom neither column fits, the app takes the higher of the two;
   under 15, the 15–18 column.
 
+### 6.5 Planning the week's meals and the kitchen
+
+1. **Planning:** in 40,554 French adults, those who planned meals at least occasionally (57 %) more often had the top
+   quartile of diet quality (OR 1.13) and of food variety (OR 1.25), and lower odds of obesity (women OR 0.79, men
+   0.81); cross-sectional, so not cause (Ducrot 2017).
+2. **Cooking at home:** US adults in households cooking dinner 6–7 times a week ate less energy (9,054 against
+   9,627 kJ), fat (81 against 86 g) and sugar (119 against 135 g) a day than those cooking 0–1 times (Wolfson & Bleich
+   2015; NHANES 2007–2010, 9,569 adults).
+3. **Energy from the resting figure:** total energy is the resting figure (§6.1, Mifflin–St Jeor) times the physical
+   activity level: 1.40–1.69 for a sedentary or lightly active lifestyle, 1.70–1.99 active or moderately active,
+   2.00–2.40 vigorous; above 2.40 is hard to keep up for long (FAO/WHO/UNU 2004, defined on basal metabolic rate).
+   *Judgement:* the band's low end for a desk job with a few sessions a week, its middle for a job on the feet or
+   daily training; either is an estimate the 7-day weight trend overrides after 2–3 weeks (§6.1).
+4. **Leftovers:** cool cooked food and put it in the fridge within one to two hours; eat leftovers within 48 hours, or
+   freeze them as soon as possible; food frozen again after cooking can be reheated only once more (FSA).
+
+Coach rules:
+- A dish eaten as leftovers is eaten within 2 days of cooking it; a portion meant for later in the week goes in the
+  freezer, and the step says so.
+- Fit the plan to what they will actually cook (time, skill, kit); a plan they keep beats a better one they drop.
+
 ---
 
 ## 7. Keeping people training: habits, prompts and tone
