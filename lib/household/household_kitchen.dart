@@ -5,11 +5,14 @@
 // pick these while the household is open.
 //
 // A KitchenWrite or MealPlanWrite carries a finished document computed from
-// what its caller last read, so each store remembers the `rev` its listener
-// last delivered for every id and refuses a write when the server has moved
-// past it, rather than overwrite the other member's change. Callers that can
-// re-apply a change on the fresh copy use HouseholdService.changeKitchenItem
-// and changeMealPlan instead.
+// what its caller read, so it carries that copy's `rev` too (`baseRev`, from
+// LoggedKitchenItem.rev or LoggedMealPlan.rev), and the store refuses it when
+// the stored `rev` differs, rather than overwrite the other member's change.
+// A write without one is checked against the `rev` the store's listener last
+// delivered, which a caller holding an older copy while the listener runs
+// slips past: such callers pass `baseRev`. A change to a stored document
+// with neither is refused. Callers that can re-apply a change on the fresh
+// copy use HouseholdService.changeKitchenItem and changeMealPlan instead.
 
 import 'dart:async';
 import 'dart:math';
@@ -50,22 +53,22 @@ class _Revs {
       rev == null ? _seen.remove(id) : _seen[id] = rev;
 }
 
-/// The checks a household write makes against what is stored now: a create
-/// over a document someone else made, a change to one the other member
-/// deleted, or a change from an older `rev` than the stored one.
+/// The checks a household write makes against what is stored now, given the
+/// `rev` it was made from ([base]): a change to a document the other member
+/// deleted, or any write over a stored one made from nothing or from
+/// another `rev`.
 void _check(
   SealedRecord? current, {
-  required int? seen,
+  required int? base,
   required bool creates,
   required bool deletes,
   required String path,
 }) {
   if (current == null) {
-    if (!creates && !deletes && seen != null) throw HouseholdConflict(path);
+    if (!creates && !deletes) throw HouseholdConflict(path);
     return;
   }
-  if (creates && seen == null) throw HouseholdConflict(path);
-  if (seen != null && current.rev != seen) throw HouseholdConflict(path);
+  if (base == null || current.rev != base) throw HouseholdConflict(path);
 }
 
 // Marked handled at once: the caller follows it only after an await, and a
@@ -114,6 +117,7 @@ class HouseholdKitchenStore implements KitchenStore {
       entry,
       id: r.id,
       createdAt: r.createdAt ?? entry.at,
+      rev: r.rev,
     );
   }
 
@@ -123,7 +127,7 @@ class HouseholdKitchenStore implements KitchenStore {
   @override
   Future<SentWrite> write(String uid, KitchenWrite change) async {
     final KitchenItem? entry = change.entry;
-    final int? seen = _revs.of(change.id);
+    final int? base = change.baseRev ?? _revs.of(change.id);
     final String path = '$_path/${change.id}';
     final Future<int?> sent = _remote.change(
       household.hid,
@@ -132,7 +136,7 @@ class HouseholdKitchenStore implements KitchenStore {
       (SealedRecord? current) async {
         _check(
           current,
-          seen: seen,
+          base: base,
           creates: change.creates,
           deletes: entry == null,
           path: path,
@@ -194,6 +198,7 @@ class HouseholdMealPlanStore implements MealPlanStore {
       plan,
       id: r.id,
       createdAt: r.createdAt ?? plan.weekStart,
+      rev: r.rev,
     );
   }
 
@@ -206,20 +211,14 @@ class HouseholdMealPlanStore implements MealPlanStore {
   @override
   Future<SentWrite> write(String uid, MealPlanWrite change) async {
     final String id = weekId(change.plan.weekStart);
-    final int? seen = _revs.of(id);
+    final int? base = change.baseRev ?? _revs.of(id);
     final String path = '$_path/$id';
     final Future<int?> sent = _remote.change(
       household.hid,
       HouseholdShelf.mealPlans,
       id,
       (SealedRecord? current) async {
-        _check(
-          current,
-          seen: seen,
-          creates: seen == null,
-          deletes: false,
-          path: path,
-        );
+        _check(current, base: base, creates: true, deletes: false, path: path);
         return SealedPut(
           await sealHouseholdJson(
             household,
@@ -235,7 +234,7 @@ class HouseholdMealPlanStore implements MealPlanStore {
       _done(sent, _revs, id),
       collection: _path,
       id: id,
-      op: seen == null ? WriteOp.create : WriteOp.update,
+      op: base == null ? WriteOp.create : WriteOp.update,
     );
   }
 }
@@ -245,13 +244,20 @@ class HouseholdMealPlanStore implements MealPlanStore {
 /// refused, so nothing meant for the household lands in the personal
 /// kitchen.
 class UnavailableKitchenStore implements KitchenStore, MealPlanStore {
-  UnavailableKitchenStore();
+  /// With [error], the household could not be looked up, and reads fail
+  /// with it rather than wait for ever.
+  UnavailableKitchenStore({this.error});
 
+  final Object? error;
   final Random _random = Random.secure();
 
   @override
-  Stream<Never> watch(String uid, [DateTime? since]) =>
-      StreamController<Never>().stream;
+  Stream<Never> watch(String uid, [DateTime? since]) {
+    final Object? e = error;
+    return e == null
+        ? StreamController<Never>().stream
+        : Stream<Never>.error(e);
+  }
 
   @override
   String newId() => String.fromCharCodes(

@@ -507,13 +507,21 @@ class MealPlan {
 
 /// A plan as stored: its document and what it holds.
 class LoggedMealPlan {
-  const LoggedMealPlan(this.plan, {required this.id, required this.createdAt});
+  const LoggedMealPlan(
+    this.plan, {
+    required this.id,
+    required this.createdAt,
+    this.rev,
+  });
 
   final MealPlan plan;
   final String id;
 
   /// The plaintext time: its Monday's local midnight.
   final DateTime createdAt;
+
+  /// A household plan's `rev` as read ([LoggedKitchenItem.rev]).
+  final int? rev;
 
   DateTime get weekStart => plan.weekStart;
 }

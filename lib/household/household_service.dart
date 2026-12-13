@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:tracker/crypto/journal_field_sealer.dart';
 import 'package:tracker/crypto/journal_key.dart';
@@ -45,7 +46,8 @@ class HouseholdRefused implements Exception {
   /// `wrong_code` (opened nothing), `refused` (the server said no: used in
   /// the meantime, or the household is full), `already_in_household`,
   /// `key_mismatch` (the key the invite held is not the household's),
-  /// `no_wrap`, `wrap_wont_open`.
+  /// `no_wrap`, `wrap_wont_open`, `failed` (no answer: offline, or the
+  /// server failed; trying again may work).
   final String code;
 
   @override
@@ -345,9 +347,11 @@ class HouseholdService {
           wrap: wrap,
         );
       }
-    } on Exception catch (e, stack) {
+    } on FirebaseException catch (e, stack) {
       reportError(e, stack, context: 'while joining a household');
-      throw const HouseholdRefused('refused');
+      throw HouseholdRefused(
+        e.code == 'permission-denied' ? 'refused' : 'failed',
+      );
     }
     // Only now a member, so only now can it read the household's keyID.
     final HouseholdRecord? joined = (await remote.householdsOnce(
@@ -508,34 +512,39 @@ class HouseholdService {
   }) async {
     KitchenItem? stored;
     DateTime at = createdAt;
-    await remote.change(household.hid, HouseholdShelf.kitchenItems, id, (
-      SealedRecord? current,
-    ) async {
-      final KitchenItem? now = current == null
-          ? null
-          : KitchenItem.fromJson(
-              await openHouseholdJson(
-                household,
-                HouseholdShelf.kitchenItems,
-                current,
-              ),
-            );
-      stored = apply(now);
-      at = current?.createdAt ?? createdAt;
-      final KitchenItem? next = stored;
-      if (next == null) return current == null ? null : const SealedDelete();
-      return SealedPut(
-        await sealHouseholdJson(
-          household,
-          HouseholdShelf.kitchenItems,
-          id,
-          next.toJson(),
-        ),
-        createdAt: at,
-      );
-    });
+    final int? rev = await remote.change(
+      household.hid,
+      HouseholdShelf.kitchenItems,
+      id,
+      (SealedRecord? current) async {
+        final KitchenItem? now = current == null
+            ? null
+            : KitchenItem.fromJson(
+                await openHouseholdJson(
+                  household,
+                  HouseholdShelf.kitchenItems,
+                  current,
+                ),
+              );
+        stored = apply(now);
+        at = current?.createdAt ?? createdAt;
+        final KitchenItem? next = stored;
+        if (next == null) return current == null ? null : const SealedDelete();
+        return SealedPut(
+          await sealHouseholdJson(
+            household,
+            HouseholdShelf.kitchenItems,
+            id,
+            next.toJson(),
+          ),
+          createdAt: at,
+        );
+      },
+    );
     final KitchenItem? done = stored;
-    return done == null ? null : LoggedKitchenItem(done, id: id, createdAt: at);
+    return done == null
+        ? null
+        : LoggedKitchenItem(done, id: id, createdAt: at, rev: rev);
   }
 
   /// As [changeKitchenItem], for the plan of the week starting
@@ -548,35 +557,38 @@ class HouseholdService {
     final DateTime monday = startOfDay(weekStart);
     final String id = dayKey(monday);
     MealPlan? stored;
-    await remote.change(household.hid, HouseholdShelf.mealPlans, id, (
-      SealedRecord? current,
-    ) async {
-      final MealPlan? now = current == null
-          ? null
-          : MealPlan.fromJson(
-              await openHouseholdJson(
-                household,
-                HouseholdShelf.mealPlans,
-                current,
-              ),
-            );
-      stored = apply(now);
-      final MealPlan? next = stored;
-      if (next == null) return current == null ? null : const SealedDelete();
-      return SealedPut(
-        await sealHouseholdJson(
-          household,
-          HouseholdShelf.mealPlans,
-          id,
-          next.toJson(),
-        ),
-        createdAt: monday,
-      );
-    });
+    final int? rev = await remote.change(
+      household.hid,
+      HouseholdShelf.mealPlans,
+      id,
+      (SealedRecord? current) async {
+        final MealPlan? now = current == null
+            ? null
+            : MealPlan.fromJson(
+                await openHouseholdJson(
+                  household,
+                  HouseholdShelf.mealPlans,
+                  current,
+                ),
+              );
+        stored = apply(now);
+        final MealPlan? next = stored;
+        if (next == null) return current == null ? null : const SealedDelete();
+        return SealedPut(
+          await sealHouseholdJson(
+            household,
+            HouseholdShelf.mealPlans,
+            id,
+            next.toJson(),
+          ),
+          createdAt: monday,
+        );
+      },
+    );
     final MealPlan? done = stored;
     return done == null
         ? null
-        : LoggedMealPlan(done, id: id, createdAt: monday);
+        : LoggedMealPlan(done, id: id, createdAt: monday, rev: rev);
   }
 
   Future<Uint8List?> _openBytes(

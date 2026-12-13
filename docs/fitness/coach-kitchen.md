@@ -128,9 +128,13 @@ plaintext `rev` (rises by one each write), `createdAt` (a plan's is its Monday) 
 `kitchenStoreProvider` and `mealPlanStoreProvider` give the household's stores (`lib/household/household_kitchen.dart`)
 while the account is in a household whose key opens here, the personal ones when it is in none, and a store that reads
 nothing and refuses every write while the household loads or its key will not open, so nothing meant for the household
-lands in a personal kitchen. A household write is a transaction (it needs a connection) and is refused when the other
-member changed the document since this phone last read it; `HouseholdService.changeKitchenItem` and `changeMealPlan`
-re-apply a change on the fresh copy instead.
+lands in a personal kitchen. A household write is a transaction (it needs a connection). It carries the `rev` of the
+copy it was made from (`KitchenWrite.baseRev` from `LoggedKitchenItem.rev`, likewise for plans) and is refused when the
+stored `rev` differs; the kitchen page passes it, the coach's writes (`kitchen_apply.dart`) do not yet and are checked
+against the `rev` the store's listener last delivered, which a turn that outlasts the other member's change slips past.
+A change to a stored document made from no copy is refused. `HouseholdService.changeKitchenItem` and `changeMealPlan`
+re-apply a change on the fresh copy instead. `personalKitchenStoreProvider` and `personalMealPlanStoreProvider` are the
+person's own stores whatever the household (a leaver's copy goes there).
 
 Not built yet (the coach's part of the household): a plan's meals carry `servings`, so a dish already feeds more than
 one; the plan checks read one serving per person, so a household plan checks each member's day against their own

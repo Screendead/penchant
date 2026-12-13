@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cryptography/cryptography.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/crypto/journal_key.dart';
@@ -116,6 +118,53 @@ void main() {
       );
     });
 
+    test('a change made from an older copy is refused even while the '
+        'listener has caught up', () async {
+      final HouseholdKitchenStore a = HouseholdKitchenStore(remote, forAlice);
+      final HouseholdKitchenStore b = HouseholdKitchenStore(remote, forBob);
+      await (await a.write('alice', put('item1', eggs(6), creates: true))).done;
+      final List<List<LoggedKitchenItem>> heard = <List<LoggedKitchenItem>>[];
+      final StreamSubscription<List<LoggedKitchenItem>> listening = b
+          .watch('bob')
+          .listen(heard.add);
+      addTearDown(listening.cancel);
+      await pumpEventQueue();
+      // Bob opens the edit sheet on rev 1...
+      final LoggedKitchenItem read = heard.last.single;
+      expect(read.rev, 1);
+      // ...Alice's change lands, and his listener hears it...
+      await (await a.write('alice', put('item1', eggs(5)))).done;
+      await pumpEventQueue();
+      expect(heard.last.single.rev, 2);
+      // ...then he saves what he edited from rev 1.
+      final SentWrite save = await b.write(
+        'bob',
+        KitchenWrite(
+          'item1',
+          createdAt: read.createdAt,
+          creates: false,
+          entry: eggs(1),
+          baseRev: read.rev,
+        ),
+      );
+      await expectLater(save.done, throwsA(isA<FirebaseException>()));
+      expect(heard.last.single.entry.amount, 5);
+    });
+
+    test(
+      'a change to a stored item made from no copy at all is refused',
+      () async {
+        final HouseholdKitchenStore a = HouseholdKitchenStore(remote, forAlice);
+        final HouseholdKitchenStore b = HouseholdKitchenStore(remote, forBob);
+        await (await a.write(
+          'alice',
+          put('item1', eggs(6), creates: true),
+        )).done;
+        final SentWrite blind = await b.write('bob', put('item1', eggs(2)));
+        await expectLater(blind.done, throwsA(isA<FirebaseException>()));
+      },
+    );
+
     test('its own writes move its rev on, so an undo goes through', () async {
       final HouseholdKitchenStore a = HouseholdKitchenStore(remote, forAlice);
       await (await a.write('alice', put('item1', eggs(6), creates: true))).done;
@@ -208,15 +257,25 @@ void main() {
   });
 
   group('the stores the kitchen providers give', () {
+    final _Personal personal = _Personal();
+
     ProviderContainer container(HouseholdRemote remote, JournalKey key) {
       final ProviderContainer c = ProviderContainer(
         overrides: [
+          personalKitchenStoreProvider.overrideWithValue(personal),
+          personalMealPlanStoreProvider.overrideWithValue(personal),
           sealerProvider.overrideWithValue(FakeSealer()),
           userProvider.overrideWith(
             (ref) => Stream<User?>.value(FakeUser('bob')),
           ),
           householdRemoteProvider.overrideWithValue(remote),
-          householdServiceProvider.overrideWithValue(service),
+          householdServiceProvider.overrideWithValue(
+            HouseholdService(
+              remote,
+              aes128: AesGcm.with128bits(),
+              aes256: AesGcm.with256bits(),
+            ),
+          ),
           householdJournalKeyProvider.overrideWithValue(key),
         ],
       );
@@ -230,10 +289,38 @@ void main() {
         (_, _) {},
       );
       addTearDown(s.close);
-      for (int i = 0; i < 200 && !c.read(householdProvider).hasValue; i++) {
+      for (
+        int i = 0;
+        i < 200 &&
+            !c.read(householdProvider).hasValue &&
+            !c.read(householdProvider).hasError;
+        i++
+      ) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
     }
+
+    test('in none, the personal ones', () async {
+      final ProviderContainer c = container(FakeHouseholdRemote(), bob);
+      await settle(c);
+      expect(c.read(householdProvider).value, const NoHousehold());
+      expect(c.read(kitchenStoreProvider), same(personal));
+      expect(c.read(mealPlanStoreProvider), same(personal));
+    });
+
+    test(
+      'when the household cannot be looked up, reads fail with why',
+      () async {
+        final ProviderContainer c = container(_Failing(), bob);
+        await settle(c);
+        final KitchenStore kitchen = c.read(kitchenStoreProvider);
+        expect(kitchen, isA<UnavailableKitchenStore>());
+        await expectLater(
+          kitchen.watch('bob'),
+          emitsError(isA<FirebaseException>()),
+        );
+      },
+    );
 
     test("in a household, the household's", () async {
       final ProviderContainer c = container(remote, bob);
@@ -271,4 +358,21 @@ void main() {
       );
     });
   });
+}
+
+class _Personal extends Fake implements KitchenStore, MealPlanStore {
+  @override
+  Stream<Never> watch(String uid, [DateTime? since]) => const Stream.empty();
+
+  @override
+  Future<SentWrite> write(String uid, Object change) =>
+      throw UnimplementedError();
+}
+
+class _Failing extends FakeHouseholdRemote {
+  @override
+  Stream<List<HouseholdRecord>> householdsOf(String uid) =>
+      Stream<List<HouseholdRecord>>.error(
+        FirebaseException(plugin: 'fake', code: 'permission-denied'),
+      );
 }

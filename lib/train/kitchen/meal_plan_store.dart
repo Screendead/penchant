@@ -32,11 +32,20 @@ import 'package:tracker/writes/tracker_writes.dart';
 /// One plan written to document [id]: a new one when [creates], else in
 /// place of what it held.
 class MealPlanWrite {
-  const MealPlanWrite(this.id, {required this.creates, required this.plan});
+  const MealPlanWrite(
+    this.id, {
+    required this.creates,
+    required this.plan,
+    this.baseRev,
+  });
 
   final String id;
   final bool creates;
   final MealPlan plan;
+
+  /// The household plan's [LoggedMealPlan.rev] this one was made from
+  /// ([KitchenWrite.baseRev]).
+  final int? baseRev;
 
   /// The banner's line when the server refuses it. The queued-write journal
   /// keeps it in plain text, so it names the week alone.
@@ -183,22 +192,29 @@ Future<bool> settleMealPlan(
 final Provider<MealPlanStore> mealPlanStoreProvider = Provider<MealPlanStore>((
   Ref ref,
 ) {
-  final FieldSealer? sealer = ref.watch(sealerProvider);
-  if (sealer == null) {
-    return FirestoreMealPlanStore(FirebaseFirestore.instance, null);
+  if (ref.watch(sealerProvider) == null) {
+    return ref.watch(personalMealPlanStoreProvider);
   }
   return switch (ref.watch(householdProvider)) {
-    AsyncData(value: NoHousehold()) => FirestoreMealPlanStore(
-      FirebaseFirestore.instance,
-      sealer,
-    ),
+    AsyncData(value: NoHousehold()) => ref.watch(personalMealPlanStoreProvider),
     AsyncData(value: final HouseholdOpen open) => HouseholdMealPlanStore(
       ref.watch(householdRemoteProvider),
       open,
     ),
+    AsyncError(:final Object error) => UnavailableKitchenStore(error: error),
     _ => UnavailableKitchenStore(),
   };
 });
+
+/// The person's own plans whether or not they are in a household
+/// ([personalKitchenStoreProvider]).
+final Provider<MealPlanStore> personalMealPlanStoreProvider =
+    Provider<MealPlanStore>(
+      (Ref ref) => FirestoreMealPlanStore(
+        FirebaseFirestore.instance,
+        ref.watch(sealerProvider),
+      ),
+    );
 
 final mealPlansForUserProvider = StreamProvider.autoDispose
     .family<List<LoggedMealPlan>, ({String uid, DateTime since})>(

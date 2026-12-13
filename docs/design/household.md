@@ -378,8 +378,9 @@ B adds 3 to 4 days; C saves about 3.
 - The seam (`lib/household/household_kitchen.dart`, `household_providers.dart`): `householdProvider` says whether the
   account is in a household and whether its key opens here; `kitchenStoreProvider` and `mealPlanStoreProvider` follow
   it, so the kitchen and plan screens and the coach's kitchen tools read and write the household's documents while the
-  account is in one. A write computed from a copy older than the stored one is refused, not written over the other
-  member's change.
+  account is in one. A write carries the `rev` of the copy it was made from and is refused when the stored one
+  differs, not written over the other member's change; the kitchen page passes it, the coach's kitchen writes do not
+  yet and fall back to the `rev` the store's listener last delivered.
 - Tests (`test/household/`): the service and the seam over an in-memory store that refuses what the rules refuse, and
   each write's key set against the rules' lists.
 

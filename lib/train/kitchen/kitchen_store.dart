@@ -34,6 +34,7 @@ class KitchenWrite {
     required this.createdAt,
     required this.creates,
     this.entry,
+    this.baseRev,
   });
 
   final String id;
@@ -42,6 +43,11 @@ class KitchenWrite {
   /// Whether the document does not exist yet.
   final bool creates;
   final KitchenItem? entry;
+
+  /// The household item's [LoggedKitchenItem.rev] this change was made
+  /// from. Without it a household store checks against the `rev` its
+  /// listener last delivered. A personal store ignores it.
+  final int? baseRev;
 
   /// The banner's line when the server refuses it. The queued-write journal
   /// keeps it in plain text, so it never names the item.
@@ -185,22 +191,30 @@ Future<bool> settleKitchen(
 final Provider<KitchenStore> kitchenStoreProvider = Provider<KitchenStore>((
   Ref ref,
 ) {
-  final FieldSealer? sealer = ref.watch(sealerProvider);
-  if (sealer == null) {
-    return FirestoreKitchenStore(FirebaseFirestore.instance, null);
+  if (ref.watch(sealerProvider) == null) {
+    return ref.watch(personalKitchenStoreProvider);
   }
   return switch (ref.watch(householdProvider)) {
-    AsyncData(value: NoHousehold()) => FirestoreKitchenStore(
-      FirebaseFirestore.instance,
-      sealer,
-    ),
+    AsyncData(value: NoHousehold()) => ref.watch(personalKitchenStoreProvider),
     AsyncData(value: final HouseholdOpen open) => HouseholdKitchenStore(
       ref.watch(householdRemoteProvider),
       open,
     ),
+    AsyncError(:final Object error) => UnavailableKitchenStore(error: error),
     _ => UnavailableKitchenStore(),
   };
 });
+
+/// The person's own kitchen whether or not they are in a household: where
+/// leaving copies the household's kitchen to
+/// (HouseholdService.copyToOwnAccount).
+final Provider<KitchenStore> personalKitchenStoreProvider =
+    Provider<KitchenStore>(
+      (Ref ref) => FirestoreKitchenStore(
+        FirebaseFirestore.instance,
+        ref.watch(sealerProvider),
+      ),
+    );
 
 final kitchenItemsForUserProvider = StreamProvider.autoDispose
     .family<List<LoggedKitchenItem>, String>(
