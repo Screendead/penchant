@@ -3940,7 +3940,84 @@
                 "all": true
               }
             ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "shape",
+        "shape",
+        "shape",
+        "same_name",
+        null,
+        "shape",
+        "shape",
+        "same_name",
+        null,
+        "no_item"
+      ]
+    },
+    {
+      "name": "the kitchen, more (train7)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
           },
+          "items": [
+            {
+              "id": "i1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Noted what is in.",
+        "actions": [
           {
             "type": "kitchen_use",
             "items": [
@@ -3994,18 +4071,6 @@
       },
       "expect": "ok",
       "actions": [
-        null,
-        null,
-        "shape",
-        "shape",
-        "shape",
-        "same_name",
-        null,
-        "shape",
-        "shape",
-        "same_name",
-        null,
-        "no_item",
         "no_amount",
         null,
         "shape",
@@ -6257,7 +6322,84 @@
                 ]
               }
             ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "week_start",
+        "week_start",
+        "past",
+        "day",
+        "same_day",
+        "leftover",
+        "leftover",
+        "energy",
+        "meals",
+        "kcal",
+        "protein"
+      ]
+    },
+    {
+      "name": "a week of meals, more (train7)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
           },
+          "items": [
+            {
+              "id": "i1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Next week is planned.",
+        "actions": [
           {
             "type": "set_meal_plan",
             "weekStart": "2026-12-14",
@@ -6983,18 +7125,6 @@
       },
       "expect": "ok",
       "actions": [
-        null,
-        "week_start",
-        "week_start",
-        "past",
-        "day",
-        "same_day",
-        "leftover",
-        "leftover",
-        "energy",
-        "meals",
-        "kcal",
-        "protein",
         null,
         null,
         "shape",

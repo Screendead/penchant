@@ -188,6 +188,10 @@ void main() {
               _ => null,
             },
             live: LiveContext.fromJson(context['live']),
+            kitchen: KitchenContext.fromJson(
+              context['kitchen'],
+              intake: context['intake'],
+            ),
           ),
           c['actions'],
         );
