@@ -132,6 +132,7 @@ async function main() {
       const call = named.get(b.tool_use_id);
       const words = typeof b.content === 'string' ? b.content : JSON.stringify(b.content);
       console.log(`  call ${call?.name}${['open_guide', 'look_up'].includes(call?.name) ? ` ${JSON.stringify(call.input)}` : ''}: ${words.slice(0, 1500)}`);
+      if (b.is_error && call) console.log(`    refused input: ${JSON.stringify(call.input)}`);
     }
     const t = Date.now();
     return api.messages.stream(body, o).finalMessage().then((m) => {

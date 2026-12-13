@@ -185,7 +185,7 @@ const GUIDES8 = {
     rules: `${KITCHEN_RULES}\n\n${HOUSEHOLD_RULES.trim()}`,
   },
 };
-const guidesFor = (input) => (train5(input) && train7(input) && train8(input) ? GUIDES8
+const guidesFor = (input) => (train5(input) && train7(input) && train8(input) && input.household != null ? GUIDES8
   : train5(input) && train7(input) ? GUIDES7
   : train5(input) ? GUIDES5 : train4(input) ? GUIDES4 : train3(input) ? GUIDES3 : GUIDES);
 
@@ -250,7 +250,7 @@ const SYSTEM = systemOf(GUIDES);
 const SYSTEM3 = systemOf(GUIDES3);
 const SYSTEM7 = systemOf(GUIDES7);
 const SYSTEM8 = systemOf(GUIDES8);
-const systemFor = (input) => (train5(input) && train7(input) && train8(input) ? SYSTEM8
+const systemFor = (input) => (train5(input) && train7(input) && train8(input) && input.household != null ? SYSTEM8
   : train5(input) && train7(input) ? SYSTEM7 : train3(input) ? SYSTEM3 : SYSTEM);
 
 const list = (names) => ({ type: 'array', items: { type: 'string', ...(names ? { enum: names } : {}) } });

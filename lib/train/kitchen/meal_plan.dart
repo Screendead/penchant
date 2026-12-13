@@ -56,9 +56,10 @@ const String youKey = 'you';
 const String partnerKey = 'partner';
 const List<String> _whoKeys = <String>[youKey, partnerKey];
 
-/// A household plan's servings for one person: above 0 to 12, in quarters.
+/// A household plan's servings for one person: 0 (they do not eat it) to
+/// 12, in quarters.
 double? servingsIn(Object? v) {
-  if (v is! num || !v.isFinite || v <= 0 || v > PlanBounds.maxServings) {
+  if (v is! num || !v.isFinite || v < 0 || v > PlanBounds.maxServings) {
     return null;
   }
   return (v * 4 - (v * 4).round()).abs() < 1e-9 ? v.toDouble() : null;
@@ -322,9 +323,18 @@ class PlannedMeal {
         if (!_memberKey(key)) return null;
         n = servingsIn(value);
       } else {
+        // A portion's kcal and proteinG, as the request shows them, may
+        // come back with it; they are worked out from servings, so only
+        // bounded here.
+        bool figure(Object? v, double max) =>
+            v == null || (v is num && v.isFinite && v >= 0 && v <= max);
         if (!_whoKeys.contains(key) ||
             value is! Map ||
-            value.keys.any((Object? k) => k != 'servings')) {
+            value.keys.any(
+              (Object? k) => k != 'servings' && k != 'kcal' && k != 'proteinG',
+            ) ||
+            !figure(value['kcal'], 30000) ||
+            !figure(value['proteinG'], 3600)) {
           return null;
         }
         n = servingsIn(value['servings']);

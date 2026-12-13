@@ -409,9 +409,12 @@ class CoachTalk {
       final HouseholdOpen h => h,
       _ => null,
     };
-    final HouseholdTurn? members = home == null
+    // A household of one (waiting for the second, or after the other left)
+    // is a kitchen of one to the coach: its documents, no portions.
+    final String? partner = home?.partnerOf(user.uid);
+    final HouseholdTurn? members = home == null || partner == null
         ? null
-        : HouseholdTurn(uid: user.uid, partner: home.partnerOf(user.uid));
+        : HouseholdTurn(uid: user.uid, partner: partner);
     final Map<String, HouseholdSummary> summaries = home == null
         ? const <String, HouseholdSummary>{}
         : await settledValue(

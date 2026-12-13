@@ -101,13 +101,18 @@ function ingredientReads(i) {
     amountIn(i.amount, MAX_INGREDIENT) != null && INGREDIENT_UNITS.includes(i.unit);
 }
 
-// A household plan's servings for one person: above 0 to 12, in quarters.
-const servingsReads = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= PLAN.maxServings &&
+// A household plan's servings for one person: 0 (they do not eat it) to 12,
+// in quarters.
+const servingsReads = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= PLAN.maxServings &&
   Math.abs(v * 4 - Math.round(v * 4)) < 1e-9;
+const figureReads = (v, max) => v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max);
 
+// A portion's kcal and proteinG, as the request shows them, may come back
+// with it; the code works them out from servings, so they are only bounded.
 function portionsReads(p) {
   if (!isObject(p) || !onlyKeys(p, WHO) || Object.keys(p).length === 0) return false;
-  return Object.values(p).every((x) => isObject(x) && onlyKeys(x, ['servings']) && servingsReads(x.servings));
+  return Object.values(p).every((x) => isObject(x) && onlyKeys(x, ['servings', 'kcal', 'proteinG']) && servingsReads(x.servings) &&
+    figureReads(x.kcal, 30000) && figureReads(x.proteinG, 3600));
 }
 
 function mealReads(m) {
@@ -163,7 +168,7 @@ function planShapeHint(a) {
       if (mealReads(m)) continue;
       const name = isObject(m) && typeof m.name === 'string' ? m.name : 'a meal';
       if (isObject(m) && m.portions !== undefined && !portionsReads(m.portions)) {
-        return `${name} on ${day}: portions is {you: {servings}, partner: {servings}}, each above 0 to ${PLAN.maxServings} in quarters (0.25, 0.5, 0.75, 1, 1.25...)`;
+        return `${name} on ${day}: portions is {you: {servings}, partner: {servings}}, each 0 to ${PLAN.maxServings} in quarters (0.25, 0.5, 0.75, 1, 1.25...)`;
       }
       if (isObject(m) && m.leftover != null && m.cook !== undefined) return `${name} on ${day}: a leftover takes no cook`;
       if (isObject(m) && m.cook !== undefined && !COOKS.includes(m.cook)) return `${name} on ${day}: cook is you, partner or both`;

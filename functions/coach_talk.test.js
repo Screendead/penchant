@@ -1282,3 +1282,16 @@ test('a household plan refused for its shape says which part, so one more call f
   const got = talk.checkTurnReply({ message: 'Done.', actions: [odd] }, fixture.menu, fixture.now, ctx);
   assert.deepEqual(got.actions, ['shape']);
 });
+
+test('an app with train8 but in no household is offered nothing of a household\'s', () => {
+  const lone = seven({ caps: T8 });
+  assert.ok(talk.validInput(lone));
+  const body = talk.messageRequest(lone);
+  assert.ok(!body.tools.some((t) => t.name === 'cooked'));
+  assert.deepEqual(body.tools.map((t) => t.name), talk.TOOLS7.map((t) => t.name));
+  const asked = JSON.stringify(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })));
+  assert.doesNotMatch(asked, /cook once, portion two ways/);
+  assert.equal(talk.messageRequest(lone).max_tokens, 8000);
+  assert.equal(talk.messageRequest(eight({ text: 'Make us a meal plan for next week.' })).max_tokens, 20000);
+  assert.equal(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })).max_tokens, 16000);
+});

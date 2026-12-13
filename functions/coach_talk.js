@@ -382,7 +382,7 @@ const ACTIONS7_MORE = [
 const ACTIONS7 = [...ACTIONS6, ...ACTIONS7_MORE];
 // What an app with train8 may be sent besides: a plan's portions and cook,
 // and cooked.
-const PORTION = closed({ servings: num }, ['servings']);
+const PORTION = closed({ servings: num, kcal: num, proteinG: num }, ['servings']);
 const PLANNED_MEAL8 = {
   ...PLANNED_MEAL,
   properties: {
@@ -451,7 +451,7 @@ const WORDS7 = {
 
 const WORDS8 = {
   kitchen_use: `${WORDS7.kitchen_use} In a household the ids are the shared kitchen's (k1, k2).`,
-  set_meal_plan: `${WORDS7.set_meal_plan} In a household (the request has household) the plan is both people's: kcal is theirs and partnerKcal the partner's, days take no kcal of their own, and every meal has portions, the servings each eats ({you: {servings: 1.5}, partner: {servings: 1}}, in quarters, a person left out when they do not eat it); cook on a cooked meal says who cooks it (you, partner or both). Servings eaten of a dish, its leftovers included, never pass what it makes. The result gives each person's totals.`,
+  set_meal_plan: `${WORDS7.set_meal_plan} In a household (the request has household) the plan is both people's: kcal is theirs and partnerKcal the partner's, days take no kcal of their own, and every meal has portions, the servings each eats ({you: {servings: 1.5}, partner: {servings: 1}}, in quarters, a person left out or 0 when they do not eat it; the app works out each portion's kcal and protein); cook on a cooked meal says who cooks it (you, partner or both). Servings eaten of a dish, its leftovers included, never pass what it makes. The result gives each person's totals.`,
   cooked: 'In a household, mark a planned meal cooked by its ref in the plan (s1), taking what it used out of the shared kitchen in the same step: uses as kitchen_use\'s items, by the kitchen\'s ids (k1). Refused as already_cooked when either coach marked it; then take nothing out. Not for a leftover meal.',
 };
 
@@ -516,7 +516,9 @@ const TOOLS8 = [
   ...actionTools(ACTIONS8, { ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8 }),
   ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7, TRAIN8]), SEE_PHOTOS,
 ];
-const toolsFor = (input) => (train4(input) && train6(input) && train7(input) && train8(input) ? TOOLS8
+// A household's tools only in a household turn: train8 is in every new
+// build's caps, and a person in none is offered nothing of it.
+const toolsFor = (input) => (train4(input) && train6(input) && train7(input) && train8(input) && input.household != null ? TOOLS8
   : train4(input) && train6(input) && train7(input) ? TOOLS7
     : train4(input) && train6(input) ? TOOLS6 : train4(input) ? TOOLS4 : train3(input) ? TOOLS3 : TOOLS);
 
@@ -2099,7 +2101,7 @@ function hintFor(why, a, menu, context) {
     if (why === 'needs_update' && usesTrain8(a)) return 'their app is older and cannot keep a household\'s plan: plan for them alone, or tell them to update the app';
     if (why === 'needs_update') return 'their app is older and cannot keep the kitchen or a meal plan: tell them to update the app';
     if (why === 'shape') {
-      const words = train8(context) ? WORDS8[a.type] ?? WORDS7[a.type] : WORDS7[a.type];
+      const words = context.household != null ? WORDS8[a.type] ?? WORDS7[a.type] : WORDS7[a.type];
       const part = a.type === 'set_meal_plan' ? planShapeHint(a) : null;
       return part ? `${part}. ${words}` : words;
     }
