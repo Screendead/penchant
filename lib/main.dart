@@ -43,6 +43,7 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart';
 import 'package:tracker/report/report_page.dart';
+import 'package:tracker/claude/claude_settings_page.dart';
 import 'package:tracker/settings.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/font_licence.dart';
@@ -439,6 +440,8 @@ Widget routePage(String? name, {DateTime? now}) {
       return const BackupPage();
     case ['settings', 'older-notes']:
       return const OlderNotesPage();
+    case ['settings', 'claude']:
+      return const ClaudeSettingsPage();
     case ['settings', 'tidy-tags']:
       return const TagTidyPage();
     default:

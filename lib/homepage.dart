@@ -14,6 +14,7 @@ import 'package:tracker/ask/ask_page.dart';
 import 'package:tracker/insights_page.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/say_it/entry_reader.dart';
+import 'package:tracker/settings.dart';
 import 'package:tracker/say_it/entry_words_page.dart';
 import 'package:tracker/letter/letter_page.dart';
 import 'package:tracker/letter/letter_setting.dart';
@@ -34,7 +35,6 @@ import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/home/training_place.dart';
 import 'package:tracker/train/home/workout_sheet.dart';
-import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/ui/train_scaffold.dart';
 import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
@@ -52,7 +52,6 @@ class Homepage extends ConsumerStatefulWidget {
   static const String searchItem = 'Search';
   static const String askItem = 'Ask your journal';
   static const String letterItem = 'Letter';
-  static const String settingsItem = 'Settings';
 
   @override
   ConsumerState<Homepage> createState() => _HomepageState();
@@ -118,7 +117,7 @@ class _HomepageState extends ConsumerState<Homepage> {
     _built.add(shown);
     final TrainShell shell = TrainShell(
       onPlace: _go,
-      onSettings: () => TrainPage.openSettings(context),
+      onSettings: () => Navigator.of(context).pushNamed(Settings.route),
     );
     return Stack(
       key: _placesKey,
@@ -198,7 +197,7 @@ class _HomepageState extends ConsumerState<Homepage> {
                             : LogButtonLook.disc,
                       ),
                       onSettings: () =>
-                          Navigator.of(context).pushNamed('/settings'),
+                          Navigator.of(context).pushNamed(Settings.route),
                     ),
                   ),
                   // The rail is outside the Scaffold, whose floating bars
@@ -269,7 +268,8 @@ class ShellLog extends ConsumerWidget {
   }
 }
 
-/// Today's top row on a phone: the menu, then [picker].
+/// Today's top row on a phone: the menu, [picker], then the gear into
+/// Settings, where the other places have theirs.
 class TodayHeader extends StatelessWidget {
   const TodayHeader({super.key, required this.picker});
 
@@ -283,6 +283,10 @@ class TodayHeader extends StatelessWidget {
         const PenchantMenu(),
         const SizedBox(width: DialSpace.xxs),
         Expanded(child: picker),
+        const SizedBox(width: DialSpace.xxs),
+        SettingsGear(
+          onPressed: () => Navigator.of(context).pushNamed(Settings.route),
+        ),
       ],
     ),
   );
@@ -385,12 +389,6 @@ class PenchantMenu extends ConsumerWidget {
                       Navigator.of(context).pushNamed(LetterPage.route),
                   child: const Text(Homepage.letterItem),
                 ),
-              MenuItemButton(
-                style: itemStyle,
-                leadingIcon: const StrokeIcon(DialGlyph.gear, size: 20),
-                onPressed: () => Navigator.of(context).pushNamed('/settings'),
-                child: const Text(Homepage.settingsItem),
-              ),
               const SyncFooter(),
             ],
           ),

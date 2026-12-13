@@ -37,7 +37,7 @@ class TrainCoachSettingsPage extends ConsumerStatefulWidget {
   const TrainCoachSettingsPage({super.key});
 
   static const String title = 'Coach';
-  static const String eyebrow = 'Train settings';
+  static const String eyebrow = 'Settings';
   static const String toneLabel = 'How your coach talks';
   static const String pushLabel = 'How hard it pushes';
   static const String notSet = 'Not set';

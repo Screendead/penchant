@@ -2,7 +2,6 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
@@ -15,7 +14,6 @@ import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart' show programmeWeeks;
-import 'package:tracker/train/settings/coach_settings_page.dart';
 import 'package:tracker/train/settings/kit_page.dart';
 import 'package:tracker/train/settings/more_pages.dart';
 import 'package:tracker/train/settings/schedule_page.dart';
@@ -28,17 +26,16 @@ import 'package:tracker/train/ui/train_settings_rows.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/placement.dart';
 
-/// Train's settings, behind the gear: kit and loads, schedule, the coach,
-/// units, the Watch, the person and the programme. Each row opens a page
-/// that saves as it is changed.
+/// Settings > Training: kit and loads, schedule, units, the Watch, the cues
+/// during a session, the person and the programme. Each row opens a page
+/// that saves as it is changed. The coach's page is Settings > Coach.
 class TrainSettingsPage extends ConsumerWidget {
   const TrainSettingsPage({super.key});
 
-  static const String title = 'Settings';
-  static const String eyebrow = 'Train';
+  static const String title = 'Training';
+  static const String eyebrow = 'Settings';
   static const String kitTitle = 'Kit and loads';
   static const String scheduleTitle = 'Schedule';
-  static const String coachTitle = 'Coach';
   static const String unitsTitle = 'Units';
   static const String watchTitle = 'Watch';
   static const String aboutTitle = 'About you';
@@ -232,7 +229,6 @@ class _Rows extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TrainingProfile p = profile;
-    final bool claude = ref.watch(claudeAllowedProvider);
     final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
     final int? week = p.startWeek == null
         ? null
@@ -248,15 +244,6 @@ class _Rows extends ConsumerWidget {
       ),
       if (minutes != null) '${minutes.round()} min',
     ].join(' · ');
-    final String coachLine = !claude
-        ? claudeNeedsEmail
-        : <String>[
-            if (coach?.runsPlan ?? false)
-              'Runs your plan'
-            else
-              'Answers when asked',
-            if (p.coachSeesHealth) 'sees Health',
-          ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -276,13 +263,6 @@ class _Rows extends ConsumerWidget {
                 detail: schedule,
                 onTap: () =>
                     pushSettings<void>(context, const TrainSchedulePage()),
-              ),
-              TrainInboxRow(
-                icon: const TrainIcon(TrainGlyph.coach),
-                title: TrainSettingsPage.coachTitle,
-                detail: coachLine,
-                onTap: () =>
-                    pushSettings<void>(context, const TrainCoachSettingsPage()),
               ),
               TrainInboxRow(
                 icon: const TrainIcon(TrainGlyph.swap),

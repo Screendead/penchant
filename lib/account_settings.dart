@@ -24,6 +24,7 @@ import 'package:tracker/widgets/settings_card.dart';
 class AccountSettings extends ConsumerWidget {
   const AccountSettings({super.key});
 
+  static const String route = '/settings/account';
   static const Key appleRow = Key('account-apple');
   static const Key appleSave = Key('account-apple-save');
 

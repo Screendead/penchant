@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/train_place.dart';
-import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
 /// The routes of the app's four places. The places live in the shell under
@@ -19,6 +16,7 @@ class TrainPage extends ConsumerStatefulWidget {
   final TrainingView? view;
 
   static const String route = '/train';
+  /// Settings > Training.
   static const String settingsRoute = '/train/settings';
 
   static String routeOf(TrainPlace place) => switch (place) {
@@ -40,15 +38,6 @@ class TrainPage extends ConsumerStatefulWidget {
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, _, _) => page,
       );
-
-  static void openSettings(BuildContext context) => unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: settingsRoute),
-        builder: (BuildContext context) => const TrainSettingsPage(),
-      ),
-    ),
-  );
 
   @override
   ConsumerState<TrainPage> createState() => _TrainPageState();
