@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/settings.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
@@ -52,7 +53,6 @@ import 'package:tracker/train/player/session_player.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
-import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_setup.dart' show TrainFirstRun;
 import 'package:tracker/writes/tracker_writes.dart' show SentWrite;
@@ -561,7 +561,7 @@ void main() {
     );
     expect(place('/train/food'), TrainPlace.food);
     expect(place('/train/coach'), TrainPlace.coach);
-    expect(routePage('/train/settings'), isA<TrainSettingsPage>());
+    expect(routePage('/train/settings'), isA<Settings>());
     expect((routePage('/train/session/abc') as SessionDetailPage).logId, 'abc');
     final DebriefPage debrief = routePage('/train/debrief/abc') as DebriefPage;
     expect(debrief.logId, 'abc');
@@ -724,12 +724,12 @@ void main() {
       ]) {
         navigator.currentState!.pushNamed(TrainPage.settingsRoute).ignore();
         await tester.pumpAndSettle();
-        expect(find.byType(TrainSettingsPage), findsOneWidget);
+        expect(find.byType(Settings), findsOneWidget);
 
         navigator.currentState!.pushNamed(TrainPage.routeOf(place)).ignore();
         await tester.pumpAndSettle();
         expect(there, findsOneWidget);
-        expect(find.byType(TrainSettingsPage), findsNothing);
+        expect(find.byType(Settings), findsNothing);
         expect(navigator.currentState!.canPop(), isFalse);
       }
       // Hidden, the others keep their state, and take no focus or ticks.

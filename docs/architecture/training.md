@@ -105,13 +105,14 @@ state is writable). It saves once. Only the year holds a step; every other answe
 (Monday, Wednesday and Friday at 18:00, walking, notifications on, no kit, week 1). The profile's arrival replaces
 what Plan shows, so the coach answers are written through a store read before the save.
 
-**Settings** (`TrainSettingsPage`, `lib/train/settings/`, behind the gear). Rows that each push a page, each saving as
+**Settings** (`trainingSettingsRows` in `lib/train/settings/train_settings_page.dart`, listed in Settings' Training
+section; `/train/settings` opens Settings; `TrainSettingsPage` holds the words). Rows that each push a page, each saving as
 it changes through one pure `ProfileEdit` per setting (`settings_edits.dart`) applied to the profile as it is at save
 time (`test/train_settings_edits_test.dart`): Kit and loads (Home or a gym, the kit, the loads, cardio); Schedule
-(days, a quarter-hour time, session length as the intake's `schedule.minutes` answer, notifications); Coach (the three
-switches, and the intake's tone and push answers at `/train/answers`); Units (weights in pounds); Watch; During a
+(days, a quarter-hour time, session length as the intake's `schedule.minutes` answer, notifications); Units (weights in pounds); Watch; During a
 session (step cues, below; kept on the device, not in the profile); About you; Programme (move to a week). "Start the programme again" confirms in a dialog and is `movedToWeek` from today: logs
-kept.
+kept. The coach's page (`TrainCoachSettingsPage`: the three switches, the intake's tone and push answers at
+`/train/answers`, each tap's share) is Settings > Coach, beside Claude in your journal.
 
 **Loads** (`lib/train/loads.dart`, pure, `test/train_loads_test.dart`). A profile's `kit` (sealed) holds a dumbbell
 and a kettlebell rack, each plates on handles (`PlateRack`: a handle weight, one or two handles, up to 12 plate sizes
@@ -311,7 +312,7 @@ regardless. Exercise names and counts only; the player asks for no permission of
 `liveStepId` ("12.0", a move "12.2"), and has two lines of words (`spokenStep`): before it, "Brisk walk next, 10
 minutes", "Goblet squat next, set 1 of 3, 8 to 12 reps", "Rest next, 90 seconds"; as it begins, "Brisk walk", "Goblet
 squat, set 1 of 3", "Rest, 90 seconds"; "Nearly done" before the session's end and "Session done" at it. Three cues,
-each a switch under Train settings, During a session, kept in this device's preferences (`train.cues.*`, the native
+each a switch under Settings > Training > During a session, kept in this device's preferences (`train.cues.*`, the native
 side reads its copy, so a launch in the background knows them): *Watch taps* (on), three rising `directionUp` taps
 0.35 s apart (`TrainTaps.stepGap`) as a step begins and two light `click`s 5 s before a timed step of 15 s or more ends
 (`stepWarnBefore`, `stepWarnMinimum`; `TrainTaps` keeps the same two numbers), a pattern no system alert uses (they
@@ -721,9 +722,20 @@ the one way to log), the kitchen (editing only: rename, amount, place, remove) a
 the plan's cooked meals to Sunday less the kitchen, matched by name; a spoonful is never to buy) with Share. Its lines
 tick off as bought: a tick adds the line to the kitchen and records what it added, unticking takes that back, and the
 ticks are a second sealed field `ticks` on the plan document, written by a plain update so they queue offline, reset by
-the plan's `at` (`shopping_ticks.dart`; the contract's "Ticks"). Seven optional diet questions
+the plan's `at` (`shopping_ticks.dart`; the contract's "Ticks"). With "Your supermarket" set (the profile's sealed `supermarket`),
+each line links to that shop's search for it (`supermarket.dart`, `openLinkProvider`, url_launcher). Seven optional diet questions
 (`diet.skill` to `diet.budget`) tell the coach how they cook. A message asking for a week of meals gets 16000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
+
+**Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
+shop" (`showShopSheet`) records a food shop's total, typed or read from a photo of the receipt, with an optional shop,
+note and day; it is opened from the Food place's Spend tab and from the Log button's Food sheet (no wedge of its own:
+the fan holds eight). The receipt is read on the iPhone by the label reader (`labelSourceProvider`, Vision's text
+recognition; nothing kept or sent), and `readReceipt` proposes a total only when every line naming one agrees, else
+offers each figure to tap; the person saves it. The Spend tab shows this week's total and the four weeks before it,
+against `weeklyFoodBudgetProvider`, which is null until a budget setting exists, and each shop of those weeks to edit or
+delete. The coach is sent the weekly totals only (`spend`, `train7`; `docs/fitness/coach-contract.md`), never a shop,
+note or day; stills in `test/food_spend_render_test.dart`.
 
 **One event's screens** (`docs/fitness/one-event.md`; `lib/train/food/ui/`, `test/one_event_render_test.dart`,
 `test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.

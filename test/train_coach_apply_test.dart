@@ -387,6 +387,72 @@ void main() {
       expect(split.sets, 3);
     });
 
+    test('a load already in the plan that the kit cannot make refuses '
+        'no change but one setting it, so two such steps are each fixed', () {
+      final CoachLoads loads = CoachLoads(<LoadKind, List<double>>{
+        LoadKind.db: <double>[7.5, 9, 12],
+        LoadKind.db2: <double>[7.5, 9, 12],
+      });
+      final SessionSpec stale = _spec(<String, Object?>{
+        'kind': 'strength',
+        'title': 'Strength B',
+        'groups': <Object?>[
+          <String, Object?>{
+            'rounds': 1,
+            'steps': <Object?>[
+              <String, Object?>{
+                'variant': 'goblet-squat-db',
+                'sets': 3,
+                'reps': '8-12',
+                'kg': 8,
+              },
+              <String, Object?>{
+                'variant': 'romanian-deadlift-db',
+                'sets': 3,
+                'reps': '8-12',
+                'kg': 8,
+              },
+            ],
+          },
+        ],
+      });
+      final CoachState state = CoachState(
+        weeks: <AuthoredWeek>[
+          AuthoredWeek(
+            weekStart: DateTime(2026, 12, 7),
+            sessions: <PlannedSession>[_planned('2026-12-11/1', stale)],
+            setAt: DateTime(2026, 12, 7),
+          ),
+        ],
+      );
+      Map<String, Object?> dose(int step, Map<String, Object?> change) =>
+          <String, Object?>{
+            'type': 'adjust_dose',
+            'session': '2026-12-11/1',
+            'step': step,
+            ...change,
+          };
+      final Applied a = _apply(
+        <Map<String, Object?>>[
+          dose(0, <String, Object?>{'reps': '6-10'}),
+          dose(0, <String, Object?>{'kg': 8}),
+          dose(0, <String, Object?>{'kg': 7.5}),
+          dose(1, <String, Object?>{'kg': 9}),
+        ],
+        state: state,
+        loads: loads,
+      );
+      expect(_reasons(a), <String?>[null, 'load', null, null]);
+      expect(
+        a.outcomes[1].summary,
+        'Goblet squat: 8 kg is not a load the kit makes; nearest 7.5 or 9 kg',
+      );
+      final List<StepSpec> steps =
+          a.state.weeks.single.sessions.single.snapshot.spec.steps;
+      expect(<double?>[steps[0].kg, steps[1].kg], <double?>[7.5, 9]);
+      expect(steps[0].reps, '6-10');
+    });
+
     test('a new time keeps a sequence’s moves in step with it', () {
       final SessionSpec spec = _spec(<String, Object?>{
         'kind': 'walk',

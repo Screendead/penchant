@@ -155,7 +155,7 @@ class TrainSessionCuesPage extends ConsumerWidget {
     final SessionCues cues = ref.watch(sessionCuesProvider);
     final SessionCuesNotifier edit = ref.read(sessionCuesProvider.notifier);
     return TrainRoute(
-      eyebrow: 'Train settings',
+      eyebrow: 'Training',
       title: title,
       children: <Widget>[
         TrainCard(

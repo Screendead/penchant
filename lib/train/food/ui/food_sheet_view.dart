@@ -16,6 +16,7 @@ class FoodSheetView extends StatelessWidget {
     this.adds = true,
     this.onPhoto,
     this.onSay,
+    this.onShop,
     this.loading = false,
     this.foot,
   });
@@ -25,6 +26,9 @@ class FoodSheetView extends StatelessWidget {
   final bool adds;
   final VoidCallback? onPhoto;
   final VoidCallback? onSay;
+
+  /// Logs a food shop's total rather than something eaten.
+  final VoidCallback? onShop;
   final bool loading;
 
   /// Under the list: a way to have none, when choosing.
@@ -33,6 +37,7 @@ class FoodSheetView extends StatelessWidget {
   static const String logTitle = 'Food';
   static const String photo = 'Photo';
   static const String say = 'Say or type it';
+  static const String shop = 'Log a shop';
   static const String offline = 'One tap, no signal needed';
   static const String none = 'No foods yet';
   static const String noneBody =
@@ -96,6 +101,16 @@ class FoodSheetView extends StatelessWidget {
                 ],
               ),
             const SizedBox(height: 18),
+          ],
+          if (onShop != null) ...<Widget>[
+            TrainButton(
+              key: const ValueKey<String>('food-sheet-shop'),
+              label: shop,
+              kind: TrainButtonKind.quiet,
+              icon: const TrainIcon(TrainGlyph.basket),
+              onPressed: onShop,
+            ),
+            const SizedBox(height: 10),
           ],
           if (loading)
             const Padding(

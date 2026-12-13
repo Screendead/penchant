@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/claude/claude_settings_page.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/app_lock/app_lock.dart';
 import 'package:tracker/ask/ask_journal.dart';
@@ -191,7 +192,7 @@ void openSiriQuestion(
   navigator.popUntil((Route<dynamic> r) => r.isFirst);
   switch (question.outcome) {
     case SiriAskOutcome.turnOn:
-      navigator.pushNamed('/settings');
+      navigator.pushNamed(ClaudeSettingsPage.route);
       showUndoBar(messenger, const TextSpan(text: siriTurnOnNotice));
     case SiriAskOutcome.verifyEmail:
       navigator.pushNamed('/settings/account');

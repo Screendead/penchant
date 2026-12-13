@@ -21,6 +21,7 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/train/ui/train_scaffold.dart' show SettingsGear;
 import 'package:tracker/main.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/onboarding/onboarding.dart';
@@ -295,7 +296,7 @@ Future<void> skipTheOnboarding(WidgetTester tester) async {
   await pumpUntil(tester, find.byType(Onboarding), present: false);
 }
 
-// Opens a page from the Penchant menu: Homepage.habitsItem or settingsItem.
+// Opens a page from the Penchant menu, such as Homepage.insightsItem.
 // Waits out the push: until it ends, Today's habit names under the sliding
 // page are hit-testable, so a tap on a name lands on Today instead.
 Future<void> openFromMenu(WidgetTester tester, String item) async {
@@ -305,12 +306,20 @@ Future<void> openFromMenu(WidgetTester tester, String item) async {
   await pumpUntilRouteSettled(tester, find.byTooltip('Back'));
 }
 
+// Settings > Habits, the one way to the habits page.
+Future<void> openHabits(WidgetTester tester) async {
+  await openSettings(tester);
+  await tap(tester, find.text(Settings.habitsLabel));
+  // Settings stays under Habits, so two Back buttons are on screen.
+  await pumpUntilRouteSettled(tester, find.byType(ManageData));
+}
+
 // Three vices by default.
 Future<void> addVicesThroughManageData(
   WidgetTester tester, [
   List<String> names = const <String>['Coffee', 'Tea', 'Water'],
 ]) async {
-  await openFromMenu(tester, Homepage.habitsItem);
+  await openHabits(tester);
   await pumpUntil(tester, find.byType(ManageData));
   for (final String name in names) {
     await tap(tester, find.byTooltip('Add habit'));
@@ -363,8 +372,13 @@ Future<void> swipeToDelete(WidgetTester tester, Finder entry) async {
 }
 
 // Closes a page opened from the menu with its back button, back to Today.
+// Back to Today, through Settings when the page was opened from there.
 Future<void> closeMenuPage(WidgetTester tester) async {
-  await tap(tester, find.byTooltip('Back'));
+  final Finder back = find.byTooltip('Back').hitTestable();
+  while (back.evaluate().isNotEmpty) {
+    await tap(tester, back.first);
+    await pumpFor(tester, const Duration(milliseconds: 700));
+  }
   await pumpUntil(tester, find.byTooltip('Back'), present: false);
   await pumpUntil(tester, find.byKey(Homepage.menuKey).hitTestable());
 }
@@ -807,8 +821,14 @@ String? dialSummary(WidgetTester tester) {
       : tester.widget<DayDial>(dial.first).semanticsLabel;
 }
 
+// The gear in the top bar, or from 840 pt the rail's Settings.
+Future<void> openSettings(WidgetTester tester) async {
+  await tap(tester, find.byKey(SettingsGear.openKey));
+  await pumpUntilRouteSettled(tester, find.byTooltip('Back'));
+}
+
 Future<void> signOutThroughSettings(WidgetTester tester) async {
-  await openFromMenu(tester, Homepage.settingsItem);
+  await openSettings(tester);
   // Sign out pops Settings; popping while its push is still animating trips
   // a framework Hero assertion (heroes.dart, manifest.fromHero == toHero).
   await pumpFor(tester, const Duration(seconds: 1));
@@ -820,6 +840,11 @@ Future<void> signOutThroughSettings(WidgetTester tester) async {
 // does not exist until scrolled to, and tap only scrolls to built targets.
 Future<void> tapInSettings(WidgetTester tester, String label) async {
   final Finder row = find.text(label);
+  await showInSettings(tester, row);
+  await tap(tester, row);
+}
+
+Future<void> showInSettings(WidgetTester tester, Finder row) async {
   final Finder list = find.descendant(
     of: find.byType(Settings),
     matching: find.byType(Scrollable),
@@ -828,7 +853,6 @@ Future<void> tapInSettings(WidgetTester tester, String label) async {
   if (row.evaluate().isEmpty) {
     await tester.scrollUntilVisible(row, 200, scrollable: list.first);
   }
-  await tap(tester, row);
 }
 
 // Settings hides Homepage offstage, so Homepage vanishing does not mean the

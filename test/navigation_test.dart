@@ -20,6 +20,8 @@ import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/vice_form.dart';
 
 import 'package:tracker/deleted_habit_page.dart';
+import 'package:tracker/claude/claude_settings_page.dart';
+import 'package:tracker/train/ui/train_scaffold.dart' show SettingsGear;
 
 import 'fake_account.dart';
 import 'fakes.dart';
@@ -32,6 +34,7 @@ void main() {
       '/deleted-habit': DeletedHabitPage,
       '/settings': Settings,
       '/settings/account': AccountSettings,
+      '/settings/claude': ClaudeSettingsPage,
       '/vices/add': ViceForm,
       '/vices/v1/edit': EditVice,
       '/vices/v1/activities': ViceActivityHistoryPage,
@@ -118,16 +121,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the Penchant menu reaches Habits and Settings, and a page '
-        'opened from it returns to Today with the menu shut', (
+    testWidgets('the Penchant menu has neither Habits nor Settings; the '
+        'gear opens Settings, whose Your habits opens Habits', (
       WidgetTester tester,
     ) async {
       await pumpHome(tester);
 
       await tester.tap(find.byKey(Homepage.menuKey));
       await tester.pumpAndSettle();
-      expect(find.text(Homepage.settingsItem), findsOneWidget);
-      await tester.tap(find.text(Homepage.habitsItem));
+      expect(find.text(Homepage.insightsItem), findsOneWidget);
+      expect(find.text(Settings.title), findsNothing);
+      expect(find.text(ManageData.title), findsNothing);
+      await tester.tap(find.byKey(Homepage.menuKey));
+      await tester.pumpAndSettle();
+      expect(find.text(Homepage.insightsItem), findsNothing);
+
+      await tester.tap(find.byKey(SettingsGear.openKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(Settings), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+
+      await tester.tap(find.text(Settings.habitsLabel));
       await tester.pumpAndSettle();
       expect(find.byType(ManageData), findsOneWidget);
       expect(find.text(ManageData.title), findsOneWidget);
@@ -135,13 +149,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.byType(ManageData), findsNothing);
-      expect(find.text(Homepage.habitsItem), findsNothing);
-
-      await tester.tap(find.byKey(Homepage.menuKey));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(Homepage.settingsItem));
-      await tester.pumpAndSettle();
-      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byType(Settings), findsOneWidget);
     });
 
     testWidgets('the menu button is one labelled, 44 pt screen-reader stop', (

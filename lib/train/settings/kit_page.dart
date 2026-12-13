@@ -19,7 +19,7 @@ class TrainKitPage extends ConsumerWidget {
   const TrainKitPage({super.key});
 
   static const String title = 'Kit and loads';
-  static const String eyebrow = 'Train settings';
+  static const String eyebrow = 'Training';
   static const String whereLabel = 'Where you train';
   static const String home = 'Home';
   static const String gym = 'A gym';

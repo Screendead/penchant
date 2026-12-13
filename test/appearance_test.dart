@@ -64,6 +64,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await tester.pumpWidget(_settingsApp());
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Appearance'), 200);
+    await tester.ensureVisible(find.text('Appearance'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Match system'), findsOneWidget);
     await tester.tap(find.text('Appearance'));
@@ -110,6 +113,7 @@ void main() {
     final FakeExportShare share = FakeExportShare();
     await tester.pumpWidget(_settingsApp(share: share));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Export my data'), 200);
 
     expect(find.text('CSV, JSON'), findsOneWidget);
     await tester.tap(find.text('Export my data'));

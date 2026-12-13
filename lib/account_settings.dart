@@ -1,9 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:tracker/backup/backup_page.dart';
-import 'package:tracker/crypto/e2ee_enabled.dart';
-import 'package:tracker/journal_key/recovery_key_screens.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/account/auth_errors.dart';
@@ -12,7 +9,6 @@ import 'package:tracker/account/export_action.dart';
 import 'package:tracker/account/password_prompt.dart';
 import 'package:tracker/data/free_text_triggers.dart';
 import 'package:tracker/design/apple_button.dart';
-import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/account_provider.dart';
@@ -24,6 +20,7 @@ import 'package:tracker/widgets/settings_card.dart';
 class AccountSettings extends ConsumerWidget {
   const AccountSettings({super.key});
 
+  static const String route = '/settings/account';
   static const Key appleRow = Key('account-apple');
   static const Key appleSave = Key('account-apple-save');
 
@@ -65,7 +62,7 @@ class _AccountSettingsBody extends ConsumerStatefulWidget {
 
 class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final GlobalKey _exportTile = GlobalKey();
+  final GlobalKey _deleteRow = GlobalKey();
   late final TextEditingController _displayName = TextEditingController(
     text: widget.user.displayName,
   );
@@ -244,7 +241,7 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
   });
 
   Future<void> _export() {
-    final Rect? origin = exportOrigin(_exportTile);
+    final Rect? origin = exportOrigin(_deleteRow);
     return _run('Preparing your export…', () async {
       final String? failure = await shareAccountExport(ref, origin: origin);
       if (failure != null) {
@@ -456,29 +453,9 @@ class _AccountSettingsBodyState extends ConsumerState<_AccountSettingsBody> {
         DialCard(
           top: 0,
           children: <Widget>[
-            if (ref.watch(e2eeEnabledProvider))
-              CardRow(
-                label: RecoveryKeyCopy.settingsRow,
-                subtitle: RecoveryKeyCopy.settingsSubtitle,
-                glyph: DialGlyph.right,
-                onTap: () =>
-                    Navigator.of(context).pushNamed(RecoveryKeyPage.route),
-              ),
-            if (ref.watch(e2eeEnabledProvider))
-              CardRow(
-                label: BackupCopy.settingsRow,
-                subtitle: BackupCopy.settingsSubtitle,
-                glyph: DialGlyph.right,
-                onTap: () => Navigator.of(context).pushNamed(BackupPage.route),
-              ),
             CardRow(
-              key: _exportTile,
-              label: AccountCopy.exportTitle,
-              subtitle: AccountCopy.exportSubtitle,
-              glyph: DialGlyph.share,
-              onTap: _export,
-            ),
-            CardRow(
+              // The share sheet of "Export first" points here.
+              key: _deleteRow,
               label: AccountCopy.deleteTitle,
               subtitle: AccountCopy.deleteSubtitle,
               danger: true,

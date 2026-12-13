@@ -17,6 +17,7 @@ import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/train/food/ui/food_parts.dart';
@@ -27,6 +28,10 @@ import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
+import 'package:tracker/train/kitchen/supermarket.dart';
+import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/settings_widgets.dart' show pushSettings;
 import 'package:tracker/train/kitchen/ui/meals_page.dart' show PlanWeek;
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -67,6 +72,10 @@ class ShoppingWords {
       'Ticks need your journal key on this device. Unlock your journal and '
       'try again.';
   static const String notInKitchen = 'Not in your kitchen';
+  static const String noShop = 'Search a supermarket from each line:';
+  static const String pickShop = 'Pick one';
+  static const String changeShop = 'Change';
+  static String shop(Supermarket s) => 'Supermarket: ${s.label} ·';
 
   static String covered(int n) =>
       '${formatCount(n)} more ${pluralWord(n, one: 'thing is', other: 'things are')} '
@@ -378,6 +387,13 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     void Function(ShoppingLine)? onTick,
   ) {
     bool ticked(ShoppingLine l) => ticks?.ticked(l.key) ?? false;
+    final Supermarket? shop = ref
+        .watch(trainingProfileProvider)
+        .value
+        ?.supermarket;
+    final Future<bool> Function(Uri) open = ref.read(openLinkProvider);
+    VoidCallback? search(ShoppingLine l) =>
+        shop == null ? null : () => unawaited(open(shop.search(l.name)));
     VoidCallback? tap(ShoppingLine l) =>
         onTick == null ? null : () => onTick(l);
     if (list == null) {
@@ -435,6 +451,8 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
                       : null,
                   ticked: ticked(l),
                   onTap: tap(l),
+                  shop: shop,
+                  onSearch: search(l),
                 ),
             ],
           ),
@@ -458,6 +476,8 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
                   },
                   ticked: ticked(l),
                   onTap: tap(l),
+                  shop: shop,
+                  onSearch: search(l),
                 ),
             ],
           ),
@@ -467,6 +487,7 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       FoodFoot(ShoppingWords.from(list.from, list.to)),
       const FoodFoot(ShoppingWords.ticks),
       if (list.covered > 0) FoodFoot(ShoppingWords.covered(list.covered)),
+      const _ShopFoot(),
     ];
   }
 }
@@ -478,6 +499,8 @@ class _LineRow extends StatelessWidget {
     required this.ticked,
     this.detail,
     this.onTap,
+    this.shop,
+    this.onSearch,
   });
 
   final String name;
@@ -486,57 +509,121 @@ class _LineRow extends StatelessWidget {
   final bool ticked;
   final VoidCallback? onTap;
 
+  /// Where [onSearch] looks for [name]; with neither, no link.
+  final Supermarket? shop;
+  final VoidCallback? onSearch;
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextStyle title = foodTitle(context);
-    return Semantics(
-      label: <String>[name, amount, ?detail].join(', '),
-      checked: ticked,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, DialSpace.m, 4),
-          child: Row(
-            children: <Widget>[
-              Checkbox(
-                value: ticked,
-                onChanged: onTap == null ? null : (_) => onTap!(),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        name,
-                        style: ticked
-                            ? title.copyWith(
-                                decoration: TextDecoration.lineThrough,
-                                color: scheme.onSurfaceVariant,
-                              )
-                            : title,
+    final Supermarket? shop = this.shop;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Semantics(
+            label: <String>[name, amount, ?detail].join(', '),
+            checked: ticked,
+            onTap: onTap,
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  4,
+                  4,
+                  shop == null ? DialSpace.m : 0,
+                  4,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Checkbox(
+                      value: ticked,
+                      onChanged: onTap == null ? null : (_) => onTap!(),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              name,
+                              style: ticked
+                                  ? title.copyWith(
+                                      decoration: TextDecoration.lineThrough,
+                                      color: scheme.onSurfaceVariant,
+                                    )
+                                  : title,
+                            ),
+                            if (detail != null)
+                              Text(detail!, style: foodSmall(context)),
+                          ],
+                        ),
                       ),
-                      if (detail != null)
-                        Text(detail!, style: foodSmall(context)),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: DialSpace.s),
+                    Text(
+                      amount,
+                      style: DialTypeScale.label.copyWith(
+                        color: ticked
+                            ? scheme.onSurfaceVariant
+                            : scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: DialSpace.s),
-              Text(
-                amount,
-                style: DialTypeScale.label.copyWith(
-                  color: ticked ? scheme.onSurfaceVariant : scheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
+        if (shop != null)
+          IconButton(
+            tooltip: SupermarketWords.searchFor(shop, name),
+            onPressed: onSearch,
+            icon: Icon(Icons.open_in_new, size: 20, color: scheme.primary),
+          ),
+      ],
+    );
+  }
+}
+
+/// Which supermarket the lines search, with a way to change it; the same
+/// choice as Settings > Food. Nothing until the training profile is in.
+class _ShopFoot extends ConsumerWidget {
+  const _ShopFoot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TrainingProfile? p = ref.watch(trainingProfileProvider).value;
+    if (p == null) return const SizedBox.shrink();
+    final Supermarket? shop = p.supermarket;
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Row(
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              shop == null ? ShoppingWords.noShop : ShoppingWords.shop(shop),
+              style: foodSmall(context),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              textStyle: foodSmall(
+                context,
+              ).copyWith(fontWeight: FontWeight.w700),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () =>
+                pushSettings<void>(context, const SupermarketPage()),
+            child: Text(
+              shop == null ? ShoppingWords.pickShop : ShoppingWords.changeShop,
+            ),
+          ),
+        ],
       ),
     );
   }

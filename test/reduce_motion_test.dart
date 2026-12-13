@@ -145,6 +145,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await tester.pumpWidget(_settingsApp(system: false));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Reduce motion'), 200);
+    await tester.ensureVisible(find.text('Reduce motion'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Follows iOS'), findsOneWidget);
     await tester.tap(find.text('Reduce motion'));

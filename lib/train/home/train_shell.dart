@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
 /// What Training, Food and Coach need from the app's shell: the way to
-/// another place, and to Train's settings.
+/// another place, and into Settings.
 @immutable
 class TrainShell {
   const TrainShell({required this.onPlace, required this.onSettings});
