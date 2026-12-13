@@ -136,14 +136,24 @@ Future<HouseholdOpen> _resolve(
   return state as HouseholdOpen;
 }
 
-Future<LoggedKitchenItem> _item(HouseholdOpen h, String uid, String id) async {
+// A listener may first deliver what the SDK cached before a transaction wrote
+// past it, so a read waits for the [rev] it expects.
+Future<LoggedKitchenItem> _item(
+  HouseholdOpen h,
+  String uid,
+  String id, {
+  int? rev,
+}) async {
   final List<LoggedKitchenItem> items =
       await HouseholdKitchenStore(
             FirestoreHouseholdRemote(FirebaseFirestore.instance),
             h,
           )
           .watch(uid)
-          .firstWhere((List<LoggedKitchenItem> l) => l.any((i) => i.id == id))
+          .firstWhere(
+            (List<LoggedKitchenItem> l) =>
+                l.any((i) => i.id == id && (rev == null || i.rev == rev)),
+          )
           .timeout(timeout);
   return items.firstWhere((LoggedKitchenItem i) => i.id == id);
 }
@@ -311,7 +321,7 @@ void main() {
     );
     expect(reapplied?.rev, 3);
     expect(reapplied?.entry.amount, 700);
-    final LoggedKitchenItem fresh = await _item(openB, uidB, rice);
+    final LoggedKitchenItem fresh = await _item(openB, uidB, rice, rev: 3);
     expect(fresh.rev, 3);
     expect(fresh.entry.amount, 700);
 
@@ -394,11 +404,16 @@ void main() {
       ),
       isNull,
     );
-    final LoggedMealPlan cooked = await _plan(openA, uidA, monday);
+    final LoggedMealPlan cooked = await _plan(
+      openA,
+      uidA,
+      monday,
+      until: (LoggedMealPlan p) => p.rev == 2,
+    );
     expect(cooked.rev, 2);
     expect(_madeOf(cooked.plan, today, MealSlot.dinner)?.by, uidA);
     expect(cooked.storedTicks?.lines.keys, <String>['rice']);
-    expect((await _item(openA, uidA, rice)).entry.amount, 550);
+    expect((await _item(openA, uidA, rice, rev: 4)).entry.amount, 550);
 
     await _as(_emailB);
     expect(
@@ -419,7 +434,12 @@ void main() {
       ),
       'already_cooked',
     );
-    final LoggedKitchenItem afterRefused = await _item(openB, uidB, rice);
+    final LoggedKitchenItem afterRefused = await _item(
+      openB,
+      uidB,
+      rice,
+      rev: 4,
+    );
     expect(afterRefused.entry.amount, 550);
     expect(afterRefused.rev, 4);
     debugPrint('household e2e: cooked once');
@@ -427,7 +447,12 @@ void main() {
     // A reply's own plan write already carries its cook's mark: the cook
     // then counts it as its own and still takes what the meal used.
     final MealMade own = MealMade(at: DateTime.now(), by: uidB);
-    final LoggedMealPlan beforeOwn = await _plan(openB, uidB, monday);
+    final LoggedMealPlan beforeOwn = await _plan(
+      openB,
+      uidB,
+      monday,
+      until: (LoggedMealPlan p) => p.rev == 2,
+    );
     await (await HouseholdMealPlanStore(remote, openB).write(
       uidB,
       MealPlanWrite(
@@ -450,7 +475,7 @@ void main() {
       ),
       isNull,
     );
-    expect((await _item(openB, uidB, rice)).entry.amount, 500);
+    expect((await _item(openB, uidB, rice, rev: 5)).entry.amount, 500);
     debugPrint('household e2e: own mark counted');
 
     // B leaves; A's phone moves the household to a fresh key.
