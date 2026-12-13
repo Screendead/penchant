@@ -20,9 +20,9 @@ import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
-import 'package:tracker/train/kitchen/ui/meal_sheet.dart';
+import 'package:tracker/train/kitchen/ui/meal_sheet.dart' show MealSheet;
 import 'package:tracker/train/kitchen/ui/meals_page.dart';
-import 'package:tracker/train/kitchen/ui/shopping_page.dart';
+import 'package:tracker/train/kitchen/ui/shopping_page.dart' show ShoppingPage;
 import 'package:tracker/train/ui/train_chips.dart';
 import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/writes/rejected_writes.dart';
@@ -170,14 +170,19 @@ KitchenItem _item(String name, KitchenPlace place, double amount) =>
       at: DateTime.now(),
     );
 
+// By the owner query, as the app reads the kitchen: the rules refuse a get
+// of a document that is gone, since it has no owner to match.
 Future<KitchenItem?> _onServer(String id) async {
-  final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore
+  final QuerySnapshot<Map<String, dynamic>> kitchen = await FirebaseFirestore
       .instance
       .collection(kitchenItemsCollection)
-      .doc(id)
+      .where('ownerID', isEqualTo: FirebaseAuth.instance.currentUser!.uid)
       .get(_server);
-  if (!doc.exists) return null;
-  final Blob sealed = doc.data()![sealedField] as Blob;
+  final QueryDocumentSnapshot<Map<String, dynamic>>? doc = kitchen.docs
+      .where((QueryDocumentSnapshot<Map<String, dynamic>> d) => d.id == id)
+      .firstOrNull;
+  if (doc == null) return null;
+  final Blob sealed = doc.data()[sealedField] as Blob;
   return KitchenItem.fromJson(
     jsonDecode(
       utf8.decode(
@@ -329,11 +334,9 @@ void main() {
     await tap(tester, find.text(_todayLunch));
     final Finder recipe = find.byType(MealSheet);
     await pumpUntilRouteSettled(tester, recipe);
+    // Section labels draw upper-cased, so the recipe is checked by its parts.
     expect(
-      find.descendant(
-        of: recipe,
-        matching: find.text(MealSheetWords.ingredients),
-      ),
+      find.descendant(of: recipe, matching: find.text('Cook it through.')),
       findsOneWidget,
     );
     expect(
@@ -344,17 +347,18 @@ void main() {
     Navigator.of(tester.element(recipe)).pop();
     await pumpUntil(tester, recipe, present: false);
 
-    // The shopping list: chicken is in no kitchen place, so it is to buy.
+    // The shopping list: chicken was never in the kitchen and the oats were
+    // just removed, so both are to buy.
     await tap(tester, find.text(MealsWords.shopping));
     final Finder shopping = find.byType(ShoppingPage);
     await pumpUntilRouteSettled(tester, shopping);
     await pumpUntil(
       tester,
-      find.descendant(of: shopping, matching: find.text(ShoppingWords.buy)),
+      find.descendant(of: shopping, matching: find.text('Chicken thighs')),
     );
     await pumpUntil(
       tester,
-      find.descendant(of: shopping, matching: find.text('Chicken thighs')),
+      find.descendant(of: shopping, matching: find.text('Oats')),
     );
     expect(_refused, findsNothing);
     await screenshot(tester, 'shopping-list');
