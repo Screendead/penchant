@@ -17446,6 +17446,3636 @@
         "prices",
         "over_budget"
       ]
+    },
+    {
+      "name": "a week of meals with a child who has a milk allergy (train9)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "currency": "GBP"
+        },
+        "dependents": [
+          {
+            "ref": "c1",
+            "ageMonths": 13,
+            "eats": true,
+            "allergies": [
+              {
+                "name": "milk",
+                "kind": "non_ige"
+              }
+            ],
+            "mayContain": "ask",
+            "soya": true,
+            "mainMilk": {
+              "kind": "plant",
+              "plant": "oat",
+              "ml": 350
+            },
+            "supplements": [
+              "Vitamin D drops"
+            ],
+            "texture": "soft"
+          },
+          {
+            "ref": "c2",
+            "ageMonths": 60,
+            "eats": false
+          }
+        ]
+      },
+      "reply": {
+        "message": "Planned for the three of you.",
+        "actions": [
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Butter",
+                        "amount": 20,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Lactose-free milk",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Wholemeal bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25,
+                      "c3": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25,
+                      "c2": 0.5
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oat milk",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Smooth peanut butter",
+                        "amount": 1,
+                        "unit": "tbsp"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Grated cheddar",
+                        "amount": 80,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "17:00",
+                    "name": "Pasta with peas",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 200,
+                      "proteinG": 8,
+                      "carbG": 32,
+                      "fatG": 4,
+                      "fibreG": 4
+                    },
+                    "minutes": 15,
+                    "ingredients": [
+                      {
+                        "name": "Pasta",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 40,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Olive oil",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the pasta.",
+                      "Add the peas for the last 3 minutes.",
+                      "Stir in the oil."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "leftover": "2026-12-14",
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Beef and bean chilli",
+                    "leftover": "2026-12-14",
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14",
+                    "children": {
+                      "c1": 0.25
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "child_allergen",
+        "child_allergen",
+        "child_food",
+        "child_food",
+        "child_unverified",
+        "no_child",
+        "child_meals",
+        "child_meals",
+        null,
+        "shape",
+        "child_allergen"
+      ]
+    },
+    {
+      "name": "a week of meals for a parent cutting out dairy for their baby (train9)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "currency": "GBP"
+        },
+        "intake": {
+          "answers": [
+            {
+              "id": "body.dairyFree",
+              "section": "body",
+              "a": "Yes",
+              "at": "2026-12-01"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Milk-free all week.",
+        "actions": [
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Coconut yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Goat's milk",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "milk_free",
+        null,
+        "milk_free"
+      ]
+    },
+    {
+      "name": "a household's week of meals with a partner cutting out dairy (train9)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          }
+        },
+        "household": {
+          "partner": {
+            "name": "Sam",
+            "diet": {
+              "way": "Anything",
+              "pattern": "Regular meal times",
+              "meals": 3,
+              "avoid": "Peanuts: allergic. Not keen on mushrooms.",
+              "dairyFree": true
+            },
+            "targets": {
+              "proteinLowG": 70,
+              "proteinAimLowG": 80,
+              "proteinAimHighG": 105,
+              "fatLowG": 45,
+              "fatHighG": 90,
+              "meals": 3,
+              "kcal": 1800
+            },
+            "cooking": {
+              "share": 3,
+              "skill": "Simple things from a recipe",
+              "weekday": "15 to 30 minutes",
+              "weekend": "Up to an hour",
+              "kit": [
+                "Oven",
+                "Hob"
+              ],
+              "leftovers": "Happy to: cook once, eat twice"
+            },
+            "at": "2026-12-08"
+          },
+          "you": {
+            "name": "Alex",
+            "diet": {
+              "way": "Anything",
+              "meals": 3
+            },
+            "targets": {
+              "proteinLowG": 130,
+              "proteinAimLowG": 150,
+              "proteinAimHighG": 175,
+              "fatLowG": 41,
+              "fatHighG": 122,
+              "meals": 3,
+              "kcal": 2300
+            },
+            "at": "2026-12-08"
+          },
+          "kitchen": [
+            {
+              "ref": "k1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "ref": "k2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "ref": "k3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "ref": "k4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ],
+          "plans": [
+            {
+              "weekStart": "2026-12-07",
+              "kcal": 2300,
+              "partnerKcal": 1800,
+              "avoid": [
+                "peanut"
+              ],
+              "days": [
+                {
+                  "day": "2026-12-09",
+                  "meals": [
+                    {
+                      "ref": "s1",
+                      "slot": "lunch",
+                      "time": "12:30",
+                      "name": "Chicken soup",
+                      "servings": 2,
+                      "per": {
+                        "kcal": 780,
+                        "proteinG": 55,
+                        "carbG": 90,
+                        "fatG": 20,
+                        "fibreG": 7
+                      },
+                      "cook": "partner",
+                      "portions": {
+                        "you": {
+                          "servings": 1,
+                          "kcal": 780,
+                          "proteinG": 55
+                        },
+                        "partner": {
+                          "servings": 1,
+                          "kcal": 780,
+                          "proteinG": 55
+                        }
+                      },
+                      "cooked": true,
+                      "ingredients": [
+                        {
+                          "name": "Chicken thighs",
+                          "amount": 200,
+                          "unit": "g"
+                        }
+                      ]
+                    },
+                    {
+                      "ref": "s2",
+                      "slot": "dinner",
+                      "time": "19:00",
+                      "name": "Chicken stir fry",
+                      "servings": 3,
+                      "per": {
+                        "kcal": 610,
+                        "proteinG": 45,
+                        "carbG": 60,
+                        "fatG": 18,
+                        "fibreG": 6
+                      },
+                      "cook": "you",
+                      "portions": {
+                        "you": {
+                          "servings": 1.5,
+                          "kcal": 915.0,
+                          "proteinG": 67.5
+                        },
+                        "partner": {
+                          "servings": 1,
+                          "kcal": 610,
+                          "proteinG": 45
+                        }
+                      },
+                      "ingredients": [
+                        {
+                          "name": "Chicken thighs",
+                          "amount": 400,
+                          "unit": "g"
+                        },
+                        {
+                          "name": "Onion",
+                          "amount": 1,
+                          "unit": "item"
+                        },
+                        {
+                          "name": "Soy sauce",
+                          "amount": 2,
+                          "unit": "tbsp"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "day": "2026-12-10",
+                  "meals": [
+                    {
+                      "ref": "s3",
+                      "slot": "lunch",
+                      "time": "12:30",
+                      "name": "Chicken stir fry",
+                      "leftover": "2026-12-09",
+                      "portions": {
+                        "you": {
+                          "servings": 0.5,
+                          "kcal": 305.0,
+                          "proteinG": 22.5
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "recentUses": [
+            {
+              "item": "k1",
+              "name": "Chicken thighs",
+              "amount": 200,
+              "unit": "g",
+              "dish": "Chicken soup",
+              "by": "partner",
+              "at": "2026-12-09 12:10"
+            },
+            {
+              "name": "Fresh basil",
+              "all": true,
+              "by": "you",
+              "at": "2026-12-08 19:30"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Planned for you both.",
+        "actions": [
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "partnerKcal": 1800,
+            "why": "Mifflin-St Jeor for each, less 15 % for them to lose fat; the partner at their own target.",
+            "avoid": [
+              "peanut"
+            ],
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into bowls.",
+                      "Stir in the oats.",
+                      "Top with the berries."
+                    ],
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips, about 10 minutes.",
+                      "Add the peas for 3 minutes and serve over the rice."
+                    ],
+                    "cook": "you",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "cook": "both",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "partnerKcal": 1800,
+            "why": "Mifflin-St Jeor for each, less 15 % for them to lose fat; the partner at their own target.",
+            "avoid": [
+              "peanut"
+            ],
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Soya yoghurt, oats and berries",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Soya yoghurt",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into bowls.",
+                      "Stir in the oats.",
+                      "Top with the berries."
+                    ],
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips, about 10 minutes.",
+                      "Add the peas for 3 minutes and serve over the rice."
+                    ],
+                    "cook": "you",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "cook": "both",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "partner_milk_free",
+        null
+      ]
+    },
+    {
+      "name": "a child's servings from an app without train9 (server only)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "currency": "GBP"
+        }
+      },
+      "reply": {
+        "message": "Planned.",
+        "actions": [
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Porridge with oat drink and banana",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 30,
+                      "carbG": 80,
+                      "fatG": 10,
+                      "fibreG": 9
+                    },
+                    "minutes": 10,
+                    "ingredients": [
+                      {
+                        "name": "Porridge oats",
+                        "amount": 240,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Unsweetened fortified oat drink",
+                        "amount": 900,
+                        "unit": "ml"
+                      },
+                      {
+                        "name": "Banana",
+                        "amount": 3,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Simmer the oats in the oat drink for 5 minutes.",
+                      "Slice the banana.",
+                      "Serve the child's portion cooled."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 3,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 600,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 225,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through.",
+                      "Add the peas for 3 minutes; chop the child's portion small."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "18:00",
+                    "name": "Beef and bean chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Toast fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 120,
+                      "proteinG": 4,
+                      "carbG": 18,
+                      "fatG": 4,
+                      "fibreG": 2
+                    },
+                    "minutes": 3,
+                    "ingredients": [
+                      {
+                        "name": "Dairy-free bread",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Dairy-free spread",
+                        "amount": 5,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Toast the bread.",
+                      "Spread thinly.",
+                      "Cut into fingers."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "needs_update"
+      ]
     }
   ],
   "request": {
@@ -21723,6 +25353,298 @@
           }
         ]
       }
+    }
+  },
+  "childFood": {
+    "milk": [
+      "milk",
+      "dairy",
+      "buttermilk",
+      "butter",
+      "buttered",
+      "buttery",
+      "butterfat",
+      "ghee",
+      "cream",
+      "creamed",
+      "creamy",
+      "crème fraîche",
+      "creme fraiche",
+      "cheese",
+      "cheesy",
+      "curd",
+      "yoghurt",
+      "yogurt",
+      "fromage frais",
+      "casein",
+      "caseinate",
+      "whey",
+      "lactalbumin",
+      "lactoglobulin",
+      "lactoferrin",
+      "lactose",
+      "margarine",
+      "custard",
+      "kefir",
+      "quark",
+      "skyr",
+      "labneh",
+      "paneer",
+      "ricotta",
+      "mascarpone",
+      "mozzarella",
+      "parmesan",
+      "cheddar",
+      "feta",
+      "halloumi",
+      "brie",
+      "camembert",
+      "gouda",
+      "edam",
+      "emmental",
+      "gruyère",
+      "gruyere",
+      "stilton",
+      "burrata",
+      "pecorino",
+      "béchamel",
+      "bechamel",
+      "tzatziki",
+      "raita",
+      "lassi",
+      "ice cream"
+    ],
+    "soya": [
+      "soya",
+      "soy",
+      "soybean",
+      "edamame",
+      "tofu",
+      "tempeh",
+      "miso",
+      "tamari"
+    ],
+    "egg": [
+      "egg",
+      "mayonnaise",
+      "mayo",
+      "meringue",
+      "albumen"
+    ],
+    "plant": [
+      "oat",
+      "oats",
+      "almond",
+      "coconut",
+      "soya",
+      "soy",
+      "rice",
+      "hemp",
+      "pea",
+      "cashew",
+      "hazelnut",
+      "peanut",
+      "nut",
+      "cocoa",
+      "shea",
+      "plant",
+      "plant-based",
+      "vegan",
+      "dairy-free",
+      "dairy free",
+      "milk-free",
+      "bean"
+    ],
+    "after": [
+      "-free",
+      " free",
+      " bean",
+      " beans",
+      " of tartar"
+    ],
+    "underFive": [
+      {
+        "words": [
+          "rice milk",
+          "rice drink"
+        ],
+        "before": [],
+        "after": []
+      },
+      {
+        "words": [
+          "nut",
+          "peanut",
+          "almond",
+          "cashew",
+          "walnut",
+          "hazelnut",
+          "pecan",
+          "pistachio",
+          "macadamia",
+          "brazil nut",
+          "pine nut"
+        ],
+        "before": [
+          "ground",
+          "crushed",
+          "milled"
+        ],
+        "after": [
+          " butter",
+          " flour",
+          " milk",
+          " drink",
+          " oil",
+          " paste",
+          " extract"
+        ]
+      },
+      {
+        "words": [
+          "honey",
+          "syrup",
+          "sugar",
+          "icing",
+          "juice",
+          "jam"
+        ],
+        "before": [
+          "lemon",
+          "lime"
+        ],
+        "after": [
+          " snap"
+        ]
+      },
+      {
+        "words": [
+          "salt",
+          "salted",
+          "salty",
+          "stock",
+          "bouillon",
+          "gravy",
+          "soy sauce",
+          "fish sauce",
+          "bacon",
+          "ham",
+          "gammon",
+          "salami",
+          "chorizo",
+          "pepperoni",
+          "pancetta",
+          "prosciutto",
+          "sausage",
+          "crisps"
+        ],
+        "before": [],
+        "after": []
+      },
+      {
+        "words": [
+          "jelly cube"
+        ],
+        "before": [],
+        "after": []
+      }
+    ],
+    "underSixteen": [
+      {
+        "words": [
+          "shark",
+          "swordfish",
+          "marlin"
+        ],
+        "before": [],
+        "after": []
+      }
+    ],
+    "unverified": [
+      "bread",
+      "roll",
+      "brioche",
+      "naan",
+      "pesto",
+      "chocolate",
+      "biscuit",
+      "cake",
+      "cracker",
+      "pastry",
+      "croissant",
+      "pancake",
+      "waffle",
+      "crumpet",
+      "wrap",
+      "breadcrumbs",
+      "batter",
+      "fish finger",
+      "nugget",
+      "spread",
+      "sauce mix"
+    ],
+    "freeFrom": [
+      "dairy-free",
+      "dairy free",
+      "milk-free",
+      "milk free",
+      "free-from",
+      "free from",
+      "vegan"
+    ]
+  },
+  "train9": {
+    "request": {
+      "caps": [
+        "train2",
+        "train3",
+        "train4",
+        "train5",
+        "train6",
+        "train7",
+        "train8",
+        "train9"
+      ],
+      "kitchen": {
+        "targets": {
+          "proteinLowG": 130,
+          "proteinAimLowG": 150,
+          "proteinAimHighG": 175,
+          "fatLowG": 41,
+          "fatHighG": 122,
+          "meals": 3
+        },
+        "currency": "GBP"
+      },
+      "dependents": [
+        {
+          "ref": "c1",
+          "ageMonths": 13,
+          "eats": true,
+          "allergies": [
+            {
+              "name": "milk",
+              "kind": "non_ige"
+            }
+          ],
+          "mayContain": "ask",
+          "soya": true,
+          "mainMilk": {
+            "kind": "plant",
+            "plant": "oat",
+            "ml": 350
+          },
+          "supplements": [
+            "Vitamin D drops"
+          ],
+          "texture": "soft"
+        },
+        {
+          "ref": "c2",
+          "ageMonths": 60,
+          "eats": false
+        }
+      ]
     }
   }
 }

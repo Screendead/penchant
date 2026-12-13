@@ -6,7 +6,7 @@
 // server's checks read the request itself, never this.
 
 const { KEYS, LABEL, LEAVES_OUT, nutrientWords, totalsOf } = require('./food.js');
-const { householdWords, kitchenBrief, kitchenItemsWords, kitchenView, plansWords } = require('./kitchen.js');
+const { dependentsWords, householdWords, kitchenBrief, kitchenItemsWords, kitchenView, plansWords } = require('./kitchen.js');
 
 const DAY_MS = 86400000;
 const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
@@ -41,6 +41,11 @@ const train7 = (input) => (input.caps || []).includes('train7');
 // the budget"); in a household turn, its shared kitchen and plan too
 // (coach-kitchen.md, "In a household").
 const train8 = (input) => train7(input) && input.caps.includes('train8');
+// And the children a household cooks for, a plan's servings for them and the
+// parents' milk-free meals (coach-kitchen.md, "Children").
+const train9 = (input) => train8(input) && input.caps.includes('train9');
+// A turn that plans for children: train9 and at least one child sent.
+const withChildren = (input) => train9(input) && (input.dependents || []).length > 0;
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
 const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|creatine|supplements?|breast ?feed\w*|nursing|bulk(y|ing)?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
@@ -342,11 +347,11 @@ const PARTS = {
     words: (r) => block(PARTS.habits.title, (r.habits || []).map((h) => `${h.name}${h.unit ? ` (${h.unit})` : ''}: ${series(h.days, 'date', 'total')}`)),
   },
   kitchen: {
-    holds: 'what is in their kitchen, with ids for kitchen_use, and their meal plans day by day with ingredients; in a household, what the partner shares and the last 48 hours of uses',
+    holds: 'what is in their kitchen, with ids for kitchen_use, and their meal plans day by day with ingredients; in a household, what the partner shares and the last 48 hours of uses; the children they cook for',
     title: 'Their kitchen and meal plans',
     words: (r) => {
       const view = kitchenView(r);
-      return view ? join([householdWords(view), kitchenItemsWords(view), plansWords(view)], '\n\n') || null : null;
+      return view ? join([householdWords(view), dependentsWords(view), kitchenItemsWords(view), plansWords(view)], '\n\n') || null : null;
     },
   },
   workouts: {
@@ -712,4 +717,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, train8, turn };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, turn, withChildren };
