@@ -33,6 +33,10 @@ const PLAN_MAX_TOKENS = 16000;
 // (trial, 2026-12-13), leaving no room for a retry; a household's two
 // people's portions over the same dishes ran out at 16000 too.
 const MEAL_PLAN_MAX_TOKENS = 24000;
+// The same with children to plan for (train9): their meals and snacks on top
+// of a household's ran a first call to 23763 tokens, then past 24000 in its
+// thinking alone (trials, 2026-12-13).
+const CHILD_MEAL_PLAN_MAX_TOKENS = 32000;
 // Model calls in one turn: actions, their results, the message; a search
 // that pauses takes another.
 const MAX_ROUNDS = 5;
@@ -2160,7 +2164,7 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
   const opus = model === PLAN_MODEL;
   return {
     model,
-    max_tokens: opus ? (asksMealPlan(input) ? MEAL_PLAN_MAX_TOKENS : PLAN_MAX_TOKENS) : MAX_TOKENS,
+    max_tokens: opus ? (asksMealPlan(input) ? (withChildren(input) ? CHILD_MEAL_PLAN_MAX_TOKENS : MEAL_PLAN_MAX_TOKENS) : PLAN_MAX_TOKENS) : MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: opus ? 'medium' : 'low' },
     system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],

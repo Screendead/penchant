@@ -36,6 +36,7 @@ FoodAim? aimFor(Nutrient n, FoodPerson person, NutritionGuide? guide) {
     n,
     age: person.age,
     sex: person.sex,
+    dairyFree: person.dairyFree,
   );
   return ref == null
       ? null

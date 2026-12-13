@@ -388,7 +388,7 @@ function planRefusal(plan, today, { targets, avoidAnswered, household, held = nu
         return ['day_kcal', `${d.day}: a shared plan's days take no kcal of their own; give kcal and partnerKcal, and offTarget for a day off them`];
       }
       for (const m of d.meals) {
-        if (m.portions == null) return ['portions', `${m.name} on ${d.day} needs portions: servings for you, the partner or both`];
+        if (m.portions == null && m.childOnly !== true) return ['portions', `${m.name} on ${d.day} needs portions: servings for you, the partner or both`];
       }
     }
   }

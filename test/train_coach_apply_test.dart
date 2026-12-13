@@ -227,6 +227,7 @@ void main() {
               context['kitchen'],
               intake: context['intake'],
               household: context['household'],
+              dependents: context['dependents'],
             ),
           ),
           c['actions'],

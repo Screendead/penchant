@@ -7,7 +7,8 @@ import 'package:tracker/train/food/nutrients.dart';
 
 enum ReferenceSource {
   uk('UK dietary recommendation'),
-  eu('EU nutrient reference value');
+  eu('EU nutrient reference value'),
+  dairyFree('NHS dietitians, breastfeeding without dairy');
 
   const ReferenceSource(this.words);
   final String words;
@@ -87,11 +88,22 @@ const Map<Nutrient, double> _eu = <Nutrient, double>{
 
 /// A day's reference for [n] at [age], or null where the sources give none
 /// (choline, the macronutrients). Without a [sex], the higher of the two.
+///
+/// A breastfeeding parent who cut out dairy for their baby ([dairyFree])
+/// aims for 1,250 mg of calcium and 200 µg of iodine (UH Sussex, CUH;
+/// evidence.md 6.8).
 ReferenceIntake? referenceIntake(
   Nutrient n, {
   required int age,
   ReferenceSex? sex,
+  bool dairyFree = false,
 }) {
+  if (dairyFree && n == Nutrient.calciumMg) {
+    return const ReferenceIntake(1250, ReferenceSource.dairyFree);
+  }
+  if (dairyFree && n == Nutrient.iodineUg) {
+    return const ReferenceIntake(200, ReferenceSource.dairyFree);
+  }
   if (n == Nutrient.saltG) {
     return const ReferenceIntake(6, ReferenceSource.uk, limit: true);
   }

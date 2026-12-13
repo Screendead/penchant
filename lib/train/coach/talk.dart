@@ -541,6 +541,7 @@ class CoachTalk {
       request['kitchen'],
       intake: request['intake'],
       household: request['household'],
+      dependents: request['dependents'],
     );
     // Read from the request, not the player: a heart-rate breach the
     // request may not carry is one the coach was not told of.

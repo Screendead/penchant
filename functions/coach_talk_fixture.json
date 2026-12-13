@@ -20540,7 +20540,21 @@
               "at": "2026-12-08 19:30"
             }
           ]
-        }
+        },
+        "dependents": [
+          {
+            "ref": "c1",
+            "ageMonths": 13,
+            "eats": true,
+            "allergies": [
+              {
+                "name": "milk",
+                "kind": "non_ige"
+              }
+            ],
+            "soya": true
+          }
+        ]
       },
       "reply": {
         "message": "Planned for you both.",
@@ -20858,13 +20872,412 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "partnerKcal": 1800,
+            "why": "Mifflin-St Jeor for each, less 15 % for them to lose fat; the partner at their own target.",
+            "avoid": [
+              "peanut"
+            ],
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Soya yoghurt, oats and berries",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Soya yoghurt",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into bowls.",
+                      "Stir in the oats.",
+                      "Top with the berries."
+                    ],
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    },
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips, about 10 minutes.",
+                      "Add the peas for 3 minutes and serve over the rice."
+                    ],
+                    "cook": "you",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    },
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "cook": "both",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    },
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Banana fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 90,
+                      "proteinG": 1,
+                      "carbG": 21,
+                      "fatG": 0,
+                      "fibreG": 2
+                    },
+                    "minutes": 2,
+                    "ingredients": [
+                      {
+                        "name": "Banana",
+                        "amount": 1,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Peel the banana.",
+                      "Cut into fingers.",
+                      "Serve."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "partnerKcal": 1800,
+            "why": "Mifflin-St Jeor for each, less 15 % for them to lose fat; the partner at their own target.",
+            "avoid": [
+              "peanut"
+            ],
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Soya yoghurt, oats and berries",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Soya yoghurt",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into bowls.",
+                      "Stir in the oats.",
+                      "Top with the berries."
+                    ],
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    },
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips, about 10 minutes.",
+                      "Add the peas for 3 minutes and serve over the rice."
+                    ],
+                    "cook": "you",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    },
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 20,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ],
+                    "cook": "both",
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      },
+                      "partner": {
+                        "servings": 0.75
+                      }
+                    },
+                    "children": {
+                      "c1": 0.25
+                    }
+                  },
+                  {
+                    "slot": "snack",
+                    "time": "15:00",
+                    "name": "Banana fingers",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 90,
+                      "proteinG": 1,
+                      "carbG": 21,
+                      "fatG": 0,
+                      "fibreG": 2
+                    },
+                    "minutes": 2,
+                    "ingredients": [
+                      {
+                        "name": "Banana",
+                        "amount": 1,
+                        "unit": "item"
+                      }
+                    ],
+                    "steps": [
+                      "Peel the banana.",
+                      "Cut into fingers.",
+                      "Serve."
+                    ],
+                    "children": {
+                      "c1": 1
+                    },
+                    "childOnly": true,
+                    "portions": {
+                      "you": {
+                        "servings": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
       "expect": "ok",
       "actions": [
         "partner_milk_free",
-        null
+        "child_meals",
+        null,
+        "shape"
       ]
     },
     {

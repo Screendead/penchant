@@ -12,7 +12,8 @@ import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
 /// Whose reference intakes a day is set against.
-typedef FoodPerson = ({int age, ReferenceSex? sex});
+/// [dairyFree]: breastfeeding with dairy cut out (intakeDairyFree).
+typedef FoodPerson = ({int age, ReferenceSex? sex, bool dairyFree});
 
 const String notKnown = 'Not known';
 
@@ -189,6 +190,7 @@ class DayNutrients extends StatelessWidget {
                         n,
                         age: person.age,
                         sex: person.sex,
+                        dairyFree: person.dairyFree,
                       ),
                       onTap: () => onOpen(n),
                     ),

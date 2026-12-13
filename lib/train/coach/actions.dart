@@ -17,6 +17,8 @@ import 'package:tracker/train/food/counts.dart' show countOf;
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/coach/intake_bank.dart' show dairyFreeId, dairyFreeYes;
+import 'package:tracker/train/kitchen/child_food.dart';
 import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -1754,7 +1756,16 @@ class KitchenContext {
     this.buying,
     this.budget,
     this.currency,
+    this.children = const <ChildCheck>[],
+    this.milkFree = (you: false, partner: false),
   });
+
+  /// The children the request names (train9).
+  final List<ChildCheck> children;
+
+  /// Whether this person (the intake's body.dairyFree) and the partner
+  /// (their summary's diet.dairyFree) cut out dairy for their baby.
+  final ({bool you, bool partner}) milkFree;
 
   /// By handle: whether it has an amount. Null when the request sent none.
   /// In a household turn, the shared kitchen's.
@@ -1809,26 +1820,36 @@ class KitchenContext {
       buying: buying,
       budget: budget,
       currency: currency,
+      children: children,
+      milkFree: milkFree,
     );
   }
 
-  /// The request's `kitchen`, `household` and the intake's answers, as the
-  /// fixture gives them; null without targets.
+  /// The request's `kitchen`, `household`, `dependents` and the intake's
+  /// answers, as the fixture gives them; null without targets.
   static KitchenContext? fromJson(
     Object? kitchen, {
     Object? intake,
     Object? household,
+    Object? dependents,
   }) {
     final Map<String, Object?> k = mapIn(kitchen);
     final MealTargets? targets = MealTargets.fromJson(k['targets']);
     if (targets == null) return null;
     String? avoid;
+    bool dairyFree = false;
     for (final Object? a in listIn(mapIn(intake)['answers'])) {
       final Map<String, Object?> answer = mapIn(a);
       if (answer['id'] == 'diet.avoid' && answer['a'] is String) {
         avoid = answer['a']! as String;
       }
+      if (answer['id'] == dairyFreeId && answer['skipped'] != true) {
+        dairyFree = answer['a'] == dairyFreeYes;
+      }
     }
+    final List<ChildCheck> children = <ChildCheck>[
+      for (final Object? c in listIn(dependents)) ?ChildCheck.fromJson(c),
+    ];
     Map<String, bool>? measured(Object? list, String key) => list is List
         ? <String, bool>{
             for (final Object? i in list)
@@ -1869,6 +1890,8 @@ class KitchenContext {
         buying: buying,
         budget: budget,
         currency: currency,
+        children: children,
+        milkFree: (you: dairyFree, partner: false),
       );
     }
     final Map<String, Object?> h = mapIn(household);
@@ -1882,6 +1905,11 @@ class KitchenContext {
       buying: buying,
       budget: budget,
       currency: currency,
+      children: children,
+      milkFree: (
+        you: dairyFree,
+        partner: mapIn(partner['diet'])['dairyFree'] == true,
+      ),
       household: HouseholdContext(
         slots: <String, SlotState>{
           for (final Object? p in listIn(h['plans']))
@@ -2306,6 +2334,8 @@ String? checkAction(
         held: kitchen.heldNames,
         buying: kitchen.buying,
         budget: kitchen.budget,
+        children: kitchen.children,
+        milkFree: kitchen.milkFree,
       )?.$1;
     case Cooked(:final String slot, :final List<KitchenTake> uses):
       final HouseholdContext? household = kitchen?.household;
