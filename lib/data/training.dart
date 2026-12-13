@@ -179,7 +179,8 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
       final KitLoads kit => kit,
     },
     householdName: switch (content[householdNameField]) {
-      final String n when n.trim().isNotEmpty && n.trim().length <= 40 =>
+      final String n
+          when n.trim().isNotEmpty && n.trim().length <= householdNameMax =>
         n.trim(),
       _ => null,
     },

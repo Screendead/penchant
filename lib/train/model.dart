@@ -252,6 +252,9 @@ enum HouseholdShare { diet, targets, cooking }
 /// wider version is agreed to again before more goes.
 const int householdShareWords = 1;
 
+/// The longest household name kept.
+const int householdNameMax = 40;
+
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
   const TrainingProfile({
@@ -319,7 +322,8 @@ class TrainingProfile {
   /// person sets them up, and then any load is taken.
   final KitLoads? kit;
 
-  /// The first name or nickname a household's other member sees.
+  /// The first name or nickname a household's other member sees, at most
+  /// [householdNameMax] characters.
   final String? householdName;
 
   /// Where the shopping list's lines search; null for none.
@@ -354,7 +358,7 @@ class TrainingProfile {
     int? coachHealthSeen,
     bool? liftsInPounds,
     KitLoads? kit,
-    String? householdName,
+    String? Function()? householdName,
     Supermarket? Function()? supermarket,
     List<HouseholdShare>? householdShares,
     int? householdShareSeen,
@@ -374,7 +378,7 @@ class TrainingProfile {
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
-    householdName: householdName ?? this.householdName,
+    householdName: householdName == null ? this.householdName : householdName(),
     supermarket: supermarket == null ? this.supermarket : supermarket(),
     householdShares: householdShares ?? this.householdShares,
     householdShareSeen: householdShareSeen ?? this.householdShareSeen,

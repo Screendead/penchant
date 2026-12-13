@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
@@ -10,15 +11,23 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
-/// The household switches as [on], agreed to under the current words.
-ProfileEdit withHouseholdShares(Set<HouseholdShare> on) =>
+/// The household switches as [on], agreed to under the current words, and
+/// [name] as the name the other member sees (none when blank).
+ProfileEdit withHouseholdShares(Set<HouseholdShare> on, {String? name}) =>
     (TrainingProfile p) => p.copyWith(
       householdShares: <HouseholdShare>[
         for (final HouseholdShare s in HouseholdShare.values)
           if (on.contains(s)) s,
       ],
       householdShareSeen: householdShareWords,
+      householdName: name == null ? null : () => householdNameOf(name),
     );
+
+/// [typed] as a stored household name: trimmed, or null when blank.
+String? householdNameOf(String typed) {
+  final String t = typed.trim();
+  return t.isEmpty ? null : t;
+}
 
 /// "What you share": the three switches, each with what goes and where. At
 /// the end of [pairing] it closes with Done; from Settings each switch saves
@@ -29,6 +38,7 @@ class SharePage extends ConsumerStatefulWidget {
   final bool pairing;
 
   static Key switchKey(HouseholdShare part) => Key('household-share-$part');
+  static const Key nameField = Key('household-share-name');
   static const Key doneButton = Key('household-share-done');
   static const Key agreeButton = Key('household-share-agree');
 
@@ -39,6 +49,14 @@ class SharePage extends ConsumerStatefulWidget {
 class _SharePageState extends ConsumerState<SharePage> {
   Set<HouseholdShare>? _on;
   bool _saving = false;
+  final TextEditingController _name = TextEditingController();
+  bool _nameRead = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   Future<bool> _save() async {
     final Set<HouseholdShare>? on = _on;
@@ -46,8 +64,19 @@ class _SharePageState extends ConsumerState<SharePage> {
     return saveProfileEdit(
       ref,
       ScaffoldMessenger.of(context),
-      withHouseholdShares(on),
+      withHouseholdShares(on, name: _name.text),
     );
+  }
+
+  void _nameDone() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
+    if (widget.pairing ||
+        profile == null ||
+        householdNameOf(_name.text) == profile.householdName) {
+      return;
+    }
+    unawaited(_save());
   }
 
   void _toggle(HouseholdShare part, bool value) {
@@ -77,6 +106,10 @@ class _SharePageState extends ConsumerState<SharePage> {
   Widget build(BuildContext context) {
     final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
     if (profile != null) _on ??= profile.householdShares.toSet();
+    if (profile != null && !_nameRead) {
+      _nameRead = true;
+      _name.text = profile.householdName ?? '';
+    }
     final Set<HouseholdShare>? on = _on;
     final ThemeData theme = Theme.of(context);
     return CardPage(
@@ -89,6 +122,27 @@ class _SharePageState extends ConsumerState<SharePage> {
             style: theme.textTheme.bodyLarge,
           ),
         ),
+        if (profile != null) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, DialSpace.l, 6, 0),
+            child: TextField(
+              key: SharePage.nameField,
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              inputFormatters: <TextInputFormatter>[
+                LengthLimitingTextInputFormatter(householdNameMax),
+              ],
+              decoration: const InputDecoration(
+                labelText: HouseholdCopy.nameLabel,
+                hintText: HouseholdCopy.nameHint,
+              ),
+              onSubmitted: (_) => _nameDone(),
+              onTapOutside: (_) => _nameDone(),
+            ),
+          ),
+          const CardFoot(HouseholdCopy.nameFoot),
+        ],
         DialCard(
           children: <Widget>[
             for (final HouseholdShare part in HouseholdShare.values)

@@ -246,6 +246,7 @@ void main() {
             isTrue,
           );
         }
+        await tester.enterText(find.byKey(SharePage.nameField), '  Sam ');
         await tester.tap(
           find.byKey(SharePage.switchKey(HouseholdShare.targets)),
         );
@@ -253,7 +254,7 @@ void main() {
         await tester.scrollUntilVisible(
           find.byKey(SharePage.doneButton),
           200,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: find.byType(Scrollable).first,
         );
         await tester.pump();
         await tester.tap(find.byKey(SharePage.doneButton));
@@ -265,6 +266,7 @@ void main() {
           HouseholdShare.cooking,
         ]);
         expect(saved.householdShareSeen, householdShareWords);
+        expect(saved.householdName, 'Sam');
         expect(saved.sharesWithHousehold(HouseholdShare.targets), isFalse);
         expect(saved.sharesWithHousehold(HouseholdShare.diet), isTrue);
         // Back on the household page, now with two members.
@@ -488,7 +490,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.byKey(SharePage.agreeButton),
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(find.byKey(SharePage.agreeButton));
       await settle(tester);
@@ -588,12 +590,15 @@ void main() {
     final TrainingProfile off = _profile().copyWith(
       householdShares: <HouseholdShare>[HouseholdShare.cooking],
       householdShareSeen: householdShareWords,
+      householdName: () => 'Sam',
     );
     final Map<String, Object?> content = trainingProfileContent(off);
     expect(content[householdShareOffField], <String>['diet', 'targets']);
     final TrainingProfile read = readTrainingProfile(content)!;
     expect(read.householdShares, <HouseholdShare>[HouseholdShare.cooking]);
     expect(read.householdShareSeen, householdShareWords);
+    expect(read.householdName, 'Sam');
+    expect(read.copyWith(householdName: () => null).householdName, isNull);
 
     // A profile from before the household: all on, nothing agreed yet.
     final Map<String, Object?> old = trainingProfileContent(_profile());

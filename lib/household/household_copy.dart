@@ -171,6 +171,11 @@ class HouseholdCopy {
       'only your two phones can read it, and from there to their coach '
       '(Claude) whenever they talk to it. Their coach uses it to plan meals '
       'for you both. Turn a part off and it leaves on the next update.';
+  static const String nameLabel = 'Your name';
+  static const String nameHint = 'First name or nickname';
+  static const String nameFoot =
+      'The other member sees this name, and their coach plans your portions '
+      'under it.';
   static String shareSwitch(HouseholdShare part) => switch (part) {
     HouseholdShare.diet => 'My diet and allergies',
     HouseholdShare.targets => 'My nutrition targets',
