@@ -28,7 +28,7 @@ class MealSheetWords {
       'Opens your coach with it written out, to change or send. Your coach '
       'logs it and takes what it used out of your kitchen.';
   static String forServings(int n) =>
-      'For all ${formatCount(n)} '
+      'Ingredients for ${formatCount(n)} '
       '${pluralWord(n, one: 'serving', other: 'servings')}';
 }
 
@@ -166,13 +166,9 @@ class MealSheet extends ConsumerWidget {
               FoodFoot(line[0].toUpperCase() + line.substring(1)),
             const SizedBox(height: DialSpace.l),
             TrainSectionLabel(
-              MealSheetWords.ingredients,
-              trailing: cooked.servings == null || cooked.servings == 1
-                  ? null
-                  : Text(
-                      MealSheetWords.forServings(cooked.servings!),
-                      style: foodSmall(context),
-                    ),
+              cooked.servings == null || cooked.servings == 1
+                  ? MealSheetWords.ingredients
+                  : MealSheetWords.forServings(cooked.servings!),
             ),
             TrainCard(
               padding: const EdgeInsets.symmetric(vertical: 4),

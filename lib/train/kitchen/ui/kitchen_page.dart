@@ -81,7 +81,9 @@ String useByWords(DateTime useBy, DateTime today) => useBy.isBefore(today)
     ? 'use by ${DateFormat.MMMd(formatLocale).format(useBy)}, passed'
     : 'use by ${DateFormat.MMMd(formatLocale).format(useBy)}';
 
-class KitchenPage extends ConsumerWidget {
+/// The kitchen as a page of its own, for a link from outside the Food place;
+/// in the place it is its Kitchen tab ([KitchenView]).
+class KitchenPage extends StatelessWidget {
   const KitchenPage({super.key});
 
   static const String route = '/train/kitchen';
@@ -92,6 +94,18 @@ class KitchenPage extends ConsumerWidget {
       builder: (_) => const KitchenPage(),
     ),
   );
+
+  @override
+  Widget build(BuildContext context) => const TrainRoute(
+    title: KitchenWords.title,
+    children: <Widget>[KitchenView()],
+  );
+}
+
+/// The kitchen by place, with its own loading: it never waits on the food
+/// log.
+class KitchenView extends ConsumerWidget {
+  const KitchenView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -167,7 +181,10 @@ class KitchenPage extends ConsumerWidget {
         ),
       ];
     }
-    return TrainRoute(title: KitchenWords.title, children: body);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: body,
+    );
   }
 }
 

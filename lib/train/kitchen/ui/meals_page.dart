@@ -4,7 +4,6 @@
 
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
@@ -40,7 +39,6 @@ enum PlanWeek {
 class MealsWords {
   static const String title = 'This week’s meals';
   static const String today = 'Today';
-  static const String week = 'The week';
   static const String emptyTitle = 'No meal plan yet';
   static const String emptyBody =
       'Your coach plans a week of meals to hit your targets, using what is '
@@ -57,27 +55,34 @@ class MealsWords {
   static String offTarget(String why) => 'Not held to the targets: $why';
 }
 
-class MealsPage extends ConsumerStatefulWidget {
+/// The week's meals as a page of its own, for a link from outside the Food
+/// place; in the place they are its Meals tab ([MealsView]).
+class MealsPage extends StatelessWidget {
   const MealsPage({super.key});
 
   static const String route = '/train/meals';
 
-  static Future<void> open(BuildContext context) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      settings: const RouteSettings(name: route),
-      builder: (_) => const MealsPage(),
-    ),
-  );
-
   @override
-  ConsumerState<MealsPage> createState() => _MealsPageState();
+  Widget build(BuildContext context) => const TrainRoute(
+    title: MealsWords.title,
+    children: <Widget>[MealsView()],
+  );
 }
 
-class _MealsPageState extends ConsumerState<MealsPage> {
-  PlanWeek? _week;
+/// The plan of this week or next, with its own loading: it never waits on
+/// the food log. [onKitchen] shows the kitchen where the view sits beside
+/// it; without, the kitchen opens as a page.
+class MealsView extends ConsumerStatefulWidget {
+  const MealsView({super.key, this.onKitchen});
 
-  /// The week shown, once the plans are in.
-  PlanWeek _shownWeek = PlanWeek.thisWeek;
+  final VoidCallback? onKitchen;
+
+  @override
+  ConsumerState<MealsView> createState() => _MealsViewState();
+}
+
+class _MealsViewState extends ConsumerState<MealsView> {
+  PlanWeek? _week;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +120,6 @@ class _MealsPageState extends ConsumerState<MealsPage> {
               ? PlanWeek.nextWeek
               : PlanWeek.thisWeek);
       final MealPlan? shown = week == PlanWeek.thisWeek ? thisWeek : nextWeek;
-      _shownWeek = week;
       body = <Widget>[
         if (nextWeek != null) ...<Widget>[
           TrainChoiceChips<PlanWeek>(
@@ -142,15 +146,12 @@ class _MealsPageState extends ConsumerState<MealsPage> {
         else
           ..._planView(context, shown, today),
         const SizedBox(height: DialSpace.l),
-        _Links(plan: shown, today: today),
+        _Links(plan: shown, today: today, onKitchen: widget.onKitchen),
       ];
     }
 
-    return TrainRoute(
-      title: MealsWords.title,
-      eyebrow: weekWords(
-        _shownWeek == PlanWeek.nextWeek ? addDays(monday, 7) : monday,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: body,
     );
   }
@@ -175,7 +176,7 @@ class _MealsPageState extends ConsumerState<MealsPage> {
         const SizedBox(height: DialSpace.l),
       ],
       if (rest.isNotEmpty) ...<Widget>[
-        TrainSectionLabel(todays == null ? 'The days' : MealsWords.week),
+        TrainSectionLabel(weekWords(plan.weekStart)),
         for (final PlanDay d in rest) ...<Widget>[
           _DayCard(plan: plan, day: d, guide: guide, today: today),
           const SizedBox(height: DialSpace.s),
@@ -398,10 +399,11 @@ class PlannedMealRow extends StatelessWidget {
 
 /// The shopping list and the kitchen, from the plan's page.
 class _Links extends ConsumerWidget {
-  const _Links({required this.plan, required this.today});
+  const _Links({required this.plan, required this.today, this.onKitchen});
 
   final MealPlan? plan;
   final DateTime today;
+  final VoidCallback? onKitchen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -443,18 +445,10 @@ class _Links extends ConsumerWidget {
               final int n =>
                 '${formatCount(n)} ${pluralWord(n, one: 'item', other: 'items')}',
             },
-            onTap: () => unawaited(KitchenPage.open(context)),
+            onTap: onKitchen ?? () => unawaited(KitchenPage.open(context)),
           ),
         ],
       ),
     );
   }
-}
-
-/// [now] as the next meal's words, for the Food page's entry.
-String? nextMealWords(MealPlan? plan) {
-  if (plan == null) return null;
-  final PlannedMeal? m = nextMeal(plan, clock.now());
-  if (m == null) return null;
-  return 'Next: ${<String>[?m.time, m.name].join(' ')}';
 }

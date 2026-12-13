@@ -26,6 +26,8 @@ import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/food_trends.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/home/eating_page.dart';
+import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
+import 'package:tracker/train/kitchen/ui/meals_page.dart';
 import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/home/train_shell.dart';
@@ -35,6 +37,8 @@ import 'package:tracker/train/ui/train_ui.dart';
 
 enum FoodTab {
   day('Day'),
+  meals('Meals'),
+  kitchen('Kitchen'),
   trends('Trends'),
   foods('Saved foods');
 
@@ -148,8 +152,10 @@ class _FoodPageState extends ConsumerState<FoodPage> {
     final AsyncValue<Object?> needed = _tab == FoodTab.foods ? foods : log;
 
     final FoodTab tab = _tab;
+    // Five tabs are more than a phone's width holds as one row of equal
+    // pills, so they scroll sideways, and wrap at large text.
     final Widget chips = TrainChoiceChips<FoodTab>(
-      even: true,
+      scroll: true,
       options: <(FoodTab, String)>[
         for (final FoodTab t in FoodTab.values) (t, t.label),
       ],
@@ -157,7 +163,13 @@ class _FoodPageState extends ConsumerState<FoodPage> {
       onTap: _setTab,
     );
     final List<Widget> body = <Widget>[
-      if (needed is AsyncError<Object?>)
+      // The week's meals and the kitchen load on their own, never waiting on
+      // the food log (docs/fitness/coach-kitchen.md).
+      if (tab == FoodTab.meals)
+        MealsView(onKitchen: () => _setTab(FoodTab.kitchen))
+      else if (tab == FoodTab.kitchen)
+        const KitchenView()
+      else if (needed is AsyncError<Object?>)
         TrainNotice(
           title: FoodPage.failed,
           body: firestoreErrorMessage(needed.error),
@@ -184,6 +196,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
             ),
           ],
           FoodTab.foods => <Widget>[SavedFoodsView(foods: foods.requireValue)],
+          FoodTab.meals || FoodTab.kitchen => const <Widget>[],
         },
     ];
 

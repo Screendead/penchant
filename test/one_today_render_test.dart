@@ -45,7 +45,12 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
-import 'package:tracker/train/food/ui/food_page.dart' show FoodTab;
+import 'package:tracker/train/food/ui/food_page.dart'
+    show FoodTab, FoodView, FoodViewNotifier, foodViewProvider;
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/home/train_place.dart' show TrainingView;
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
@@ -66,6 +71,7 @@ import 'package:tracker/widgets/log_fan.dart';
 import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
+import 'kitchen_fixtures.dart';
 import 'render_fonts.dart';
 import 'shell_harness.dart';
 import 'train_food_ui_fixtures.dart' show food, meal, oats, of, skyr, soya;
@@ -337,6 +343,7 @@ class _Scene {
     this.offline = false,
     this.full = false,
     this.then,
+    this.foodTab,
   });
 
   final List<Vice>? habits;
@@ -356,6 +363,8 @@ class _Scene {
   // At the height that shows all of the page.
   final bool full;
   final Future<void> Function(WidgetTester tester)? then;
+  // The Food place's tab to open on.
+  final FoodTab? foodTab;
 
   _Scene at({Size? size, double? scale, bool? full}) => _Scene(
     habits: habits,
@@ -430,6 +439,28 @@ Future<void> _toProgress(WidgetTester tester) async {
   await tester.tap(find.text(TrainingView.progress.label));
   await _settle(tester);
 }
+
+// The Food place on [tab], at the height that shows all of it.
+Future<void> Function(WidgetTester) _toFoodTab(FoodTab? tab) =>
+    (WidgetTester tester) async {
+      if (tab != null) {
+        await tester.tap(find.text(tab.label));
+        await _settle(tester);
+      }
+      final double more = tester
+          .stateList<ScrollableState>(find.byType(Scrollable))
+          .where((ScrollableState s) => s.position.axis == Axis.vertical)
+          .fold(
+            0,
+            (double most, ScrollableState s) =>
+                s.position.maxScrollExtent > most
+                ? s.position.maxScrollExtent
+                : most,
+          );
+      final Size now = tester.view.physicalSize / 2;
+      tester.view.physicalSize = Size(now.width, now.height + more) * 2;
+      await _settle(tester);
+    };
 
 Future<void> _toFoodTrends(WidgetTester tester) async {
   await tester.tap(find.text(FoodTab.trends.label));
@@ -574,6 +605,34 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'food-320': const _Scene(place: TrainPlace.food, size: Size(320, 568)),
   'food-trends': const _Scene(place: TrainPlace.food, then: _toFoodTrends),
   'food-1180': const _Scene(place: TrainPlace.food, size: _rail),
+  'food-meals': _Scene(
+    place: TrainPlace.food,
+    then: _toFoodTab(FoodTab.meals),
+    looks: Brightness.values,
+  ),
+  'food-kitchen': _Scene(
+    place: TrainPlace.food,
+    then: _toFoodTab(FoodTab.kitchen),
+    looks: Brightness.values,
+  ),
+  'food-meals-320': _Scene(
+    place: TrainPlace.food,
+    size: const Size(320, 568),
+    then: _toFoodTab(FoodTab.meals),
+  ),
+  // Opened on the tab: the Day tab's picker overflows at this size.
+  'food-meals-320-largest': _Scene(
+    place: TrainPlace.food,
+    size: const Size(320, 568),
+    scale: _largest,
+    foodTab: FoodTab.meals,
+    then: _toFoodTab(null),
+  ),
+  'food-meals-largest': _Scene(
+    place: TrainPlace.food,
+    scale: _largest,
+    then: _toFoodTab(FoodTab.meals),
+  ),
   'food-mac': const _Scene(place: TrainPlace.food, size: _mac),
   'today-1180': const _Scene(size: _rail, looks: Brightness.values),
   'coach': _Scene(
@@ -584,6 +643,15 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'coach-mac': _Scene(place: TrainPlace.coach, coach: _owing(_p), size: _mac),
   'coach-large': _Scene(place: TrainPlace.coach, coach: _owing(_p), scale: 2),
 };
+
+class _FoodOn extends FoodViewNotifier {
+  _FoodOn(this.on);
+
+  final FoodTab on;
+
+  @override
+  FoodView build() => (tab: on, day: null);
+}
 
 class _Reader implements EntryReader {
   const _Reader();
@@ -656,6 +724,14 @@ List<Override> _overrides(_Scene s) {
       (Ref ref, EntryMode mode) => const _Reader(),
     ),
     readinessProvider.overrideWithValue(const Readiness.unknown()),
+    if (s.foodTab case final FoodTab tab)
+      foodViewProvider.overrideWith(() => _FoodOn(tab)),
+    mealPlansProvider.overrideWithValue(
+      AsyncData<List<LoggedMealPlan>>(kitchenPlans()),
+    ),
+    kitchenItemsProvider.overrideWithValue(
+      AsyncData<List<LoggedKitchenItem>>(kitchenItems()),
+    ),
     claudeAllowedProvider.overrideWithValue(s.coachOn),
     watchWorkoutsProvider.overrideWithValue(null),
     liveWorkoutProvider.overrideWithValue(null),
