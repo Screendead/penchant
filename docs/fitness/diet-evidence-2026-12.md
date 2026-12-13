@@ -7,8 +7,8 @@ evidence the coach prompt (`functions/coach/core.md`, `functions/coach/guides/fo
 
 How to read it. Each claim names its source as (Author Year); the References at the end give the full citation and
 what was read. Tags, as in `docs/fitness/evidence.md`: **[full]** full text read, **[abs]** abstract read, **[rec]**
-the database record's summary read (for LactMed: its "Summary of Use during Lactation", read through the Europe PMC copy
-of the NCBI Bookshelf record, because ncbi.nlm.nih.gov refused automated reading), **[sec]** a search snippet, press
+the database record's summary read (for LactMed: its "Summary of Use during Lactation", read from the Europe PMC REST
+API's copy of the NCBI Bookshelf record, because ncbi.nlm.nih.gov refused automated reading), **[full summary]** a full text read through a fetch tool's summary, figures in images not seen, **[sec]** a search snippet, press
 release or another paper's account only, **[carried]** cited from `evidence.md`, read in an earlier session and not
 re-opened for this brief. *Judgement* marks a design choice, not a finding. Strength is given as: RCT, meta-analysis,
 observational, expert position, official reference value, or no human data.
@@ -22,7 +22,7 @@ the brief treats it as unknown and the coach does not suggest it.
 
 **What the evidence says**
 
-1. **LactMed** (NIH's Drugs and Lactation Database), record "Creatine", version of 2025-07-15 **[rec]**: creatine is
+1. **LactMed** (NIH's Drugs and Lactation Database), record "Creatine", Europe PMC record date 2025-07-15 **[rec]**: creatine is
    a normal part of breast milk and supplies about 9 % of a baby's daily need. Milk levels have **never been measured
    after a mother takes creatine**. It is converted to creatinine in mother and baby, and can raise the baby's serum
    creatinine, which may distort a reading of the baby's kidney function. Some authors speculate that supplementing
@@ -64,14 +64,15 @@ breastfeeding answer to read (only `hadBaby`, "I had a baby in the last year", w
 
 ## 2. Other supplements and stimulants while breastfeeding
 
-All rows are LactMed **[rec]** unless marked; versions are the dates on the Europe PMC records.
+All rows are LactMed **[rec]** unless marked; dates are the Europe PMC record dates (Europe PMC gives no revision date, so
+the live LactMed page may show another).
 
 | Substance | What LactMed says | Strength |
 | --- | --- | --- |
 | **Caffeine** (2026-04-15) | Too little good data for a firm limit. Infant fussiness, jitteriness and poor sleep only at about 10+ cups of coffee a day; 5 cups a day showed no effect in babies 3 weeks and older. 300–500 mg a day "might be" safe for most; European authorities set 200 mg. Over 130 mg a day may slow weight gain in exclusively breastfed babies (unconfirmed). Newborns and preterm babies clear caffeine very slowly, so less for their mothers. Energy drinks, guarana and mate act the same, dose for dose. | Small human studies, observational |
 | **Alcohol** (2026-11-15) | Wait 2–2.5 h per drink before feeding. Milk alcohol tracks blood alcohol (peak 30–60 min, later with food), so it leaves milk as it leaves blood. Feeding after 1–2 drinks cut the baby's intake 20–23 %; 5+ drinks impair let-down; more than 2 a day may shorten breastfeeding. | Human pharmacokinetic and observational |
 | **Vitamin D** (2024-07-15) | 10–50 µg (400–2,000 IU) a day in the mother does not put enough into milk for an exclusively breastfed baby, who then needs 10 µg directly; 100 µg (4,000 IU) or more in the mother may. | Small RCTs |
-| **Iodine** (2026-09-15) | US total intake 290 µg a day in lactation, WHO 250 µg. The American Thyroid Association advises a daily 150 µg supplement. Many US lactating women fall short. Vegan and vegetarian mothers have lower milk iodine. Too much (sustained high intake, seaweed, iodine antiseptics) can make a baby transiently hypothyroid. | Official guidance, observational |
+| **Iodine** (2026-09-15) | US total intake 290 µg a day in lactation, WHO 250 µg. The American Thyroid Association advises a daily 150 µg supplement. Many US lactating women fall short. Vegan and vegetarian mothers have lower milk iodine. Too much (e.g. seaweed soup) can make a baby transiently hypothyroid; no lasting thyroid harm at 3 years. | Official guidance, observational |
 | **Omega-3 (marine oils)** (2026-11-15) | Current advice for nursing mothers is 250–375 mg DHA plus EPA a day. Fish oil up to 3 g a day is GRAS as a food. Maternal diet sets milk DHA; higher milk DHA goes with better infant outcomes; an expert panel calls DHA supplementation in breastfeeding "desirable". | Meta-analyses, mixed |
 | **Vitamin B12** (2026-10-15) | Lactation RDA 2.8 µg a day. Babies of vegan and vegetarian mothers are at particular risk of deficiency, which can harm development. Low doses (1–10 µg, as in a multivitamin) raise milk B12 only slightly; deficiency needs 50–250 µg a day. | Official value, case series |
 | **Iron salts** (2026-04-15) | Prenatal or multimineral iron does not change milk iron; higher doses to treat the mother's anaemia are not expected to harm the baby. | Human data |
@@ -184,8 +185,8 @@ allows 0.5–1 % a week (0.33–0.65 kg at 65 kg), above the 0.5 kg a week teste
 
 **Reference values**
 
-1. **US DRI (IOM 2005)**: lactation EAR **1.05 g/kg** a day, RDA **1.3 g/kg** (71 g at the reference weight)
-   **[sec: the DRI table as a search snippet, and as quoted in Weiler 2023, which was read in full]**. Official
+1. **US and Canadian DRI (IOM 2005)**: lactation EAR **1.05 g/kg** a day, RDA **1.3 g/kg** (71 g at the reference
+   weight), at every age (Health Canada DRI macronutrient table **[full]**; the same in Weiler 2023). Official
    reference value. The adult RDA is 0.8 g/kg.
 2. **EFSA 2012**: adult PRI 0.83 g/kg a day, plus **19 g a day in the first six months of lactation and 13 g a day
    after** (EFSA press release **[full]**; the opinion refused automated reading). Official reference value, set
@@ -207,14 +208,16 @@ allows 0.5–1 % a week (0.33–0.65 kg at 65 kg), above the 0.5 kg a week teste
    gains in fat-free mass plateaued at **1.62 g/kg** a day (95 % CI 1.03–2.20); 2.2 is the authors' "prudent" upper
    suggestion, not a measured effect. Few women were studied. One author reports dairy-industry funding.
 6. **No trial** has tested protein intake with resistance training in breastfeeding or postpartum women. One RCT of
-   aerobic plus resistance exercise from 4 weeks after birth found less lean-mass loss in exercisers (PMID 19727023
-   **[sec]**).
+   aerobic plus resistance exercise from 4 weeks after birth found less lean-mass loss in exercisers (PubMed 19727023;
+   search snippet only, not in the References).
 
-**How these fit together.** For a breastfeeding woman whose goal is health (see §5.6 for the 1.2–1.6 g/kg health
-range), adding the EFSA lactation increment to that range gives, at 65 kg, about 97–123 g a day (1.5–1.9 g/kg). The
-preliminary measured need, 1.7–1.9 g/kg, sits inside it, and the US RDA (1.3 g/kg, 85 g) sits below it as a floor.
-So the 100–120 g the coach set was **a defensible number for a breastfeeding woman of about that weight**: the failure
-was the reason given (an athletes' position stand, through the app's `_exercising` tier) and that none was shown.
+**How these fit together.** For a breastfeeding woman whose goal is health (see §5 item 8 for the 1.2–1.6 g/kg health
+range), adding the EFSA lactation increment to that range gives, at 65 kg, about 97–123 g a day (about 1.5–1.9 g/kg).
+The preliminary measured need, 1.7–1.9 g/kg, sits inside it, and the US RDA (1.3 g/kg, 85 g at 65 kg) sits below it as
+a floor. Whether a given target such as 100–120 g is right therefore depends on her weight: at roughly 60–70 kg it
+falls in this range, at a lower weight it is above it. What the evidence does not support is reaching it from an
+athletes' position stand, or giving it with no reason (*inference*: her weight and the tier the app used are not known
+here).
 
 **What the coach should do** (in the `_Protein` shape: floor, aim low, aim high, g/kg)
 
@@ -250,7 +253,8 @@ was the reason given (an athletes' position stand, through the app's `_exercisin
 5. **Protein does not build muscle by itself.** In Morton 2018, extra protein added 0.15 kg of lean mass in untrained
    people (not significant) even with training. People eating 4.4 g/kg for 8 weeks with about 800 kcal a day extra and
    unchanged training saw no significant change in body composition (Antonio 2014, 30 trained men and women **[full,
-   via subagent]**; supplement-industry links). Muscle needs a training stimulus, and visible size needs that plus a
+   via subagent]**; supplement-industry links); the high-protein group's point estimate was +1.9 kg fat-free mass with
+   a standard deviation of 2.4, so a small gain cannot be ruled out. Muscle needs a training stimulus, and visible size needs that plus a
    long run of eating more than she burns.
 6. **Women gain muscle at the same relative rate as men** (Roberts 2020, meta-analysis **[abs, via subagent]**;
    Hagstrom 2020, 24 studies in women, a medium effect on muscle size **[abs]**; Molinari 2024, 40 RCTs in women aged
@@ -357,7 +361,7 @@ was the reason given (an athletes' position stand, through the app's `_exercisin
 
 ## Not found or not opened
 
-- The NASEM 2023 energy report, the IOM 2005 macronutrient report, the EFSA 2012 protein and 2013 energy opinions
+- The NASEM 2023 energy report, the IOM 2005 macronutrient report itself (its table read via Health Canada), the EFSA 2012 protein and 2013 energy opinions
   themselves (only press releases or snippets); NCBI Bookshelf pages directly (records read through Europe PMC).
 - A full paper from the lactation IAAO study; any trial of protein with training in breastfeeding women.
 - Any trial of deliberate weight loss in lean breastfeeding women; a source for a 1,500 or 1,800 kcal floor.
@@ -368,7 +372,8 @@ was the reason given (an athletes' position stand, through the app's `_exercisin
 ## References
 
 Rows marked "via subagent" were opened by a research subagent working for this brief, which reported the URL and what
-it read. Every DOI here was resolved through Crossref on 2026-12-13 and its title, first authors and year matched.
+it read. Every DOI here was resolved through Crossref on 2026-12-13 and its title and first authors matched (some
+Crossref years are the online-first year, one earlier than the print year given here).
 
 - Adriaanse MA, Vinkers CDW, De Ridder DTD, Hox JJ, De Wit JBF. 2011. Do implementation intentions help to eat a healthy diet? Appetite 56(1):183–193. https://doi.org/10.1016/j.appet.2010.10.012 [abs, via subagent]
 - Amorim Adegboye AR, Linne YM. 2013. Diet or exercise, or both, for weight reduction in women after childbirth. Cochrane Database Syst Rev (7):CD005627. https://doi.org/10.1002/14651858.CD005627.pub3 PMID 23881656 [abs]
@@ -391,10 +396,14 @@ it read. Every DOI here was resolved through Crossref on 2026-12-13 and its titl
 - EFSA. 2013. Press release on dietary reference values for energy (opinion: EFSA Journal 11(1):3005, https://doi.org/10.2903/j.efsa.2013.3005, not opened). https://www.efsa.europa.eu/en/press/news/130110 [full press release, via subagent]
 - Fulkerson JA, Kubik MY, Rydell S et al. 2011. Focus groups with working parents of school-aged children: what's needed to improve family meals? J Nutr Educ Behav 43(3):189–193. https://doi.org/10.1016/j.jneb.2010.03.006 [abs, via subagent]
 - Hagstrom AD, Marshall PW, Halaki M, Hackett DA. 2020. The effect of resistance training in women on dynamic strength and muscular hypertrophy. Sports Med 50(6):1075–1093. https://doi.org/10.1007/s40279-019-01247-x PMID 31820374 [abs]
-- IOM. 2005. Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids. National Academies Press. https://doi.org/10.17226/10490 [sec: summary table snippet; values as quoted in Weiler 2023]
+- Health Canada. Dietary reference intakes tables: reference values for macronutrients (IOM 2005 values). Modified 2026-11-03. https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients-dietary-reference-intakes-tables-2005.html [full]
+- IOM. 2005. Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids. National Academies Press. https://doi.org/10.17226/10490 [not opened; values via Health Canada above]
 - Jäger R, Kerksick CM, Campbell BI et al. 2017. ISSN position stand: protein and exercise. J Int Soc Sports Nutr 14:20. https://doi.org/10.1186/s12970-017-0177-8 [abs, via subagent]
 - Kreider RB, Kalman DS, Antonio J et al. 2017. ISSN position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine. J Int Soc Sports Nutr 14:18. https://doi.org/10.1186/s12970-017-0173-z https://pmc.ncbi.nlm.nih.gov/articles/PMC5469049/ [full]
-- LactMed. Drugs and Lactation Database (LactMed®). Bethesda (MD): National Institute of Child Health and Human Development; 2006–. Records read through Europe PMC (https://europepmc.org/article/NBK/<id>), version dates as given there:
+- LactMed. Drugs and Lactation Database (LactMed®). Bethesda (MD): National Institute of Child Health and Human Development; 2006–. Records read through the Europe PMC REST API, e.g.
+  https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:30000913&resultType=core&format=json (the PMID
+  below in place of 30000913). Dates are Europe PMC record dates. The NCBI links are the canonical pages, not opened
+  (they refused automated reading):
   - Creatine, 2025-07-15. NBK501853, PMID 30000913. https://www.ncbi.nlm.nih.gov/books/NBK501853/ [rec]
   - Caffeine, 2026-04-15. NBK501467, PMID 30000527. https://www.ncbi.nlm.nih.gov/books/NBK501467/ [rec]
   - Alcohol, 2026-11-15. NBK501469, PMID 30000529. https://www.ncbi.nlm.nih.gov/books/NBK501469/ [rec]
