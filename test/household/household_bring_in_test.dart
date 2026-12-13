@@ -376,11 +376,11 @@ void main() {
       expect(bobOwn.children_.keys.toSet(), <String>{
         'c1',
         'c2',
-        copiedHouseholdDocId(h.hid, 'dependents', 'aliceChild'),
+        copiedHouseholdDocId('dependents', 'aliceChild'),
       });
       // His eggs were kept once as the household's dozen; the butter is gone.
       expect(bobOwn.items.keys.toSet(), <String>{
-        copiedHouseholdDocId(h.hid, 'kitchenItems', 'theirs'),
+        copiedHouseholdDocId('kitchenItems', 'theirs'),
       });
       expect(bobOwn.items.values.single.entry.amount, 12);
       expect(wrote, 6);
@@ -450,6 +450,51 @@ void main() {
       },
     );
 
+    test('leaving with a copy, rejoining after the move and leaving with a '
+        'copy again leaves one copy of the partner\'s child', () async {
+      final HouseholdOpen h = await bobJoins();
+      await remote.change(
+        h.hid,
+        HouseholdShelf.dependents,
+        'aliceChild',
+        (_) async => SealedPut(
+          await sealHouseholdJson(
+            h,
+            HouseholdShelf.dependents,
+            'aliceChild',
+            _child('Ash').toJson(),
+          ),
+          createdAt: DateTime(2026, 12, 5),
+        ),
+      );
+      Future<void> leaveWithCopy(HouseholdOpen from) async {
+        await run(from);
+        await service.copyToOwnAccount(
+          from,
+          uid: 'bob',
+          kitchen: bobOwn.kitchenStore,
+          plans: bobOwn.kitchenStore,
+          children: bobOwn.childStore,
+          personal: bobOwn,
+        );
+        await service.leave(from, uid: 'bob');
+      }
+
+      await leaveWithCopy(h);
+      final HouseholdOpen forAlice = await openFor('alice', alice);
+      await service.finishMove(forAlice, uid: 'alice', journalKey: alice);
+      final HouseholdOpen moved = await openFor('alice', alice);
+      expect(moved.hid, isNot(h.hid));
+      final MadeInvite made = await service.invite(moved, uid: 'alice');
+      await service.join(uid: 'bob', journalKey: bob, invite: made.invite);
+      await leaveWithCopy(await openFor('bob', bob));
+      expect(bobOwn.childNames, <String>['Ash', 'Robin', 'Wren']);
+      expect(bobOwn.items.keys.toSet(), <String>{
+        'k2',
+        copiedHouseholdDocId('kitchenItems', 'theirs'),
+      });
+    });
+
     test(
       'with a copy before any bring-in, nothing of their own is deleted',
       () async {
@@ -465,7 +510,7 @@ void main() {
         expect(bobOwn.items.keys.toSet(), <String>{
           'k1',
           'k2',
-          copiedHouseholdDocId(h.hid, 'kitchenItems', 'theirs'),
+          copiedHouseholdDocId('kitchenItems', 'theirs'),
         });
         expect(bobOwn.childNames, <String>['Robin', 'Wren']);
       },

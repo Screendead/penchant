@@ -140,9 +140,11 @@ String movedHouseholdId(JournalKey journalKey, String oldHid) => _id(
 
 /// The id in the member's own account of a household document copied out
 /// when they leave, so a copy cut short and run again overwrites rather
-/// than duplicates.
-String copiedHouseholdDocId(String hid, String shelf, String id) =>
-    _id('penchant:v1:household-copy-id:', utf8.encode('$hid/$shelf/$id'));
+/// than duplicates. Free of the household's id: a move re-seals every
+/// document at the same id under a new household, so a second leave after a
+/// rejoin and a move lands over the first copy.
+String copiedHouseholdDocId(String shelf, String id) =>
+    _id('penchant:v1:household-copy-id:', utf8.encode('$shelf/$id'));
 
 /// The household id of [uid]'s own document [sourceId] on [shelf] once it is
 /// brought in. Free of the household's id, so it survives a move to a fresh

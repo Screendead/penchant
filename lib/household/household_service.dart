@@ -434,11 +434,7 @@ class HouseholdService {
       );
       if (item == null) continue;
       final LoggedKitchenItem? own = ownItems.remove(r.id);
-      final String copied = copiedHouseholdDocId(
-        household.hid,
-        'kitchenItems',
-        r.id,
-      );
+      final String copied = copiedHouseholdDocId('kitchenItems', r.id);
       copies.add(copied);
       final SentWrite w = await kitchen.write(
         uid,
@@ -472,7 +468,7 @@ class HouseholdService {
       final SentWrite w = await plans.write(
         uid,
         MealPlanWrite(
-          copiedHouseholdDocId(household.hid, 'mealPlans', r.id),
+          copiedHouseholdDocId('mealPlans', r.id),
           creates: true,
           plan: plan,
         ),
@@ -491,7 +487,7 @@ class HouseholdService {
       final SentWrite w = await children!.write(
         uid,
         DependentWrite(
-          own?.id ?? copiedHouseholdDocId(household.hid, 'dependents', r.id),
+          own?.id ?? copiedHouseholdDocId('dependents', r.id),
           createdAt: own?.createdAt ?? r.createdAt ?? child.at,
           creates: own == null,
           entry: child,
