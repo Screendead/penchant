@@ -22,7 +22,13 @@ The app sends the capability `train7` beside `train4` and `train6`. Without it t
 - **Shopping list** (`/train/shopping`): what the plan's meals from today to the week's end need, less what the
   kitchen holds, with Share (the system share sheet, plain text, leaving out lines ticked as bought). A spoonful (tsp
   or tbsp) is never to buy: it is in when the kitchen holds that name at all, else under "Check there is enough".
-  Each line has a tick (Ticks, below).
+  Each line has a tick (Ticks, below). With a supermarket chosen ("Your supermarket", at the top of the list for now;
+  Settings > Food once that page lands), each line also gets a link to that shop's own product search for the name
+  (`lib/train/kitchen/supermarket.dart`), opened with url_launcher as an external application, so a universal link
+  reaches the shop's app when installed, else the browser. The choice is the training profile's sealed `supermarket`
+  (a name from the list, or absent for none). Tesco, Sainsbury's, Asda, Morrisons, Ocado, Waitrose, Aldi, Lidl,
+  Iceland and M&S, each URL checked live in a browser on 2026-12-13; Co-op is left out, having no product search to
+  link to. Share is unchanged.
 
 ## The intake
 

@@ -131,6 +131,7 @@ class TrainSettings {
     coachHealthSeen: base.coachHealthSeen,
     liftsInPounds: base.liftsInPounds,
     kit: base.kit,
+    supermarket: base.supermarket,
   );
 }
 

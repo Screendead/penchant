@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/training.dart';
+import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
@@ -55,6 +56,24 @@ void main() {
     expect(_changed(withCardio(CardioActivity.rowing)), <String>{cardioField});
     expect(_changed(withPounds(true)), <String>{liftsInPoundsField});
     expect(_changed(withKit(Equipment.band, true)), <String>{equipmentField});
+  });
+
+  test('the supermarket is set, read back and cleared alone', () {
+    expect(_changed(withSupermarket(Supermarket.ocado)), <String>{
+      supermarketField,
+    });
+    final TrainingProfile set = withSupermarket(Supermarket.ocado)(_base);
+    expect(readTrainingProfile(_content(set))!.supermarket, Supermarket.ocado);
+    expect(_changed(withSupermarket(null), from: set), <String>{
+      supermarketField,
+    });
+    expect(
+      readTrainingProfile(<String, Object?>{
+        ..._content(_base),
+        supermarketField: 'corner shop',
+      })!.supermarket,
+      isNull,
+    );
   });
 
   test('taking a kit away keeps its loads for when it comes back', () {
