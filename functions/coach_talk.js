@@ -410,7 +410,7 @@ const WORDS7 = {
   kitchen_set: 'Record everything in one place of their kitchen, replacing what it held: only from a photo of the whole place, or when they say it is everything (else kitchen_add). Each item: name as they would say it; amount with unit (g, ml, or item for a count), a rough judgement, left out when you cannot tell; opened: true and useBy (yyyy-MM-dd) only when the photo shows them. Up to 80 items; none for an empty place.',
   kitchen_add: 'Add items to their kitchen, each with its place (fridge, freezer or cupboard): from a photo of part of a place, shopping, or their words. An item of that name already in that place takes the new amount, added when the unit is the same.',
   kitchen_use: 'Take what they used out of their kitchen, by the ids the kitchen list gives: amount in that item\'s own unit, or all: true when it is used up; an item with no amount takes only all. A leftover meal uses nothing.',
-  set_meal_plan: 'Plan their meals for one Monday-to-Sunday week, this one (today on) or next. kcal: the day\'s energy target you worked out, why: how, in a sentence. avoid: what they avoid or are allergic to, as plain food terms. Each day lists the meals they eat: cooked, {slot, time HH:mm, name, servings the recipe makes, per (one serving: kcal, proteinG, carbG, fatG, fibreG), minutes active, ingredients for the whole recipe (g, ml, item, tsp or tbsp), steps: 3 to 6 short ones}; or eaten from a dish cooked earlier that week, {slot, time, name, leftover: the day it was cooked}. offTarget on a day not held to the targets (a meal out, a fast day). Open the kitchen guide first. The result gives each day\'s totals.',
+  set_meal_plan: 'Plan their meals for one Monday-to-Sunday week, this one (today on) or next. kcal: the day\'s energy target you worked out, why: how, in a sentence. avoid: what they avoid or are allergic to, as plain food terms. Each day lists the meals they eat: cooked, {slot, time HH:mm, name, servings the recipe makes, per (one serving: kcal, proteinG, carbG, fatG, fibreG), minutes active, ingredients for the whole recipe (g, ml, item, tsp or tbsp), steps: 3 to 6 of a few words}; or eaten from a dish cooked earlier that week, {slot, time, name, leftover: the day it was cooked}. Write each recipe once: a meal eaten on several days (the same breakfast, a batch dish) is one cooked meal with servings for every day, and a leftover on each later day; about 8 recipes a week at most. offTarget on a day not held to the targets (a meal out, a fast day). Open the kitchen guide first. The result gives each day\'s totals.',
 };
 
 const FOOD_WORDS4 = {
@@ -1874,10 +1874,15 @@ function checkTurnReply(reply, menuList, now, context = {}) {
 
 // ------------------------------------------------------------- the call
 
+// Their words asking for a week of meals (coach-kitchen.md, "Models"): a
+// whole week's set_meal_plan does not fit Sonnet's 8000 tokens.
+const MEAL_PLAN_ASK = /\b(meal ?plan|plan (my|our) meals|meals for (the|this|next) week|plan (my|the|next|this) week'?s? (meals|food|eating))\b/i;
+
 // A breach turn is Sonnet whatever else it carries: the player waits on it.
 function modelFor(input) {
   if (isBreachTurn(input)) return MODEL;
   const asked = [...input.triggers, input.retryOf].filter((t) => typeof t === 'string');
+  if (train7(input) && input.live == null && typeof input.text === 'string' && MEAL_PLAN_ASK.test(input.text)) return PLAN_MODEL;
   return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
 }
 

@@ -354,6 +354,14 @@ test('the week\'s plan and the verdict go to Opus, the rest to Sonnet', () => {
   assert.equal(talk.modelFor({ ...r, triggers: ['retry'], retryOf: 'verdictDue' }), talk.PLAN_MODEL);
   assert.equal(talk.messageRequest({ ...r, triggers: ['weekStart'] }).output_config.effort, 'medium');
   assert.equal(talk.messageRequest(r).output_config.effort, 'low');
+  // A week of meals asked for, by an app that can take one.
+  const T7 = ['train2', 'train3', 'train4', 'train5', 'train6', 'train7'];
+  const plan = { ...r, caps: T7, text: 'Make me a meal plan for next week.' };
+  assert.equal(talk.modelFor(plan), talk.PLAN_MODEL);
+  assert.equal(talk.modelFor({ ...plan, triggers: ['retry'], retryOf: 'message' }), talk.PLAN_MODEL);
+  assert.equal(talk.messageRequest(plan).max_tokens, 16000);
+  assert.equal(talk.modelFor({ ...plan, caps: T7.slice(0, 5) }), talk.MODEL);
+  assert.equal(talk.modelFor({ ...plan, text: 'I cooked the chicken tonight.' }), talk.MODEL);
 });
 
 // A client that answers each call with the next of [replies], keeping what

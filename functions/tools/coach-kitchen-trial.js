@@ -68,7 +68,7 @@ const ANSWERS = [
 const TURNS = [
   { name: 'a', at: ['2026-12-13', '16:00'], text: 'Here is my fridge, that is everything in it.', photo: true },
   { name: 'b', at: ['2026-12-13', '17:00'], text: 'Make me a meal plan for next week.' },
-  { name: 'c', at: ['2026-12-14', '20:00'], text: 'I cooked the chicken dish from the plan tonight and had a portion.' },
+  { name: 'c', at: ['2026-12-14', '20:00'], text: 'I cooked the chicken dish from the plan tonight and had a portion.', needsPlan: '2026-12-14' },
 ];
 
 // A fridge drawn with labelled shelves, in the shapes and words a photo of
@@ -266,6 +266,11 @@ async function main() {
       break;
     }
     const stamp = turn.at.join(' ');
+    // A dish from the plan means nothing without one: run blind, the coach writes the plan instead.
+    if (turn.needsPlan && !dry && !device.plans.some((p) => p.weekStart === turn.needsPlan)) {
+      console.log(`\n## ${turn.name}: skipped, no plan for the week of ${turn.needsPlan} (turn b made none)`);
+      continue;
+    }
     let photo = null;
     if (turn.photo) {
       photo = { id: `f${device.album.length + 1}`, day: turn.at[0], data: drawFridge() };

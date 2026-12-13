@@ -39,7 +39,8 @@ verdict due, quiet, check-in, intake done, breach)
   server runs the stateless checks on each call and returns "Accepted" or "Refused: <code> (hint)", so the model can
   fix a call in the same turn; the words after the last tool results are the message, and words written beside calls
   give way to them. A message past 1500 characters is cut after its last whole sentence, so the turn's changes are kept. The device still receives `{message, actions}` and checks every action again.
-- **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one) run on
+- **Models.** Turns triggered by `weekStart`, `verdictDue` or `intakeDone` (or a retry of one), and with `train7` a
+  message asking for a week of meals (`coach-kitchen.md`, "Models"), run on
   `claude-opus-5-5` at effort medium (`max_tokens` 16000); the rest on `claude-sonnet-5-5` at effort low
   (`max_tokens` 8000), all with adaptive thinking. At most 5 model calls and 3 web searches a turn, within 110 s for all of them (90 s with photos); the
   callable has 120 s and the device waits 125 s. A `breach` turn runs on Sonnet with at most 2 model calls in 25 s,

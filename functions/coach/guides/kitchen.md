@@ -27,13 +27,17 @@ A week's meals
 - Never a food they avoid or are allergic to, or one their way of eating (diet.way) rules out. When diet.avoid says
   anything, give avoid: each food it names as a plain term ("peanut", "mushroom"); the checks hold every name to them.
 - Fit what they will cook: diet.skill, the time on a weekday and at the weekend, the kit they have (diet.kit), who they
-  cook for (servings), whether they eat the same dish twice (diet.leftovers) and the budget. A dish that makes 2 to 4
-  servings, eaten again within 2 days as a leftover, saves cooking; one for later in the week is frozen, and a step says so.
+  cook for (servings), whether they eat the same dish twice (diet.leftovers) and the budget. A batch dish eaten again
+  within 2 days saves cooking; a portion for later in the week is frozen, and a step says so. A breakfast eaten every day
+  is one recipe with 7 servings, kept as it keeps (oats dry, yoghurt bought as the days need it).
 - Use what is in the kitchen first, what goes out of date soonest first, and buy little: the same ingredients across the
   week (one bag of spinach in three dishes, not three greens). Ordinary supermarket food, plainly named.
+- Write each recipe once. A meal eaten on several days (the same breakfast, a snack, a batch dish) is one cooked meal on
+  its first day with servings for every day it is eaten, and a leftover (slot, name, leftover: that first day) on each
+  later day. About 8 distinct recipes a week at most; a leftover uses nothing from the kitchen.
 - Each cooked meal: ingredients for the whole recipe in g, ml, item, tsp or tbsp; per, one serving's kcal, protein,
   carbohydrate, fat and fibre that agree (kcal close to 4 x protein + 4 x carbohydrate + 9 x fat + 2 x fibre); minutes of
-  active time; 3 to 6 short steps a beginner could follow.
+  active time; 3 to 6 steps of a few words each ("Roast the peppers 20 min at 200 C").
 - When an answer the plan needs is missing (skill, time, kit), plan for the plain case and ask the one that limits it most
   with ask_intake.
 - The result gives each day's totals: quote those. Your message is one short paragraph: the week's idea, the kcal and

@@ -62,6 +62,10 @@ full, as does `look_up kitchen`.
 | `kitchen_use` | `items` 1-30 of `{item: "i<n>", amount?, all?: true}`, `why?` <=200 | each item one of the request's (`no_item`), named once; exactly one of `amount` (above 0 to 100000, in the item's own unit) and `all` (`shape`); `amount` on an item with none is `no_amount` | Takes the amount off; at 0 or below, or `all`, the item is removed. An item gone since the request is `no_item`. |
 | `set_meal_plan` | `weekStart`, `kcal` 1200-6000, `why` <=400, `avoid?` 1-20 terms of 2-40, `days` 1-7 of `{day, kcal?, offTarget?: <=200, meals: 1-8}` | Plan checks, below | Replaces that week's plan from today on; past days keep what the stored plan had. Kitchen-wide, at most one plan a week. |
 
+**Models.** A message from an app with `train7` asking for a week of meals ("meal plan", "plan my meals", "meals for
+next week", "plan next week's food"; `MEAL_PLAN_ASK` in `coach_talk.js`), or a retry of one, runs on the plan model at
+effort medium with 16000 tokens, as a week's start does: a whole week in one call does not fit Sonnet's 8000.
+
 A **meal** is cooked, `{slot, time?, name, servings, per, minutes, ingredients, steps}`, or eaten from one cooked
 earlier in the same plan, `{slot, time?, name, leftover: day}`. `slot` is breakfast, lunch, dinner or snack; `time`
 HH:mm; `name` 1-60; `servings` 1-12, what the recipe makes; `per`, the figures for one serving, `kcal` 0-2500,
