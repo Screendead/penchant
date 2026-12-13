@@ -441,4 +441,8 @@ tokens and each fix 34 to 41 s. Their refusals were an ingredient over 5000 ml, 
 avoid term on coconut milk, and missed kcal on up to four days at once, each fixed by the next call; the guide and the
 shape and avoid hints now name the first three. Every accepted week held no allergen, child-food or milk word on the
 child's or the milk-free parent's meals, and none gave the child a snack: three family meals a day. Snacks are now the
-parent's number (above); TRIALS_PLACEHOLDER
+parent's number (above); with the 13-month-old set to 2, two trials (2026-12-13) were
+accepted within the turn at effort low: 227 s in 4 calls (27800 tokens out) and 146 s in 3 (17600), first calls 110
+and 101 s. Every day gave the child 3 family meals and 2 childOnly snacks (banana fingers, soft pear), written once and
+eaten as leftovers; no refusal was about the child (missed protein and kcal, `tbsp` as a stray ingredient key, an
+ingredient over 5000 ml).
