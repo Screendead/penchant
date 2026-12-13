@@ -129,6 +129,21 @@ class HouseholdInvite {
       utf8.encode('penchant:v1:household-invite:$hid:$inviteId');
 }
 
+/// The id of the fresh household [oldHid] moves to once one member remains.
+/// Derived from that member's journal key, so a move cut short finds the same
+/// household again, and nobody else, the member who left included, can
+/// create it first.
+String movedHouseholdId(JournalKey journalKey, String oldHid) => _id(
+  'penchant:v1:household-move-id:',
+  <int>[...journalKey.bytes, ...utf8.encode(oldHid)],
+);
+
+/// The id in the member's own account of a household document copied out
+/// when they leave, so a copy cut short and run again overwrites rather
+/// than duplicates.
+String copiedHouseholdDocId(String hid, String shelf, String id) =>
+    _id('penchant:v1:household-copy-id:', utf8.encode('$hid/$shelf/$id'));
+
 HouseholdKey _sized(Uint8List opened) {
   if (opened.length != HouseholdKey.length) {
     throw SealException(

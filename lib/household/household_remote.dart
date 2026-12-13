@@ -1,0 +1,489 @@
+// The household's documents as stored (docs/design/household.md, "Data"):
+// plaintext structure and opaque envelopes only. Nothing here seals or opens;
+// household_service.dart does, so this layer can be faked whole in tests.
+// The key sets written here must match firestore.rules' create and update
+// lists for households, their keys, summaries, kitchen items, meal plans and
+// invites.
+
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+const String householdsCollection = 'households';
+const String householdInvitesCollection = 'householdInvites';
+
+/// The shared collections under `households/{hid}`. Each document holds one
+/// file envelope under the household key and a plaintext `rev`.
+enum HouseholdShelf { kitchenItems, mealPlans }
+
+/// `households/{hid}/kitchenItems`: the collection part of a household
+/// document's seal context, so an envelope opens only at its own path.
+String householdShelfPath(String hid, HouseholdShelf shelf) =>
+    '$householdsCollection/$hid/${shelf.name}';
+
+/// Whether [collection] is a household shelf's path, not a personal
+/// collection: a write there is a transaction the SDK never queues.
+bool isHouseholdShelfPath(String collection) =>
+    collection.startsWith('$householdsCollection/');
+
+class HouseholdRecord {
+  const HouseholdRecord({
+    required this.hid,
+    required this.members,
+    required this.createdBy,
+    required this.keyID,
+    this.createdAt,
+    this.joinedWith,
+  });
+
+  final String hid;
+  final List<String> members;
+  final String createdBy;
+  final String keyID;
+
+  /// Null while the server has not stamped it.
+  final DateTime? createdAt;
+
+  /// The last invite a member joined with; null for a household nobody has
+  /// joined, so one member left after a join tells it apart from one still
+  /// waiting for its second.
+  final String? joinedWith;
+}
+
+class InviteRecord {
+  const InviteRecord({
+    required this.hid,
+    required this.sealedKey,
+    required this.createdBy,
+    required this.expiresAt,
+  });
+
+  final String hid;
+  final Uint8List sealedKey;
+  final String createdBy;
+  final DateTime expiresAt;
+}
+
+/// One shelf document: its id, its `rev`, its envelope and when it was first
+/// recorded.
+class SealedRecord {
+  const SealedRecord({
+    required this.id,
+    required this.rev,
+    required this.sealed,
+    required this.createdAt,
+  });
+
+  final String id;
+  final int rev;
+  final Uint8List sealed;
+  final DateTime? createdAt;
+}
+
+/// What a [HouseholdRemote.change] callback asks for.
+sealed class SealedChange {
+  const SealedChange();
+}
+
+class SealedDelete extends SealedChange {
+  const SealedDelete();
+}
+
+/// Creates the document at `rev` 1 with [createdAt], or replaces its
+/// envelope at `rev + 1` keeping the stored `createdAt`.
+class SealedPut extends SealedChange {
+  const SealedPut(this.sealed, {required this.createdAt});
+
+  final Uint8List sealed;
+  final DateTime createdAt;
+}
+
+/// Thrown inside a [HouseholdRemote.change] callback to give up without
+/// writing: the document moved on since the caller last read it.
+class HouseholdConflict implements Exception {
+  const HouseholdConflict(this.path);
+
+  final String path;
+
+  @override
+  String toString() => 'HouseholdConflict($path)';
+}
+
+abstract interface class HouseholdRemote {
+  /// The households [uid] is in, by `members array-contains`. At most one,
+  /// or two while a move to a fresh key is under way.
+  Stream<List<HouseholdRecord>> householdsOf(String uid);
+
+  Future<List<HouseholdRecord>> householdsOnce(String uid);
+
+  /// A new document id, as Firestore makes them.
+  String newId();
+
+  /// The household of only [HouseholdRecord.createdBy] and its wrap, in one
+  /// batch.
+  Future<void> create(HouseholdRecord household, {required Uint8List wrap});
+
+  /// Null when [uid] has no wrap in [hid].
+  Future<Uint8List?> wrap(String hid, String uid);
+
+  Future<void> putInvite(
+    String inviteId, {
+    required String hid,
+    required Uint8List sealedKey,
+    required String createdBy,
+    required DateTime expiresAt,
+  });
+
+  /// Null when no invite has that id: never made, used, or deleted.
+  Future<InviteRecord?> invite(String inviteId);
+
+  Future<void> deleteInvite(String inviteId);
+
+  /// One batch: [uid] added to the members, its wrap written, the invite
+  /// deleted. The rules refuse it unless the invite is live and names [hid].
+  Future<void> join({
+    required String hid,
+    required String uid,
+    required String inviteId,
+    required Uint8List wrap,
+  });
+
+  /// A member whose journal key changed: its wrap replaced and the invite
+  /// deleted, in one batch. Membership is unchanged.
+  Future<void> repair({
+    required String hid,
+    required String uid,
+    required String inviteId,
+    required Uint8List wrap,
+  });
+
+  /// One batch: [uid]'s wrap and summary deleted and [uid] removed from the
+  /// members. Only for a household with another member.
+  Future<void> leave({required String hid, required String uid});
+
+  /// The last member's way out: every shelf document and summary deleted in
+  /// small batches, then its own wrap and the household. Invites cannot be
+  /// listed, so live ones are left to expire.
+  Future<void> dissolve({required String hid, required String uid});
+
+  /// [shelf]'s documents, with ids from [fromId] on when given.
+  Stream<List<SealedRecord>> watch(
+    String hid,
+    HouseholdShelf shelf, {
+    String? fromId,
+  });
+
+  Future<List<SealedRecord>> list(String hid, HouseholdShelf shelf);
+
+  /// One transaction on `households/{hid}/{shelf}/{id}`: reads it, asks
+  /// [apply] what to write given what is there now (null leaves it as it
+  /// is; a [HouseholdConflict] thrown gives up), and writes it with `rev`
+  /// raised by one. [apply] may run more than once when the document changes
+  /// under it. Returns the `rev` written, or null when it deleted or left the
+  /// document. Needs a connection: the SDK never queues a transaction.
+  Future<int?> change(
+    String hid,
+    HouseholdShelf shelf,
+    String id,
+    Future<SealedChange?> Function(SealedRecord? current) apply,
+  );
+}
+
+/// Each delete under a household checks membership with one `get` of the
+/// household; the rules allow 20 access calls in a batch
+/// (firebase.google.com/docs/firestore/security/rules-conditions, "Access
+/// calls") and do not promise to cache repeats.
+const int householdDeleteBatch = 9;
+
+class FirestoreHouseholdRemote implements HouseholdRemote {
+  FirestoreHouseholdRemote(this._firestore);
+
+  final FirebaseFirestore _firestore;
+
+  DocumentReference<Map<String, dynamic>> _household(String hid) =>
+      _firestore.collection(householdsCollection).doc(hid);
+
+  DocumentReference<Map<String, dynamic>> _wrap(String hid, String uid) =>
+      _household(hid).collection('keys').doc(uid);
+
+  DocumentReference<Map<String, dynamic>> _summary(String hid, String uid) =>
+      _household(hid).collection('summaries').doc(uid);
+
+  DocumentReference<Map<String, dynamic>> _invite(String inviteId) =>
+      _firestore.collection(householdInvitesCollection).doc(inviteId);
+
+  CollectionReference<Map<String, dynamic>> _shelf(
+    String hid,
+    HouseholdShelf shelf,
+  ) => _household(hid).collection(shelf.name);
+
+  Query<Map<String, dynamic>> _mine(String uid) =>
+      _firestore.collection('households').where('members', arrayContains: uid);
+
+  @override
+  Stream<List<HouseholdRecord>> householdsOf(String uid) =>
+      _mine(uid).snapshots().map(_records);
+
+  @override
+  Future<List<HouseholdRecord>> householdsOnce(String uid) async =>
+      _records(await _mine(uid).get(const GetOptions(source: Source.server)));
+
+  List<HouseholdRecord> _records(QuerySnapshot<Map<String, dynamic>> s) =>
+      <HouseholdRecord>[
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> d in s.docs)
+          ?_record(d.id, d.data()),
+      ];
+
+  HouseholdRecord? _record(String hid, Map<String, dynamic> data) {
+    final Object? members = data['members'];
+    final Object? createdBy = data['createdBy'];
+    final Object? keyID = data['keyID'];
+    if (members is! List || createdBy is! String || keyID is! String) {
+      return null;
+    }
+    return HouseholdRecord(
+      hid: hid,
+      members: <String>[...members.whereType<String>()],
+      createdBy: createdBy,
+      keyID: keyID,
+      createdAt: _time(data['createdAt']),
+      joinedWith: switch (data['joinedWith']) {
+        final String s => s,
+        _ => null,
+      },
+    );
+  }
+
+  @override
+  String newId() => _firestore.collection(householdsCollection).doc().id;
+
+  @override
+  Future<void> create(HouseholdRecord household, {required Uint8List wrap}) {
+    final WriteBatch batch = _firestore.batch()
+      ..set(_household(household.hid), <String, Object?>{
+        'members': <String>[household.createdBy],
+        'createdBy': household.createdBy,
+        'createdAt': FieldValue.serverTimestamp(),
+        'keyID': household.keyID,
+      })
+      ..set(_wrap(household.hid, household.createdBy), _wrapFields(wrap));
+    return batch.commit();
+  }
+
+  Map<String, Object?> _wrapFields(Uint8List wrap) => <String, Object?>{
+    'wrapped': Blob(wrap),
+    'createdAt': FieldValue.serverTimestamp(),
+  };
+
+  @override
+  Future<Uint8List?> wrap(String hid, String uid) async {
+    final DocumentSnapshot<Map<String, dynamic>> doc = await _wrap(
+      hid,
+      uid,
+    ).get();
+    return switch (doc.data()?['wrapped']) {
+      final Blob b => b.bytes,
+      _ => null,
+    };
+  }
+
+  @override
+  Future<void> putInvite(
+    String inviteId, {
+    required String hid,
+    required Uint8List sealedKey,
+    required String createdBy,
+    required DateTime expiresAt,
+  }) => _invite(inviteId).set(<String, Object?>{
+    'hid': hid,
+    'sealedKey': Blob(sealedKey),
+    'createdBy': createdBy,
+    'createdAt': FieldValue.serverTimestamp(),
+    'expiresAt': Timestamp.fromDate(expiresAt),
+  });
+
+  @override
+  Future<InviteRecord?> invite(String inviteId) async {
+    final Map<String, dynamic>? data = (await _invite(
+      inviteId,
+    ).get(const GetOptions(source: Source.server))).data();
+    if (data == null) return null;
+    final Object? hid = data['hid'];
+    final Object? sealedKey = data['sealedKey'];
+    final Object? createdBy = data['createdBy'];
+    final DateTime? expiresAt = _time(data['expiresAt']);
+    if (hid is! String ||
+        sealedKey is! Blob ||
+        createdBy is! String ||
+        expiresAt == null) {
+      return null;
+    }
+    return InviteRecord(
+      hid: hid,
+      sealedKey: sealedKey.bytes,
+      createdBy: createdBy,
+      expiresAt: expiresAt,
+    );
+  }
+
+  @override
+  Future<void> deleteInvite(String inviteId) => _invite(inviteId).delete();
+
+  @override
+  Future<void> join({
+    required String hid,
+    required String uid,
+    required String inviteId,
+    required Uint8List wrap,
+  }) {
+    // The joiner cannot read the household until it is a member, so the
+    // members list grows by arrayUnion; the rules check the result is the
+    // old list plus this one uid.
+    final WriteBatch batch = _firestore.batch()
+      ..update(_household(hid), <String, Object?>{
+        'members': FieldValue.arrayUnion(<String>[uid]),
+        'joinedWith': inviteId,
+      })
+      ..set(_wrap(hid, uid), _wrapFields(wrap))
+      ..delete(_invite(inviteId));
+    return batch.commit();
+  }
+
+  @override
+  Future<void> repair({
+    required String hid,
+    required String uid,
+    required String inviteId,
+    required Uint8List wrap,
+  }) {
+    final WriteBatch batch = _firestore.batch()
+      ..set(_wrap(hid, uid), _wrapFields(wrap))
+      ..delete(_invite(inviteId));
+    return batch.commit();
+  }
+
+  @override
+  Future<void> leave({required String hid, required String uid}) {
+    final WriteBatch batch = _firestore.batch()
+      ..delete(_wrap(hid, uid))
+      ..delete(_summary(hid, uid))
+      ..update(_household(hid), <String, Object?>{
+        'members': FieldValue.arrayRemove(<String>[uid]),
+      });
+    return batch.commit();
+  }
+
+  @override
+  Future<void> dissolve({required String hid, required String uid}) async {
+    final List<DocumentReference<Map<String, dynamic>>> children =
+        <DocumentReference<Map<String, dynamic>>>[
+          for (final HouseholdShelf shelf in HouseholdShelf.values)
+            ...(await _shelf(hid, shelf).get()).docs.map((d) => d.reference),
+          ...(await _household(
+            hid,
+          ).collection('summaries').get()).docs.map((d) => d.reference),
+        ];
+    for (int i = 0; i < children.length; i += householdDeleteBatch) {
+      final WriteBatch batch = _firestore.batch();
+      for (final DocumentReference<Map<String, dynamic>> ref
+          in children.skip(i).take(householdDeleteBatch)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+    final WriteBatch last = _firestore.batch()
+      ..delete(_wrap(hid, uid))
+      ..delete(_household(hid));
+    await last.commit();
+  }
+
+  @override
+  Stream<List<SealedRecord>> watch(
+    String hid,
+    HouseholdShelf shelf, {
+    String? fromId,
+  }) {
+    final Query<Map<String, dynamic>> query = fromId == null
+        ? _shelf(hid, shelf)
+        : _shelf(
+            hid,
+            shelf,
+          ).where(FieldPath.documentId, isGreaterThanOrEqualTo: fromId);
+    return query.snapshots().map(_sealedRecords);
+  }
+
+  @override
+  Future<List<SealedRecord>> list(String hid, HouseholdShelf shelf) async =>
+      _sealedRecords(
+        await _shelf(hid, shelf).get(const GetOptions(source: Source.server)),
+      );
+
+  List<SealedRecord> _sealedRecords(QuerySnapshot<Map<String, dynamic>> s) =>
+      <SealedRecord>[
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> d in s.docs)
+          ?_sealedRecord(d.id, d.data()),
+      ];
+
+  SealedRecord? _sealedRecord(String id, Map<String, dynamic>? data) {
+    final Object? rev = data?['rev'];
+    final Object? sealed = data?['sealed'];
+    if (rev is! int || sealed is! Blob) return null;
+    return SealedRecord(
+      id: id,
+      rev: rev,
+      sealed: sealed.bytes,
+      createdAt: _time(data?['createdAt']),
+    );
+  }
+
+  @override
+  Future<int?> change(
+    String hid,
+    HouseholdShelf shelf,
+    String id,
+    Future<SealedChange?> Function(SealedRecord? current) apply,
+  ) {
+    final DocumentReference<Map<String, dynamic>> ref = _shelf(
+      hid,
+      shelf,
+    ).doc(id);
+    return _firestore.runTransaction<int?>((Transaction tx) async {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(ref);
+      final SealedRecord? current = snap.exists
+          ? _sealedRecord(id, snap.data())
+          : null;
+      final SealedChange? next = await apply(current);
+      switch (next) {
+        case null:
+          return null;
+        case SealedDelete():
+          if (snap.exists) tx.delete(ref);
+          return null;
+        case SealedPut(:final Uint8List sealed, :final DateTime createdAt):
+          if (!snap.exists) {
+            tx.set(ref, <String, Object?>{
+              'sealed': Blob(sealed),
+              'rev': 1,
+              'createdAt': Timestamp.fromDate(createdAt),
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+            return 1;
+          }
+          // A document whose rev will not read is left to fail the rules
+          // rather than be overwritten from nothing.
+          final int rev = (current?.rev ?? -1) + 1;
+          tx.update(ref, <String, Object?>{
+            'sealed': Blob(sealed),
+            'rev': rev,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          return rev;
+      }
+    });
+  }
+}
+
+DateTime? _time(Object? value) => switch (value) {
+  final Timestamp t => t.toDate(),
+  _ => null,
+};

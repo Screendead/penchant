@@ -1,9 +1,10 @@
 // Where the week's meals live (docs/fitness/coach-kitchen.md, "Storage"):
 // `mealPlans/{id}`, each one [MealPlan] sealed with the file envelope, beside
 // plaintext `ownerID` and `createdAt`, the plan's Monday at local midnight, so
-// the document says only which week it is for. A household would read by its
-// id instead and seal with its key (coach-kitchen.md, "Toward a household"):
-// [FirestoreMealPlanStore]'s sealer is that seam.
+// the document says only which week it is for. In a household
+// [mealPlanStoreProvider] gives the household's store instead
+// (lib/household/household_kitchen.dart): one plan a week at
+// `households/{hid}/mealPlans/{yyyy-MM-dd}`, sealed with the household key.
 
 import 'dart:async';
 import 'dart:convert';
@@ -15,12 +16,17 @@ import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_kitchen.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_remote.dart';
+import 'package:tracker/household/household_service.dart';
 import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 /// One plan written to document [id]: a new one when [creates], else in
@@ -160,6 +166,9 @@ Future<bool> settleMealPlan(
     changes: creates ? null : sent.id,
   );
   try {
+    if (isHouseholdShelfPath(sent.collection)) {
+      return await settleWrite(sent.done, onRejectedLater: report);
+    }
     await rejected.settle(sent, change.refused);
     return true;
   } on FirebaseException catch (e, stack) {
@@ -169,12 +178,27 @@ Future<bool> settleMealPlan(
   }
 }
 
-final Provider<MealPlanStore> mealPlanStoreProvider = Provider<MealPlanStore>(
-  (Ref ref) => FirestoreMealPlanStore(
-    FirebaseFirestore.instance,
-    ref.watch(sealerProvider),
-  ),
-);
+/// The person's own plans, or their household's while they are in one, as
+/// [kitchenStoreProvider] chooses.
+final Provider<MealPlanStore> mealPlanStoreProvider = Provider<MealPlanStore>((
+  Ref ref,
+) {
+  final FieldSealer? sealer = ref.watch(sealerProvider);
+  if (sealer == null) {
+    return FirestoreMealPlanStore(FirebaseFirestore.instance, null);
+  }
+  return switch (ref.watch(householdProvider)) {
+    AsyncData(value: NoHousehold()) => FirestoreMealPlanStore(
+      FirebaseFirestore.instance,
+      sealer,
+    ),
+    AsyncData(value: final HouseholdOpen open) => HouseholdMealPlanStore(
+      ref.watch(householdRemoteProvider),
+      open,
+    ),
+    _ => UnavailableKitchenStore(),
+  };
+});
 
 final mealPlansForUserProvider = StreamProvider.autoDispose
     .family<List<LoggedMealPlan>, ({String uid, DateTime since})>(
