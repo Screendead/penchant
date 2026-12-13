@@ -16,7 +16,7 @@ const {
 const { READS, Reading, SYSTEM, askedFor, preload, readTools, systemFor } = require('./coach/guides.js');
 const {
   COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PLACES, SLOTS, WHO, kitchenReads, kitchenRefusal, kitchenView,
-  usesTrain8,
+  planShapeHint, usesTrain8,
 } = require('./coach/kitchen.js');
 
 // Chat on Sonnet; the week's plan, the verdict and a week of meals on Opus.
@@ -29,6 +29,10 @@ const PLAN_TRIGGERS = ['weekStart', 'verdictDue', 'intakeDone'];
 const DAILY_CAP = 60;
 const MAX_TOKENS = 8000;
 const PLAN_MAX_TOKENS = 16000;
+// A week of meals for a household: two people's portions over the same
+// dishes ran out at 16000 in a trial (2026-12-13). At Opus's ~110 tokens a
+// second, 20000 still ends inside MEAL_PLAN_TURN_BUDGET_MS.
+const HOUSEHOLD_PLAN_MAX_TOKENS = 20000;
 // Model calls in one turn: actions, their results, the message; a search
 // that pauses takes another.
 const MAX_ROUNDS = 5;
@@ -2007,7 +2011,7 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
   const opus = model === PLAN_MODEL;
   return {
     model,
-    max_tokens: opus ? PLAN_MAX_TOKENS : MAX_TOKENS,
+    max_tokens: !opus ? MAX_TOKENS : input.household != null && asksMealPlan(input) ? HOUSEHOLD_PLAN_MAX_TOKENS : PLAN_MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: opus ? 'medium' : 'low' },
     system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],
@@ -2094,7 +2098,11 @@ function hintFor(why, a, menu, context) {
   if (isObject(a) && KITCHEN_TYPES.includes(a.type)) {
     if (why === 'needs_update' && usesTrain8(a)) return 'their app is older and cannot keep a household\'s plan: plan for them alone, or tell them to update the app';
     if (why === 'needs_update') return 'their app is older and cannot keep the kitchen or a meal plan: tell them to update the app';
-    if (why === 'shape') return train8(context) ? WORDS8[a.type] ?? WORDS7[a.type] : WORDS7[a.type];
+    if (why === 'shape') {
+      const words = train8(context) ? WORDS8[a.type] ?? WORDS7[a.type] : WORDS7[a.type];
+      const part = a.type === 'set_meal_plan' ? planShapeHint(a) : null;
+      return part ? `${part}. ${words}` : words;
+    }
     const found = context.now ? kitchenRefusal(a, dayOf(context.now.date), context) : null;
     if (found?.[0] === why) return found[1];
   }

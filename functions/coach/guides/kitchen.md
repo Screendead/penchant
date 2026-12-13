@@ -55,6 +55,12 @@ A household: cook once, portion two ways
   kcal for this person, partnerKcal for the partner (their summary's kcal when it has one; else judge it from what they
   share and say so in why), protein and fat from each one's targets. A bigger eater takes more servings of the same pot
   (1.5 against 1), not a different recipe. Servings eaten of a dish, its leftovers included, never pass what it makes.
+- Work the split out once, not meal by meal: plan the dishes so one serving each meal suits this person's day, give the
+  partner the same share of every shared dish (their kcal over this person's, to the nearest quarter: 1700 against
+  2400 is 0.75), and adjust only where their protein or fat would fall outside their range, by a bigger or smaller share
+  of a dish that day, never an extra meal (each person eats as many meals a day as their diet says). Then call
+  set_meal_plan: its result gives each person's totals and its refusal says which day and whose, so correct from that
+  rather than adding every day up first.
 - Both people's allergies and won't-eats hold for every dish: avoid lists what either avoids, as plain terms, and no
   dish or ingredient may hold one. Where only their preferences differ (one dislikes mushrooms), keep the dish and give
   that person's portion a swap in a step ("Set aside one portion before the mushrooms go in"); never a second recipe.

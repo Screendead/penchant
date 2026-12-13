@@ -1267,3 +1267,18 @@ test('a household plan is answered with each person\'s totals, and cooked once a
   assert.match(again, /^Refused: already_cooked \(marked cooked earlier in this turn/);
   assert.match(over, /^Accepted\. Left: Chicken thighs used up/);
 });
+
+test('a household plan refused for its shape says which part, so one more call fixes it', () => {
+  const { planShapeHint } = require('./coach/kitchen.js');
+  const plan = sharedPlan();
+  assert.equal(planShapeHint(plan), null);
+  const odd = JSON.parse(JSON.stringify(plan));
+  odd.days[0].meals[0].portions.partner.servings = 0.7;
+  assert.match(planShapeHint(odd), /^Greek yoghurt, oats and berries on 2026-12-14: portions is .* in quarters/);
+  const cook = JSON.parse(JSON.stringify(plan));
+  cook.days[0].meals[1].cook = 'everyone';
+  assert.match(planShapeHint(cook), /cook is you, partner or both/);
+  const ctx = { caps: T8, kitchen: fixture.train8.request.kitchen, household: fixture.train8.request.household, now: fixture.now };
+  const got = talk.checkTurnReply({ message: 'Done.', actions: [odd] }, fixture.menu, fixture.now, ctx);
+  assert.deepEqual(got.actions, ['shape']);
+});

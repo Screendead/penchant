@@ -141,6 +141,43 @@ function planReads(a) {
   return Array.isArray(a.days) && a.days.length >= 1 && a.days.length <= PLAN.maxDays && a.days.every(dayReads);
 }
 
+// The first part of a set_meal_plan that is out of its bounds, in words, so
+// a refused plan is fixed in one more call; null when none is found here.
+function planShapeHint(a) {
+  if (!isObject(a)) return null;
+  const extra = Object.keys(a).filter((k) => !['type', 'weekStart', 'kcal', 'partnerKcal', 'why', 'avoid', 'days'].includes(k));
+  if (extra.length) return `no field ${extra.join(', ')}`;
+  if (dayOf(a.weekStart) == null) return 'weekStart is a yyyy-MM-dd Monday';
+  if (!kcalReads(a.kcal)) return `kcal is a whole number from ${PLAN.minKcal} to ${PLAN.maxKcal}`;
+  if (a.partnerKcal !== undefined && !kcalReads(a.partnerKcal)) return `partnerKcal is a whole number from ${PLAN.minKcal} to ${PLAN.maxKcal}`;
+  if (a.why != null && textIn(a.why, PLAN.why) == null) return `why is one line of up to ${PLAN.why} characters`;
+  if (a.avoid != null && !(Array.isArray(a.avoid) && a.avoid.length >= 1 && a.avoid.length <= PLAN.maxAvoid &&
+    a.avoid.every((t) => textIn(t, PLAN.avoidMax, PLAN.avoidMin) != null))) {
+    return `avoid is 1 to ${PLAN.maxAvoid} terms of ${PLAN.avoidMin} to ${PLAN.avoidMax} characters`;
+  }
+  if (!Array.isArray(a.days) || a.days.length < 1 || a.days.length > PLAN.maxDays) return `days is 1 to ${PLAN.maxDays} days`;
+  for (const d of a.days) {
+    const day = isObject(d) && typeof d.day === 'string' ? d.day : 'a day';
+    if (!isObject(d) || !Array.isArray(d.meals) || d.meals.length < 1 || d.meals.length > PLAN.maxMeals) return `${day}: 1 to ${PLAN.maxMeals} meals`;
+    for (const m of d.meals) {
+      if (mealReads(m)) continue;
+      const name = isObject(m) && typeof m.name === 'string' ? m.name : 'a meal';
+      if (isObject(m) && m.portions !== undefined && !portionsReads(m.portions)) {
+        return `${name} on ${day}: portions is {you: {servings}, partner: {servings}}, each above 0 to ${PLAN.maxServings} in quarters (0.25, 0.5, 0.75, 1, 1.25...)`;
+      }
+      if (isObject(m) && m.leftover != null && m.cook !== undefined) return `${name} on ${day}: a leftover takes no cook`;
+      if (isObject(m) && m.cook !== undefined && !COOKS.includes(m.cook)) return `${name} on ${day}: cook is you, partner or both`;
+      if (isObject(m) && m.per !== undefined && figuresRead(m.per) == null) {
+        return `${name} on ${day}: per is all five of kcal, proteinG, carbG, fatG and fibreG, each within its bound`;
+      }
+      return `${name} on ${day}: a cooked meal has slot, name, whole servings 1 to ${PLAN.maxServings}, per, minutes, ` +
+        `1 to ${PLAN.maxIngredients} ingredients and ${PLAN.minSteps} to ${PLAN.maxSteps} steps; a leftover has slot, time, name and leftover only`;
+    }
+    if (!dayReads(d)) return `${day}: day is a date, kcal ${PLAN.minKcal} to ${PLAN.maxKcal}, offTarget one line of up to ${PLAN.offTarget}`;
+  }
+  return null;
+}
+
 // Whether the action's fields are all in their bounds (CoachAction.read).
 function kitchenReads(a) {
   switch (a.type) {
@@ -645,6 +682,6 @@ function kitchenBrief(kitchen, today) {
 
 module.exports = {
   COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS, WHO,
-  avoidSays, holdsTerm, householdWords, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, kitchenView, plansWords,
+  avoidSays, holdsTerm, householdWords, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, kitchenView, planShapeHint, plansWords,
   totalOf, usesTrain8,
 };
