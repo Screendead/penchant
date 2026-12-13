@@ -458,10 +458,11 @@ void main() {
     late FakeHouseholdRemote remote;
     late HouseholdOpen alice;
     late HouseholdOpen bob;
+    late HouseholdService service;
 
     setUp(() async {
       remote = FakeHouseholdRemote();
-      final HouseholdService service = HouseholdService(
+      service = HouseholdService(
         remote,
         aes128: AesGcm.with128bits(),
         aes256: AesGcm.with256bits(),
@@ -548,6 +549,53 @@ void main() {
         await cookInHousehold(remote, alice, cook('alice')),
         'already_cooked',
       );
+      expect(await rice(), 700);
+    });
+
+    test('a mark the reply\'s own plan write already carries counts as this '
+        'cook\'s, though the stored mark keeps only milliseconds', () async {
+      final DateTime at = _now.add(const Duration(microseconds: 123456));
+      await service.changeMealPlan(alice, _monday, (MealPlan? p) {
+        final PlanDay day = p!.dayOf(_monday)!;
+        return MealPlan(
+          weekStart: p.weekStart,
+          kcal: p.kcal,
+          why: p.why,
+          avoid: p.avoid,
+          kcals: p.kcals,
+          at: p.at,
+          days: <PlanDay>[
+            for (final PlanDay d in p.days)
+              d != day
+                  ? d
+                  : PlanDay(
+                      day: d.day,
+                      kcal: d.kcal,
+                      offTarget: d.offTarget,
+                      meals: <PlannedMeal>[
+                        for (final PlannedMeal m in d.meals)
+                          m.slot == MealSlot.lunch
+                              ? m.copyWith(
+                                  made: () => MealMade(at: at, by: 'alice'),
+                                )
+                              : m,
+                      ],
+                    ),
+          ],
+        );
+      });
+      final CookWrite own = CookWrite(
+        slot: (
+          week: _monday,
+          day: _monday,
+          slot: MealSlot.lunch,
+          name: 'Chicken and rice',
+        ),
+        uses: const <String, double?>{'rice': 300},
+        by: 'alice',
+        at: at,
+      );
+      expect(await cookInHousehold(remote, alice, own), isNull);
       expect(await rice(), 700);
     });
 

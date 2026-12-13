@@ -105,7 +105,10 @@ Future<String?> cookInHousehold(
       return const <ShelfDoc, SealedChange>{};
     }
     final MealMade? made = day.meals[at].made;
-    if (made != null && !(made.by == c.by && made.at == c.at)) {
+    // A stored mark keeps milliseconds; the device clock gives microseconds.
+    if (made != null &&
+        !(made.by == c.by &&
+            made.at.millisecondsSinceEpoch == c.at.millisecondsSinceEpoch)) {
       refused = 'already_cooked';
       return const <ShelfDoc, SealedChange>{};
     }
