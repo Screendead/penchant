@@ -239,9 +239,11 @@ class _InvitePageState extends ConsumerState<InvitePage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(width: DialSpace.s),
-                Text(
-                  HouseholdCopy.waiting,
-                  style: TextStyle(color: colors.muted),
+                Flexible(
+                  child: Text(
+                    HouseholdCopy.waiting,
+                    style: TextStyle(color: colors.muted),
+                  ),
                 ),
               ],
             ),
