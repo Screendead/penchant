@@ -2221,10 +2221,11 @@ describe('coachMessages', () => {
   });
 });
 
-// Train's food log, weigh-ins, kitchen, meal plans and the photos sent to its
-// coach: the file envelope at five sizes; all may be replaced but a photo.
+// Train's food log, weigh-ins, food shops, kitchen, meal plans and the photos
+// sent to its coach: the file envelope at five sizes; all may be replaced but
+// a photo.
 for (const [name, bucket, updates] of [
-  ['meals', 16384, true], ['weighIns', 4096, true], ['kitchenItems', 4096, true], ['mealPlans', 262144, true],
+  ['meals', 16384, true], ['weighIns', 4096, true], ['foodSpend', 4096, true], ['kitchenItems', 4096, true], ['mealPlans', 262144, true],
   ['coachPhotos', 524288, false],
 ]) {
   describe(name, () => {
