@@ -61,7 +61,7 @@ abstract final class ChildrenWords {
   static const String ml = 'About how much a day, in ml';
   static const String plant = 'Which drink';
   static const String eating = 'Eating';
-  static const String texture = 'FoodTexture';
+  static const String texture = 'Texture';
   static const String supplements = 'Supplements';
   static const String supplementsHint = 'Vitamin D drops';
   static const String dislikes = 'Dislikes';
