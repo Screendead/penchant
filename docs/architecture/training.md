@@ -636,7 +636,7 @@ sign-out or a change of account. Once signed in, past the lock and the key, and 
 verified email it opens Account Settings, without Train set up it opens Train, and in an emulator build it stays put,
 each saying nothing was sent. The words are never logged.
 
-**Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`). 110 questions in
+**Intake** (`lib/train/coach/intake_bank.dart`, `lib/train/intake/`, `test/train_intake_test.dart`). 112 questions in
 15 sections, one section to a full-screen page, every question skippable, each answer saved as given into
 `coachState`'s `intake` through `IntakeStore`, and a last page listing every answer with the "Let the coach run my
 plan" switch. Routes `/train/intake`, `/train/intake/now` (the 8-week "where you are now" re-ask, and the answers the
@@ -648,28 +648,42 @@ keeps at most 8 (older builds cut there), wider lists going in sibling questions
 year; `askedIn` lists only those (or all with `all: true`), and the page filters against the draft, so answering
 `body.sex` shows or hides its neighbours at once. `body.pregnancy`, `body.menopause` and `body.cycle` are never asked
 of someone who answered Male; pregnancy only at 55 or under, menopause from 35 and not while pregnant, the cycle not
-while pregnant or past the menopause; an unanswered sex hides nothing, and an unknown age asks both. An answer whose
+while pregnant or past the menopause; an unanswered sex hides nothing, and an unknown age asks both. `body.feeding`
+(only breast milk, partly, no; re-asked every 8 weeks) and `body.babyMonths` are asked only after "I had a baby in the
+last year"; `intakeBabyWeeks` ages the months by the time since they were given. An answer whose
 question no longer applies stays on the device, is not sent, and is ignored by the readers (`intakePregnant`,
 `intakeOnHrMeds`, `intakeMenopause`, `intakeChoice` and others). What the answers change on the device: weight,
 resting heart rate, kit, days and time update the profile; pregnancy and a heart-rate-limiting medicine change the
-default bounds; the style answers set what a miss costs; goal, height, meals, way of eating, pregnancy and the
-menopause shape the meal guide. **Suggested answers** (`intake_prefill.dart`, pure; `intake_suggestions_provider.dart`
+default bounds; the style answers set what a miss costs; goal, height, meals, way of eating, pregnancy, breastfeeding
+and the menopause shape the meal guide. **Suggested answers** (`intake_prefill.dart`, pure; `intake_suggestions_provider.dart`
 reads): each time the intake opens it reads Health (weight, height, resting heart rate, steps, sleep, two years of
 workouts) and the last 4 weeks of the habit log on the device, whatever the switches, and keeps the result in memory
 only. A suggested answer shows filled with its source beneath; Next accepts what a page still shows, and a touched
 question drops its suggestion, so nothing is saved or sent unaccepted. The answers page shows the data beside a
 factual answer it differs from noticeably (`prefillDisagrees`), or beside one skipped, with Use this.
 
-**Meal guide** (`lib/train/nutrition.dart`, `lib/train/home/eating_page.dart`; evidence §6.2). `nutritionFor(profile,
-strengthDay:, intake:)` sets the day's protein in g/kg by goal, then splits it over `diet.meals`. The goal
-(`nutritionGoalOf`) comes from `goals.look`: losing fat is lose, or lose slowly with getting stronger or building
-muscle; building muscle alone is gain; anything else keeps. Energy and weekly-weight lines follow the goal; pregnancy
-drops the deficit, the weight target and creatine; feeding a baby adds 300 to 500 kcal; a vegan diet adds B12 and
-sources by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. At most 10
-lines. The coach's request and Food's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
-lines) both get the guide for the person's answers. `NutritionGuide.taken` ties the creatine and B12 lines to their
-nutrients; under each, `EatingPage` shows what today's food log holds of it, which only the coach records
-(`docs/fitness/coach-food-photos.md`, "Supplements").
+**Meal guide** (`lib/train/nutrition.dart`, `lib/train/home/eating_page.dart`, `lib/train/food/ui/guide_why.dart`;
+evidence §6.1 items 26–32 and §6.2; `docs/fitness/diet-evidence-2026-12.md`). `nutritionFor(profile, strengthDay:,
+intake:)` returns `GuideItem`s, at most 10, the protein first: each says what to do (`what`), why for this person with
+the figures it was worked from (`why`: "1.2–1.6 g per kg for health × your 62 kg, plus 20 g for the milk you make";
+"65 kg (a stand-in…)" without a weight), what it does, what it won't do, and how strong the evidence is, each at most
+300 characters. The goal (`nutritionGoalOf`) comes from `goals.look`: losing fat is lose, or lose slowly with getting
+stronger or building muscle; building muscle alone is gain; anything else keeps. Protein in g/kg: 1.6 floor and
+1.85–2.15 for any goal but keep, 1.2–1.6 for keep (Phillips 2016, not the athletes' 1.4–2.0) and over 65, 1.2–1.6 losing
+fat with a BMI of 30 or more, menopause tops at 2.2, pregnancy floors 1.2 and 1.5 late. Breastfeeding (`body.feeding`):
+floor at least 1.3, aim plus 20 g in the first six months, 15 after, 10 when partly; losing fat alone while
+breastfeeding takes 1.2–1.6 plus that (judgement). Energy follows the goal; breastfeeding adds about 500 kcal (400 after
+six months, 250 partly), a deficit is at most 500 kcal and waits for 6 weeks, and the weekly loss is at most 0.5 kg.
+Breastfeeding brings one item for vitamin D, iodine and DHA (saying creatine is left out and why) and a 200 mg caffeine
+cap, as pregnancy does; creatine shows only when neither applies and feeding is not unknown: a baby in the last year
+with no feeding answer leaves it out and asks. A vegan diet adds B12 (a vegetarian too while breastfeeding) and sources
+by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. The coach's request
+carries the items (`meals.items`, coach-contract.md); Food's "Eating to match" (`EatingPage`) shows each item's
+sentence (`NutritionGuide.lines`) under the day's protein. "Why 95–120 g?" under the protein aim, on that page and on
+the Day view's energy card (`GuideWhyLink`), opens `GuideWhyPage`: the protein item's reasons in full, then every other
+item with its own, and for an unanswered feeding question an Answer it button to the answers page.
+`NutritionGuide.taken` ties the creatine and B12 items to their nutrients; under each, `EatingPage` shows what today's
+food log holds of it, which only the coach records (`docs/fitness/coach-food-photos.md`, "Supplements").
 
 **Food page** (`lib/train/food/ui/`, `/train/food`). The app's Food place (`today-and-trends.md`, The shell), also opened on a day by Today's
 line of figures and a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food

@@ -90,7 +90,7 @@ void main() {
 
   group('the bank', () {
     test('has about 90 questions in every section, ids stable and unique', () {
-      expect(intakeBank.length, inInclusiveRange(85, 110));
+      expect(intakeBank.length, inInclusiveRange(85, 120));
       final Set<String> ids = <String>{};
       for (final IntakeQuestion q in intakeBank) {
         expect(ids.add(q.id), isTrue, reason: q.id);
@@ -758,7 +758,8 @@ void main() {
         expect(find.text(IntakePage.answersTitle), findsWidgets);
         expect(find.text('Get fit for a trek'), findsOne);
         expect(
-          find.text(IntakePage.counts(1, intakeBank.length - 1, 0)),
+          // The feeding questions wait for a baby in the last year.
+          find.text(IntakePage.counts(1, intakeBank.length - 3, 0)),
           findsOne,
         );
 

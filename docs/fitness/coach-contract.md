@@ -331,7 +331,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `ledger` | the last 28 days' entries: `{ref, title, status}` (kept, partial, missed, owed, excused, writtenOff, madeUp), and every open owed entry |
 | `stats` | `CoachStats`: standing points and level, its change this week, current and longest streak, sessions and minutes this week and last, done share over 4 weeks, owed count, moves in 14 days, medals in 14 days, `nextMedals` |
 | `records` | the last 8 verdicts `{week, grade}`, the last 4 commendation titles, open purchase suggestions, pending check-ins |
-| `meals` | the last 7 days of `MealRecord`, and the meal guide's lines (`nutritionFor` with the intake) |
+| `meals` | the last 7 days of `MealRecord`, and the meal guide (`nutritionFor` with the intake): from this build `items`, at most 10 `{what, why?, does?, wont?, evidence?}` of at most 300 characters each, the brief writing each item with its reasons; older builds sent `guide`, the sentences alone, which the brief still reads. Optional and the same for every app, so it needs no capability: an older app never sends it and the function deploys first. The fixture's `mealItems.request` is this build's |
 | `chat` | the last 20 messages `{role, at: "yyyy-MM-dd HH:mm", text}`, each cut to 1000 chars |
 | `refused`, `applied` | the last turn's refused actions, and its applied ones with their summaries |
 | `commitments` | the newest 20: `{id, what, made, by, measure, target, have, status}` |
@@ -659,8 +659,10 @@ Each Claude feature is off by default or sent only on a tap. The coach keeps to 
   `schedule.days` and `schedule.time` reach the profile through `saveTrainingProfile`.
 - **What the answers change on the device:** the profile (above); the default bounds (`body.pregnancy` pregnant,
   `health.hrMeds` yes; Bounds); what a miss costs (Ledger, below); the meal guide (`goals.look`, `body.height`,
-  `diet.meals`, `diet.way`, pregnancy and the menopause; `docs/fitness/evidence.md` §6.2). Everything else is for the
-  coach alone.
+  `diet.meals`, `diet.way`, pregnancy, `body.feeding` and `body.babyMonths`, and the menopause;
+  `docs/fitness/evidence.md` §6.2). Everything else is for the coach alone. No action sets a bank answer: what the
+  person says in the chat (breastfeeding, a way of eating) the coach acts on at once and keeps with `remember`, and
+  `mark_stale` brings back an answer it contradicts; the device's guide follows the answer once given.
 
 ## Ledger, owed, rewards and standing (types in `lib/train/coach/rewards.dart`)
 
