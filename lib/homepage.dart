@@ -25,15 +25,15 @@ import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/body/weigh_in_sheet.dart';
 import 'package:tracker/train/coach/coach_place.dart';
+import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/food/ui/food_sheet.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_providers.dart';
-import 'package:tracker/train/home/plan_place.dart';
 import 'package:tracker/train/home/train_host.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/home/train_shell.dart';
+import 'package:tracker/train/home/training_place.dart';
 import 'package:tracker/train/home/workout_sheet.dart';
-import 'package:tracker/train/progress/progress_place.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/ui/train_scaffold.dart';
 import 'package:tracker/vice_tracker.dart';
@@ -109,8 +109,8 @@ class _HomepageState extends ConsumerState<Homepage> {
       bucket: tabState,
       child: ViceTracker(focusNode: _focus[place]!),
     ),
-    TrainPlace.plan => PlanPlace(shell: shell),
-    TrainPlace.progress => ProgressPlace(shell: shell),
+    TrainPlace.training => TrainingPlace(shell: shell),
+    TrainPlace.food => FoodPage(shell: shell),
     TrainPlace.coach => CoachPlace(shell: shell),
   };
 

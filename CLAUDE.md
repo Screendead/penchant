@@ -265,7 +265,7 @@ workouts Train's watch app runs.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
 types. Comparisons share the page's false-discovery family.
 
-**Today and Trends** (`today-and-trends.md`). `Homepage` is the shell: Today, Plan, Progress, Coach and one Log button in
+**Today and Trends** (`today-and-trends.md`). `Homepage` is the shell: Today, Training, Food, Coach and one Log button in
 a bar, or a rail from 840 pt, hidden places mounted and inert; go to one with `showPlace`. `ViceTracker` is Today: the Day
 Dial (`lib/widgets/day_dial.dart`, pure geometry in `lib/data/dial_layout.dart`) with meals and sessions in ink on its rim
 (colour means habits only), the day's line, tally tiles, the session card, and `TrendsStrip`, which opens `TrendsSheet`; a

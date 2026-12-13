@@ -751,7 +751,7 @@ class MockPlan extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final TrainColors train = TrainColors.of(context);
     return TrainScaffold(
-      place: TrainPlace.plan,
+      place: TrainPlace.training,
       subtitle: 'Week 6 of 16 · your coach wrote this week',
       onSettings: () {},
       children: <Widget>[
@@ -992,7 +992,7 @@ class MockProgress extends StatelessWidget {
     final TrainColors train = TrainColors.of(context);
     final DialColors dial = DialColors.of(context);
     return TrainScaffold(
-      place: TrainPlace.progress,
+      place: TrainPlace.training,
       subtitle: 'Since you started on 2 November',
       onSettings: () {},
       children: <Widget>[

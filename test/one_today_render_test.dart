@@ -45,6 +45,8 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/food/ui/food_page.dart' show FoodTab;
+import 'package:tracker/train/home/train_place.dart' show TrainingView;
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
@@ -313,6 +315,9 @@ final CoachState _settled = CoachState(
 
 const Size _phone = Size(390, 844);
 const Size _mac = Size(1280, 800);
+const Size _rail = Size(1180, 820);
+// iOS's largest accessibility size, about 310% of the default.
+const double _largest = 3.1;
 
 class _Scene {
   const _Scene({
@@ -418,6 +423,16 @@ Future<void> _openTrends(WidgetTester tester) async {
   await tester.ensureVisible(find.byType(TrendsStrip));
   await _settle(tester);
   await tester.tap(find.byType(TrendsStrip));
+  await _settle(tester);
+}
+
+Future<void> _toProgress(WidgetTester tester) async {
+  await tester.tap(find.text(TrainingView.progress.label));
+  await _settle(tester);
+}
+
+Future<void> _toFoodTrends(WidgetTester tester) async {
+  await tester.tap(find.text(FoodTab.trends.label));
   await _settle(tester);
 }
 
@@ -539,10 +554,28 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'trends': const _Scene(then: _openTrends, looks: Brightness.values),
   'menu': const _Scene(then: _openMenu),
   'menu-mac': const _Scene(size: _mac, then: _openMenu),
-  'plan': const _Scene(place: TrainPlace.plan, looks: Brightness.values),
-  'plan-new': const _Scene(place: TrainPlace.plan, trained: false),
-  'plan-mac': const _Scene(place: TrainPlace.plan, size: _mac),
-  'progress': const _Scene(place: TrainPlace.progress),
+  'plan': const _Scene(place: TrainPlace.training, looks: Brightness.values),
+  'plan-new': const _Scene(place: TrainPlace.training, trained: false),
+  'plan-mac': const _Scene(place: TrainPlace.training, size: _mac),
+  'plan-largest': const _Scene(place: TrainPlace.training, scale: _largest),
+  'plan-320': const _Scene(place: TrainPlace.training, size: Size(320, 568)),
+  'progress': const _Scene(
+    place: TrainPlace.training,
+    then: _toProgress,
+    looks: Brightness.values,
+  ),
+  'food': const _Scene(place: TrainPlace.food, looks: Brightness.values),
+  'food-empty': const _Scene(
+    place: TrainPlace.food,
+    fed: false,
+    looks: Brightness.values,
+  ),
+  'food-largest': const _Scene(place: TrainPlace.food, scale: _largest),
+  'food-320': const _Scene(place: TrainPlace.food, size: Size(320, 568)),
+  'food-trends': const _Scene(place: TrainPlace.food, then: _toFoodTrends),
+  'food-1180': const _Scene(place: TrainPlace.food, size: _rail),
+  'food-mac': const _Scene(place: TrainPlace.food, size: _mac),
+  'today-1180': const _Scene(size: _rail, looks: Brightness.values),
   'coach': _Scene(
     place: TrainPlace.coach,
     coach: _owing(_p),

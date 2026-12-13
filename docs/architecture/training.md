@@ -6,7 +6,7 @@ session with the coach called only when one breaks. There is no safety screen, d
 (Jack, 2026-12-08 and 2026-12-09). Every rule and number of the training itself comes from `docs/fitness/evidence.md`
 (cited by section in the code); `docs/fitness/coach-contract.md` is the interface between the device, the coach's
 server and the stored data. Train's look (palette, numerals, motion, the kit of components) is the "Train" section of
-`design.md`. It has no area of its own: Plan, Progress and Coach are places of the app, beside Today (`today-and-trends.md`,
+`design.md`. It has no area of its own: Training (its Plan and Progress views), Food and Coach are places of the app, beside Today (`today-and-trends.md`,
 The shell).
 
 **What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its
@@ -545,8 +545,8 @@ never sent); every applied action except a verdict, commendation or `decide` lea
 shown as Undo while it lives (plan changes until midnight, others 7 days) and nothing it made has changed since;
 undoing writes the event "Undid: ..." that the coach reads next turn. A purchase line has Copy link.
 
-**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Plan,
-Progress or Coach is an open (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
+**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Training
+or Coach is an open (Food stays calm, as Today does: `TrainPlace.ofTraining`) (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
 anything to the coach or counts as contact with it: on launch, on resume and at midnight `closeDays` only closes days, so
 that what is owed is true, and a medal it finds waits for a place of training. An open closes the
 days since the last open into the ledger and stores new medals and the high-water marks in one `coachState`
@@ -666,13 +666,13 @@ strengthDay:, intake:)` sets the day's protein in g/kg by goal, then splits it o
 muscle; building muscle alone is gain; anything else keeps. Energy and weekly-weight lines follow the goal; pregnancy
 drops the deficit, the weight target and creatine; feeding a baby adds 300 to 500 kcal; a vegan diet adds B12 and
 sources by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. At most 10
-lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
+lines. The coach's request and Food's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
 lines) both get the guide for the person's answers. `NutritionGuide.taken` ties the creatine and B12 lines to their
 nutrients; under each, `EatingPage` shows what today's food log holds of it, which only the coach records
 (`docs/fitness/coach-food-photos.md`, "Supplements").
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures and
-a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
+**Food page** (`lib/train/food/ui/`, `/train/food`). The app's Food place (`today-and-trends.md`, The shell), also opened on a day by Today's
+line of figures and a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
 and the coach (Jack, 2026-12-11, round 27 call 1B). Three views. *Day*
 (`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
 habits it counted as, each opening its one editor, `changeMealFood`, which holds the meal's only delete; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share

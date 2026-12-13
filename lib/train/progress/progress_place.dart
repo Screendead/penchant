@@ -12,6 +12,7 @@ import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/body/weight_page.dart';
 import 'package:tracker/train/coach/rewards.dart';
+import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
@@ -40,7 +41,7 @@ bool _largeText(BuildContext context) =>
 
 String _oneDecimal(double v) => v.toStringAsFixed(1);
 
-/// Train's Progress place: standing with its meter, the totals, the trends,
+/// Training's Progress: standing with its meter, the totals, the trends,
 /// the medals, and the history week by week, each session opening its
 /// detail.
 class ProgressPlace extends ConsumerStatefulWidget {
@@ -189,7 +190,8 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
     return NotificationListener<ScrollNotification>(
       onNotification: _scrolled,
       child: TrainScaffold(
-        place: TrainPlace.progress,
+        place: TrainPlace.training,
+        tabs: const TrainingTabs(),
         subtitle: started == null || started.isAfter(today)
             ? null
             : 'Since you started on '
