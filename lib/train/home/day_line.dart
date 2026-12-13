@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
@@ -81,7 +79,7 @@ class DayLine extends ConsumerWidget {
                 spoken: spoken,
               ),
         ];
-    void open() => unawaited(FoodPage.open(context, day: day));
+    void open() => FoodPage.open(context, ref, day: day);
 
     final List<Widget> figures = <Widget>[
       if (shown.isEmpty) Text(meals(food.meals.length), style: words),

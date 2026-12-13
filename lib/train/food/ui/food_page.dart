@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
@@ -6,6 +8,7 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
@@ -22,6 +25,10 @@ import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/food_trends.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
+import 'package:tracker/train/home/eating_page.dart';
+import 'package:tracker/train/home/home_providers.dart';
+import 'package:tracker/train/home/train_place.dart';
+import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -35,15 +42,48 @@ enum FoodTab {
   final String label;
 }
 
+/// What the Food place shows: its tab, and the day the Day tab is on (null
+/// follows today across midnight). Kept as the place is and reset with the
+/// person, so a tap elsewhere can open the place on a day.
+typedef FoodView = ({FoodTab tab, DateTime? day});
+
+class FoodViewNotifier extends Notifier<FoodView> {
+  static const FoodView start = (tab: FoodTab.day, day: null);
+
+  @override
+  FoodView build() {
+    ref.listen<String?>(userProvider.select((u) => u.value?.uid), (
+      String? was,
+      String? now,
+    ) {
+      if (was != null && was != now) state = start;
+    });
+    return start;
+  }
+
+  void tab(FoodTab tab) => state = (tab: tab, day: state.day);
+
+  void day(DateTime? day) => state = (tab: state.tab, day: day);
+
+  void openOn(DateTime? day) => state = (tab: FoodTab.day, day: day);
+}
+
+final NotifierProvider<FoodViewNotifier, FoodView> foodViewProvider =
+    NotifierProvider<FoodViewNotifier, FoodView>(FoodViewNotifier.new);
+
 /// What the person ate: a day at a time, a nutrient over many, and the foods
 /// the coach has saved (docs/fitness/coach-food-photos.md, "The Food page").
+/// With [shell] it is the app's Food place, whose tab and day are
+/// [foodViewProvider]'s; without, a page of its own.
 class FoodPage extends ConsumerStatefulWidget {
-  const FoodPage({super.key, this.day, this.tab = FoodTab.day});
+  const FoodPage({super.key, this.day, this.tab = FoodTab.day, this.shell});
 
   /// The day to open on; today without one.
   final DateTime? day;
 
   final FoodTab tab;
+
+  final TrainShell? shell;
 
   static const String route = '/train/food';
   static const String title = 'Food';
@@ -54,32 +94,50 @@ class FoodPage extends ConsumerStatefulWidget {
   static const String estimateNote =
       '$estimateMark marks an estimate, or a total with one in it.';
   static const String failed = 'Your meals didn’t load';
+  static const String eatingDetail = 'Protein for today, and what else matters';
 
-  static Future<void> open(BuildContext context, {DateTime? day}) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: route),
-          builder: (_) => FoodPage(day: day),
-        ),
-      );
+  /// The Food place on [day]'s meals, today's without one, with every page
+  /// over the shell closed.
+  static void open(BuildContext context, WidgetRef ref, {DateTime? day}) {
+    final DateTime? asked = day == null ? null : startOfDay(day);
+    ref
+        .read(foodViewProvider.notifier)
+        .openOn(asked == ref.read(todayProvider) ? null : asked);
+    showPlace(Navigator.of(context), ref, TrainPlace.food);
+  }
 
   @override
   ConsumerState<FoodPage> createState() => _FoodPageState();
 }
 
 class _FoodPageState extends ConsumerState<FoodPage> {
-  late FoodTab _tab = widget.tab;
+  bool get _place => widget.shell != null;
+
+  late FoodTab _ownTab = widget.tab;
 
   /// Null follows today across midnight.
-  late DateTime? _day = widget.day == null ? null : startOfDay(widget.day!);
+  late DateTime? _ownDay = widget.day == null ? null : startOfDay(widget.day!);
   Nutrient _nutrient = Nutrient.proteinG;
 
-  void _goTo(DateTime? day) => setState(() => _day = day);
+  FoodTab get _tab => _place ? ref.watch(foodViewProvider).tab : _ownTab;
 
-  void _openTrend(Nutrient n) => setState(() {
-    _nutrient = n;
-    _tab = FoodTab.trends;
-  });
+  DateTime? get _day => _place ? ref.watch(foodViewProvider).day : _ownDay;
+
+  void _setTab(FoodTab tab) => _place
+      ? ref.read(foodViewProvider.notifier).tab(tab)
+      : setState(() => _ownTab = tab);
+
+  void _goTo(DateTime? day) => _place
+      ? ref.read(foodViewProvider.notifier).openOn(day)
+      : setState(() {
+          _ownDay = day;
+          _ownTab = FoodTab.day;
+        });
+
+  void _openTrend(Nutrient n) {
+    setState(() => _nutrient = n);
+    _setTab(FoodTab.trends);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,52 +147,65 @@ class _FoodPageState extends ConsumerState<FoodPage> {
     final bool locked = ref.watch(sealerProvider) == null;
     final AsyncValue<Object?> needed = _tab == FoodTab.foods ? foods : log;
 
+    final FoodTab tab = _tab;
+    final Widget chips = TrainChoiceChips<FoodTab>(
+      even: true,
+      options: <(FoodTab, String)>[
+        for (final FoodTab t in FoodTab.values) (t, t.label),
+      ],
+      selected: <FoodTab>{tab},
+      onTap: _setTab,
+    );
+    final List<Widget> body = <Widget>[
+      if (needed is AsyncError<Object?>)
+        TrainNotice(
+          title: FoodPage.failed,
+          body: firestoreErrorMessage(needed.error),
+        )
+      // Without the journal key every meal reads as missing, which is not
+      // a day with nothing eaten.
+      else if (locked || !needed.hasValue)
+        const Padding(
+          padding: EdgeInsets.only(top: 96),
+          child: Center(child: CircularProgressIndicator.adaptive()),
+        )
+      else
+        ...switch (tab) {
+          FoodTab.day => _dayView(context, log.requireValue, today),
+          FoodTab.trends => <Widget>[
+            FoodTrendsView(
+              log: log.requireValue,
+              today: today,
+              nutrient: _nutrient,
+              person: _person(today),
+              guide: _guide,
+              onNutrient: (Nutrient n) => setState(() => _nutrient = n),
+              onOpenDay: _goTo,
+            ),
+          ],
+          FoodTab.foods => <Widget>[SavedFoodsView(foods: foods.requireValue)],
+        },
+    ];
+
+    if (widget.shell case final TrainShell shell) {
+      return TrainScaffold(
+        place: TrainPlace.food,
+        onSettings: shell.onSettings,
+        tabs: chips,
+        children: <Widget>[
+          if (tab != FoodTab.day)
+            const SizedBox(height: DialSpace.l - DialSpace.s),
+          ...body,
+        ],
+      );
+    }
     return TrainRoute(
       title: FoodPage.title,
       maxWidth: trainIsWide(context) ? 1040 : 640,
       children: <Widget>[
-        TrainChoiceChips<FoodTab>(
-          even: true,
-          options: <(FoodTab, String)>[
-            for (final FoodTab t in FoodTab.values) (t, t.label),
-          ],
-          selected: <FoodTab>{_tab},
-          onTap: (FoodTab t) => setState(() => _tab = t),
-        ),
-        SizedBox(height: _tab == FoodTab.day ? DialSpace.s : DialSpace.l),
-        if (needed is AsyncError<Object?>)
-          TrainNotice(
-            title: FoodPage.failed,
-            body: firestoreErrorMessage(needed.error),
-          )
-        // Without the journal key every meal reads as missing, which is not
-        // a day with nothing eaten.
-        else if (locked || !needed.hasValue)
-          const Padding(
-            padding: EdgeInsets.only(top: 96),
-            child: Center(child: CircularProgressIndicator.adaptive()),
-          )
-        else
-          ...switch (_tab) {
-            FoodTab.day => _dayView(context, log.requireValue, today),
-            FoodTab.trends => <Widget>[
-              FoodTrendsView(
-                log: log.requireValue,
-                today: today,
-                nutrient: _nutrient,
-                person: _person(today),
-                guide: _guide,
-                onNutrient: (Nutrient n) => setState(() => _nutrient = n),
-                onOpenDay: (DateTime d) {
-                  _goTo(d);
-                  _tab = FoodTab.day;
-                },
-              ),
-            ],
-            FoodTab.foods => <Widget>[
-              SavedFoodsView(foods: foods.requireValue),
-            ],
-          },
+        chips,
+        SizedBox(height: tab == FoodTab.day ? DialSpace.s : DialSpace.l),
+        ...body,
       ],
     );
   }
@@ -152,6 +223,53 @@ class _FoodPageState extends ConsumerState<FoodPage> {
             intake: _intake,
             bodyKg: ref.watch(bodyKgProvider),
           );
+  }
+
+  // What to eat for the plan: Train's, so there only once it is set up.
+  Widget? _eating() {
+    if (_guide == null) return null;
+    final TrainColors train = TrainColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: DialSpace.m),
+      child: TrainCard(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: TrainInboxRow(
+          icon: const TrainIcon(TrainGlyph.heart),
+          hue: train.sun,
+          title: EatingPage.title,
+          detail: FoodPage.eatingDetail,
+          onTap: () {
+            final bool strengthDay =
+                ref
+                    .read(trainHomeProvider)
+                    .value
+                    ?.todays
+                    .any(
+                      (ScheduledSession s) =>
+                          s.plan.kind == SessionKind.strength,
+                    ) ??
+                false;
+            final TrainingProfile? profile = ref
+                .read(trainingProfileProvider)
+                .value;
+            if (profile == null) return;
+            final NutritionGuide guide = nutritionFor(
+              profile,
+              strengthDay: strengthDay,
+              intake: ref.read(coachStateProvider).value?.intake,
+              bodyKg: ref.read(bodyKgProvider),
+            );
+            unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => EatingPage(guide: guide),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   FoodPerson _person(DateTime today) {
@@ -190,13 +308,14 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         onDay: (DateTime d) => _goTo(d == today ? null : d),
       ),
       const SizedBox(height: DialSpace.s),
-      if (day.meals.isEmpty)
+      if (day.meals.isEmpty) ...<Widget>[
         const TrainNotice(
           icon: TrainIcon(TrainGlyph.food),
           title: FoodPage.emptyTitle,
           body: FoodPage.emptyBody,
-        )
-      else
+        ),
+        ?_eating(),
+      ] else
         TrainColumns(
           main: <Widget>[
             DayEnergyCard(day: day, guide: _guide),
@@ -208,6 +327,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
           ],
           side: <Widget>[
             DayNutrients(day: day, person: _person(today), onOpen: _openTrend),
+            ?_eating(),
           ],
         ),
     ];

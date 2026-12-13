@@ -135,9 +135,9 @@ needs motion to be understood.
 A timed sweep (the ring through a timed step, a rest) is linear and moves every frame. The kit's `TrainLoop` and
 `TrainOnce` run these and take a fixed `t` so a still can show any moment.
 
-**Structure.** Training lives in the app's four places (`today-and-trends.md`, The shell): its session card on Today,
-Plan (the week, the programme, changing either), Progress (standing, trends, medals, history) and Coach (what waits on
-the person, then the conversation). `TrainScaffold` is the last three's frame inside the shell: the name, the gear and the
+**Structure.** Training lives in the app's places (`today-and-trends.md`, The shell): its session card on Today,
+Training's Plan (the week, the programme, changing either) and Progress (standing, trends, medals, history), Food, and Coach (what waits on
+the person, then the conversation). `TrainScaffold` is the frame of the places but Today inside the shell: the name, the gear and the
 content. Wide, `TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt). The gear is
 Train's settings: Kit and loads, Schedule, Coach, Units, Watch, About you, Programme; the app's Settings has them too, as
 Training. Everything that waits on the person (a morning check, an owed session, a promise made to the coach, a finished

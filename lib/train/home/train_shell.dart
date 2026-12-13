@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
-/// What Plan, Progress and Coach need from the app's shell: the way to
+/// What Training, Food and Coach need from the app's shell: the way to
 /// another place, and to Train's settings.
 @immutable
 class TrainShell {

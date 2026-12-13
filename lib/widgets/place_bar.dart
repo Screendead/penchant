@@ -159,7 +159,7 @@ class PlaceBar extends StatelessWidget {
         child: Row(
           children: <Widget>[
             for (final TrainPlace p in TrainPlace.values) ...<Widget>[
-              if (p == TrainPlace.progress)
+              if (p.index == TrainPlace.values.length ~/ 2)
                 SizedBox(width: 76, child: Center(heightFactor: 1, child: log)),
               Expanded(
                 child: _PlaceButton(

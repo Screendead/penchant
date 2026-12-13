@@ -122,7 +122,13 @@ class TrainActions {
   // -------------------------------------------------------------------------
   // Places.
 
-  void go(TrainPlace place) => ref.read(trainPlaceProvider.notifier).go(place);
+  /// Shows [place]; Training opens on its plan.
+  void go(TrainPlace place) {
+    if (place == TrainPlace.training) {
+      ref.read(trainingViewProvider.notifier).show(TrainingView.plan);
+    }
+    ref.read(trainPlaceProvider.notifier).go(place);
+  }
 
   /// The Coach place: ready to type with [compose], and with the turn a tap
   /// asks for with [tapped].
@@ -268,7 +274,7 @@ class TrainActions {
     final TrainingProfile? profile = ref.read(trainingProfileProvider).value;
     final SessionSnapshot? snapshot = owed.entry.snapshot;
     if (profile == null || snapshot == null) {
-      go(TrainPlace.plan);
+      go(TrainPlace.training);
       return;
     }
     final DateTime day = owed.ref.day;
