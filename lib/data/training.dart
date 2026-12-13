@@ -40,6 +40,7 @@ const String coachSeesHealthField = 'coachSeesHealth';
 const String coachHealthSeenField = 'coachHealthSeen';
 const String liftsInPoundsField = 'liftsInPounds';
 const String kitField = 'kit';
+const String householdNameField = 'householdName';
 const String supermarketField = 'supermarket';
 // The switches that are off, so a profile without the field has all on.
 const String householdShareOffField = 'householdShareOff';
@@ -118,6 +119,7 @@ Map<String, Object?> trainingProfileContent(
   if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
   if (p.liftsInPounds) liftsInPoundsField: true,
   if (p.kit case final KitLoads kit when !kit.isEmpty) kitField: kit.toJson(),
+  householdNameField: ?p.householdName,
   supermarketField: ?p.supermarket?.name,
   if (HouseholdShare.values.where((s) => !p.householdShares.contains(s))
       case final Iterable<HouseholdShare> off when off.isNotEmpty)
@@ -175,6 +177,11 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
     kit: switch (KitLoads.fromJson(content[kitField])) {
       KitLoads(isEmpty: true) => null,
       final KitLoads kit => kit,
+    },
+    householdName: switch (content[householdNameField]) {
+      final String n when n.trim().isNotEmpty && n.trim().length <= 40 =>
+        n.trim(),
+      _ => null,
     },
     supermarket: Supermarket.read(content[supermarketField]),
     householdShares: switch (_names(

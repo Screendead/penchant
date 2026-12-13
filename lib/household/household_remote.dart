@@ -8,6 +8,7 @@
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:tracker/data/sealed.dart' show sealContext;
 
 const String householdsCollection = 'households';
 const String householdInvitesCollection = 'householdInvites';
@@ -190,7 +191,50 @@ abstract interface class HouseholdRemote {
     String id,
     Future<SealedChange?> Function(SealedRecord? current) apply,
   );
+
+  /// As [change], for at most [householdTransactionDocs] documents in one
+  /// transaction: [apply] is given each as it is now (null when missing)
+  /// and answers what to write to each it changes. Returns each written
+  /// document's new `rev` (null for a delete).
+  Future<Map<ShelfDoc, int?>> changeAll(
+    String hid,
+    List<ShelfDoc> docs,
+    Future<Map<ShelfDoc, SealedChange>> Function(
+      Map<ShelfDoc, SealedRecord?> current,
+    )
+    apply,
+  );
+
+  /// The members' summaries, by uid (`households/{hid}/summaries`).
+  Stream<Map<String, SealedRecord>> watchSummaries(String hid);
+
+  /// [uid]'s summary written: created with [exists] false, else only its
+  /// envelope changed. A plain write, so it waits offline.
+  Future<void> putSummary(
+    String hid,
+    String uid,
+    Uint8List sealed, {
+    required bool exists,
+  });
 }
+
+/// A document under a household's shelves.
+typedef ShelfDoc = (HouseholdShelf shelf, String id);
+
+/// The most documents one [HouseholdRemote.changeAll] writes: each write's
+/// rule reads the household once, under the 20 access calls a transaction
+/// may make (firebase.google.com/docs/firestore/security/rules-conditions,
+/// "Access calls").
+const int householdTransactionDocs = 16;
+
+/// The `summaries` collection's path.
+String householdSummariesPath(String hid) =>
+    '$householdsCollection/$hid/summaries';
+
+/// The associated data of [uid]'s summary, a file envelope (Sealer.sealFile)
+/// of its JSON bound to its path, as the shelves' bodies are.
+String householdSummaryContext(String hid, String uid) =>
+    sealContext(householdSummariesPath(hid), uid);
 
 /// Each delete under a household checks membership with one `get` of the
 /// household; the rules allow 20 access calls in a batch
@@ -479,6 +523,95 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
       }
     });
   }
+
+  @override
+  Future<Map<ShelfDoc, int?>> changeAll(
+    String hid,
+    List<ShelfDoc> docs,
+    Future<Map<ShelfDoc, SealedChange>> Function(
+      Map<ShelfDoc, SealedRecord?> current,
+    )
+    apply,
+  ) {
+    if (docs.length > householdTransactionDocs) {
+      throw ArgumentError.value(docs.length, 'docs', 'too many');
+    }
+    return _firestore.runTransaction<Map<ShelfDoc, int?>>((
+      Transaction tx,
+    ) async {
+      final Map<ShelfDoc, DocumentSnapshot<Map<String, dynamic>>> snaps =
+          <ShelfDoc, DocumentSnapshot<Map<String, dynamic>>>{
+            for (final ShelfDoc d in docs)
+              d: await tx.get(_shelf(hid, d.$1).doc(d.$2)),
+          };
+      final Map<ShelfDoc, SealedRecord?> current = <ShelfDoc, SealedRecord?>{
+        for (final MapEntry<ShelfDoc, DocumentSnapshot<Map<String, dynamic>>> e
+            in snaps.entries)
+          e.key: e.value.exists
+              ? _sealedRecord(e.key.$2, e.value.data())
+              : null,
+      };
+      final Map<ShelfDoc, SealedChange> next = await apply(current);
+      final Map<ShelfDoc, int?> revs = <ShelfDoc, int?>{};
+      for (final MapEntry<ShelfDoc, SealedChange> e in next.entries) {
+        final DocumentSnapshot<Map<String, dynamic>>? snap = snaps[e.key];
+        if (snap == null) throw ArgumentError.value(e.key, 'apply', 'unread');
+        switch (e.value) {
+          case SealedDelete():
+            if (snap.exists) tx.delete(snap.reference);
+            revs[e.key] = null;
+          case SealedPut(:final Uint8List sealed, :final DateTime createdAt):
+            if (!snap.exists) {
+              tx.set(
+                snap.reference,
+                shelfCreateFields(sealed, createdAt: createdAt),
+              );
+              revs[e.key] = 1;
+            } else {
+              final int rev = (current[e.key]?.rev ?? -1) + 1;
+              tx.update(snap.reference, shelfUpdateFields(sealed, rev: rev));
+              revs[e.key] = rev;
+            }
+        }
+      }
+      return revs;
+    });
+  }
+
+  @override
+  Stream<Map<String, SealedRecord>> watchSummaries(String hid) =>
+      _household(hid)
+          .collection('summaries')
+          .snapshots()
+          .map(
+            (QuerySnapshot<Map<String, dynamic>> s) => <String, SealedRecord>{
+              for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+                  in s.docs)
+                if (_summaryRecord(d.id, d.data()) case final SealedRecord r)
+                  d.id: r,
+            },
+          );
+
+  SealedRecord? _summaryRecord(String id, Map<String, dynamic> data) {
+    final Object? sealed = data['sealed'];
+    if (sealed is! Blob) return null;
+    return SealedRecord(
+      id: id,
+      rev: 0,
+      sealed: sealed.bytes,
+      createdAt: _time(data['createdAt']),
+    );
+  }
+
+  @override
+  Future<void> putSummary(
+    String hid,
+    String uid,
+    Uint8List sealed, {
+    required bool exists,
+  }) => exists
+      ? _summary(hid, uid).update(summaryUpdateFields(sealed))
+      : _summary(hid, uid).set(summaryCreateFields(sealed));
 }
 
 // What each write holds; each key set is the rules' create or update list
@@ -532,6 +665,17 @@ Map<String, Object?> shelfUpdateFields(Uint8List sealed, {required int rev}) =>
       'rev': rev,
       'updatedAt': FieldValue.serverTimestamp(),
     };
+
+Map<String, Object?> summaryCreateFields(Uint8List sealed) => <String, Object?>{
+  'sealed': Blob(sealed),
+  'createdAt': FieldValue.serverTimestamp(),
+  'updatedAt': FieldValue.serverTimestamp(),
+};
+
+Map<String, Object?> summaryUpdateFields(Uint8List sealed) => <String, Object?>{
+  'sealed': Blob(sealed),
+  'updatedAt': FieldValue.serverTimestamp(),
+};
 
 DateTime? _time(Object? value) => switch (value) {
   final Timestamp t => t.toDate(),

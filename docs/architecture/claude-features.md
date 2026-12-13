@@ -134,7 +134,9 @@ after another, after an event, at a place); "What it costs" and "What sets it of
 `spoken` entries keep their times.
 
 **Train's coach** (`lib/train/coach/`, `functions/coach_talk.js`). The callable `coachTalk`; what it sends, when it sends
-unasked, its opt-in switches (Jack, 2026-12-08) and the shared reply checks are in `training.md`. Spoken to, the coach's chat
+unasked, its opt-in switches (Jack, 2026-12-08) and the shared reply checks are in `training.md`. In a household it is
+also sent the other member's summary, only the parts their own switches allow, and the shared kitchen and plan
+(`docs/fitness/coach-kitchen.md`, "The coach in a household"). Spoken to, the coach's chat
 sends only the transcript, exactly as a typed message; the recording stays on the device and replies are read aloud
 there ("Talking to the coach" in `training.md`).
 

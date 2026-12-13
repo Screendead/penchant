@@ -3,6 +3,7 @@
 // export"): deletion leaves it first, a backup carries it as stored, and an
 // export opens it.
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -14,12 +15,6 @@ import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
-
-/// `households/{hid}/summaries/{uid}` as a field envelope's associated data,
-/// the path as every household document's is. The summaries piece seals with
-/// the same.
-String householdSummaryContext(String hid, String uid) =>
-    sealContext('$householdsCollection/$hid/summaries', uid);
 
 /// Leaves [record], or deletes it and everything in it when [uid] is its last
 /// member. Invites cannot be listed, so live ones are left to expire and the
@@ -213,10 +208,12 @@ class ServiceAccountHouseholds implements AccountHouseholds {
     final Uint8List? sealed = await _service().remote.summary(h.hid, uid);
     if (sealed == null) return null;
     try {
-      return await h.sealer.open(
+      final Uint8List bytes = await h.sealer.openFile(
         sealed,
         context: householdSummaryContext(h.hid, uid),
       );
+      return (jsonDecode(utf8.decode(bytes)) as Map<Object?, Object?>)
+          .cast<String, Object?>();
     } catch (e, stack) {
       reportError(e, stack, context: 'while opening a household summary');
       return null;

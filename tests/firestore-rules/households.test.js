@@ -21,6 +21,7 @@ import {
   getDoc,
   getDocs,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -439,6 +440,35 @@ describe('households: one kitchen, two coaches', () => {
 
 // The paths lib/household/household_remote.dart takes beyond pairing.
 describe('households: what the store does', () => {
+  // lib/household/household_cook.dart: a coach's cooked mark changes the
+  // week's plan and up to 15 items in one transaction, each write's rule
+  // reading the household once, under the 20 access calls a transaction may
+  // make (householdTransactionDocs).
+  it('a cooked mark: the plan and 15 items in one transaction', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      const sealed = { sealed: envelope, rev: 1, createdAt, updatedAt: createdAt };
+      await setDoc(doc(db, 'households', HID, 'mealPlans', '2026-12-14'), sealed);
+      for (let i = 2; i <= 15; i++) await setDoc(doc(db, 'households', HID, 'kitchenItems', `item${i}`), sealed);
+    });
+    const db = as('bob');
+    const refs = [
+      doc(db, 'households', HID, 'mealPlans', '2026-12-14'),
+      ...Array.from({ length: 15 }, (_, i) => doc(db, 'households', HID, 'kitchenItems', `item${i + 1}`)),
+    ];
+    await assertSucceeds(runTransaction(db, async (tx) => {
+      const snaps = [];
+      for (const ref of refs) snaps.push(await tx.get(ref));
+      refs.forEach((ref, i) => {
+        if (i === refs.length - 1) tx.delete(ref);
+        else tx.update(ref, { sealed: envelope, rev: snaps[i].data().rev + 1, updatedAt: serverTimestamp() });
+      });
+    }));
+    const plan = await getDoc(doc(db, 'households', HID, 'mealPlans', '2026-12-14'));
+    assert.equal(plan.data().rev, 2);
+  });
+
   it('a member whose journal key changed re-pairs: its wrap replaced and the invite spent', async () => {
     await seedHousehold({ members: ['alice', 'bob'], invite: {} });
     const db = as('bob');

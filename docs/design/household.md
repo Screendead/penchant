@@ -170,18 +170,23 @@ A summary's sealed body (each part present only while its switch is on):
 
 ```json
 {
+  "v": 1,
   "name": "first name or nickname the member chose",
-  "diet": {"pattern": "", "way": "", "avoid": [], "allergies": [], "dislikes": [], "mealsPerDay": 3},
-  "targets": {"kcal": 0, "proteinG": 0, "carbsG": 0, "fatG": 0, "fibreG": 0, "setBy": "coach", "at": "yyyy-MM-dd"},
-  "cooking": {"skill": 3, "weeknightMinutes": 30, "weekendMinutes": 90, "willing": "short text"},
+  "diet": {"way": "intake words", "pattern": "intake words", "meals": 3, "avoid": "their own words, up to 300"},
+  "targets": {"proteinLowG": 0, "proteinAimLowG": 0, "proteinAimHighG": 0, "fatLowG": 0, "fatHighG": 0, "meals": 3, "kcal": 0},
+  "cooking": {"share": 4, "skill": "intake words", "weekday": "15 to 30 minutes", "weekend": "Up to an hour", "kit": [], "leftovers": "intake words"},
+  "uses": [{"item": "document id", "name": "...", "amount": 400, "unit": "g", "dish": "...", "at": 0}],
   "words": 1,
   "at": "yyyy-MM-dd"
 }
 ```
 
-`diet` comes from the intake's `diet.*` answers, `targets` from the meal guide's numbers (`nutritionFor`), `cooking`
-from `diet.cook` plus two new intake questions (time on a weeknight and at the weekend); each member's own phone
-rewrites the summary when any of those change.
+`diet` comes from the intake's `diet.*` answers (the intake has one question for what they won't eat, can't eat or are
+allergic to, so `avoid` is their own words rather than separate lists), `targets` from the meal guide's figures
+(`nutritionFor` as `MealTargets`, which has no energy figure) with `kcal` the member's target in the newest household
+plan, `cooking` from `diet.cook`, `diet.skill` and the time questions, which the single-account kitchen had already
+added (`diet.weekday`, `diet.weekend`), plus `diet.kit` and `diet.leftovers`; `uses` is what they took from the shared
+kitchen in the last 48 hours. Each member's own phone rewrites the summary when any of those change.
 
 ### Rules sketch (firestore.rules implements and tests this)
 
@@ -390,8 +395,20 @@ B adds 3 to 4 days; C saves about 3.
   household?", "Bring your kitchen in?" (waiting on the merge), the three switches with their words
   (`householdShareWords`, kept in the sealed training profile), pairing a device again, and leaving with a copy.
 
-Not built: summaries, the merge behind "Bring your kitchen in?", "Start again" after an unwanted join, the coach's
-`household` request and tools, deletion, backup and restore, export and the cleanup pass. Not proven: no pairing has
+- The coach's side (`docs/fitness/coach-kitchen.md`, "The coach in a household"): each member's summary under their
+  switches (`lib/household/household_summary.dart`, kept by `householdSummaryWriterProvider`; the name, switches and
+  agreed words are the ones "What you share" saves on `TrainingProfile`), the `household` request under `train8`,
+  `set_meal_plan`'s `partnerKcal`, `portions` and `cook` with each person's day checked on both sides, and `cooked`,
+  one transaction over the plan and the items (`lib/household/household_cook.dart`, `HouseholdRemote.changeAll`); the
+  guide's "cook once, portion two ways". Shopping ticks on a household plan are a plain update of its sealed `ticks`
+  alone, with no `rev` bump, so they queue offline as a single-account plan's do.
+- The lifecycle (`lib/household/household_lifecycle.dart`, `functions/cleanup.js`): deletion leaves every household
+  first, a backup (format 2) carries the member's wrap, own summary and the shelves as stored, restore lands the
+  kitchen and plans in the restored account's own, the export opens them, and the daily cleanup leaves a deleted
+  member's households and deletes expired invites. Settings > Household starts or finishes the move to a fresh key
+  when it opens on a household that needs one.
+
+Not built: the merge behind "Bring your kitchen in?" and "Start again" after an unwanted join. Not proven: no pairing has
 run from Dart against the emulators (the store's Firestore calls and the rules suite meet only through the shared key
 lists); offline, a household change waits for the connection (Firestore never queues a transaction).
 

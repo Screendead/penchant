@@ -191,7 +191,11 @@ from `members`, or as the last member every document and the household), then sw
 member's phone then moves the household to a fresh key. Invites cannot be listed, so the last member leaves live ones to
 expire, and `dailyOrphanCleanup` deletes expired ones (server.md). Backup, restore and export: sealing-and-backup.md. Writes go through `HouseholdService` (`household_service.dart`) over
 `HouseholdRemote` (`household_remote.dart`, faked whole in `test/household/fake_household_remote.dart`); each write's key
-set is checked against the rules' lists by `test/household/household_fields_test.dart`.
+set is checked against the rules' lists by `test/household/household_fields_test.dart`. A household plan's sealed
+`MealPlan` adds, all optional, `kcals` (uid to each member's daily target) and on each meal `cook` (uids), `portions`
+(uid to servings, quarters) and `made` (`{at, by}`, the cooked mark); a summary's body is `HouseholdSummary` (name,
+diet, targets, cooking, the last 48 hours of uses, the switches' words; `docs/fitness/coach-kitchen.md`). A cooked mark
+changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeAll`, at most 16 documents).
 
 **Food spend** (round 29; `training.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
 file envelope, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an update changes `sealed` alone. Inside:

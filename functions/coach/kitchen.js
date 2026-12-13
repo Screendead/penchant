@@ -1,26 +1,33 @@
 'use strict';
 
 // The kitchen and the week's meals (docs/fitness/coach-kitchen.md): the
-// stateless checks of kitchen_set, kitchen_add, kitchen_use and
-// set_meal_plan, the same as lib/train/kitchen/ (plan_check.dart is the
-// plan's), pinned for both by coach_talk_fixture.json; and the words an
-// accepted call is answered with, so the coach quotes figures and never adds
-// them up.
+// stateless checks of kitchen_set, kitchen_add, kitchen_use, set_meal_plan
+// and cooked, the same as lib/train/kitchen/ (plan_check.dart is the plan's),
+// pinned for both by coach_talk_fixture.json; and the words an accepted call
+// is answered with, so the coach quotes figures and never adds them up. In a
+// household turn (train8) the request's `household` carries the shared
+// kitchen and plans in place of kitchen.items and kitchen.plans; kitchenView
+// reads either as one.
 
 const PLACES = ['fridge', 'freezer', 'cupboard'];
 const KITCHEN_UNITS = ['g', 'ml', 'item'];
 const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const INGREDIENT_UNITS = ['g', 'ml', 'item', 'tsp', 'tbsp'];
-const KITCHEN_TYPES = ['kitchen_set', 'kitchen_add', 'kitchen_use', 'set_meal_plan'];
+const KITCHEN_TYPES = ['kitchen_set', 'kitchen_add', 'kitchen_use', 'set_meal_plan', 'cooked'];
+const WHO = ['you', 'partner'];
+const COOKS = ['you', 'partner', 'both'];
 
 const MAX_AMOUNT = 100000;
 const MAX_INGREDIENT = 5000;
 const PER_MAX = { kcal: 2500, proteinG: 300, carbG: 500, fatG: 300, fibreG: 100 };
 const PLAN = {
   minKcal: 1200, maxKcal: 6000, why: 400, offTarget: 200, maxAvoid: 20, avoidMin: 2, avoidMax: 40, maxDays: 7,
-  maxMeals: 8, maxServings: 12, maxMinutes: 240, maxIngredients: 15, minSteps: 3, maxSteps: 6, step: 200,
+  maxMeals: 8, maxServings: 24, maxPortion: 12, maxMinutes: 240, maxIngredients: 15, minSteps: 3, maxSteps: 6, step: 200,
 };
-const ITEM_ID = /^i\d{1,5}$/;
+// i<n> in a kitchen of one, k<n> in a household's.
+const ITEM_ID = /^[ik]\d{1,5}$/;
+const SLOT_ID = /^s\d{1,4}$/;
+const MAX_COOKED_USES = 15;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const NAME_CONTROL = /[\u0000-\u001F\u007F]/;
@@ -94,11 +101,27 @@ function ingredientReads(i) {
     amountIn(i.amount, MAX_INGREDIENT) != null && INGREDIENT_UNITS.includes(i.unit);
 }
 
+// A household plan's servings for one person: 0 (they do not eat it) to 12,
+// in quarters.
+const servingsReads = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= PLAN.maxPortion &&
+  Math.abs(v * 4 - Math.round(v * 4)) < 1e-9;
+const figureReads = (v, max) => v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max);
+
+// A portion's kcal and proteinG, as the request shows them, may come back
+// with it; the code works them out from servings, so they are only bounded.
+function portionsReads(p) {
+  if (!isObject(p) || !onlyKeys(p, WHO) || Object.keys(p).length === 0) return false;
+  return Object.values(p).every((x) => isObject(x) && onlyKeys(x, ['servings', 'kcal', 'proteinG']) && servingsReads(x.servings) &&
+    figureReads(x.kcal, 30000) && figureReads(x.proteinG, 3600));
+}
+
 function mealReads(m) {
   if (!isObject(m) || !SLOTS.includes(m.slot) || kitchenName(m.name) == null) return false;
   if (m.time != null && (typeof m.time !== 'string' || !TIME.test(m.time))) return false;
-  if (m.leftover != null) return dayOf(m.leftover) != null && onlyKeys(m, ['slot', 'time', 'name', 'leftover']);
-  if (!onlyKeys(m, ['slot', 'time', 'name', 'servings', 'per', 'minutes', 'ingredients', 'steps'])) return false;
+  if (m.portions !== undefined && !portionsReads(m.portions)) return false;
+  if (m.leftover != null) return dayOf(m.leftover) != null && onlyKeys(m, ['slot', 'time', 'name', 'leftover', 'portions']);
+  if (m.cook !== undefined && !COOKS.includes(m.cook)) return false;
+  if (!onlyKeys(m, ['slot', 'time', 'name', 'servings', 'per', 'minutes', 'ingredients', 'steps', 'portions', 'cook'])) return false;
   return intIn(m.servings, 1, PLAN.maxServings) && intIn(m.minutes, 0, PLAN.maxMinutes) && figuresRead(m.per) != null &&
     Array.isArray(m.ingredients) && m.ingredients.length >= 1 && m.ingredients.length <= PLAN.maxIngredients &&
     m.ingredients.every(ingredientReads) &&
@@ -116,10 +139,48 @@ function dayReads(d) {
 
 function planReads(a) {
   if (dayOf(a.weekStart) == null || !kcalReads(a.kcal)) return false;
+  if (a.partnerKcal !== undefined && !kcalReads(a.partnerKcal)) return false;
   if (a.why != null && textIn(a.why, PLAN.why) == null) return false;
   if (a.avoid != null && !(Array.isArray(a.avoid) && a.avoid.length >= 1 && a.avoid.length <= PLAN.maxAvoid &&
     a.avoid.every((t) => textIn(t, PLAN.avoidMax, PLAN.avoidMin) != null))) return false;
   return Array.isArray(a.days) && a.days.length >= 1 && a.days.length <= PLAN.maxDays && a.days.every(dayReads);
+}
+
+// The first part of a set_meal_plan that is out of its bounds, in words, so
+// a refused plan is fixed in one more call; null when none is found here.
+function planShapeHint(a) {
+  if (!isObject(a)) return null;
+  const extra = Object.keys(a).filter((k) => !['type', 'weekStart', 'kcal', 'partnerKcal', 'why', 'avoid', 'days'].includes(k));
+  if (extra.length) return `no field ${extra.join(', ')}`;
+  if (dayOf(a.weekStart) == null) return 'weekStart is a yyyy-MM-dd Monday';
+  if (!kcalReads(a.kcal)) return `kcal is a whole number from ${PLAN.minKcal} to ${PLAN.maxKcal}`;
+  if (a.partnerKcal !== undefined && !kcalReads(a.partnerKcal)) return `partnerKcal is a whole number from ${PLAN.minKcal} to ${PLAN.maxKcal}`;
+  if (a.why != null && textIn(a.why, PLAN.why) == null) return `why is one line of up to ${PLAN.why} characters`;
+  if (a.avoid != null && !(Array.isArray(a.avoid) && a.avoid.length >= 1 && a.avoid.length <= PLAN.maxAvoid &&
+    a.avoid.every((t) => textIn(t, PLAN.avoidMax, PLAN.avoidMin) != null))) {
+    return `avoid is 1 to ${PLAN.maxAvoid} terms of ${PLAN.avoidMin} to ${PLAN.avoidMax} characters`;
+  }
+  if (!Array.isArray(a.days) || a.days.length < 1 || a.days.length > PLAN.maxDays) return `days is 1 to ${PLAN.maxDays} days`;
+  for (const d of a.days) {
+    const day = isObject(d) && typeof d.day === 'string' ? d.day : 'a day';
+    if (!isObject(d) || !Array.isArray(d.meals) || d.meals.length < 1 || d.meals.length > PLAN.maxMeals) return `${day}: 1 to ${PLAN.maxMeals} meals`;
+    for (const m of d.meals) {
+      if (mealReads(m)) continue;
+      const name = isObject(m) && typeof m.name === 'string' ? m.name : 'a meal';
+      if (isObject(m) && m.portions !== undefined && !portionsReads(m.portions)) {
+        return `${name} on ${day}: portions is {you: {servings}, partner: {servings}}, each 0 to ${PLAN.maxPortion} in quarters (0.25, 0.5, 0.75, 1, 1.25...)`;
+      }
+      if (isObject(m) && m.leftover != null && m.cook !== undefined) return `${name} on ${day}: a leftover takes no cook`;
+      if (isObject(m) && m.cook !== undefined && !COOKS.includes(m.cook)) return `${name} on ${day}: cook is you, partner or both`;
+      if (isObject(m) && m.per !== undefined && figuresRead(m.per) == null) {
+        return `${name} on ${day}: per is all five of kcal, proteinG, carbG, fatG and fibreG, each within its bound`;
+      }
+      return `${name} on ${day}: a cooked meal has slot, name, whole servings 1 to ${PLAN.maxServings}, per, minutes, ` +
+        `1 to ${PLAN.maxIngredients} ingredients and ${PLAN.minSteps} to ${PLAN.maxSteps} steps; a leftover has slot, time, name and leftover only`;
+    }
+    if (!dayReads(d)) return `${day}: day is a date, kcal ${PLAN.minKcal} to ${PLAN.maxKcal}, offTarget one line of up to ${PLAN.offTarget}`;
+  }
+  return null;
 }
 
 // Whether the action's fields are all in their bounds (CoachAction.read).
@@ -136,17 +197,30 @@ function kitchenReads(a) {
         a.items.every(useReads) && new Set(a.items.map((u) => u.item)).size === a.items.length &&
         (a.why == null || textIn(a.why, 200) != null);
     case 'set_meal_plan':
-      return onlyKeys(a, ['type', 'weekStart', 'kcal', 'why', 'avoid', 'days']) && planReads(a);
+      return onlyKeys(a, ['type', 'weekStart', 'kcal', 'partnerKcal', 'why', 'avoid', 'days']) && planReads(a);
+    case 'cooked':
+      return onlyKeys(a, ['type', 'slot', 'uses', 'why']) && typeof a.slot === 'string' && SLOT_ID.test(a.slot) &&
+        (a.uses === undefined || (Array.isArray(a.uses) && a.uses.length <= MAX_COOKED_USES && a.uses.every(useReads) &&
+          new Set(a.uses.map((u) => u.item)).size === a.uses.length)) &&
+        (a.why == null || textIn(a.why, 200) != null);
     default:
       return false;
   }
 }
 
+// Whether [a] needs train8: cooked, or a plan with a household's fields.
+function usesTrain8(a) {
+  if (a.type === 'cooked') return true;
+  if (a.type !== 'set_meal_plan') return false;
+  return a.partnerKcal !== undefined || (Array.isArray(a.days) && a.days.some((d) => Array.isArray(d?.meals) &&
+    d.meals.some((m) => isObject(m) && (m.portions !== undefined || m.cook !== undefined))));
+}
+
 // Whether a diet.avoid answer says anything: guides.js's `said`.
+const saysSomething = (answer) => !/^(|no|none|nothing|n\/a)[.!]?$/i.test(typeof answer === 'string' ? answer.trim() : '');
 function avoidSays(intake) {
   const found = (intake?.answers || []).find((x) => x.id === 'diet.avoid');
-  const answer = found && !found.skipped && typeof found.a === 'string' ? found.a.trim() : '';
-  return !/^(|no|none|nothing|n\/a)[.!]?$/i.test(answer);
+  return saysSomething(found && !found.skipped ? found.a : '');
 }
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -188,9 +262,27 @@ function totalOf(plan, day) {
 }
 const fromMacros = (p) => 4 * p.proteinG + 4 * p.carbG + 9 * p.fatG + 2 * p.fibreG;
 
+// One person's servings of [m] in a household plan.
+const servingsOf = (m, who) => m.portions?.[who]?.servings ?? 0;
+
+// [who]'s day in a household plan: their servings of each meal.
+function personTotalOf(plan, day, who) {
+  return day.meals.reduce((sum, m) => {
+    const per = cookedOf(plan, m)?.per ?? ZERO;
+    const n = servingsOf(m, who);
+    return Object.fromEntries(Object.keys(ZERO).map((k) => [k, sum[k] + n * per[k]]));
+  }, { ...ZERO });
+}
+
 // plan_check.dart's mealPlanRefusal: [code, hint] or null. [today] a UTC
-// midnight; [targets] the request's, when it sent them.
-function planRefusal(plan, today, { targets, avoidAnswered }) {
+// midnight; [targets] the request's, when it sent them; [household] the
+// request's, in a household turn, when each person's day is held to their
+// own servings and targets.
+function planRefusal(plan, today, { targets, avoidAnswered, household }) {
+  const shared = household != null;
+  if (!shared && usesTrain8(plan)) {
+    return ['no_household', 'they share no kitchen: give no portions, cook or partnerKcal'];
+  }
   const monday = addDays(today, -weekdayIndex(today));
   const start = dayOf(plan.weekStart);
   if (start.getTime() !== monday.getTime() && start.getTime() !== addDays(monday, 7).getTime()) {
@@ -205,10 +297,21 @@ function planRefusal(plan, today, { targets, avoidAnswered }) {
     if (seen.has(d.day)) return ['same_day', `${d.day} is given twice`];
     seen.add(d.day);
   }
+  if (shared) {
+    for (const d of plan.days) {
+      if (d.kcal != null) {
+        return ['day_kcal', `${d.day}: a shared plan's days take no kcal of their own; give kcal and partnerKcal, and offTarget for a day off them`];
+      }
+      for (const m of d.meals) {
+        if (m.portions == null) return ['portions', `${m.name} on ${d.day} needs portions: servings for you, the partner or both`];
+      }
+    }
+  }
 
   const cooked = new Map();
   for (const d of plan.days) for (const m of d.meals) if (m.leftover == null) cooked.set(`${d.day} ${sameName(m.name)}`, m);
-  const eaten = new Map([...cooked.keys()].map((k) => [k, 1]));
+  const servings = (m) => (shared ? servingsOf(m, 'you') + servingsOf(m, 'partner') : 1);
+  const eaten = new Map([...cooked.entries()].map(([k, m]) => [k, servings(m)]));
   for (const d of plan.days) {
     for (const m of d.meals) {
       if (m.leftover == null) continue;
@@ -216,9 +319,18 @@ function planRefusal(plan, today, { targets, avoidAnswered }) {
       if (dayOf(m.leftover) > dayOf(d.day) || !cooked.has(key)) {
         return ['leftover', `${m.name} on ${d.day} is eaten from ${m.leftover}, which cooks no meal of that name`];
       }
-      eaten.set(key, eaten.get(key) + 1);
-      if (eaten.get(key) > cooked.get(key).servings) {
-        return ['leftover', `${m.name} from ${m.leftover} makes ${cooked.get(key).servings} servings and is eaten ${eaten.get(key)} times`];
+      eaten.set(key, eaten.get(key) + servings(m));
+      if (eaten.get(key) > cooked.get(key).servings + 1e-9) {
+        return ['leftover', shared
+          ? `${m.name} from ${m.leftover} makes ${cooked.get(key).servings} servings and ${eaten.get(key)} are eaten`
+          : `${m.name} from ${m.leftover} makes ${cooked.get(key).servings} servings and is eaten ${eaten.get(key)} times`];
+      }
+    }
+  }
+  if (shared) {
+    for (const [key, m] of cooked) {
+      if (eaten.get(key) > m.servings + 1e-9) {
+        return ['leftover', `${m.name} makes ${m.servings} servings and ${eaten.get(key)} are eaten`];
       }
     }
   }
@@ -235,7 +347,9 @@ function planRefusal(plan, today, { targets, avoidAnswered }) {
 
   const avoid = plan.avoid || [];
   if (avoidAnswered && avoid.length === 0) {
-    return ['avoid_list', 'their intake names foods they avoid: give them as avoid terms'];
+    return ['avoid_list', shared
+      ? 'one of them names foods they avoid: give what either avoids as avoid terms'
+      : 'their intake names foods they avoid: give them as avoid terms'];
   }
   for (const d of plan.days) {
     for (const m of d.meals) {
@@ -245,6 +359,35 @@ function planRefusal(plan, today, { targets, avoidAnswered }) {
         }
       }
     }
+  }
+
+  if (shared) {
+    const people = [
+      ['you', '', targets, plan.kcal],
+      ['partner', 'partner_', household.partner?.targets, plan.partnerKcal],
+    ];
+    for (const d of plan.days) {
+      if (d.offTarget != null) continue;
+      for (const [who, code, t, kcal] of people) {
+        const theirs = d.meals.filter((m) => servingsOf(m, who) > 0).length;
+        if (t?.meals != null && theirs !== t.meals) {
+          return [`${code}meals`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${theirs} meals and they eat ${t.meals} a day; give offTarget when that is meant`];
+        }
+        const total = personTotalOf(plan, d, who);
+        if (kcal != null && Math.abs(total.kcal - kcal) > kcal * 0.1) {
+          return [`${code}kcal`, `${d.day} comes to ${round(total.kcal)} kcal for ${who === 'you' ? 'them' : 'the partner'} against ${kcal} (within ${round(kcal * 0.1)})`];
+        }
+        if (t == null) continue;
+        const b = boundsOf(t);
+        if (total.proteinG < b.proteinMin || total.proteinG > b.proteinMax) {
+          return [`${code}protein`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${round(total.proteinG)} g of protein; it needs ${b.proteinMin} to ${b.proteinMax}`];
+        }
+        if (total.fatG < b.fatMin || total.fatG > b.fatMax) {
+          return [`${code}fat`, `${d.day} gives ${who === 'you' ? 'them' : 'the partner'} ${round(total.fatG)} g of fat; it needs ${b.fatMin} to ${b.fatMax}`];
+        }
+      }
+    }
+    return null;
   }
 
   const b = targets ? boundsOf(targets) : null;
@@ -269,10 +412,50 @@ function planRefusal(plan, today, { targets, avoidAnswered }) {
   return null;
 }
 
+// The kitchen a turn works on, from [r]'s kitchen and household (a request,
+// or a context holding both): in a household turn the shared items, by
+// their k<n> handles, and the shared plans, else the person's own. Null
+// when the request sent neither.
+function kitchenView(r) {
+  const k = r?.kitchen;
+  const h = r?.household;
+  if (h == null) return k == null ? null : { targets: k.targets, items: k.items, plans: k.plans };
+  return {
+    targets: k?.targets,
+    items: h.kitchen?.map(({ ref, ...i }) => ({ id: ref, ...i })),
+    plans: h.plans,
+    household: h,
+  };
+}
+
+// The meal [ref] names in [view]'s plans, with its day: {meal, day} or null.
+function slotOf(view, ref) {
+  for (const plan of view?.plans || []) {
+    for (const d of plan.days) {
+      const meal = d.meals.find((m) => m.ref === ref);
+      if (meal) return { meal, day: d.day };
+    }
+  }
+  return null;
+}
+
+// Why [uses] (kitchen_use's items, or a cooked slot's uses) cannot apply to
+// [items]: [code, hint] or null.
+function usesRefusal(uses, items) {
+  for (const u of uses) {
+    const item = (items || []).find((i) => i.id === u.item);
+    if (item == null) return ['no_item', `${u.item} is not in their kitchen list`];
+    if (u.amount != null && item.amount == null) {
+      return ['no_amount', `${item.name} has no amount: give all: true when it is used up, else leave it`];
+    }
+  }
+  return null;
+}
+
 // Why [a] cannot apply whatever the stored kitchen: [code, hint] or null.
-// [context].kitchen is the request's, [context].intake its intake.
+// [context] holds the request's kitchen, household and intake.
 function kitchenRefusal(a, today, context = {}) {
-  const items = context.kitchen?.items;
+  const view = kitchenView(context);
   switch (a.type) {
     case 'kitchen_set': {
       const names = a.items.map((i) => sameName(i.name));
@@ -284,18 +467,23 @@ function kitchenRefusal(a, today, context = {}) {
       if (new Set(names).size !== names.length) return ['same_name', 'each name once in a place'];
       return null;
     }
-    case 'kitchen_use': {
-      for (const u of a.items) {
-        const item = (items || []).find((i) => i.id === u.item);
-        if (item == null) return ['no_item', `${u.item} is not in their kitchen list`];
-        if (u.amount != null && item.amount == null) {
-          return ['no_amount', `${item.name} has no amount: give all: true when it is used up, else leave it`];
-        }
-      }
-      return null;
+    case 'kitchen_use':
+      return usesRefusal(a.items, view?.items);
+    case 'set_meal_plan': {
+      const household = view?.household;
+      const partnerAvoids = household != null && saysSomething(household.partner?.diet?.avoid);
+      return planRefusal(a, today, { targets: view?.targets, avoidAnswered: avoidSays(context.intake) || partnerAvoids, household });
     }
-    case 'set_meal_plan':
-      return planRefusal(a, today, { targets: context.kitchen?.targets, avoidAnswered: avoidSays(context.intake) });
+    case 'cooked': {
+      if (view?.household == null) return ['no_household', 'they share no kitchen: kitchen_use takes out what a dish used'];
+      const found = slotOf(view, a.slot);
+      if (found == null) return ['no_slot', `${a.slot} is not a meal of the household's plans`];
+      if (found.meal.leftover != null) {
+        return ['leftover', `${found.meal.name} on ${found.day} is eaten from ${found.meal.leftover}: nothing is cooked`];
+      }
+      if (found.meal.cooked === true) return ['already_cooked', `${found.meal.name} on ${found.day} is marked cooked already`];
+      return usesRefusal(a.uses || [], view.items);
+    }
     default:
       return null;
   }
@@ -304,13 +492,31 @@ function kitchenRefusal(a, today, context = {}) {
 const amountWords = (amount, unit) => `${Math.round(amount * 100) / 100}${unit === 'item' ? '' : ` ${unit}`}`;
 
 // What is left of the request's items in one turn, as accepted kitchen_use
-// calls take from them: id to the amount left, or null for "some", or
-// undefined once used up.
+// and cooked calls take from them: id to the amount left, or null for
+// "some", or undefined once used up; and the household's slots cooked.
+// [view] is kitchenView's.
 class KitchenState {
-  constructor(kitchen) {
-    this.items = new Map((kitchen?.items || []).map((i) => [i.id, i]));
-    this.left = new Map((kitchen?.items || []).map((i) => [i.id, i.amount ?? null]));
-    this.targets = kitchen?.targets;
+  constructor(view) {
+    this.items = new Map((view?.items || []).map((i) => [i.id, i]));
+    this.left = new Map((view?.items || []).map((i) => [i.id, i.amount ?? null]));
+    this.targets = view?.targets;
+    this.view = view;
+    this.cooked = new Set();
+  }
+
+  // What [uses] leave of each item, taken off.
+  take(uses) {
+    return uses.map((u) => {
+      const item = this.items.get(u.item);
+      const had = this.left.get(u.item);
+      const rest = u.all ? 0 : had == null ? null : had - u.amount;
+      if (rest != null && rest <= 0.0001) {
+        this.left.set(u.item, undefined);
+        return `${item.name} used up`;
+      }
+      this.left.set(u.item, rest);
+      return rest == null ? `${item.name} kept, amount unknown` : `${item.name} ${amountWords(rest, item.unit)} left`;
+    });
   }
 
   // {why?, words?} for an action that passed the stateless checks.
@@ -324,30 +530,42 @@ class KitchenState {
         if (a.items.some((u) => this.left.get(u.item) === undefined)) {
           return { why: 'no_item', hint: 'used up earlier in this turn' };
         }
-        const words = a.items.map((u) => {
-          const item = this.items.get(u.item);
-          const had = this.left.get(u.item);
-          const rest = u.all ? 0 : had == null ? null : had - u.amount;
-          if (rest != null && rest <= 0.0001) {
-            this.left.set(u.item, undefined);
-            return `${item.name} used up`;
-          }
-          this.left.set(u.item, rest);
-          return rest == null ? `${item.name} kept, amount unknown` : `${item.name} ${amountWords(rest, item.unit)} left`;
-        });
-        return { words: `Left: ${words.join('; ')}.` };
+        return { words: `Left: ${this.take(a.items).join('; ')}.` };
+      }
+      case 'cooked': {
+        if (this.cooked.has(a.slot)) return { why: 'already_cooked', hint: 'marked cooked earlier in this turn' };
+        const uses = a.uses || [];
+        if (uses.some((u) => this.left.get(u.item) === undefined)) {
+          return { why: 'no_item', hint: 'used up earlier in this turn' };
+        }
+        this.cooked.add(a.slot);
+        const words = this.take(uses);
+        return { words: `${slotOf(this.view, a.slot).meal.name} marked cooked.${words.length ? ` Left: ${words.join('; ')}.` : ''}` };
       }
       case 'set_meal_plan':
-        return { words: planWords(a, this.targets) };
+        return { words: planWords(a, this.targets, this.view?.household) };
       default:
         return {};
     }
   }
 }
 
-// An accepted plan's days, a serving of each meal, against their targets.
-function planWords(plan, targets) {
+// An accepted plan's days against their targets: a serving of each meal,
+// or in a household each person's servings.
+function planWords(plan, targets, household) {
   const b = targets ? boundsOf(targets) : null;
+  if (household != null) {
+    const pt = household.partner?.targets;
+    const pb = pt ? boundsOf(pt) : null;
+    const person = (d, who, kcal, bounds) => {
+      const t = personTotalOf(plan, d, who);
+      return `${who} ${round(t.kcal)} kcal${kcal != null ? ` (target ${kcal})` : ''}, protein ${round(t.proteinG)} g` +
+        `${bounds ? ` (${bounds.proteinMin} to ${bounds.proteinMax})` : ''}, fat ${round(t.fatG)} g, fibre ${round(t.fibreG)} g`;
+    };
+    const days = plan.days.map((d) => `${dated(d.day)}: ${person(d, 'you', plan.kcal, b)}; ${person(d, 'partner', plan.partnerKcal, pb)}` +
+      `${d.offTarget != null ? `; off target: ${d.offTarget.trim()}` : ''}`);
+    return `Each person's servings a day: ${days.join(' | ')}.`;
+  }
   const days = plan.days.map((d) => {
     const t = totalOf(plan, d);
     const target = d.kcal ?? plan.kcal;
@@ -365,12 +583,14 @@ const amountOf = (i) => (i.amount != null ? amountWords(i.amount, i.unit) : 'som
 // One line an item: its handle, name, amount, opened and use-by.
 const itemWords = (i) => `${i.id} ${i.name}: ${amountOf(i)}${i.opened ? ', opened' : ''}${i.useBy ? `, use by ${i.useBy}` : ''}`;
 
-// The kitchen by place, for look_up and the kitchen guide.
+// The kitchen by place, for look_up and the kitchen guide. [kitchen] is
+// kitchenView's.
 function kitchenItemsWords(kitchen) {
   if (kitchen?.items == null) return null;
-  if (kitchen.items.length === 0) return 'Their kitchen: nothing recorded yet.';
+  const whose = kitchen.household ? 'The household\'s kitchen, shared with the partner' : 'Their kitchen';
+  if (kitchen.items.length === 0) return `${whose}: nothing recorded yet.`;
   return [
-    'Their kitchen, by place (kitchen_use takes these ids)',
+    `${whose}, by place (kitchen_use${kitchen.household ? ' and cooked take' : ' takes'} these ids)`,
     ...PLACES.map((p) => {
       const here = kitchen.items.filter((i) => i.place === p);
       return here.length ? `${p}: ${here.map(itemWords).join('; ')}` : null;
@@ -380,24 +600,72 @@ function kitchenItemsWords(kitchen) {
 
 const perWords = (p) => (p ? `${round(p.kcal)} kcal, ${round(p.proteinG)} g protein a serving` : '');
 const ingredientWords = (i) => `${amountWords(i.amount, i.unit === 'item' ? 'item' : i.unit)} ${i.name}`;
+const portionWords = (portions) => WHO.filter((w) => portions?.[w])
+  .map((w) => `${w} ${portions[w].servings} (${round(portions[w].kcal)} kcal, ${round(portions[w].proteinG)} g protein)`).join(', ');
 
-// The stored plans day by day, for look_up and the kitchen guide.
+// The stored plans day by day, for look_up and the kitchen guide. In a
+// household each meal has its ref for cooked, who cooks, each person's
+// portion and whether it is cooked.
 function plansWords(kitchen) {
   if (kitchen?.plans == null) return null;
-  if (kitchen.plans.length === 0) return 'Their meal plans: none for this week or next.';
+  const shared = kitchen.household != null;
+  if (kitchen.plans.length === 0) return `${shared ? 'The household\'s' : 'Their'} meal plans: none for this week or next.`;
   return kitchen.plans.map((plan) => [
-    `Meal plan for the week of ${plan.weekStart}, ${plan.kcal} kcal a day${plan.avoid?.length ? `, avoiding ${plan.avoid.join(', ')}` : ''}`,
+    `${shared ? 'The household\'s meal' : 'Meal'} plan for the week of ${plan.weekStart}, ${plan.kcal} kcal a day${shared ? ` for them${plan.partnerKcal ? `, ${plan.partnerKcal} for the partner` : ''}` : ''}` +
+      `${plan.avoid?.length ? `, avoiding ${plan.avoid.join(', ')}` : ''}`,
     ...plan.days.map((d) => `${dated(d.day)}${d.kcal ? ` (${d.kcal} kcal)` : ''}${d.offTarget ? ` (off target: ${d.offTarget})` : ''}: ${
-      d.meals.map((m) => `${m.slot}${m.time ? ` ${m.time}` : ''} ${m.name}${m.leftover ? ` (from ${m.leftover})` : ''}` +
+      d.meals.map((m) => `${m.ref ? `${m.ref} ` : ''}${m.slot}${m.time ? ` ${m.time}` : ''} ${m.name}${m.leftover ? ` (from ${m.leftover})` : ''}` +
         `${m.servings ? `, makes ${m.servings}` : ''}${m.per ? `, ${perWords(m.per)}` : ''}` +
+        `${m.cook ? `, cooks: ${m.cook}` : ''}${m.portions ? `, portions: ${portionWords(m.portions)}` : ''}${m.cooked ? ', cooked' : ''}` +
         `${m.ingredients?.length ? ` [${m.ingredients.map(ingredientWords).join(', ')}]` : ''}`).join(' | ')}`),
   ].join('\n')).join('\n\n');
 }
 
-// One or two short lines for where things stand.
+// One member's shared summary, each part only as their switches allow.
+function summaryWords(label, s) {
+  if (s == null) return `${label}: shares nothing yet.`;
+  const diet = s.diet && [
+    s.diet.way && `eats: ${s.diet.way}`, s.diet.pattern && `pattern: ${s.diet.pattern}`,
+    s.diet.meals && `${s.diet.meals} meals a day`, s.diet.avoid && `won't, can't or are allergic to: "${s.diet.avoid}"`,
+  ].filter(Boolean).join(', ');
+  const t = s.targets;
+  const targets = t && [
+    t.kcal && `${t.kcal} kcal a day (their last plan)`,
+    `protein ${t.proteinAimLowG} to ${t.proteinAimHighG} g (at least ${t.proteinLowG})`,
+    `fat ${t.fatLowG} to ${t.fatHighG} g`, t.meals && `${t.meals} meals`,
+  ].filter(Boolean).join(', ');
+  const c = s.cooking;
+  const cooking = c && [
+    c.share && `cooks ${c.share} of 5 of their food`, c.skill && `skill: ${c.skill}`,
+    c.weekday && `weekday: ${c.weekday}`, c.weekend && `weekend: ${c.weekend}`,
+    c.kit?.length && `kit: ${c.kit.join(', ')}`, c.leftovers && `same dish twice: ${c.leftovers}`,
+  ].filter(Boolean).join(', ');
+  return `${label}${s.name ? ` (${s.name})` : ''}, as of ${s.at}: diet ${diet || 'not shared'}; targets ${targets || 'not shared'}; ` +
+    `cooking ${cooking || 'not shared'}.`;
+}
+
+// The household's people and the last 48 hours of uses, for look_up and the
+// kitchen guide.
+function householdWords(kitchen) {
+  const h = kitchen?.household;
+  if (h == null) return null;
+  const uses = (h.recentUses || []).map((u) => `${u.at} ${u.by}: ${u.all ? 'all of' : u.amount != null ? amountWords(u.amount, u.unit) : 'some'} ` +
+    `${u.name}${u.item ? ` (${u.item})` : ''}${u.dish ? ` for ${u.dish}` : ''}`);
+  return [
+    'The household: two people, one kitchen, one plan; the partner\'s coach plans from the same.',
+    summaryWords('The partner', h.partner),
+    summaryWords('What the partner\'s coach sees of them', h.you),
+    uses.length ? `Taken from the kitchen in the last 48 hours, newest first: ${uses.join('; ')}.` : 'Nothing taken from the kitchen in the last 48 hours.',
+  ].join('\n');
+}
+
+// One or two short lines for where things stand. [kitchen] is kitchenView's.
 function kitchenBrief(kitchen, today) {
   if (kitchen == null) return null;
   const lines = [];
+  if (kitchen.household) {
+    lines.push(`Household: kitchen and meal plan shared with ${kitchen.household.partner?.name ?? 'their partner'}; plan for both (the kitchen guide says how).`);
+  }
   if (kitchen.items != null) {
     const count = (p) => kitchen.items.filter((i) => i.place === p).length;
     const soon = kitchen.items.filter((i) => i.useBy && daysBetween(dayOf(today), dayOf(i.useBy)) <= 3)
@@ -418,6 +686,7 @@ function kitchenBrief(kitchen, today) {
 }
 
 module.exports = {
-  INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS,
-  avoidSays, holdsTerm, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, plansWords, totalOf,
+  COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS, WHO,
+  avoidSays, holdsTerm, householdWords, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, kitchenView, planShapeHint, plansWords,
+  totalOf, usesTrain8,
 };

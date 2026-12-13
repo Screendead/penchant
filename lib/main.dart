@@ -32,6 +32,7 @@ import 'package:tracker/firebase_init.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/health_write/health_write_sync.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/household/household_summary_providers.dart';
 import 'package:tracker/household/ui/household_page.dart';
 import 'package:tracker/insights_page.dart';
 import 'package:tracker/weekly_review_page.dart';
@@ -225,6 +226,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.watch(categoryMigrationProvider);
     ref.listen(placesProvider, (_, _) {});
     ref.listen(logZoneProvider, (_, _) {});
+    ref.listen(householdSummaryWriterProvider, (_, _) {});
 
     // Swapping `home` leaves pushed routes on the stack, where the previous
     // session's pages would sit over the sign-in screen. The root messenger

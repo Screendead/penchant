@@ -19,10 +19,21 @@ class FakeHouseholdRemote implements HouseholdRemote {
 
   final Map<String, HouseholdRecord> households = <String, HouseholdRecord>{};
   final Map<String, Uint8List> wraps = <String, Uint8List>{};
-  final Set<String> summaries = <String>{};
+  /// Every summary document, by `hid/uid`.
+  final Map<String, SealedRecord> summaryRecords = <String, SealedRecord>{};
 
-  /// Envelopes of the [summaries] that have one, by `hid/uid`.
-  final Map<String, Uint8List> summaryBodies = <String, Uint8List>{};
+  Set<String> get summaries => summaryRecords.keys.toSet();
+
+  /// Stores a summary at `hid/uid` [key] without the rules' checks, holding
+  /// [sealed] (empty bytes by default).
+  void seedSummary(String key, [Uint8List? sealed]) {
+    summaryRecords[key] = SealedRecord(
+      id: key.substring(key.indexOf('/') + 1),
+      rev: 0,
+      sealed: sealed ?? Uint8List(0),
+      createdAt: now(),
+    );
+  }
   final Map<String, InviteRecord> invites = <String, InviteRecord>{};
   final Map<String, Map<String, SealedRecord>> shelves =
       <String, Map<String, SealedRecord>>{};
@@ -110,7 +121,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
     if (!(households[hid]?.members.contains(uid) ?? false)) {
       throw _denied('not a member');
     }
-    return summaries.contains('$hid/$uid') ? summaryBodies['$hid/$uid'] : null;
+    return summaryRecords['$hid/$uid']?.sealed;
   }
 
   @override
@@ -196,7 +207,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
       members: <String>[...h.members.where((String m) => m != uid)],
     );
     wraps.remove('$hid/$uid');
-    summaries.remove('$hid/$uid');
+    summaryRecords.remove('$hid/$uid');
     _notify();
   }
 
@@ -209,7 +220,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
     for (final HouseholdShelf s in HouseholdShelf.values) {
       shelves.remove('$hid/${s.name}');
     }
-    summaries.removeWhere((String k) => k.startsWith('$hid/'));
+    summaryRecords.removeWhere((String k, _) => k.startsWith('$hid/'));
     wraps.remove('$hid/$uid');
     households.remove(hid);
     _notify();
@@ -294,5 +305,93 @@ class FakeHouseholdRemote implements HouseholdRemote {
       }
     }
     throw FirebaseException(plugin: 'fake', code: 'aborted');
+  }
+
+  @override
+  Future<Map<ShelfDoc, int?>> changeAll(
+    String hid,
+    List<ShelfDoc> docs,
+    Future<Map<ShelfDoc, SealedChange>> Function(
+      Map<ShelfDoc, SealedRecord?> current,
+    )
+    apply,
+  ) async {
+    _member(hid);
+    if (docs.length > householdTransactionDocs) throw _denied('access calls');
+    for (int attempt = 0; attempt < 5; attempt++) {
+      transactionAttempts++;
+      final Map<ShelfDoc, SealedRecord?> read = <ShelfDoc, SealedRecord?>{
+        for (final ShelfDoc d in docs) d: shelf(hid, d.$1)[d.$2],
+      };
+      final Map<ShelfDoc, SealedChange> next = await apply(read);
+      final Future<void> Function(String, HouseholdShelf, String)? race =
+          betweenReadAndCommit;
+      if (race != null) {
+        betweenReadAndCommit = null;
+        await race(hid, docs.first.$1, docs.first.$2);
+      }
+      if (docs.any(
+        (ShelfDoc d) => !identical(shelf(hid, d.$1)[d.$2], read[d]),
+      )) {
+        continue;
+      }
+      final Map<ShelfDoc, int?> revs = <ShelfDoc, int?>{};
+      for (final MapEntry<ShelfDoc, SealedChange> e in next.entries) {
+        final Map<String, SealedRecord> s = shelf(hid, e.key.$1);
+        final SealedRecord? had = read[e.key];
+        switch (e.value) {
+          case SealedDelete():
+            s.remove(e.key.$2);
+            revs[e.key] = null;
+          case SealedPut(:final Uint8List sealed, :final DateTime createdAt):
+            final int rev = (had?.rev ?? 0) + 1;
+            s[e.key.$2] = SealedRecord(
+              id: e.key.$2,
+              rev: rev,
+              sealed: sealed,
+              createdAt: had?.createdAt ?? createdAt,
+            );
+            revs[e.key] = rev;
+        }
+      }
+      _notify();
+      return revs;
+    }
+    throw FirebaseException(plugin: 'fake', code: 'aborted');
+  }
+
+  @override
+  Stream<Map<String, SealedRecord>> watchSummaries(String hid) => _live(
+    () => <String, SealedRecord>{
+      for (final MapEntry<String, SealedRecord> e in summaryRecords.entries)
+        if (e.key.startsWith('$hid/')) e.key.substring(hid.length + 1): e.value,
+    },
+  );
+
+  /// Every summary written, in order, by `hid/uid`.
+  final List<String> summaryWrites = <String>[];
+
+  @override
+  Future<void> putSummary(
+    String hid,
+    String uid,
+    Uint8List sealed, {
+    required bool exists,
+  }) async {
+    if (!(households[hid]?.members.contains(uid) ?? false)) {
+      throw _denied('not a member');
+    }
+    final String key = '$hid/$uid';
+    if (exists != summaryRecords.containsKey(key)) {
+      throw _denied(exists ? 'no summary to update' : 'summary exists');
+    }
+    summaryRecords[key] = SealedRecord(
+      id: uid,
+      rev: 0,
+      sealed: sealed,
+      createdAt: summaryRecords[key]?.createdAt ?? now(),
+    );
+    summaryWrites.add(key);
+    _notify();
   }
 }

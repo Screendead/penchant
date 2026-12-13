@@ -40,7 +40,9 @@ abstract final class PlanBounds {
   static const int avoidMax = 40;
   static const int maxDays = 7;
   static const int maxMeals = 8;
-  static const int maxServings = 12;
+  // A week's breakfast for two makes 14 (household trial, 2026-12-13).
+  static const int maxServings = 24;
+  static const int maxPortion = 12;
   static const int maxMinutes = 240;
   static const int maxIngredients = 15;
   static const double maxIngredientAmount = 5000;
@@ -50,6 +52,24 @@ abstract final class PlanBounds {
 }
 
 final RegExp _time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
+
+/// The members of a household plan as an action names them; a stored plan
+/// names them by uid (MealPlan.rekeyed).
+const String youKey = 'you';
+const String partnerKey = 'partner';
+const List<String> _whoKeys = <String>[youKey, partnerKey];
+
+/// A household plan's servings for one person: 0 (they do not eat it) to
+/// 12, in quarters.
+double? servingsIn(Object? v) {
+  if (v is! num || !v.isFinite || v < 0 || v > PlanBounds.maxPortion) {
+    return null;
+  }
+  return (v * 4 - (v * 4).round()).abs() < 1e-9 ? v.toDouble() : null;
+}
+
+/// A uid as a stored plan holds one.
+bool _memberKey(Object? v) => v is String && v.isNotEmpty && v.length <= 128;
 final RegExp _control = RegExp(r'[\u0000-\u001F\u007F\u0080-\u009F]');
 
 String? _text(Object? v, int max, {int min = 1}) {
@@ -90,6 +110,14 @@ class MealFigures {
     'fatG': 300,
     'fibreG': 100,
   };
+
+  MealFigures times(double n) => MealFigures(
+    kcal: kcal * n,
+    proteinG: proteinG * n,
+    carbG: carbG * n,
+    fatG: fatG * n,
+    fibreG: fibreG * n,
+  );
 
   MealFigures operator +(MealFigures o) => MealFigures(
     kcal: kcal + o.kcal,
@@ -186,6 +214,9 @@ class PlannedMeal {
     this.ingredients = const <Ingredient>[],
     this.steps = const <String>[],
     this.leftover,
+    this.cooks = const <String>{},
+    this.portions = const <String, double>{},
+    this.made,
   });
 
   final MealSlot slot;
@@ -206,9 +237,40 @@ class PlannedMeal {
   final List<String> steps;
   final DateTime? leftover;
 
+  /// In a household plan, who cooks it, by member: a uid as stored, [youKey]
+  /// or [partnerKey] in an action. Empty for a leftover and outside one.
+  final Set<String> cooks;
+
+  /// In a household plan, each member's servings, keyed as [cooks].
+  final Map<String, double> portions;
+
+  /// In a household plan, when a member marked it cooked.
+  final MealMade? made;
+
   bool get cooked => leftover == null;
 
-  Map<String, Object?> toJson() => <String, Object?>{
+  PlannedMeal copyWith({
+    Set<String>? cooks,
+    Map<String, double>? portions,
+    MealMade? Function()? made,
+  }) => PlannedMeal(
+    slot: slot,
+    name: name,
+    time: time,
+    servings: servings,
+    per: per,
+    minutes: minutes,
+    ingredients: ingredients,
+    steps: steps,
+    leftover: leftover,
+    cooks: cooks ?? this.cooks,
+    portions: portions ?? this.portions,
+    made: made == null ? this.made : made(),
+  );
+
+  /// As stored, or with [action] as the coach writes it: cook as one word,
+  /// each portion as `{servings}`.
+  Map<String, Object?> toJson({bool action = false}) => <String, Object?>{
     'slot': slot.name,
     'time': ?time,
     'name': name,
@@ -223,6 +285,16 @@ class PlannedMeal {
       ],
       'steps': steps,
     },
+    if (cooks.isNotEmpty)
+      'cook': action
+          ? (cooks.length > 1 ? 'both' : cooks.single)
+          : (cooks.toList()..sort()),
+    if (portions.isNotEmpty)
+      'portions': <String, Object?>{
+        for (final MapEntry<String, double> e in portions.entries)
+          e.key: action ? <String, Object?>{'servings': e.value} : e.value,
+      },
+    if (made case final MealMade m when !action) 'made': m.toJson(),
   };
 
   static const Set<String> _cookedKeys = <String>{
@@ -236,8 +308,66 @@ class PlannedMeal {
     'steps',
   };
 
-  /// The meal [json] describes, every bound kept, or null.
-  static PlannedMeal? read(Object? json) {
+  /// A household plan's portions as an action ([stored] false: `{you:
+  /// {servings}, partner: {servings}}`) or as stored (uid to servings);
+  /// empty when absent, null when out of bounds.
+  static Map<String, double>? _readPortions(
+    Object? raw, {
+    required bool stored,
+  }) {
+    if (raw == null) return const <String, double>{};
+    if (raw is! Map || raw.isEmpty) return null;
+    final Map<String, double> out = <String, double>{};
+    for (final MapEntry<Object?, Object?> e in raw.entries) {
+      final Object? key = e.key;
+      final Object? value = e.value;
+      final double? n;
+      if (stored) {
+        if (!_memberKey(key)) return null;
+        n = servingsIn(value);
+      } else {
+        // A portion's kcal and proteinG, as the request shows them, may
+        // come back with it; they are worked out from servings, so only
+        // bounded here.
+        bool figure(Object? v, double max) =>
+            v == null || (v is num && v.isFinite && v >= 0 && v <= max);
+        if (!_whoKeys.contains(key) ||
+            value is! Map ||
+            value.keys.any(
+              (Object? k) => k != 'servings' && k != 'kcal' && k != 'proteinG',
+            ) ||
+            !figure(value['kcal'], 30000) ||
+            !figure(value['proteinG'], 3600)) {
+          return null;
+        }
+        n = servingsIn(value['servings']);
+      }
+      if (n == null) return null;
+      out[key! as String] = n;
+    }
+    return out;
+  }
+
+  /// Who cooks, as an action (`you`, `partner` or `both`) or as stored (1 or
+  /// 2 uids); empty when absent, null when out of bounds.
+  static Set<String>? _readCooks(Object? raw, {required bool stored}) {
+    if (raw == null) return const <String>{};
+    if (!stored) {
+      return switch (raw) {
+        youKey => <String>{youKey},
+        partnerKey => <String>{partnerKey},
+        'both' => <String>{youKey, partnerKey},
+        _ => null,
+      };
+    }
+    if (raw is! List || raw.isEmpty || raw.length > 2) return null;
+    if (!raw.every(_memberKey)) return null;
+    return <String>{for (final Object? k in raw) k! as String};
+  }
+
+  /// The meal [json] describes, every bound kept, or null. [stored]: as a
+  /// stored plan holds it, else as the coach's action writes it.
+  static PlannedMeal? read(Object? json, {bool stored = false}) {
     if (json is! Map) return null;
     final MealSlot? slot = MealSlot.read(json['slot']);
     final String? name = kitchenName(json['name']);
@@ -247,18 +377,48 @@ class PlannedMeal {
       return null;
     }
     final String? time = rawTime as String?;
+    final Map<String, double>? portions = _readPortions(
+      json['portions'],
+      stored: stored,
+    );
+    if (portions == null) return null;
     if (json['leftover'] != null) {
       final DateTime? day = kitchenDay(json['leftover']);
       if (day == null) return null;
       if (json.keys.any(
-        (Object? k) =>
-            !<String>{'slot', 'time', 'name', 'leftover'}.contains(k),
+        (Object? k) => !<String>{
+          'slot',
+          'time',
+          'name',
+          'leftover',
+          'portions',
+        }.contains(k),
       )) {
         return null;
       }
-      return PlannedMeal(slot: slot, name: name, time: time, leftover: day);
+      return PlannedMeal(
+        slot: slot,
+        name: name,
+        time: time,
+        leftover: day,
+        portions: portions,
+      );
     }
-    if (json.keys.any((Object? k) => !_cookedKeys.contains(k))) return null;
+    if (json.keys.any(
+      (Object? k) =>
+          !_cookedKeys.contains(k) &&
+          k != 'portions' &&
+          k != 'cook' &&
+          !(stored && k == 'made'),
+    )) {
+      return null;
+    }
+    final Set<String>? cooks = _readCooks(json['cook'], stored: stored);
+    if (cooks == null) return null;
+    final MealMade? made = json['made'] == null
+        ? null
+        : MealMade.fromJson(json['made']);
+    if (json['made'] != null && made == null) return null;
     final Object? servings = json['servings'];
     final Object? minutes = json['minutes'];
     final MealFigures? per = MealFigures.read(json['per']);
@@ -300,6 +460,35 @@ class PlannedMeal {
       minutes: minutes,
       ingredients: ingredients,
       steps: steps,
+      cooks: cooks,
+      portions: portions,
+      made: made,
+    );
+  }
+}
+
+/// A household plan's cooked mark: when, and which member (a uid).
+class MealMade {
+  const MealMade({required this.at, required this.by});
+
+  final DateTime at;
+  final String by;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'at': at.millisecondsSinceEpoch,
+    'by': by,
+  };
+
+  static MealMade? fromJson(Object? json) {
+    if (json is! Map || json.keys.any((Object? k) => k != 'at' && k != 'by')) {
+      return null;
+    }
+    final Object? at = json['at'];
+    final Object? by = json['by'];
+    if (at is! int || !_memberKey(by)) return null;
+    return MealMade(
+      at: DateTime.fromMillisecondsSinceEpoch(at),
+      by: by! as String,
     );
   }
 }
@@ -322,14 +511,16 @@ class PlanDay {
   final String? offTarget;
   final List<PlannedMeal> meals;
 
-  Map<String, Object?> toJson() => <String, Object?>{
+  Map<String, Object?> toJson({bool action = false}) => <String, Object?>{
     'day': dayKey(day),
     'kcal': ?kcal,
     'offTarget': ?offTarget,
-    'meals': <Object?>[for (final PlannedMeal m in meals) m.toJson()],
+    'meals': <Object?>[
+      for (final PlannedMeal m in meals) m.toJson(action: action),
+    ],
   };
 
-  static PlanDay? read(Object? json) {
+  static PlanDay? read(Object? json, {bool stored = false}) {
     if (json is! Map) return null;
     final DateTime? day = kitchenDay(json['day']);
     final Object? kcal = json['kcal'];
@@ -349,7 +540,7 @@ class PlanDay {
     }
     final List<PlannedMeal> meals = <PlannedMeal>[];
     for (final Object? raw in rawMeals) {
-      final PlannedMeal? m = PlannedMeal.read(raw);
+      final PlannedMeal? m = PlannedMeal.read(raw, stored: stored);
       if (m == null) return null;
       meals.add(m);
     }
@@ -373,6 +564,7 @@ class MealPlan {
     required this.at,
     this.why,
     this.avoid = const <String>[],
+    this.kcals = const <String, int>{},
   });
 
   /// The Monday, a local midnight.
@@ -391,6 +583,20 @@ class MealPlan {
 
   /// When it was last set, the device clock.
   final DateTime at;
+
+  /// In a household plan, each member's energy target, keyed as
+  /// [PlannedMeal.cooks]: an action gives only [partnerKey]'s (its
+  /// `partnerKcal`; [kcal] is the planner's own).
+  final Map<String, int> kcals;
+
+  /// Whether any part is a household plan's.
+  bool get shared =>
+      kcals.isNotEmpty ||
+      days.any(
+        (PlanDay d) => d.meals.any(
+          (PlannedMeal m) => m.cooks.isNotEmpty || m.portions.isNotEmpty,
+        ),
+      );
 
   PlanDay? dayOf(DateTime day) =>
       days.where((PlanDay d) => d.day == startOfDay(day)).firstOrNull;
@@ -418,6 +624,54 @@ class MealPlan {
 
   int targetOf(PlanDay d) => d.kcal ?? kcal;
 
+  /// [who]'s servings of each of [d]'s meals, in a household plan.
+  MealFigures personTotalOf(PlanDay d, String who) => d.meals.fold(
+    MealFigures.zero,
+    (MealFigures sum, PlannedMeal m) =>
+        sum + (figuresOf(m) ?? MealFigures.zero).times(m.portions[who] ?? 0),
+  );
+
+  /// This plan with its members renamed by [keys] (an action's `you` and
+  /// `partner` to uids, or a stored plan's uids to the request's words);
+  /// a member [keys] does not name is dropped.
+  MealPlan rekeyed(Map<String, String> keys) {
+    Map<String, V> map<V>(Map<String, V> m) => <String, V>{
+      for (final MapEntry<String, V> e in m.entries)
+        if (keys[e.key] case final String k) k: e.value,
+    };
+    return MealPlan(
+      weekStart: weekStart,
+      kcal: kcal,
+      why: why,
+      avoid: avoid,
+      kcals: map(kcals),
+      days: <PlanDay>[
+        for (final PlanDay d in days)
+          PlanDay(
+            day: d.day,
+            kcal: d.kcal,
+            offTarget: d.offTarget,
+            meals: <PlannedMeal>[
+              for (final PlannedMeal m in d.meals)
+                m.copyWith(
+                  cooks: <String>{for (final String c in m.cooks) ?keys[c]},
+                  portions: map(m.portions),
+                  made: () => switch (m.made) {
+                    final MealMade x when keys[x.by] != null => MealMade(
+                      at: x.at,
+                      by: keys[x.by]!,
+                    ),
+                    final MealMade x => x,
+                    null => null,
+                  },
+                ),
+            ],
+          ),
+      ],
+      at: at,
+    );
+  }
+
   /// This plan's days from [today] on, and before it [stored]'s, if it is a
   /// plan of the same week: set_meal_plan never changes a past day.
   MealPlan over(MealPlan? stored, DateTime today) {
@@ -426,25 +680,60 @@ class MealPlan {
       if (stored != null && stored.weekStart == weekStart)
         ...stored.days.where((PlanDay d) => d.day.isBefore(t)),
     ];
+    // A household meal kept from today on keeps its cooked mark.
+    MealMade? madeOf(PlanDay d, PlannedMeal m) {
+      if (m.made != null || !m.cooked || stored?.weekStart != weekStart) {
+        return m.made;
+      }
+      return stored!
+          .dayOf(d.day)
+          ?.meals
+          .where(
+            (PlannedMeal x) =>
+                x.cooked &&
+                x.slot == m.slot &&
+                sameName(x.name) == sameName(m.name),
+          )
+          .firstOrNull
+          ?.made;
+    }
+
     return MealPlan(
       weekStart: weekStart,
       kcal: kcal,
       why: why,
       avoid: avoid,
-      days: <PlanDay>[...kept, ...days.where((PlanDay d) => !d.day.isBefore(t))]
-        ..sort((PlanDay a, PlanDay b) => a.day.compareTo(b.day)),
+      kcals: kcals,
+      days: <PlanDay>[
+        ...kept,
+        for (final PlanDay d in days)
+          if (!d.day.isBefore(t))
+            PlanDay(
+              day: d.day,
+              kcal: d.kcal,
+              offTarget: d.offTarget,
+              meals: <PlannedMeal>[
+                for (final PlannedMeal m in d.meals)
+                  m.copyWith(made: () => madeOf(d, m)),
+              ],
+            ),
+      ]..sort((PlanDay a, PlanDay b) => a.day.compareTo(b.day)),
       at: at,
     );
   }
 
-  Map<String, Object?> toJson() => <String, Object?>{
-    'v': 1,
+  /// As stored, or with [action] as the coach writes it (no `v` or `at`;
+  /// the partner's kcal as `partnerKcal`).
+  Map<String, Object?> toJson({bool action = false}) => <String, Object?>{
+    if (!action) 'v': 1,
     'weekStart': dayKey(weekStart),
     'kcal': kcal,
+    if (action && kcals[partnerKey] != null) 'partnerKcal': kcals[partnerKey],
     'why': ?why,
     if (avoid.isNotEmpty) 'avoid': avoid,
-    'days': <Object?>[for (final PlanDay d in days) d.toJson()],
-    'at': at.millisecondsSinceEpoch,
+    if (!action && kcals.isNotEmpty) 'kcals': kcals,
+    'days': <Object?>[for (final PlanDay d in days) d.toJson(action: action)],
+    if (!action) 'at': at.millisecondsSinceEpoch,
   };
 
   /// The plan as stored, or null. A stored plan was checked when it was set,
@@ -453,12 +742,16 @@ class MealPlan {
     if (json is! Map) return null;
     final Object? at = json['at'];
     if (at is! int) return null;
-    return read(json, DateTime.fromMillisecondsSinceEpoch(at));
+    return read(json, DateTime.fromMillisecondsSinceEpoch(at), stored: true);
   }
 
-  /// The plan [json] describes as an action or a stored plan, stamped [at],
-  /// or null when any field is out of its bounds.
-  static MealPlan? read(Map<Object?, Object?> json, DateTime at) {
+  /// The plan [json] describes as an action, or with [stored] as a stored
+  /// plan, stamped [at], or null when any field is out of its bounds.
+  static MealPlan? read(
+    Map<Object?, Object?> json,
+    DateTime at, {
+    bool stored = false,
+  }) {
     final DateTime? weekStart = kitchenDay(json['weekStart']);
     final Object? kcal = json['kcal'];
     final Object? why = json['why'];
@@ -491,9 +784,23 @@ class MealPlan {
     }
     final List<PlanDay> days = <PlanDay>[];
     for (final Object? raw in rawDays) {
-      final PlanDay? d = PlanDay.read(raw);
+      final PlanDay? d = PlanDay.read(raw, stored: stored);
       if (d == null) return null;
       days.add(d);
+    }
+    final Map<String, int> kcals = <String, int>{};
+    if (stored) {
+      final Object? raw = json['kcals'];
+      if (raw != null) {
+        if (raw is! Map || raw.isEmpty || raw.length > 2) return null;
+        for (final MapEntry<Object?, Object?> e in raw.entries) {
+          if (!_memberKey(e.key) || !_kcalReads(e.value)) return null;
+          kcals[e.key! as String] = e.value! as int;
+        }
+      }
+    } else if (json['partnerKcal'] case final Object raw) {
+      if (!_kcalReads(raw)) return null;
+      kcals[partnerKey] = raw as int;
     }
     return MealPlan(
       weekStart: weekStart,
@@ -502,6 +809,7 @@ class MealPlan {
       avoid: avoid,
       days: days,
       at: at,
+      kcals: kcals,
     );
   }
 }

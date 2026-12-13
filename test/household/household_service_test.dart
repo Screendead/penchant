@@ -314,7 +314,9 @@ void main() {
     test('the one who leaves takes their wrap and summary; the other is '
         'asked to move', () async {
       final HouseholdOpen h = await paired();
-      remote.summaries.addAll(<String>['${h.hid}/alice', '${h.hid}/bob']);
+      remote
+        ..seedSummary('${h.hid}/alice')
+        ..seedSummary('${h.hid}/bob');
       await service.leave(await openFor('bob', bob), uid: 'bob');
       expect(remote.households[h.hid]!.members, <String>['alice']);
       expect(remote.wraps, isNot(contains('${h.hid}/bob')));
@@ -445,7 +447,7 @@ void main() {
         journalKey: alice,
       );
       await stock(h);
-      remote.summaries.add('${h.hid}/alice');
+      remote.seedSummary('${h.hid}/alice');
       await service.leave(h, uid: 'alice');
       expect(remote.households, isEmpty);
       expect(remote.wraps, isEmpty);

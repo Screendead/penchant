@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -68,9 +69,10 @@ void main() {
   }
 
   Future<Uint8List> summaryOf(HouseholdOpen h, String uid, String name) =>
-      h.sealer.seal(<String, Object?>{
-        'name': name,
-      }, context: householdSummaryContext(h.hid, uid));
+      h.sealer.sealFile(
+        utf8.encode(jsonEncode(<String, Object?>{'name': name})),
+        context: householdSummaryContext(h.hid, uid),
+      );
 
   // Bob left; Alice's move to a fresh key stopped after copying one
   // document. Returns the old household's id.
@@ -100,7 +102,9 @@ void main() {
         'with the kitchen', () async {
       final HouseholdOpen h = await paired();
       await stock(h);
-      remote.summaries.addAll(<String>['${h.hid}/alice', '${h.hid}/bob']);
+      remote
+        ..seedSummary('${h.hid}/alice')
+        ..seedSummary('${h.hid}/bob');
       int commits = 0;
       final int left = await leaveEveryHousehold(
         remote,
@@ -155,13 +159,15 @@ void main() {
         'stored', () async {
       final HouseholdOpen h = await paired();
       await stock(h);
-      remote.summaries.addAll(<String>['${h.hid}/alice', '${h.hid}/bob']);
-      remote.summaryBodies['${h.hid}/alice'] = await summaryOf(
+      remote
+        ..seedSummary('${h.hid}/alice')
+        ..seedSummary('${h.hid}/bob');
+      remote.seedSummary('${h.hid}/alice', await summaryOf(
         h,
         'alice',
         'Al',
-      );
-      remote.summaryBodies['${h.hid}/bob'] = await summaryOf(h, 'bob', 'B');
+      ));
+      remote.seedSummary('${h.hid}/bob', await summaryOf(h, 'bob', 'B'));
 
       final List<HouseholdBackup> backups = await accountFor(
         alice,
@@ -171,7 +177,7 @@ void main() {
       expect(b.hid, h.hid);
       expect(b.keyID, h.record.keyID);
       expect(b.wrapped, remote.wraps['${h.hid}/alice']);
-      expect(b.summary, remote.summaryBodies['${h.hid}/alice']);
+      expect(b.summary, remote.summaryRecords['${h.hid}/alice']!.sealed);
       expect(b.documentCount, 2);
       final StoredDocument item = b.shelves['kitchenItems']!.single;
       final SealedRecord stored = remote.shelf(
@@ -210,13 +216,15 @@ void main() {
       () async {
         final HouseholdOpen h = await paired();
         await stock(h);
-        remote.summaries.addAll(<String>['${h.hid}/alice', '${h.hid}/bob']);
-        remote.summaryBodies['${h.hid}/alice'] = await summaryOf(
+        remote
+        ..seedSummary('${h.hid}/alice')
+        ..seedSummary('${h.hid}/bob');
+        remote.seedSummary('${h.hid}/alice', await summaryOf(
           h,
           'alice',
           'Al',
-        );
-        remote.summaryBodies['${h.hid}/bob'] = await summaryOf(h, 'bob', 'B');
+        ));
+        remote.seedSummary('${h.hid}/bob', await summaryOf(h, 'bob', 'B'));
 
         final HouseholdExport? e = await accountFor(alice).opened('alice');
         expect(e!.kitchen.single.name, 'Eggs');
@@ -238,9 +246,9 @@ void main() {
 
     test('a summary that will not open is left out', () async {
       final HouseholdOpen h = await paired();
-      remote.summaries.add('${h.hid}/alice');
+      remote.seedSummary('${h.hid}/alice');
       // Sealed for Bob's path: it does not open at Alice's.
-      remote.summaryBodies['${h.hid}/alice'] = await summaryOf(h, 'bob', 'B');
+      remote.seedSummary('${h.hid}/alice', await summaryOf(h, 'bob', 'B'));
       expect((await accountFor(alice).opened('alice'))!.summary, isNull);
     });
 

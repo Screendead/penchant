@@ -270,6 +270,7 @@ class TrainingProfile {
     this.coachHealthSeen = 0,
     this.liftsInPounds = false,
     this.kit,
+    this.householdName,
     this.supermarket,
     this.householdShares = HouseholdShare.values,
     this.householdShareSeen = 0,
@@ -318,8 +319,12 @@ class TrainingProfile {
   /// person sets them up, and then any load is taken.
   final KitLoads? kit;
 
+  /// The first name or nickname a household's other member sees.
+  final String? householdName;
+
   /// Where the shopping list's lines search; null for none.
   final Supermarket? supermarket;
+
   /// The household switches that are on; all of them unless the person
   /// turned one off.
   final List<HouseholdShare> householdShares;
@@ -349,6 +354,7 @@ class TrainingProfile {
     int? coachHealthSeen,
     bool? liftsInPounds,
     KitLoads? kit,
+    String? householdName,
     Supermarket? Function()? supermarket,
     List<HouseholdShare>? householdShares,
     int? householdShareSeen,
@@ -368,6 +374,7 @@ class TrainingProfile {
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
+    householdName: householdName ?? this.householdName,
     supermarket: supermarket == null ? this.supermarket : supermarket(),
     householdShares: householdShares ?? this.householdShares,
     householdShareSeen: householdShareSeen ?? this.householdShareSeen,
