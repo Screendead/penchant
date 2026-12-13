@@ -26,6 +26,8 @@ const OWNED_COLLECTIONS = [
   'meals',
   'coachPhotos',
   'weighIns',
+  'kitchenItems',
+  'mealPlans',
 ];
 
 function validUid(uid) {

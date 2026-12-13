@@ -1036,6 +1036,27 @@ Fibre is 30 g a day (UK advice; §6.3's 25 g is the floor to coach to), and salt
 - *Judgement:* for someone who has not said their sex, or whom neither column fits, the app takes the higher of the two;
   under 15, the 15–18 column.
 
+### 6.5 Planning the week's meals and the kitchen
+
+1. **Planning:** in 40,554 French adults, those who planned meals at least occasionally (57 %) more often had the top
+   quartile of diet quality (OR 1.13) and of food variety (OR 1.25), and lower odds of obesity (women OR 0.79, men
+   0.81); cross-sectional, so not cause (Ducrot 2017).
+2. **Cooking at home:** US adults in households cooking dinner 6–7 times a week ate less energy (9,054 against
+   9,627 kJ), fat (81 against 86 g) and sugar (119 against 135 g) a day than those cooking 0–1 times (Wolfson & Bleich
+   2015; NHANES 2007–2010, 9,569 adults).
+3. **Energy from the resting figure:** total energy is the resting figure (§6.1, Mifflin–St Jeor) times the physical
+   activity level: 1.40–1.69 for a sedentary or lightly active lifestyle, 1.70–1.99 active or moderately active,
+   2.00–2.40 vigorous; above 2.40 is hard to keep up for long (FAO/WHO/UNU 2004, defined on basal metabolic rate).
+   *Judgement:* the band's low end for a desk job with a few sessions a week, its middle for a job on the feet or
+   daily training; either is an estimate the 7-day weight trend overrides after 2–3 weeks (§6.1).
+4. **Leftovers:** cool cooked food and put it in the fridge within one to two hours; eat leftovers within 48 hours, or
+   freeze them as soon as possible; food frozen again after cooking can be reheated only once more (FSA).
+
+Coach rules:
+- A dish eaten as leftovers is eaten within 2 days of cooking it; a portion meant for later in the week goes in the
+  freezer, and the step says so.
+- Fit the plan to what they will actually cook (time, skill, kit); a plan they keep beats a better one they drop.
+
 ---
 
 ## 7. Keeping people training: habits, prompts and tone
@@ -1531,7 +1552,7 @@ menopause: §9.3.
 - Fletcher 2013's test-stopping criteria and the signs of heat illness; Thomas 2016's per-duration numbers.
 
 **Nutrition**
-- Activity multipliers for daily energy, and the share of people Mifflin–St Jeor gets within 10 %.
+- The share of people Mifflin–St Jeor gets within 10 %, and a source mapping training days to an activity level.
 - Protein for breastfeeding: the EFSA 2012 and IOM 2005 reports themselves (values read through EFSA's press release and
   Health Canada's table); a full paper from the lactation tracer study; any trial of protein with training while
   breastfeeding. Weight loss in lean breastfeeding women; a source for a fixed calorie floor.
@@ -1649,6 +1670,7 @@ menopause: §9.3.
 - Ding D et al. 2025. Lancet Public Health. https://doi.org/10.1016/S2468-2667(25)00164-1 [abs]
 - Doherty C et al. 2020. J Sci Med Sport. https://doi.org/10.1016/j.jsams.2019.09.013 [abs]
 - Duchette C, Perera M, Arnett S et al. 2024. Int J Womens Health 16:1137–1147. https://doi.org/10.2147/IJWH.S462591 [full]
+- Ducrot P, Méjean C, Aroumougame V et al. 2017. Int J Behav Nutr Phys Act 14:12. https://doi.org/10.1186/s12966-017-0461-7 [abs]
 - Dunstan DW et al. 2012. Diabetes Care. https://doi.org/10.2337/dc11-1931 [abs]
 - Dupuy O et al. 2018. Front Physiol. https://doi.org/10.3389/fphys.2018.00403 [abs]
 - Dusdieker LB, Hemingway DL, Stumbo PJ. 1994. Is milk production impaired by dieting during lactation? Am J Clin Nutr 59(4):833–840. https://doi.org/10.1093/ajcn/59.4.833 [abs]
@@ -1665,6 +1687,7 @@ menopause: §9.3.
 - Evenson KR et al. 2014. Guidelines for physical activity during pregnancy: comparisons from around the world. Am J Lifestyle Med. https://pmc.ncbi.nlm.nih.gov/articles/PMC4206837/ [full]
 - Evenson KR, Hesketh KR. 2023 (online 2021). Monitoring physical activity intensity during pregnancy. Am J Lifestyle Med. https://pmc.ncbi.nlm.nih.gov/articles/PMC9830234/ [full; secondary for Sarzynski and ACOG]
 - Fahey M et al. 2022. Arch Phys Med Rehabil 103(7 Suppl):S178. https://doi.org/10.1016/j.apmr.2020.09.399 [full; secondary for ACSM 2018]
+- FAO/WHO/UNU. 2004. Human energy requirements. FAO Food and Nutrition Technical Report Series 1, chapter 5. https://www.fao.org/4/y5686e/y5686e07.htm [full]
 - Ferrari L et al. 2026. Research Square preprint. https://doi.org/10.21203/rs.3.rs-8899476/v1 [abs]
 - Foster C et al. 2001. J Strength Cond Res. https://doi.org/10.1519/1533-4287(2001)015<0109:anatme>2.0.co;2 [abs]
 - Foster NE et al. 2018. Lancet. https://doi.org/10.1016/s0140-6736(18)30489-6 [abs]
@@ -1676,6 +1699,7 @@ menopause: §9.3.
 - Fransen M et al. 2015. Br J Sports Med. https://doi.org/10.1136/bjsports-2015-095424 [abs]
 - Fredette A et al. 2022. J Athl Train. https://doi.org/10.4085/1062-6050-0195.21 [abs]
 - Freedman RR. 2013. J Steroid Biochem Mol Biol 142:115–120. https://doi.org/10.1016/j.jsbmb.2013.08.010 [full]
+- FSA (Food Standards Agency). How to chill, freeze and defrost food safely. https://www.gov.uk/government/publications/how-to-chill-freeze-and-defrost-food-safely/how-to-chill-freeze-and-defrost-food-safely [full]
 - Fyfe JJ, Hamilton DL, Daly RM. 2022. Sports Med. https://doi.org/10.1007/s40279-021-01605-8 [abs]
 - Garber CE et al. 2011. ACSM position stand. Med Sci Sports Exerc. https://doi.org/10.1249/MSS.0b013e318213fefb [abs]
 - Garcia L et al. 2023. Br J Sports Med. https://doi.org/10.1136/bjsports-2022-105669 [abs]
@@ -1919,6 +1943,7 @@ menopause: §9.3.
 - Witard OC, Mettler S. 2024. Int J Sport Nutr Exerc Metab. https://doi.org/10.1123/ijsnem.2024-0041 [abs]
 - Wolf M, Androulakis-Korakakis P, Fisher J, Schoenfeld B, Steele J. 2023. Int J Strength Cond. https://doi.org/10.47206/ijsc.v3i1.182 [abs]
 - Wolf M, Androulakis Korakakis P, Roberts MD et al. 2025. Sports Med Health Sci. https://doi.org/10.1016/j.smhs.2025.03.001 [full]
+- Wolfson JA, Bleich SN. 2015. Public Health Nutr 18(8):1397–1406. https://doi.org/10.1017/S1368980014001943 [abs]
 - Woodley SJ, Lawrenson P, Boyle R et al. 2020. Pelvic floor muscle training for preventing and treating urinary and faecal incontinence in antenatal and postnatal women. Cochrane Database Syst Rev. https://doi.org/10.1002/14651858.CD007471.pub4 [abs]
 - Woodroffe L, Slayman T, Paulson A et al. 2024. Sports Health 17(3):614–620. https://doi.org/10.1177/19417381241256973 [full]
 - Wright KS, Quinn TJ, Carey GB. 2002. Infant acceptance of breast milk after maternal exercise. Pediatrics 109(4):585–589. https://doi.org/10.1542/peds.109.4.585 PMID 11927700 [abs]

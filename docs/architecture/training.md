@@ -525,9 +525,9 @@ With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged s
 food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3", "train4", "train5"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+`caps: ["train2", "train3", "train4", "train5", "train6", "train7"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
-(`creatineG`); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the callable 120 s,
@@ -704,6 +704,21 @@ made offline is held by `CoachIntakeStore` in memory and retried: refused then, 
 (`heldEditRefused`); if the app quits first it is lost, which the page says as it is made (`FoodEdits.offline`). Meals hold their own figures, so correcting a food changes none. A correction passes `checkNutrients`, the
 coach's own check, in plain words (`foodTrouble`). Meals from an older build's `coachState.meals` are read-only. Until
 the journal key loads the page shows loading, never an empty day.
+
+**Kitchen and meal plan** (round 28; `docs/fitness/coach-kitchen.md`, the contract; `lib/train/kitchen/`,
+`lib/train/coach/kitchen_apply.dart`, `functions/coach/kitchen.js`, `functions/coach/guides/kitchen.md`). The coach
+records the kitchen from photos (`kitchen_set` for a whole fridge, freezer or cupboard, `kitchen_add`) and takes out what
+a cooked dish used (`kitchen_use`), so the list stays true without daily photos; `set_meal_plan` writes a Monday-to-Sunday
+week of meals built to the meal guide's protein and fat (`MealTargets`, sent as `kitchen.targets`) and an energy figure
+the coach states, checked on both sides (`plan_check.dart`, the fixture's train7 cases), never naming a food it was told
+they avoid. Each item is a `kitchenItems` document and each week a `mealPlans` document, sealed in the file envelope
+and never part of `coachState`, so a household could later share them (the contract's last section). Like weigh-ins,
+the writes come back from `applyActions` and are made after the state, settled into the banner; none leaves an undo.
+The Food place shows the week's meals (today first; a meal's recipe; "Log this" opens the coach's composer prefilled,
+the one way to log), the kitchen (editing only: rename, amount, place, remove) and a shopping list (`shopping.dart`:
+the plan's cooked meals to Sunday less the kitchen, matched by name) with Share. Seven optional diet questions
+(`diet.skill` to `diet.budget`) tell the coach how they cook. A message asking for a week of meals gets 16000 tokens.
+After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
 
 **One event's screens** (`docs/fitness/one-event.md`; `lib/train/food/ui/`, `test/one_event_render_test.dart`,
 `test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.

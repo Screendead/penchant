@@ -6,6 +6,7 @@
 // server's checks read the request itself, never this.
 
 const { KEYS, LABEL, LEAVES_OUT, nutrientWords, totalsOf } = require('./food.js');
+const { kitchenBrief, kitchenItemsWords, plansWords } = require('./kitchen.js');
 
 const DAY_MS = 86400000;
 const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
@@ -34,6 +35,8 @@ const train5 = (input) => train4(input) && input.caps.includes('train5');
 // And weigh-ins (the body block and log_weight; training.md, "Weigh-ins"), each intake answer's date,
 // mark_stale and log_habit (coach-contract.md).
 const train6 = (input) => (input.caps || []).includes('train6');
+// And the kitchen and the week's meals (docs/fitness/coach-kitchen.md).
+const train7 = (input) => (input.caps || []).includes('train7');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
 const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|creatine|supplements?|breast ?feed\w*|nursing|bulk(y|ing)?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
@@ -334,6 +337,11 @@ const PARTS = {
     title: 'Habits, daily totals',
     words: (r) => block(PARTS.habits.title, (r.habits || []).map((h) => `${h.name}${h.unit ? ` (${h.unit})` : ''}: ${series(h.days, 'date', 'total')}`)),
   },
+  kitchen: {
+    holds: 'what is in their kitchen, with ids for kitchen_use, and their meal plans day by day with ingredients',
+    title: 'Their kitchen and meal plans',
+    words: (r) => (r.kitchen ? join([kitchenItemsWords(r.kitchen), plansWords(r.kitchen)], '\n\n') || null : null),
+  },
   workouts: {
     holds: 'every workout Health recorded lately, with its id for credit_workout',
     title: 'Workouts Health recorded',
@@ -563,6 +571,7 @@ function state(input) {
     block('Meals, yesterday and today', meals.map(mealWords)),
     healthWords(input.health),
     bodyWords(input.body, today),
+    kitchenBrief(input.kitchen, today),
     block('Workouts outside the plan, not yet credited', workouts.map(workoutWords)),
     habitWords(input),
     block('What Insights found in their own data (associations: use them plainly, never as more than they say)',
@@ -685,4 +694,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, turn };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, turn };

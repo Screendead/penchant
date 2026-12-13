@@ -148,6 +148,14 @@ const String coachPhotosCollection = 'coachPhotos';
 /// (lib/train/body/weigh_in_store.dart).
 const String weighInsCollection = 'weighIns';
 
+/// The kitchen: each document one file envelope of an item's JSON
+/// (lib/train/kitchen/kitchen_store.dart).
+const String kitchenItemsCollection = 'kitchenItems';
+
+/// The week's meals: each document one file envelope of a plan's JSON
+/// (lib/train/kitchen/meal_plan_store.dart).
+const String mealPlansCollection = 'mealPlans';
+
 /// Where [SealedOpener.open] puts a `coachPhotos` document's JPEG, as a
 /// [Blob].
 const String openedPhotoField = 'jpeg';
@@ -158,6 +166,8 @@ const Set<String> fileEnvelopeCollections = <String>{
   mealsCollection,
   coachPhotosCollection,
   weighInsCollection,
+  kitchenItemsCollection,
+  mealPlansCollection,
 };
 
 /// The decoded JSON in a file envelope sealed for [context].
@@ -181,6 +191,8 @@ const Set<String> bornSealedCollections = <String>{
   mealsCollection,
   coachPhotosCollection,
   weighInsCollection,
+  kitchenItemsCollection,
+  mealPlansCollection,
 };
 
 /// Shown for a vice whose sealed fields this device cannot open.

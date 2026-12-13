@@ -3738,6 +3738,4631 @@
         "needs_update",
         "needs_update"
       ]
+    },
+    {
+      "name": "the kitchen (train7)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "items": [
+            {
+              "id": "i1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Noted what is in.",
+        "actions": [
+          {
+            "type": "kitchen_set",
+            "place": "fridge",
+            "items": [
+              {
+                "name": "Greek yoghurt",
+                "amount": 500,
+                "unit": "g",
+                "opened": true,
+                "useBy": "2026-12-12"
+              },
+              {
+                "name": "Eggs",
+                "amount": 6,
+                "unit": "item"
+              },
+              {
+                "name": "Ketchup"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_set",
+            "place": "cupboard",
+            "items": []
+          },
+          {
+            "type": "kitchen_set",
+            "place": "garage",
+            "items": [
+              {
+                "name": "Beer",
+                "amount": 4,
+                "unit": "item"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_set",
+            "place": "fridge",
+            "items": [
+              {
+                "name": "Milk",
+                "amount": 2
+              }
+            ]
+          },
+          {
+            "type": "kitchen_set",
+            "place": "fridge",
+            "items": [
+              {
+                "name": "Milk",
+                "amount": 2,
+                "unit": "pint"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_set",
+            "place": "fridge",
+            "items": [
+              {
+                "name": "Eggs",
+                "amount": 6,
+                "unit": "item"
+              },
+              {
+                "name": "eggs",
+                "amount": 2,
+                "unit": "item"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_add",
+            "items": [
+              {
+                "name": "Rice",
+                "place": "cupboard",
+                "amount": 1000,
+                "unit": "g"
+              },
+              {
+                "name": "Rice",
+                "place": "freezer",
+                "amount": 300,
+                "unit": "g"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_add",
+            "items": []
+          },
+          {
+            "type": "kitchen_add",
+            "items": [
+              {
+                "name": "Milk",
+                "place": "fridge",
+                "amount": 1,
+                "unit": "item",
+                "useBy": "2026-13-01"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_add",
+            "items": [
+              {
+                "name": "Milk",
+                "place": "fridge"
+              },
+              {
+                "name": "MILK",
+                "place": "fridge"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i1",
+                "amount": 400
+              },
+              {
+                "item": "i2",
+                "all": true
+              }
+            ],
+            "why": "Chicken, rice and peas"
+          },
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i9",
+                "all": true
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "shape",
+        "shape",
+        "shape",
+        "same_name",
+        null,
+        "shape",
+        "shape",
+        "same_name",
+        null,
+        "no_item"
+      ]
+    },
+    {
+      "name": "the kitchen, more (train7)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "items": [
+            {
+              "id": "i1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Noted what is in.",
+        "actions": [
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i3",
+                "amount": 10
+              }
+            ]
+          },
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i3",
+                "all": true
+              }
+            ]
+          },
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i1",
+                "amount": 100,
+                "all": true
+              }
+            ]
+          },
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i1"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i1",
+                "amount": 100
+              },
+              {
+                "item": "i1",
+                "amount": 50
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "no_amount",
+        null,
+        "shape",
+        "shape",
+        "shape"
+      ]
+    },
+    {
+      "name": "a week of meals (train7)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "items": [
+            {
+              "id": "i1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Next week is planned.",
+        "actions": [
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-08",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-21",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-07",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-08",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-22",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-15"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-16",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 300,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Soup",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 300,
+                      "proteinG": 15,
+                      "carbG": 40,
+                      "fatG": 9,
+                      "fibreG": 6
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 15,
+                      "carbG": 120,
+                      "fatG": 25,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Buttered pasta",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 20,
+                      "carbG": 140,
+                      "fatG": 34,
+                      "fibreG": 6
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        "week_start",
+        "week_start",
+        "past",
+        "day",
+        "same_day",
+        "leftover",
+        "leftover",
+        "energy",
+        "meals",
+        "kcal",
+        "protein"
+      ]
+    },
+    {
+      "name": "a week of meals, more (train7)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "items": [
+            {
+              "id": "i1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Next week is planned.",
+        "actions": [
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "offTarget": "Out for dinner with friends: two meals here.",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "kcal": 1900,
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Soup",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 600,
+                      "proteinG": 45,
+                      "carbG": 50,
+                      "fatG": 24,
+                      "fibreG": 8
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Cook it.",
+                      "Eat it."
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 900,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "supper",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        "shape",
+        "shape",
+        "shape"
+      ]
+    },
+    {
+      "name": "a week of meals around what they avoid (train7)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7"
+        ],
+        "kitchen": {
+          "targets": {
+            "proteinLowG": 130,
+            "proteinAimLowG": 150,
+            "proteinAimHighG": 175,
+            "fatLowG": 41,
+            "fatHighG": 122,
+            "meals": 3
+          },
+          "items": [
+            {
+              "id": "i1",
+              "name": "Chicken thighs",
+              "place": "fridge",
+              "amount": 600,
+              "unit": "g",
+              "useBy": "2026-12-11",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i2",
+              "name": "Onion",
+              "place": "cupboard",
+              "amount": 3,
+              "unit": "item",
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i3",
+              "name": "Soy sauce",
+              "place": "cupboard",
+              "opened": true,
+              "day": "2026-12-08"
+            },
+            {
+              "id": "i4",
+              "name": "Frozen peas",
+              "place": "freezer",
+              "amount": 900,
+              "unit": "g",
+              "day": "2026-12-08"
+            }
+          ]
+        },
+        "intake": {
+          "answers": [
+            {
+              "id": "diet.avoid",
+              "section": "diet",
+              "a": "Mushrooms, and I am allergic to peanuts",
+              "at": "2026-12-01"
+            }
+          ]
+        }
+      },
+      "reply": {
+        "message": "Planned without them.",
+        "actions": [
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Chestnut mushrooms",
+                        "amount": 250,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ],
+            "avoid": [
+              "mushrooms",
+              "peanuts"
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ],
+            "avoid": [
+              "mushrooms",
+              "peanuts"
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Peanut chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              }
+            ],
+            "avoid": [
+              "nuts"
+            ]
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ],
+            "avoid": [
+              "tomatoes"
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "avoid_list",
+        "avoid",
+        null,
+        null,
+        "avoid"
+      ]
+    },
+    {
+      "name": "the kitchen and meals from an app without train7 (server only)",
+      "context": {
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6"
+        ]
+      },
+      "reply": {
+        "message": "Noted.",
+        "actions": [
+          {
+            "type": "kitchen_add",
+            "items": [
+              {
+                "name": "Rice",
+                "place": "cupboard",
+                "amount": 1000,
+                "unit": "g"
+              }
+            ]
+          },
+          {
+            "type": "kitchen_use",
+            "items": [
+              {
+                "item": "i1",
+                "all": true
+              }
+            ]
+          },
+          {
+            "type": "kitchen_set",
+            "place": "fridge",
+            "items": []
+          },
+          {
+            "type": "set_meal_plan",
+            "weekStart": "2026-12-14",
+            "kcal": 2300,
+            "why": "Mifflin-St Jeor with their activity, less 15 % to lose fat.",
+            "days": [
+              {
+                "day": "2026-12-14",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "minutes": 25,
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ],
+                    "steps": [
+                      "Cook the rice.",
+                      "Fry the chicken in strips until cooked through, about 10 minutes.",
+                      "Add the peas and soy sauce for 3 minutes, then serve over the rice."
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "servings": 4,
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    },
+                    "minutes": 30,
+                    "ingredients": [
+                      {
+                        "name": "Beef mince",
+                        "amount": 500,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Onion",
+                        "amount": 1,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Kidney beans",
+                        "amount": 2,
+                        "unit": "item"
+                      },
+                      {
+                        "name": "Chopped tomatoes",
+                        "amount": 800,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 300,
+                        "unit": "g"
+                      }
+                    ],
+                    "steps": [
+                      "Soften the onion.",
+                      "Brown the mince.",
+                      "Add the tomatoes and beans and simmer 20 minutes.",
+                      "Serve with the rice."
+                    ]
+                  }
+                ]
+              },
+              {
+                "day": "2026-12-15",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "minutes": 5,
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ],
+                    "steps": [
+                      "Spoon the yoghurt into a bowl.",
+                      "Stir in the oats.",
+                      "Top with the berries and the honey."
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "time": "12:30",
+                    "name": "Chicken, rice and peas",
+                    "leftover": "2026-12-14"
+                  },
+                  {
+                    "slot": "dinner",
+                    "time": "19:00",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-14"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        "needs_update",
+        "needs_update",
+        "needs_update",
+        "needs_update"
+      ]
     }
   ],
   "request": {
@@ -7570,6 +12195,156 @@
         "coachQuestions": [],
         "finished": false,
         "reaskDue": false
+      }
+    }
+  },
+  "train7": {
+    "request": {
+      "caps": [
+        "train2",
+        "train3",
+        "train4",
+        "train5",
+        "train6",
+        "train7"
+      ],
+      "kitchen": {
+        "targets": {
+          "proteinLowG": 130,
+          "proteinAimLowG": 150,
+          "proteinAimHighG": 175,
+          "fatLowG": 41,
+          "fatHighG": 122,
+          "meals": 3
+        },
+        "items": [
+          {
+            "id": "i1",
+            "name": "Chicken thighs",
+            "place": "fridge",
+            "amount": 600,
+            "unit": "g",
+            "useBy": "2026-12-11",
+            "day": "2026-12-08"
+          },
+          {
+            "id": "i2",
+            "name": "Onion",
+            "place": "cupboard",
+            "amount": 3,
+            "unit": "item",
+            "day": "2026-12-08"
+          },
+          {
+            "id": "i3",
+            "name": "Soy sauce",
+            "place": "cupboard",
+            "opened": true,
+            "day": "2026-12-08"
+          },
+          {
+            "id": "i4",
+            "name": "Frozen peas",
+            "place": "freezer",
+            "amount": 900,
+            "unit": "g",
+            "day": "2026-12-08"
+          }
+        ],
+        "plans": [
+          {
+            "weekStart": "2026-12-07",
+            "kcal": 2300,
+            "days": [
+              {
+                "day": "2026-12-09",
+                "meals": [
+                  {
+                    "slot": "breakfast",
+                    "time": "07:30",
+                    "name": "Greek yoghurt, oats and berries",
+                    "servings": 1,
+                    "per": {
+                      "kcal": 520,
+                      "proteinG": 40,
+                      "carbG": 62,
+                      "fatG": 12,
+                      "fibreG": 8
+                    },
+                    "ingredients": [
+                      {
+                        "name": "Greek yoghurt",
+                        "amount": 250,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Oats",
+                        "amount": 50,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen berries",
+                        "amount": 100,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Honey",
+                        "amount": 1,
+                        "unit": "tsp"
+                      }
+                    ]
+                  },
+                  {
+                    "slot": "lunch",
+                    "name": "Chicken, rice and peas",
+                    "servings": 2,
+                    "per": {
+                      "kcal": 780,
+                      "proteinG": 55,
+                      "carbG": 90,
+                      "fatG": 20,
+                      "fibreG": 7
+                    },
+                    "ingredients": [
+                      {
+                        "name": "Chicken thighs",
+                        "amount": 400,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Rice",
+                        "amount": 150,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Frozen peas",
+                        "amount": 200,
+                        "unit": "g"
+                      },
+                      {
+                        "name": "Soy sauce",
+                        "amount": 2,
+                        "unit": "tbsp"
+                      }
+                    ]
+                  },
+                  {
+                    "slot": "dinner",
+                    "name": "Beef chilli",
+                    "leftover": "2026-12-08",
+                    "per": {
+                      "kcal": 950,
+                      "proteinG": 62,
+                      "carbG": 85,
+                      "fatG": 38,
+                      "fibreG": 16
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     }
   },

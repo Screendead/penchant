@@ -9,6 +9,11 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/kitchen/plan_check.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 
@@ -188,6 +193,10 @@ void main() {
               _ => null,
             },
             live: LiveContext.fromJson(context['live']),
+            kitchen: KitchenContext.fromJson(
+              context['kitchen'],
+              intake: context['intake'],
+            ),
           ),
           c['actions'],
         );
@@ -773,6 +782,206 @@ void main() {
       final CoachState stored = CoachState.fromJson(a.state.toJson());
       expect(stored.undos.length, 2);
       expect(undoAction(stored, a.outcomes[0].undo!, _now).$1.weeks.length, 1);
+    });
+  });
+
+  // The kitchen and the plan are written as documents of their own, in
+  // order, after the state; what is gone since the request is refused.
+  group('the kitchen and the week\'s meals', () {
+    LoggedKitchenItem item(
+      String id,
+      String name,
+      KitchenPlace place,
+      double? amount,
+      KitchenUnit? unit,
+    ) => LoggedKitchenItem(
+      KitchenItem(
+        name: name,
+        place: place,
+        amount: amount,
+        unit: unit,
+        at: DateTime(2026, 12, 1),
+      ),
+      id: id,
+      createdAt: DateTime(2026, 12, 1),
+    );
+    Map<String, Object?> cooked(String name) => <String, Object?>{
+      'slot': 'dinner',
+      'name': name,
+      'servings': 2,
+      'per': <String, Object?>{
+        'kcal': 780,
+        'proteinG': 55,
+        'carbG': 90,
+        'fatG': 20,
+        'fibreG': 7,
+      },
+      'minutes': 25,
+      'ingredients': <Object?>[
+        <String, Object?>{'name': 'Rice', 'amount': 150, 'unit': 'g'},
+      ],
+      'steps': <Object?>['Cook the rice.', 'Fry the chicken.', 'Serve.'],
+    };
+    Map<String, Object?> day(String d, String name) => <String, Object?>{
+      'day': d,
+      'offTarget': 'One meal planned.',
+      'meals': <Object?>[cooked(name)],
+    };
+    const KitchenContext context = KitchenContext(
+      targets: MealTargets(
+        proteinLowG: 130,
+        proteinAimLowG: 150,
+        proteinAimHighG: 175,
+        fatLowG: 41,
+        fatHighG: 122,
+      ),
+      items: <String, bool>{'i1': true, 'i2': true, 'i3': true},
+    );
+    Applied run(
+      List<Map<String, Object?>> actions, {
+      List<LoggedMealPlan> plans = const <LoggedMealPlan>[],
+    }) {
+      int id = 0;
+      return applyActions(
+        state: _state,
+        actions: <CoachAction>[
+          for (final Map<String, Object?> a in actions) CoachAction.read(a),
+        ],
+        menu: _menu,
+        now: _now,
+        table: const <ScheduledSession>[],
+        logs: const <SessionLog>[],
+        newMessageId: () => 'x${id++}',
+        kitchenItems: <LoggedKitchenItem>[
+          item('k1', 'Chicken thighs', KitchenPlace.fridge, 600, KitchenUnit.g),
+          item('k2', 'Onion', KitchenPlace.cupboard, 3, KitchenUnit.item),
+          item('k3', 'Milk', KitchenPlace.fridge, 1, KitchenUnit.item),
+          item('k4', 'Peas', KitchenPlace.freezer, null, null),
+        ],
+        kitchenHandles: const <String, String>{
+          'i1': 'k1',
+          'i2': 'k2',
+          'i3': 'k3',
+        },
+        mealPlans: plans,
+        kitchen: context,
+        newKitchenId: () => 'n${id++}',
+        newMealPlanId: () => 'p${id++}',
+      );
+    }
+
+    test('a dish takes what it used, an item adds to its namesake, and a '
+        'place set from a photo replaces it whole', () {
+      final Applied a = run(<Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'kitchen_use',
+          'items': <Object?>[
+            <String, Object?>{'item': 'i1', 'amount': 400},
+            <String, Object?>{'item': 'i2', 'all': true},
+          ],
+        },
+        <String, Object?>{
+          'type': 'kitchen_add',
+          'items': <Object?>[
+            <String, Object?>{
+              'name': 'milk',
+              'place': 'fridge',
+              'amount': 1,
+              'unit': 'item',
+            },
+            <String, Object?>{
+              'name': 'Rice',
+              'place': 'cupboard',
+              'amount': 1000,
+              'unit': 'g',
+            },
+          ],
+        },
+        <String, Object?>{
+          'type': 'kitchen_set',
+          'place': 'freezer',
+          'items': <Object?>[
+            <String, Object?>{
+              'name': 'Frozen peas',
+              'amount': 900,
+              'unit': 'g',
+            },
+          ],
+        },
+        <String, Object?>{
+          'type': 'kitchen_use',
+          'items': <Object?>[
+            <String, Object?>{'item': 'i2', 'all': true},
+          ],
+        },
+      ]);
+      expect(_reasons(a), <String?>[null, null, null, 'no_item']);
+      expect(
+        a.outcomes.first.summary,
+        'Used 400 g of Chicken thighs; Onion used up',
+      );
+      expect(
+        <(String, bool, String?, double?)>[
+          for (final KitchenWrite w in a.kitchen)
+            (w.id, w.creates, w.entry?.name, w.entry?.amount),
+        ],
+        <(String, bool, String?, double?)>[
+          ('k1', false, 'Chicken thighs', 200),
+          ('k2', false, null, null),
+          ('k3', false, 'Milk', 2),
+          ('n0', true, 'Rice', 1000),
+          ('k4', false, null, null),
+          ('n1', true, 'Frozen peas', 900),
+        ],
+      );
+    });
+
+    test('a week\'s plan keeps its past days and replaces the rest in its '
+        'own document; a new week gets one', () {
+      final MealPlan stored = MealPlan.read(<String, Object?>{
+        'weekStart': '2026-12-07',
+        'kcal': 2300,
+        'days': <Object?>[
+          day('2026-12-08', 'Old past'),
+          day('2026-12-10', 'Old future'),
+        ],
+      }, DateTime(2026, 12, 6))!;
+      final Applied a = run(
+        <Map<String, Object?>>[
+          <String, Object?>{
+            'type': 'set_meal_plan',
+            'weekStart': '2026-12-07',
+            'kcal': 2300,
+            'days': <Object?>[
+              day('2026-12-10', 'New'),
+              day('2026-12-11', 'Newer'),
+            ],
+          },
+          <String, Object?>{
+            'type': 'set_meal_plan',
+            'weekStart': '2026-12-14',
+            'kcal': 2300,
+            'days': <Object?>[day('2026-12-14', 'Next')],
+          },
+        ],
+        plans: <LoggedMealPlan>[
+          LoggedMealPlan(stored, id: 'plan1', createdAt: DateTime(2026, 12, 7)),
+        ],
+      );
+      expect(_reasons(a), <String?>[null, null]);
+      expect(
+        a.mealPlans.map((MealPlanWrite w) => (w.id, w.creates)),
+        <(String, bool)>[('plan1', false), ('p0', true)],
+      );
+      expect(
+        a.mealPlans.first.plan.days.map((PlanDay d) => d.meals.single.name),
+        <String>['Old past', 'New', 'Newer'],
+      );
+      expect(a.mealPlans.first.plan.at, _now);
+      expect(
+        a.outcomes.first.summary,
+        'Meals planned for the week of 7 Dec: 2',
+      );
     });
   });
 }

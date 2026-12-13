@@ -848,6 +848,7 @@ void main() {
       'train4',
       'train5',
       'train6',
+      'train7',
     ]);
     // One dumbbell may use both pairs of each size; two share them.
     expect(
@@ -1013,9 +1014,10 @@ void main() {
     // capabilities, and what one_event_test.dart pins of `train4.request`.
     const List<String> added = <String>['caps', 'food', 'album', 'photos'];
     all['caps'] = <String>['train2'];
-    // `train6.request` is this build's intake, each answer dated.
+    // `train6.request` is this build's intake, each answer dated, under the
+    // caps of the build that first sent it.
     final Map<String, Object?> train6 = <String, Object?>{
-      'caps': requestCaps,
+      'caps': requestCaps.sublist(0, requestCaps.indexOf('train6') + 1),
       'intake': all['intake'],
     };
     all['intake'] = _undated(all['intake']! as Map<String, Object?>);

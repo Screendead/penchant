@@ -82,3 +82,4 @@ Supplements
   it (5 g, 1 serving for a tablet) and nutrients with kcal 0 and its own key: creatineG for creatine, b12Ug for B12. kcal 0
   keeps the day's other totals whole.
 - Their totals for today show creatine when it is logged: never log it again for the same day. The reply is one sentence.
+- A plan for the week's meals, or what is in their kitchen, is the kitchen guide's, where the guide index lists it.

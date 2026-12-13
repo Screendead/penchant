@@ -381,6 +381,50 @@ service cloud.firestore {
         && validSealedWeighIn(request.resource.data.get('sealed', null));
     }
 
+    // One thing in the kitchen (docs/fitness/coach-kitchen.md): its name,
+    // place and amount, born sealed with the file envelope, at most 4 KiB;
+    // lib/train/kitchen/kitchen_item.dart is the only guard of what is
+    // inside. A change replaces the envelope and nothing else.
+    match /kitchenItems/{itemID} {
+      function validSealedKitchenItem(sealed) {
+        return sealed is bytes && sealed.size() > 29 && sealed.size() <= 4096 + 29;
+      }
+
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedKitchenItem(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedKitchenItem(request.resource.data.get('sealed', null));
+    }
+
+    // A week of planned meals, born sealed with the file envelope, at most
+    // 256 KiB; lib/train/kitchen/meal_plan.dart is the only guard of what is
+    // inside. `createdAt` is the plan's Monday, so it says only which week.
+    // A change replaces the envelope and nothing else.
+    match /mealPlans/{planID} {
+      function validSealedMealPlan(sealed) {
+        return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
+      }
+
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealedMealPlan(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealedMealPlan(request.resource.data.get('sealed', null));
+    }
+
     // A photo sent to Train's coach: one JPEG in the file envelope, at most
     // 512 KiB, and never changed.
     match /coachPhotos/{photoID} {

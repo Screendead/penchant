@@ -185,6 +185,8 @@ const Map<String, (String, String)> _nouns = <String, (String, String)>{
   'meals': ('meal', 'meals'),
   'coachPhotos': ('coach photo', 'coach photos'),
   'weighIns': ('weigh-in', 'weigh-ins'),
+  'kitchenItems': ('kitchen item', 'kitchen items'),
+  'mealPlans': ('meal plan', 'meal plans'),
 };
 
 /// "2 habits, 140 entries", in [restorableCollections] order.
