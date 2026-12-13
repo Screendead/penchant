@@ -19,6 +19,7 @@ import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_key.dart';
+import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -373,9 +374,7 @@ class HouseholdService {
       _leaveOrDissolve(household.record, uid);
 
   Future<void> _leaveOrDissolve(HouseholdRecord record, String uid) =>
-      record.members.length <= 1 && record.members.contains(uid)
-      ? remote.dissolve(hid: record.hid, uid: uid)
-      : remote.leave(hid: record.hid, uid: uid);
+      leaveOrDissolve(remote, record, uid);
 
   /// Copies the household's kitchen and every week's plan into [uid]'s own
   /// account through its own stores (sealed there with the journal key), at

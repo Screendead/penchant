@@ -15,6 +15,7 @@ import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/data/urge.dart';
+import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/notes/follow_up.dart';
 import 'package:tracker/one_event/event_book.dart';
 import 'package:tracker/train/food/counts.dart';
@@ -23,6 +24,7 @@ import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/model.dart';
 
 @immutable
@@ -104,6 +106,7 @@ List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
         mimeType: 'text/csv',
         contents: exportFoodSpendCsv(data),
       ),
+    ...householdExportFiles(data.household, stamp),
     for (final StoredDocument photo in data.coachPhotos)
       if (photo.data[openedPhotoField] case final Blob jpeg)
         ExportFile(
@@ -346,13 +349,16 @@ const List<String> kitchenCsvHeader = <String>[
 ];
 
 // One row per kitchen item, by place then name; one that will not open is
-// left out. The meal plans are in the JSON alone.
-String exportKitchenCsv(AccountData data) {
-  final List<LoggedKitchenItem> rows = byPlace(<LoggedKitchenItem>[
+// left out. The person's own meal plans are in the JSON alone.
+String exportKitchenCsv(AccountData data) => kitchenCsv(
+  byPlace(<LoggedKitchenItem>[
     for (final StoredDocument k in data.kitchenItems)
       if (KitchenItem.fromJson(k.data) case final KitchenItem e)
         LoggedKitchenItem(e, id: k.id, createdAt: e.at),
-  ]);
+  ]),
+);
+
+String kitchenCsv(List<LoggedKitchenItem> rows) {
   final StringBuffer csv = StringBuffer()..write(_csvRow(kitchenCsvHeader));
   for (final LoggedKitchenItem k in rows) {
     final KitchenItem e = k.entry;
@@ -406,6 +412,84 @@ String exportFoodSpendCsv(AccountData data) {
         id,
       ]),
     );
+  }
+  return csv.toString();
+}
+
+/// The household's files, beside the journal's: its kitchen, its plans and
+/// this member's own summary. The other member's summary is never read.
+List<ExportFile> householdExportFiles(HouseholdExport? h, String stamp) =>
+    <ExportFile>[
+      if (h != null && h.kitchen.isNotEmpty)
+        ExportFile(
+          name: 'penchant-household-kitchen-$stamp.csv',
+          mimeType: 'text/csv',
+          contents: kitchenCsv(h.kitchen),
+        ),
+      if (h != null && h.plans.isNotEmpty)
+        ExportFile(
+          name: 'penchant-household-meal-plans-$stamp.csv',
+          mimeType: 'text/csv',
+          contents: mealPlansCsv(h.plans),
+        ),
+      if (h?.summary case final Map<String, Object?> summary)
+        ExportFile(
+          name: 'penchant-household-summary-$stamp.json',
+          mimeType: 'application/json',
+          contents: const JsonEncoder.withIndent('  ').convert(summary),
+        ),
+    ];
+
+const List<String> mealPlansCsvHeader = <String>[
+  'week_start',
+  'day',
+  'slot',
+  'time',
+  'name',
+  'servings',
+  'kcal',
+  'protein_g',
+  'carbs_g',
+  'fat_g',
+  'fibre_g',
+  'minutes',
+  'leftover_of',
+  'ingredients',
+  'day_kcal_target',
+];
+
+// One row per planned meal, by week, day and the plan's order. A leftover's
+// figures are its source's, as the plan shows them.
+String mealPlansCsv(List<LoggedMealPlan> plans) {
+  final StringBuffer csv = StringBuffer()..write(_csvRow(mealPlansCsvHeader));
+  for (final LoggedMealPlan p in plans) {
+    for (final PlanDay d in p.plan.days) {
+      for (final PlannedMeal m in d.meals) {
+        final MealFigures? per = p.plan.figuresOf(m);
+        csv.write(
+          _csvRow(<Object?>[
+            dayKey(p.weekStart),
+            dayKey(d.day),
+            m.slot.name,
+            m.time ?? '',
+            m.name,
+            m.servings,
+            _number(per?.kcal),
+            _number(per?.proteinG),
+            _number(per?.carbG),
+            _number(per?.fatG),
+            _number(per?.fibreG),
+            m.minutes,
+            m.leftover == null ? '' : dayKey(m.leftover!),
+            <String>[
+              for (final Ingredient i in m.ingredients)
+                '${i.name} ${numberOut(i.amount)} ${i.unit.name}',
+            ].join('; '),
+            p.plan.targetOf(d),
+          ]),
+        );
+      }
+    }
   }
   return csv.toString();
 }

@@ -8,10 +8,14 @@ import 'package:cryptography/dart.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/backup/backup_file.dart';
 import 'package:tracker/crypto/journal_field_sealer.dart';
+import 'package:tracker/crypto/sealer.dart' show SealException;
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/category.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/updated_at.dart';
+import 'package:tracker/household/household_key.dart';
+import 'package:tracker/household/household_lifecycle.dart';
+import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/train/food/meal.dart' show MealVia;
 
 /// The collections restore can write, in the order it writes them: vices
@@ -223,10 +227,14 @@ Future<RestorePlan> planRestore(
   final Map<String, List<RestoreWrite>> writes = <String, List<RestoreWrite>>{};
   final Map<SkipReason, int> skipped = <SkipReason, int>{};
   int trimmed = 0;
-  final int total = backup.collections.values.fold(
-    0,
-    (int n, List<StoredDocument> docs) => n + docs.length,
-  );
+  final int total =
+      backup.collections.values.fold(
+        0,
+        (int n, List<StoredDocument> docs) => n + docs.length,
+      ) +
+      backup.households.fold(0, (int n, HouseholdBackup h) {
+        return n + h.documentCount;
+      });
   int done = 0;
 
   for (final String collection in restorableCollections) {
@@ -294,6 +302,62 @@ Future<RestorePlan> planRestore(
       onProgress?.call(++done, total);
     }
   }
+  // The household's kitchen and plans land in this account's own, never
+  // back in the household: the uid is new and the other member's copy is
+  // newer. A move keeps every id, so the first household's copy of one wins.
+  final Set<String> landed = <String>{};
+  for (final HouseholdBackup h in backup.households) {
+    final JournalFieldSealer? household = await _openHousehold(
+      h,
+      backup,
+      aes256,
+    );
+    for (final HouseholdShelf shelf in HouseholdShelf.values) {
+      final String collection = switch (shelf) {
+        HouseholdShelf.kitchenItems => kitchenItemsCollection,
+        HouseholdShelf.mealPlans => mealPlansCollection,
+      };
+      for (final StoredDocument doc
+          in h.shelves[shelf.name] ?? const <StoredDocument>[]) {
+        try {
+          if (landed.contains('${shelf.name}/${doc.id}')) continue;
+          if (household == null) throw const _Skip(SkipReason.earlierKey);
+          final Object? createdAt = doc.data['createdAt'];
+          if (createdAt is! Timestamp) throw const _Skip(SkipReason.noTime);
+          final Uint8List file = await _openFile(
+            householdShelfPath(h.hid, shelf),
+            doc,
+            household,
+          );
+          final String id = restoredID(
+            '$householdsCollection/${shelf.name}',
+            doc,
+            sourceUid: sourceUid,
+            destinationUid: destinationUid,
+          );
+          writes[collection]!.add(
+            RestoreWrite(collection, id, <String, Object>{
+              'createdAt': createdAt,
+              'ownerID': destinationUid,
+              sealedField: await _resealFile(
+                collection,
+                file,
+                destination,
+                id: id,
+                sourceUid: sourceUid,
+                destinationUid: destinationUid,
+              ),
+            }),
+          );
+          landed.add('${shelf.name}/${doc.id}');
+        } on _Skip catch (skip) {
+          skipped.update(skip.reason, (int n) => n + 1, ifAbsent: () => 1);
+        } finally {
+          onProgress?.call(++done, total);
+        }
+      }
+    }
+  }
   return RestorePlan(
     sourceUid: sourceUid,
     destinationUid: destinationUid,
@@ -301,6 +365,30 @@ Future<RestorePlan> planRestore(
     skipped: skipped,
     trimmed: trimmed,
   );
+}
+
+// The household key from the member's wrap, opened with the backup's journal
+// key; null when it will not open or is not the household's.
+Future<JournalFieldSealer?> _openHousehold(
+  HouseholdBackup h,
+  OpenedBackup backup,
+  AesGcm aes256,
+) async {
+  try {
+    final HouseholdKey key = await HouseholdKey.unwrap(
+      h.wrapped,
+      aes256: aes256,
+      journalKey: backup.journalKey,
+      hid: h.hid,
+      uid: backup.header.uid,
+    );
+    if (key.keyID != h.keyID) return null;
+    return JournalFieldSealer(key.sealer(aes256));
+  } on SealException {
+    return null;
+  } on ArgumentError {
+    return null;
+  }
 }
 
 Map<String, Object> _structural(

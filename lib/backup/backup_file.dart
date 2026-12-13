@@ -8,6 +8,7 @@ import 'package:tracker/account/account.dart';
 import 'package:tracker/crypto/journal_key.dart';
 import 'package:tracker/crypto/key_service.dart';
 import 'package:tracker/crypto/sealer.dart';
+import 'package:tracker/household/household_lifecycle.dart';
 
 // The layout is written down in docs/backup-format.md; a change to it raises
 // [BackupFile.version] and that page.
@@ -85,6 +86,7 @@ class OpenedBackup {
     required this.header,
     required this.journalKey,
     required this.collections,
+    this.households = const <HouseholdBackup>[],
   });
 
   final BackupHeader header;
@@ -93,13 +95,19 @@ class OpenedBackup {
   /// paths. Never stored and never made this account's key.
   final JournalKey journalKey;
   final Map<String, List<StoredDocument>> collections;
+
+  /// Empty in a format 1 file.
+  final List<HouseholdBackup> households;
 }
 
 class BackupFile {
   BackupFile._();
 
   static final Uint8List magic = Uint8List.fromList(ascii.encode('PNCHNTBK'));
-  static const int version = 1;
+  static const int version = 2;
+
+  /// The oldest format this build still opens: 1 is 2 without households.
+  static const int oldestVersion = 1;
   static const int _fixed = 8 + 1 + 4;
   static const int checksumLength = 32;
 
@@ -114,6 +122,7 @@ class BackupFile {
     required JournalKey journalKey,
     required KeyRecord record,
     required Map<String, List<StoredDocument>> collections,
+    List<HouseholdBackup> households = const <HouseholdBackup>[],
     required AesGcm aes256,
     required DateTime createdAt,
   }) async {
@@ -122,17 +131,23 @@ class BackupFile {
     }
     final Uint8List payload = utf8.encode(
       jsonEncode(<String, Object?>{
-        'collections': <String, Object?>{
-          for (final MapEntry<String, List<StoredDocument>>(:key, :value)
-              in collections.entries)
-            key: <Object?>[
-              for (final StoredDocument doc in value)
-                <String, Object?>{
-                  'id': doc.id,
-                  'data': encodeFields(doc.data, '$key/${doc.id}'),
-                },
-            ],
-        },
+        'collections': _encodeCollections(collections, ''),
+        'households': <Object?>[
+          for (final HouseholdBackup h in households)
+            <String, Object?>{
+              'hid': h.hid,
+              'keyID': h.keyID,
+              'wrapped': base64.encode(h.wrapped),
+              'summary': ?switch (h.summary) {
+                final Uint8List s => base64.encode(s),
+                null => null,
+              },
+              'collections': _encodeCollections(
+                h.shelves,
+                'households/${h.hid}/',
+              ),
+            },
+        ],
       }),
     );
     final int bodyLength = Sealer.overhead + _paddedLength(payload.length);
@@ -162,6 +177,21 @@ class BackupFile {
           ..add(_checksum(unchecked)))
         .toBytes();
   }
+
+  static Map<String, Object?> _encodeCollections(
+    Map<String, List<StoredDocument>> collections,
+    String prefix,
+  ) => <String, Object?>{
+    for (final MapEntry<String, List<StoredDocument>>(:key, :value)
+        in collections.entries)
+      key: <Object?>[
+        for (final StoredDocument doc in value)
+          <String, Object?>{
+            'id': doc.id,
+            'data': encodeFields(doc.data, '$prefix$key/${doc.id}'),
+          },
+      ],
+  };
 
   static int _paddedLength(int payloadLength) {
     int bucket = Sealer.smallestFileBucket;
@@ -199,7 +229,7 @@ class BackupFile {
     if (fileVersion > version) {
       throw BackupException(BackupFailure.newerFormat, 'version $fileVersion');
     }
-    if (fileVersion != version) {
+    if (fileVersion < oldestVersion) {
       throw BackupException(BackupFailure.notABackup, 'version $fileVersion');
     }
     final int headerLength = ByteData.sublistView(
@@ -316,38 +346,61 @@ class BackupFile {
     } on SealException catch (e) {
       throw BackupException(BackupFailure.modified, e.failure.name);
     }
-    return OpenedBackup(
-      header: header,
-      journalKey: key,
-      collections: _parsePayload(payload),
-    );
+    final Map<String, dynamic> json = _parsePayload(payload);
+    try {
+      return OpenedBackup(
+        header: header,
+        journalKey: key,
+        collections: _decodeCollections(json['collections']),
+        households: <HouseholdBackup>[
+          for (final Map<String, dynamic> h
+              in ((json['households'] as List<Object?>?) ?? const <Object?>[])
+                  .cast<Map<String, dynamic>>())
+            HouseholdBackup(
+              hid: h['hid'] as String,
+              keyID: h['keyID'] as String,
+              wrapped: base64.decode(h['wrapped'] as String),
+              summary: switch (h['summary']) {
+                final String s => base64.decode(s),
+                _ => null,
+              },
+              shelves: _decodeCollections(h['collections']),
+            ),
+        ],
+      );
+    } on Object catch (e) {
+      throw BackupException(BackupFailure.modified, 'payload: $e');
+    }
   }
 
   // Authenticated by now, so a bad shape is a bug in the writer, reported
   // as a modified file rather than half read.
-  static Map<String, List<StoredDocument>> _parsePayload(Uint8List payload) {
+  static Map<String, dynamic> _parsePayload(Uint8List payload) {
     try {
       final Object? json = jsonDecode(utf8.decode(payload));
       if (json is Map<String, dynamic> &&
           json['collections'] is Map<String, dynamic>) {
-        return <String, List<StoredDocument>>{
-          for (final MapEntry<String, dynamic>(:key, :value)
-              in (json['collections'] as Map<String, dynamic>).entries)
-            key: <StoredDocument>[
-              for (final Map<String, dynamic> doc
-                  in (value as List<Object?>).cast<Map<String, dynamic>>())
-                (
-                  id: doc['id'] as String,
-                  data: decodeFields(doc['data'] as Map<String, dynamic>),
-                ),
-            ],
-        };
+        return json;
       }
     } on Object catch (e) {
       throw BackupException(BackupFailure.modified, 'payload: $e');
     }
     throw const BackupException(BackupFailure.modified, 'payload');
   }
+
+  static Map<String, List<StoredDocument>> _decodeCollections(Object? json) =>
+      <String, List<StoredDocument>>{
+        for (final MapEntry<String, dynamic>(:key, :value)
+            in (json as Map<String, dynamic>).entries)
+          key: <StoredDocument>[
+            for (final Map<String, dynamic> doc
+                in (value as List<Object?>).cast<Map<String, dynamic>>())
+              (
+                id: doc['id'] as String,
+                data: decodeFields(doc['data'] as Map<String, dynamic>),
+              ),
+          ],
+      };
 
   /// Firestore values as JSON. Strings, bools, null, ints and doubles are
   /// themselves (Dart writes every double with a point or an exponent, so an

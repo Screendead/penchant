@@ -5,6 +5,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/account/export.dart';
+import 'package:tracker/household/household_lifecycle.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
+
+import 'kitchen_fixtures.dart';
 
 final DateTime _monday = DateTime.utc(2026, 11, 2, 9, 30);
 
@@ -266,5 +271,89 @@ void main() {
     expect(<String>[
       for (final ExportFile f in exportFiles(data, _monday)) f.name,
     ], contains('penchant-food-2026-11-02.csv'));
+  });
+
+  group('a household', () {
+    AccountData withHousehold(HouseholdExport h) => AccountData(
+      vices: const <StoredDocument>[],
+      activities: const <StoredDocument>[],
+      household: h,
+    );
+
+    test('its kitchen and plans are CSVs beside the journal\'s, and the '
+        'member\'s own summary its JSON', () {
+      final List<ExportFile> files = exportFiles(
+        withHousehold(
+          HouseholdExport(
+            kitchen: kitchenItems(),
+            plans: kitchenPlans(),
+            summary: const <String, Object?>{'name': 'Al'},
+          ),
+        ),
+        _monday,
+      );
+      final Map<String, ExportFile> byName = <String, ExportFile>{
+        for (final ExportFile f in files) f.name: f,
+      };
+      expect(byName.keys, <String>[
+        'penchant-entries-2026-11-02.csv',
+        'penchant-export-2026-11-02.json',
+        'penchant-household-kitchen-2026-11-02.csv',
+        'penchant-household-meal-plans-2026-11-02.csv',
+        'penchant-household-summary-2026-11-02.json',
+      ]);
+      final List<String> kitchen =
+          byName['penchant-household-kitchen-2026-11-02.csv']!.contents
+              .trim()
+              .split('\r\n');
+      expect(kitchen.first, kitchenCsvHeader.join(','));
+      expect(kitchen, hasLength(kitchenItems().length + 1));
+      expect(kitchen.any((String row) => row.contains('Eggs')), isTrue);
+
+      final List<String> plans =
+          byName['penchant-household-meal-plans-2026-11-02.csv']!.contents
+              .trim()
+              .split('\r\n');
+      expect(plans.first, mealPlansCsvHeader.join(','));
+      final int meals = <int>[
+        for (final LoggedMealPlan p in kitchenPlans())
+          for (final PlanDay d in p.plan.days) d.meals.length,
+      ].fold(0, (int a, int b) => a + b);
+      expect(plans, hasLength(meals + 1));
+      expect(plans[1], startsWith('2026-12-07,2026-12-07,'));
+      expect(
+        jsonDecode(
+          byName['penchant-household-summary-2026-11-02.json']!.contents,
+        ),
+        <String, Object?>{'name': 'Al'},
+      );
+    });
+
+    test('a leftover row names its day and takes its source\'s figures', () {
+      final String csv = mealPlansCsv(kitchenPlans(next: false));
+      final List<String> leftovers = <String>[
+        for (final String row in csv.trim().split('\r\n').skip(1))
+          if (row.split(',')[12].isNotEmpty) row,
+      ];
+      expect(leftovers, isNotEmpty);
+      for (final String row in leftovers) {
+        expect(row.split(',')[6], isNotEmpty, reason: row);
+      }
+    });
+
+    test('an empty household adds no files', () {
+      expect(
+        exportFiles(
+          withHousehold(
+            const HouseholdExport(
+              kitchen: <LoggedKitchenItem>[],
+              plans: <LoggedMealPlan>[],
+            ),
+          ),
+          _monday,
+        ),
+        hasLength(2),
+      );
+    });
   });
 }

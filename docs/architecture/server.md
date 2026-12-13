@@ -22,7 +22,12 @@ run). Rules let the owner read `summaries/{uid}` and nobody write it; the Admin 
 (`lib/providers/habit_summary_provider.dart`) follows the provider chain; `storedTypicalsProvider` gives Today's and
 Trends' `DayDial` each habit's typical, or none while loading, failed or never written. `dailyOrphanCleanup` (04:30
 UTC, `functions/cleanup.js`) finds the Firestore documents of guest Auth users that Firebase's anonymous-account
-clean-up deleted after 30 days; it runs dry while `DELETE_ORPHANED_DATA` is false (HANDOVER.md).
+clean-up deleted after 30 days; it runs dry while `DELETE_ORPHANED_DATA` is false (HANDOVER.md). Household members count
+as owners (households carry no `ownerID`): a confirmed uid is removed from each household's `members` with its
+`keys/{uid}` and `summaries/{uid}`, and a household it leaves empty is deleted whole (`recursiveDelete`) with its
+invites (`leaveHouseholds`). Each run also deletes invites past their expiry, which no client can list (the last
+member out leaves its live ones); the count goes in the log under `counts`. A household is never left empty by the
+rules, and a cut-short pass leaves the uid in `members`, so the next run's member scan finds it again.
 
 **Regions.** Every function, callable and scheduled, runs in London alone (`REGION` in `functions/index.js`,
 `europe-west2`), which is where the app calls (`functionsRegion`, `lib/account/claude_access.dart`); a build from before

@@ -126,6 +126,9 @@ abstract interface class HouseholdRemote {
   /// Null when [uid] has no wrap in [hid].
   Future<Uint8List?> wrap(String hid, String uid);
 
+  /// [uid]'s own summary envelope in [hid], or null when it has none.
+  Future<Uint8List?> summary(String hid, String uid);
+
   Future<void> putInvite(
     String inviteId, {
     required String hid,
@@ -275,6 +278,18 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
       uid,
     ).get();
     return switch (doc.data()?['wrapped']) {
+      final Blob b => b.bytes,
+      _ => null,
+    };
+  }
+
+  @override
+  Future<Uint8List?> summary(String hid, String uid) async {
+    final DocumentSnapshot<Map<String, dynamic>> doc = await _summary(
+      hid,
+      uid,
+    ).get(const GetOptions(source: Source.server));
+    return switch (doc.data()?['sealed']) {
       final Blob b => b.bytes,
       _ => null,
     };

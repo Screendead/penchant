@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:tracker/account/account.dart';
 import 'package:tracker/account/export.dart';
+import 'package:tracker/household/household_lifecycle.dart';
 
 import 'fake_writes.dart';
 
@@ -107,6 +108,11 @@ class FakeAccount implements Account {
     await _call('fetchStored');
     return stored;
   }
+
+  List<HouseholdBackup> households = const <HouseholdBackup>[];
+
+  @override
+  Future<List<HouseholdBackup>> fetchHouseholds() async => households;
 
   @override
   Future<void> deleteAccount({String? password}) =>

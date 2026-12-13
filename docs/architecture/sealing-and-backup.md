@@ -122,4 +122,17 @@ code (the recovery key's format, shown as a QR or typed), bound to the household
 until the other member shows a code again and this phone re-wraps. When one member remains after a join, their phone
 moves the household to a fresh key and an id derived from their journal key, so the one who left, who kept the old key,
 opens nothing written after. `householdJournalKeyProvider` is the only reader of the journal key itself outside the key
-service. Backup, restore and export do not carry household documents yet.
+service.
+
+**The household in a backup, restore and export** (`lib/household/household_lifecycle.dart`). `Account` reaches the
+household through `AccountHouseholds` (`ServiceAccountHouseholds` over `HouseholdService` and the journal key; household
+documents have no `ownerID`). A backup (format 2) carries, per household this device can open (two while a move is
+unfinished, the fresh one first), the member's own wrap and summary envelope and every kitchen item and plan as stored,
+envelopes unopened; never the other member's summary. `makeBackup`'s self-check counts them too. Restore unwraps the
+household key with the backup's journal key and source uid, opens each document at `households/{hid}/{shelf}/{id}`, and
+lands it in the restored account's own `kitchenItems` or `mealPlans`, sealed again under its key at an id from
+`restoredID('households/{shelf}', …)` (so a document both households of a move hold lands once, and never at a
+personal document's id); it never re-joins (the uid is new and the other member's copy newer), and a wrap or document
+that will not open counts under "earlier key". The export adds a household kitchen CSV, a meal-plans CSV (one row per
+planned meal) and the member's own summary as JSON. A summary is a field envelope whose context is
+`households/{hid}/summaries/{uid}` (`householdSummaryContext`); the summaries piece must seal with the same.

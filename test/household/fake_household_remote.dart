@@ -20,6 +20,9 @@ class FakeHouseholdRemote implements HouseholdRemote {
   final Map<String, HouseholdRecord> households = <String, HouseholdRecord>{};
   final Map<String, Uint8List> wraps = <String, Uint8List>{};
   final Set<String> summaries = <String>{};
+
+  /// Envelopes of the [summaries] that have one, by `hid/uid`.
+  final Map<String, Uint8List> summaryBodies = <String, Uint8List>{};
   final Map<String, InviteRecord> invites = <String, InviteRecord>{};
   final Map<String, Map<String, SealedRecord>> shelves =
       <String, Map<String, SealedRecord>>{};
@@ -100,6 +103,14 @@ class FakeHouseholdRemote implements HouseholdRemote {
       throw _denied('not a member');
     }
     return wraps['$hid/$uid'];
+  }
+
+  @override
+  Future<Uint8List?> summary(String hid, String uid) async {
+    if (!(households[hid]?.members.contains(uid) ?? false)) {
+      throw _denied('not a member');
+    }
+    return summaries.contains('$hid/$uid') ? summaryBodies['$hid/$uid'] : null;
   }
 
   @override

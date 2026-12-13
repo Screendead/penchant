@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/account/export.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/household/household_lifecycle.dart';
+import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/journal_read.dart';
 import 'package:tracker/reminder/check_ins.dart';
@@ -19,6 +21,10 @@ final accountProvider = Provider<Account>((ref) {
     FirebaseFirestore.instance,
     ref.watch(queuedWriteJournalProvider),
     sealer: ref.watch(sealerProvider),
+    households: ServiceAccountHouseholds(
+      () => ref.read(householdServiceProvider),
+      () => ref.read(householdJournalKeyProvider),
+    ),
     clearDeviceFiles: () async {
       await ref.read(deviceFilesProvider).clearAll();
       // Its plan went with the files; its notifications go too.

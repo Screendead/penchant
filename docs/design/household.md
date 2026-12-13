@@ -253,10 +253,11 @@ uses (what, how much, which dish, who), so a coach sees that the other already t
 
 Household documents carry no `ownerID`, so `Account.ownedCollections` and `OWNED_COLLECTIONS` do not cover them.
 `deleteAccount` first leaves every household (deletes its wrap and summary, removes itself from `members`); if it was
-the last member it deletes the items, plans, invites and the household itself. The other member's data stays and
+the last member it deletes the items, plans and the household itself; invites cannot be listed, so live ones expire and
+the cleanup pass deletes expired ones. The other member's data stays and
 their phone moves the household to a fresh key, as after any leave. `dailyOrphanCleanup` (`functions/cleanup.js`)
 gains a pass that removes deleted accounts from `members` and deletes households left empty, for a deletion cut
-short; it stays dry while `DELETE_ORPHANED_DATA` is false.
+short, and deletes expired invites; it stays dry while `DELETE_ORPHANED_DATA` is false.
 
 ### Bringing an existing single-account kitchen in
 

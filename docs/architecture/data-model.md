@@ -185,8 +185,11 @@ expiry; the id is derived from the code, so it is fetched, never listed. The rul
 `get` of the household per rule: a join adds only the joiner, only with a live invite to that household that the same
 batch deletes, and only up to two; a member removes only themselves; only the last member deletes the household; every
 shelf write raises `rev` by exactly one, so a write from a stale copy fails. Household documents carry no `ownerID`, so
-`Account.ownedCollections` and `OWNED_COLLECTIONS` do not cover them: deletion, backup, export and the cleanup pass
-handle them apart (not built yet). Writes go through `HouseholdService` (`household_service.dart`) over
+`Account.ownedCollections` and `OWNED_COLLECTIONS` do not cover them. `Account.deleteAccount` first leaves every
+household the account is in, openable or not (`leaveEveryHousehold`: its wrap and summary deleted and itself removed
+from `members`, or as the last member every document and the household), then sweeps its own collections; the other
+member's phone then moves the household to a fresh key. Invites cannot be listed, so the last member leaves live ones to
+expire, and `dailyOrphanCleanup` deletes expired ones (server.md). Backup, restore and export: sealing-and-backup.md. Writes go through `HouseholdService` (`household_service.dart`) over
 `HouseholdRemote` (`household_remote.dart`, faked whole in `test/household/fake_household_remote.dart`); each write's key
 set is checked against the rules' lists by `test/household/household_fields_test.dart`.
 
