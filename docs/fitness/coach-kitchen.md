@@ -109,11 +109,12 @@ full, as does `look_up kitchen`.
 
 **Models.** A message from an app with `train7` asking for a week of meals ("meal plan", "plan my meals", "meals for
 next week", "plan next week's food"; `MEAL_PLAN_ASK` in `coach_talk.js`), or a retry of one, runs on Opus at effort
-medium with 16000 tokens (Jack, 2026-12-13) and a turn budget of 240 s, 220 s with photos (`MEAL_PLAN_TURN_BUDGET_MS`):
-a whole week in one call does not fit 8000, and Opus writes it in about 100 s (trial, 2026-12-13: about 12000 tokens
-out, 105 s for the turn). The callable allows 260 s; the device matches the same words (`asksMealPlan` in
-`lib/train/coach/talk.dart`, held to the server's by the fixture's `mealPlanAsks`) and waits 265 s
-(`coachMealPlanTimeout`). Every other turn keeps its own budget.
+medium with 24000 tokens (`MEAL_PLAN_MAX_TOKENS`) and a turn budget of 330 s, 310 s with photos
+(`MEAL_PLAN_TURN_BUDGET_MS`), both Claude's choice: a whole week in one call does not fit 8000, and a priced week took
+15834 tokens and 138 s in one call (trial, 2026-12-13), so the earlier 16000 and 240 s left no room for a retry. The
+callable allows 360 s; the device matches the same words (`asksMealPlan` in `lib/train/coach/talk.dart`, held to the
+server's by the fixture's `mealPlanAsks`) and waits 365 s (`coachMealPlanTimeout`). Other Opus turns keep 16000
+(`PLAN_MAX_TOKENS`). Every other turn keeps its own budget.
 
 A **meal** is cooked, `{slot, time?, name, servings, per, minutes, ingredients, steps}`, or eaten from one cooked
 earlier in the same plan, `{slot, time?, name, leftover: day}`. `slot` is breakfast, lunch, dinner or snack; `time`

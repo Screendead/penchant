@@ -29,6 +29,9 @@ const PLAN_TRIGGERS = ['weekStart', 'verdictDue', 'intakeDone'];
 const DAILY_CAP = 60;
 const MAX_TOKENS = 8000;
 const PLAN_MAX_TOKENS = 16000;
+// A week of meals asked for: the whole week took nearly 16000 in one call
+// (trial, 2026-12-13), leaving no room for a retry.
+const MEAL_PLAN_MAX_TOKENS = 24000;
 // Model calls in one turn: actions, their results, the message; a search
 // that pauses takes another.
 const MAX_ROUNDS = 5;
@@ -45,8 +48,8 @@ const PHOTO_TURN_BUDGET_MS = 90000;
 // A week of meals asked for (asksMealPlan): Opus writes the whole week in one
 // call, which took over 100 s in trials. The device waits longer for these
 // alone (coachMealPlanTimeout).
-const MEAL_PLAN_TURN_BUDGET_MS = 240000;
-const MEAL_PLAN_PHOTO_TURN_BUDGET_MS = 220000;
+const MEAL_PLAN_TURN_BUDGET_MS = 330000;
+const MEAL_PLAN_PHOTO_TURN_BUDGET_MS = 310000;
 // Without the photos' own data.
 const MAX_REQUEST_CHARS = 200000;
 const MAX_PHOTOS = 6;
@@ -1958,7 +1961,7 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
   const opus = model === PLAN_MODEL;
   return {
     model,
-    max_tokens: opus ? PLAN_MAX_TOKENS : MAX_TOKENS,
+    max_tokens: opus ? (asksMealPlan(input) ? MEAL_PLAN_MAX_TOKENS : PLAN_MAX_TOKENS) : MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: opus ? 'medium' : 'low' },
     system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],

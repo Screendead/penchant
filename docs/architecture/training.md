@@ -532,8 +532,8 @@ and `decide`, the second photos and food, the third the meals logged since the c
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the device
-125 s, `coachTalkTimeout`); a message asking for a week of meals runs on Opus within 240 s, 220 s with photos, and the device
-waits 265 s (`coach-kitchen.md`, "Models"); the callable allows 260 s, and each call is streamed and cut to what is left
+125 s, `coachTalkTimeout`); a message asking for a week of meals runs on Opus within 330 s, 310 s with photos, and the device
+waits 365 s (`coach-kitchen.md`, "Models"); the callable allows 360 s, and each call is streamed and cut to what is left
 of its turn's budget; a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
 waits 30 s. The model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
 (`functions/coach/core.md`); the rules and evidence for one area are a guide (`functions/coach/guides/`), which comes with
@@ -728,7 +728,7 @@ each line links to that shop's search for it (`supermarket.dart`, `openLinkProvi
 profile's sealed `buying` and `foodBudget`; `food_pages.dart`) reach it as `kitchen.buying` and `kitchen.budget`
 (`train8`): from the kitchen alone a plan may use only what the kitchen holds, a budget needs every bought thing priced
 and the total within 110 % of it, both checked on both sides; the plan, the meal and the list show the coach's prices as
-"est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 16000 tokens.
+"est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 24000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
 
 **Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
