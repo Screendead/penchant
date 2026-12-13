@@ -20,7 +20,9 @@ The app sends the capability `train7` beside `train4` and `train6`. Without it t
   holds it), steps, time and figures per serving. "Log this" opens the coach's composer prefilled ("I had ... from my
   plan"), so the one way to log stays the one way; the coach logs the meal and takes what it used out of the kitchen.
 - **Shopping list** (`/train/shopping`): what the plan's meals from today to the week's end need, less what the
-  kitchen holds, with Share (the system share sheet, plain text).
+  kitchen holds, with Share (the system share sheet, plain text, leaving out lines ticked as bought). A spoonful (tsp
+  or tbsp) is never to buy: it is in when the kitchen holds that name at all, else under "Check there is enough".
+  Each line has a tick (Ticks, below).
 
 ## The intake
 
@@ -113,6 +115,31 @@ more than which week it is for; `sealed` is `MealPlan {v: 1, weekStart, kcal, wh
 (`lib/train/kitchen/meal_plan.dart`) under `sealFile`, at most 262144 + 29 bytes. Update changes `sealed` alone. Read by
 `ownerID` with `createdAt` from last week's Monday, newest first (index `ownerID` ascending, `createdAt`
 descending). Where two documents hold one week, the one with the later `at` is the plan.
+
+### Ticks
+
+A plan document may also hold `ticks`, the shopping list's ticks: `ShoppingTicks {v: 1, planAt, lines: {"<name as
+sameName reads it>|<g | ml | item | spoon>": {item, added?, unit?}}}` (`lib/train/kitchen/shopping_ticks.dart`, the
+only guard) under `sealFile` with the context `mealPlans/{id}/ticks`, so it never opens as the plan or the plan as it;
+at most 65536 + 29 bytes and 400 lines. Only an update writes it, a plain `update` of `ticks` alone
+(`MealPlanStore.writeTicks`), so it queues offline like the kitchen writes and survives the app closing in Firestore's
+cache (firebase.google.com/docs/firestore/manage-data/enable-offline). The rules allow an update to change `sealed`,
+`ticks` or both (firebase.google.com/docs/firestore/security/rules-fields); create never takes it, so restore drops it.
+
+- **Ticking** a line puts it in the kitchen: what is left to buy (a count whole), or what the meals need when the
+  kitchen holds the name unmeasured, added to the item holding that name in that unit, else a new item (`via: person`,
+  in the place the name is kept, or the cupboard); a spoonful adds a new item holding "some". The tick records the item
+  and the amount. **Unticking** takes that amount back off the item, removing it when nothing is left; an item since
+  removed, or changed to another unit, is left as it is.
+- The list is worked out from the kitchen as it was before the ticks (`kitchenBeforeTicks`), so a ticked line keeps
+  its place and amount rather than turning into "in your kitchen".
+- **Reset.** `planAt` is the `at` of the plan the ticks were made on. A plan set in its place (a new `at`, same
+  document) reads as having none, as do ticks a queued write lands on a newer plan.
+- Ticks live with the plan, not in a document of their own, so they need nothing more in `ownedCollections`, deletion
+  or the orphan sweep, and a household sharing the plan shares its ticks. A household's plan writes are rev-checked
+  transactions, which fail offline (firebase.google.com/docs/firestore/manage-data/transactions); its rules must let an
+  update that changes `ticks` alone skip the `rev` bump, so ticking stays a plain queued write. Two phones ticking
+  offline then last-write-wins on the whole field.
 
 Quantities are sealed too: what is in someone's fridge and what they plan to eat say as much as what they ate. Both
 are in `Account.ownedCollections` and `OWNED_COLLECTIONS`, so backup, restore, export, deletion and the orphan sweep
