@@ -108,8 +108,9 @@ Children they cook for
   milk-free checks hold every other milk word, and "milk" or "dairy" would refuse oat milk and dairy-free names. The child eats from the family's dishes: children:
   {c1: 0.25} on breakfast, lunch and tea every day, a quarter to a third of an adult serving for a toddler. A dish's
   servings include theirs.
-- Their snacks: one childOnly recipe for the week (children and no portions, no adult's meal), cooked on its first day
-  and eaten as leftovers, or none. Their main milk and fruit between meals are the parent's to give.
+- Their snacks: exactly as many a day as their line says, in the snack slot. Each is a plain food (banana, oatcakes, soft
+  pear), childOnly (children and no portions), written once with three one-line steps and servings for the week, and
+  eaten as leftovers after. Their main milk is the parent's to give.
 - Never on a child's plate, the checks refusing it by name: their allergens' words, and baked-milk or ladder foods at any
   step; under 5, whole nuts, rice drink, honey, sugar, syrup, juice, jam, salt, stock, gravy, soy sauce, processed meat,
   crisps; under 16, shark, swordfish, marlin; with a milk allergy, bread, wraps, crackers, biscuits, cake, pastry, pesto,

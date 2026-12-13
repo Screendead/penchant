@@ -505,7 +505,7 @@ const WORDS8H = {
 };
 
 const WORDS9 = {
-  set_meal_plan: ' children: each child who eats a meal, by handle, with their servings of the recipe ({c1: 0.25}, a quarter to 4 in quarters); childOnly: true on a meal or snack only the children eat (it takes no portions and is no meal of the adults\'). A child who eats from the plan has at least 3 meals a day. The kitchen guide says what the checks refuse on a child\'s plate.',
+  set_meal_plan: ' children: each child who eats a meal, by handle, with their servings of the recipe ({c1: 0.25}, a quarter to 4 in quarters); childOnly: true on a meal or snack only the children eat (it takes no portions and is no meal of the adults\'). A child who eats from the plan has at least 3 meals a day, and exactly the snacks a day their line gives, in the snack slot. The kitchen guide says what the checks refuse on a child\'s plate.',
 };
 
 const FOOD_WORDS4 = {
@@ -840,6 +840,7 @@ const DEPENDENT_IN = S.obj({
   dislikes: S.str(200),
   notes: S.str(300),
   checked: S.arr(S.str(60), 30),
+  snacks: S.int(0, 2),
 }, ['ref', 'ageMonths', 'eats']);
 
 // The kitchen, the meal guide's targets and the stored plans (train7).

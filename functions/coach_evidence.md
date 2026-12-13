@@ -892,7 +892,8 @@ Coach rules:
 - No milk-ladder or baked-milk food in the plan, and never a step, a reintroduction or a word on whether to cut dairy.
 - One version for the household where it can be: milk-free and unsalted, adults seasoning at the table; else the
   child's own version, taken from the pot before the rest goes in.
-- A child who eats from the plan has at least 3 meals a day and snacks as First Steps sets them, toddler portions,
+- A child who eats from the plan has at least 3 meals a day and the snacks a day the parent set (NHS: from 12 months,
+  3 meals and maybe 2 healthy snacks), toddler portions,
   calcium about 350 mg and iodine about 70 µg from food; their supplements are theirs, never prescribed.
 - A parent who cuts out dairy eats milk-free too, aiming for 1,250 mg calcium and 200 µg iodine a day.
 

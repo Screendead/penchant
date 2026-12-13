@@ -93,6 +93,13 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(find.textContaining('12 months'), findsOne);
+      expect(
+        find.descendant(
+          of: find.byKey(ChildEditPage.snacksRow),
+          matching: find.text('2'),
+        ),
+        findsOne,
+      );
       await tester.tap(find.byKey(ChildEditPage.saveButton));
       await tester.pumpAndSettle();
     });
@@ -103,6 +110,8 @@ void main() {
     expect(d.name, 'Robin');
     expect(d.born, DateTime(2025, 12, 9));
     expect(d.eats, isTrue);
+    // Untouched, the snacks follow the default by age.
+    expect(d.snacks, isNull);
     expect(d.nameToCoach, isFalse);
     expect(d.allergicToMilk, isTrue);
     expect(d.allergies.map((ChildAllergyEntry a) => a.name), <String>[

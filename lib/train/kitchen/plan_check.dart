@@ -462,8 +462,8 @@ PlanRefusal? mealPlanRefusal(
   return null;
 }
 
-/// The meals a child eats from the plan on a day held to its targets (First
-/// Steps Nutrition Trust: 3 meals and 3 snacks).
+/// The meals a child eats from the plan on a day held to its targets, snacks
+/// apart (NHS: 3 meals a day from about 10 months).
 const int childMealsADay = 3;
 
 /// The children's and the milk-free parents' checks, after the avoid
@@ -544,15 +544,27 @@ PlanRefusal? _childRefusal(
     if (!kid.eats) continue;
     for (final PlanDay d in plan.days) {
       if (d.offTarget != null) continue;
-      final int n = d.meals
-          .where((PlannedMeal m) => (m.children[kid.ref] ?? 0) > 0)
+      final List<PlannedMeal> theirs = <PlannedMeal>[
+        for (final PlannedMeal m in d.meals)
+          if ((m.children[kid.ref] ?? 0) > 0) m,
+      ];
+      final int n = theirs
+          .where((PlannedMeal m) => m.slot != MealSlot.snack)
           .length;
       if (n < childMealsADay) {
         return (
           'child_meals',
-          '${_day(d.day)} gives ${kid.ref} $n meals; they eat from the plan, '
-              'so give them at least $childMealsADay (breakfast, lunch, tea) '
-              'and snacks, childOnly for what only they eat',
+          '${_day(d.day)} gives ${kid.ref} $n meals; a child who eats from '
+              'the plan has at least $childMealsADay meals (breakfast, lunch, '
+              'tea), on the family\'s dishes where they can',
+        );
+      }
+      final int? want = kid.snacks;
+      if (want != null && theirs.length - n != want) {
+        return (
+          'child_snacks',
+          '${_day(d.day)} gives ${kid.ref} ${theirs.length - n} snacks and '
+              'they have $want; ${want == 0 ? '${kid.ref} has no snacks' : '${kid.ref}\'s snacks are snack-slot meals, a plain childOnly food (banana, oatcakes) written once and eaten as leftovers'}',
         );
       }
     }

@@ -5,10 +5,10 @@
 // week" from the phone of a parent who breastfeeds and has cut out dairy for
 // the baby, sharing the kitchen with a partner who eats anything, and
 // feeding a 13-month-old with a non-IgE cow's milk allergy whose main milk is
-// an oat drink. It prints every call with what the checks answered, each
-// person's day, the child's meals, whether any meal the child or the parent
-// eats holds a milk word (the checks' own matcher), and the spend. Nothing
-// here is a real person's or kitchen's. From the repository's root:
+// an oat drink, set to 2 snacks a day. It prints every call with what the
+// checks answered, each person's day, the child's meals and snacks, whether
+// any meal the child or the parent eats holds a milk word (the checks' own
+// matcher), and the spend. Nothing here is a real person's or kitchen's. From the repository's root:
 //   node functions/tools/coach-children-trial.js [--dry]
 // The key is ANTHROPIC_API_KEY, else read from the file ANTHROPIC_ENV names
 // (a line ANTHROPIC_API_KEY=...); never printed. --dry builds and checks the
@@ -62,7 +62,7 @@ const ANSWERS = [
 const CHILD = {
   ref: 'c1', ageMonths: 13, eats: true, allergies: [{ name: 'milk', kind: 'non_ige' }], mayContain: 'ask', soya: true,
   ladder: { step: 0, at: '2026-11-20', by: 'dietitian' }, mainMilk: { kind: 'plant', plant: 'oat', ml: 350 },
-  supplements: ['Vitamin D drops'], texture: 'soft',
+  supplements: ['Vitamin D drops'], texture: 'soft', snacks: 2,
 };
 const KITCHEN = [
   ['Chicken thighs', 'fridge', 800, 'g', '2026-12-16'],
@@ -186,7 +186,7 @@ async function main() {
           if (servings(m, 'you') > 0) for (const n of namesOf(m)) if (milkWord(n)) parentMilk.push(`${d.day} ${m.name}: ${n}`);
         }
         const kid = d.meals.filter((m) => (m.children?.c1 ?? 0) > 0);
-        console.log(`    ${d.day} child: ${kid.map((m) => `${m.slot} ${m.name} ${m.children.c1}${m.childOnly ? ' (child only)' : ''}`).join('; ')}`);
+        console.log(`    ${d.day} child: ${kid.filter((m) => m.slot === 'snack').length} snacks; ${kid.map((m) => `${m.slot} ${m.name} ${m.children.c1}${m.childOnly ? ' (child only)' : ''}`).join('; ')}`);
       }
       console.log(`  milk words on the child's meals: ${childMilk.length ? childMilk.join(' | ') : 'none'}`);
       console.log(`  milk words on the parent's meals: ${parentMilk.length ? parentMilk.join(' | ') : 'none'}`);
