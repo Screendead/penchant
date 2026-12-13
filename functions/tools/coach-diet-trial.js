@@ -92,7 +92,7 @@ async function main() {
     const said = result.reply?.message ?? `(${result.reason} ${result.apiStatus ?? ""} ${result.apiError ?? ""})`;
     lines.push(`**Her:** ${text}`, '', `**Coach:** ${said}`, '');
     const acts = (result.reply?.actions || []).map((a) => `${a.type}${a.note ? `: ${a.note}` : ''}`);
-    lines.push(`*Actions: ${acts.join('; ') || 'none'}. Guides opened: ${result.guides.join(', ') || 'none'}. $${cost.toFixed(3)}.*`, '');
+    lines.push(`*Actions: ${acts.join('; ') || 'none'}. Guides opened: ${result.guides.join(', ') || 'none'}.*`, '');
     return said;
   };
   for (let r = 1; r <= reps && spent < budget; r++) {
@@ -104,7 +104,6 @@ async function main() {
       { role: 'coach', at: '2026-12-13 10:31', text: first.slice(0, 1000) },
     ]);
   }
-  lines.push(`Spent: $${spent.toFixed(3)}`, '');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, lines.join('\n'));
   console.log(`${scenario}: $${spent.toFixed(3)} -> ${out}`);

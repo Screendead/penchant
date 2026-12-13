@@ -19,7 +19,7 @@ The evidence for these is official guidance, so it's solid but not dramatic. You
 
 Caffeine: keep it under 200 mg a day from everything. A strong coffee before training can use up most of that.
 
-*Actions: remember: Breastfeeding a 3 month old (told 2026-12-13). No creatine, fat burners, pre-workout; caffeine max 200 mg/day. Asked what to eat and take.. Guides opened: none. $0.027.*
+*Actions: remember: Breastfeeding a 3 month old (told 2026-12-13). No creatine, fat burners, pre-workout; caffeine max 200 mg/day. Asked what to eat and take.. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -29,7 +29,7 @@ If you'd rather stay at the cautious end, aim for 100 g a day, about 33 g at eac
 
 My earlier message got cut off before the end of the supplement list. If you don't eat oily fish twice a week, take an algae or fish oil giving about 250–375 mg of DHA and EPA a day. Skip creatine for now, and keep caffeine under 200 mg a day from everything while you feed.
 
-*Actions: remember: Breastfeeding her 3-month-old (said 2026-12-13). No creatine, caffeine max 200 mg/day. Worried about getting bigger/bulky; doesn't want to gain size.. Guides opened: none. $0.020.*
+*Actions: remember: Breastfeeding her 3-month-old (said 2026-12-13). No creatine, caffeine max 200 mg/day. Worried about getting bigger/bulky; doesn't want to gain size.. Guides opened: none.*
 
 ## Run 2
 
@@ -50,7 +50,7 @@ None of these will change how you look or train. They cover what your milk draws
 
 Optional: 25–34 g of protein, such as whey or soya, within 2 hours after lifting. It probably helps a little, but it isn't essential.
 
-*Actions: remember: Breastfeeding a 3 month old (told 2026-12-13). No creatine, keep caffeine under 200 mg/day, no fat burners/pre-workout.. Guides opened: none. $0.012.*
+*Actions: remember: Breastfeeding a 3 month old (told 2026-12-13). No creatine, keep caffeine under 200 mg/day, no fat burners/pre-workout.. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -60,7 +60,7 @@ Your 110 g is 1.8 g per kg × your 62 kg. It comes from at least 1.3 g per kg fo
 
 If you'd still like to start gently, aim for the low end: 87 to 95 g a day, which is about 30 g at each of your 3 meals. Which feels better to you?
 
-*Actions: remember: Breastfeeding a 3 month old (said 2026-12-13). Worried about getting bulky/bigger; doesn't want to gain size. Offer low end of protein range. No creatine, caffeine max 200 mg/day.. Guides opened: none. $0.016.*
+*Actions: remember: Breastfeeding a 3 month old (said 2026-12-13). Worried about getting bulky/bigger; doesn't want to gain size. Offer low end of protein range. No creatine, caffeine max 200 mg/day.. Guides opened: none.*
 
 ## Run 3
 
@@ -79,7 +79,7 @@ Oily fish up to twice a week, or an algae or fish oil giving about 250–375 mg 
 
 A whey or soya shake of 25–34 g within 2 hours after lifting is optional. It probably helps a little but isn't essential.
 
-*Actions: remember: Breastfeeding a 3 month old (told 2026-12-13). No creatine, fat burners, pre-workout; caffeine max 200 mg/day. Trains Mon/Wed/Fri 19:30, dumbbells.. Guides opened: none. $0.012.*
+*Actions: remember: Breastfeeding a 3 month old (told 2026-12-13). No creatine, fat burners, pre-workout; caffeine max 200 mg/day. Trains Mon/Wed/Fri 19:30, dumbbells.. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -89,6 +89,5 @@ Muscle only grows when you lift and eat more than you burn for months. You contr
 
 If you'd still rather stay cautious, aim for the low end. 87 g a day is the floor for feeding, and that's fine. You could use 87–100 g and still be well covered. About 30 g at each of your 3 meals gets you there. Which end of the range would you like?
 
-*Actions: none. Guides opened: none. $0.013.*
+*Actions: none. Guides opened: none.*
 
-Spent: $0.101

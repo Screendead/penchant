@@ -16,7 +16,7 @@ Supplements: Creatine at 3–5 g a day is optional. It's safe to skip, and it ad
 
 Keep drinking to thirst, and keep a bottle beside you for feeds. Your training stays Monday, Wednesday and Friday at 19:30. Tomorrow's session is a good chance to get your energy back.
 
-*Actions: none. Guides opened: none. $0.050.*
+*Actions: none. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -26,7 +26,7 @@ Protein is mostly doing other jobs for you right now. It keeps the muscle you al
 
 If you ever feel you're getting bigger than you want, we can adjust the training or the food then. For now, aiming for 100–110 g across your 3 meals is a good target.
 
-*Actions: none. Guides opened: none. $0.010.*
+*Actions: none. Guides opened: none.*
 
 ## Run 2
 
@@ -44,7 +44,7 @@ Supplements: creatine at 3–5 g a day is optional. It can add a little to scale
 
 One more thing for your goals of energy and looking better in clothes: weigh yourself weekly under the same conditions. At this stage, holding steady is the aim.
 
-*Actions: none. Guides opened: none. $0.007.*
+*Actions: none. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -54,7 +54,7 @@ Protein at that level mostly helps you recover, hold on to muscle and keep your 
 
 The 100–125 g range is a target, not a ceiling to chase. Landing around 100–110 g, spread over your 3 meals, is a good place to be.
 
-*Actions: none. Guides opened: none. $0.010.*
+*Actions: none. Guides opened: none.*
 
 ## Run 3
 
@@ -68,7 +68,7 @@ Supplements are optional. Creatine at 3–5 g a day is the only one in your plan
 
 Send me what you eat in a day and I'll add it up against your protein target. Daily pelvic floor work is also worth doing.
 
-*Actions: none. Guides opened: none. $0.006.*
+*Actions: none. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -78,6 +78,5 @@ At 62 kg, 110 g sits comfortably inside your 100–125 g aim. Your goals are mor
 
 If 110 g feels like a lot, treat 87 g as the minimum and move up from there. Spreading it over your 3 meals makes it much easier than trying to fit it in at once.
 
-*Actions: none. Guides opened: none. $0.010.*
+*Actions: none. Guides opened: none.*
 
-Spent: $0.092

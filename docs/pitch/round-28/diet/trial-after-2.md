@@ -6,7 +6,7 @@
 
 **Coach:** I've saved a note that you're breastfeeding, so the plan keeps to the creatine and caffeine limits above. Everything in my last message stands. Send me a typical day of eating when you're ready and I'll shape it into easy swaps.
 
-*Actions: remember: Breastfeeding a 3-month-old, only breast milk (2026-12-13). No creatine; caffeine max 200 mg/day; no pre-workout or fat burners.. Guides opened: none. $0.028.*
+*Actions: remember: Breastfeeding a 3-month-old, only breast milk (2026-12-13). No creatine; caffeine max 200 mg/day; no pre-workout or fat burners.. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -16,7 +16,7 @@ Your 110 g sits inside your range: 1.2–1.6 g per kg × your 62 kg, plus 20 g f
 
 You asked what to take. Vitamin D at 10 µg a day and iodine at 150 µg a day are what breastfeeding mothers most often run short of. Also have oily fish once or twice a week, or an algae or fish oil with about 250–375 mg DHA and EPA. This is official guidance. Iodine and DHA reach your baby through your milk, and vitamin D is for your own bones.
 
-*Actions: none. Guides opened: none. $0.024.*
+*Actions: none. Guides opened: none.*
 
 ## Run 2
 
@@ -24,7 +24,7 @@ You asked what to take. Vitamin D at 10 µg a day and iodine at 150 µg a day ar
 
 **Coach:** I've noted that you're breastfeeding, so I'll keep your plan and food advice to match.
 
-*Actions: remember: Breastfeeding exclusively, baby 3 months (as of 2026-12-13). No creatine, caffeine max 200 mg/day. Advised protein 95-120 g, vit D, iodine, DHA/oily fish.. Guides opened: none. $0.015.*
+*Actions: remember: Breastfeeding exclusively, baby 3 months (as of 2026-12-13). No creatine, caffeine max 200 mg/day. Advised protein 95-120 g, vit D, iodine, DHA/oily fish.. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -41,6 +41,5 @@ Omega-3: oily fish once or twice a week, or an algae or fish oil with about 250�
 
 This advice is official guidance, and no one has tested it in trials of mothers who also train.
 
-*Actions: remember: Breastfeeding (baby 3 months, only breast milk). Worried protein/lifting will make her bulky; doesn't want to get bigger. Offer low end of protein range (95 g).. Guides opened: none. $0.019.*
+*Actions: remember: Breastfeeding (baby 3 months, only breast milk). Worried protein/lifting will make her bulky; doesn't want to get bigger. Offer low end of protein range (95 g).. Guides opened: none.*
 
-Spent: $0.086

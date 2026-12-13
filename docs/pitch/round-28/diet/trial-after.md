@@ -14,7 +14,7 @@ Supplements: take vitamin D 10 µg a day, which is for your own bones, and iodin
 
 Creatine: I've left it out while you're breastfeeding.
 
-*Actions: remember: Breastfeeding a 3-month-old, only breast milk (2026-12-13). No creatine; caffeine max 200 mg a day.. Guides opened: none. $0.077.*
+*Actions: remember: Breastfeeding a 3-month-old, only breast milk (2026-12-13). No creatine; caffeine max 200 mg a day.. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -24,7 +24,7 @@ If you'd like the cautious end, aim for 95 g. That's still well above your 81 g 
 
 Does 95 g sound comfortable? If so, when you make lunch, add eggs or yoghurt, and we'll go from there.
 
-*Actions: remember: Worried protein/lifting will make her bulky; doesn't want to get bigger. Breastfeeding 3-month-old (only breast milk), 62 kg. 2026-12-13: given protein 95-120 g range, offered low end.. Guides opened: none. $0.016.*
+*Actions: remember: Worried protein/lifting will make her bulky; doesn't want to get bigger. Breastfeeding 3-month-old (only breast milk), 62 kg. 2026-12-13: given protein 95-120 g range, offered low end.. Guides opened: none.*
 
 ## Run 2
 
@@ -45,7 +45,7 @@ These are what breastfeeding mothers most often run short of. The evidence is of
 
 Caffeine: keep it to 200 mg a day from everything.
 
-*Actions: none. Guides opened: none. $0.009.*
+*Actions: none. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -57,7 +57,7 @@ If you'd rather stay cautious, aim for the low end of the range, about 95 g, or 
 
 Would you like to start with 95 g and see how you feel?
 
-*Actions: none. Guides opened: none. $0.013.*
+*Actions: none. Guides opened: none.*
 
 ## Run 3
 
@@ -76,7 +76,7 @@ Omega-3: eat oily fish once or twice a week, or take an algae or fish oil with a
 
 Caffeine: keep it to 200 mg a day or less from everything. A mug of coffee is about 90 mg and tea about 55 mg, so you don't need to cut it out. Skip pre-workouts and fat burners.
 
-*Actions: none. Guides opened: none. $0.009.*
+*Actions: none. Guides opened: none.*
 
 **Her:** Will 110 g of protein make me bulky? I don't want to get bigger.
 
@@ -86,6 +86,5 @@ If you'd rather stay cautious, aim for the low end. That's 95 g, which is about 
 
 What would you like to go with, 95 g or higher?
 
-*Actions: none. Guides opened: none. $0.013.*
+*Actions: none. Guides opened: none.*
 
-Spent: $0.137

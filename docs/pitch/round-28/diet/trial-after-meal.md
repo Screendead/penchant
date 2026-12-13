@@ -8,7 +8,7 @@
 
 Your target is 30–40 g of protein per meal, so you're about 10–20 g short at this one. Add a pot of Greek yoghurt or skyr, or a third egg, and you'd be in range. Aim for a protein source at lunch and dinner too.
 
-*Actions: log_meal. Guides opened: none. $0.059.*
+*Actions: log_meal. Guides opened: none.*
 
 ## Run 2
 
@@ -18,6 +18,5 @@ Your target is 30–40 g of protein per meal, so you're about 10–20 g short at
 
 You're about 11 g short of the 30–40 g per meal I'd aim for. A third egg, or Greek yoghurt or skyr on the side, would close that gap. Lunch and dinner can then carry the rest of your 95–120 g.
 
-*Actions: log_meal. Guides opened: none. $0.010.*
+*Actions: log_meal. Guides opened: none.*
 
-Spent: $0.069
