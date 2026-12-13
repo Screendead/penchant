@@ -138,7 +138,9 @@ HH:mm; `name` 1-60; `servings` 1-24, what the recipe makes (a week of one breakf
 1-15 of `{name 1-60, amount above 0 to 5000, unit g | ml | item | tsp | tbsp}` for the whole recipe; `steps` 3-6, each
 1-200 characters, one line. A leftover meal takes its source's `per`.
 
-**Plan checks**, in this order, the first failure being the refusal:
+**Plan checks**, in this order, the first failure being the refusal. The server's hint then lists every failure of
+that step across the plan (energy, avoid terms, the children's and milk-free words, each day's targets; `allOf` in
+`functions/coach/kitchen.js`), so one more call fixes them all; the code is the first's, as the device's:
 
 1. Shape: every field above in its bounds (`shape`).
 2. `weekStart` is the Monday of the request's week or the next (`week_start`); every day inside that week (`day`), none
@@ -417,9 +419,16 @@ Baked-milk and ladder foods stay out of the plan at any step: the checks refuse 
 iodine a day from fortified foods with the breastfeeding vitamin; the protein sources lose dairy), and the food page's
 calcium and iodine references become 1,250 mg and 200 µg (`referenceIntake(dairyFree: true)`).
 
-**Models.** A week of meals for a turn that names a child runs to 32000 tokens (`CHILD_MEAL_PLAN_MAX_TOKENS`), the
-same 330 s: in trials (2026-12-13) a household-and-child week's first call took 206 s and 23763 tokens, then ran past
-24000 in its thinking, then took 257 s and 29200 tokens. Five full weeks the coach wrote held no allergen, child-food or
-milk word on the child's or the milk-free parent's meals; none was accepted within the turn (a check bug since fixed, a
-stray key in an ingredient, 1 g of protein), so a whole household-and-child week does not yet reliably finish in one
-turn (`functions/tools/coach-children-trial.js`).
+**Models.** A week of meals for a turn that names a child runs on Opus at effort low (`childWeek` in `coach_talk.js`),
+with up to 32000 tokens (`CHILD_MEAL_PLAN_MAX_TOKENS`) and the same 330 s. At medium, in three trials (2026-12-13) the
+first call alone took 206 to 257 s and 23k to 29k tokens, nearly all thinking, and no week was accepted within the turn,
+though every plan passed the safety checks. The kitchen guide's children part now asks for one milk-free, unsalted menu
+for the whole family with the child's servings on its dishes (a childOnly snack recipe at most), lists the refused words
+once, and tells the coach to correct from the refusal rather than add every day up first; the refusal lists every
+failure at once. At low, trials of the same household (`functions/tools/coach-children-trial.js`; a breastfeeding parent
+cutting out dairy, a partner, a 13-month-old with a non-IgE milk allergy) were accepted within the turn:
+four runs (2026-12-13) took 135, 248, 183 and 159 s in all, with first calls of 93 to 132 s and 10800 to 15000
+tokens and each fix 34 to 41 s. Their refusals were an ingredient over 5000 ml, a stray key in an ingredient, a "milk"
+avoid term on coconut milk, and missed kcal on up to four days at once, each fixed by the next call; the guide and the
+shape and avoid hints now name the first three. Every accepted week held no allergen, child-food or milk word on the
+child's or the milk-free parent's meals, and none gave the child a snack: three family meals a day.

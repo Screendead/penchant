@@ -1262,7 +1262,7 @@ test('an accepted meal plan is answered with each day\'s totals, and kitchen_use
   assert.match(plan, /^Accepted\. A serving of each meal a day: Mon 2026-12-14 2250 kcal \(target 2300\), protein 157 g \(135 to 201\), fat 70 g, carbohydrate 237 g, fibre 31 g; Tue 2026-12-15 2250 kcal/);
   assert.equal(used, 'Accepted. Left: Chicken thighs 200 g left; Onion used up; Soy sauce used up.');
   assert.match(again, /^Refused: no_item \(used up earlier in this turn/);
-  assert.match(low, /^Refused: kcal \(2026-12-14 comes to 2250 kcal against 3000 \(within 300\)\)/);
+  assert.equal(low, 'Refused: kcal (2 to fix: 2026-12-14 comes to 2250 kcal against 3000 (within 300) | 2026-12-15 comes to 2250 kcal against 3000 (within 300)).');
 });
 
 const T8 = [...T7, 'train8'];
@@ -1521,5 +1521,27 @@ test('a plan refused for an ingredient\'s shape names the ingredient', () => {
   const { planShapeHint } = require('./coach/kitchen.js');
   const odd = JSON.parse(JSON.stringify(childPlan()));
   odd.days[0].meals[1].ingredients[0] = { name: 'Chicken thighs', amount: 600, tbsp: 0, unit: 'g' };
-  assert.match(planShapeHint(odd), /^Chicken, rice and peas on 2026-12-14: ingredient Chicken thighs is \{name, amount above 0 to 5000/);
+  assert.equal(planShapeHint(odd), 'Chicken, rice and peas on 2026-12-14: ingredient Chicken thighs has tbsp, which an ingredient has not: only name, amount and unit');
+  odd.days[0].meals[1].ingredients[0] = { name: 'Chicken thighs', amount: 6000, unit: 'g' };
+  assert.match(planShapeHint(odd), /Chicken thighs is 6000 g, over 5000: give it as items/);
+  odd.days[0].meals[1].ingredients[0] = { name: 'Chicken thighs', amount: 600, unit: 'cup' };
+  assert.match(planShapeHint(odd), /ingredient Chicken thighs is \{name, amount above 0 to 5000/);
+});
+
+test('a week of meals with a child runs at effort low; the refusal lists every failure, and a milk term on a plant milk says why', () => {
+  const asked = nine({ text: 'Make us a meal plan for next week.' });
+  assert.equal(talk.messageRequest(asked).output_config.effort, 'low');
+  assert.equal(talk.messageRequest(asked).max_tokens, 32000);
+  assert.equal(talk.messageRequest(seven({ caps: T9, text: 'Make me a meal plan for next week.' })).output_config.effort, 'medium');
+  const { kitchenRefusal } = require('./coach/kitchen.js');
+  const plan = JSON.parse(JSON.stringify(childPlan()));
+  const meal = plan.days[0].meals.find((m) => m.leftover == null && (m.children?.c1 ?? 0) > 0);
+  meal.ingredients.push({ name: 'Butter', amount: 10, unit: 'g' }, { name: 'Cheddar', amount: 40, unit: 'g' });
+  const [code, hint] = kitchenRefusal(plan, new Date(Date.UTC(2026, 11, 13)), asked);
+  assert.equal(code, 'child_allergen');
+  assert.match(hint, /^2 to fix: Butter on .* \| Cheddar on /);
+  const milky = JSON.parse(JSON.stringify(childPlan()));
+  milky.avoid = ['milk'];
+  milky.days[0].meals.find((m) => m.leftover == null).ingredients.push({ name: 'Coconut milk', amount: 200, unit: 'ml' });
+  assert.match(kitchenRefusal(milky, new Date(Date.UTC(2026, 11, 13)), asked)[1], /Coconut milk on .* holds "milk": .* the one avoid term "cow's milk"/);
 });

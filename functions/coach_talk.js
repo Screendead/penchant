@@ -2153,6 +2153,11 @@ function modelFor(input) {
   return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
 }
 
+// A week of meals with children to plan for: Opus at effort low, since at
+// medium its first call thought for 206 to 257 s of the 330 s, leaving no
+// time to fix a refusal (trials, 2026-12-13; coach-kitchen.md, "Children").
+const childWeek = (input) => asksMealPlan(input) && withChildren(input);
+
 // One model call of a turn, thinking adaptive: with it off ('between_tools')
 // Sonnet 5.5 once wrote its plan as the message and made no call (trial,
 // 2026-12-08). Sonnet at effort low for chat; Opus 5.5 at medium for the
@@ -2164,9 +2169,9 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
   const opus = model === PLAN_MODEL;
   return {
     model,
-    max_tokens: opus ? (asksMealPlan(input) ? (withChildren(input) ? CHILD_MEAL_PLAN_MAX_TOKENS : MEAL_PLAN_MAX_TOKENS) : PLAN_MAX_TOKENS) : MAX_TOKENS,
+    max_tokens: opus ? (asksMealPlan(input) ? (childWeek(input) ? CHILD_MEAL_PLAN_MAX_TOKENS : MEAL_PLAN_MAX_TOKENS) : PLAN_MAX_TOKENS) : MAX_TOKENS,
     thinking: { type: 'adaptive' },
-    output_config: { effort: opus ? 'medium' : 'low' },
+    output_config: { effort: opus && !childWeek(input) ? 'medium' : 'low' },
     system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],
     tools: reading.searches ? [...toolsFor(input), SEARCH_TOOL] : toolsFor(input),
     messages: content,
