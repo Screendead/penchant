@@ -37,6 +37,7 @@ import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
+import 'package:tracker/train/settings/coach_settings_page.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/watch_workouts.dart';
 
@@ -73,6 +74,34 @@ final Map<String, Widget> _pages = <String, Widget>{
 
 void main() {
   setUpAll(loadRenderFonts);
+
+  testWidgets('Settings > Coach without Train set up says so', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          userProvider.overrideWith(
+            (ref) => Stream<User?>.value(FakeUser(ownerID)),
+          ),
+          trainingProfileProvider.overrideWithValue(
+            const AsyncData<TrainingProfile?>(null),
+          ),
+          coachStateProvider.overrideWithValue(
+            const AsyncData<CoachState?>(null),
+          ),
+          claudeAllowedProvider.overrideWithValue(true),
+          calendarSourceProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: const TrainCoachSettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(TrainSettingsPage.noProfile), findsOneWidget);
+  });
 
   for (final (String look, Brightness brightness, double width, double scale)
       in <(String, Brightness, double, double)>[

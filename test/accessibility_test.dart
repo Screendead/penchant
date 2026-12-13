@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/train/ui/train_scaffold.dart' show SettingsGear;
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
@@ -175,6 +176,19 @@ void main() {
     expect(TrendsChart.averageName(1, 3), '3-day average');
     expect(TrendsChart.averageName(7, 2), '2-week average');
   });
+
+  // Today's top bar holds the menu, the day and the Settings gear.
+  for (final double textScale in [1.0, 2.0, 3.1]) {
+    testWidgets('at 320 pt and text scale $textScale Today\'s top bar fits', (
+      WidgetTester tester,
+    ) async {
+      _usePhone(tester, textScale: textScale);
+      tester.view.physicalSize = const Size(320 * 2, 568 * 2);
+      await _pump(tester, _day(_three, [2, 0, 1]), const Homepage());
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(SettingsGear.openKey), findsOneWidget);
+    });
+  }
 
   for (final double textScale in [2.0, 3.0]) {
     group('at text scale $textScale', () {

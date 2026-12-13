@@ -181,16 +181,24 @@ class _TrainCoachSettingsPageState
 
   @override
   Widget build(BuildContext context) {
-    final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
+    final AsyncValue<TrainingProfile?> loaded = ref.watch(
+      trainingProfileProvider,
+    );
+    final TrainingProfile? profile = loaded.value;
     final bool claude = ref.watch(claudeAllowedProvider);
     final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
     final bool coachWritable = coach?.writable ?? false;
     final CalendarSource? calendar = ref.watch(calendarSourceProvider);
     if (profile == null) {
-      return const TrainRoute(
+      return TrainRoute(
         eyebrow: TrainCoachSettingsPage.eyebrow,
         title: TrainCoachSettingsPage.title,
-        children: <Widget>[SettingsLoading()],
+        children: <Widget>[
+          if (loaded.hasValue)
+            const TrainNotice(title: TrainSettingsPage.noProfile)
+          else
+            const SettingsLoading(),
+        ],
       );
     }
     final bool healthAgain =
