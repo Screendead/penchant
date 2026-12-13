@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -10,17 +11,20 @@ import 'package:tracker/train/ui/train_ui.dart';
 /// every page (`Homepage`), so a route that names one hands it over and
 /// takes itself off the stack.
 class TrainPage extends ConsumerStatefulWidget {
-  const TrainPage({super.key, this.place = TrainPlace.today});
+  const TrainPage({super.key, this.place = TrainPlace.today, this.view});
 
   final TrainPlace place;
+
+  /// The Training place's view to show; as it was without one.
+  final TrainingView? view;
 
   static const String route = '/train';
   static const String settingsRoute = '/train/settings';
 
   static String routeOf(TrainPlace place) => switch (place) {
     TrainPlace.today => route,
-    TrainPlace.plan => '/train/plan',
-    TrainPlace.progress => '/train/progress',
+    TrainPlace.training => '/train/plan',
+    TrainPlace.food => FoodPage.route,
     TrainPlace.coach => '/train/coach',
   };
 
@@ -58,6 +62,9 @@ class _TrainPageState extends ConsumerState<TrainPage> {
       if (!mounted) return;
       final NavigatorState navigator = Navigator.of(context);
       final ModalRoute<Object?>? route = ModalRoute.of(context);
+      if (widget.view case final TrainingView view) {
+        ref.read(trainingViewProvider.notifier).show(view);
+      }
       showPlace(navigator, ref, widget.place);
       if (route != null && route.isActive && !route.isFirst) {
         navigator.removeRoute(route);

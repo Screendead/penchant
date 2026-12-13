@@ -110,7 +110,7 @@ class TodaySession extends ConsumerWidget {
               !value.hasValue ||
               ref.watch(sealerProvider) == null
           ? const SizedBox.shrink()
-          : _SetUp(onTap: () => act.go(TrainPlace.plan));
+          : _SetUp(onTap: () => act.go(TrainPlace.training));
     }
     final bool h24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final List<DaySession> sessions = sessionsOn(home, day);
@@ -231,7 +231,7 @@ class TodaySession extends ConsumerWidget {
           ? 'Nothing planned.'
           : 'Next: ${next.plan.title}, '
                 '${_mid(sessionWhenWords(next.at, today, h24: h24))}',
-      onTap: () => act.go(TrainPlace.plan),
+      onTap: () => act.go(TrainPlace.training),
     );
   }
 

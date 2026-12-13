@@ -154,7 +154,7 @@ class WorkoutSheet extends ConsumerWidget {
                       glyph: TrainGlyph.plan,
                       title: nothing,
                       detail: null,
-                      run: (TrainActions act) => act.go(TrainPlace.plan),
+                      run: (TrainActions act) => act.go(TrainPlace.training),
                     )),
                   ),
               ],

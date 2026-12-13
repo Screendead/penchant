@@ -8,15 +8,27 @@ fullscreen dialogs; an entry's route opens its editor as the amount sheet (`Vice
 `ModalBottomSheetRoute`), so deep links and bead taps both reach it by name. On a user change `MyApp` pops every pushed route, since swapping `home` alone
 leaves the old session's pages on the stack.
 
-**The shell** (Jack, 2026-12-10, round 26 design B). `Homepage` holds the app's four places, `TrainPlace`: Today, Plan,
-Progress and Coach, with the one Log button. Below `trainWideFrom` (840 pt) they are a bar with Log in its middle
+**The shell** (Jack, 2026-12-10, round 26 design B; places reframed in round 28 so food and the training plan are each
+one tap away). `Homepage` holds the app's four places, `TrainPlace`, in this order: Today, Training, Food and Coach, with
+the one Log button. Training (`TrainingPlace`, `lib/train/home/training_place.dart`) is the plan and the progress against
+it, two views under one name (`TrainingTabs`, `trainingViewProvider`, reset with the person), each built when first shown
+and then kept mounted offstage and inert as the places are; `/train/plan` and `/train/progress` open it on one, and
+`TrainActions.go` opens it on the plan. Food is `FoodPage` given the shell: the same page as before, framed by
+`TrainScaffold`, its tab and day held by `foodViewProvider` so that `FoodPage.open(context, ref, day:)` (Today's line,
+an older build's meal mark) shows the place on that day; `/train/food` hands over to it. It shows and edits and adds
+nothing: logging stays with the Log button and the coach. Under its day comes "Eating to match" (`EatingPage`) once
+Train is set up. A coming view of Food (the coach's meal plan, the kitchen) is a `FoodTab` with its arm in
+`FoodPage.build`; the chips' even row holds three tabs on a 320 pt phone, so with more they need `even: false`,
+which wraps. Four places keep the bar's slots as wide as before, which is what lets
+it read on a 320 pt iPhone and at the largest text. `TrainScaffold.tabs` puts a place's views at the top of its scroll.
+Below `trainWideFrom` (840 pt) they are a bar with Log in its middle, between Training and Food
 (`PlaceBar`, `lib/widgets/place_bar.dart`); from there a rail down the left (`PlaceRail`) with the Penchant menu over
 the places, Log under them and Settings at the foot: icons with their names at 80 pt wide, without them on a phone on
 its side, and in full at 196 pt from a 1100 pt window. The place shown is ink on `surface2`, since Train's pink belongs
 to training. `trainPlaceProvider` holds the place and resets with the person. A place is built when first shown and then
 stays mounted offstage with its state and scroll, its tickers off and its focus excluded, so anything in one that must
 wait for the screen checks `TickerMode` as well as `ModalRoute.isCurrent` (the coach's voice and photo drops do). Today
-is mounted from the start, since it answers notices. `/train`, `/train/plan`, `/train/progress` and `/train/coach` are
+is mounted from the start, since it answers notices. `/train`, `/train/plan`, `/train/progress`, `/train/food` and `/train/coach` are
 `TrainPage`, which draws nothing, hands its place to the shell and takes itself off the stack; code that goes to a place
 calls `showPlace` (`lib/train/home/train_place.dart`), which closes the pages over the shell but never a session under
 way. `TrainPage.isHome` is true of the shell's own route alone. `TrainHost` (`lib/train/home/train_host.dart`) answers
@@ -29,14 +41,14 @@ shows the day's total and logs nothing (Jack, 2026-12-11, round 27 call 1B: one 
 coach): a tap opens the habit's entries (`/vices/:viceID/activities`), each opening the one editor; a long press (a
 secondary click on the Mac) offers Urge and, on an iPhone, Night out. A past
 day shows its own figures, meals and sessions. With no habit the hub keeps to the time and one tile offers to add one;
-with Train never set up the session card is one quiet line into Plan. `DayLine` (`lib/train/home/day_line.dart`) is the
-energy, protein and caffeine the day's meals give, opens the Food page on that day, and is not there when nothing is
+with Train never set up the session card is one quiet line into Training. `DayLine` (`lib/train/home/day_line.dart`) is the
+energy, protein and caffeine the day's meals give, opens the Food place on that day, and is not there when nothing is
 logged. `TodaySession` (`training.md`) is the card. Training and the food log reach Today through `trainHomeProvider` and
 `foodDayProvider`; without the journal key both say nothing.
 
 `DayDial` (`lib/widgets/day_dial.dart`) is a 24-hour face with a bead per entry at its local wall-clock time. On its rim,
 in ink because colour means habits, `RimMark`s: a dot for each timed meal holding something with no bead of its own
-(`mealMarks`; a tap opens the meal's one editor, `changeMealFood`, or the Food page for one an older build logged), and an arc for each session at its time and length, hollow until it is done (`sessionMarks`), filling in
+(`mealMarks`; a tap opens the meal's one editor, `changeMealFood`, or the Food place on its day for one an older build logged), and an arc for each session at its time and length, hollow until it is done (`sessionMarks`), filling in
 when it is. A session's arc is drawn at least 12 minutes long and stops at midnight; dots move apart only as far as
 they need to be told apart, and one eaten during a session is cut out of its arc. Each mark is a `Semantics` button, a
 tap goes to whichever bead or mark is nearest within 44 pt, and marks pop in with the sweep as beads do. The beads of one
@@ -57,7 +69,7 @@ leave five for habits beside Workout and Food (four and More past that). Workout
 (`lib/train/home/workout_sheet.dart`), which offers what Train's home already does (`TrainActions`): each of today's
 sessions still to do, to start or mark done without the player; an owed one to make up; the movement snack while the
 plan has snacks; and, with nothing planned today and the coach usable, "Log a workout done", which opens the coach ready
-to type. With nothing to offer it goes to Plan. A hold on Log, on a habit's wedge or on More, and the urge sheet's "had
+to type. With nothing to offer it goes to Training's plan. A hold on Log, on a habit's wedge or on More, and the urge sheet's "had
 one", all open the amount sheet through `TodayLogTarget.hold`, which Today registers. Over a button at the foot of the
 screen the fan opens above, beside one in the rail (`fanPlace`). With no habit, no Workout and no Weight wedge, Log opens
 the food sheet at once. The Watch, the widgets, Control Centre, the menu bar, Siri and the daily notification's "Log
