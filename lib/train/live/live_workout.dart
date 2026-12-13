@@ -82,6 +82,11 @@ class LiveCue {
     this.bpmHigh,
     this.next,
     this.paused = false,
+    this.step,
+    this.sayNow,
+    this.ahead = const <LiveStep>[],
+    this.more = false,
+    this.taps = true,
   });
 
   /// The step's name ("Goblet squat", "Rest").
@@ -112,6 +117,97 @@ class LiveCue {
   /// asleep ("Easy jog").
   final String? next;
   final bool paused;
+
+  /// The step's identity in the session ("12.0"; a move of a timed step
+  /// "12.2"): the Watch taps the wrist when it changes, and each step's
+  /// sound is made once whichever device brings it.
+  final String? step;
+
+  /// What the voice says as the step begins ("Brisk walk").
+  final String? sayNow;
+
+  /// The steps the clock alone will move through after this one, which the
+  /// Watch follows by itself while this device sleeps; [more] when there
+  /// were more than were sent.
+  final List<LiveStep> ahead;
+  final bool more;
+
+  /// Whether the Watch taps the wrist at each step (Train's settings).
+  final bool taps;
+}
+
+/// A step after the one a [LiveCue] is for (`TrainStep` on the Watch).
+@immutable
+class LiveStep {
+  const LiveStep({
+    required this.step,
+    required this.title,
+    this.label,
+    this.seconds,
+    this.lead = 0,
+    this.set,
+    this.sets,
+    this.saySoon,
+    this.sayNow,
+  });
+
+  final String step;
+  final String title;
+  final String? label;
+
+  /// A timed step's or rest's length; null on a set, which waits for Done.
+  final int? seconds;
+
+  /// Seconds of 3-2-1 before a timed step, counted in the step.
+  final int lead;
+  final int? set;
+  final int? sets;
+
+  /// What the voice says a few seconds before the step ("Brisk walk next,
+  /// 10 minutes") and as it begins ("Brisk walk").
+  final String? saySoon;
+  final String? sayNow;
+
+  Map<String, Object?> toWire() => <String, Object?>{
+    's': step,
+    'title': title,
+    'label': ?label,
+    'secs': ?seconds,
+    if (lead > 0) 'lead': lead,
+    'set': ?set,
+    'sets': ?sets,
+    'soon': ?saySoon,
+    'now': ?sayNow,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is LiveStep &&
+      other.step == step &&
+      other.title == title &&
+      other.label == label &&
+      other.seconds == seconds &&
+      other.lead == lead &&
+      other.set == set &&
+      other.sets == sets &&
+      other.saySoon == saySoon &&
+      other.sayNow == sayNow;
+
+  @override
+  int get hashCode => Object.hash(
+    step,
+    title,
+    label,
+    seconds,
+    lead,
+    set,
+    sets,
+    saySoon,
+    sayNow,
+  );
+
+  @override
+  String toString() => 'LiveStep(${toWire()})';
 }
 
 /// What a [RemoteCommand] asks for.

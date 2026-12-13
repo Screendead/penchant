@@ -208,7 +208,7 @@ void main() {
     final Finder next = find.text(TrainFirstRun.next);
 
     await withClock(Clock.fixed(_now), () async {
-      await _pump(tester, null, writes, place: TrainPlace.plan);
+      await _pump(tester, null, writes, place: TrainPlace.training);
       await _tap(tester, find.text(TrainWelcome.action));
       expect(find.text(TrainFirstRun.bornTitle), findsOneWidget);
       await tester.enterText(find.byType(TextField), '1990');
@@ -302,7 +302,7 @@ void main() {
       await _pump(tester, placed, writes);
       expect(find.text(placementQuestion), findsNothing);
       // The old logs still read, pacing's under a plain name.
-      await tester.tap(find.text('Plan'));
+      await tester.tap(find.text(TrainPlace.training.label));
       await tester.pumpAndSettle();
       expect(find.textContaining('Week 5 of 16'), findsOneWidget);
       expect(find.text('Session'), findsOneWidget);

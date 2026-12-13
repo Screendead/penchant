@@ -134,6 +134,9 @@ MainActor.assumeIsolated {
     at: 9 * 60, stop: nil)
   var overdue = TrainDemo.running(now: now)
   overdue.cue?.ends = now.addingTimeInterval(-20).timeIntervalSince1970
+  // The iPhone asleep in a pocket: the watch has moved on to the next step by itself.
+  var walk = TrainDemo.walk(now: now)
+  walk.cue?.ends = now.addingTimeInterval(-40).timeIntervalSince1970
   var unlinked = TrainDemo.open(now: now)
   unlinked.bpm = nil
   var starting = TrainDemo.open(now: now)
@@ -155,6 +158,8 @@ MainActor.assumeIsolated {
     ("train-open", AnyView(WorkoutMetrics(face: TrainDemo.open(now: now), actions: TrainActions(), now: now))),
     ("train-no-heart", AnyView(WorkoutMetrics(face: unlinked, actions: TrainActions(), now: now))),
     ("train-overdue", AnyView(WorkoutMetrics(face: overdue, actions: TrainActions(), now: now))),
+    ("train-walk", AnyView(WorkoutMetrics(face: TrainDemo.walk(now: now), actions: TrainActions(), now: now))),
+    ("train-walk-moved-on", AnyView(WorkoutMetrics(face: walk, actions: TrainActions(), now: now))),
     ("train-controls", AnyView(WorkoutControls(face: TrainDemo.running(now: now), actions: TrainActions()))),
     ("train-controls-alone", AnyView(WorkoutControls(face: unlinked, actions: TrainActions()))),
     ("train-stop", AnyView(StopScreen(reading: 183, face: TrainDemo.stop(now: now), actions: TrainActions()))),

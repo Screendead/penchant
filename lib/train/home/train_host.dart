@@ -17,6 +17,8 @@ import 'package:tracker/train/debrief/debrief_ask.dart'
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/player/session_player.dart'
+    show SessionPlayerPage;
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_watch.dart';
@@ -118,10 +120,12 @@ class _TrainHostState extends ConsumerState<TrainHost> {
   }
 
   void _openCoachWhenInFront() {
-    if (ref.read(trainPlaceProvider) == TrainPlace.today) {
+    final TrainPlace place = ref.read(trainPlaceProvider);
+    if (place == TrainPlace.today) {
       _coachOpened = false;
       return;
     }
+    if (!place.ofTraining) return;
     if (_coachOpened || !(_route?.isCurrent ?? true)) return;
     _coachOpened = true;
     unawaited(ref.read(proactiveCoachProvider.notifier).open());
@@ -146,9 +150,7 @@ class _TrainHostState extends ConsumerState<TrainHost> {
   // One at a time, over whichever page is on top. Today stays calm: a medal
   // found as the app opens waits for a place of training.
   Future<void> _showAwards() async {
-    if (!mounted ||
-        _awarding ||
-        ref.read(trainPlaceProvider) == TrainPlace.today) {
+    if (!mounted || _awarding || !ref.read(trainPlaceProvider).ofTraining) {
       return;
     }
     _awarding = true;
@@ -210,8 +212,8 @@ class _TrainHostState extends ConsumerState<TrainHost> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(trainPlaceProvider) != TrainPlace.today) {
-      askHealthAgainOnce(ref, context);
+    if (ref.watch(trainPlaceProvider).ofTraining) {
+      askHealthAgainOnce(ref, context, notNow: () => SessionPlayerPage.anyOpen);
     }
     return widget.child;
   }

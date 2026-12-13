@@ -21,6 +21,7 @@ import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/player/player_cues.dart';
 import 'package:tracker/train/player/player_views.dart';
@@ -160,6 +161,66 @@ void main() {
       expect(stillGoingAt(snack), isNull);
     });
 
+    test(
+      'the Watch is sent the steps ahead on the same clock as the alerts',
+      () {
+        DateTime now = t0;
+        final SessionRun run = SessionRun(
+          playerSteps(_intervals),
+          now: () => now,
+        )..start();
+        final LiveCue cue = liveCue(run)!;
+        expect(cue.step, '0.0');
+        expect(cue.sayNow, 'Warm-up');
+        // Where the Watch puts each step's start (TrainCue.shown): the cue's
+        // end, then each step's lead-in and length in turn.
+        DateTime at = cue.endsAt!;
+        final List<int> starts = <int>[];
+        for (final LiveStep s in cue.ahead) {
+          starts.add(at.difference(t0).inSeconds);
+          at = at.add(Duration(seconds: s.lead + s.seconds!));
+        }
+        final List<({DateTime at, int step})> changes = run.changesAhead(
+          PlayerCues.alertsAhead,
+        );
+        expect(starts, <int>[
+          for (final c in changes.take(cue.ahead.length))
+            c.at.difference(t0).inSeconds,
+        ]);
+        expect(cue.ahead.map((LiveStep s) => s.step), <String>[
+          '1.0',
+          '2.0',
+          '3.0',
+          '4.0',
+        ]);
+        expect(cue.ahead.first.saySoon, 'Hard pace next, 1 minute');
+        expect(cue.ahead.first.sayNow, 'Hard pace');
+        expect(cue.more, isFalse);
+        expect(spokenSoonAfter(cue), 'Hard pace next, 1 minute');
+        expect(liveAhead(run, max: 2).more, isTrue);
+
+        // A strength session's steps stop at the next set, which waits for
+        // Done, and its words name the set and reps.
+        now = t0;
+        final SessionRun lift = SessionRun(
+          playerSteps(_strength),
+          now: () => now,
+        )..start();
+        expect(liveCue(lift)!.ahead, isEmpty);
+        expect(liveCue(lift)!.sayNow, 'Goblet squat, set 1 of 2');
+        lift.done();
+        final LiveCue rest = liveCue(lift)!;
+        expect(rest.sayNow, 'Rest, 1 minute');
+        expect(rest.ahead, hasLength(1));
+        expect(rest.ahead.single.seconds, isNull);
+        expect(
+          rest.ahead.single.saySoon,
+          'Goblet squat next, set 2 of 2, 8 to 12 reps',
+        );
+        expect(spokenLength(const Duration(seconds: 90)), '1 minute 30');
+      },
+    );
+
     test('a rest is cued with its next set, and the alerts stop there', () {
       DateTime now = t0;
       final SessionRun run = SessionRun(playerSteps(_strength), now: () => now);
@@ -213,7 +274,11 @@ void main() {
         calls.add(call);
         return null;
       });
-      final PlayerRig rig = PlayerRig(plan: _intervals)..t = t0;
+      // No Watch: with one following, it taps each step itself and the
+      // alerts are not set.
+      final PlayerRig rig = PlayerRig(plan: _intervals)
+        ..t = t0
+        ..live.available = LiveAvailability.noWatch;
       await rig.open(tester, cues: const PlayerCues(channel));
       expect(calls, isEmpty);
       await tester.tap(find.text(PlayerViews.startLabel));

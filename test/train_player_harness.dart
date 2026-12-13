@@ -129,13 +129,17 @@ class RecordedEffects extends PlayerEffects {
   final List<String> calls = <String>[];
 
   @override
-  void transition() => calls.add('transition');
+  void transition({bool chime = true}) => calls.add('transition');
+
+  @override
+  void stepSound(String step, String word, String? words) =>
+      calls.add('$word $step: $words');
 
   @override
   void countdown() => calls.add('countdown');
 
   @override
-  void move() => calls.add('move');
+  void move({bool chime = true}) => calls.add('move');
 
   @override
   void breach() => calls.add('breach');

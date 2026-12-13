@@ -6,7 +6,7 @@ session with the coach called only when one breaks. There is no safety screen, d
 (Jack, 2026-12-08 and 2026-12-09). Every rule and number of the training itself comes from `docs/fitness/evidence.md`
 (cited by section in the code); `docs/fitness/coach-contract.md` is the interface between the device, the coach's
 server and the stored data. Train's look (palette, numerals, motion, the kit of components) is the "Train" section of
-`design.md`. It has no area of its own: Plan, Progress and Coach are places of the app, beside Today (`today-and-trends.md`,
+`design.md`. It has no area of its own: Training (its Plan and Progress views), Food and Coach are places of the app, beside Today (`today-and-trends.md`,
 The shell).
 
 **What leaves the device.** Nothing read from Health or the journal, except a session's heart-rate summary on its
@@ -109,8 +109,8 @@ what Plan shows, so the coach answers are written through a store read before th
 it changes through one pure `ProfileEdit` per setting (`settings_edits.dart`) applied to the profile as it is at save
 time (`test/train_settings_edits_test.dart`): Kit and loads (Home or a gym, the kit, the loads, cardio); Schedule
 (days, a quarter-hour time, session length as the intake's `schedule.minutes` answer, notifications); Coach (the three
-switches, and the intake's tone and push answers at `/train/answers`); Units (weights in pounds); Watch; About you;
-Programme (move to a week). "Start the programme again" confirms in a dialog and is `movedToWeek` from today: logs
+switches, and the intake's tone and push answers at `/train/answers`); Units (weights in pounds); Watch; During a
+session (step cues, below; kept on the device, not in the profile); About you; Programme (move to a week). "Start the programme again" confirms in a dialog and is `movedToWeek` from today: logs
 kept.
 
 **Loads** (`lib/train/loads.dart`, pure, `test/train_loads_test.dart`). A profile's `kit` (sealed) holds a dumbbell
@@ -288,7 +288,9 @@ the seconds left while paused. The Live Activity draws it with the system's time
 past its stale date it shows the cue's `over` line ("Now: Squat, set 2 of 3 · open Penchant", or "Session done"),
 since a suspended app cannot advance it. A last step that runs on carries `runsOn` from before its end, so a
 suspended app still shows it right: the timer counts down to the planned end and then up past it, under "Over time"
-and "finish in Penchant when you stop"; once over, the cue's `ends` is `overSince`. In the background the player sets an alert with sound for each step change
+and "finish in Penchant when you stop"; once over, the cue's `ends` is `overSince`. In the background, unless a Watch following the session taps its steps (`WatchLink.live` with
+Watch taps on: those alerts would only reach the locked iPhone's Watch, which holds them, below), the player sets an
+alert, with sound while Sounds is on, for each step change
 the clock alone will make in the next 15 minutes (`stepAlerts` over `SessionRun.changesAhead`, stopping at a set,
 which waits for Done, and none while paused; the last step's end, when it runs on, alerts "Time’s up: keep going"
 rather than "Session done"), at most 12, scheduled natively under identifiers 7000 to 7011 (7000 to
@@ -299,8 +301,41 @@ identifier 7100, apart from the step alerts so a return to the app keeps it; a p
 again. It goes when the session finishes or ends from the phone, the Watch or the Live Activity, on closing the
 player and at launch; a tap opens the app on the player. Snacks never run on, so never get it, and the session never
 ends by itself. `liveCue` is what the Watch shows, move
-by move inside a timed step. On iOS the Watch channel's `keepAwake` and `chime` hold the screen on and sound each step
-change (`player_effects.dart`). Exercise names and counts only; the player asks for no permission of its own.
+by move inside a timed step. On iOS the Watch channel's `keepAwake` holds the screen on, and `chime` sounds a lead-in's
+end and the last three seconds of a countdown, only while Sounds is on (`player_effects.dart`); a broken bound sounds
+regardless. Exercise names and counts only; the player asks for no permission of its own.
+
+**Step cues** (Jack, 2026-12-13; `player_cues.dart`, `player_effects.dart`, `lib/train/settings/session_cues.dart`,
+`StepSounds` in `WorkoutChannel.swift`, `TrainTaps` and `TrainWorkout.feel` in `TrainWorkout.swift`, `TrainCue.shown` in
+`TrainModel.swift`; `test/train_cues_test.dart`, `tools/watch-model.test.sh`). Each step is known by an id,
+`liveStepId` ("12.0", a move "12.2"), and has two lines of words (`spokenStep`): before it, "Brisk walk next, 10
+minutes", "Goblet squat next, set 1 of 3, 8 to 12 reps", "Rest next, 90 seconds"; as it begins, "Brisk walk", "Goblet
+squat, set 1 of 3", "Rest, 90 seconds"; "Nearly done" before the session's end and "Session done" at it. Three cues,
+each a switch under Train settings, During a session, kept in this device's preferences (`train.cues.*`, the native
+side reads its copy, so a launch in the background knows them): *Watch taps* (on), three rising `directionUp` taps
+0.35 s apart (`TrainTaps.stepGap`) as a step begins and two light `click`s 5 s before a timed step of 15 s or more ends
+(`stepWarnBefore`, `stepWarnMinimum`; `TrainTaps` keeps the same two numbers), a pattern no system alert uses (they
+use `notification`) and under a second, since a haptic pauses the heart-rate sensor; the end of the session keeps its
+own tap. *Sounds* (on), a chime made in code, two rising notes as a step begins and one soft one before it ends, and
+the step alerts' sound. *Spoken cues* (on), the words, spoken only while headphones (wired, Bluetooth or AirPods) are
+the route unless *Speak without headphones* (off) allows the speaker. `StepSounds` plays both through one `.playback`
+session in the `voicePrompt` mode with `duckOthers` and `interruptSpokenAudioAndMixWithOthers`, given back with
+`notifyOthersOnDeactivation` a moment after the last sound, so music and podcasts dip and carry on; the playback
+category ignores the Ring/Silent switch (the Sounds switch is the control) and follows the route to AirPods, which
+`AudioServicesPlaySystemSound` never reaches. While the coach's talk holds the session for its microphone it is left
+as it is. Each step's word (`now` or `soon`) sounds once whichever asks first: the player (`_stepSounds`, from
+`liveCue`, at each step and 5 s before a timed one ends) or the Watch's marks. Runner has the `audio` background mode
+for this; a mark arriving in the background starts the sound there.
+
+Who is awake at a step's boundary decides who cues it. The phone player in front: the player, and the Watch if one
+follows. The iPhone locked in a pocket with the session on the Watch: the watch app, which runs under its workout
+session, keeps the steps itself (each cue carries the steps the clock alone will move through, `liveAhead`, up to 24,
+ending at the next set, which waits for Done), taps the wrist, and sends a mark (`LiveMessage` `m`, with the step and
+`soon` or `now`) over the mirror and as a WatchConnectivity message, which wakes the iPhone app in the background;
+the iPhone finds the words in the last cue it sent (`TrainCue.words`) and `StepSounds` sounds them. The iPhone locked
+with no Watch: nothing of the app runs, so the step alerts sound, and no words are spoken. The Watch's notification
+delegate keeps the iPhone's step alerts (thread `train-player`) quiet while its own taps cue the steps, and shows
+every other notification over the workout.
 
 **Coach in a session** (`lib/train/player/live_coach.dart`, `player_coach_sheet.dart`,
 `test/train_player_coach_test.dart`). Where the coach can answer, a sheet over the session holds this session's part
@@ -322,14 +357,24 @@ location unknown), and saves the workout to Health with the brand name Penchant 
 `LiveMirror` holds it from `workoutSessionMirroringStartHandler`, set in `didFinishLaunching` because the system
 launches the app for a start at the wrist. Every message is small JSON (`LiveMessage`,
 `ios/PenchantWatch/TrainModel.swift`; Dart's side `live_wire.dart`; `test/train_live_fixture.json` is read by both
-sides' tests) sent with `sendToRemoteWorkoutSession` and never waited on: the watch sends heart rate and active energy
+sides' tests) sent with `sendToRemoteWorkoutSession` and never waited on (a cue also goes as a WatchConnectivity
+message while the watch is reachable, and the watch keeps the newer of the two by `n`, milliseconds since the epoch
+and so an `Int64`: a plain `Int` is 32 bits on watches that run the arm64_32 slice, where such a cue failed to
+decode; while the mirror is down the watch's state goes the same way, so a start that gave up waiting for the mirror
+(`askedFor`) is taken up again and Dart keeps sending cues): the watch sends heart rate and active energy
 at most every 3 s, each stamped with the session, its state and its start, so a lost message costs nothing; the iPhone
 sends the step to show (`TrainCue`) and may pause, resume or end. The link returns with a new session object each
 time, so the iPhone sends its begin and last cue again, and what the watch said while no Flutter engine listened is
 held natively (720 readings) and replayed when Dart attaches. Pause and resume are not replayed after a drop. The
 watch checks the stop ceiling itself (`StopCeiling`: 20 s at or over it on at least 3 readings with no gap over 20 s,
 re-armed 10 bpm under, not while paused), fills its screen with a stop, haptics included, and tells the iPhone; it
-never ends the workout by itself. The last step's cue has no `next`: past its end the watch shows "Over time", counts
+never ends the workout by itself. The face shows the step (`TrainFace.shown`: the cue, or past its end with no newer
+word the step the clock has moved on to through its steps ahead, "Get ready" through a lead-in), a large countdown to
+the next step or the set of sets, "Next" and the next step's name, and the heart rate against the step's range (a step
+the watch moved on to alone has none until the iPhone sends it); the session's own clock shows only before any cue.
+A pause holds the step shown with its seconds left (`freeze`), and a resume counts on from there (`thaw`), so the watch
+never moves through steps not reached while the iPhone sleeps.
+The last step sent has no `next`: past its end, unless more steps follow than were sent, the watch shows "Over time", counts
 up from it and offers Done (`overTime` in `TrainViews.swift`), and the iPhone's over-time cue (no countdown, label
 "Over time") gives the session's clock and the same Done, which finishes the session there. An end is `stopActivity`, then `endCollection` and `finishWorkout` (or
 `discardWorkout`: an end at the wrist under 60 s is a mis-tap) once stopped, then the ended message with the summary,
@@ -341,7 +386,11 @@ reading stands 10 s on screen and is fresh for the coach for 30 s; zones split a
 title, kind, minutes, start, activity, stop ceiling and the maximum heart rate; at most 6, 4096 bytes, snacks left
 out) rides in the WatchConnectivity application context under the key `train`, beside the habits' `context`, whose
 version stays 1; `TrainWatch` publishes it when the coming sessions change and after local midnight. Both apps ask to
-share workouts and read heart rate and active energy at the first start from Train, never at launch: a set apart from Insights' reads, so one more Health sheet the first time, and none after (HealthKit shows only undetermined types). The Watch page reads the share answer without asking (`accessAnswer`), so its Allow button shows only while workouts were never answered or were refused.
+share workouts and read heart rate and active energy at the first start from Train, never at launch, and only while
+`statusForAuthorizationRequest` says `shouldRequest` for that set: a set apart from Insights' reads, so one more
+Health sheet the first time (watchOS 6 and later show the watch's on the watch, so the iPhone needs no
+`handleAuthorizationForExtension`), and none after. Insights' own sheet (`askHealthAgainOnce`, when
+`healthReadTypesVersion` rises) never opens over a session under way. The Watch page reads the share answer without asking (`accessAnswer`), so its Allow button shows only while workouts were never answered or were refused.
 `tools/watch-model.test.sh` covers Train's model too (not run by CI). None of it is yet proven on a device.
 
 **After a session** (`DebriefPage(logId:, celebrate:)`, `lib/train/debrief/`, `test/train_debrief_test.dart`). One
@@ -496,8 +545,8 @@ never sent); every applied action except a verdict, commendation or `decide` lea
 shown as Undo while it lives (plan changes until midnight, others 7 days) and nothing it made has changed since;
 undoing writes the event "Undid: ..." that the coach reads next turn. A purchase line has Copy link.
 
-**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Plan,
-Progress or Coach is an open (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
+**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Training
+or Coach is an open (Food stays calm, as Today does: `TrainPlace.ofTraining`) (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
 anything to the coach or counts as contact with it: on launch, on resume and at midnight `closeDays` only closes days, so
 that what is owed is true, and a medal it finds waits for a place of training. An open closes the
 days since the last open into the ledger and stores new medals and the high-water marks in one `coachState`
@@ -617,13 +666,13 @@ strengthDay:, intake:)` sets the day's protein in g/kg by goal, then splits it o
 muscle; building muscle alone is gain; anything else keeps. Energy and weekly-weight lines follow the goal; pregnancy
 drops the deficit, the weight target and creatine; feeding a baby adds 300 to 500 kcal; a vegan diet adds B12 and
 sources by the way of eating. The caveat shows only for one meal a day with a goal of gain or lose slowly. At most 10
-lines. The coach's request and Plan's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
+lines. The coach's request and Food's "Eating to match" (`EatingPage`: the day's protein as a figure, then the guide's
 lines) both get the guide for the person's answers. `NutritionGuide.taken` ties the creatine and B12 lines to their
 nutrients; under each, `EatingPage` shows what today's food log holds of it, which only the coach records
 (`docs/fitness/coach-food-photos.md`, "Supplements").
 
-**Food page** (`lib/train/food/ui/`, `/train/food`). Opened from Plan's "Eating to match" card, Today's line of figures and
-a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
+**Food page** (`lib/train/food/ui/`, `/train/food`). The app's Food place (`today-and-trends.md`, The shell), also opened on a day by Today's
+line of figures and a rim mark of a meal an older build logged. It has no add button of its own: food is added from the Log button's Food
 and the coach (Jack, 2026-12-11, round 27 call 1B). Three views. *Day*
 (`food_day.dart` works it out, pure): energy and protein against the guide, the meals (the latest first, each with the
 habits it counted as, each opening its one editor, `changeMealFood`, which holds the meal's only delete; figures nobody has said read "your usual", not "estimate"), then each nutrient with the share
@@ -709,4 +758,5 @@ the scale and log it.", never a number; "Log weight" and a tap bring the app for
 `trainWatchProvider`, kept alive by `MyApp`, makes the Workout app's scheduled set equal `upcomingSessionsProvider`
 (debounced, skipped when nothing sent would change), reading finished workouts first because scheduling drops their
 marks, and publishes today's sessions to the watch app (Live workout). Access is asked once from Coach's inbox
-(`trainWatchAsked` in preferences: iOS cannot tell a refusal from never asked). Sign-out schedules an empty week.
+(`trainWatchAsked` in preferences: iOS cannot tell a refusal from never asked); at launch the answer is only read
+(`requestAccess(ask: false)`), never asked. Sign-out schedules an empty week.
