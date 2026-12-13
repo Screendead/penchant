@@ -309,13 +309,33 @@ Future<RestorePlan> planRestore(
   // The household's kitchen and plans land in this account's own, never
   // back in the household: the uid is new and the other member's copy is
   // newer. A move keeps every id, so the first household's copy of one wins.
+  // What the member brought in (bringInOwnShelves) lands over the own
+  // document it came from, and once their bring-in finished an own kitchen
+  // item the household no longer holds is left out, as a copy out on
+  // leaving does.
   final Set<String> landed = <String>{};
+  final Map<String, StoredDocument> own = <String, StoredDocument>{
+    for (final HouseholdShelf shelf in const <HouseholdShelf>[
+      HouseholdShelf.kitchenItems,
+      HouseholdShelf.dependents,
+    ])
+      for (final StoredDocument doc
+          in backup.collections[_ownCollection(shelf)] ??
+              const <StoredDocument>[])
+        '${shelf.name}/${broughtInDocId(sourceUid, shelf.name, doc.id)}': doc,
+  };
+  final Set<String> heldItems = <String>{};
+  bool broughtIn = false;
   for (final HouseholdBackup h in backup.households) {
     final JournalFieldSealer? household = await _openHousehold(
       h,
       backup,
       aes256,
     );
+    if (household != null &&
+        await _broughtIn(h, household, sourceUid: sourceUid)) {
+      broughtIn = true;
+    }
     for (final HouseholdShelf shelf in HouseholdShelf.values) {
       // The shared settings stay with the household; the restored account
       // keeps the buying and budget on its own training profile.
@@ -338,12 +358,24 @@ Future<RestorePlan> planRestore(
             doc,
             household,
           );
-          final String id = restoredID(
-            '$householdsCollection/${shelf.name}',
-            doc,
-            sourceUid: sourceUid,
-            destinationUid: destinationUid,
-          );
+          final StoredDocument? from = own['${shelf.name}/${doc.id}'];
+          final String id = from == null
+              ? restoredID(
+                  '$householdsCollection/${shelf.name}',
+                  doc,
+                  sourceUid: sourceUid,
+                  destinationUid: destinationUid,
+                )
+              : restoredID(
+                  collection,
+                  from,
+                  sourceUid: sourceUid,
+                  destinationUid: destinationUid,
+                );
+          if (from != null) {
+            writes[collection]!.removeWhere((RestoreWrite w) => w.id == id);
+            if (shelf == HouseholdShelf.kitchenItems) heldItems.add(id);
+          }
           writes[collection]!.add(
             RestoreWrite(collection, id, <String, Object>{
               'createdAt': createdAt,
@@ -367,6 +399,21 @@ Future<RestorePlan> planRestore(
       }
     }
   }
+  if (broughtIn) {
+    final Set<String> ownItems = <String>{
+      for (final MapEntry<String, StoredDocument> e in own.entries)
+        if (e.key.startsWith('${HouseholdShelf.kitchenItems.name}/'))
+          restoredID(
+            kitchenItemsCollection,
+            e.value,
+            sourceUid: sourceUid,
+            destinationUid: destinationUid,
+          ),
+    };
+    writes[kitchenItemsCollection]!.removeWhere(
+      (RestoreWrite w) => ownItems.contains(w.id) && !heldItems.contains(w.id),
+    );
+  }
   return RestorePlan(
     sourceUid: sourceUid,
     destinationUid: destinationUid,
@@ -374,6 +421,45 @@ Future<RestorePlan> planRestore(
     skipped: skipped,
     trimmed: trimmed,
   );
+}
+
+String _ownCollection(HouseholdShelf shelf) => switch (shelf) {
+  HouseholdShelf.kitchenItems => kitchenItemsCollection,
+  HouseholdShelf.dependents => dependentsCollection,
+  _ => throw ArgumentError(shelf),
+};
+
+// Whether the backed-up household lists [sourceUid] in `settings/broughtIn`.
+Future<bool> _broughtIn(
+  HouseholdBackup h,
+  JournalFieldSealer household, {
+  required String sourceUid,
+}) async {
+  for (final StoredDocument doc
+      in h.shelves[HouseholdShelf.settings.name] ?? const <StoredDocument>[]) {
+    if (doc.id != householdBroughtInDoc) continue;
+    final Object? envelope = doc.data[sealedField];
+    if (envelope is! Blob) return false;
+    try {
+      final Object? json = jsonDecode(
+        utf8.decode(
+          await household.openFile(
+            envelope.bytes,
+            context: sealContext(
+              householdShelfPath(h.hid, HouseholdShelf.settings),
+              doc.id,
+            ),
+          ),
+        ),
+      );
+      return json is Map &&
+          json['members'] is List &&
+          (json['members'] as List).contains(sourceUid);
+    } on Object {
+      return false;
+    }
+  }
+  return false;
 }
 
 // The household key from the member's wrap, opened with the backup's journal

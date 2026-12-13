@@ -18,6 +18,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_bring_in.dart';
 import 'package:tracker/household/household_key.dart';
 import 'package:tracker/household/household_kitchen.dart'
     show householdTicksContext;
@@ -384,15 +385,39 @@ class HouseholdService {
   /// the children it cooks for into [uid]'s own
   /// account through its own stores (sealed there with the journal key), at
   /// ids derived from the household's, so a copy run again overwrites what a
-  /// cut-short one wrote. Returns how many documents it copied. A document
+  /// cut-short one wrote. Returns how many documents it wrote. A document
   /// that will not open is skipped.
+  ///
+  /// With [personal], what [uid] brought in (bringInOwnShelves) goes back
+  /// over the own document it came from rather than beside it, so nothing
+  /// is doubled; once their bring-in finished, an own kitchen item the
+  /// household no longer holds (used up, removed, or kept once as the
+  /// household's) is deleted, so the copy is the kitchen as it was. Their
+  /// own children are never deleted.
   Future<int> copyToOwnAccount(
     HouseholdOpen household, {
     required String uid,
     required KitchenStore kitchen,
     required MealPlanStore plans,
     DependentStore? children,
+    PersonalShelves? personal,
   }) async {
+    final Map<String, LoggedKitchenItem> ownItems =
+        <String, LoggedKitchenItem>{};
+    final Map<String, LoggedDependent> ownChildren =
+        <String, LoggedDependent>{};
+    bool broughtIn = false;
+    if (personal != null) {
+      broughtIn = await isBroughtIn(this, household, uid: uid);
+      for (final LoggedKitchenItem i in await personal.kitchen(uid)) {
+        ownItems[broughtInDocId(uid, 'kitchenItems', i.id)] = i;
+      }
+      if (children != null) {
+        for (final LoggedDependent c in await personal.children(uid)) {
+          ownChildren[broughtInDocId(uid, 'dependents', c.id)] = c;
+        }
+      }
+    }
     final List<Future<void>> sent = <Future<void>>[];
     for (final SealedRecord r in await remote.list(
       household.hid,
@@ -402,16 +427,26 @@ class HouseholdService {
         await openHouseholdJson(household, HouseholdShelf.kitchenItems, r),
       );
       if (item == null) continue;
+      final LoggedKitchenItem? own = ownItems.remove(r.id);
       final SentWrite w = await kitchen.write(
         uid,
         KitchenWrite(
-          copiedHouseholdDocId(household.hid, 'kitchenItems', r.id),
-          createdAt: r.createdAt ?? item.at,
-          creates: true,
+          own?.id ?? copiedHouseholdDocId(household.hid, 'kitchenItems', r.id),
+          createdAt: own?.createdAt ?? r.createdAt ?? item.at,
+          creates: own == null,
           entry: item,
         ),
       );
       sent.add(w.done);
+    }
+    if (broughtIn) {
+      for (final LoggedKitchenItem gone in ownItems.values) {
+        final SentWrite w = await kitchen.write(
+          uid,
+          KitchenWrite(gone.id, createdAt: gone.createdAt, creates: false),
+        );
+        sent.add(w.done);
+      }
     }
     for (final SealedRecord r in await remote.list(
       household.hid,
@@ -439,12 +474,13 @@ class HouseholdService {
         await openHouseholdJson(household, HouseholdShelf.dependents, r),
       );
       if (child == null) continue;
+      final LoggedDependent? own = ownChildren.remove(r.id);
       final SentWrite w = await children!.write(
         uid,
         DependentWrite(
-          copiedHouseholdDocId(household.hid, 'dependents', r.id),
-          createdAt: r.createdAt ?? child.at,
-          creates: true,
+          own?.id ?? copiedHouseholdDocId(household.hid, 'dependents', r.id),
+          createdAt: own?.createdAt ?? r.createdAt ?? child.at,
+          creates: own == null,
           entry: child,
         ),
       );

@@ -144,6 +144,14 @@ String movedHouseholdId(JournalKey journalKey, String oldHid) => _id(
 String copiedHouseholdDocId(String hid, String shelf, String id) =>
     _id('penchant:v1:household-copy-id:', utf8.encode('$hid/$shelf/$id'));
 
+/// The household id of [uid]'s own document [sourceId] on [shelf] once it is
+/// brought in. Free of the household's id, so it survives a move to a fresh
+/// key, and a copy out on leaving finds the document it came from.
+String broughtInDocId(String uid, String shelf, String sourceId) => _id(
+  'penchant:v1:household-bring-in-id:',
+  utf8.encode('$uid/$shelf/$sourceId'),
+);
+
 HouseholdKey _sized(Uint8List opened) {
   if (opened.length != HouseholdKey.length) {
     throw SealException(

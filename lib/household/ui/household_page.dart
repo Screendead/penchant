@@ -7,6 +7,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_bring_in.dart';
 import 'package:tracker/household/household_copy.dart';
 import 'package:tracker/household/household_move.dart';
 import 'package:tracker/household/household_providers.dart';
@@ -155,6 +156,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                 kitchen: ref.read(personalKitchenStoreProvider),
                 plans: ref.read(personalMealPlanStoreProvider),
                 children: ref.read(personalDependentStoreProvider),
+                personal: ref.read(personalShelvesProvider),
               )
               .timeout(leaveCopyTimeout);
         } on Object catch (e, stack) {

@@ -108,6 +108,21 @@ class FirestoreDependentStore implements DependentStore {
     );
   }
 
+  /// Every child as the server holds them, never a cache; throws when the
+  /// server cannot be reached. One that will not open is left out.
+  Future<List<LoggedDependent>> readFromServer(String uid) async {
+    final SealedOpener opener = SealedOpener(_sealer);
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _firestore
+        .collection(dependentsCollection)
+        .where('ownerID', isEqualTo: uid)
+        .get(const GetOptions(source: Source.server));
+    return <LoggedDependent>[
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snapshot.docs)
+        ?await _open(opener, doc.id, doc.data()),
+    ];
+  }
+
   @override
   String newId() => _firestore.collection(dependentsCollection).doc().id;
 
