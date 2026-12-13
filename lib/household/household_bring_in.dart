@@ -10,6 +10,7 @@
 // move to a fresh key.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,6 +117,10 @@ class HouseholdBroughtIn {
             if (s is String && s.isNotEmpty && s.length <= 128) s,
       });
 
+  /// Only those of [members] still in [uids].
+  HouseholdBroughtIn onlyOf(Iterable<String> uids) =>
+      HouseholdBroughtIn(members.intersection(uids.toSet()));
+
   HouseholdBroughtIn adding(String uid) {
     final List<String> all = <String>[...members, uid];
     return HouseholdBroughtIn(<String>{
@@ -142,6 +147,35 @@ Future<bool> isBroughtIn(
   }
   return false;
 }
+
+/// Takes [uid] off `settings/broughtIn` as they leave [household], so a
+/// rejoin brings in what they added in between. Does nothing when they are
+/// not listed.
+Future<void> forgetBroughtIn(
+  HouseholdService service,
+  HouseholdOpen household, {
+  required String uid,
+}) => service.remote.change(
+  household.hid,
+  HouseholdShelf.settings,
+  householdBroughtInDoc,
+  (SealedRecord? current) async {
+    if (current == null) return null;
+    final HouseholdBroughtIn had = HouseholdBroughtIn.fromJson(
+      await openHouseholdJson(household, HouseholdShelf.settings, current),
+    );
+    if (!had.members.contains(uid)) return null;
+    return SealedPut(
+      await sealHouseholdJson(
+        household,
+        HouseholdShelf.settings,
+        householdBroughtInDoc,
+        HouseholdBroughtIn(<String>{...had.members}..remove(uid)).toJson(),
+      ),
+      createdAt: current.createdAt ?? DateTime.now(),
+    );
+  },
+);
 
 /// The key two kitchen items are one by: [sameName] with a plural `s`
 /// folded, and the same unit.
@@ -196,7 +230,25 @@ Future<int> bringInOwnShelves(
     if (made) created++;
   }
 
+  // A child the household already holds word for word (the partner's,
+  // copied out on an earlier leave) is not brought as a second profile.
+  final Set<String> heldChildren = <String>{
+    for (final SealedRecord r in await remote.list(
+      household.hid,
+      HouseholdShelf.dependents,
+    ))
+      if (!children.any(
+        (LoggedDependent c) =>
+            broughtInDocId(uid, HouseholdShelf.dependents.name, c.id) == r.id,
+      ))
+        if (Dependent.fromJson(
+              await openHouseholdJson(household, HouseholdShelf.dependents, r),
+            )
+            case final Dependent d)
+          jsonEncode(d.toJson()),
+  };
   for (final LoggedDependent child in children) {
+    if (heldChildren.contains(jsonEncode(child.entry.toJson()))) continue;
     await create(
       HouseholdShelf.dependents,
       broughtInDocId(uid, HouseholdShelf.dependents.name, child.id),

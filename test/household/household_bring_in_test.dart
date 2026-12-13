@@ -398,6 +398,59 @@ void main() {
     });
 
     test(
+      'leaving, then coming back after the move, brings in what was '
+      'added in between and no second copy of the partner\'s child',
+      () async {
+        final HouseholdOpen h = await bobJoins();
+        await remote.change(
+          h.hid,
+          HouseholdShelf.dependents,
+          'aliceChild',
+          (_) async => SealedPut(
+            await sealHouseholdJson(
+              h,
+              HouseholdShelf.dependents,
+              'aliceChild',
+              _child('Ash').toJson(),
+            ),
+            createdAt: DateTime(2026, 12, 5),
+          ),
+        );
+        await run(h);
+        await service.copyToOwnAccount(
+          h,
+          uid: 'bob',
+          kitchen: bobOwn.kitchenStore,
+          plans: bobOwn.kitchenStore,
+          children: bobOwn.childStore,
+          personal: bobOwn,
+        );
+        await service.leave(h, uid: 'bob');
+        final HouseholdOpen forAlice = await openFor('alice', alice);
+        expect(await isBroughtIn(service, forAlice, uid: 'bob'), isFalse);
+        await service.finishMove(forAlice, uid: 'alice', journalKey: alice);
+        final HouseholdOpen moved = await openFor('alice', alice);
+        expect(moved.hid, isNot(h.hid));
+        // On his own again, Bob adds a child and some rice, then rejoins.
+        bobOwn
+          ..addChild('c3', 'Ivy')
+          ..addItem('k3', eggs(1).copyWith(name: 'Rice'));
+        final MadeInvite made = await service.invite(moved, uid: 'alice');
+        await service.join(uid: 'bob', journalKey: bob, invite: made.invite);
+        final HouseholdOpen again = await openFor('bob', bob);
+        expect(await run(again), greaterThan(0));
+        expect(await childNames(again), <String>[
+          'Ash',
+          'Ivy',
+          'Robin',
+          'Wren',
+        ]);
+        expect(await itemNames(again), contains('Rice'));
+        expect(await run(again), 0);
+      },
+    );
+
+    test(
       'with a copy before any bring-in, nothing of their own is deleted',
       () async {
         final HouseholdOpen h = await bobJoins();

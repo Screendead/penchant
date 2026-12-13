@@ -188,7 +188,9 @@ kitchen are in), held and checked as the shelves are and nothing else under `set
 (`lib/household/household_bring_in.dart`): once a household opens on a member's phone (`householdBringInProvider`,
 kept listened to in `MyApp`, retried on resume, never while a move is due), their own `dependents` and `kitchenItems`,
 read from the server, never a cache, are re-sealed into the shelves at `broughtInDocId(uid, shelf, ownId)`, created only
-where absent, then the member joins `settings/broughtIn` and nothing is brought again; a kitchen item matching one the
+where absent, then the member joins `settings/broughtIn` and nothing is brought again (leaving takes them off it, and a
+move keeps only those still members, so a rejoin brings in what was added since; a child the household holds word for
+word is not brought twice); a kitchen item matching one the
 household holds (name, case and plural folded, unit) keeps the household's. Own documents are never changed by it;
 `copyToOwnAccount` with `personal` and restore land each brought-in document back over its source and drop an own
 kitchen item the household no longer holds once the member is listed; own children are never dropped. No sharing switch

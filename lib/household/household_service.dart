@@ -375,8 +375,12 @@ class HouseholdService {
   /// Leaves [household]: removes [uid] and its wrap and summary, or, as the
   /// last member, deletes the household and everything in it. Offer
   /// [copyToOwnAccount] first.
-  Future<void> leave(HouseholdOpen household, {required String uid}) =>
-      _leaveOrDissolve(household.record, uid);
+  Future<void> leave(HouseholdOpen household, {required String uid}) async {
+    if (household.members.length > 1) {
+      await forgetBroughtIn(this, household, uid: uid);
+    }
+    await _leaveOrDissolve(household.record, uid);
+  }
 
   Future<void> _leaveOrDissolve(HouseholdRecord record, String uid) =>
       leaveOrDissolve(remote, record, uid);
@@ -527,8 +531,20 @@ class HouseholdService {
     }
     for (final HouseholdShelf shelf in HouseholdShelf.values) {
       for (final SealedRecord r in await remote.list(from.hid, shelf)) {
-        final Uint8List? clear = await _openBytes(from, shelf, r);
-        if (clear == null) continue;
+        final Uint8List? opened = await _openBytes(from, shelf, r);
+        if (opened == null) continue;
+        Uint8List clear = opened;
+        // Only those still members stay listed as brought in: whoever left
+        // brings in afresh if they come back.
+        if (shelf == HouseholdShelf.settings && r.id == householdBroughtInDoc) {
+          clear = utf8.encode(
+            jsonEncode(
+              HouseholdBroughtIn.fromJson(
+                jsonDecode(utf8.decode(clear)),
+              ).onlyOf(to.members).toJson(),
+            ),
+          );
+        }
         bool created = false;
         await remote.change(to.hid, shelf, r.id, (SealedRecord? current) async {
           created = current == null;

@@ -273,7 +273,9 @@ On creating or joining, once the household opens on the phone, each of the perso
 `dependents` is re-sealed under the household key at an id derived from the person's uid and the document's own id
 (`broughtInDocId`; free of the household id, so a move to a fresh key keeps it), created only where nothing is there,
 and the person is added to `settings/broughtIn`; once listed, nothing is brought again, so a retry or a second device
-doubles nothing and what the household used up never returns. It runs by itself (`householdBringInProvider`, on open
+doubles nothing and what the household used up never returns. Leaving takes the person off it (and a move keeps only
+members), so coming back brings in what they added in between; a child the household already holds word for word (the
+partner's, copied out on leaving) is not brought as a second profile. It runs by itself (`householdBringInProvider`, on open
 and resume, never while a move is due), so the "Bring your kitchen in?" page stays skipped. Kitchen items whose names
 match one already in the household (case and plural folded, same unit) are kept once with the household's amount,
 since both people photographed the same fridge. The person's own documents are never changed by it: leaving without
