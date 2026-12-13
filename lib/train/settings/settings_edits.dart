@@ -8,6 +8,7 @@ import 'package:tracker/train/intake/intake_edits.dart';
 import 'package:tracker/train/intake/intake_page.dart' show IntakePage;
 import 'package:tracker/train/intake/intake_store.dart';
 import 'package:tracker/train/kitchen/food_budget.dart';
+import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/loads_draft.dart';
@@ -37,6 +38,8 @@ ProfileEdit withBuying(BuyingLevel? level) =>
 
 ProfileEdit withFoodBudget(FoodBudget? budget) =>
     (TrainingProfile p) => p.copyWith(foodBudget: () => budget);
+ProfileEdit withSupermarket(Supermarket? shop) =>
+    (TrainingProfile p) => p.copyWith(supermarket: () => shop);
 
 /// [kit] added to what the person has, or taken away; a rack stays stored,
 /// so the loads editor reopens as it was left.

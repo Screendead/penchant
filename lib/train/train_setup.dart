@@ -133,6 +133,7 @@ class TrainSettings {
     kit: base.kit,
     buying: base.buying,
     foodBudget: base.foodBudget,
+    supermarket: base.supermarket,
   );
 }
 

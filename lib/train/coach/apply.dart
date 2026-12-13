@@ -932,7 +932,14 @@ MealEntry _bare(MealEntry m) => m.copyWith(
         }
       }
       return (
-        _replaced(t, p, changed, menu, loads),
+        _replaced(
+          t,
+          p,
+          changed,
+          menu,
+          loads,
+          loadAt: a.kg == null ? null : a.step,
+        ),
         'Changed ${changedStep?.name ?? menu[changedStep!.variant]?.name ?? 'a step'} '
             'in ${spec.title}',
         null,
@@ -1576,19 +1583,32 @@ CoachState _withoutSession(CoachState s, SessionRef ref) => s.copyWith(
 );
 
 /// [p] with [spec] in place of its session, refused unless it still passes
-/// the session's bounds.
+/// the session's bounds. Only the step at [loadAt], whose load the change
+/// set, is held to the kit's loads, as functions/coach_talk.js holds it: a
+/// load already in the plan that the kit cannot make must not refuse a
+/// change to another step, or two such steps in one session block each
+/// other's fixes.
 CoachState _replaced(
   CoachState s,
   PlannedSession p,
   SessionSpec spec,
   CoachMenu menu,
-  CoachLoads? loads,
-) {
-  final String? why = checkSession(spec, menu, loads: loads);
+  CoachLoads? loads, {
+  int? loadAt,
+}) {
+  final StepSpec? set = loadAt == null ? null : spec.steps[loadAt];
+  final String? why =
+      checkSession(spec, menu) ??
+      switch ((set?.kg, menu[set?.variant ?? ''])) {
+        (final double kg, final MenuItem item) => checkLoad(kg, item, loads),
+        _ => null,
+      };
   if (why != null) {
     throw _Refused(
       why,
-      why == 'load' ? loadHint(spec.steps, menu, loads) : null,
+      why == 'load' && set != null
+          ? loadHint(<StepSpec>[set], menu, loads)
+          : null,
     );
   }
   final PlannedSession next = PlannedSession(

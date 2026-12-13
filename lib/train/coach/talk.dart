@@ -16,7 +16,6 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
-import 'package:tracker/formats.dart' show deviceCurrency;
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/event_desk.dart';
 import 'package:tracker/one_event/one_event.dart';
@@ -30,6 +29,10 @@ import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/intake_bank.dart' show intakeNumber;
+import 'package:tracker/formats.dart' show deviceCurrency;
+import 'package:tracker/train/food/spend/food_spend.dart';
+import 'package:tracker/train/food/spend/food_spend_store.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/coach_kitchen.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -386,6 +389,11 @@ class CoachTalk {
       mealPlansProvider,
       wait: mealsWait,
     );
+    final List<LoggedFoodSpend>? shops = await settledValue(
+      ref,
+      foodSpendProvider,
+      wait: mealsWait,
+    );
     final NutritionGuide guide = nutritionFor(
       profile,
       intake: state.intake,
@@ -472,6 +480,21 @@ class CoachTalk {
               scale: scaleFat,
             ),
       kitchen: kitchenJson,
+      spend: shops == null
+          ? null
+          : coachSpendJson(
+              shops,
+              today: now,
+              fallbackCurrency: deviceCurrency(),
+              // The setting, as kitchen.budget carries it, when it is in
+              // the spend's currency.
+              budget: switch (profile.foodBudget) {
+                final FoodBudget b
+                    when b.currency == spendCurrency(shops, deviceCurrency()) =>
+                  b.amount,
+                _ => null,
+              },
+            ),
     );
     // The checks read the kitchen as the request told it.
     final KitchenContext? kitchen = KitchenContext.fromJson(

@@ -28,6 +28,7 @@ const OWNED_COLLECTIONS = [
   'weighIns',
   'kitchenItems',
   'mealPlans',
+  'foodSpend',
 ];
 
 function validUid(uid) {

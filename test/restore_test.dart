@@ -720,8 +720,8 @@ void main() {
       );
     });
 
-    // A weigh-in, a kitchen item and a meal plan each keep their time and
-    // content, sealed again for a new id.
+    // A weigh-in, a kitchen item, a meal plan and a food shop each keep their
+    // time and content, sealed again for a new id.
     for (final (String name, Map<String, Object?> entry)
         in <(String, Map<String, Object?>)>[
           (
@@ -754,6 +754,17 @@ void main() {
               'kcal': 2300,
               'days': <Object?>[],
               'at': 1796716800000,
+            },
+          ),
+          (
+            'foodSpend',
+            <String, Object?>{
+              'v': 1,
+              'at': 1796716800000,
+              'total': 42.1,
+              'currency': 'GBP',
+              'shop': 'Tesco',
+              'via': 'receipt',
             },
           ),
         ]) {

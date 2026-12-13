@@ -770,6 +770,15 @@ const KITCHEN8_IN = {
   },
 };
 
+// Food shopping's weekly totals, numbers only (train7; data-model.md, "Food
+// spend"): never a shop's name, note or day.
+const SPEND_IN = S.obj({
+  currency: S.str(3, { pattern: /^[A-Z]{3}$/ }),
+  weeks: S.arr(S.obj({ weekStart: S.str(10, { pattern: DAY }), total: S.num(0, 1000000) }, ['weekStart', 'total']), 4),
+  thisWeek: S.num(0, 1000000),
+  budget: S.num(0, 1000000),
+}, ['currency', 'weeks']);
+
 const REQUEST = S.obj(
   {
     v: S.int(1, 1),
@@ -1139,6 +1148,7 @@ const REQUEST = S.obj(
     again: S.oneOf([true]),
     body: BODY_IN,
     kitchen: KITCHEN_IN,
+    spend: SPEND_IN,
   },
   ['v', 'triggers', 'now', 'menu'],
 );
@@ -1236,6 +1246,7 @@ function validInput(data) {
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
   if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
   if (!train6(data) && data.body !== undefined) return null;
+  if (data.spend !== undefined && !train7(data)) return null;
   if (data.kitchen !== undefined && (!train7(data) || (data.kitchen.items || []).some((i) => (i.amount == null) !== (i.unit == null)))) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
   if (new Set((data.photos || []).map((p) => p.id)).size !== (data.photos || []).length) return null;

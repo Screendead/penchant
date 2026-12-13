@@ -174,3 +174,12 @@ equality and a range on two fields need a composite index (`mealPlans`: `ownerID
 firebase.google.com/docs/firestore/query-data/index-overview). The rules let only the owner read, and the query's
 `ownerID` filter is what lets them allow it, since rules are not filters
 (firebase.google.com/docs/firestore/security/rules-conditions).
+
+**Food spend** (round 29; `training.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
+file envelope, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an update changes `sealed` alone. Inside:
+the shop's own time, the total (0.01 to 10,000, two places), an ISO 4217 currency code (a new shop takes the latest
+shop's, else the device region's, `deviceCurrency`), an optional shop name (60 characters) and note (200), and `via`,
+`typed` or `receipt` (`lib/train/food/spend/food_spend.dart`, the only guard). Like weigh-ins it is read whole by
+`ownerID` and sorted by the sealed time, so it needs no index and no plaintext day. A week's total sums only the shops in
+the latest shop's currency; others are named under the totals and counted in none. Owner only: no household shares it
+yet.

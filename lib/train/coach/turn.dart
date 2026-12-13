@@ -515,6 +515,7 @@ Map<String, Object?> coachTurnRequest({
   double? bodyKg,
   Map<String, Object?>? body,
   Map<String, Object?>? kitchen,
+  Map<String, Object?>? spend,
 }) {
   final DateTime today = startOfDay(now);
   final DateTime monday = mondayOf(today);
@@ -806,6 +807,7 @@ Map<String, Object?> coachTurnRequest({
     'menu': menu.toJson(),
     'body': ?body,
     'kitchen': ?kitchen,
+    'spend': ?spend,
     if (profile.coachSeesHealth && health != null)
       'health': health.toJson(words: profile.coachHealthSeen),
     if (heart) 'workouts': _workouts(state, logs, today),

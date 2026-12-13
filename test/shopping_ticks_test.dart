@@ -12,13 +12,17 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
+import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/kitchen/ui/shopping_page.dart';
+import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
+import 'package:tracker/train/model.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
@@ -162,7 +166,10 @@ class _Rejected extends RejectedWrites {
   }) => (_) {};
 }
 
-Future<(_Kitchen, _Plans)> _pump(WidgetTester tester) async {
+Future<(_Kitchen, _Plans)> _pump(
+  WidgetTester tester, {
+  List<Override> also = const <Override>[],
+}) async {
   final _Kitchen kitchen = _Kitchen();
   final _Plans plans = _Plans();
   await tester.pumpWidget(
@@ -177,6 +184,7 @@ Future<(_Kitchen, _Plans)> _pump(WidgetTester tester) async {
         kitchenStoreProvider.overrideWithValue(kitchen),
         mealPlanStoreProvider.overrideWithValue(plans),
         rejectedWritesProvider.overrideWith(_Rejected.new),
+        ...also,
       ],
       child: MaterialApp(
         theme: appTheme(Brightness.light),
@@ -299,5 +307,67 @@ void main() {
     await _settle(tester);
     expect(kitchen.all.single.entry.amount, 200);
     expect(find.text('300 g'), findsOneWidget);
+  });
+
+  testWidgets('with a supermarket chosen, a line opens its search for the '
+      'name, and the tick still works', (WidgetTester tester) async {
+    final List<Uri> opened = <Uri>[];
+    final (_Kitchen kitchen, _) = await _pump(
+      tester,
+      also: <Override>[
+        trainingProfileProvider.overrideWithValue(
+          AsyncData<TrainingProfile?>(
+            TrainingProfile(
+              weekSetAt: _today,
+              startedOn: _today,
+              birthYear: 1990,
+              supermarket: Supermarket.tesco,
+            ),
+          ),
+        ),
+        openLinkProvider.overrideWithValue((Uri uri) async {
+          opened.add(uri);
+          return true;
+        }),
+      ],
+    );
+    expect(find.text(ShoppingWords.shop(Supermarket.tesco)), findsOneWidget);
+
+    await tester.tap(
+      find.byTooltip(SupermarketWords.searchFor(Supermarket.tesco, 'Cumin')),
+    );
+    await _settle(tester);
+    expect(opened, <Uri>[Supermarket.tesco.search('Cumin')]);
+    expect(kitchen.all, isEmpty);
+
+    await tester.tap(find.text('Cumin'));
+    await _settle(tester);
+    expect(kitchen.all.single.name, 'Cumin');
+    expect(opened, hasLength(1));
+  });
+
+  testWidgets('with none chosen, a line has no link', (
+    WidgetTester tester,
+  ) async {
+    await _pump(
+      tester,
+      also: <Override>[
+        trainingProfileProvider.overrideWithValue(
+          AsyncData<TrainingProfile?>(
+            TrainingProfile(
+              weekSetAt: _today,
+              startedOn: _today,
+              birthYear: 1990,
+            ),
+          ),
+        ),
+      ],
+    );
+    expect(find.text(ShoppingWords.noShop), findsOneWidget);
+    expect(find.byType(IconButton), findsNothing);
+
+    await tester.tap(find.text(ShoppingWords.pickShop));
+    await _settle(tester);
+    expect(find.byType(SupermarketPage), findsOneWidget);
   });
 }

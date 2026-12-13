@@ -722,9 +722,20 @@ the one way to log), the kitchen (editing only: rename, amount, place, remove) a
 the plan's cooked meals to Sunday less the kitchen, matched by name; a spoonful is never to buy) with Share. Its lines
 tick off as bought: a tick adds the line to the kitchen and records what it added, unticking takes that back, and the
 ticks are a second sealed field `ticks` on the plan document, written by a plain update so they queue offline, reset by
-the plan's `at` (`shopping_ticks.dart`; the contract's "Ticks"). Seven optional diet questions
+the plan's `at` (`shopping_ticks.dart`; the contract's "Ticks"). With "Your supermarket" set (the profile's sealed `supermarket`),
+each line links to that shop's search for it (`supermarket.dart`, `openLinkProvider`, url_launcher). Seven optional diet questions
 (`diet.skill` to `diet.budget`) tell the coach how they cook. A message asking for a week of meals gets 16000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
+
+**Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
+shop" (`showShopSheet`) records a food shop's total, typed or read from a photo of the receipt, with an optional shop,
+note and day; it is opened from the Food place's Spend tab and from the Log button's Food sheet (no wedge of its own:
+the fan holds eight). The receipt is read on the iPhone by the label reader (`labelSourceProvider`, Vision's text
+recognition; nothing kept or sent), and `readReceipt` proposes a total only when every line naming one agrees, else
+offers each figure to tap; the person saves it. The Spend tab shows this week's total and the four weeks before it,
+against `weeklyFoodBudgetProvider`, which is null until a budget setting exists, and each shop of those weeks to edit or
+delete. The coach is sent the weekly totals only (`spend`, `train7`; `docs/fitness/coach-contract.md`), never a shop,
+note or day; stills in `test/food_spend_render_test.dart`.
 
 **One event's screens** (`docs/fitness/one-event.md`; `lib/train/food/ui/`, `test/one_event_render_test.dart`,
 `test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.

@@ -234,7 +234,7 @@ describe('runCleanup', () => {
 });
 
 describe('OWNED_COLLECTIONS', () => {
-  it('names every collection of owned documents, day notes, check-ins, Train\'s, its coach\'s, weigh-ins, the kitchen and meal plans included', () => {
+  it('names every collection of owned documents, day notes, check-ins, Train\'s, its coach\'s, weigh-ins, the kitchen, meal plans and food shops included', () => {
     assert.deepEqual([...OWNED_COLLECTIONS].sort(), [
       'activities',
       'checkIns',
@@ -242,6 +242,7 @@ describe('OWNED_COLLECTIONS', () => {
       'coachPhotos',
       'coachState',
       'dayNotes',
+      'foodSpend',
       'kitchenItems',
       'mealPlans',
       'meals',
