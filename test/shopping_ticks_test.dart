@@ -27,6 +27,9 @@ import 'fakes.dart';
 import 'insights_harness.dart' show FixedToday;
 
 final DateTime _today = DateTime(2026, 12, 9);
+const Duration _echo = Duration(milliseconds: 200);
+// A store seals before it writes.
+const Duration _sealing = Duration(milliseconds: 20);
 
 final MealPlan _plan = MealPlan.read(<String, Object?>{
   'weekStart': '2026-12-07',
@@ -77,6 +80,7 @@ class _Kitchen implements KitchenStore {
 
   @override
   Future<SentWrite> write(String uid, KitchenWrite change) async {
+    await Future<void>.delayed(_sealing);
     final KitchenItem? entry = change.entry;
     if (entry == null) {
       items.remove(change.id);
@@ -87,7 +91,9 @@ class _Kitchen implements KitchenStore {
         createdAt: change.createdAt,
       );
     }
-    _out.add(all);
+    final List<LoggedKitchenItem> now = all;
+    // A real listener brings a write back a few frames later.
+    unawaited(Future<void>.delayed(_echo, () => _out.add(now)));
     return SentWrite(
       Future<void>.value(),
       collection: kitchenItemsCollection,
@@ -121,13 +127,17 @@ class _Plans implements MealPlanStore {
 
   @override
   Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) async {
+    await Future<void>.delayed(_sealing);
     plan = LoggedMealPlan(
       plan.plan,
       id: plan.id,
       createdAt: plan.createdAt,
       storedTicks: ticks,
     );
-    _out.add(<LoggedMealPlan>[plan]);
+    final LoggedMealPlan now = plan;
+    unawaited(
+      Future<void>.delayed(_echo, () => _out.add(<LoggedMealPlan>[now])),
+    );
     return SentWrite(
       Future<void>.value(),
       collection: mealPlansCollection,
@@ -174,8 +184,14 @@ Future<(_Kitchen, _Plans)> _pump(WidgetTester tester) async {
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await _settle(tester);
   return (kitchen, plans);
+}
+
+// Past the stores' echo, then until nothing moves.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump(_echo * 2);
+  await tester.pumpAndSettle();
 }
 
 Checkbox _box(WidgetTester tester, String name) => tester.widget<Checkbox>(
@@ -210,7 +226,7 @@ void main() {
     final (_Kitchen kitchen, _Plans plans) = await _pump(tester);
 
     await tester.tap(find.text('Beef mince'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     final LoggedKitchenItem mince = kitchen.all.single;
     expect(mince.entry.name, 'Beef mince');
     expect((mince.entry.amount, mince.entry.unit), (500, KitchenUnit.g));
@@ -221,7 +237,7 @@ void main() {
     expect(find.text('500 g'), findsOneWidget);
 
     await tester.tap(find.text('Cumin'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(
       kitchen.all.map((k) => (k.name, k.entry.unit)),
       unorderedEquals(<(String, KitchenUnit?)>[
@@ -232,13 +248,13 @@ void main() {
     expect(_box(tester, 'Cumin').value, isTrue);
 
     await tester.tap(find.text('Beef mince'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(kitchen.all.map((k) => k.name), <String>['Cumin']);
     expect(plans.plan.ticks.ticked('beef mince|g'), isFalse);
     expect(_box(tester, 'Beef mince').value, isFalse);
 
     await tester.tap(find.text('Cumin'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(kitchen.all, isEmpty);
     expect(plans.plan.ticks.lines, isEmpty);
   });
@@ -247,31 +263,41 @@ void main() {
     WidgetTester tester,
   ) async {
     final (_Kitchen kitchen, _) = await _pump(tester);
-    await kitchen.write(
-      'u',
-      KitchenWrite(
-        'held',
-        createdAt: DateTime(2026, 12, 1),
-        creates: true,
-        entry: KitchenItem(
-          name: 'beef mince',
-          place: KitchenPlace.fridge,
-          amount: 200,
-          unit: KitchenUnit.g,
-          at: DateTime(2026, 12, 1),
+    unawaited(
+      kitchen.write(
+        'u',
+        KitchenWrite(
+          'held',
+          createdAt: DateTime(2026, 12, 1),
+          creates: true,
+          entry: KitchenItem(
+            name: 'beef mince',
+            place: KitchenPlace.fridge,
+            amount: 200,
+            unit: KitchenUnit.g,
+            at: DateTime(2026, 12, 1),
+          ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('300 g'), findsOneWidget);
 
+    // Before the listeners bring either write back, and after.
     await tester.tap(find.text('Beef mince'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(_box(tester, 'Beef mince').value, isTrue);
+    expect(find.text('300 g'), findsOneWidget);
+    await _settle(tester);
     expect(kitchen.all.single.entry.amount, 500);
     expect(find.text('300 g'), findsOneWidget);
 
     await tester.tap(find.text('Beef mince'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(_box(tester, 'Beef mince').value, isFalse);
+    expect(find.text('300 g'), findsOneWidget);
+    await _settle(tester);
     expect(kitchen.all.single.entry.amount, 200);
+    expect(find.text('300 g'), findsOneWidget);
   });
 }

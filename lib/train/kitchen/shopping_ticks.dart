@@ -3,11 +3,16 @@
 // unticking can take it back out. Kept as the sealed `ticks` field of the
 // plan's `mealPlans` document. This file is the only guard of what is inside.
 
+import 'dart:convert';
+
 import 'package:clock/clock.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 
-/// At most this many lines ticked, inside the rules' 64 KiB bound.
+/// At most this many lines ticked.
 const int maxShopTicks = 400;
+
+/// The rules take an envelope of 64 KiB; padding adds a 4-byte length.
+const int maxTicksBytes = 65536 - 4;
 
 /// What one tick put in the kitchen: [added] of [unit] in item [item], or
 /// with no unit an item that holds "some".
@@ -51,6 +56,11 @@ class ShoppingTicks {
       ShoppingTicks(planAt: planAt.millisecondsSinceEpoch);
 
   bool ticked(String key) => lines.containsKey(key);
+
+  /// Whether the rules would take these ticks sealed.
+  bool get fits =>
+      lines.length <= maxShopTicks &&
+      utf8.encode(jsonEncode(toJson())).length <= maxTicksBytes;
 
   ShoppingTicks withTick(String key, ShopTick tick) => ShoppingTicks(
     planAt: planAt,

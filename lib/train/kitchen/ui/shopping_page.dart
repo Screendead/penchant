@@ -274,7 +274,6 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     KitchenWrite? change;
     final ShoppingTicks next;
     if (had == null) {
-      if (was.lines.length >= maxShopTicks) return;
       final t = tickInto(
         kitchen,
         name: line.name,
@@ -289,6 +288,7 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
         entry: t.entry,
       );
       next = was.withTick(line.key, t.tick);
+      if (!next.fits) return;
     } else {
       final LoggedKitchenItem? item = kitchen
           .where((LoggedKitchenItem k) => k.id == had.item)
@@ -307,24 +307,49 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       next = was.without(line.key);
     }
 
-    setState(() => _ticksWritten[logged.id] = next);
-    try {
-      if (change != null) {
-        final SentWrite sent = await kitchenStore.write(uid, change);
-        final KitchenItem? entry = change.entry;
-        _itemsWritten[change.id] = entry == null
+    // The ticks and the kitchen change show together, so the line never
+    // reads one without the other while the writes are sealed and the
+    // listeners catch up. Overlays go once the listeners match them; one
+    // the server later refuses stays until the page closes.
+    final KitchenWrite? itemChange = change;
+    final bool hadItemOverlay =
+        itemChange != null && _itemsWritten.containsKey(itemChange.id);
+    final LoggedKitchenItem? itemWas = itemChange == null
+        ? null
+        : _itemsWritten[itemChange.id];
+    setState(() {
+      _ticksWritten[logged.id] = next;
+      if (itemChange != null) {
+        final KitchenItem? entry = itemChange.entry;
+        _itemsWritten[itemChange.id] = entry == null
             ? null
             : LoggedKitchenItem(
                 entry,
-                id: change.id,
-                createdAt: change.createdAt,
+                id: itemChange.id,
+                createdAt: itemChange.createdAt,
               );
-        unawaited(settleKitchen(rejected, sent, change));
+      }
+    });
+    try {
+      if (itemChange != null) {
+        final SentWrite sent = await kitchenStore.write(uid, itemChange);
+        unawaited(settleKitchen(rejected, sent, itemChange));
       }
       final SentWrite sent = await planStore.writeTicks(logged.id, next);
       unawaited(settleTicks(rejected, sent));
     } on CoachStateRefused {
-      if (mounted) setState(() => _ticksWritten[logged.id] = was);
+      if (mounted) {
+        setState(() {
+          _ticksWritten[logged.id] = was;
+          if (itemChange != null) {
+            if (hadItemOverlay) {
+              _itemsWritten[itemChange.id] = itemWas;
+            } else {
+              _itemsWritten.remove(itemChange.id);
+            }
+          }
+        });
+      }
       showUndoBar(messenger, const TextSpan(text: ShoppingWords.noKey));
     }
   }
