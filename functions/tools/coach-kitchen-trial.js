@@ -237,7 +237,7 @@ async function main() {
   if (!dry) {
     apiKey();
     const Anthropic = require('@anthropic-ai/sdk');
-    api = new Anthropic({ maxRetries: 1, timeout: 120000 });
+    api = new Anthropic({ maxRetries: 0, timeout: 120000 });
   }
   // Each call's name, then what the checks answered it, as the model reads it.
   const named = new Map();
@@ -255,7 +255,11 @@ async function main() {
       console.log(`  call ${call?.name}${call?.name === 'open_guide' || call?.name === 'look_up' ? ` ${JSON.stringify(call.input)}` : ''}: ` +
         `${call?.name === 'set_meal_plan' || call?.name?.startsWith('kitchen') ? words : shorten(words, 160)}`);
     }
-    return api.messages.create(body, o);
+    const t = Date.now();
+    return api.messages.create(body, o).then((m) => {
+      console.log(`  (model call: ${m.stop_reason}, ${m.usage?.output_tokens} tokens out, ${Math.round((Date.now() - t) / 1000)} s)`);
+      return m;
+    });
   };
   const device = new Device();
   let spent = 0;

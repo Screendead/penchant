@@ -1875,14 +1875,15 @@ function checkTurnReply(reply, menuList, now, context = {}) {
 // ------------------------------------------------------------- the call
 
 // Their words asking for a week of meals (coach-kitchen.md, "Models"): a
-// whole week's set_meal_plan does not fit Sonnet's 8000 tokens.
+// whole week's set_meal_plan does not fit Sonnet's 8000 tokens, and Opus took
+// over 100 s to write one (trial, 2026-12-13), past the turn's 110.
 const MEAL_PLAN_ASK = /\b(meal ?plan|plan (my|our) meals|meals for (the|this|next) week|plan (my|the|next|this) week'?s? (meals|food|eating))\b/i;
+const asksMealPlan = (input) => train7(input) && input.live == null && typeof input.text === 'string' && MEAL_PLAN_ASK.test(input.text);
 
 // A breach turn is Sonnet whatever else it carries: the player waits on it.
 function modelFor(input) {
   if (isBreachTurn(input)) return MODEL;
   const asked = [...input.triggers, input.retryOf].filter((t) => typeof t === 'string');
-  if (train7(input) && input.live == null && typeof input.text === 'string' && MEAL_PLAN_ASK.test(input.text)) return PLAN_MODEL;
   return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
 }
 
@@ -1897,7 +1898,7 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
   const opus = model === PLAN_MODEL;
   return {
     model,
-    max_tokens: opus ? PLAN_MAX_TOKENS : MAX_TOKENS,
+    max_tokens: opus || asksMealPlan(input) ? PLAN_MAX_TOKENS : MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: opus ? 'medium' : 'low' },
     system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],
