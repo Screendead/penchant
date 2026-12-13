@@ -223,7 +223,7 @@ class MealSheet extends ConsumerWidget {
             large: true,
             icon: const TrainIcon(TrainGlyph.coach),
             onPressed: () =>
-                tellCoach(Navigator.of(context), draft: logDraft(meal)),
+                tellCoach(Navigator.of(context), draft: logDraft(plan, meal)),
           ),
           const FoodFoot(MealSheetWords.logFoot),
         ],

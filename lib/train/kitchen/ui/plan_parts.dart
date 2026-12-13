@@ -37,20 +37,30 @@ String planDayWords(DateTime day) =>
 String weekWords(DateTime monday) =>
     'the week of ${DateFormat.MMMd(formatLocale).format(monday)}';
 
-/// "Leftovers from Monday's dinner", or the day alone when no slot fits.
+/// A breakfast or snack made for several days is the same again each
+/// morning; anything else eaten later is leftovers.
+bool _sameAgain(PlannedMeal m, PlannedMeal? cooked) =>
+    cooked != null &&
+    cooked.slot == m.slot &&
+    (m.slot == MealSlot.breakfast || m.slot == MealSlot.snack);
+
+/// "Leftovers from Monday's dinner", "Same as Monday's breakfast", or the
+/// day alone when no slot fits.
 String leftoverWords(MealPlan plan, PlannedMeal m) {
   final DateTime from = m.leftover!;
   final PlannedMeal? cooked = plan.cookedOf(m);
   final String day = DateFormat.EEEE(formatLocale).format(from);
-  return cooked == null
-      ? 'Leftovers from $day'
-      : 'Leftovers from $day’s ${slotWord(cooked.slot).toLowerCase()}';
+  if (cooked == null) return 'Leftovers from $day';
+  final String slot = slotWord(cooked.slot).toLowerCase();
+  return _sameAgain(m, cooked)
+      ? 'Same as $day’s $slot'
+      : 'Leftovers from $day’s $slot';
 }
 
 /// What the composer opens with for "Log this".
-String logDraft(PlannedMeal m) =>
+String logDraft(MealPlan plan, PlannedMeal m) =>
     'I had ${m.name} for ${slotWord(m.slot).toLowerCase()} from my plan'
-    '${m.cooked ? '' : ' (leftovers)'}.';
+    '${m.cooked || _sameAgain(m, plan.cookedOf(m)) ? '' : ' (leftovers)'}.';
 
 /// The draft "Ask your coach for one" opens with.
 const String askForPlan = 'Make me a meal plan for next week.';
