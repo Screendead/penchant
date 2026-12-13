@@ -276,20 +276,39 @@ class TodayHeader extends StatelessWidget {
   final Widget picker;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 5, 18, 0),
-    child: Row(
-      children: <Widget>[
-        const PenchantMenu(),
-        const SizedBox(width: DialSpace.xxs),
-        Expanded(child: picker),
-        const SizedBox(width: DialSpace.xxs),
-        SettingsGear(
-          onPressed: () => Navigator.of(context).pushNamed(Settings.route),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final Widget gear = SettingsGear(
+      onPressed: () => Navigator.of(context).pushNamed(Settings.route),
+    );
+    // Past twice the text size the picker would wrap too tall beside both,
+    // so the menu and the gear take a row over it.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 2;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 5, 18, 0),
+      child: stacked
+          ? Column(
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const PenchantMenu(),
+                    const Spacer(),
+                    gear,
+                  ],
+                ),
+                picker,
+              ],
+            )
+          : Row(
+              children: <Widget>[
+                const PenchantMenu(),
+                const SizedBox(width: DialSpace.xxs),
+                Expanded(child: picker),
+                const SizedBox(width: DialSpace.xxs),
+                gear,
+              ],
+            ),
+    );
+  }
 }
 
 /// The Penchant menu: the mark, and beside it the name where there is room

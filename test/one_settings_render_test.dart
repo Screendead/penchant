@@ -39,7 +39,6 @@ import 'package:tracker/train/model.dart';
 import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/watch_workouts.dart';
-import 'package:tracker/writes/queued_write_journal.dart';
 
 import 'fake_account.dart';
 import 'fake_writes.dart';
