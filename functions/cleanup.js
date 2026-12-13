@@ -30,6 +30,14 @@ const OWNED_COLLECTIONS = [
   'mealPlans',
 ];
 
+// Household documents carry no ownerID: a household's members own it. What
+// removing uid from a household's members leaves, and whether that empties it
+// (its documents then have no reader left and are deleted with it).
+function householdLeave(members, uid) {
+  const rest = Array.isArray(members) ? members.filter((m) => m !== uid) : [];
+  return { members: rest, empty: rest.length === 0 };
+}
+
 function validUid(uid) {
   return typeof uid === 'string' && uid.length > 0 && uid.length <= MAX_UID_LENGTH;
 }
@@ -119,6 +127,7 @@ async function runCleanup(io, { dryRun, now, maxDeletes }) {
   }
 
   await io.writeState(next);
+  await sweepHouseholds(io, { dryRun, now, maxDeletes });
   io.log('info', 'Orphan cleanup finished', {
     dryRun,
     owners: owners.size,
@@ -131,6 +140,23 @@ async function runCleanup(io, { dryRun, now, maxDeletes }) {
   return { skipped: false, acted };
 }
 
+// Households left with no members (a deletion or a leave cut short) and
+// invites past their expiry, which the rules no longer honour and which a
+// client cannot list to delete. Neither has anyone left who could read it.
+async function sweepHouseholds(io, { dryRun, now, maxDeletes }) {
+  const empty = (await io.emptyHouseholds()).slice(0, maxDeletes);
+  const expired = await io.expiredInvites(now);
+  if (!dryRun) {
+    for (const hid of empty) await io.deleteHousehold(hid);
+    if (expired.length > 0) await io.deleteInvites(expired);
+  }
+  io.log('info', dryRun ? 'Household sweep would delete' : 'Household sweep deleted', {
+    dryRun,
+    counts: { emptyHouseholds: empty.length, expiredInvites: expired.length },
+  });
+  return { empty, expired };
+}
+
 module.exports = {
   LOOKUP_BATCH,
   MAX_CANDIDATES,
@@ -138,7 +164,9 @@ module.exports = {
   OWNED_COLLECTIONS,
   chunk,
   distinctOwners,
+  householdLeave,
   missingUids,
   reconcile,
   runCleanup,
+  sweepHouseholds,
 };

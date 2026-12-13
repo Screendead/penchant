@@ -11,6 +11,8 @@ import 'package:tracker/backup/backup_file.dart';
 import 'package:tracker/crypto/journal_key.dart';
 import 'package:tracker/crypto/key_service.dart';
 import 'package:tracker/crypto/recovery_key.dart';
+import 'package:tracker/crypto/sealer.dart';
+import 'package:tracker/household/household_lifecycle.dart';
 
 final AesGcm _aes128 = AesGcm.with128bits();
 final AesGcm _aes256 = AesGcm.with256bits();
@@ -168,6 +170,117 @@ void main() {
       'inner': <Object?>[null, true, Timestamp(1, 2)],
     });
     expect(opened.collections['dayNotes'], isEmpty);
+  });
+
+  test(
+    'a household travels as stored: wrap, own summary and shelves',
+    () async {
+      final HouseholdBackup sent = HouseholdBackup(
+        hid: 'hh1',
+        keyID: 'kid',
+        wrapped: Uint8List.fromList(List<int>.filled(61, 4)),
+        summary: Uint8List.fromList(<int>[9, 8, 7]),
+        shelves: <String, List<StoredDocument>>{
+          'kitchenItems': <StoredDocument>[
+            (
+              id: 'eggs',
+              data: <String, dynamic>{
+                'rev': 3,
+                'sealed': Blob(Uint8List.fromList(<int>[5, 6])),
+                'createdAt': Timestamp(1700000000, 0),
+              },
+            ),
+          ],
+          'mealPlans': const <StoredDocument>[],
+        },
+      );
+      final OpenedBackup opened = await _open(
+        await BackupFile.write(
+          uid: _uid,
+          journalKey: _key,
+          record: await _record(),
+          collections: _journal,
+          households: <HouseholdBackup>[
+            sent,
+            HouseholdBackup(
+              hid: 'hh2',
+              keyID: 'kid2',
+              wrapped: Uint8List.fromList(List<int>.filled(61, 2)),
+              shelves: const <String, List<StoredDocument>>{},
+            ),
+          ],
+          aes256: _aes256,
+          createdAt: DateTime.utc(2026, 12, 13),
+        ),
+      );
+      expect(opened.collections.keys, _journal.keys);
+      expect(opened.households, hasLength(2));
+      final HouseholdBackup back = opened.households.first;
+      expect(back.hid, 'hh1');
+      expect(back.keyID, 'kid');
+      expect(back.wrapped, sent.wrapped);
+      expect(back.summary, <int>[9, 8, 7]);
+      expect(back.shelves.keys, <String>['kitchenItems', 'mealPlans']);
+      final Map<String, dynamic> item =
+          back.shelves['kitchenItems']!.single.data;
+      expect(item['rev'], 3);
+      expect((item['sealed'] as Blob).bytes, <int>[5, 6]);
+      expect(item['createdAt'], Timestamp(1700000000, 0));
+      expect(opened.households.last.summary, isNull);
+    },
+  );
+
+  test('a format 1 file, written before households, still opens', () async {
+    final Uint8List payload = utf8.encode(
+      jsonEncode(<String, Object?>{
+        'collections': <String, Object?>{
+          'vices': <Object?>[
+            <String, Object?>{
+              'id': 'v1',
+              'data': BackupFile.encodeFields(
+                _journal['vices']!.first.data,
+                '',
+              ),
+            },
+          ],
+        },
+      }),
+    );
+    final KeyRecord record = await _record();
+    final Uint8List header = utf8.encode(
+      jsonEncode(<String, Object?>{
+        'createdAt': DateTime.utc(2026, 11, 16).millisecondsSinceEpoch,
+        'uid': _uid,
+        'keyID': record.keyID,
+        'wrapped': base64.encode(record.wrapped),
+        'bodyLength': Sealer.overhead + Sealer.smallestFileBucket,
+      }),
+    );
+    final Uint8List prefix =
+        (BytesBuilder()
+              ..add(BackupFile.magic)
+              ..addByte(1)
+              ..add(
+                (ByteData(4)..setUint32(0, header.length)).buffer.asUint8List(),
+              )
+              ..add(header))
+            .toBytes();
+    final Uint8List body = await _key
+        .sealer(_aes256)
+        .sealFile(payload, aad: prefix);
+    final Uint8List unchecked =
+        (BytesBuilder()
+              ..add(prefix)
+              ..add(body))
+            .toBytes();
+    final OpenedBackup opened = await _open(
+      (BytesBuilder()
+            ..add(unchecked)
+            ..add(const DartSha256().hashSync(unchecked).bytes))
+          .toBytes(),
+    );
+    expect(opened.collections['vices']!.single.id, 'v1');
+    expect(opened.households, isEmpty);
   });
 
   test('the header holds only what opening needs', () async {

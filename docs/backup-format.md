@@ -1,4 +1,4 @@
-# Penchant backup file, format 1
+# Penchant backup file, format 2
 
 Written by `BackupFile.write` and read by `BackupFile.open` (`lib/backup/backup_file.dart`). Byte offsets from 0;
 integers big-endian.
@@ -6,7 +6,7 @@ integers big-endian.
 | Bytes | Field |
 | --- | --- |
 | 0-7 | Magic, ASCII `PNCHNTBK` |
-| 8 | Format version, `1`. A larger number is refused as "saved by a newer version". |
+| 8 | Format version, `2`. A larger number is refused as "saved by a newer version"; `1` (format 2 without `households`, below) still opens. |
 | 9-12 | `H`, the header's length in bytes (at most 4096) |
 | 13 to 13+H | Header: UTF-8 JSON, below |
 | next `bodyLength` bytes | Body: one `Sealer` envelope, below |
@@ -42,7 +42,9 @@ at least 4096 bytes. The file's size reveals only that power of two.
 The payload is UTF-8 JSON:
 
 ```json
-{"collections": {"vices": [{"id": "…", "data": {…}}], "activities": […], "dayNotes": […], "urges": […]}}
+{"collections": {"vices": [{"id": "…", "data": {…}}], "activities": […], "dayNotes": […], "urges": […]},
+ "households": [{"hid": "…", "keyID": "…", "wrapped": "<base64, 61 bytes>", "summary": "<base64>",
+                 "collections": {"kitchenItems": [{"id": "…", "data": {…}}], "mealPlans": […]}}]}
 ```
 
 One entry per collection of `Account.ownedCollections` but `Account.leftOutOfBackup` (the photos sent to the coach), each document exactly as the server held it: its plaintext
@@ -50,6 +52,14 @@ fields and, for a sealed document, its `sealed` envelope unopened (still bound t
 booleans, null, ints and doubles as themselves (Dart writes every double with a point or exponent, so an int stays an
 int); a map as `{"$map": {…}}`, a timestamp as `{"$timestamp": [seconds, nanoseconds]}`, bytes as
 `{"$bytes": "<base64>"}`. Any other Firestore type refuses the backup.
+
+`households` (format 2; absent in format 1, read as empty) holds each household the account was in and this device
+could open: one, or two while a move to a fresh key was unfinished, the fresh one first. `wrapped` is
+`households/{hid}/keys/{uid}`'s wrap of the household key under the journal key (associated data
+`penchant:v1:household-key-wrap:{hid}:{uid}`), `keyID` the household's, `summary` the member's own
+`households/{hid}/summaries/{uid}` envelope when it has one (never the other member's), and `collections` every
+kitchen item and plan as stored: `rev`, `sealed` (a file envelope under the household key bound to
+`households/{hid}/{collection}/{id}`) and `createdAt`, tagged as above.
 
 One envelope, not a chunked stream: `padFile` takes up to 2^31 bytes and AES-GCM's limit for one message is about
 64 GiB, while a journal of 20,000 entries is a few megabytes. No new construction is needed.
@@ -73,3 +83,8 @@ The backup's journal key stays in memory. Each document's envelope is opened wit
 (`collection/oldID`) and the fields are sealed again, unread and whole, under the signed-in account's own journal key
 at the new path. Ids are new and the same on every run: a day note's is `{uid}_{day}` as the rules require; any other's
 is 20 characters from SHA-256 of `penchant:v1:restore-id:{source uid}\n{collection}\n{old id}\n{new uid}`.
+
+A household's documents open with the household key unwrapped by the backup's journal key and `uid`, at their original
+paths, and land in the signed-in account's own `kitchenItems` and `mealPlans`, sealed again under its key; restore never
+re-joins the household. Their ids come from the same digest with collection `households/kitchenItems` or
+`households/mealPlans`, so a document both households of an unfinished move hold is written once, from the first.

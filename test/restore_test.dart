@@ -15,6 +15,9 @@ import 'package:tracker/crypto/key_service.dart';
 import 'package:tracker/crypto/recovery_key.dart';
 import 'package:tracker/crypto/sealer.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/household/household_key.dart';
+import 'package:tracker/household/household_lifecycle.dart';
+import 'package:tracker/household/household_remote.dart';
 
 import 'fake_sealer.dart';
 
@@ -1089,6 +1092,206 @@ void main() {
         expect(target.stored['coachState']![_to]!['rev'], 1);
       },
     );
+  });
+
+  group('a household', () {
+    final JournalFieldSealer destination = JournalFieldSealer(
+      JournalKey(List<int>.filled(32, 9)).sealer(_aes256),
+    );
+    final HouseholdKey householdKey = HouseholdKey(List<int>.filled(32, 3));
+    final Map<String, Object?> item = <String, Object?>{
+      'v': 1,
+      'name': 'Eggs',
+      'place': 'fridge',
+      'amount': 6,
+      'unit': 'item',
+      'at': 1796716800000,
+      'via': 'person',
+    };
+    final Map<String, Object?> plan = <String, Object?>{
+      'v': 1,
+      'weekStart': '2026-12-14',
+      'kcal': 2300,
+      'days': <Object?>[],
+      'at': 1796716800000,
+    };
+
+    Future<StoredDocument> shelved(
+      String hid,
+      HouseholdShelf shelf,
+      String id,
+      Map<String, Object?> json,
+    ) async => (
+      id: id,
+      data: <String, dynamic>{
+        'rev': 2,
+        'createdAt': _at,
+        'sealed': Blob(
+          await JournalFieldSealer(householdKey.sealer(_aes256)).sealFile(
+            utf8.encode(jsonEncode(json)),
+            context: sealContext(householdShelfPath(hid, shelf), id),
+          ),
+        ),
+      },
+    );
+
+    Future<HouseholdBackup> household(
+      String hid, {
+      JournalKey? wrappedUnder,
+      Map<String, Object?>? itemJson,
+    }) async => HouseholdBackup(
+      hid: hid,
+      keyID: householdKey.keyID,
+      wrapped: await householdKey.wrapFor(
+        aes256: _aes256,
+        journalKey: wrappedUnder ?? _key,
+        hid: hid,
+        uid: _from,
+      ),
+      shelves: <String, List<StoredDocument>>{
+        'kitchenItems': <StoredDocument>[
+          await shelved(
+            hid,
+            HouseholdShelf.kitchenItems,
+            'eggs',
+            itemJson ?? item,
+          ),
+        ],
+        'mealPlans': <StoredDocument>[
+          await shelved(hid, HouseholdShelf.mealPlans, '2026-12-14', plan),
+        ],
+      },
+    );
+
+    Future<OpenedBackup> withHouseholds(List<HouseholdBackup> h) async =>
+        BackupFile.open(
+          await BackupFile.write(
+            uid: _from,
+            journalKey: _key,
+            record: KeyRecord(
+              keyID: keyIDOf(_key),
+              wrapped: await _key.wrap(
+                aes128: _aes128,
+                recoveryKey: _recovery,
+                uid: _from,
+              ),
+              createdAt: DateTime.utc(2026),
+            ),
+            collections: const <String, List<StoredDocument>>{},
+            households: h,
+            aes256: _aes256,
+            createdAt: DateTime.utc(2026, 12, 13),
+          ),
+          recoveryKey: _recovery,
+          aes128: _aes128,
+          aes256: _aes256,
+        );
+
+    Future<Object?> openedFile(RestoreWrite w) async => jsonDecode(
+      utf8.decode(
+        await destination.openFile(
+          (w.data['sealed']! as Blob).bytes,
+          context: sealContext(w.collection, w.id),
+        ),
+      ),
+    );
+
+    test('lands in the account\'s own kitchen and plans, sealed again under '
+        'its key, never in a household', () async {
+      final RestorePlan restored = await planRestore(
+        await withHouseholds(<HouseholdBackup>[await household('hh1')]),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      for (final List<RestoreWrite> ws in restored.writes.values) {
+        for (final RestoreWrite w in ws) {
+          expect(w.collection.startsWith(householdsCollection), isFalse);
+        }
+      }
+      final RestoreWrite k = restored.writes['kitchenItems']!.single;
+      final RestoreWrite p = restored.writes['mealPlans']!.single;
+      for (final RestoreWrite w in <RestoreWrite>[k, p]) {
+        expect(
+          w.data.keys,
+          unorderedEquals(<String>['ownerID', 'sealed', 'createdAt']),
+        );
+        expect(w.data['ownerID'], _to);
+        expect(w.data['createdAt'], _at);
+      }
+      expect(await openedFile(k), item);
+      expect(await openedFile(p), plan);
+      expect(k.id, isNot('eggs'));
+      expect(
+        k.id,
+        isNot(
+          restoredID(
+            'kitchenItems',
+            (id: 'eggs', data: const <String, dynamic>{}),
+            sourceUid: _from,
+            destinationUid: _to,
+          ),
+        ),
+      );
+      expect(restored.skipped, isEmpty);
+    });
+
+    test('a second run finds the first and writes nothing twice', () async {
+      final OpenedBackup backup = await withHouseholds(<HouseholdBackup>[
+        await household('hh1'),
+      ]);
+      final _Target target = _Target();
+      Future<RestorePlan> plan() => planRestore(
+        backup,
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      expect((await runRestore(await plan(), target)).writtenTotal, 2);
+      final RestoreResult again = await runRestore(await plan(), target);
+      expect(again.writtenTotal, 0);
+      expect(again.alreadyThere, 2);
+    });
+
+    test('mid-move, a document both households hold lands once, the first\'s '
+        'copy', () async {
+      final RestorePlan restored = await planRestore(
+        await withHouseholds(<HouseholdBackup>[
+          await household(
+            'fresh',
+            itemJson: <String, Object?>{...item, 'amount': 4},
+          ),
+          await household('old'),
+        ]),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      expect(restored.count('kitchenItems'), 1);
+      expect(restored.count('mealPlans'), 1);
+      expect(
+        (await openedFile(restored.writes['kitchenItems']!.single)
+            as Map<String, dynamic>)['amount'],
+        4,
+      );
+    });
+
+    test('a wrap that does not open with the backup\'s key is skipped, '
+        'not refused', () async {
+      final RestorePlan restored = await planRestore(
+        await withHouseholds(<HouseholdBackup>[
+          await household(
+            'hh1',
+            wrappedUnder: JournalKey(List<int>.filled(32, 5)),
+          ),
+        ]),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      expect(restored.total, 0);
+      expect(restored.skipped, <SkipReason, int>{SkipReason.earlierKey: 2});
+    });
   });
 
   test("the account's owned collections match the server's sweep", () {

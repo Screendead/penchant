@@ -10,9 +10,11 @@ const {
   OWNED_COLLECTIONS,
   chunk,
   distinctOwners,
+  householdLeave,
   missingUids,
   reconcile,
   runCleanup,
+  sweepHouseholds,
 } = require('./cleanup.js');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -164,6 +166,18 @@ describe('runCleanup', () => {
       deleteOwned: async (uid) => {
         io.deleted.push(uid);
       },
+      empty: [],
+      expired: [],
+      deletedHouseholds: [],
+      deletedInvites: [],
+      emptyHouseholds: async () => io.empty,
+      expiredInvites: async () => io.expired,
+      deleteHousehold: async (hid) => {
+        io.deletedHouseholds.push(hid);
+      },
+      deleteInvites: async (ids) => {
+        io.deletedInvites.push(...ids);
+      },
       log: (level, message, fields) => io.logs.push({ level, message, fields }),
     };
     return io;
@@ -230,6 +244,84 @@ describe('runCleanup', () => {
         );
       }
     }
+  });
+});
+
+describe('householdLeave', () => {
+  it('removes only the deleted account and says when that empties the household', () => {
+    assert.deepEqual(householdLeave(['alice', 'bob'], 'bob'), { members: ['alice'], empty: false });
+    assert.deepEqual(householdLeave(['bob'], 'bob'), { members: [], empty: true });
+    assert.deepEqual(householdLeave(['alice'], 'bob'), { members: ['alice'], empty: false });
+  });
+
+  it('reads a household without a members list as empty', () => {
+    assert.deepEqual(householdLeave(undefined, 'bob'), { members: [], empty: true });
+  });
+});
+
+describe('sweepHouseholds', () => {
+  function sweepWorld({ empty = [], expired = [] } = {}) {
+    const io = {
+      deletedHouseholds: [],
+      deletedInvites: [],
+      logs: [],
+      emptyHouseholds: async () => empty,
+      expiredInvites: async () => expired,
+      deleteHousehold: async (hid) => {
+        io.deletedHouseholds.push(hid);
+      },
+      deleteInvites: async (ids) => {
+        io.deletedInvites.push(...ids);
+      },
+      log: (level, message, fields) => io.logs.push({ level, message, fields }),
+    };
+    return io;
+  }
+
+  it('in dry run counts empty households and expired invites and deletes nothing', async () => {
+    const io = sweepWorld({ empty: ['h1'], expired: ['i1', 'i2'] });
+    await sweepHouseholds(io, { dryRun: true, now: t0, maxDeletes: 50 });
+    assert.deepEqual(io.deletedHouseholds, []);
+    assert.deepEqual(io.deletedInvites, []);
+    assert.deepEqual(io.logs[0].fields, {
+      dryRun: true,
+      counts: { emptyHouseholds: 1, expiredInvites: 2 },
+    });
+  });
+
+  it('deletes them when not dry, households up to the per-run cap', async () => {
+    const io = sweepWorld({ empty: ['h1', 'h2', 'h3'], expired: ['i1'] });
+    await sweepHouseholds(io, { dryRun: false, now: t0, maxDeletes: 2 });
+    assert.deepEqual(io.deletedHouseholds, ['h1', 'h2']);
+    assert.deepEqual(io.deletedInvites, ['i1']);
+  });
+
+  it('runs with every cleanup, never deleting in dry run', async () => {
+    const world = (dryRun) => {
+      const auth = fakeAuth(new Set(['alive']));
+      const io = {
+        sources: [['households', pages(['alive'], 2).fetchPage, 10]],
+        getUsers: auth.getUsers,
+        state: null,
+        readState: async () => io.state,
+        writeState: async (next) => {
+          io.state = next;
+        },
+        countOwned: async () => ({}),
+        deleteOwned: async () => {},
+        deletedHouseholds: [],
+        emptyHouseholds: async () => ['h1'],
+        expiredInvites: async () => [],
+        deleteHousehold: async (hid) => {
+          io.deletedHouseholds.push(hid);
+        },
+        deleteInvites: async () => {},
+        log: () => {},
+      };
+      return runCleanup(io, { dryRun, now: t0, maxDeletes: 50 }).then(() => io.deletedHouseholds);
+    };
+    assert.deepEqual(await world(true), []);
+    assert.deepEqual(await world(false), ['h1']);
   });
 });
 
