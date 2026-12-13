@@ -30,6 +30,8 @@ import 'package:tracker/train/kitchen/shopping.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
 import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/settings_widgets.dart' show pushSettings;
 import 'package:tracker/train/kitchen/ui/meals_page.dart' show PlanWeek;
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -70,6 +72,10 @@ class ShoppingWords {
       'Ticks need your journal key on this device. Unlock your journal and '
       'try again.';
   static const String notInKitchen = 'Not in your kitchen';
+  static const String noShop = 'Search a supermarket from each line:';
+  static const String pickShop = 'Pick one';
+  static const String changeShop = 'Change';
+  static String shop(Supermarket s) => 'Supermarket: ${s.label} ·';
 
   static String covered(int n) =>
       '${formatCount(n)} more ${pluralWord(n, one: 'thing is', other: 'things are')} '
@@ -197,13 +203,6 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
         );
       }
       body = <Widget>[
-        // TODO(shop-links): move to Settings > Food through foodSettingsRows
-        // (lib/settings_food_rows.dart) once that hook lands on master.
-        const TrainCard(
-          padding: EdgeInsets.symmetric(vertical: 4),
-          child: SupermarketRow(),
-        ),
-        const SizedBox(height: DialSpace.l),
         if (nextWeek != null) ...<Widget>[
           TrainChoiceChips<PlanWeek>(
             even: true,
@@ -488,6 +487,7 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       FoodFoot(ShoppingWords.from(list.from, list.to)),
       const FoodFoot(ShoppingWords.ticks),
       if (list.covered > 0) FoodFoot(ShoppingWords.covered(list.covered)),
+      const _ShopFoot(),
     ];
   }
 }
@@ -585,6 +585,46 @@ class _LineRow extends StatelessWidget {
             icon: Icon(Icons.open_in_new, size: 20, color: scheme.primary),
           ),
       ],
+    );
+  }
+}
+
+/// Which supermarket the lines search, with a way to change it; the same
+/// choice as Settings > Food. Nothing until the training profile is in.
+class _ShopFoot extends ConsumerWidget {
+  const _ShopFoot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TrainingProfile? p = ref.watch(trainingProfileProvider).value;
+    if (p == null) return const SizedBox.shrink();
+    final Supermarket? shop = p.supermarket;
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Row(
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              shop == null ? ShoppingWords.noShop : ShoppingWords.shop(shop),
+              style: foodSmall(context),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              textStyle: foodSmall(
+                context,
+              ).copyWith(fontWeight: FontWeight.w700),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () =>
+                pushSettings<void>(context, const SupermarketPage()),
+            child: Text(
+              shop == null ? ShoppingWords.pickShop : ShoppingWords.changeShop,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

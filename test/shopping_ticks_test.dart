@@ -331,7 +331,7 @@ void main() {
         }),
       ],
     );
-    expect(find.text('Tesco'), findsOneWidget);
+    expect(find.text(ShoppingWords.shop(Supermarket.tesco)), findsOneWidget);
 
     await tester.tap(
       find.byTooltip(SupermarketWords.searchFor(Supermarket.tesco, 'Cumin')),
@@ -363,7 +363,11 @@ void main() {
         ),
       ],
     );
-    expect(find.text(SupermarketWords.none), findsOneWidget);
+    expect(find.text(ShoppingWords.noShop), findsOneWidget);
     expect(find.byType(IconButton), findsNothing);
+
+    await tester.tap(find.text(ShoppingWords.pickShop));
+    await _settle(tester);
+    expect(find.byType(SupermarketPage), findsOneWidget);
   });
 }

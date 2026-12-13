@@ -31,24 +31,6 @@ class SupermarketWords {
       'Search ${shop.label} for $name';
 }
 
-/// The row that opens [SupermarketPage], with the choice as its detail.
-/// Nothing until the training profile is in.
-class SupermarketRow extends ConsumerWidget {
-  const SupermarketRow({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final TrainingProfile? p = ref.watch(trainingProfileProvider).value;
-    if (p == null) return const SizedBox.shrink();
-    return TrainInboxRow(
-      icon: const TrainIcon(TrainGlyph.basket),
-      title: SupermarketWords.title,
-      detail: p.supermarket?.label ?? SupermarketWords.none,
-      onTap: () => pushSettings<void>(context, const SupermarketPage()),
-    );
-  }
-}
-
 class SupermarketPage extends ConsumerWidget {
   const SupermarketPage({super.key});
 

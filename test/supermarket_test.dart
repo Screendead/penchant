@@ -1,8 +1,35 @@
 // Each supermarket's search link: the shop's own product search, the name
 // encoded so accents and an ampersand reach it intact.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/settings_food_rows.dart';
 import 'package:tracker/train/kitchen/supermarket.dart';
+import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
+import 'package:tracker/train/model.dart';
+
+Future<void> _pumpFood(WidgetTester tester, TrainingProfile? profile) =>
+    tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trainingProfileProvider.overrideWithValue(
+            AsyncData<TrainingProfile?>(profile),
+          ),
+        ],
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Consumer(
+              builder: (BuildContext context, WidgetRef ref, _) =>
+                  ListView(children: foodSettingsRows(context, ref)),
+            ),
+          ),
+        ),
+      ),
+    );
 
 void main() {
   test('every shop searches for the name, encoded', () {
@@ -46,5 +73,31 @@ void main() {
     }
     expect(Supermarket.read('coop'), isNull);
     expect(Supermarket.read(null), isNull);
+  });
+
+  testWidgets('Settings > Food shows the supermarket and opens its choice', (
+    WidgetTester tester,
+  ) async {
+    await _pumpFood(
+      tester,
+      TrainingProfile(
+        weekSetAt: DateTime(2026, 12, 7),
+        startedOn: DateTime(2026, 12, 7),
+        birthYear: 1990,
+        supermarket: Supermarket.lidl,
+      ),
+    );
+    expect(find.text(SupermarketWords.title), findsOneWidget);
+    expect(find.text('Lidl'), findsOneWidget);
+    await tester.tap(find.text(SupermarketWords.title));
+    await tester.pumpAndSettle();
+    expect(find.byType(SupermarketPage), findsOneWidget);
+  });
+
+  testWidgets('with no training profile, Food has no rows', (
+    WidgetTester tester,
+  ) async {
+    await _pumpFood(tester, null);
+    expect(find.text(SupermarketWords.title), findsNothing);
   });
 }
