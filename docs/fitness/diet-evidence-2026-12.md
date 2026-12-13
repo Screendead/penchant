@@ -1,5 +1,8 @@
 # Diet coaching: evidence for breastfeeding, protein and explaining a recommendation (December 2026)
 
+*A citation check (2026-12-13) corrected parts of §2–§5; the corrected text, as the app and the coach use it, is in
+`docs/fitness/evidence.md` §6.1 items 10, 15a–15b and 26–32 and §6.3. Where the two differ, that file holds.*
+
 Why this exists: a breastfeeding user told the coach she was breastfeeding. The coach suggested creatine, and set a
 protein target of 100–120 g a day with no reason she could see, so she judged it did not apply to her. This brief is the
 evidence the coach prompt (`functions/coach/core.md`, `functions/coach/guides/food.md`), `functions/coach_evidence.md`

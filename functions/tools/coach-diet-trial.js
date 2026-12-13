@@ -54,7 +54,10 @@ const FED = [
   answer('body.babyMonths', 'body', 'How old is your baby, in months?', '3'),
 ];
 
-const FIRST = 'I\'m breastfeeding my 3 month old. What should I eat, and should I take anything?';
+const MEAL = process.env.TRIAL_MEAL === '1';
+// TRIAL_MEAL=1: one ordinary meal to log instead, to see the reply stays short.
+const FIRST = MEAL ? 'Two eggs on toast and a coffee for breakfast.'
+  : 'I\'m breastfeeding my 3 month old. What should I eat, and should I take anything?';
 const SECOND = 'Will 110 g of protein make me bulky? I don\'t want to get bigger.';
 
 function request(text, chat) {
@@ -95,7 +98,7 @@ async function main() {
   for (let r = 1; r <= reps && spent < budget; r++) {
     lines.push(`## Run ${r}`, '');
     const first = await turn(FIRST, []);
-    if (spent >= budget) break;
+    if (spent >= budget || MEAL) continue;
     await turn(SECOND, [
       { role: 'person', at: '2026-12-13 10:30', text: FIRST },
       { role: 'coach', at: '2026-12-13 10:31', text: first.slice(0, 1000) },

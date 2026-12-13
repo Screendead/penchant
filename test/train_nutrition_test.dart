@@ -79,7 +79,7 @@ void main() {
     );
     expect(
       (obese.proteinLowG, obese.proteinAimLowG, obese.proteinAimHighG),
-      (96, 95, 130),
+      (96, 100, 130),
     );
     // With a strength goal beside it too.
     expect(
@@ -169,6 +169,7 @@ void main() {
       profile: _profile(kg: 70),
     );
     expect(item(early, GuideTopic.energy).what, contains('waits until'));
+    expect(item(early, GuideTopic.weight).what, contains('holding steady'));
     // Past six months the milk's share falls to 15 g and 400 kcal.
     final NutritionGuide later = _guide(
       _said(pregnancy: hadBaby, feeding: feedingOnly, babyMonths: 8),
@@ -244,7 +245,7 @@ void main() {
         (hadBaby, feedingOnly),
         (hadBaby, feedingPartly),
       ]) {
-        for (final double? kg in <double?>[null, 120]) {
+        for (final double? kg in <double?>[null, 72, 120]) {
           final NutritionGuide g = _guide(
             _said(
               goals: goals,
@@ -257,6 +258,7 @@ void main() {
             profile: _profile(kg: kg),
           );
           expect(g.items.length, lessThanOrEqualTo(10));
+          expect(g.proteinAimLowG, greaterThanOrEqualTo(g.proteinLowG));
           for (final GuideItem i in g.items) {
             for (final String? t in <String?>[
               i.what,

@@ -255,7 +255,10 @@ NutritionGuide nutritionFor(
   final double floorPerKg = feeds && p.$1 < 1.3 ? 1.3 : p.$1;
 
   final int floor = (floorPerKg * kg).round();
-  final int aimLow = _toFive(p.$2 * kg + extraProtein);
+  // Rounding to 5 g must not put the aim under the floor.
+  final int aimLow = _toFive(p.$2 * kg + extraProtein) < floor
+      ? (floor + 4) ~/ 5 * 5
+      : _toFive(p.$2 * kg + extraProtein);
   final int aimHigh = _toFive(p.$3 * kg + extraProtein);
   final int fatLow = (0.5 * kg).round();
   final int fatHigh = (1.5 * kg).round();
@@ -453,6 +456,12 @@ NutritionGuide nutritionFor(
       ),
     if (!pregnant)
       switch (goal) {
+        _ when losing && tooSoon => const GuideItem(
+          GuideTopic.weight,
+          '$weigh: holding steady is the aim until about 6 weeks after the '
+          'birth.',
+          why: 'Feeding is still settling in.',
+        ),
         _ when losing && feeds => const GuideItem(
           GuideTopic.weight,
           '$weigh: lose at most 0.5 kg a week.',
