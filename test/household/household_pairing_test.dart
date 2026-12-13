@@ -25,6 +25,7 @@ import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
@@ -82,6 +83,10 @@ class _OwnStores implements KitchenStore, MealPlanStore {
 
   @override
   String newId() => 'own';
+
+  @override
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) =>
+      throw UnimplementedError();
 
   @override
   Future<SentWrite> write(String uid, Object change) async {
