@@ -87,9 +87,10 @@ void main() {
 
     // Settings shows the version the binary was built with.
     await closeMenuPage(tester);
-    await openFromMenu(tester, Homepage.settingsItem);
+    await openSettings(tester);
     final PackageInfo info = await PackageInfo.fromPlatform();
     expect(info.version, matches(RegExp(r'^\d+\.\d+\.\d+$')));
+    await showInSettings(tester, find.text('About'));
     await pumpUntil(tester, find.text('${info.version} (${info.buildNumber})'));
   });
 

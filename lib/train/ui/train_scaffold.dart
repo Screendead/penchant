@@ -380,7 +380,10 @@ class TrainSheet extends StatelessWidget {
 /// The gear at the right of each place's top bar below [trainWideFrom]: the
 /// way into Settings. Wider, the rail's foot holds it instead.
 class SettingsGear extends StatelessWidget {
-  const SettingsGear({super.key, required this.onPressed});
+  const SettingsGear({super.key = openKey, required this.onPressed});
+
+  /// On the gear and on the rail's Settings: whichever is on screen.
+  static const Key openKey = ValueKey<String>('open-settings');
 
   final VoidCallback onPressed;
 

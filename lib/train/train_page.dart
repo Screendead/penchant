@@ -16,6 +16,7 @@ class TrainPage extends ConsumerStatefulWidget {
   final TrainingView? view;
 
   static const String route = '/train';
+
   /// Settings > Training.
   static const String settingsRoute = '/train/settings';
 

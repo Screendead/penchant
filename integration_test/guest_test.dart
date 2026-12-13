@@ -35,7 +35,7 @@ void main() {
     final String viceID = await storedViceID('Coffee');
     final String activityID = (await storedActivities('Coffee')).single.id;
 
-    await openFromMenu(tester, Homepage.settingsItem);
+    await openSettings(tester);
     // Sign out pops Settings; popping while its push is still animating trips
     // a framework Hero assertion.
     await pumpFor(tester, const Duration(seconds: 1));
@@ -66,7 +66,7 @@ void main() {
     await logOne(tester, 'Coffee');
     await expectTallies(tester, <String>{'Coffee (1 drink)'});
 
-    await openFromMenu(tester, Homepage.settingsItem);
+    await openSettings(tester);
     await pumpFor(tester, const Duration(seconds: 1));
     await tap(tester, find.text('Account'));
     await pumpUntil(tester, find.text(AccountCopy.guestTitle));

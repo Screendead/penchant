@@ -108,7 +108,7 @@ Future<List<String>> _ownerIDs(String collection) async {
 }
 
 Future<void> _openAccountSettings(WidgetTester tester) async {
-  await openFromMenu(tester, Homepage.settingsItem);
+  await openSettings(tester);
   await tap(tester, find.text('Account'));
   await pumpUntilRouteSettled(tester, find.text(AccountCopy.dataSection));
 }
