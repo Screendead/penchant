@@ -41,7 +41,8 @@ class TrainScaffold extends StatelessWidget {
     this.body,
     this.subtitle,
     this.tabs,
-  }) : assert((children == null) != (body == null));
+  }) : assert((children == null) != (body == null)),
+       assert(tabs == null || body == null);
 
   final TrainPlace place;
   final VoidCallback onSettings;
@@ -49,7 +50,8 @@ class TrainScaffold extends StatelessWidget {
   final Widget? body;
   // A line under the place's name: the date, the week.
   final String? subtitle;
-  // Stays put over the scrolling content.
+  // The place's views, at the top of the scrolling content: fixed, at the
+  // largest text they would take a third of a phone.
   final Widget? tabs;
 
   static const String settingsLabel = 'Training settings';
@@ -107,16 +109,6 @@ class TrainScaffold extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               header,
-              if (tabs != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    DialSpace.gutter,
-                    0,
-                    DialSpace.gutter,
-                    DialSpace.s,
-                  ),
-                  child: tabs,
-                ),
               Expanded(
                 child:
                     body ??
@@ -129,7 +121,13 @@ class TrainScaffold extends StatelessWidget {
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: children!,
+                        children: <Widget>[
+                          if (tabs != null) ...<Widget>[
+                            tabs!,
+                            const SizedBox(height: DialSpace.s),
+                          ],
+                          ...children!,
+                        ],
                       ),
                     ),
               ),

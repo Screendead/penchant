@@ -442,28 +442,42 @@ class _DayRow extends StatelessWidget {
     final DateTime d = e?.day ?? day!;
     final bool isToday = d == today;
     final TextStyle small = trainSmall(context);
-    final Widget dayLabel = SizedBox(
-      width: MediaQuery.textScalerOf(context).scale(44),
-      child: first
-          ? Text(
-              '${formatWeekdayShort(d)} ${d.day}',
-              style: small.copyWith(
-                color: isToday ? theme.colorScheme.onSurface : null,
-                fontWeight: isToday ? FontWeight.w700 : null,
-              ),
-            )
-          : null,
-    );
+    final Text? dayText = first
+        ? Text(
+            '${formatWeekdayShort(d)} ${d.day}',
+            style: small.copyWith(
+              color: isToday ? theme.colorScheme.onSurface : null,
+              fontWeight: isToday ? FontWeight.w700 : null,
+            ),
+          )
+        : null;
+    // Past 1.3 times the text size a column for the day leaves the title too
+    // narrow for a word, so the day goes over the row.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final Widget dayLabel = stacked
+        ? const SizedBox.shrink()
+        : SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(44),
+            child: dayText,
+          );
+    Widget withDay(Widget row) => stacked && dayText != null
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[dayText, const SizedBox(height: 4), row],
+          )
+        : row;
     if (e == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: <Widget>[
-            dayLabel,
-            const TrainSessionMark(TrainSessionState.rest),
-            const SizedBox(width: 12),
-            Text('Rest', style: small),
-          ],
+        child: withDay(
+          Row(
+            children: <Widget>[
+              dayLabel,
+              const TrainSessionMark(TrainSessionState.rest),
+              const SizedBox(width: 12),
+              Text('Rest', style: small),
+            ],
+          ),
         ),
       );
     }
@@ -472,34 +486,36 @@ class _DayRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: <Widget>[
-            dayLabel,
-            TrainSessionMark(e.state),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    e.title,
-                    style: DialTypeScale.label.copyWith(
-                      color: theme.colorScheme.onSurface,
+        child: withDay(
+          Row(
+            children: <Widget>[
+              dayLabel,
+              TrainSessionMark(e.state),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      e.title,
+                      style: DialTypeScale.label.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
-                  ),
-                  Text(_detail(e, context), style: small),
-                  if (plan != null) ...<Widget>[
-                    const SizedBox(height: 6),
-                    SessionStrip(plan, height: 6, showKey: false),
+                    Text(_detail(e, context), style: small),
+                    if (plan != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      SessionStrip(plan, height: 6, showKey: false),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (onTap != null) ...<Widget>[
-              const SizedBox(width: 8),
-              StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
+              if (onTap != null) ...<Widget>[
+                const SizedBox(width: 8),
+                StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

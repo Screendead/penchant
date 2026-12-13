@@ -193,7 +193,8 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         onSettings: shell.onSettings,
         tabs: chips,
         children: <Widget>[
-          if (tab != FoodTab.day) const SizedBox(height: DialSpace.l - 16),
+          if (tab != FoodTab.day)
+            const SizedBox(height: DialSpace.l - DialSpace.s),
           ...body,
         ],
       );

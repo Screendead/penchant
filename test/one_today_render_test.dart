@@ -567,7 +567,6 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'food-largest': const _Scene(place: TrainPlace.food, scale: _largest),
   'food-1180': const _Scene(place: TrainPlace.food, size: _rail),
   'food-mac': const _Scene(place: TrainPlace.food, size: _mac),
-  'today-largest': const _Scene(scale: _largest),
   'today-1180': const _Scene(size: _rail, looks: Brightness.values),
   'coach': _Scene(
     place: TrainPlace.coach,
