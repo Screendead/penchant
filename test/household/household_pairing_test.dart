@@ -247,6 +247,12 @@ void main() {
           );
         }
         await tester.enterText(find.byKey(SharePage.nameField), '  Sam ');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        await tester.ensureVisible(
+          find.byKey(SharePage.switchKey(HouseholdShare.targets)),
+        );
+        await tester.pump();
         await tester.tap(
           find.byKey(SharePage.switchKey(HouseholdShare.targets)),
         );
