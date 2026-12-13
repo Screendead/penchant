@@ -310,8 +310,8 @@ Future<void> openFromMenu(WidgetTester tester, String item) async {
 Future<void> openHabits(WidgetTester tester) async {
   await openSettings(tester);
   await tap(tester, find.text(Settings.habitsLabel));
-  await pumpUntil(tester, find.byType(ManageData));
-  await pumpUntilRouteSettled(tester, find.byTooltip('Back'));
+  // Settings stays under Habits, so two Back buttons are on screen.
+  await pumpUntilRouteSettled(tester, find.byType(ManageData));
 }
 
 // Three vices by default.
