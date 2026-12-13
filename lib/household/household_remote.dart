@@ -14,8 +14,15 @@ const String householdsCollection = 'households';
 const String householdInvitesCollection = 'householdInvites';
 
 /// The shared collections under `households/{hid}`. Each document holds one
-/// file envelope under the household key and a plaintext `rev`.
-enum HouseholdShelf { kitchenItems, mealPlans }
+/// file envelope under the household key and a plaintext `rev`. `settings`
+/// holds only [householdFoodDoc] and [householdTicksAppliedDoc].
+enum HouseholdShelf { kitchenItems, mealPlans, settings }
+
+/// `settings/food`: the household's buying level and weekly budget.
+const String householdFoodDoc = 'food';
+
+/// `settings/ticksApplied`: which offline shopping ticks are in the kitchen.
+const String householdTicksAppliedDoc = 'ticksApplied';
 
 /// `households/{hid}/kitchenItems`: the collection part of a household
 /// document's seal context, so an envelope opens only at its own path.
