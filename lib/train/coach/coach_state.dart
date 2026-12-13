@@ -24,7 +24,8 @@ import 'package:tracker/train/food/meal_store.dart' show MealWrite;
 /// and bounds, and a ledger entry what its miss costs, all of which a build
 /// of version 1 would drop on its next write. 3: the saved foods and the
 /// photo album. 4: what a food counts as, the usuals and the unshared habits.
-const int coachStateVersion = 4;
+/// 5: the survey answers the coach marked out of date (`intake.stale`).
+const int coachStateVersion = 5;
 
 const int maxAuthoredWeeks = 3;
 const int maxMemory = 80;
