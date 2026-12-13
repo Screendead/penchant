@@ -165,6 +165,7 @@ All new; no existing document changes shape, so existing data stays compatible.
 | `households/{hid}/summaries/{uid}` | `createdAt`, `updatedAt` | the member's shared summary (below), a file envelope of its JSON bound to its path | that member only; read by members |
 | `households/{hid}/kitchenItems/{id}` | `rev`, `createdAt` (first recorded), `updatedAt` | the single-account item's body, `KitchenItem {v: 1, name, place, amount?, unit?, opened?, useBy?, at, via}`, as a file envelope of at most 4096 + 29 bytes | any member; `rev` rises by one each write |
 | `households/{hid}/dependents/{id}` | `rev`, `createdAt`, `updatedAt` | a child the household cooks for, `Dependent` (`lib/train/kitchen/dependent.dart`), a file envelope of at most 16384 + 29 bytes (`docs/fitness/coach-kitchen.md`, "Children") | any member; `rev` rises by one each write |
+| `households/{hid}/settings/{food \| ticksApplied}` | `rev`, `createdAt`, `updatedAt` | `food`: the household's buying level and weekly budget, who has seeded them and which a member set; `ticksApplied`: the ids of offline shopping ticks already applied to the kitchen | any member; `rev` rises by one each write |
 | `households/{hid}/mealPlans/{yyyy-MM-dd}` | `rev`, `createdAt` (the Monday's local midnight), `updatedAt` | the single-account plan's body, `MealPlan {v: 1, weekStart, kcal, why?, avoid?, days, at}`, as a file envelope of at most 262144 + 29 bytes; who cooks, per-person portions and the cooked mark join it with the coach's household tools; `ticks`, the shopping list's ticks, a second file envelope of at most 65536 + 29 bytes | any member; `rev` rises by one each write, except a write of `ticks` alone |
 
 A summary's sealed body (each part present only while its switch is on):
@@ -407,12 +408,23 @@ B adds 3 to 4 days; C saves about 3.
 - The lifecycle (`lib/household/household_lifecycle.dart`, `functions/cleanup.js`): deletion leaves every household
   first, a backup (format 2) carries the member's wrap, own summary and the shelves as stored, restore lands the
   kitchen and plans in the restored account's own, the export opens them, and the daily cleanup leaves a deleted
-  member's households and deletes expired invites. Settings > Household starts or finishes the move to a fresh key
-  when it opens on a household that needs one.
+  member's households and deletes expired invites. The app starts or finishes the move to a fresh key as soon as it
+  opens on a household that needs one, and again on resume after a failure (`lib/household/household_move.dart`,
+  listened to by MyApp), once per household id; Settings > Household shows it moving or failed and asks it to try again.
+  Two devices of the remaining member moving at once aim at the same derived id, the rules let one create it, and the
+  other's failure counts as done once the household no longer needs moving.
+- Buying and the budget (`lib/household/household_food.dart`, `docs/fitness/coach-kitchen.md`): the buying level and
+  weekly food budget become the household's at `households/{hid}/settings/food`, sealed and `rev`-checked, seeded from
+  the creator's settings unless unset, then the joiner's, edited by either member from Settings > Food ("Shared with"
+  the other member's name), and sent in both members' coach requests. Food spend stays per person.
+- Offline shopping ticks (`lib/household/household_ticks.dart`): a tick's kitchen change waits in the plan's ticks and
+  lands once on the shared kitchen when there is a connection, through a ledger at `households/{hid}/settings/
+  ticksApplied`.
 
 Not built: the merge behind "Bring your kitchen in?" and "Start again" after an unwanted join. Not proven: no pairing has
 run from Dart against the emulators (the store's Firestore calls and the rules suite meet only through the shared key
-lists); offline, a household change waits for the connection (Firestore never queues a transaction).
+lists); offline, a household change other than a shopping tick waits for the connection (Firestore never queues a
+transaction).
 
 ## Risks
 

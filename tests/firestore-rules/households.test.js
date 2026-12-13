@@ -616,3 +616,94 @@ describe('households: what the store does', () => {
     );
   });
 });
+
+// The household's shared settings (docs/design/household.md, "Buying and
+// the budget"): the buying level and weekly budget both members' coaches
+// plan to, and the ledger of shopping ticks already applied to the kitchen.
+describe('households: shared settings', () => {
+  const settings = (db, id) => doc(db, 'households', HID, 'settings', id);
+  const born = (fields = {}) => ({
+    sealed: envelope,
+    rev: 1,
+    createdAt,
+    updatedAt: serverTimestamp(),
+    ...fields,
+  });
+
+  it('either member creates them sealed at rev 1, and both read them', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(settings(as('bob'), 'food'), born()));
+    await assertSucceeds(getDoc(settings(as('alice'), 'food')));
+    await assertSucceeds(setDoc(settings(as('alice'), 'ticksApplied'), born()));
+  });
+
+  it('each write raises rev by exactly one, so a stale copy fails', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));
+    const bump = (uid, rev) =>
+      updateDoc(settings(as(uid), 'food'), { sealed: envelope, rev, updatedAt: serverTimestamp() });
+    await assertSucceeds(bump('bob', 2));
+    await assertFails(bump('alice', 2));
+    await assertFails(updateDoc(settings(as('alice'), 'food'), { sealed: envelope, updatedAt: serverTimestamp() }));
+    await assertSucceeds(bump('alice', 3));
+  });
+
+  it('nothing in plaintext, nothing too large, no other document', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    const db = as('alice');
+    await assertFails(setDoc(settings(db, 'food'), born({ budget: 80 })));
+    await assertFails(setDoc(settings(db, 'food'), born({ rev: 2 })));
+    await assertFails(
+      setDoc(settings(db, 'food'), born({ sealed: Bytes.fromUint8Array(new Uint8Array(16384 + 30)) })),
+    );
+    await assertFails(setDoc(settings(db, 'food'), born({ sealed: Bytes.fromUint8Array(new Uint8Array(29)) })));
+    await assertFails(setDoc(settings(db, 'food'), born({ sealed: 'eighty pounds' })));
+    await assertFails(setDoc(settings(db, 'notes'), born()));
+    await assertSucceeds(
+      setDoc(settings(db, 'food'), born({ sealed: Bytes.fromUint8Array(new Uint8Array(16384 + 29)) })),
+    );
+  });
+
+  it('an outsider reads and writes none of them', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));
+    await assertFails(getDoc(settings(as('carol'), 'food')));
+    await assertFails(setDoc(settings(as('carol'), 'ticksApplied'), born()));
+    await assertFails(
+      updateDoc(settings(as('carol'), 'food'), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }),
+    );
+    await assertFails(deleteDoc(settings(as('carol'), 'food')));
+    await assertSucceeds(deleteDoc(settings(as('bob'), 'food')));
+  });
+
+  // lib/household/household_ticks.dart: a tick made offline waits in the
+  // plan's ticks; applying it writes the item, the ledger and the ticks
+  // without it in one transaction, so it lands once whichever phone runs it.
+  it("a pending tick applied: the item, the ledger and the plan's ticks in one transaction", async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    const week = '2026-12-14';
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'households', HID, 'mealPlans', week), {
+        sealed: envelope,
+        rev: 1,
+        createdAt,
+        updatedAt: createdAt,
+        ticks: envelope,
+      });
+    });
+    const db = as('bob');
+    const plan = doc(db, 'households', HID, 'mealPlans', week);
+    const item = doc(db, 'households', HID, 'kitchenItems', 'item1');
+    const ledger = settings(db, 'ticksApplied');
+    await assertSucceeds(runTransaction(db, async (tx) => {
+      await tx.get(plan);
+      const had = await tx.get(item);
+      await tx.get(ledger);
+      tx.update(item, { sealed: envelope, rev: had.data().rev + 1, updatedAt: serverTimestamp() });
+      tx.set(ledger, born());
+      tx.update(plan, { ticks: envelope });
+    }));
+    assert.equal((await getDoc(plan)).data().rev, 1);
+    assert.equal((await getDoc(item)).data().rev, 2);
+  });
+});

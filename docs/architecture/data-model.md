@@ -181,7 +181,9 @@ once someone has joined, `joinedWith` (the last invite used); found by `members 
 index). Under it: `keys/{uid}` (that member's wrap of the household key, read and written by that member only),
 `summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}`, `dependents/{id}` and `mealPlans/{yyyy-MM-dd}` (the
 single-account bodies in the file envelope under the household key, plaintext `rev`, `createdAt`, `updatedAt`, no
-`ownerID`). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
+`ownerID`), and `settings/food` (the household's buying level and weekly budget) and `settings/ticksApplied` (the
+ledger of offline shopping ticks already in the kitchen), held and checked as the shelves are and nothing else under
+`settings` (`docs/fitness/coach-kitchen.md`). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
 expiry; the id is derived from the code, so it is fetched, never listed. The rules check membership with one billed
 `get` of the household per rule: a join adds only the joiner, only with a live invite to that household that the same
 batch deletes, and only up to two; a member removes only themselves; only the last member deletes the household; every

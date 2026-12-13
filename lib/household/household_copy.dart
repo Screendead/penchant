@@ -37,7 +37,7 @@ class HouseholdCopy {
   static const String moving = 'Moving the household to a fresh key…';
   static const String moveFailed =
       "Couldn't finish moving the household to a fresh key. It tries again "
-      'next time you open this page.';
+      'when you next open the app or this page.';
   static const String kitchenShared =
       'The kitchen and the meal plan belong to the household: both of you '
       'see and change them. Changes need a connection.';

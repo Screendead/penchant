@@ -5,6 +5,7 @@ import 'package:tracker/household/household_copy.dart';
 import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/household/ui/household_page.dart';
 import 'package:tracker/providers/train_provider.dart';
+import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/children_pages.dart';
@@ -24,7 +25,8 @@ List<Widget> foodSettingsRows(BuildContext context, WidgetRef ref) {
         glyph: DialGlyph.right,
         onTap: () => pushSettings<void>(context, const SupermarketPage()),
       ),
-    if (profile != null) ...foodBudgetRows(context, profile),
+    if (ref.watch(foodSettingsProvider) case final FoodSettings food)
+      ...foodBudgetRows(context, ref, food),
     const ChildrenRow(),
     CardRow(
       label: HouseholdCopy.settingsLabel,

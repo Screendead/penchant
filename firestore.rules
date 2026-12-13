@@ -705,6 +705,35 @@ service cloud.firestore {
             || (changedKeys().hasOnly(['ticks'])
               && validTicks(request.resource.data.get('ticks', null))));
       }
+
+      // The household's shared settings, born sealed and `rev`-checked as an
+      // item is: `food`, the buying level and weekly budget both members'
+      // coaches plan to, and `ticksApplied`, the ids of shopping ticks
+      // already applied to the kitchen, so a tick made offline lands once
+      // whichever phone applies it. Nothing else lives here.
+      match /settings/{docID} {
+        function validSealedSetting(sealed) {
+          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+        }
+
+        allow read, delete: if docID in ['food', 'ticksApplied'] && inHousehold(hid);
+
+        allow create: if docID in ['food', 'ticksApplied']
+          && inHouseholdAfter(hid)
+          && request.resource.data.keys().hasAll(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.rev == 1
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealedSetting(request.resource.data.sealed);
+
+        allow update: if docID in ['food', 'ticksApplied']
+          && inHousehold(hid)
+          && changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.updatedAt == request.time
+          && validSealedSetting(request.resource.data.get('sealed', null));
+      }
     }
 
     // A one-time invite: the household key sealed under a code shown on a

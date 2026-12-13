@@ -17,6 +17,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -54,6 +57,9 @@ List<Override> _overrides() => <Override>[
   todayProvider.overrideWith(() => FixedToday(kitchenToday)),
   offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
   sealerProvider.overrideWithValue(FakeSealer()),
+  householdProvider.overrideWithValue(
+    const AsyncData<HouseholdState>(NoHousehold()),
+  ),
   trainingProfileProvider.overrideWithValue(
     AsyncData<TrainingProfile?>(
       TrainingProfile(
@@ -149,7 +155,14 @@ class _Rows extends ConsumerWidget {
       title: 'Settings',
       children: <Widget>[
         const CardSectionLabel('Food'),
-        DialCard(top: 0, children: foodBudgetRows(context, p)),
+        DialCard(
+          top: 0,
+          children: foodBudgetRows(
+            context,
+            ref,
+            FoodSettings(buying: p.buying, budget: p.foodBudget),
+          ),
+        ),
       ],
     );
   }

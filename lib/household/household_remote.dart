@@ -14,8 +14,15 @@ const String householdsCollection = 'households';
 const String householdInvitesCollection = 'householdInvites';
 
 /// The shared collections under `households/{hid}`. Each document holds one
-/// file envelope under the household key and a plaintext `rev`.
-enum HouseholdShelf { kitchenItems, mealPlans, dependents }
+/// file envelope under the household key and a plaintext `rev`. `settings`
+/// holds only [householdFoodDoc] and [householdTicksAppliedDoc].
+enum HouseholdShelf { kitchenItems, mealPlans, dependents, settings }
+
+/// `settings/food`: the household's buying level and weekly budget.
+const String householdFoodDoc = 'food';
+
+/// `settings/ticksApplied`: which offline shopping ticks are in the kitchen.
+const String householdTicksAppliedDoc = 'ticksApplied';
 
 /// `households/{hid}/kitchenItems`: the collection part of a household
 /// document's seal context, so an envelope opens only at its own path.
@@ -209,6 +216,27 @@ abstract interface class HouseholdRemote {
     apply,
   );
 
+  /// As [changeAll], with the plan [planId]'s shopping-list ticks read and
+  /// written in the same transaction: [apply] is given the stored ticks
+  /// envelope (null when the plan has none, or there is no plan) and each of
+  /// [docs], and answers the ticks to store and what to write to each doc;
+  /// null writes nothing. The ticks change alone, leaving the plan's `rev`.
+  Future<void> changeWithTicks(
+    String hid,
+    String planId,
+    List<ShelfDoc> docs,
+    Future<TicksChange?> Function(
+      Uint8List? ticks,
+      Map<ShelfDoc, SealedRecord?> current,
+    )
+    apply,
+  );
+
+  /// Resolves once every write this app made has reached the server (at
+  /// once when none waits): a transaction reads the server, so it would not
+  /// see a tick still queued here.
+  Future<void> waitForPendingWrites();
+
   /// The members' summaries, by uid (`households/{hid}/summaries`).
   Stream<Map<String, SealedRecord>> watchSummaries(String hid);
 
@@ -228,6 +256,14 @@ abstract interface class HouseholdRemote {
 
 /// A document under a household's shelves.
 typedef ShelfDoc = (HouseholdShelf shelf, String id);
+
+/// What a [HouseholdRemote.changeWithTicks] callback writes.
+class TicksChange {
+  const TicksChange(this.ticks, this.docs);
+
+  final Uint8List ticks;
+  final Map<ShelfDoc, SealedChange> docs;
+}
 
 /// The most documents one [HouseholdRemote.changeAll] writes: each write's
 /// rule reads the household once, under the 20 access calls a transaction
@@ -589,6 +625,68 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
       return revs;
     });
   }
+
+  @override
+  Future<void> changeWithTicks(
+    String hid,
+    String planId,
+    List<ShelfDoc> docs,
+    Future<TicksChange?> Function(
+      Uint8List? ticks,
+      Map<ShelfDoc, SealedRecord?> current,
+    )
+    apply,
+  ) {
+    if (docs.length + 1 > householdTransactionDocs) {
+      throw ArgumentError.value(docs.length, 'docs', 'too many');
+    }
+    final DocumentReference<Map<String, dynamic>> planRef = _shelf(
+      hid,
+      HouseholdShelf.mealPlans,
+    ).doc(planId);
+    return _firestore.runTransaction<void>((Transaction tx) async {
+      final DocumentSnapshot<Map<String, dynamic>> plan = await tx.get(planRef);
+      final Map<ShelfDoc, DocumentSnapshot<Map<String, dynamic>>> snaps =
+          <ShelfDoc, DocumentSnapshot<Map<String, dynamic>>>{
+            for (final ShelfDoc d in docs)
+              d: await tx.get(_shelf(hid, d.$1).doc(d.$2)),
+          };
+      final Map<ShelfDoc, SealedRecord?> current = <ShelfDoc, SealedRecord?>{
+        for (final MapEntry<ShelfDoc, DocumentSnapshot<Map<String, dynamic>>> e
+            in snaps.entries)
+          e.key: e.value.exists
+              ? _sealedRecord(e.key.$2, e.value.data())
+              : null,
+      };
+      final TicksChange? next = await apply(switch (plan.data()?['ticks']) {
+        final Blob b => b.bytes,
+        _ => null,
+      }, current);
+      if (next == null || !plan.exists) return;
+      for (final MapEntry<ShelfDoc, SealedChange> e in next.docs.entries) {
+        final DocumentSnapshot<Map<String, dynamic>>? snap = snaps[e.key];
+        if (snap == null) throw ArgumentError.value(e.key, 'apply', 'unread');
+        switch (e.value) {
+          case SealedDelete():
+            if (snap.exists) tx.delete(snap.reference);
+          case SealedPut(:final Uint8List sealed, :final DateTime createdAt):
+            if (!snap.exists) {
+              tx.set(
+                snap.reference,
+                shelfCreateFields(sealed, createdAt: createdAt),
+              );
+            } else {
+              final int rev = (current[e.key]?.rev ?? -1) + 1;
+              tx.update(snap.reference, shelfUpdateFields(sealed, rev: rev));
+            }
+        }
+      }
+      tx.update(planRef, planTicksFields(next.ticks));
+    });
+  }
+
+  @override
+  Future<void> waitForPendingWrites() => _firestore.waitForPendingWrites();
 
   @override
   Stream<Map<String, SealedRecord>> watchSummaries(String hid) =>

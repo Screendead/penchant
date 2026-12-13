@@ -17,6 +17,8 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/household/household_cook.dart';
+import 'package:tracker/household/household_food.dart';
+import 'package:tracker/household/household_food_providers.dart';
 import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/household/household_summary.dart';
@@ -447,6 +449,19 @@ class CoachTalk {
                 wait: mealsWait,
               ) ??
               const <String, HouseholdSummary>{};
+    // In a household the buying level and budget are the household's, so
+    // both coaches plan to the same ones; its own until the phone seeds them.
+    final HouseholdFood? shared = home == null
+        ? null
+        : await settledValue<HouseholdFood?>(
+            ref,
+            householdFoodProvider,
+            wait: mealsWait,
+          );
+    final BuyingLevel? buying = shared == null ? profile.buying : shared.buying;
+    final FoodBudget? budget = shared == null
+        ? profile.foodBudget
+        : shared.budget;
     var (
       Map<String, Object?> kitchenJson,
       Map<String, String> handles,
@@ -462,8 +477,8 @@ class CoachTalk {
       currency: deviceCurrency(),
       items: members == null ? kitchenItems : null,
       plans: members == null ? mealPlans : null,
-      buying: profile.buying,
-      budget: profile.foodBudget,
+      buying: buying,
+      budget: budget,
       childRefs: childRefs,
     );
     Map<String, Object?>? householdJson;
@@ -545,8 +560,9 @@ class CoachTalk {
               today: now,
               fallbackCurrency: deviceCurrency(),
               // The setting, as kitchen.budget carries it, when it is in
-              // the spend's currency.
-              budget: switch (profile.foodBudget) {
+              // the spend's currency; none in a household, whose budget
+              // covers both people while the spend is this person's.
+              budget: switch (home == null ? budget : null) {
                 final FoodBudget b
                     when b.currency == spendCurrency(shops, deviceCurrency()) =>
                   b.amount,
