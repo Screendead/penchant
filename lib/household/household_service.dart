@@ -419,6 +419,8 @@ class HouseholdService {
       }
     }
     final List<Future<void>> sent = <Future<void>>[];
+    // What an earlier copy wrote is the household's, never stale.
+    final Set<String> copies = <String>{};
     for (final SealedRecord r in await remote.list(
       household.hid,
       HouseholdShelf.kitchenItems,
@@ -428,10 +430,16 @@ class HouseholdService {
       );
       if (item == null) continue;
       final LoggedKitchenItem? own = ownItems.remove(r.id);
+      final String copied = copiedHouseholdDocId(
+        household.hid,
+        'kitchenItems',
+        r.id,
+      );
+      copies.add(copied);
       final SentWrite w = await kitchen.write(
         uid,
         KitchenWrite(
-          own?.id ?? copiedHouseholdDocId(household.hid, 'kitchenItems', r.id),
+          own?.id ?? copied,
           createdAt: own?.createdAt ?? r.createdAt ?? item.at,
           creates: own == null,
           entry: item,
@@ -441,6 +449,7 @@ class HouseholdService {
     }
     if (broughtIn) {
       for (final LoggedKitchenItem gone in ownItems.values) {
+        if (copies.contains(gone.id)) continue;
         final SentWrite w = await kitchen.write(
           uid,
           KitchenWrite(gone.id, createdAt: gone.createdAt, creates: false),

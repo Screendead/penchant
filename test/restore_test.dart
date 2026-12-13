@@ -1174,29 +1174,32 @@ void main() {
       },
     );
 
-    Future<OpenedBackup> withHouseholds(List<HouseholdBackup> h) async =>
-        BackupFile.open(
-          await BackupFile.write(
+    Future<OpenedBackup> withHouseholds(
+      List<HouseholdBackup> h, {
+      Map<String, List<StoredDocument>> collections =
+          const <String, List<StoredDocument>>{},
+    }) async => BackupFile.open(
+      await BackupFile.write(
+        uid: _from,
+        journalKey: _key,
+        record: KeyRecord(
+          keyID: keyIDOf(_key),
+          wrapped: await _key.wrap(
+            aes128: _aes128,
+            recoveryKey: _recovery,
             uid: _from,
-            journalKey: _key,
-            record: KeyRecord(
-              keyID: keyIDOf(_key),
-              wrapped: await _key.wrap(
-                aes128: _aes128,
-                recoveryKey: _recovery,
-                uid: _from,
-              ),
-              createdAt: DateTime.utc(2026),
-            ),
-            collections: const <String, List<StoredDocument>>{},
-            households: h,
-            aes256: _aes256,
-            createdAt: DateTime.utc(2026, 12, 13),
           ),
-          recoveryKey: _recovery,
-          aes128: _aes128,
-          aes256: _aes256,
-        );
+          createdAt: DateTime.utc(2026),
+        ),
+        collections: collections,
+        households: h,
+        aes256: _aes256,
+        createdAt: DateTime.utc(2026, 12, 13),
+      ),
+      recoveryKey: _recovery,
+      aes128: _aes128,
+      aes256: _aes256,
+    );
 
     Future<Object?> openedFile(RestoreWrite w) async => jsonDecode(
       utf8.decode(
@@ -1246,6 +1249,82 @@ void main() {
       );
       expect(restored.skipped, isEmpty);
     });
+
+    test(
+      'what the member brought in lands over the own document it came '
+      'from, and an own item the household no longer holds stays out',
+      () async {
+        Future<StoredDocument> own(
+          String id,
+          Map<String, Object?> json,
+        ) async => (
+          id: id,
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'sealed': Blob(
+              await _source.sealFile(
+                utf8.encode(jsonEncode(json)),
+                context: sealContext('kitchenItems', id),
+              ),
+            ),
+          },
+        );
+        final String brought = broughtInDocId(_from, 'kitchenItems', 'k1');
+        final HouseholdBackup h = HouseholdBackup(
+          hid: 'hh1',
+          keyID: householdKey.keyID,
+          wrapped: await householdKey.wrapFor(
+            aes256: _aes256,
+            journalKey: _key,
+            hid: 'hh1',
+            uid: _from,
+          ),
+          shelves: <String, List<StoredDocument>>{
+            'kitchenItems': <StoredDocument>[
+              await shelved(
+                'hh1',
+                HouseholdShelf.kitchenItems,
+                brought,
+                <String, Object?>{...item, 'amount': 3},
+              ),
+            ],
+            'settings': <StoredDocument>[
+              await shelved(
+                'hh1',
+                HouseholdShelf.settings,
+                householdBroughtInDoc,
+                <String, Object?>{
+                  'v': 1,
+                  'members': <String>[_from],
+                },
+              ),
+            ],
+          },
+        );
+        final StoredDocument k1 = await own('k1', item);
+        final RestorePlan restored = await planRestore(
+          await withHouseholds(
+            <HouseholdBackup>[h],
+            collections: <String, List<StoredDocument>>{
+              'kitchenItems': <StoredDocument>[
+                k1,
+                await own('k2', <String, Object?>{...item, 'name': 'Butter'}),
+              ],
+            },
+          ),
+          destinationUid: _to,
+          destination: destination,
+          aes256: _aes256,
+        );
+        final RestoreWrite k = restored.writes['kitchenItems']!.single;
+        expect(
+          k.id,
+          restoredID('kitchenItems', k1, sourceUid: _from, destinationUid: _to),
+        );
+        expect((await openedFile(k) as Map<String, dynamic>)['amount'], 3);
+      },
+    );
 
     test('a second run finds the first and writes nothing twice', () async {
       final OpenedBackup backup = await withHouseholds(<HouseholdBackup>[
