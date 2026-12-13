@@ -408,7 +408,7 @@ void main() {
       expect(
         CoachState.fromJson(<String, Object?>{
           ..._json(s.toJson()),
-          'v': 5,
+          'v': coachStateVersion + 1,
         }).writable,
         isFalse,
       );
