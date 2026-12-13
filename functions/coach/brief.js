@@ -36,7 +36,7 @@ const train5 = (input) => train4(input) && input.caps.includes('train5');
 const train6 = (input) => (input.caps || []).includes('train6');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
-const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|creatine|supplements?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
+const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|creatine|supplements?|breast ?feed\w*|nursing|bulk(y|ing)?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
 const MORE_TALK = /\b(another|one more|a second)\b/i;
 // "How am I doing today?"
 const DAY_TALK = /\bhow (am i|are we|are things)\b[^.?!]*\b(doing|going|looking)\b[^.?!]*\btoday\b|\bhow('?s| is) (today|my day)\b/i;
@@ -380,6 +380,18 @@ function intakeWords(intake) {
   ]);
 }
 
+// The meal guide the app shows them. A newer app sends each item with the
+// reasons it gives (coach-contract.md, `meals.items`); an older one its
+// sentences alone.
+function mealGuideWords(meals) {
+  const items = meals?.items;
+  if (!items?.length) return block('Their meal guide', (meals?.guide || []).map(flat));
+  return block('Their meal guide, as the app shows it: each item, then the reason it gives them with their own figures, what it does, what it won\'t do, and how strong the evidence is', items.map((i) => join([
+    flat(i.what), i.why && `Why: ${flat(i.why)}`, i.does && `Does: ${flat(i.does)}`,
+    i.wont && `Won't: ${flat(i.wont)}`, i.evidence && `Evidence: ${flat(i.evidence)}`,
+  ], ' ')));
+}
+
 // Who they are: the part that stays the same from message to message.
 function person(input) {
   const p = input.profile || {};
@@ -393,7 +405,7 @@ function person(input) {
       p.loads && `Loads they can set, kg: ${Object.entries(p.loads).map(([k, l]) => `${LOAD_NAMES[k]}: ${l.join(', ') || 'none'}`).join('; ')}`,
     ]),
     intakeWords(input.intake),
-    block('Their meal guide', (input.meals?.guide || []).map(flat)),
+    mealGuideWords(input.meals),
     menuWords(input.menu || []),
   ], '\n\n');
 }

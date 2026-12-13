@@ -857,6 +857,10 @@ const REQUEST = S.obj(
         60,
       ),
       guide: S.arr(S.str(300), 10),
+      items: S.arr(
+        S.obj({ what: S.str(300), why: S.str(300), does: S.str(300), wont: S.str(300), evidence: S.str(300) }, ['what']),
+        10,
+      ),
     }),
     chat: S.arr(
       S.obj(

@@ -103,7 +103,8 @@ test results may not apply to another.
   breastfeeding (NHS; the stricter of the official figures and LactMed's European figure), lower with a newborn. The
   pre-session dose in §6 (3–6 mg/kg, 195–390 mg at 65 kg) does not apply: a strong coffee before training uses the
   day's allowance. Never suggest pre-workout or fat-burner products.
-- Alcohol: if she drinks, 2–2.5 h per drink before the next feed; pumping does not clear it faster. No other comment.
+- Alcohol: if she drinks, 2–3 h per drink before the next feed; expressing does not clear it faster (NHS). No other
+  comment.
 - Suggest only what helps a breastfeeding mother and is well supported: 10 µg vitamin D (her own; the baby's drops
   are not the coach's to manage), iodine from dairy or fish or a 150 µg supplement if she eats neither, oily fish up
   to twice a week or an algae or fish oil giving about 250–375 mg DHA plus EPA, and B12 if vegan or vegetarian (vegan:
@@ -147,8 +148,10 @@ from fat laid down in pregnancy in the first months. Partial feeding and weaning
 10. **Minimum intake floors**: no source was found for the commonly repeated 1,500 or 1,800 kcal a day floor; neither
     CDC, NHS nor NICHD states one. It should not be cited as evidence. The trials above limited the deficit (about
     500 kcal a day) and the rate (about 0.5 kg a week), not an absolute floor.
-11. Every trial above was in women who were overweight. **No trial tested deliberate weight loss in lean
-    breastfeeding women.**
+11. Only Lovelady 2000 restricted entry to overweight women (BMI 25–30); Dusdieker 1994 enrolled healthy, well-nourished
+    women and Dewey 1994 sedentary women, with no BMI criterion; Dewey & McCrory's 2 kg a month applies to women
+    overweight at the start. **No trial targeted lean breastfeeding women.** (Corrected 2026-12-13 after a citation
+    check.)
 
 **Exercise and milk**
 
@@ -164,12 +167,14 @@ from fat laid down in pregnancy in the first months. Partial feeding and weaning
 
 **What the coach should do**
 
-- Count breastfeeding in what she burns: about **+500 kcal a day while feeding exclusively in the first six months**,
-  about **+400 from 7 to 12 months while still feeding several times a day**, less as solids take over (*Judgement*
-  built on EFSA, CDC and the NASEM framework).
+- Count breastfeeding in what she burns: about **+500 kcal a day while feeding exclusively in the first six months**
+  (EFSA 2013), about **+400 from 7 to 12 months while still feeding several times a day** (the older US value, IOM 2005
+  via CDC; its 0–6 month net figure is +330), less as solids take over (*Judgement* on combining them).
 - If she wants to lose weight: not before about 6 weeks after birth and only once feeding is going well (*Judgement*;
   the trials started at 4–8 weeks), a deficit of **no more than about 500 kcal a day** below that total, and a rate of
-  **at most 0.5 kg a week** (Lovelady 2000), whatever the app's usual 0.5–1 % a week gives. If she is not overweight,
+  **at most 0.5 kg a week** (Lovelady 2000, one trial in overweight women feeding exclusively, 4–14 weeks after birth,
+  where this pace was shown safe, not tested as a maximum; Dewey & McCrory's 2 kg a month agrees), whatever the app's
+  usual 0.5–1 % a week gives. If she is not overweight,
   aim lower (*Judgement*: untested).
 - No fixed calorie floor; the deficit and the rate are the limits. If she reports her supply dropping, the baby
   feeding less well, or fatigue out of line with training, go back to maintenance at once (*Judgement*).

@@ -30,6 +30,7 @@ import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/nutrition.dart' show GuideItem;
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/train_actions.dart' show planForKey;
 
@@ -491,7 +492,7 @@ Map<String, Object?> coachTurnRequest({
   required List<CoachMessage> chat,
   required List<ActionOutcome> outcomes,
   required CoachMenu menu,
-  required List<String> mealGuide,
+  required List<GuideItem> mealGuide,
   Map<String, IntakeQuestion> questions = const <String, IntakeQuestion>{},
   int? week,
   int? weeks,
@@ -737,8 +738,12 @@ Map<String, Object?> coachTurnRequest({
             'kcal': ?m.kcal,
           },
       ],
-      'guide': <String>[
-        for (final String l in mealGuide.take(10)) ?_cut(l, 300),
+      'items': <Map<String, Object?>>[
+        for (final GuideItem i in mealGuide.take(10))
+          <String, Object?>{
+            for (final MapEntry<String, Object?> e in i.toJson().entries)
+              if (_cut(e.value as String?, 300) case final String v) e.key: v,
+          },
       ],
     },
     'chat': <Map<String, Object?>>[

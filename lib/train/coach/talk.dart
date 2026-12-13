@@ -377,7 +377,7 @@ class CoachTalk {
               s.at.day == now.day &&
               s.at.month == now.month,
         ),
-      ).lines,
+      ).items,
       week: train?.week,
       weeks: programmeWeeks(),
       lighterWeek: train?.lighterWeek ?? false,
