@@ -240,7 +240,7 @@ void main() {
       final CoachState s = joined(unshared: <String>{junk.id});
       final CoachState back = CoachState.fromJson(_plain(s.toJson()));
       expect(_plain(back.toJson()), _plain(s.toJson()));
-      expect(back.version, 4);
+      expect(back.version, coachStateVersion);
 
       final Map<String, Object?> old =
           (_plain(const CoachState(version: 3).toJson())!
