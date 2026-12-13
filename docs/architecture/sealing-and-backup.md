@@ -107,3 +107,16 @@ Monday); the export adds a kitchen CSV and gives the plans in the JSON. A backup
 meal each undo names. A tap's meal takes its entry's new id (`restoredID('activities', …)`), and the habits and entries
 that items, saved foods, usuals, unshared habits and undos name are renamed with them (`_Renames`); one the backup lacks
 stays a name of nothing. The export writes each photo as a JPEG file. Photo documents are read 10 to a page.
+
+**The household key** (`lib/household/household_key.dart`; `docs/design/household.md`). Two members' shared documents
+are sealed with a third key, 32 random bytes made by the household's creator, through the same `Sealer`
+(`HouseholdOpen.sealer` is a `JournalFieldSealer` over it), with the document's full path
+(`households/{hid}/kitchenItems/{id}`) as the context. The server never holds it: each member keeps it at
+`households/{hid}/keys/{uid}` wrapped under their own journal key, bound to the household and the member, so whatever
+restores the journal key opens the household. A new member receives it in an invite sealed under a 128-bit one-time
+code (the recovery key's format, shown as a QR or typed), bound to the household; after joining it compares the key's
+`keyID` with the household's. "Start a new journal" leaves the wrap unopenable (`HouseholdLocked` `wrap_wont_open`)
+until the other member shows a code again and this phone re-wraps. When one member remains after a join, their phone
+moves the household to a fresh key and an id derived from their journal key, so the one who left, who kept the old key,
+opens nothing written after. `householdJournalKeyProvider` is the only reader of the journal key itself outside the key
+service. Backup, restore and export do not carry household documents yet.

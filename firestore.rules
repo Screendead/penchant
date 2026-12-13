@@ -565,9 +565,10 @@ service cloud.firestore {
           && validSealed(request.resource.data.get('sealed', null));
       }
 
-      // One kitchen item, born sealed. Either member's coach may change it,
-      // so `rev` rises by exactly one on each write and a write from a stale
-      // copy fails rather than undo the other's.
+      // One kitchen item, born sealed: a personal kitchen item's file
+      // envelope (at most 4 KiB) under the household key. Either member's
+      // coach may change it, so `rev` rises by exactly one on each write and
+      // a write from a stale copy fails rather than undo the other's.
       match /kitchenItems/{itemID} {
         allow read, delete: if inHousehold(hid);
 
@@ -587,7 +588,8 @@ service cloud.firestore {
       }
 
       // One week's plan under its Monday, born sealed with the file envelope
-      // (at most 256 KiB, as a single-account plan), `rev`-checked as an item is.
+      // (at most 256 KiB, as a single-account plan), `rev`-checked as an item
+      // is; `createdAt` is that Monday.
       match /mealPlans/{weekStart} {
         function validSealedPlan(sealed) {
           return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;

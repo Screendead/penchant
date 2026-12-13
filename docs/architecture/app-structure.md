@@ -185,3 +185,11 @@ footer: `TrackerWrites` reports each write as issued, and the tracker calls `wai
 (a wait covers only writes issued before it, earlier sessions' included), so Synced means every write is acknowledged.
 The day's "not yet synced" note shows only offline. The whole-journal read (Query bounds) waits up to 2 s for queued
 writes before its `count()`, which skips the cache and queued writes, and offline answers from the cache as before.
+
+**Household seam** (`lib/household/household_providers.dart`, `household_kitchen.dart`). `householdProvider` (a
+`householdForUserProvider` family behind `watchForSignedInUser`) resolves the account's household and opens its key:
+`NoHousehold`, `HouseholdOpen` or `HouseholdLocked`. `kitchenStoreProvider` and `mealPlanStoreProvider` follow it: the
+personal Firestore stores in none (or with no journal key), the household's stores while open, and
+`UnavailableKitchenStore` (reads nothing, refuses writes) while it loads or is locked, never the personal stores in its
+place. A household write's `SentWrite.collection` is the household path, so `settleKitchen` and `settleMealPlan` skip the
+queued-write journal for it: a transaction is never queued, and needs a connection.

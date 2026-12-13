@@ -118,19 +118,20 @@ Quantities are sealed too: what is in someone's fridge and what they plan to eat
 are in `Account.ownedCollections` and `OWNED_COLLECTIONS`, so backup, restore, export, deletion and the orphan sweep
 cover them.
 
-## Toward a household
+## In a household
 
-Jack's whole ask links two accounts so both coaches see both people's preferences, targets, cooking and one kitchen.
-Nothing here reaches across accounts, and the pieces a household would share were kept out of `coachState`:
+Jack chose (2026-12-13) two accounts paired in person that share one kitchen and one plan
+(`docs/design/household.md`, option A). The shared copies are not these documents with a new field: they live at
+`households/{hid}/kitchenItems/{id}` and `households/{hid}/mealPlans/{yyyy-MM-dd}`, holding the same sealed bodies
+(`KitchenItem`, `MealPlan`) under the household key, with the document's full path as the seal context, beside a
+plaintext `rev` (rises by one each write), `createdAt` (a plan's is its Monday) and `updatedAt`; no `ownerID`.
+`kitchenStoreProvider` and `mealPlanStoreProvider` give the household's stores (`lib/household/household_kitchen.dart`)
+while the account is in a household whose key opens here, the personal ones when it is in none, and a store that reads
+nothing and refuses every write while the household loads or its key will not open, so nothing meant for the household
+lands in a personal kitchen. A household write is a transaction (it needs a connection) and is refused when the other
+member changed the document since this phone last read it; `HouseholdService.changeKitchenItem` and `changeMealPlan`
+re-apply a change on the fresh copy instead.
 
-- The kitchen and the plan are documents of their own, one per item and one per week, never fields of a person's
-  state. A household would give each a plaintext `householdID` beside `ownerID`, rules letting any member read and
-  write a household's documents, and a query by `householdID` in place of `ownerID`.
-- Their content is sealed with the file envelope under the document path. A household key (made by the first member,
-  wrapped under each member's journal key in a `households/{id}` record, as `keys/{uid}` wraps the journal key under
-  the recovery key) would reseal each document in place: open with the journal key, seal with the household key, same
-  path, so nothing else changes. The store's `sealer` is the one seam: it would take the household's for these two
-  collections.
-- A plan's meals carry `servings`, so a dish already feeds more than one; the plan checks read one serving per person,
-  so a household plan checks each member's day against their own `targets` (each member's request sends theirs), and
-  the other person's targets and answers would join the request as a second `targets` and their intake's diet answers.
+Not built yet (the coach's part of the household): a plan's meals carry `servings`, so a dish already feeds more than
+one; the plan checks read one serving per person, so a household plan checks each member's day against their own
+`targets` (each member's request sends theirs), and the other person's summary joins the request under `household`.

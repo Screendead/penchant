@@ -173,3 +173,18 @@ equality and a range on two fields need a composite index (`mealPlans`: `ownerID
 firebase.google.com/docs/firestore/query-data/index-overview). The rules let only the owner read, and the query's
 `ownerID` filter is what lets them allow it, since rules are not filters
 (firebase.google.com/docs/firestore/security/rules-conditions).
+**Households** (Jack, 2026-12-13; `docs/design/household.md`, option A; `lib/household/`). At most two accounts share a
+kitchen and a meal plan. `households/{hid}` holds plaintext `members` (the uids), `createdBy`, `createdAt`, `keyID` and,
+once someone has joined, `joinedWith` (the last invite used); found by `members array-contains uid` (single-field
+index). Under it: `keys/{uid}` (that member's wrap of the household key, read and written by that member only),
+`summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}` and `mealPlans/{yyyy-MM-dd}` (the
+single-account bodies in the file envelope under the household key, plaintext `rev`, `createdAt`, `updatedAt`, no
+`ownerID`). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
+expiry; the id is derived from the code, so it is fetched, never listed. The rules check membership with one billed
+`get` of the household per rule: a join adds only the joiner, only with a live invite to that household that the same
+batch deletes, and only up to two; a member removes only themselves; only the last member deletes the household; every
+shelf write raises `rev` by exactly one, so a write from a stale copy fails. Household documents carry no `ownerID`, so
+`Account.ownedCollections` and `OWNED_COLLECTIONS` do not cover them: deletion, backup, export and the cleanup pass
+handle them apart (not built yet). Writes go through `HouseholdService` (`household_service.dart`) over
+`HouseholdRemote` (`household_remote.dart`, faked whole in `test/household/fake_household_remote.dart`); each write's key
+set is checked against the rules' lists by `test/household/household_fields_test.dart`.

@@ -1,9 +1,11 @@
 # A household: two accounts that share a kitchen
 
-Status: design for a decision, with a data-layer prototype on the same branch. Nothing here is decided until Jack
-decides it. The single-account kitchen (`kitchenItems`, `mealPlans` and the coach tools that fill them) is being
-built separately and has not landed (this branch is based on `master`), so every kitchen and plan field below is provisional: a household document
-holds the same sealed body as its single-account twin, at another path, under another key.
+Status: **decided** (Jack, 2026-12-13): option A, pair in person, capped at two members. His defaults inside A: the
+three sharing switches (diet and allergies, nutrition targets, cooking) start on and are shown during pairing so each
+person can turn one off; whoever leaves keeps a copy of the kitchen and plan as it was. The single-account kitchen has
+landed (`kitchenItems`, `mealPlans`, the coach tools `kitchen_set`, `kitchen_add`, `kitchen_use` and `set_meal_plan`
+under capability `train7`, `lib/train/kitchen/`); a household document holds exactly the sealed body its single-account
+twin holds, at a household path, under the household key. The options below are kept as the record of the decision.
 
 ## The ask
 
@@ -70,7 +72,9 @@ The code is the capability: an invite cannot be listed, only fetched by an id th
 household key inside opens only with the code. 128 bits cannot be guessed, online or offline.
 
 **Remote use.** The same code can be read aloud on a call or sent in an end-to-end encrypted message. A sent code
-lives 24 hours, a shown one 15 minutes; once used, the invite is deleted and the code opens nothing.
+lives 24 hours less ten minutes (the rules cap it at 24 hours by the server's clock, and the expiry is the phone's, so
+the margin covers a phone running fast), a shown one 15 minutes; once used, the invite is deleted and the code opens
+nothing.
 
 **Database reader sees**: `households/{hid}.members` (which accounts share a household: the one real new piece of
 metadata), the household's creation time and `keyID` (a hash), how many kitchen items and plan weeks there are, their
@@ -92,9 +96,12 @@ it is allowed (below) in plaintext for the length of the call; the function logs
 
 **Leaving and removing.** Each person controls only their own membership: "Leave household" removes them, deletes
 their wrap and summary, and offers to copy the kitchen and plan into their own account first. When the household
-shrinks to one, that member's phone **moves it to a fresh key**: a new household id and key, every item and plan
-re-sealed at the new paths with deterministic ids (so a move cut short finishes on the next open), then the old
-household is deleted. The person who left keeps what they had already seen and the old key, which now opens nothing
+shrinks to one (one member and a `joinedWith`, so a new household still waiting for its second is not moved), that
+member's phone **moves it to a fresh key**: a new household id and key, every item and plan re-sealed at the new paths
+under the same ids (so a move cut short finishes on the next open, skipping what it already copied), then the old
+household is deleted. The new id is derived from the remaining member's journal key and the old id, so a cut-short
+move finds it again (the member is then in both, and the newer is recognised as the old one's successor) and nobody
+else, the leaver included, can create it first. The person who left keeps what they had already seen and the old key, which now opens nothing
 current. There is no "remove the other person" for two; the one who wants out leaves, and leaving is the removal.
 
 **What can go wrong.**
@@ -156,8 +163,8 @@ All new; no existing document changes shape, so existing data stays compatible.
 | `households/{hid}/keys/{uid}` | `wrapped` (61 bytes, under that member's journal key), `createdAt` | the wrap is itself sealed | that member only; read by that member only |
 | `householdInvites/{inviteId}` | `hid`, `sealedKey` (61 bytes, under the code), `createdBy`, `createdAt`, `expiresAt` | the key inside | a member; fetched (never listed) by anyone signed in; deleted by its creator or by the joiner's batch |
 | `households/{hid}/summaries/{uid}` | `createdAt`, `updatedAt` | the member's shared summary (below) | that member only; read by members |
-| `households/{hid}/kitchenItems/{id}` | `rev`, `createdAt`, `updatedAt` | the single-account item's body (provisionally name, amount, unit, where kept, opened, use-by, how it was added) | any member; `rev` rises by one each write |
-| `households/{hid}/mealPlans/{weekStart}` | `rev`, `createdAt`, `updatedAt` | the week (file envelope, at most 256 KiB, as the single-account plan): days, slots, dishes, who cooks, per-person portions, the items each slot uses, whether it was cooked | any member; `rev` rises by one each write |
+| `households/{hid}/kitchenItems/{id}` | `rev`, `createdAt` (first recorded), `updatedAt` | the single-account item's body, `KitchenItem {v: 1, name, place, amount?, unit?, opened?, useBy?, at, via}`, as a file envelope of at most 4096 + 29 bytes | any member; `rev` rises by one each write |
+| `households/{hid}/mealPlans/{yyyy-MM-dd}` | `rev`, `createdAt` (the Monday's local midnight), `updatedAt` | the single-account plan's body, `MealPlan {v: 1, weekStart, kcal, why?, avoid?, days, at}`, as a file envelope of at most 262144 + 29 bytes; who cooks, per-person portions and the cooked mark join it with the coach's household tools | any member; `rev` rises by one each write |
 
 A summary's sealed body (each part present only while its switch is on):
 
@@ -176,7 +183,7 @@ A summary's sealed body (each part present only while its switch is on):
 from `diet.cook` plus two new intake questions (time on a weeknight and at the weekend); each member's own phone
 rewrites the summary when any of those change.
 
-### Rules sketch (the prototype implements and tests this)
+### Rules sketch (firestore.rules implements and tests this)
 
 ```
 function isMember(hid) {
@@ -198,7 +205,7 @@ match /households/{hid} {
 
   match /keys/{uid}      { read: uid == me && isMember(hid); create, update: uid == me && isMemberAfter(hid), wrapped 61 bytes; delete: uid == me, or uid no longer a member }
   match /summaries/{uid} { read: isMember(hid); create, update: uid == me && isMemberAfter(hid), sealed only; delete: as keys }
-  match /kitchenItems/{id} { read, delete: isMember(hid); create: rev == 1, sealed only; update: rev + 1, only sealed, rev, updatedAt }
+  match /kitchenItems/{id} { read, delete: isMember(hid); create: rev == 1, sealed only (file envelope up to 4 KiB, as the personal item); update: rev + 1, only sealed, rev, updatedAt }
   match /mealPlans/{week}  { as kitchenItems, week a yyyy-MM-dd id, the file envelope up to 256 KiB }
 }
 
@@ -217,8 +224,8 @@ billed even when denied; the client keeps batches under the 20 access calls a ba
 ### Queries and indexes
 
 "Which household am I in" is `households where members array-contains uid`, served by the automatic single-field
-index. Every subcollection is read whole (a kitchen is a few hundred items; plans are fetched by week id). No entry in
-`firestore.indexes.json`.
+index. The kitchen is read whole (a few hundred items); plans are read from last week's Monday on by document id
+(`documentId() >= yyyy-MM-dd`), which needs no composite index. No entry in `firestore.indexes.json`.
 
 ### Concurrency: one inventory, two coaches
 
@@ -351,24 +358,35 @@ people's portions; each person's Coach page plans for both.
 
 B adds 3 to 4 days; C saves about 3.
 
-## The prototype on this branch
+## What is built
 
 - `lib/household/household_key.dart` (`test/household/household_key_test.dart`): the household key, its id, the
-  wrap under a member's journal key (opens only with that journal key, household and member), and the one-time
-  invite (code, QR payload, typed text with the recovery key's typo checks, invite id, the key sealed under the code
-  and bound to the household). Pure Dart over the existing `Sealer`; no new dependency.
-- `firestore.rules` (`tests/firestore-rules/households.test.js`, 25 cases on the emulators): creating a household of
-  only yourself; outsiders read and write nothing; nobody joins without an unexpired invite to this household that
-  the same batch deletes; a joiner adds only themselves; two at most; each member reads and writes only their own
-  wrap and summary; leaving removes only yourself; only the last member deletes the household; kitchen items and
-  plans are sealed only and `rev`-checked so a stale write fails. Removing the single-use check or the cap of two
-  makes the matching cases fail.
-- `tests/firestore-rules/package.json` runs the rules test files one at a time (`--test-concurrency=1`), since each
-  file clears the one emulator before every case.
+  wrap under a member's journal key (opens only with that journal key, household and member), the one-time invite
+  (code, QR payload, typed text with the recovery key's typo checks, invite id, the key sealed under the code and bound
+  to the household), and the derived ids of a move and of a copy out. Pure Dart over the existing `Sealer`.
+- `firestore.rules` (`tests/firestore-rules/households.test.js`, on the emulators): creating a household of only
+  yourself; outsiders read and write nothing; nobody joins without an unexpired invite to this household that the same
+  batch deletes; a joiner adds only themselves; two at most; each member reads and writes only their own wrap and
+  summary; a member re-pairs by replacing its wrap with a live invite; leaving removes only yourself; only the last
+  member deletes the household, after its shelves; kitchen items and plans are sealed only and `rev`-checked; plans are
+  read by week id. `tests/firestore-rules/package.json` runs the files one at a time, since each clears the emulator.
+- The store (`lib/household/household_remote.dart`, `household_service.dart`): create, invite (15 minutes shown,
+  24 hours less ten minutes sent), join in one batch then the `keyID` check, re-pair, leave, the last member's delete,
+  the move to a fresh key and its resumption, the copy of the kitchen and plans into the leaver's own account (at ids
+  derived from the household's, so it can run again), and `rev`-checked transactions that re-apply a change on the
+  fresh copy (`changeKitchenItem`, `changeMealPlan`).
+- The seam (`lib/household/household_kitchen.dart`, `household_providers.dart`): `householdProvider` says whether the
+  account is in a household and whether its key opens here; `kitchenStoreProvider` and `mealPlanStoreProvider` follow
+  it, so the kitchen and plan screens and the coach's kitchen tools read and write the household's documents while the
+  account is in one. A write computed from a copy older than the stored one is refused, not written over the other
+  member's change.
+- Tests (`test/household/`): the service and the seam over an in-memory store that refuses what the rules refuse, and
+  each write's key set against the rules' lists.
 
-Not built or proven: no pairing has run from Dart against the emulators (the two suites meet only in this
-document); the screens, the store and providers, the `rev` transactions and the cooked-slot logic, the coach, backup,
-deletion and the cleanup pass.
+Not built: the pairing screens, QR and scanner, switches and summaries, bringing a kitchen in, the coach's
+`household` request and tools, deletion, backup and restore, export and the cleanup pass. Not proven: no pairing has
+run from Dart against the emulators (the store's Firestore calls and the rules suite meet only through the shared key
+lists); offline, a household change waits for the connection (Firestore never queues a transaction).
 
 ## Risks
 
@@ -383,4 +401,5 @@ deletion and the cleanup pass.
   agrees.
 - **Depends on the single-account kitchen.** Field sets and tool names follow it once it lands; this design changes
   only paths and keys.
-- **The rules deploy to production on merge.** The prototype's rules wait for Jack's call and the kitchen's landing.
+- **The rules deploy to production on merge.** Decided and the kitchen has landed, so the household rules go out with
+  the store's pull request; nothing reads or writes them until the pairing screens ship.

@@ -235,7 +235,8 @@ change and a test; parsers never throw (`lib/data/json_fields.dart`). The rules 
 create and allow updates only to listed fields, so legacy documents stay readable. Days are local midnights from
 `lib/data/day.dart`, never `Duration(days:)`. A new composite query shape needs a `firestore.indexes.json` entry
 (`test/firestore_indexes_test.dart`); the emulators never enforce indexes. `Account.ownedCollections` and
-`OWNED_COLLECTIONS` (`functions/cleanup.js`) must match; `test/restore_test.dart` fails when the first gains one.
+`OWNED_COLLECTIONS` (`functions/cleanup.js`) must match; `test/restore_test.dart` fails when the first gains one. Households
+(`lib/household/`, two accounts, one kitchen and plan under a household key) sit outside both: `data-model.md`.
 
 **Sealing** (`sealing-and-backup.md`). Content fields are sealed with the user's journal key (`lib/crypto/`,
 `lib/data/sealed.dart`); `quantity`, `amount`, `createdAt`, `viceID`, `ownerID` stay plaintext. A new content field
