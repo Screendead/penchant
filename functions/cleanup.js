@@ -121,13 +121,14 @@ async function runCleanup(io, { dryRun, now, maxDeletes }) {
       io.log('info', 'Orphan cleanup would delete', { dryRun, uid, counts });
     } else {
       await io.deleteOwned(uid);
+      await leaveHouseholds(io, uid);
       io.log('info', 'Orphan cleanup deleted', { dryRun, uid, counts });
     }
     acted.push(uid);
   }
 
   await io.writeState(next);
-  await sweepHouseholds(io, { dryRun, now, maxDeletes });
+  await sweepHouseholds(io, { dryRun, now });
   io.log('info', 'Orphan cleanup finished', {
     dryRun,
     owners: owners.size,
@@ -140,21 +141,28 @@ async function runCleanup(io, { dryRun, now, maxDeletes }) {
   return { skipped: false, acted };
 }
 
-// Households left with no members (a deletion or a leave cut short) and
-// invites past their expiry, which the rules no longer honour and which a
-// client cannot list to delete. Neither has anyone left who could read it.
-async function sweepHouseholds(io, { dryRun, now, maxDeletes }) {
-  const empty = (await io.emptyHouseholds()).slice(0, maxDeletes);
-  const expired = await io.expiredInvites(now);
-  if (!dryRun) {
-    for (const hid of empty) await io.deleteHousehold(hid);
-    if (expired.length > 0) await io.deleteInvites(expired);
+// As the app's account deletion leaves them: uid's wrap and summary go and it
+// leaves each household's members, and a household it was the last member of
+// goes whole with its invites. The other member's phone then moves the
+// household to a fresh key.
+async function leaveHouseholds(io, uid) {
+  for (const { hid, members } of await io.householdsOf(uid)) {
+    const { empty } = householdLeave(members, uid);
+    await io.leaveHousehold(hid, uid, { lastMember: empty });
+    if (empty) await io.deleteHousehold(hid);
   }
-  io.log('info', dryRun ? 'Household sweep would delete' : 'Household sweep deleted', {
+}
+
+// Invites past their expiry, which the rules no longer honour and which a
+// client cannot list to delete: the last member out leaves its live ones.
+async function sweepHouseholds(io, { dryRun, now }) {
+  const expired = await io.expiredInvites(now);
+  if (!dryRun && expired.length > 0) await io.deleteInvites(expired);
+  io.log('info', dryRun ? 'Invite sweep would delete' : 'Invite sweep deleted', {
     dryRun,
-    counts: { emptyHouseholds: empty.length, expiredInvites: expired.length },
+    counts: { expiredInvites: expired.length },
   });
-  return { empty, expired };
+  return { expired };
 }
 
 module.exports = {
@@ -165,6 +173,7 @@ module.exports = {
   chunk,
   distinctOwners,
   householdLeave,
+  leaveHouseholds,
   missingUids,
   reconcile,
   runCleanup,

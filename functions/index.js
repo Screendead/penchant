@@ -10,7 +10,7 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const Anthropic = require('@anthropic-ai/sdk');
 const { oidcFederationProvider } = require('@anthropic-ai/sdk/lib/credentials/oidc-federation');
 
-const { OWNED_COLLECTIONS, householdLeave, runCleanup } = require('./cleanup.js');
+const { OWNED_COLLECTIONS, runCleanup } = require('./cleanup.js');
 const { recentActivities, summarise } = require('./summary.js');
 const { DailyCap, readNote, validNote, wantsQuestion } = require('./note_reader.js');
 const { validFigures, writeWeekly } = require('./weekly_words.js');
@@ -221,21 +221,18 @@ function cleanupIO(db, auth) {
       batch.delete(db.collection('keys').doc(uid));
       batch.delete(db.collection('summaries').doc(uid));
       await batch.commit();
-      // As the app's account deletion leaves them; the other member's phone
-      // then moves the household to a fresh key.
-      for (const home of (await homes(uid).get()).docs) {
-        const { empty } = householdLeave(home.get('members'), uid);
-        const leave = db.batch();
-        leave.delete(home.ref.collection('keys').doc(uid));
-        leave.delete(home.ref.collection('summaries').doc(uid));
-        if (!empty) leave.update(home.ref, { members: FieldValue.arrayRemove(uid) });
-        await leave.commit();
-        if (empty) await deleteHousehold(db, home.ref);
-      }
     },
-    async emptyHouseholds() {
-      const page = await db.collection('households').where('members', '==', []).select().limit(BATCH).get();
-      return page.docs.map((doc) => doc.id);
+    async householdsOf(uid) {
+      const page = await homes(uid).select('members').get();
+      return page.docs.map((doc) => ({ hid: doc.id, members: doc.get('members') }));
+    },
+    async leaveHousehold(hid, uid, { lastMember }) {
+      const home = db.collection('households').doc(hid);
+      const batch = db.batch();
+      batch.delete(home.collection('keys').doc(uid));
+      batch.delete(home.collection('summaries').doc(uid));
+      if (!lastMember) batch.update(home, { members: FieldValue.arrayRemove(uid) });
+      await batch.commit();
     },
     async deleteHousehold(hid) {
       await deleteHousehold(db, db.collection('households').doc(hid));
