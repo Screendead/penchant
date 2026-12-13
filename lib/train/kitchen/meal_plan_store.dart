@@ -78,8 +78,10 @@ class FirestoreMealPlanStore implements MealPlanStore {
   @override
   Stream<List<LoggedMealPlan>> watch(String uid, DateTime since) {
     final SealedOpener opener = SealedOpener(_sealer);
+    // Named, not mealPlansCollection: test/firestore_indexes_test.dart reads
+    // the collection of each query from its literal.
     return _firestore
-        .collection(mealPlansCollection)
+        .collection('mealPlans')
         .where('ownerID', isEqualTo: uid)
         .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
         .orderBy('createdAt', descending: true)
