@@ -6,9 +6,9 @@
 // the baby, sharing the kitchen with a partner who eats anything, and
 // feeding a 13-month-old with a non-IgE cow's milk allergy whose main milk is
 // an oat drink, set to 2 snacks a day. It prints every call with what the
-// checks answered, each person's day, the child's meals, whether any meal the child or the parent
-// eats holds a milk word (the checks' own matcher), and the spend. Nothing
-// here is a real person's or kitchen's. From the repository's root:
+// checks answered, each person's day, the child's meals and snacks, whether
+// any meal the child or the parent eats holds a milk word (the checks' own
+// matcher), and the spend. Nothing here is a real person's or kitchen's. From the repository's root:
 //   node functions/tools/coach-children-trial.js [--dry]
 // The key is ANTHROPIC_API_KEY, else read from the file ANTHROPIC_ENV names
 // (a line ANTHROPIC_API_KEY=...); never printed. --dry builds and checks the

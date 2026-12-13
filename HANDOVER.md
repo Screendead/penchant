@@ -1492,6 +1492,9 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
   child and kitchen are brought into a household by themselves on joining or starting (own copies kept;
   `lib/household/household_bring_in.dart`), so "Bring your kitchen in?" stays skipped: whether to drop that page is
   Jack's call.
+- **Child snacks decided (Jack, 2026-12-13):** "Child meal plans should be configurable either way." Each child has
+  snacks a day, 0, 1 or 2, on their page (unset: 2 from 12 months, none before; Claude's default, from NHS weaning
+  advice), and the plan must give exactly that many, checked on both sides (`coach-kitchen.md`, "Children").
 - **Known gaps:** "don't want to get bigger" recorded in 4 of 8 trial runs; the shopping list matches by name only; a
   multi-day breakfast takes all its ingredients on day one; a plan turn uses about 55 of its 110 s; `fan-food` in
   `test/one_today_render_test.dart` taps an ambiguous "Food" since the bar gained one; the Day tab's date row

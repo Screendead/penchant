@@ -352,7 +352,9 @@ there is no tool for either. The evidence is `evidence.md` §6.6.
 **Settings > Food > Children** (`lib/train/settings/children_pages.dart`): add or edit a child; one line under the list,
 "The app plans from what you tell it; your child's dietitian decides reintroduction." Each child is a `Dependent`
 (`lib/train/kitchen/dependent.dart`, the only guard): a name or label, the date of birth, whether the plan feeds them
-(`eats`, on by default) and whether the coach is told their name (`nameToCoach`, off by default); allergies (cow's milk
+(`eats`, on by default), their snacks a day while it does (`snacks`, 0, 1 or 2; unset, 2 from 12 months and none
+before, by NHS weaning advice: from 12 months three meals and maybe two healthy snacks; Jack, 2026-12-13: "Child meal
+plans should be configurable either way") and whether the coach is told their name (`nameToCoach`, off by default); allergies (cow's milk
 protein first, with how it shows as told, IgE, non-IgE or not sure, and other words for milk to watch for; others by
 name), "may contain" (avoid, fine, ask me), soya and baked milk (allowed, not allowed, not said), the milk-ladder step
 the parent reports with its date and who set it, notes from their clinician, the main milk (breast milk, formula with its
@@ -375,10 +377,13 @@ dependents: [{ref: "c1".."c4", name? (only with nameToCoach), ageMonths 0-215, e
   allergies?: [{name <=40, kind?: ige | non_ige | unknown, aliases?: [<=40] <=20}] <=12,
   mayContain?: avoid | allow | ask, soya?: bool, bakedMilk?: bool, ladder?: {step 0-6, at?, by?: dietitian | doctor | parent},
   mainMilk?: {kind: breast | formula | plant | cows | none, formula? <=40, ml? 0-1500, plant?: oat | soya | pea | coconut | almond | hemp | other},
-  supplements? [<=40] <=6, texture?: smooth | mashed | soft | family, dislikes? <=200, notes? <=300, checked? [<=60] <=30}] <=4
+  supplements? [<=40] <=6, texture?: smooth | mashed | soft | family, dislikes? <=200, notes? <=300, checked? [<=60] <=30,
+  snacks?: 0-2}] <=4
 ```
 
-Handles are given oldest child first; a fifth is not sent. Never the date of birth. A stored plan keeps children by
+The app always sends `snacks`, the parent's number or the default by age; a request without it (an app from before the
+setting) leaves snacks unchecked on both sides. The request is checked strictly, so the function deploys before an app
+that sends it. Handles are given oldest child first; a fifth is not sent. Never the date of birth. A stored plan keeps children by
 document id, and the request renames them `c<n>` (`MealPlan.rekeyedChildren`). The kitchen guide brings the children's
 rules (`functions/coach/guides/kitchen.md`, third part) and §6.6 only when a request names a child, under the same
 guide `when`, so the system prompt is unchanged; the brief has one line for them and one for a milk-free parent.
@@ -410,7 +415,11 @@ after the avoid terms, the first failure the refusal:
 5. A parent whose intake says they cut out dairy (`body.dairyFree`, "Yes"): no milk word on any meal they eat
    (`milk_free`); the partner whose summary says so (`diet.dairyFree`, sent under "My diet and allergies"):
    `partner_milk_free`.
-6. A child who eats from the plan: at least 3 meals on each day held to targets (`child_meals`).
+6. A child who eats from the plan, on each day held to targets: at least 3 meals outside the snack slot
+   (`child_meals`), and exactly their `snacks` in it (`child_snacks`), when the request gives the number. A snack is
+   any snack-slot meal they have servings of, so checks 1 to 5 hold for it as for a meal. A snack is a plain food
+   (banana, oatcakes) written as a childOnly meal with three one-line steps and eaten as leftovers on the later days:
+   set_meal_plan has no plain item, and a meal of fewer steps would be refused by an app from before it.
 
 Baked-milk and ladder foods stay out of the plan at any step: the checks refuse every milk word whatever the step.
 
@@ -431,4 +440,5 @@ four runs (2026-12-13) took 135, 248, 183 and 159 s in all, with first calls of 
 tokens and each fix 34 to 41 s. Their refusals were an ingredient over 5000 ml, a stray key in an ingredient, a "milk"
 avoid term on coconut milk, and missed kcal on up to four days at once, each fixed by the next call; the guide and the
 shape and avoid hints now name the first three. Every accepted week held no allergen, child-food or milk word on the
-child's or the milk-free parent's meals, and none gave the child a snack: three family meals a day.
+child's or the milk-free parent's meals, and none gave the child a snack: three family meals a day. Snacks are now the
+parent's number (above); TRIALS_PLACEHOLDER
