@@ -36,7 +36,6 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/writes/queued_write_journal.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';

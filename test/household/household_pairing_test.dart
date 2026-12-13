@@ -26,7 +26,6 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/writes/queued_write_journal.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 import '../fake_writes.dart';
