@@ -662,11 +662,9 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
           food,
           beads: <String>{for (final DialEntry e in entries) e.id},
           alwaysUse24HourFormat: h24,
-          onTap: (LoggedMeal m) => unawaited(
-            m.editable
-                ? changeMealFood(context, m)
-                : FoodPage.open(context, day: day),
-          ),
+          onTap: (LoggedMeal m) => m.editable
+              ? unawaited(changeMealFood(context, m))
+              : FoodPage.open(context, ref, day: day),
         ),
     ];
     final String? spoken = summary == null

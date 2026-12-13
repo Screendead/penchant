@@ -6,12 +6,13 @@ import 'package:tracker/train/ui/train_buttons.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/train/ui/train_numbers.dart';
 
-// The app's four places: the bar's, or the rail's in a wide window. Train's
-// other pages are reached from one of them, or from the gear (settings).
+// The app's four places, in the bar's order (Log sits between the second and
+// the third), or the rail's in a wide window. Train's other pages are reached
+// from one of them, or from the gear (settings).
 enum TrainPlace {
   today('Today', TrainGlyph.today),
-  plan('Plan', TrainGlyph.plan),
-  progress('Progress', TrainGlyph.progress),
+  training('Training', TrainGlyph.dumbbell),
+  food('Food', TrainGlyph.food),
   coach('Coach', TrainGlyph.coach);
 
   const TrainPlace(this.label, this.glyph);
@@ -27,10 +28,10 @@ const double trainWideFrom = 840;
 bool trainIsWide(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= trainWideFrom;
 
-// The frame of Plan, Progress and Coach inside the app's shell, which draws
-// the bar: the place's name and the gear for Train's settings, over the
-// content. Give [children] for a scrolling page, or [body] for one that lays
-// itself out (the chat).
+// The frame of Training, Food and Coach inside the app's shell, which draws
+// the bar: the place's name and the gear for Train's settings, then [tabs]
+// where the place has views, over the content. Give [children] for a
+// scrolling page, or [body] for one that lays itself out (the chat).
 class TrainScaffold extends StatelessWidget {
   const TrainScaffold({
     super.key,
@@ -39,6 +40,7 @@ class TrainScaffold extends StatelessWidget {
     this.children,
     this.body,
     this.subtitle,
+    this.tabs,
   }) : assert((children == null) != (body == null));
 
   final TrainPlace place;
@@ -47,6 +49,8 @@ class TrainScaffold extends StatelessWidget {
   final Widget? body;
   // A line under the place's name: the date, the week.
   final String? subtitle;
+  // Stays put over the scrolling content.
+  final Widget? tabs;
 
   static const String settingsLabel = 'Training settings';
   static const double _maxContent = 1040;
@@ -103,6 +107,16 @@ class TrainScaffold extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               header,
+              if (tabs != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    DialSpace.gutter,
+                    0,
+                    DialSpace.gutter,
+                    DialSpace.s,
+                  ),
+                  child: tabs,
+                ),
               Expanded(
                 child:
                     body ??

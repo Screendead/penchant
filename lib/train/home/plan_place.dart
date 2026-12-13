@@ -9,26 +9,22 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
-import 'package:tracker/train/body/weigh_in_store.dart';
-import 'package:tracker/train/coach/store.dart' show coachStateProvider;
-import 'package:tracker/train/food/ui/food_page.dart';
-import 'package:tracker/train/home/eating_page.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/session_bits.dart';
 import 'package:tracker/train/home/today_session.dart';
+import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/home/welcome.dart';
 import 'package:tracker/train/model.dart';
-import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/placement.dart' show placementQuestion;
 import 'package:tracker/train/widgets/train_words.dart';
 
-/// Plan: this week as rows, what comes next week, the programme or block the
+/// Training's plan: this week as rows, what comes next week, the programme or block the
 /// person is in and how far through it, moving a session, the changes to
 /// the plan that can still be taken back, and asking the coach for more.
 class PlanPlace extends ConsumerWidget {
@@ -40,7 +36,6 @@ class PlanPlace extends ConsumerWidget {
   static const String askLabel = 'Ask for changes';
   static const String moveUpLabel = 'Too easy? Move up a week';
   static const String undoLabel = 'Undo';
-  static const String foodLabel = 'What you ate';
 
   static String snacksLine(int n) =>
       '$n two-minute ${pluralWord(n, one: 'walk', other: 'walks')} through '
@@ -54,13 +49,12 @@ class PlanPlace extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<TrainHome?> value = ref.watch(trainHomeProvider);
     final TrainHome? home = value.value;
-    // Watched, so the weigh-ins are loaded by the time the card is tapped.
-    final double? bodyKg = ref.watch(bodyKgProvider);
     final ProgrammePlace? at = home?.programme;
 
     Widget page(List<Widget> children) => TrainScaffold(
-      place: TrainPlace.plan,
+      place: TrainPlace.training,
       onSettings: shell.onSettings,
+      tabs: const TrainingTabs(),
       subtitle: at == null
           ? null
           : 'Week ${at.week} of ${at.weeks}'
@@ -115,9 +109,6 @@ class PlanPlace extends ConsumerWidget {
     final DialColors dial = DialColors.of(context);
     final TrainColors train = TrainColors.of(context);
     final TextStyle small = trainSmall(context);
-    final bool strengthDay = home.todays.any(
-      (ScheduledSession s) => s.plan.kind == SessionKind.strength,
-    );
 
     // What an earlier week left owed, which this week's rows cannot show.
     final List<PlanEntry> owedBefore = <PlanEntry>[
@@ -376,40 +367,6 @@ class PlanPlace extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: DialSpace.xl),
-          TrainCard(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: TrainRows(
-              children: <Widget>[
-                TrainInboxRow(
-                  icon: const TrainIcon(TrainGlyph.heart),
-                  hue: train.sun,
-                  title: EatingPage.title,
-                  detail: 'Protein for today, and what else matters',
-                  onTap: () => unawaited(
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (BuildContext context) => EatingPage(
-                          guide: nutritionFor(
-                            home.profile,
-                            strengthDay: strengthDay,
-                            intake: ref.read(coachStateProvider).value?.intake,
-                            bodyKg: bodyKg,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                TrainInboxRow(
-                  icon: const TrainIcon(TrainGlyph.food),
-                  hue: train.sun,
-                  title: foodLabel,
-                  detail: 'Each day’s meals, and what was in them',
-                  onTap: () => unawaited(FoodPage.open(context)),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     ]);

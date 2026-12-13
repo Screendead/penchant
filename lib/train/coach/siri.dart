@@ -208,7 +208,7 @@ void openCoachWords(
     case CoachWordsOutcome.verifyEmail:
       navigator.pushNamed('/settings/account');
     case CoachWordsOutcome.setUp:
-      navigator.pushNamed(TrainPage.routeOf(TrainPlace.plan));
+      navigator.pushNamed(TrainPage.routeOf(TrainPlace.training));
     case CoachWordsOutcome.noService:
     case CoachWordsOutcome.send:
       break;

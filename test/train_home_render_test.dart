@@ -344,7 +344,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     logs: _earlier(_p),
     coach: _coach(_p),
     chat: _chat(),
-    place: TrainPlace.plan,
+    place: TrainPlace.training,
     large: true,
   ),
   'plan-wide': _Scene(
@@ -352,7 +352,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     logs: _earlier(_p),
     coach: _coach(_p),
     chat: _chat(),
-    place: TrainPlace.plan,
+    place: TrainPlace.training,
     size: const Size(1280, 800),
   ),
   'plan-coach': _Scene(
@@ -360,15 +360,15 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     logs: _earlier(_p),
     coach: _coachWeek(_p),
     chat: _chat(),
-    place: TrainPlace.plan,
+    place: TrainPlace.training,
   ),
   'plan-table': _Scene(
     profile: _p,
     logs: _earlier(_p),
-    place: TrainPlace.plan,
+    place: TrainPlace.training,
     coachUsable: false,
   ),
-  'plan-new': const _Scene(profile: null, place: TrainPlace.plan),
+  'plan-new': const _Scene(profile: null, place: TrainPlace.training),
 };
 
 final Map<String, Widget Function()> _sheets = <String, Widget Function()>{

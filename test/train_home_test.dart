@@ -503,7 +503,7 @@ void main() {
           writes: writes,
           size: const Size(390, 844),
           textScale: scale,
-          place: TrainPlace.plan,
+          place: TrainPlace.training,
           profileSource: trainingProfileProvider.overrideWith((ref) {
             void changed() => ref.invalidateSelf();
             stored.addListener(changed);
@@ -553,8 +553,13 @@ void main() {
   test('Train\'s routes open the page they name', () {
     TrainPlace? place(String name) => (routePage(name) as TrainPage).place;
     expect(place('/train'), TrainPlace.today);
-    expect(place('/train/plan'), TrainPlace.plan);
-    expect(place('/train/progress'), TrainPlace.progress);
+    expect(place('/train/plan'), TrainPlace.training);
+    expect(place('/train/progress'), TrainPlace.training);
+    expect(
+      (routePage('/train/progress') as TrainPage).view,
+      TrainingView.progress,
+    );
+    expect(place('/train/food'), TrainPlace.food);
     expect(place('/train/coach'), TrainPlace.coach);
     expect(routePage('/train/settings'), isA<TrainSettingsPage>());
     expect((routePage('/train/session/abc') as SessionDetailPage).logId, 'abc');
@@ -573,7 +578,12 @@ void main() {
     final DateTime saturday = addDays(_today, 3);
 
     await withClock(Clock.fixed(_now), () async {
-      await _pump(tester, writes: writes, store: store, place: TrainPlace.plan);
+      await _pump(
+        tester,
+        writes: writes,
+        store: store,
+        place: TrainPlace.training,
+      );
       expect(find.byType(PlanPlace), findsOneWidget);
       await tester.tap(find.text(PlanPlace.moveLabel));
       await tester.pumpAndSettle();
@@ -617,7 +627,7 @@ void main() {
         tester,
         writes: FakeTrackerWrites(),
         coach: true,
-        place: TrainPlace.plan,
+        place: TrainPlace.training,
       );
       await tester.ensureVisible(find.text(PlanPlace.askLabel));
       await tester.tap(find.text(PlanPlace.askLabel));
@@ -709,7 +719,7 @@ void main() {
       await _pump(tester, writes: FakeTrackerWrites(), navigator: navigator);
       for (final (TrainPlace place, Finder there) in <(TrainPlace, Finder)>[
         (TrainPlace.coach, find.byType(CoachPlace)),
-        (TrainPlace.plan, find.byType(PlanPlace)),
+        (TrainPlace.training, find.byType(PlanPlace)),
         (TrainPlace.today, find.byType(TodaySession)),
       ]) {
         navigator.currentState!.pushNamed(TrainPage.settingsRoute).ignore();
@@ -742,9 +752,9 @@ void main() {
         tester.element(find.byType(Homepage)),
       );
       expect(opens, isEmpty);
-      container.read(trainPlaceProvider.notifier).go(TrainPlace.plan);
+      container.read(trainPlaceProvider.notifier).go(TrainPlace.training);
       await tester.pumpAndSettle();
-      container.read(trainPlaceProvider.notifier).go(TrainPlace.progress);
+      container.read(trainPlaceProvider.notifier).go(TrainPlace.food);
       await tester.pumpAndSettle();
       expect(opens, hasLength(1));
     });
