@@ -97,6 +97,7 @@ sealed class CoachAction {
     'kitchen_add',
     'kitchen_use',
     'set_meal_plan',
+    'cooked',
   ];
 
   /// The action [json] describes, or a [RefusedAction] saying why not.
@@ -138,6 +139,7 @@ sealed class CoachAction {
       'kitchen_add' => KitchenAdd._read(m),
       'kitchen_use' => KitchenUse._read(m),
       'set_meal_plan' => SetMealPlan._read(m),
+      'cooked' => Cooked._read(m),
       _ => const RefusedAction('?', 'unknown_type'),
     };
     return action ?? RefusedAction(type, 'shape');
@@ -1524,8 +1526,52 @@ const int maxKitchenSet = 80;
 const int maxKitchenAdd = 40;
 const int maxKitchenUse = 30;
 
-/// A kitchen item's handle in a request.
-final RegExp kitchenHandle = RegExp(r'^i\d{1,4}$');
+/// A kitchen item's handle in a request: `i<n>` in a kitchen of one, `k<n>`
+/// in a household's.
+final RegExp kitchenHandle = RegExp(r'^[ik]\d{1,4}$');
+
+/// A household plan's meal's handle in a request.
+final RegExp slotHandle = RegExp(r'^s\d{1,4}$');
+
+/// The most items one cooked takes out.
+const int maxCookedUses = 15;
+
+/// kitchen_use's items or a cooked's uses: distinct handles, each with an
+/// amount or all. Null when any is out of bounds.
+List<KitchenTake>? _readTakes(
+  Object? raw, {
+  required int min,
+  required int max,
+}) {
+  if (raw is! List || raw.length < min || raw.length > max) return null;
+  final List<KitchenTake> items = <KitchenTake>[];
+  for (final Object? i in raw) {
+    if (i is! Map) return null;
+    final Map<String, Object?> t = mapIn(i);
+    if (t.keys.any(
+      (String k) => !<String>{'item', 'amount', 'all'}.contains(k),
+    )) {
+      return null;
+    }
+    final Object? handle = t['item'];
+    if (handle is! String || !kitchenHandle.hasMatch(handle)) return null;
+    final Object? all = t['all'];
+    final Object? rawAmount = t['amount'];
+    if (all != null && all != true) return null;
+    if ((all == true) == (rawAmount != null)) return null;
+    if (all == true) {
+      items.add(KitchenTake(handle));
+    } else {
+      final double? amount = kitchenAmount(rawAmount);
+      if (amount == null) return null;
+      items.add(KitchenTake(handle, amount: amount));
+    }
+  }
+  if (items.map((KitchenTake t) => t.item).toSet().length != items.length) {
+    return null;
+  }
+  return items;
+}
 
 /// Every item in [place], as a photo of the whole of it showed.
 final class KitchenSet extends CoachAction {
@@ -1624,34 +1670,12 @@ final class KitchenUse extends CoachAction {
   };
 
   static KitchenUse? _read(Map<String, Object?> m) {
-    final Object? raw = m['items'];
-    if (raw is! List || raw.isEmpty || raw.length > maxKitchenUse) return null;
-    final List<KitchenTake> items = <KitchenTake>[];
-    for (final Object? i in raw) {
-      if (i is! Map) return null;
-      final Map<String, Object?> t = mapIn(i);
-      if (t.keys.any(
-        (String k) => !<String>{'item', 'amount', 'all'}.contains(k),
-      )) {
-        return null;
-      }
-      final Object? handle = t['item'];
-      if (handle is! String || !kitchenHandle.hasMatch(handle)) return null;
-      final Object? all = t['all'];
-      final Object? rawAmount = t['amount'];
-      if (all != null && all != true) return null;
-      if ((all == true) == (rawAmount != null)) return null;
-      if (all == true) {
-        items.add(KitchenTake(handle));
-      } else {
-        final double? amount = kitchenAmount(rawAmount);
-        if (amount == null) return null;
-        items.add(KitchenTake(handle, amount: amount));
-      }
-    }
-    if (items.map((KitchenTake t) => t.item).toSet().length != items.length) {
-      return null;
-    }
+    final List<KitchenTake>? items = _readTakes(
+      m['items'],
+      min: 1,
+      max: maxKitchenUse,
+    );
+    if (items == null) return null;
     final Object? why = m['why'];
     final String? said = why == null ? null : textIn(why, 200);
     if (why != null && said == null) return null;
@@ -1670,18 +1694,17 @@ final class SetMealPlan extends CoachAction {
   String get type => 'set_meal_plan';
 
   @override
-  Map<String, Object?> toJson() {
-    final Map<String, Object?> json = plan.toJson()
-      ..remove('v')
-      ..remove('at');
-    return <String, Object?>{'type': type, ...json};
-  }
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    ...plan.toJson(action: true),
+  };
 
   static SetMealPlan? _read(Map<String, Object?> m) {
     final Set<String> keys = <String>{
       'type',
       'weekStart',
       'kcal',
+      'partnerKcal',
       'why',
       'avoid',
       'days',
@@ -1695,24 +1718,51 @@ final class SetMealPlan extends CoachAction {
   }
 }
 
+/// A planned meal of a household turn, by its handle: whether it is eaten
+/// from another and whether it is cooked already.
+typedef SlotState = ({bool leftover, bool cooked});
+
+/// What a household turn's request said, for the checks: its meals by
+/// handle, the partner's targets, and whether the partner's diet names
+/// foods they avoid.
+class HouseholdContext {
+  const HouseholdContext({
+    this.slots = const <String, SlotState>{},
+    this.partnerTargets,
+    this.partnerAvoids = false,
+  });
+
+  final Map<String, SlotState> slots;
+  final MealTargets? partnerTargets;
+  final bool partnerAvoids;
+}
+
 /// What a request told the coach of the kitchen, for the checks: each item's
 /// handle and whether it has an amount, the plan's targets, and whether the
-/// intake's diet.avoid says anything.
+/// intake's diet.avoid says anything; and in a household turn what
+/// [household] holds.
 class KitchenContext {
   const KitchenContext({
     required this.targets,
     this.items,
     this.avoidAnswered = false,
+    this.household,
   });
 
   /// By handle: whether it has an amount. Null when the request sent none.
+  /// In a household turn, the shared kitchen's.
   final Map<String, bool>? items;
   final MealTargets targets;
   final bool avoidAnswered;
+  final HouseholdContext? household;
 
-  /// The request's `kitchen` and the intake's answers, as the fixture gives
-  /// them; null without targets.
-  static KitchenContext? fromJson(Object? kitchen, {Object? intake}) {
+  /// The request's `kitchen`, `household` and the intake's answers, as the
+  /// fixture gives them; null without targets.
+  static KitchenContext? fromJson(
+    Object? kitchen, {
+    Object? intake,
+    Object? household,
+  }) {
     final Map<String, Object?> k = mapIn(kitchen);
     final MealTargets? targets = MealTargets.fromJson(k['targets']);
     if (targets == null) return null;
@@ -1723,17 +1773,82 @@ class KitchenContext {
         avoid = answer['a']! as String;
       }
     }
+    Map<String, bool>? measured(Object? list, String key) => list is List
+        ? <String, bool>{
+            for (final Object? i in list)
+              if (mapIn(i)[key] case final String id)
+                id: mapIn(i)['amount'] != null,
+          }
+        : null;
+    if (household is! Map) {
+      return KitchenContext(
+        targets: targets,
+        items: measured(k['items'], 'id'),
+        avoidAnswered: avoidSays(avoid),
+      );
+    }
+    final Map<String, Object?> h = mapIn(household);
+    final Map<String, Object?> partner = mapIn(h['partner']);
+    final Object? partnerAvoid = mapIn(partner['diet'])['avoid'];
     return KitchenContext(
       targets: targets,
-      items: k['items'] is List
-          ? <String, bool>{
-              for (final Object? i in listIn(k['items']))
-                if (mapIn(i)['id'] case final String id)
-                  id: mapIn(i)['amount'] != null,
-            }
-          : null,
+      items: measured(h['kitchen'], 'ref'),
       avoidAnswered: avoidSays(avoid),
+      household: HouseholdContext(
+        slots: <String, SlotState>{
+          for (final Object? p in listIn(h['plans']))
+            for (final Object? d in listIn(mapIn(p)['days']))
+              for (final Object? raw in listIn(mapIn(d)['meals']))
+                if (mapIn(raw)['ref'] case final String ref)
+                  ref: (
+                    leftover: mapIn(raw)['leftover'] != null,
+                    cooked: mapIn(raw)['cooked'] == true,
+                  ),
+        },
+        partnerTargets: MealTargets.fromJson(partner['targets']),
+        partnerAvoids: partnerAvoid is String && avoidSays(partnerAvoid),
+      ),
     );
+  }
+}
+
+/// A planned meal of the household's marked cooked, by its handle, and what
+/// it used taken out of the shared kitchen in the same transaction.
+final class Cooked extends CoachAction {
+  const Cooked(this.slot, {this.uses = const <KitchenTake>[], this.why});
+
+  final String slot;
+  final List<KitchenTake> uses;
+  final String? why;
+
+  @override
+  String get type => 'cooked';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'slot': slot,
+    if (uses.isNotEmpty)
+      'uses': <Object?>[for (final KitchenTake t in uses) t.toJson()],
+    'why': ?why,
+  };
+
+  static Cooked? _read(Map<String, Object?> m) {
+    if (m.keys.any(
+      (String k) => !<String>{'type', 'slot', 'uses', 'why'}.contains(k),
+    )) {
+      return null;
+    }
+    final Object? slot = m['slot'];
+    if (slot is! String || !slotHandle.hasMatch(slot)) return null;
+    final List<KitchenTake>? uses = m['uses'] == null
+        ? const <KitchenTake>[]
+        : _readTakes(m['uses'], min: 0, max: maxCookedUses);
+    if (uses == null) return null;
+    final Object? why = m['why'];
+    final String? said = why == null ? null : textIn(why, 200);
+    if (why != null && said == null) return null;
+    return Cooked(slot, uses: uses, why: said);
   }
 }
 
@@ -2084,19 +2199,28 @@ String? checkAction(
         }
       }
     case KitchenUse(:final List<KitchenTake> items):
-      for (final KitchenTake t in items) {
-        final bool? measured = kitchen?.items?[t.item];
-        if (measured == null) return 'no_item';
-        if (t.amount != null && !measured) return 'no_amount';
-      }
+      return _usesRefusal(items, kitchen);
     case SetMealPlan(:final MealPlan plan):
       if (kitchen == null) return 'no_targets';
+      final HouseholdContext? household = kitchen.household;
       return mealPlanRefusal(
         plan,
         now,
         targets: kitchen.targets,
-        avoidAnswered: kitchen.avoidAnswered,
+        avoidAnswered:
+            kitchen.avoidAnswered || (household?.partnerAvoids ?? false),
+        household: household == null
+            ? null
+            : PartnerTargets(household.partnerTargets),
       )?.$1;
+    case Cooked(:final String slot, :final List<KitchenTake> uses):
+      final HouseholdContext? household = kitchen?.household;
+      if (household == null) return 'no_household';
+      final SlotState? state = household.slots[slot];
+      if (state == null) return 'no_slot';
+      if (state.leftover) return 'leftover';
+      if (state.cooked) return 'already_cooked';
+      return _usesRefusal(uses, kitchen);
     case Remember() ||
         Forget() ||
         AskIntake() ||
@@ -2104,6 +2228,16 @@ String? checkAction(
         SuggestPurchase() ||
         EndSession():
       break;
+  }
+  return null;
+}
+
+/// Why [takes] cannot apply to the request's kitchen, or null.
+String? _usesRefusal(List<KitchenTake> takes, KitchenContext? kitchen) {
+  for (final KitchenTake t in takes) {
+    final bool? measured = kitchen?.items?[t.item];
+    if (measured == null) return 'no_item';
+    if (t.amount != null && !measured) return 'no_amount';
   }
   return null;
 }
