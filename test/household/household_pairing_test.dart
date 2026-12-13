@@ -23,7 +23,9 @@ import 'package:tracker/household/ui/share_page.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/dependent_store.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
@@ -54,6 +56,17 @@ class _Scanner implements QrScanner {
     scans++;
     return answer;
   }
+}
+
+/// An own account with nothing in it yet.
+class _NoOwn implements PersonalShelves {
+  @override
+  Future<List<LoggedDependent>> children(String uid) async =>
+      const <LoggedDependent>[];
+
+  @override
+  Future<List<LoggedKitchenItem>> kitchen(String uid) async =>
+      const <LoggedKitchenItem>[];
 }
 
 class _BringIn implements KitchenBringIn {
@@ -515,6 +528,7 @@ void main() {
           personalKitchenStoreProvider.overrideWithValue(own),
           personalMealPlanStoreProvider.overrideWithValue(own),
           personalDependentStoreProvider.overrideWithValue(own),
+          personalShelvesProvider.overrideWithValue(_NoOwn()),
         ],
       );
       await settle(tester);
@@ -551,6 +565,7 @@ void main() {
           personalKitchenStoreProvider.overrideWithValue(own),
           personalMealPlanStoreProvider.overrideWithValue(own),
           personalDependentStoreProvider.overrideWithValue(own),
+          personalShelvesProvider.overrideWithValue(_NoOwn()),
         ],
       );
       await settle(tester);
