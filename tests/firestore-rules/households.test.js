@@ -664,6 +664,27 @@ describe('households: shared settings', () => {
     );
   });
 
+  // lib/household/household_bring_in.dart: the members whose own children
+  // and kitchen are already in, so a retry or another device brings nothing
+  // twice and nothing used up comes back.
+  it('the bring-in ledger: either member creates it, raises rev by one, reads and deletes it', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(settings(as('alice'), 'broughtIn'), born()));
+    await assertSucceeds(getDoc(settings(as('bob'), 'broughtIn')));
+    const bump = (uid, rev) =>
+      updateDoc(settings(as(uid), 'broughtIn'), { sealed: envelope, rev, updatedAt: serverTimestamp() });
+    await assertSucceeds(bump('bob', 2));
+    await assertFails(bump('alice', 2));
+    await assertFails(
+      setDoc(settings(as('alice'), 'broughtIn'), born({ members: ['alice'] })),
+    );
+    await assertFails(getDoc(settings(as('carol'), 'broughtIn')));
+    await assertFails(bump('carol', 3));
+    await assertFails(deleteDoc(settings(as('carol'), 'broughtIn')));
+    await assertSucceeds(deleteDoc(settings(as('alice'), 'broughtIn')));
+    await assertFails(setDoc(settings(as('carol'), 'broughtIn'), born()));
+  });
+
   it('an outsider reads and writes none of them', async () => {
     await seedHousehold({ members: ['alice', 'bob'] });
     await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));

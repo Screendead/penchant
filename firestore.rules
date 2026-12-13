@@ -710,15 +710,22 @@ service cloud.firestore {
       // item is: `food`, the buying level and weekly budget both members'
       // coaches plan to, and `ticksApplied`, the ids of shopping ticks
       // already applied to the kitchen, so a tick made offline lands once
-      // whichever phone applies it. Nothing else lives here.
+      // whichever phone applies it; and `broughtIn`, the members whose own
+      // children and kitchen were already brought into the household
+      // (lib/household/household_bring_in.dart), so a retry or another device
+      // brings nothing in twice. Nothing else lives here.
       match /settings/{docID} {
+        function knownSetting() {
+          return docID in ['food', 'ticksApplied', 'broughtIn'];
+        }
+
         function validSealedSetting(sealed) {
           return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
         }
 
-        allow read, delete: if docID in ['food', 'ticksApplied'] && inHousehold(hid);
+        allow read, delete: if knownSetting() && inHousehold(hid);
 
-        allow create: if docID in ['food', 'ticksApplied']
+        allow create: if knownSetting()
           && inHouseholdAfter(hid)
           && request.resource.data.keys().hasAll(['sealed', 'rev', 'createdAt', 'updatedAt'])
           && request.resource.data.keys().hasOnly(['sealed', 'rev', 'createdAt', 'updatedAt'])
@@ -727,7 +734,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && validSealedSetting(request.resource.data.sealed);
 
-        allow update: if docID in ['food', 'ticksApplied']
+        allow update: if knownSetting()
           && inHousehold(hid)
           && changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
           && request.resource.data.rev == resource.data.rev + 1
