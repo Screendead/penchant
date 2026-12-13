@@ -8,7 +8,10 @@ below is **Claude's choice** unless it says otherwise.
 
 The app sends the capability `train7` beside `train4` and `train6`. Without it the server refuses the request's
 `kitchen` whole and the four actions below as `needs_update`, and an app's tools gain them only with all three
-(`TOOLS7`), so the function deploys before the app.
+(`TOOLS7`), so the function deploys before the app. It also sends `train8` (only beside `train7`): the request's
+`kitchen.currency`, `buying` and `budget`, a stored plan's `prices` and `currency`, and set_meal_plan's `prices`, each
+refused without it (the request whole; the action as `needs_update`) and offered in the tool only with it (`TOOLS8`);
+see "Buying and the budget".
 
 ## What the person sees
 
@@ -29,6 +32,10 @@ The app sends the capability `train7` beside `train4` and `train6`. Without it t
   (a name from the list, or absent for none). Tesco, Sainsbury's, Asda, Morrisons, Ocado, Waitrose, Aldi, Lidl,
   Iceland and M&S, each URL checked live in a browser on 2026-12-13; Co-op is left out, having no product search to
   link to. Share is unchanged.
+- **Estimates.** When the plan carries prices, each line to buy shows the coach's estimate for it ("£1.50 est."), the
+  week's meals and the list each show the total ("Estimated shopping", "est.") with the budget beside it when one is set
+  in the same currency (the total turns flare red above it), and a meal's ingredient rows show "£1.50 est. for the
+  week" (`lib/train/kitchen/ui/cost_line.dart`).
 
 ## The intake
 
@@ -36,7 +43,37 @@ Seven optional questions in the diet section, after `diet.cook`, asked and kept 
 `diet.skill` (choice: how well they cook), `diet.weekday` and `diet.weekend` (choice: time to cook), `diet.kit`
 (multi: oven, hob, microwave, air fryer, slow or pressure cooker, blender, food processor, grill), `diet.cookFor`
 (choice: who they cook for), `diet.leftovers` (choice: the same dish twice in a week) and `diet.budget` (choice). They
-reach the coach as answers do; nothing on the device reads them.
+reach the coach as answers do; nothing on the device reads them. `diet.budget` stays: it is what the coach suggests a
+budget from, and a budget set in Settings overrides it (the guide says so).
+
+## Buying and the budget (train8)
+
+From Jack's approval of 2026-12-13: a buying setting at three levels, an optional weekly food budget that the person sets
+or the coach suggests, both household-wide once linked, and the plan's estimated cost labelled as an estimate.
+
+- **Settings > Food** (`lib/train/settings/food_pages.dart`): "Buying" (Use what's in my kitchen, Buy a few things,
+  Buy freely, or not set) and "Weekly food budget" (an amount from 1 to 10,000 in the device region's currency, GBP in
+  the UK, with "Ask the coach to suggest one" and "Remove the budget"). Both are sealed fields of the training profile,
+  `buying` (a level's name) and `foodBudget` (`{amount, currency}`, the currency kept with the amount so a change of
+  region never reads it as another), absent when not set (`lib/train/kitchen/food_budget.dart`). The profile reaches
+  every turn already, so the settings join the request's `kitchen` without another read.
+- **Ask the coach to suggest one** opens the coach's composer prefilled ("Suggest a weekly food budget for me, and tell
+  me why.", which `mealPlanAsk` does not match). The coach answers with an amount and its reason and points to
+  Settings; it has no action that sets the budget.
+- **The request**: `kitchen.currency` (ISO 4217, the budget's, else the device region's), `kitchen.buying?` and
+  `kitchen.budget?` (1 to 10,000). Each stored plan echoes its `prices` and `currency`. The brief's kitchen part says
+  "Shopping: they buy ...; weekly food budget ...; prices in ...". The Spend tab's budget
+  (`weeklyFoodBudgetProvider`, `lib/train/food/spend/food_spend_store.dart`) and the request's `spend.budget` are the
+  same setting, the latter only when the budget is in the spend's currency; `kitchen.budget` is what the plan checks
+  read.
+- **Prices**: set_meal_plan's `prices?` is 1 to 60 of `{name 1-60, price 0-500}`, the coach's estimate of buying each
+  thing for the week from usual supermarket prices it knows (UK supermarkets for GBP; no web lookup): whole packs, each
+  thing once however many meals use it, nothing for what the kitchen holds enough of, spoonfuls or water. The device
+  stamps the plan with the request's currency. The week's estimated cost is the prices added up, by code; an accepted
+  plan's result says it ("Estimated shopping: 38.20 GBP against their budget of 40.00 (an estimate: say so).").
+- **The levels in planning** (the kitchen guide): from the kitchen alone, only what the kitchen holds plus spoonfuls and
+  water, planning fewer days and saying so when it cannot fill the week; a few things, about 3 to 8 bought; freely, what
+  the best week needs.
 
 ## The request: `kitchen` (train7)
 
@@ -102,6 +139,15 @@ HH:mm; `name` 1-60; `servings` 1-24, what the recipe makes (a week of one breakf
    kcal within 10 % of the day's `kcal`, else the plan's (`kcal`); protein from the larger of `proteinLowG` and 90 % of
    `proteinAimLowG` (rounded) to 115 % of `proteinAimHighG` (rounded) (`protein`); fat from 90 % of `fatLowG` to
    120 % of `fatHighG`, rounded (`fat`). A day with `offTarget` (a meal out, a fast day) is not checked against them.
+7. With buying "kitchen" and the kitchen known, every ingredient bought (not tsp or tbsp, not named "water" or "tap
+   water") has a name the kitchen holds, as `sameName` reads it, the shopping list's matching (`kitchen_only`; the hint
+   names up to six it lacks). The kitchen is the request's items as the reply's earlier accepted `kitchen_set` and
+   `kitchen_add` calls leave them, so "here is my fridge, plan from it" works in one turn; with no items sent and none
+   set this turn it is unknown and not checked.
+8. Each price names an ingredient of the plan, once (`prices`); with a budget set, every ingredient bought whose name the
+   kitchen does not hold has a price (`prices`).
+9. With a budget set, the prices added up are at most 110 % of it (`over_budget`, the hint giving the total, the budget
+   and the ceiling to two places).
 
 The server answers an accepted plan with each day's totals against its targets, so the coach quotes figures and never
 adds them up, and an accepted `kitchen_use` with what is left of each item.
@@ -118,7 +164,8 @@ name, place, amount?, unit?, opened?, useBy?, at, via: coach | person}` (`lib/tr
 
 `mealPlans/{id}`: plaintext `ownerID` and `createdAt`, the local midnight of the plan's Monday, so the document says no
 more than which week it is for; `sealed` is `MealPlan {v: 1, weekStart, kcal, why?, avoid?, days, at}`
-(`lib/train/kitchen/meal_plan.dart`) under `sealFile`, at most 262144 + 29 bytes. Update changes `sealed` alone. Read by
+(`lib/train/kitchen/meal_plan.dart`) under `sealFile`, at most 262144 + 29 bytes. A priced plan also holds `prices` and `currency` (train8); a build from before
+them reads the plan and ignores both, since the plan's reader checks only the fields it knows. Update changes `sealed` alone. Read by
 `ownerID` with `createdAt` from last week's Monday, newest first (index `ownerID` ascending, `createdAt`
 descending). Where two documents hold one week, the one with the later `at` is the plan.
 
@@ -172,10 +219,14 @@ person's own stores whatever the household (a leaver's copy goes there).
 
 ### The coach in a household (`train8`)
 
-The app sends `train8` beside the rest. The server refuses a request's `household` without it, and `cooked` or a plan's
-household fields (`partnerKcal`, `portions`, `cook`) as `needs_update`, so the function deploys before the app. An app
-with `train8` in no household is offered nothing of it: the household tools (`TOOLS8`), the kitchen guide's household
-part and its 20000-token room come only with a request that carries `household`. A household of one (waiting for the
+`train8` is the cap that also brings buying, the budget and prices (above): one cap carries both. The server refuses a
+request's `household` without it, and `cooked` or a plan's household fields (`partnerKcal`, `portions`, `cook`) as
+`needs_update`, so the function deploys before the app. An app with `train8` in no household is offered nothing of the
+household's: its tools (`TOOLS8H`, `TOOLS8` with the household's `set_meal_plan` and `cooked`), the kitchen guide's
+household part and its 20000-token room come only with a request that carries `household`. Buying and the budget stay
+each person's own: a household turn's `kitchen` carries the sender's `currency`, `buying` and `budget` beside their
+`targets`, and the kitchen-only, prices and budget checks run on the shared plan against the shared kitchen after each
+person's day is checked. One budget for the household is not built. A household of one (waiting for the
 second member, or after the other left) is a kitchen of one to the coach: its documents, sent as `kitchen.items` and
 `kitchen.plans`, no `household`.
 

@@ -5,6 +5,7 @@ import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
@@ -41,6 +42,8 @@ const String coachHealthSeenField = 'coachHealthSeen';
 const String liftsInPoundsField = 'liftsInPounds';
 const String kitField = 'kit';
 const String householdNameField = 'householdName';
+const String buyingField = 'buying';
+const String foodBudgetField = 'foodBudget';
 const String supermarketField = 'supermarket';
 // The switches that are off, so a profile without the field has all on.
 const String householdShareOffField = 'householdShareOff';
@@ -120,6 +123,8 @@ Map<String, Object?> trainingProfileContent(
   if (p.liftsInPounds) liftsInPoundsField: true,
   if (p.kit case final KitLoads kit when !kit.isEmpty) kitField: kit.toJson(),
   householdNameField: ?p.householdName,
+  buyingField: ?p.buying?.name,
+  foodBudgetField: ?p.foodBudget?.toJson(),
   supermarketField: ?p.supermarket?.name,
   if (HouseholdShare.values.where((s) => !p.householdShares.contains(s))
       case final Iterable<HouseholdShare> off when off.isNotEmpty)
@@ -184,6 +189,8 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
         n.trim(),
       _ => null,
     },
+    buying: BuyingLevel.read(content[buyingField]),
+    foodBudget: FoodBudget.read(content[foodBudgetField]),
     supermarket: Supermarket.read(content[supermarketField]),
     householdShares: switch (_names(
       HouseholdShare.values,

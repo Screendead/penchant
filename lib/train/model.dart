@@ -7,6 +7,7 @@ import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/read.dart' show intIn, mapIn;
 import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/loads.dart';
 
@@ -274,6 +275,8 @@ class TrainingProfile {
     this.liftsInPounds = false,
     this.kit,
     this.householdName,
+    this.buying,
+    this.foodBudget,
     this.supermarket,
     this.householdShares = HouseholdShare.values,
     this.householdShareSeen = 0,
@@ -326,6 +329,12 @@ class TrainingProfile {
   /// [householdNameMax] characters.
   final String? householdName;
 
+  /// How much a meal plan may buy; null for not said.
+  final BuyingLevel? buying;
+
+  /// The weekly food budget; null for none.
+  final FoodBudget? foodBudget;
+
   /// Where the shopping list's lines search; null for none.
   final Supermarket? supermarket;
 
@@ -359,6 +368,8 @@ class TrainingProfile {
     bool? liftsInPounds,
     KitLoads? kit,
     String? Function()? householdName,
+    BuyingLevel? Function()? buying,
+    FoodBudget? Function()? foodBudget,
     Supermarket? Function()? supermarket,
     List<HouseholdShare>? householdShares,
     int? householdShareSeen,
@@ -379,6 +390,8 @@ class TrainingProfile {
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
     householdName: householdName == null ? this.householdName : householdName(),
+    buying: buying == null ? this.buying : buying(),
+    foodBudget: foodBudget == null ? this.foodBudget : foodBudget(),
     supermarket: supermarket == null ? this.supermarket : supermarket(),
     householdShares: householdShares ?? this.householdShares,
     householdShareSeen: householdShareSeen ?? this.householdShareSeen,

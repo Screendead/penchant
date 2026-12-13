@@ -338,14 +338,19 @@ test('the tools are one per action the model may take, the reads and the photos,
   const at = names.indexOf(READS[0]);
   assert.deepEqual(talk.TOOLS6.map((t) => t.name), [...names.slice(0, at), ...six, ...names.slice(at)]);
   assert.deepEqual(talk.TOOLS7.map((t) => t.name), [...names.slice(0, at), ...six, ...seven, ...names.slice(at)]);
-  assert.deepEqual(talk.TOOLS8.map((t) => t.name), [...names.slice(0, at), ...six, ...seven, 'cooked', ...names.slice(at)]);
+  assert.deepEqual(talk.TOOLS8.map((t) => t.name), [...names.slice(0, at), ...six, ...seven, ...names.slice(at)]);
+  assert.deepEqual(talk.TOOLS8H.map((t) => t.name), [...names.slice(0, at), ...six, ...seven, 'cooked', ...names.slice(at)]);
   const plan8 = talk.TOOLS8.find((t) => t.name === 'set_meal_plan').input_schema;
-  assert.ok('partnerKcal' in plan8.properties);
-  assert.ok('portions' in plan8.properties.days.items.properties.meals.items.properties);
+  const plan8h = talk.TOOLS8H.find((t) => t.name === 'set_meal_plan').input_schema;
+  assert.ok('partnerKcal' in plan8h.properties);
+  assert.ok('prices' in plan8h.properties);
+  assert.ok('portions' in plan8h.properties.days.items.properties.meals.items.properties);
+  assert.ok('prices' in plan8.properties);
+  assert.ok(!('partnerKcal' in plan8.properties));
   assert.ok(!('partnerKcal' in talk.TOOLS7.find((t) => t.name === 'set_meal_plan').input_schema.properties));
   assert.ok(talk.TOOLS7.find((t) => t.name === 'open_guide').input_schema.properties.names.items.enum.includes('kitchen'));
   assert.ok(!talk.TOOLS6.find((t) => t.name === 'open_guide').input_schema.properties.names.items.enum.includes('kitchen'));
-  for (const t of [...talk.TOOLS, ...talk.TOOLS3, ...talk.TOOLS6, ...talk.TOOLS7, ...talk.TOOLS8]) {
+  for (const t of [...talk.TOOLS, ...talk.TOOLS3, ...talk.TOOLS6, ...talk.TOOLS7, ...talk.TOOLS8, ...talk.TOOLS8H]) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.ok(!JSON.stringify(t.input_schema).includes('$ref'), t.name);
     assert.ok(!('type' in t.input_schema.properties), t.name);
@@ -1259,41 +1264,106 @@ test('an accepted meal plan is answered with each day\'s totals, and kitchen_use
   assert.match(low, /^Refused: kcal \(2026-12-14 comes to 2250 kcal against 3000 \(within 300\)\)/);
 });
 
-// A household's shared kitchen and plan (coach-kitchen.md, "In a household").
 const T8 = [...T7, 'train8'];
-const eight = (more = {}) => ({ ...JSON.parse(JSON.stringify({ ...fixture.request, ...fixture.train8.request })), ...more });
+const eight = (kitchen = {}, more = {}) => {
+  const r = seven({ caps: T8, ...more });
+  r.kitchen = { ...r.kitchen, currency: 'GBP', ...kitchen };
+  return r;
+};
+const PRICES = [
+  { name: 'Greek yoghurt', price: 3.5 }, { name: 'Oats', price: 1.5 }, { name: 'Frozen berries', price: 3 },
+  { name: 'Rice', price: 2 }, { name: 'Beef mince', price: 5 }, { name: 'Kidney beans', price: 1.5 },
+  { name: 'Chopped tomatoes', price: 1.5 },
+];
+
+test('buying, the budget and prices reach the server only from an app with train8, and show in the brief', () => {
+  assert.ok(talk.validInput(eight({ buying: 'kitchen', budget: 40 })));
+  for (const k of [{ buying: 'kitchen' }, { budget: 40 }, { currency: 'GBP' }]) {
+    const old = seven();
+    old.kitchen = { ...old.kitchen, ...k };
+    assert.equal(talk.validInput(old), null, JSON.stringify(k));
+  }
+  assert.equal(talk.validInput(eight({ buying: 'some' })), null);
+  assert.equal(talk.validInput(eight({ budget: 0 })), null);
+  const priced = eight();
+  priced.kitchen.plans[0].prices = [{ name: 'Rice', price: 2 }];
+  priced.kitchen.plans[0].currency = 'GBP';
+  assert.ok(talk.validInput(priced));
+  const oldPriced = seven();
+  oldPriced.kitchen.plans[0].prices = [{ name: 'Rice', price: 2 }];
+  assert.equal(talk.validInput(oldPriced), null);
+
+  const brief = JSON.stringify(talk.messageRequest(eight({ buying: 'few', budget: 40 })));
+  assert.match(brief, /Shopping: they buy a few things, about 3 to 8; weekly food budget 40\.00 GBP; prices in GBP\./);
+  assert.doesNotMatch(JSON.stringify(talk.messageRequest(seven())), /Shopping: they buy/);
+  const plan = (r) => talk.messageRequest(r).tools.find((t) => t.name === 'set_meal_plan');
+  assert.ok(plan(eight()).input_schema.properties.prices);
+  assert.ok(!plan(seven()).input_schema.properties.prices);
+  // A budget question brings the kitchen guide.
+  assert.match(JSON.stringify(talk.messageRequest(eight({}, { text: 'What should my food budget be?' }))), /<guide name=\\"kitchen\\">/);
+});
+
+test('an accepted priced plan is answered with its estimate against the budget; one over is refused with a hint', async () => {
+  const body = (({ type: _t, ...a }) => a)(mealPlan());
+  const { results } = await turnOf(eight({ budget: 40 }, { text: 'Plan next week.' }), [
+    use('a', 'set_meal_plan', { ...body, prices: PRICES.map((p) => (p.name === 'Beef mince' ? { ...p, price: 32 } : p)) }),
+    use('b', 'set_meal_plan', { ...body, prices: PRICES }),
+  ]);
+  const [over, ok] = results(1);
+  assert.match(over, /^Refused: over_budget \(the prices come to 45\.00 against their budget of 40\.00 \(up to 44\.00\)/);
+  assert.match(ok, /Estimated shopping: 18\.00 GBP against their budget of 40\.00 \(an estimate: say so\)\.$/);
+});
+
+test('from the kitchen alone, a plan may use what a kitchen_add earlier in the turn put there', async () => {
+  const body = (({ type: _t, ...a }) => a)(mealPlan());
+  const r = eight({ buying: 'kitchen' }, { text: 'Plan next week from what I have.' });
+  const { results } = await turnOf(r, [
+    use('a', 'set_meal_plan', body),
+    use('b', 'kitchen_add', { items: ['Greek yoghurt', 'Oats', 'Frozen berries', 'Rice', 'Beef mince', 'Kidney beans', 'Chopped tomatoes'].map((name) => ({ name, place: 'cupboard' })) }),
+    use('c', 'set_meal_plan', body),
+  ]);
+  const [refused, added, ok] = results(1);
+  assert.match(refused, /^Refused: kitchen_only \(they cook only from their kitchen, and it holds no Greek yoghurt, Oats, Frozen berries, Rice, Beef mince, Kidney beans and 1 more/);
+  assert.match(added, /^Accepted/);
+  assert.match(ok, /^Accepted/);
+});
+
+// A household's shared kitchen and plan (coach-kitchen.md, "In a household"), under the same train8.
+const household = (more = {}) => ({ ...JSON.parse(JSON.stringify({ ...fixture.request, ...fixture.train8.request })), ...more });
 const sharedPlan = () => fixture.cases.find((c) => c.name === 'a household\'s week of meals (train8)').reply.actions[0];
 
 test('a household reaches the server only from an app with train8, in place of the kitchen\'s own items and plans', () => {
-  assert.ok(talk.validInput(eight()));
-  assert.equal(talk.validInput(eight({ caps: T7 })), null);
-  const both = eight();
+  assert.ok(talk.validInput(household()));
+  assert.equal(household().kitchen.currency, 'GBP');
+  assert.ok(talk.validInput(household({ kitchen: { ...household().kitchen, buying: 'few', budget: 40 } })));
+  assert.equal(talk.validInput(household({ caps: T7 })), null);
+  const both = household();
   both.kitchen.items = fixture.train7.request.kitchen.items;
   assert.equal(talk.validInput(both), null);
-  const noTargets = eight();
+  const noTargets = household();
   delete noTargets.kitchen;
   assert.equal(talk.validInput(noTargets), null);
-  const uid = eight();
+  const uid = household();
   uid.household.partner.uid = 'abc';
   assert.equal(talk.validInput(uid), null);
-  const weight = eight();
+  const weight = household();
   weight.household.partner.targets.bodyKg = 70;
   assert.equal(talk.validInput(weight), null);
-  const twice = eight();
+  const twice = household();
   twice.household.kitchen[1].ref = 'k1';
   assert.equal(talk.validInput(twice), null);
-  const odd = eight();
+  const odd = household();
   delete odd.household.kitchen[0].unit;
   assert.equal(talk.validInput(odd), null);
 });
 
 test('a household turn briefs the shared kitchen, and its guide brings the partner\'s summary, the refs and the uses', () => {
-  const brief = JSON.stringify(talk.messageRequest(eight()));
+  const brief = JSON.stringify(talk.messageRequest(household()));
   assert.match(brief, /Household: kitchen and meal plan shared with Sam/);
   assert.match(brief, /Kitchen: 1 in the fridge, 1 in the freezer, 2 in the cupboard/);
-  assert.ok(talk.messageRequest(eight()).tools.some((t) => t.name === 'cooked'));
+  assert.ok(talk.messageRequest(household()).tools.some((t) => t.name === 'cooked'));
   assert.ok(!talk.messageRequest(seven()).tools.some((t) => t.name === 'cooked'));
-  const asked = JSON.stringify(talk.messageRequest(eight({ text: 'Make us a meal plan for next week.' })));
+  const asked = JSON.stringify(talk.messageRequest(household({ text: 'Make us a meal plan for next week.' })));
   assert.match(asked, /cook once, portion two ways/);
   assert.match(asked, /The partner \(Sam\), as of 2026-12-08: diet eats: Anything, pattern: Regular meal times, 3 meals a day, won't, can't or are allergic to: \\"Peanuts: allergic/);
   assert.match(asked, /targets 1800 kcal a day \(their last plan\), protein 80 to 105 g \(at least 70\)/);
@@ -1305,7 +1375,7 @@ test('a household turn briefs the shared kitchen, and its guide brings the partn
 });
 
 test('a household plan is answered with each person\'s totals, and cooked once a turn', async () => {
-  const { turn, results } = await turnOf(eight({ text: 'Plan next week for us, I cooked the stir fry.' }), [
+  const { turn, results } = await turnOf(household({ text: 'Plan next week for us, I cooked the stir fry.' }), [
     use('a', 'set_meal_plan', (({ type: _t, ...a }) => a)(sharedPlan())),
     use('b', 'cooked', { slot: 's2', uses: [{ item: 'k1', amount: 400 }, { item: 'k2', amount: 1 }] }),
     use('c', 'cooked', { slot: 's2' }),
@@ -1339,10 +1409,10 @@ test('an app with train8 but in no household is offered nothing of a household\'
   assert.ok(talk.validInput(lone));
   const body = talk.messageRequest(lone);
   assert.ok(!body.tools.some((t) => t.name === 'cooked'));
-  assert.deepEqual(body.tools.map((t) => t.name), talk.TOOLS7.map((t) => t.name));
+  assert.deepEqual(body.tools.map((t) => t.name), talk.TOOLS8.map((t) => t.name));
   const asked = JSON.stringify(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })));
   assert.doesNotMatch(asked, /cook once, portion two ways/);
   assert.equal(talk.messageRequest(lone).max_tokens, 8000);
-  assert.equal(talk.messageRequest(eight({ text: 'Make us a meal plan for next week.' })).max_tokens, 20000);
+  assert.equal(talk.messageRequest(household({ text: 'Make us a meal plan for next week.' })).max_tokens, 20000);
   assert.equal(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })).max_tokens, 16000);
 });

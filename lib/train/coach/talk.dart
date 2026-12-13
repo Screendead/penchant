@@ -38,6 +38,7 @@ import 'package:tracker/train/coach/kitchen_apply.dart' show HouseholdTurn;
 import 'package:tracker/formats.dart' show deviceCurrency;
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/food/spend/food_spend_store.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/coach_kitchen.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -443,8 +444,11 @@ class CoachTalk {
         },
       ),
       now: now,
+      currency: deviceCurrency(),
       items: members == null ? kitchenItems : null,
       plans: members == null ? mealPlans : null,
+      buying: profile.buying,
+      budget: profile.foodBudget,
     );
     Map<String, Object?>? householdJson;
     Map<String, SlotRef> slots = const <String, SlotRef>{};
@@ -522,7 +526,14 @@ class CoachTalk {
               shops,
               today: now,
               fallbackCurrency: deviceCurrency(),
-              budget: ref.read(weeklyFoodBudgetProvider),
+              // The setting, as kitchen.budget carries it, when it is in
+              // the spend's currency.
+              budget: switch (profile.foodBudget) {
+                final FoodBudget b
+                    when b.currency == spendCurrency(shops, deviceCurrency()) =>
+                  b.amount,
+                _ => null,
+              },
             ),
     );
     // The checks read the kitchen as the request told it.

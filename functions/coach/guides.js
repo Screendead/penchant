@@ -174,7 +174,7 @@ const GUIDES7 = {
     sections: ['6.3', '6.5'],
     data: ['kitchen'],
     rules: KITCHEN_RULES,
-    asked: /\b(meal ?plans?|plan (my|our|the) (meals|food|week'?s? meals)|meals for (the|next|this) week|shopping( list)?|groceries|what (can|should|shall) i (cook|make|eat)|recipes?|fridge|freezer|cupboards?|pantry|larder|cook(ed|ing)?|made (dinner|lunch|breakfast|tea)|leftovers?|batch)\b/i,
+    asked: /\b(meal ?plans?|plan (my|our|the) (meals|food|week'?s? meals)|meals for (the|next|this) week|shopping( list)?|groceries|what (can|should|shall) i (cook|make|eat)|recipes?|fridge|freezer|cupboards?|pantry|larder|cook(ed|ing)?|made (dinner|lunch|breakfast|tea)|leftovers?|batch|(food |grocery |weekly )?budget|spend on food)\b/i,
   },
 };
 const GUIDES8 = {

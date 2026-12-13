@@ -937,6 +937,7 @@ void main() {
     Applied run(
       List<Map<String, Object?>> actions, {
       List<LoggedMealPlan> plans = const <LoggedMealPlan>[],
+      KitchenContext kitchen = context,
     }) {
       int id = 0;
       return applyActions(
@@ -961,7 +962,7 @@ void main() {
           'i3': 'k3',
         },
         mealPlans: plans,
-        kitchen: context,
+        kitchen: kitchen,
         newKitchenId: () => 'n${id++}',
         newMealPlanId: () => 'p${id++}',
       );
@@ -1079,6 +1080,44 @@ void main() {
         a.outcomes.first.summary,
         'Meals planned for the week of 7 Dec: 2',
       );
+    });
+
+    test('from the kitchen alone, a plan may use what an add earlier in the '
+        'reply put there, and is stamped with the request\'s currency', () {
+      final KitchenContext alone = KitchenContext.fromJson(<String, Object?>{
+        'targets': context.targets.toJson(),
+        'currency': 'GBP',
+        'buying': 'kitchen',
+        'items': <Object?>[
+          <String, Object?>{
+            'id': 'i1',
+            'name': 'Chicken thighs',
+            'place': 'fridge',
+          },
+        ],
+      })!;
+      final Map<String, Object?> plan = <String, Object?>{
+        'type': 'set_meal_plan',
+        'weekStart': '2026-12-14',
+        'kcal': 2300,
+        'days': <Object?>[day('2026-12-14', 'Rice bowl')],
+        'prices': <Object?>[
+          <String, Object?>{'name': 'Rice', 'price': 1.2},
+        ],
+      };
+      final Applied a = run(<Map<String, Object?>>[
+        plan,
+        <String, Object?>{
+          'type': 'kitchen_add',
+          'items': <Object?>[
+            <String, Object?>{'name': 'rice', 'place': 'cupboard'},
+          ],
+        },
+        plan,
+      ], kitchen: alone);
+      expect(_reasons(a), <String?>['kitchen_only', null, null]);
+      expect(a.mealPlans.single.plan.currency, 'GBP');
+      expect(a.mealPlans.single.plan.estimatedCost, 1.2);
     });
   });
 }

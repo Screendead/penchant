@@ -79,7 +79,7 @@ verdict due, quiet, check-in, intake done, breach)
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
   is `ok`.
 
-**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5", "train6", "train7"]`
+**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5", "train6", "train7", "train8"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
@@ -92,7 +92,9 @@ it (`coach-food-photos.md`, "Supplements"); `train6` is weigh-ins and the intake
 (`TOOLS6`). `train7` is the kitchen and the week's meals (`coach-kitchen.md`): the request's `kitchen` (refused whole
 without it) and the `kitchen_set`, `kitchen_add`, `kitchen_use` and `set_meal_plan` actions, refused as `needs_update`
 without it, whose tools only an app with `train4`, `train6` and `train7` is given (`TOOLS7`), and the request's `spend` (refused
-whole without it).
+whole without it). `train8`, only beside `train7`, is buying, the budget and a plan's prices (`coach-kitchen.md`, "Buying
+and the budget"): the request's `kitchen.currency`, `buying`, `budget` and a plan's `prices` and `currency` (the request
+refused whole without it), and set_meal_plan's `prices`, refused as `needs_update` without it (`TOOLS8`).
 
 ## Variant ids and the menu
 

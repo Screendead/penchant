@@ -82,6 +82,7 @@ import 'package:tracker/train/coach/voice/coach_voice.dart';
 import 'package:tracker/train/player/player_coach_sheet.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/food_pages.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/ui/counts_sheet.dart';
 import 'package:tracker/train/food/ui/day_meals.dart';
@@ -768,6 +769,39 @@ void main() {
           _Field('weight', _plain(find.byType(TextField).last)),
         ],
         action: find.widgetWithText(TrainButton, TrainAboutPage.save),
+      ),
+    );
+  });
+
+  testWidgets('the weekly food budget', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'the weekly food budget',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+              trainingProfileProvider.overrideWithValue(
+                AsyncData<TrainingProfile?>(
+                  TrainingProfile(
+                    weekSetAt: DateTime(2026, 12),
+                    startedOn: DateTime(2026, 12),
+                    birthYear: 1996,
+                  ),
+                ),
+              ),
+            ], home: const FoodBudgetPage()),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field(
+            'amount',
+            _plain(find.byKey(const ValueKey<String>('food-budget-amount'))),
+          ),
+        ],
+        action: find.widgetWithText(TrainButton, FoodSettingsWords.save),
       ),
     );
   });

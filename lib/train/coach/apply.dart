@@ -283,6 +283,7 @@ Applied applyActions({
     newPlanId: newMealPlanId ?? newMessageId,
     household: household,
     slots: slots,
+    currency: kitchen?.currency,
   );
   final List<(int, CookWrite)> cooks = <(int, CookWrite)>[];
   final _MealLog log = _MealLog(
@@ -295,6 +296,8 @@ Applied applyActions({
           meals: meals.values,
         ),
   );
+  // What the kitchen holds as this reply's applied sets and adds leave it.
+  KitchenContext? held = kitchen;
   for (final CoachAction a in actions) {
     final String? stateless = checkAction(
       a,
@@ -308,7 +311,7 @@ Applied applyActions({
       ],
       loads: loads,
       live: live,
-      kitchen: kitchen,
+      kitchen: held,
     );
     if (stateless != null) {
       outcomes.add(
@@ -350,6 +353,7 @@ Applied applyActions({
         if (pantry.cooks.length > made) {
           cooks.add((outcomes.length - 1, pantry.cooks.last));
         }
+        held = held?.after(a);
       } on KitchenRefused catch (e) {
         outcomes.add(
           ActionOutcome(

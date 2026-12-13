@@ -118,6 +118,8 @@ Future<String?> cookInHousehold(
         avoid: plan.avoid,
         kcals: plan.kcals,
         at: plan.at,
+        prices: plan.prices,
+        currency: plan.currency,
         days: <PlanDay>[
           for (final PlanDay d in plan.days)
             d != day

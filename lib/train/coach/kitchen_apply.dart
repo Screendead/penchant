@@ -96,6 +96,7 @@ class KitchenLog {
     required this.newPlanId,
     this.household,
     Map<String, SlotRef> slots = const <String, SlotRef>{},
+    this.currency,
   }) : _handles = handles,
        _slots = slots {
     for (final LoggedKitchenItem i in items) {
@@ -123,6 +124,9 @@ class KitchenLog {
 
   /// The slots this reply marked cooked.
   final Set<String> _cooked = <String>{};
+
+  /// The request's currency, which a plan's prices are in.
+  final String? currency;
 
   /// Document id to item, as the reply has left it.
   final Map<String, KitchenItem> _items = <String, KitchenItem>{};
@@ -400,6 +404,8 @@ class KitchenLog {
         avoid: plan.avoid,
         kcals: plan.kcals,
         at: plan.at,
+        prices: plan.prices,
+        currency: plan.currency,
         days: <PlanDay>[
           for (final PlanDay d in plan.days)
             d != day
@@ -453,7 +459,8 @@ class KitchenLog {
           : <String, int>{...given.kcals, h.uid: given.kcal},
       days: given.days,
       at: now,
-    ).over(had?.$2, now);
+      prices: given.prices,
+    ).inCurrency(currency).over(had?.$2, now);
     if (utf8.encode(jsonEncode(stamped.toJson())).length > maxPlanBytes) {
       throw const KitchenRefused('too_big');
     }
