@@ -92,7 +92,9 @@ class _InvitePageState extends ConsumerState<InvitePage> {
   Duration _left(MadeInvite made) => made.expiresAt.difference(clock.now());
 
   Future<void> _makeShown() async {
-    final String? uid = _uid;
+    // The page can open before the signed-in user has loaded.
+    final String? uid = _uid ?? (await ref.read(userProvider.future))?.uid;
+    if (!mounted) return;
     if (uid == null) return;
     final MadeInvite? old = _shown;
     setState(() {
@@ -241,7 +243,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
                 const SizedBox(width: DialSpace.s),
                 Flexible(
                   child: Text(
-                    HouseholdCopy.waiting,
+                    _sent ? HouseholdCopy.waitingSent : HouseholdCopy.waiting,
                     style: TextStyle(color: colors.muted),
                   ),
                 ),

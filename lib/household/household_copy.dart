@@ -97,6 +97,7 @@ class HouseholdCopy {
       'hours.';
   static const String shareSubject = 'Penchant household code';
   static const String waiting = 'Waiting for them to scan.';
+  static const String waitingSent = 'Waiting for them to type it in.';
   static const String expired = 'This code has expired.';
   static const String newCode = 'Show a new code';
   static const String codeFailed = "Couldn't make a code. Try again.";
