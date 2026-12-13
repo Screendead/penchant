@@ -18,7 +18,7 @@ const {
   INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PLACES, SLOTS, kitchenReads, kitchenRefusal,
 } = require('./coach/kitchen.js');
 
-// Chat on Sonnet; the week's plan and the verdict on Opus.
+// Chat on Sonnet; the week's plan, the verdict and a week of meals on Opus.
 const MODEL = 'claude-sonnet-5-5';
 const PLAN_MODEL = 'claude-opus-5-5';
 // Dollars a million tokens: input, output, cache reads. Cache writes (the
@@ -41,6 +41,11 @@ const MAX_MESSAGE = 1500;
 const TURN_BUDGET_MS = 110000;
 // With photos, less: the device's one wait covers their upload too.
 const PHOTO_TURN_BUDGET_MS = 90000;
+// A week of meals asked for (asksMealPlan): Opus writes the whole week in one
+// call, which took over 100 s in trials. The device waits longer for these
+// alone (coachMealPlanTimeout).
+const MEAL_PLAN_TURN_BUDGET_MS = 240000;
+const MEAL_PLAN_PHOTO_TURN_BUDGET_MS = 220000;
 // Without the photos' own data.
 const MAX_REQUEST_CHARS = 200000;
 const MAX_PHOTOS = 6;
@@ -1878,15 +1883,17 @@ function checkTurnReply(reply, menuList, now, context = {}) {
 
 // ------------------------------------------------------------- the call
 
-// Their words asking for a week of meals (coach-kitchen.md, "Models"): a
-// whole week's set_meal_plan does not fit Sonnet's 8000 tokens, and Opus took
-// over 100 s to write one (trial, 2026-12-13), past the turn's 110.
+// Their words asking for a week of meals (coach-kitchen.md, "Models"): Opus
+// with PLAN_MAX_TOKENS and MEAL_PLAN_TURN_BUDGET_MS. The device matches the
+// same words (lib/train/coach/talk.dart, asksMealPlan; the fixture's
+// mealPlanAsks) to wait as long.
 const MEAL_PLAN_ASK = /\b(meal ?plan|plan (my|our) meals|meals for (the|this|next) week|plan (my|the|next|this) week'?s? (meals|food|eating))\b/i;
 const asksMealPlan = (input) => train7(input) && input.live == null && typeof input.text === 'string' && MEAL_PLAN_ASK.test(input.text);
 
 // A breach turn is Sonnet whatever else it carries: the player waits on it.
 function modelFor(input) {
   if (isBreachTurn(input)) return MODEL;
+  if (asksMealPlan(input)) return PLAN_MODEL;
   const asked = [...input.triggers, input.retryOf].filter((t) => typeof t === 'string');
   return asked.some((t) => PLAN_TRIGGERS.includes(t)) ? PLAN_MODEL : MODEL;
 }
@@ -1902,7 +1909,7 @@ function messageRequest(input, messages, model = modelFor(input), reading = new 
   const opus = model === PLAN_MODEL;
   return {
     model,
-    max_tokens: opus || asksMealPlan(input) ? PLAN_MAX_TOKENS : MAX_TOKENS,
+    max_tokens: opus ? PLAN_MAX_TOKENS : MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: opus ? 'medium' : 'low' },
     system: [{ type: 'text', text: systemFor(input), cache_control: { type: 'ephemeral' } }],
@@ -2125,10 +2132,16 @@ function turnCost(usage, model) {
 // read it made; the reply is the turn's words (every round's, in order) and the calls the checks took (the device reads and
 // checks them again); refused counts the calls they did not. {reason:
 // 'photos', want} asks the device for photos from the album (seePhotos).
+function budgetFor(input) {
+  if (isBreachTurn(input)) return BREACH_BUDGET_MS;
+  if (asksMealPlan(input)) return hasPhotos(input) ? MEAL_PLAN_PHOTO_TURN_BUDGET_MS : MEAL_PLAN_TURN_BUDGET_MS;
+  return hasPhotos(input) ? PHOTO_TURN_BUDGET_MS : TURN_BUDGET_MS;
+}
+
 async function coachTalk(client, input, options = {}) {
   const breach = isBreachTurn(input);
   const {
-    model = modelFor(input), budgetMs = breach ? BREACH_BUDGET_MS : hasPhotos(input) ? PHOTO_TURN_BUDGET_MS : TURN_BUDGET_MS,
+    model = modelFor(input), budgetMs = budgetFor(input),
   } = options;
   const maxRounds = breach ? BREACH_ROUNDS : MAX_ROUNDS;
   const deadline = Date.now() + budgetMs;
@@ -2175,11 +2188,19 @@ async function coachTalk(client, input, options = {}) {
     const left = deadline - Date.now();
     if (left < 5000) return failed('timeout');
     let message;
+    // Streamed, so a long write keeps the connection busy; the SDK's timeout
+    // covers only the wait for headers, so the abort holds the deadline.
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), left);
     try {
-      message = await client.messages.create(messageRequest(input, messages, model, reading), { timeout: left });
+      message = await client.messages.stream(messageRequest(input, messages, model, reading), { timeout: left, signal: stop.signal })
+        .finalMessage();
     } catch (e) {
+      if (stop.signal.aborted) return failed('timeout');
       // The status and Anthropic's error type only: never the message text.
       return failed('api_error', { apiStatus: e?.status ?? null, apiError: e?.error?.error?.type ?? e?.name ?? null });
+    } finally {
+      clearTimeout(timer);
     }
     if (message?.usage) usage.push(message.usage);
     if (!message || message.stop_reason === 'refusal') return out('refusal');
@@ -2281,6 +2302,10 @@ module.exports = {
   REPLY_SCHEMA,
   SYSTEM,
   TURN_BUDGET_MS,
+  MEAL_PLAN_TURN_BUDGET_MS,
+  MEAL_PLAN_ASK,
+  asksMealPlan,
+  budgetFor,
   TOOLS,
   TOOLS3,
   TOOLS4,

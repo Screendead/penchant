@@ -63,9 +63,12 @@ full, as does `look_up kitchen`.
 | `set_meal_plan` | `weekStart`, `kcal` 1200-6000, `why` <=400, `avoid?` 1-20 terms of 2-40, `days` 1-7 of `{day, kcal?, offTarget?: <=200, meals: 1-8}` | Plan checks, below | Replaces that week's plan from today on; past days keep what the stored plan had. Kitchen-wide, at most one plan a week. |
 
 **Models.** A message from an app with `train7` asking for a week of meals ("meal plan", "plan my meals", "meals for
-next week", "plan next week's food"; `MEAL_PLAN_ASK` in `coach_talk.js`), or a retry of one, runs on Sonnet at effort
-low with 16000 tokens: a whole week in one call does not fit 8000, and Opus took over 100 s to write one (trial,
-2026-12-13), past the turn's 110.
+next week", "plan next week's food"; `MEAL_PLAN_ASK` in `coach_talk.js`), or a retry of one, runs on Opus at effort
+medium with 16000 tokens (Jack, 2026-12-13) and a turn budget of 240 s, 220 s with photos (`MEAL_PLAN_TURN_BUDGET_MS`):
+a whole week in one call does not fit 8000, and Opus writes it in about 100 s (trial, 2026-12-13: about 12000 tokens
+out, 105 s for the turn). The callable allows 260 s; the device matches the same words (`asksMealPlan` in
+`lib/train/coach/talk.dart`, held to the server's by the fixture's `mealPlanAsks`) and waits 265 s
+(`coachMealPlanTimeout`). Every other turn keeps its own budget.
 
 A **meal** is cooked, `{slot, time?, name, servings, per, minutes, ingredients, steps}`, or eaten from one cooked
 earlier in the same plan, `{slot, time?, name, leftover: day}`. `slot` is breakfast, lunch, dinner or snack; `time`

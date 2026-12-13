@@ -3,7 +3,7 @@
 **Server side.** Two scheduled functions in `functions/index.js`, and the callables `readNote` (Note reader,
 Follow-up question), `writeWeekly` (Weekly review in words), `askJournal` (Ask your journal), `investigate` (Analyst),
 `writeLetter` (Letter), `tidyTags` (Tidy my tags), `readEntries` (Say it to log, now and earlier days), and `coachTalk`
-(Train's coach, 120 s and 1 GiB; `training.md`), each requiring
+(Train's coach, 260 s and 1 GiB, each turn held to its own budget inside it; `training.md`), each requiring
 sign-in, a valid App Check token (`unauthenticated` without; `enforceAppCheck`, https://firebase.google.com/docs/app-check/cloud-functions)
 and a verified, non-guest account (`permission-denied`; `verifiedCaller` in `functions/caller.js`: a true
 `email_verified` claim, or an `apple.com` entry in the token's `firebase.identities`, since an email account that links

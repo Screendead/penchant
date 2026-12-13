@@ -354,15 +354,22 @@ test('the week\'s plan and the verdict go to Opus, the rest to Sonnet', () => {
   assert.equal(talk.modelFor({ ...r, triggers: ['retry'], retryOf: 'verdictDue' }), talk.PLAN_MODEL);
   assert.equal(talk.messageRequest({ ...r, triggers: ['weekStart'] }).output_config.effort, 'medium');
   assert.equal(talk.messageRequest(r).output_config.effort, 'low');
-  // A week of meals asked for, by an app that can take one: Sonnet, with room.
+  // A week of meals asked for, by an app that can take one: Opus, with room
+  // and four minutes; any other turn keeps its model and time.
   const T7 = ['train2', 'train3', 'train4', 'train5', 'train6', 'train7'];
   const plan = { ...r, caps: T7, text: 'Make me a meal plan for next week.' };
-  assert.equal(talk.modelFor(plan), talk.MODEL);
+  assert.equal(talk.modelFor(plan), talk.PLAN_MODEL);
   assert.equal(talk.messageRequest(plan).max_tokens, 16000);
   assert.equal(talk.messageRequest({ ...plan, triggers: ['retry'], retryOf: 'message' }).max_tokens, 16000);
-  assert.equal(talk.messageRequest(plan).output_config.effort, 'low');
-  assert.equal(talk.messageRequest({ ...plan, caps: T7.slice(0, 5) }).max_tokens, 8000);
-  assert.equal(talk.messageRequest({ ...plan, text: 'I cooked the chicken tonight.' }).max_tokens, 8000);
+  assert.equal(talk.messageRequest(plan).output_config.effort, 'medium');
+  assert.equal(talk.budgetFor(plan), 240000);
+  assert.equal(talk.budgetFor({ ...plan, triggers: ['retry'], retryOf: 'message' }), 240000);
+  for (const other of [{ ...plan, caps: T7.slice(0, 5) }, { ...plan, text: 'I cooked the chicken tonight.' }]) {
+    assert.equal(talk.modelFor(other), talk.MODEL);
+    assert.equal(talk.messageRequest(other).max_tokens, 8000);
+    assert.equal(talk.budgetFor(other), 110000);
+  }
+  assert.equal(talk.budgetFor({ ...r, triggers: ['weekStart'] }), 110000);
 });
 
 // A client that answers each call with the next of [replies], keeping what
@@ -372,11 +379,13 @@ function scripted(replies) {
   return {
     sent,
     messages: {
-      create: async (body) => {
+      stream: (body) => {
         sent.push(JSON.parse(JSON.stringify(body)));
         const next = replies.shift();
-        if (next instanceof Error) throw next;
-        return next;
+        return { finalMessage: async () => {
+          if (next instanceof Error) throw next;
+          return next;
+        } };
       },
     },
   };
@@ -621,6 +630,23 @@ test('validInput takes a Train 2 request and holds its new keys to the contract'
   assert.equal(talk.validInput(retry), null);
 });
 
+test('the fixture\'s meal-plan words are the ones MEAL_PLAN_ASK matches', () => {
+  for (const words of fixture.mealPlanAsks.yes) assert.ok(talk.MEAL_PLAN_ASK.test(words), words);
+  for (const words of fixture.mealPlanAsks.no) assert.ok(!talk.MEAL_PLAN_ASK.test(words), words);
+});
+
+test('a model call still writing at the deadline is stopped and the turn times out', async () => {
+  const client = {
+    messages: {
+      stream: (body, options) => ({
+        finalMessage: () => new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new Error('aborted')))),
+      }),
+    },
+  };
+  const turn = await talk.coachTalk(client, request(), { budgetMs: 5050 });
+  assert.equal(turn.reason, 'timeout');
+});
+
 test('a breach turn is Sonnet, two calls and 25 s at most', async () => {
   const r = train2();
   r.triggers = ['breach', 'weekStart'];
@@ -631,10 +657,10 @@ test('a breach turn is Sonnet, two calls and 25 s at most', async () => {
     { stop_reason: 'tool_use', usage, content: [use('b', 'decide', { verdict: 'rest', why: 'Sit and breathe for a minute.', restSec: 60 })] },
     { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Never sent.' }] },
   ]);
-  const create = client.messages.create;
-  client.messages.create = (body, options) => {
+  const stream = client.messages.stream;
+  client.messages.stream = (body, options) => {
     timeouts.push(options.timeout);
-    return create(body);
+    return stream(body);
   };
   const turn = await talk.coachTalk(client, train2());
   assert.equal(turn.reason, 'ok');

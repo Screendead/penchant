@@ -340,7 +340,7 @@ async function runTurn(client, input) {
       for (const b of [body.messages.at(-1).content].flat()) {
         if (b.type === 'tool_result' && /^Refused/.test(b.content)) console.log(`(in turn) ${b.content}`);
       }
-      const message = await client.messages.create(body, options);
+      const message = await client.messages.stream(body, options).finalMessage();
       for (const b of message.content) {
         if (b.type === 'server_tool_use') {
           searched = true;
@@ -350,7 +350,7 @@ async function runTurn(client, input) {
       }
       return message;
     };
-    const turn = await talk.coachTalk({ messages: { create } }, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
+    const turn = await talk.coachTalk({ messages: { stream: (body, o) => ({ finalMessage: () => create(body, o) }) } }, input, process.env.TRIAL_MODEL ? { model: process.env.TRIAL_MODEL } : {});
     return { ...turn, searched };
   }
   let message;

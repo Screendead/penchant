@@ -63,8 +63,31 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
-/// The device waits this long; the callable gives up at 120 s.
+/// The device waits this long; the turn's budget on the server is 110 s.
 const Duration coachTalkTimeout = Duration(seconds: 125);
+
+/// A week of meals asked for ([asksMealPlan]): the server gives the turn
+/// 240 s (220 with photos) and the callable gives up at 260 s.
+const Duration coachMealPlanTimeout = Duration(seconds: 265);
+
+/// The server's `MEAL_PLAN_ASK` (functions/coach_talk.js), word for word;
+/// functions/coach_talk_fixture.json's `mealPlanAsks` holds both to it.
+final RegExp mealPlanAsk = RegExp(
+  r"\b(meal ?plan|plan (my|our) meals|meals for (the|this|next) week|plan (my|the|next|this) week'?s? (meals|food|eating))\b",
+  caseSensitive: false,
+);
+
+/// Whether the server runs [request] as a week of meals, with its longer
+/// budget: its `asksMealPlan`.
+bool asksMealPlan(Map<String, Object?> request) {
+  final Object? caps = request['caps'];
+  final Object? text = request['text'];
+  return caps is List &&
+      caps.contains('train7') &&
+      request['live'] == null &&
+      text is String &&
+      mealPlanAsk.hasMatch(text);
+}
 
 /// A breach turn's wait: the session is paused on it, and past this the
 /// device answers the breach itself.
@@ -458,7 +481,11 @@ class CoachTalk {
     if (breachTurn && context?.breach == null) {
       return const TalkResult.failed(TalkFailure.other);
     }
-    final Duration wait = breachTurn ? coachBreachTimeout : coachTalkTimeout;
+    final Duration wait = breachTurn
+        ? coachBreachTimeout
+        : asksMealPlan(request)
+        ? coachMealPlanTimeout
+        : coachTalkTimeout;
 
     Object? answer;
     double? cost;
