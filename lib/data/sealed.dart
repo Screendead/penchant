@@ -156,6 +156,10 @@ const String kitchenItemsCollection = 'kitchenItems';
 /// (lib/train/kitchen/meal_plan_store.dart).
 const String mealPlansCollection = 'mealPlans';
 
+/// Food shops: each document one file envelope of a shop's total and what
+/// goes with it (lib/train/food/spend/food_spend_store.dart).
+const String foodSpendCollection = 'foodSpend';
+
 /// Where [SealedOpener.open] puts a `coachPhotos` document's JPEG, as a
 /// [Blob].
 const String openedPhotoField = 'jpeg';
@@ -168,6 +172,7 @@ const Set<String> fileEnvelopeCollections = <String>{
   weighInsCollection,
   kitchenItemsCollection,
   mealPlansCollection,
+  foodSpendCollection,
 };
 
 /// The decoded JSON in a file envelope sealed for [context].
@@ -193,6 +198,7 @@ const Set<String> bornSealedCollections = <String>{
   weighInsCollection,
   kitchenItemsCollection,
   mealPlansCollection,
+  foodSpendCollection,
 };
 
 /// Shown for a vice whose sealed fields this device cannot open.

@@ -47,7 +47,11 @@ import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
+import 'package:tracker/label/label_source.dart';
 import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/food/spend/food_spend.dart';
+import 'package:tracker/train/food/spend/food_spend_store.dart';
+import 'package:tracker/train/food/spend/shop_sheet.dart';
 import 'package:tracker/train/body/weigh_in_sheet.dart';
 import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/intake.dart';
@@ -803,6 +807,27 @@ void main() {
             ),
         ],
         action: find.widgetWithText(TrainButton, WeighInWords.save),
+      ),
+    );
+  });
+
+  testWidgets('a food shop', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'a food shop',
+        open: (WidgetTester t) => _openRoute(t, <Override>[
+          userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+          foodSpendProvider.overrideWithValue(
+            const AsyncData<List<LoggedFoodSpend>>(<LoggedFoodSpend>[]),
+          ),
+          labelSourceProvider.overrideWithValue(null),
+        ], (BuildContext c) => showShopSheet(c)),
+        fields: <_Field>[
+          for (final String f in <String>['total', 'name', 'note'])
+            _Field(f, _plain(find.byKey(ValueKey<String>('shop-$f')))),
+        ],
+        action: find.widgetWithText(TrainButton, ShopWords.save),
       ),
     );
   });

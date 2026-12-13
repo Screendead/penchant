@@ -12345,6 +12345,28 @@
             ]
           }
         ]
+      },
+      "spend": {
+        "currency": "GBP",
+        "weeks": [
+          {
+            "weekStart": "2026-11-09",
+            "total": 61.4
+          },
+          {
+            "weekStart": "2026-11-16",
+            "total": 48.25
+          },
+          {
+            "weekStart": "2026-11-23",
+            "total": 0
+          },
+          {
+            "weekStart": "2026-11-30",
+            "total": 72.9
+          }
+        ],
+        "thisWeek": 23.45
       }
     }
   },

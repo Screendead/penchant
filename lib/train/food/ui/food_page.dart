@@ -18,6 +18,7 @@ import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/food/reference_intakes.dart';
+import 'package:tracker/train/food/spend/spend_view.dart';
 import 'package:tracker/train/food/ui/day_meals.dart';
 import 'package:tracker/train/food/ui/day_nutrients.dart';
 import 'package:tracker/train/food/ui/food_calendar.dart';
@@ -39,6 +40,7 @@ enum FoodTab {
   day('Day'),
   meals('Meals'),
   kitchen('Kitchen'),
+  spend('Spend'),
   trends('Trends'),
   foods('Saved foods');
 
@@ -152,7 +154,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
     final AsyncValue<Object?> needed = _tab == FoodTab.foods ? foods : log;
 
     final FoodTab tab = _tab;
-    // Five tabs are more than a phone's width holds as one row of equal
+    // Six tabs are more than a phone's width holds as one row of equal
     // pills, so they scroll sideways, and wrap at large text.
     final Widget chips = TrainChoiceChips<FoodTab>(
       scroll: true,
@@ -169,6 +171,8 @@ class _FoodPageState extends ConsumerState<FoodPage> {
         MealsView(onKitchen: () => _setTab(FoodTab.kitchen))
       else if (tab == FoodTab.kitchen)
         const KitchenView()
+      else if (tab == FoodTab.spend)
+        const SpendView()
       else if (needed is AsyncError<Object?>)
         TrainNotice(
           title: FoodPage.failed,
@@ -196,7 +200,7 @@ class _FoodPageState extends ConsumerState<FoodPage> {
             ),
           ],
           FoodTab.foods => <Widget>[SavedFoodsView(foods: foods.requireValue)],
-          FoodTab.meals || FoodTab.kitchen => const <Widget>[],
+          FoodTab.meals || FoodTab.kitchen || FoodTab.spend => const <Widget>[],
         },
     ];
 

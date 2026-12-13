@@ -26,6 +26,7 @@ class AccountData {
     this.weighIns = const <StoredDocument>[],
     this.kitchenItems = const <StoredDocument>[],
     this.mealPlans = const <StoredDocument>[],
+    this.foodSpend = const <StoredDocument>[],
   });
 
   final List<StoredDocument> vices;
@@ -44,6 +45,7 @@ class AccountData {
   final List<StoredDocument> weighIns;
   final List<StoredDocument> kitchenItems;
   final List<StoredDocument> mealPlans;
+  final List<StoredDocument> foodSpend;
 }
 
 // Thrown by signOut and deleteAccount when entries recorded on this device
@@ -133,6 +135,7 @@ class Account {
     weighInsCollection,
     kitchenItemsCollection,
     mealPlansCollection,
+    foodSpendCollection,
   ];
 
   /// What a backup leaves out, and so a restore never writes: the file is
@@ -289,6 +292,7 @@ class Account {
       weighIns: await _readOwned(weighInsCollection, uid),
       kitchenItems: await _readOwned(kitchenItemsCollection, uid),
       mealPlans: await _readOwned(mealPlansCollection, uid),
+      foodSpend: await _readOwned(foodSpendCollection, uid),
     );
   }
 
