@@ -158,7 +158,7 @@ async function main() {
         console.log(`  (in turn) ${b.content}`);
       }
     }
-    return api.messages.create(body, o);
+    return api.messages.stream(body, o).finalMessage();
   };
   const device = new Device();
   const labels = [];
@@ -184,7 +184,7 @@ async function main() {
     for (let again = []; ;) {
       const input = validInput(device.request(turn, again));
       if (input == null) throw new Error(`${turn.name}: the request does not pass validInput`);
-      result = await coachTalk({ messages: { create } }, input, options);
+      result = await coachTalk({ messages: { stream: (body, o) => ({ finalMessage: () => create(body, o) }) } }, input, options);
       const cost = turnCost(result.usage, result.model);
       spent += cost;
       const sum = (k) => result.usage.reduce((n, u) => n + (u[k] || 0), 0);

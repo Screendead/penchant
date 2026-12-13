@@ -530,8 +530,10 @@ and `decide`, the second photos and food, the third the meals logged since the c
 (`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
-rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the callable 120 s,
-the device 125 s, `coachTalkTimeout`); a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
+rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the device
+125 s, `coachTalkTimeout`); a message asking for a week of meals runs on Opus within 240 s, 220 s with photos, and the device
+waits 265 s (`coach-kitchen.md`, "Models"); the callable allows 260 s, and each call is streamed and cut to what is left
+of its turn's budget; a `breach` turn runs on Sonnet with at most 2 model calls in 25 s and the device
 waits 30 s. The model reads a brief of the request (`functions/coach/brief.js`) under a short prompt
 (`functions/coach/core.md`); the rules and evidence for one area are a guide (`functions/coach/guides/`), which comes with
 the turns that need it or is opened with `open_guide`, and `look_up` and `read_evidence` fetch the rest. These reads

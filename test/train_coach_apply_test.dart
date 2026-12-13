@@ -9,6 +9,7 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/coach/talk.dart' show asksMealPlan;
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -132,6 +133,35 @@ Iterable<String> _refs(CoachState s) => <String>[
 ];
 
 void main() {
+  test('a week of meals is asked for in the words the server matches', () {
+    final Map<String, Object?> asks =
+        _fixture['mealPlanAsks']! as Map<String, Object?>;
+    Map<String, Object?> request(String text, {List<String>? caps}) =>
+        <String, Object?>{
+          'caps': caps ?? <String>['train2', 'train7'],
+          'text': text,
+        };
+    for (final Object? words in asks['yes']! as List<Object?>) {
+      expect(asksMealPlan(request(words! as String)), isTrue, reason: '$words');
+    }
+    for (final Object? words in asks['no']! as List<Object?>) {
+      expect(
+        asksMealPlan(request(words! as String)),
+        isFalse,
+        reason: '$words',
+      );
+    }
+    const String plan = 'Make me a meal plan for next week.';
+    expect(asksMealPlan(request(plan, caps: <String>['train6'])), isFalse);
+    expect(
+      asksMealPlan(<String, Object?>{
+        ...request(plan),
+        'live': <String, Object?>{},
+      }),
+      isFalse,
+    );
+  });
+
   group('coach_talk_fixture.json through the device', () {
     final CoachMenu menu = _menuOf(_fixture['menu']! as List<Object?>);
     final Map<String, Object?> now = _fixture['now']! as Map<String, Object?>;

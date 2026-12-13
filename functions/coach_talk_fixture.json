@@ -12361,5 +12361,24 @@
         ]
       }
     }
+  },
+  "mealPlanAsks": {
+    "_": "Words that ask for a week of meals, which the server (MEAL_PLAN_ASK) and the device (asksMealPlan) both match: Opus and a longer wait.",
+    "yes": [
+      "Make me a meal plan for next week.",
+      "can you do a mealplan?",
+      "Plan my meals please",
+      "What are my meals for this week",
+      "plan next week's food",
+      "Plan the week's eating",
+      "PLAN OUR MEALS"
+    ],
+    "no": [
+      "I cooked the chicken tonight.",
+      "Is my plan ok?",
+      "plan my week",
+      "meal prep ideas?",
+      "What should I eat for dinner?"
+    ]
   }
 }

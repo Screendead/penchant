@@ -236,7 +236,7 @@ async function main() {
   if (!dry) {
     apiKey();
     const Anthropic = require('@anthropic-ai/sdk');
-    api = new Anthropic({ maxRetries: 0, timeout: 120000 });
+    api = new Anthropic({ maxRetries: 0, timeout: 240000 });
   }
   // Each call's name, then what the checks answered it, as the model reads it.
   const named = new Map();
@@ -255,7 +255,7 @@ async function main() {
         `${call?.name === 'set_meal_plan' || call?.name?.startsWith('kitchen') ? words : shorten(words, 160)}`);
     }
     const t = Date.now();
-    return api.messages.create(body, o).then((m) => {
+    return api.messages.stream(body, o).finalMessage().then((m) => {
       console.log(`  (model call: ${m.stop_reason}, ${m.usage?.output_tokens} tokens out, ${Math.round((Date.now() - t) / 1000)} s)`);
       return m;
     });
@@ -292,7 +292,7 @@ async function main() {
       continue;
     }
     const t0 = Date.now();
-    const result = await coachTalk({ messages: { create } }, input);
+    const result = await coachTalk({ messages: { stream: (body, o) => ({ finalMessage: () => create(body, o) }) } }, input);
     const cost = turnCost(result.usage, result.model);
     spent += cost;
     console.log(`  ${result.reason}: ${result.model}, ${Date.now() - t0} ms, ${result.rounds} calls, guides opened ${JSON.stringify(result.guides)}, $${cost.toFixed(4)}`);
