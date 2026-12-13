@@ -29,7 +29,7 @@ import 'package:tracker/widgets/undo_bar.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
-const String _eyebrow = 'Train settings';
+const String _eyebrow = 'Training';
 
 /// Kilograms or pounds, for loads and body weight.
 class TrainUnitsPage extends ConsumerWidget {

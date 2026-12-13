@@ -40,7 +40,11 @@ class CardPage extends StatelessWidget {
             child: Semantics(
               header: true,
               headingLevel: 1,
-              child: Text(title, style: CardStyles.heading(context)),
+              // Grown further, a one-word title breaks mid-word at 320 pt.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.6,
+                child: Text(title, style: CardStyles.heading(context)),
+              ),
             ),
           ),
           ...children,
@@ -239,6 +243,12 @@ class _CardRowState extends State<CardRow> {
       height: 1.2,
       color: colors.muted,
     );
+    // At accessibility text sizes the value goes under the label, as iOS's
+    // own rows do, since beside it the two would not fit a phone's width.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.5;
+    final Widget? value = widget.value == null
+        ? null
+        : DefaultTextStyle.merge(style: valueStyle, child: widget.value!);
     final Widget row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
@@ -268,16 +278,18 @@ class _CardRowState extends State<CardRow> {
                         style: valueStyle.copyWith(fontSize: 13),
                       ),
                     ),
+                  if (stacked && value != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: value,
+                    ),
                 ],
               ),
             ),
-            if (widget.value != null)
+            if (!stacked && value != null)
               Padding(
                 padding: const EdgeInsets.only(left: DialSpace.s),
-                child: DefaultTextStyle.merge(
-                  style: valueStyle,
-                  child: widget.value!,
-                ),
+                child: value,
               ),
             if (widget.glyph != null)
               Padding(

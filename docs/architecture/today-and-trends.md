@@ -24,7 +24,21 @@ it read on a 320 pt iPhone and at the largest text. `TrainScaffold.tabs` puts a 
 Below `trainWideFrom` (840 pt) they are a bar with Log in its middle, between Training and Food
 (`PlaceBar`, `lib/widgets/place_bar.dart`); from there a rail down the left (`PlaceRail`) with the Penchant menu over
 the places, Log under them and Settings at the foot: icons with their names at 80 pt wide, without them on a phone on
-its side, and in full at 196 pt from a 1100 pt window. The place shown is ink on `surface2`, since Train's pink belongs
+its side, and in full at 196 pt from a 1100 pt window. **Settings** has one way in: below 840 pt the gear
+(`SettingsGear`, `SettingsGear.openKey`) at the right of every place's top bar, Today's (`TodayHeader`) included, since
+the bar's slots are full; from 840 pt the rail's foot, which is on every place, and the top-bar gears go. The Penchant menu
+has neither Settings nor Habits: what it keeps is Insights, Search, Ask and Letter (each while on) and the sync line.
+`Settings` (`lib/settings.dart`, `/settings`) is one page of sections, each row opening a page
+or acting in place: Account; Habits (your habits, Reminder, Calendar tag suggestions on a Mac); Training, its pages
+listed in place (`trainingSettingsRows`: Kit and loads, Schedule, Units, Watch, During a session, About you, Programme,
+Start the programme again; `/train/settings` opens Settings); Food (`foodSettingsRows` in `lib/settings_food_rows.dart`, hidden while
+empty: Settings > Household joins there); Claude (Coach, `TrainCoachSettingsPage`, and Claude in your journal,
+`ClaudeSettingsPage`, `/settings/claude`); Privacy and data (export, report, backup, recovery key, sealing); App (App
+lock, Appearance, Reduce motion, About); Sign out. Account holds sign-in, profile and delete; export, backup and the
+recovery key are only under Privacy and data.
+Links elsewhere go straight to the section: the coach's "Coach settings" to Coach, Today's "Your days" to Schedule.
+`test/one_settings_render_test.dart` renders it and two sections, and fails on an overflow at 320 pt and 3.1x text.
+The place shown is ink on `surface2`, since Train's pink belongs
 to training. `trainPlaceProvider` holds the place and resets with the person. A place is built when first shown and then
 stays mounted offstage with its state and scroll, its tickers off and its focus excluded, so anything in one that must
 wait for the screen checks `TickerMode` as well as `ModalRoute.isCurrent` (the coach's voice and photo drops do). Today

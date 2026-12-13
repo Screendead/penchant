@@ -105,8 +105,8 @@ class AskPage extends ConsumerStatefulWidget {
   static const String hint = 'When was my last week without wine?';
   static const String followUpHint = 'Ask a follow-up';
   static const String off =
-      'Asking is off. Turn on “Ask your journal” in Settings to ask a '
-      'question about your habits.';
+      'Asking is off. Turn on “Ask your journal” in Settings › Claude in '
+      'your journal to ask a question about your habits.';
   static const String ask = 'Ask';
   static const String newQuestion = 'New question';
   static const String working = 'Reading the question…';

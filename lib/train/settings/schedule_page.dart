@@ -43,7 +43,7 @@ class TrainSchedulePage extends ConsumerWidget {
   const TrainSchedulePage({super.key});
 
   static const String title = 'Schedule';
-  static const String eyebrow = 'Train settings';
+  static const String eyebrow = 'Training';
   static const String timeLabel = 'Time';
   static const String lengthLabel = 'Length';
   static const String lengthUnit = 'min';

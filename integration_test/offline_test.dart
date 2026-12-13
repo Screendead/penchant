@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/firebase_init.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/vice_activity_history_page.dart';
@@ -63,7 +62,7 @@ void main() {
         find.text(PendingDayNote.text(3), skipOffstage: false),
       );
 
-      await openFromMenu(tester, Homepage.habitsItem);
+      await openHabits(tester);
       // count() runs only on the server; offline the row counts what this
       // device holds. Each row resolves on its own.
       await pumpUntil(

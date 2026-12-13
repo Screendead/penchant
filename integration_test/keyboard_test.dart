@@ -171,7 +171,7 @@ void main() {
     await tap(tester, panelsDone);
     await pumpUntil(tester, panels, present: false);
 
-    await openFromMenu(tester, Homepage.habitsItem);
+    await openHabits(tester);
     await tap(tester, find.byTooltip('Add habit'));
     await pumpUntil(tester, find.text('Add Habit'));
     final Finder cost = find.byKey(ViceForm.costKey);

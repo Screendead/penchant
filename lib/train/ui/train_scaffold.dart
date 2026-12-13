@@ -34,7 +34,8 @@ bool trainIsWide(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= trainWideFrom;
 
 // The frame of Training, Food and Coach inside the app's shell, which draws
-// the bar: the place's name and the gear for Train's settings, then [tabs]
+// the bar: the place's name and, below [trainWideFrom], the gear for
+// Settings (wider, it is at the foot of the rail), then [tabs]
 // where the place has views, over the content. Give [children] for a
 // scrolling page, or [body] for one that lays itself out (the chat).
 class TrainScaffold extends StatelessWidget {
@@ -59,7 +60,7 @@ class TrainScaffold extends StatelessWidget {
   // largest text they would take a third of a phone.
   final Widget? tabs;
 
-  static const String settingsLabel = 'Training settings';
+  static const String settingsLabel = 'Settings';
   static const double _maxContent = 1040;
 
   @override
@@ -95,11 +96,7 @@ class TrainScaffold extends StatelessWidget {
               ),
             ),
           ),
-          TrainRoundButton(
-            icon: const StrokeIcon(DialGlyph.gear),
-            tooltip: settingsLabel,
-            onPressed: onSettings,
-          ),
+          if (!trainIsWide(context)) SettingsGear(onPressed: onSettings),
         ],
       ),
     );
@@ -378,4 +375,22 @@ class TrainSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The gear at the right of each place's top bar below [trainWideFrom]: the
+/// way into Settings. Wider, the rail's foot holds it instead.
+class SettingsGear extends StatelessWidget {
+  const SettingsGear({super.key = openKey, required this.onPressed});
+
+  /// On the gear and on the rail's Settings: whichever is on screen.
+  static const Key openKey = ValueKey<String>('open-settings');
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TrainRoundButton(
+    icon: const StrokeIcon(DialGlyph.gear),
+    tooltip: TrainScaffold.settingsLabel,
+    onPressed: onPressed,
+  );
 }
