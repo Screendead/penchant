@@ -6,6 +6,7 @@
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 
 enum MealSlot {
   breakfast,
@@ -39,7 +40,9 @@ abstract final class PlanBounds {
   static const int avoidMax = 40;
   static const int maxDays = 7;
   static const int maxMeals = 8;
-  static const int maxServings = 12;
+  // A week's breakfast for two makes 14 (household trial, 2026-12-13).
+  static const int maxServings = 24;
+  static const int maxPortion = 12;
   static const int maxMinutes = 240;
   static const int maxIngredients = 15;
   static const double maxIngredientAmount = 5000;
@@ -59,7 +62,7 @@ const List<String> _whoKeys = <String>[youKey, partnerKey];
 /// A household plan's servings for one person: 0 (they do not eat it) to
 /// 12, in quarters.
 double? servingsIn(Object? v) {
-  if (v is! num || !v.isFinite || v < 0 || v > PlanBounds.maxServings) {
+  if (v is! num || !v.isFinite || v < 0 || v > PlanBounds.maxPortion) {
     return null;
   }
   return (v * 4 - (v * 4).round()).abs() < 1e-9 ? v.toDouble() : null;
@@ -818,10 +821,18 @@ class LoggedMealPlan {
     required this.id,
     required this.createdAt,
     this.rev,
+    this.storedTicks,
   });
 
   final MealPlan plan;
   final String id;
+
+  /// The document's `ticks` as stored, whichever plan they were for.
+  final ShoppingTicks? storedTicks;
+
+  /// The shopping list's ticks for this plan: none once a later plan
+  /// replaced the one they were for.
+  ShoppingTicks get ticks => ShoppingTicks.of(storedTicks, plan.at);
 
   /// The plaintext time: its Monday's local midnight.
   final DateTime createdAt;

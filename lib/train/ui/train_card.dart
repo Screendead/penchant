@@ -215,6 +215,9 @@ class TrainInboxRow extends StatelessWidget {
     // Past 1.3 times the text size the action's word goes under the text,
     // which then has the row's width.
     final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    // Past twice the text size the disc gives its width to the text, which
+    // would otherwise break inside words at 320 pt.
+    final bool bare = MediaQuery.textScalerOf(context).scale(1) > 2;
     final Widget word = Text(
       action ?? '',
       style: DialTypeScale.label.copyWith(
@@ -232,25 +235,27 @@ class TrainInboxRow extends StatelessWidget {
         ),
         child: Row(
           children: <Widget>[
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: hue?.wash ?? dial.surface2,
-                shape: BoxShape.circle,
-              ),
-              child: SizedBox.square(
-                dimension: 40,
-                child: Center(
-                  child: IconTheme.merge(
-                    data: IconThemeData(
-                      color: hue?.ink ?? scheme.onSurface,
-                      size: 20,
+            if (!bare) ...<Widget>[
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: hue?.wash ?? dial.surface2,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: IconTheme.merge(
+                      data: IconThemeData(
+                        color: hue?.ink ?? scheme.onSurface,
+                        size: 20,
+                      ),
+                      child: icon,
                     ),
-                    child: icon,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

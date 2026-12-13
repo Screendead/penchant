@@ -7,6 +7,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 
 /// How an amount is counted: tsp and tbsp together, in tsp.
 enum ShopMeasure {
@@ -57,8 +58,17 @@ class ShoppingLine {
 
   double get toBuy => need - have > 0 ? need - have : 0;
 
-  /// Covered, as far as the list can tell, but worth a look.
-  bool get check => held != null;
+  /// [shopLineKey] of this line.
+  String get key => shopLineKey(name, measure.name);
+
+  /// What a tick adds to the kitchen: what is left to buy, a count whole; or
+  /// for a line the kitchen holds unmeasured, what the meals need; nothing
+  /// measured for a spoon.
+  double? get tickAmount => switch (measure) {
+    ShopMeasure.spoon => null,
+    ShopMeasure.item => (held == null ? toBuy : need).ceilToDouble(),
+    _ => held == null ? toBuy : need,
+  };
 
   /// [toBuy] in its unit: "400 g", "1.2 kg", "2", "1 tbsp"; a count whole,
   /// since half an onion is bought as one.
@@ -98,17 +108,20 @@ class ShoppingList {
 
   bool get isEmpty => buy.isEmpty && check.isEmpty;
 
-  /// The list as plain text for the share sheet.
-  String shareText() {
+  /// The list as plain text for the share sheet, less the lines [ticks]
+  /// holds as bought.
+  String shareText([ShoppingTicks? ticks]) {
     final String week = DateFormat.MMMd(formatLocale).format(from);
+    bool left(ShoppingLine l) => !(ticks?.ticked(l.key) ?? false);
+    final List<ShoppingLine> toCheck = check.where(left).toList();
     return <String>[
       'Shopping for meals from $week',
       '',
-      for (final ShoppingLine l in buy) l.shareWords,
-      if (check.isNotEmpty) ...<String>[
+      for (final ShoppingLine l in buy.where(left)) l.shareWords,
+      if (toCheck.isNotEmpty) ...<String>[
         '',
         'Check there is enough:',
-        for (final ShoppingLine l in check) l.name,
+        for (final ShoppingLine l in toCheck) l.name,
       ],
     ].join('\n').trim();
   }
@@ -204,23 +217,27 @@ ShoppingList shoppingList(
     );
     if (have >= e.value.need) {
       covered++;
-    } else if (items.isNotEmpty &&
-        (unit == null ||
-            have == 0 && items.every((KitchenItem k) => k.unit != unit))) {
-      // A spoonful of something the kitchen holds at all is in; an item
-      // held with no amount, or in another unit, cannot be counted against.
-      if (measure == ShopMeasure.spoon) {
+    } else if (measure == ShopMeasure.spoon) {
+      // A spoonful is a staple: in when the kitchen holds it at all, else
+      // worth a look, never a thing to buy by the teaspoon.
+      if (items.isNotEmpty) {
         covered++;
       } else {
-        check.add(
-          ShoppingLine(
-            name: line.name,
-            measure: measure,
-            need: line.need,
-            held: items.map(kitchenAmountWords).join(', '),
-          ),
-        );
+        check.add(line);
       }
+    } else if (items.isNotEmpty &&
+        have == 0 &&
+        items.every((KitchenItem k) => k.unit != unit)) {
+      // An item held with no amount, or in another unit, cannot be counted
+      // against.
+      check.add(
+        ShoppingLine(
+          name: line.name,
+          measure: measure,
+          need: line.need,
+          held: items.map(kitchenAmountWords).join(', '),
+        ),
+      );
     } else {
       buy.add(line);
     }

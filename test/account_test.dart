@@ -431,7 +431,8 @@ void main() {
             (id: 'a1', data: <String, dynamic>{'viceID': 'v1', 'quantity': 2}),
           ],
         );
-      await _pump(tester, account, const AccountSettings(), share: share);
+      await _pump(tester, account, const Settings(), share: share);
+      await tester.scrollUntilVisible(find.text(AccountCopy.exportTitle), 200);
       await _tapText(tester, AccountCopy.exportTitle);
 
       expect(account.ops, <String>['fetchData']);

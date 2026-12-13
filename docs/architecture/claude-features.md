@@ -1,5 +1,8 @@
 # Claude features: note reader, follow-up, older notes, tag tidy, weekly words, letter, say it, working screen
 
+Every journal feature's switch below is on Settings > Claude in your journal (`ClaudeSettingsPage`,
+`/settings/claude`); "Settings' row" means a row there.
+
 **Note reader** (`lib/notes/`, off by default; Settings' "Suggest tags from notes", per device, `NoteReaderSetting`,
 which says first what is sent). `noteReaderProvider` is null unless that switch is on, a user is signed in and the
 build is not an emulator build. It calls the callable function `readNote` (cloud_functions) with the note's text

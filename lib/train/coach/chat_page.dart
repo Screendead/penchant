@@ -48,7 +48,8 @@ import 'package:tracker/train/photos/photo_view.dart';
 import 'package:tracker/train/photos/photo_viewer.dart';
 import 'package:tracker/train/programme.dart' show variantName;
 import 'package:tracker/train/progress/session_detail_page.dart';
-import 'package:tracker/train/settings/train_settings_page.dart';
+import 'package:tracker/train/settings/coach_settings_page.dart';
+import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/train_words.dart'
     show commitmentByWords, weekWords;
@@ -2272,11 +2273,8 @@ class _CoachOff extends StatelessWidget {
           TrainButton(
             label: 'Coach settings',
             kind: TrainButtonKind.quiet,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const TrainSettingsPage(),
-              ),
-            ),
+            onPressed: () =>
+                pushSettings<void>(context, const TrainCoachSettingsPage()),
           ),
         ],
       ),
@@ -2382,10 +2380,9 @@ class _Side extends StatelessWidget {
                     kind: TrainButtonKind.quiet,
                     expand: false,
                     flush: true,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const TrainSettingsPage(),
-                      ),
+                    onPressed: () => pushSettings<void>(
+                      context,
+                      const TrainCoachSettingsPage(),
                     ),
                   ),
                 ),

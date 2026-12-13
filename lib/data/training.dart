@@ -5,6 +5,7 @@ import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/kitchen/supermarket.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart' show programmeWeeks;
@@ -42,6 +43,7 @@ const String kitField = 'kit';
 const String householdNameField = 'householdName';
 const String householdUnsharedField = 'householdUnshared';
 const String householdSharesSeenField = 'householdSharesSeen';
+const String supermarketField = 'supermarket';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -123,6 +125,7 @@ Map<String, Object?> trainingProfileContent(
     ],
   if (p.householdSharesSeen > 0)
     householdSharesSeenField: p.householdSharesSeen,
+  supermarketField: ?p.supermarket?.name,
 };
 
 /// Never throws. Null when the start day or the birth year will not read:
@@ -184,6 +187,7 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
       content[householdUnsharedField],
     ),
     householdSharesSeen: _intIn(content[householdSharesSeenField], 0, 100) ?? 0,
+    supermarket: Supermarket.read(content[supermarketField]),
   );
 }
 

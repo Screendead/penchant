@@ -22,7 +22,7 @@ const MAX_INGREDIENT = 5000;
 const PER_MAX = { kcal: 2500, proteinG: 300, carbG: 500, fatG: 300, fibreG: 100 };
 const PLAN = {
   minKcal: 1200, maxKcal: 6000, why: 400, offTarget: 200, maxAvoid: 20, avoidMin: 2, avoidMax: 40, maxDays: 7,
-  maxMeals: 8, maxServings: 12, maxMinutes: 240, maxIngredients: 15, minSteps: 3, maxSteps: 6, step: 200,
+  maxMeals: 8, maxServings: 24, maxPortion: 12, maxMinutes: 240, maxIngredients: 15, minSteps: 3, maxSteps: 6, step: 200,
 };
 // i<n> in a kitchen of one, k<n> in a household's.
 const ITEM_ID = /^[ik]\d{1,5}$/;
@@ -103,7 +103,7 @@ function ingredientReads(i) {
 
 // A household plan's servings for one person: 0 (they do not eat it) to 12,
 // in quarters.
-const servingsReads = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= PLAN.maxServings &&
+const servingsReads = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= PLAN.maxPortion &&
   Math.abs(v * 4 - Math.round(v * 4)) < 1e-9;
 const figureReads = (v, max) => v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max);
 
@@ -168,7 +168,7 @@ function planShapeHint(a) {
       if (mealReads(m)) continue;
       const name = isObject(m) && typeof m.name === 'string' ? m.name : 'a meal';
       if (isObject(m) && m.portions !== undefined && !portionsReads(m.portions)) {
-        return `${name} on ${day}: portions is {you: {servings}, partner: {servings}}, each 0 to ${PLAN.maxServings} in quarters (0.25, 0.5, 0.75, 1, 1.25...)`;
+        return `${name} on ${day}: portions is {you: {servings}, partner: {servings}}, each 0 to ${PLAN.maxPortion} in quarters (0.25, 0.5, 0.75, 1, 1.25...)`;
       }
       if (isObject(m) && m.leftover != null && m.cook !== undefined) return `${name} on ${day}: a leftover takes no cook`;
       if (isObject(m) && m.cook !== undefined && !COOKS.includes(m.cook)) return `${name} on ${day}: cook is you, partner or both`;

@@ -35,6 +35,9 @@ import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/intake_bank.dart' show intakeNumber;
 import 'package:tracker/train/coach/kitchen_apply.dart' show HouseholdTurn;
+import 'package:tracker/formats.dart' show deviceCurrency;
+import 'package:tracker/train/food/spend/food_spend.dart';
+import 'package:tracker/train/food/spend/food_spend_store.dart';
 import 'package:tracker/train/kitchen/coach_kitchen.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -391,6 +394,11 @@ class CoachTalk {
       mealPlansProvider,
       wait: mealsWait,
     );
+    final List<LoggedFoodSpend>? shops = await settledValue(
+      ref,
+      foodSpendProvider,
+      wait: mealsWait,
+    );
     final NutritionGuide guide = nutritionFor(
       profile,
       intake: state.intake,
@@ -508,6 +516,14 @@ class CoachTalk {
             ),
       kitchen: kitchenJson,
       household: householdJson,
+      spend: shops == null
+          ? null
+          : coachSpendJson(
+              shops,
+              today: now,
+              fallbackCurrency: deviceCurrency(),
+              budget: ref.read(weeklyFoodBudgetProvider),
+            ),
     );
     // The checks read the kitchen as the request told it.
     final KitchenContext? kitchen = KitchenContext.fromJson(

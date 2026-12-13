@@ -483,6 +483,16 @@ function healthWords(h) {
   ])]);
 }
 
+// What they spent on food shopping, by week (train7).
+function spendWords(spend) {
+  if (spend == null) return null;
+  return block(`Food shopping spend in ${spend.currency}, background for meal plans and shopping; never reproach them for it`, [
+    spend.weeks.length > 0 && `By the week's Monday: ${series(spend.weeks, 'weekStart', 'total')}`,
+    spend.thisWeek != null && `This week so far: ${spend.thisWeek}`,
+    spend.budget != null && `Their weekly budget: ${spend.budget}`,
+  ]);
+}
+
 // Weigh-ins they logged and body fat, always an estimate (training.md,
 // "Weigh-ins").
 function bodyWords(body, today) {
@@ -577,6 +587,7 @@ function state(input) {
     healthWords(input.health),
     bodyWords(input.body, today),
     kitchenBrief(kitchenView(input), today),
+    spendWords(input.spend),
     block('Workouts outside the plan, not yet credited', workouts.map(workoutWords)),
     habitWords(input),
     block('What Insights found in their own data (associations: use them plainly, never as more than they say)',

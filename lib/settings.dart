@@ -1,43 +1,42 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tracker/account/account.dart';
 import 'package:tracker/account/account_copy.dart';
 import 'package:tracker/account/auth_errors.dart';
 import 'package:tracker/account/export_action.dart';
-import 'package:tracker/report/report_page.dart';
+import 'package:tracker/account/sign_out.dart';
+import 'package:tracker/account_settings.dart';
 import 'package:tracker/app_lock/app_lock.dart';
 import 'package:tracker/app_lock/device_auth.dart';
 import 'package:tracker/appearance_settings.dart';
-import 'package:tracker/account/sign_out.dart';
+import 'package:tracker/backup/backup_page.dart';
+import 'package:tracker/claude/claude_settings_page.dart';
+import 'package:tracker/crypto/e2ee_enabled.dart';
 import 'package:tracker/crypto/plaintext_migration.dart';
-import 'package:tracker/errors/report_error.dart';
-import 'package:tracker/insights/calendar_source.dart';
-import 'package:tracker/providers/mac_calendar_provider.dart';
-import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/journal_key/recovery_key_screens.dart';
+import 'package:tracker/manage_data.dart';
+import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/appearance_provider.dart';
-import 'package:tracker/providers/reduce_motion_provider.dart';
-import 'package:tracker/notes/note_reader_setting.dart';
-import 'package:tracker/notes/older_notes_page.dart';
-import 'package:tracker/notes/tag_tidy_page.dart';
-import 'package:tracker/notes/follow_up_setting.dart';
-import 'package:tracker/insights/weekly_words_setting.dart';
-import 'package:tracker/analyst/analyst_setting.dart';
-import 'package:tracker/ask/ask_journal_setting.dart';
-import 'package:tracker/letter/letter_setting.dart';
-import 'package:tracker/reduce_motion_settings.dart';
+import 'package:tracker/providers/mac_calendar_provider.dart';
 import 'package:tracker/providers/package_info_provider.dart';
+import 'package:tracker/providers/reduce_motion_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/reduce_motion_settings.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart';
-import 'package:tracker/claude/claude_working_gallery.dart';
-import 'package:tracker/firebase_init.dart';
-import 'package:tracker/say_it/entry_reader.dart';
-import 'package:tracker/say_it/say_it_setting.dart';
-import 'package:tracker/train/train_page.dart';
+import 'package:tracker/report/report_page.dart';
+import 'package:tracker/settings_food_rows.dart';
+import 'package:tracker/train/model.dart';
+import 'package:tracker/train/settings/coach_settings_page.dart';
+import 'package:tracker/train/settings/settings_widgets.dart';
+import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 // Nothing signs a guest back in, so signing out erases their journal rather
@@ -76,7 +75,22 @@ class Settings extends ConsumerStatefulWidget {
       'Set a passcode on this device to use App lock.';
   static const String lockNotConfirmed = 'App lock stays off.';
 
-  static const String trainingLabel = 'Training';
+  static const String route = '/settings';
+  static const String title = 'Settings';
+  static const String accountLabel = 'Account';
+  static const String habitsSection = 'Habits';
+  static const String habitsLabel = 'Your habits';
+  static const String reminderLabel = 'Reminder';
+  static const String trainingSection = 'Training';
+  static const String foodSection = 'Food';
+  static const String claudeSection = 'Claude';
+  static const String coachLabel = 'Coach';
+  static const String coachSubtitle =
+      'Whether it runs your plan, and what it sees';
+  static const String dataSection = 'Privacy and data';
+  static const String dataFoot =
+      'Delete your account and journal under Account.';
+  static const String appSection = 'App';
 
   static const String calendarLabel = 'Suggest tags from Calendar';
   static const String calendarBody =
@@ -297,21 +311,86 @@ class _SettingsState extends ConsumerState<Settings> {
       ref.watch(plaintextMigrationProvider),
     );
     final NudgeSettings nudge = ref.watch(dailyNudgeProvider);
+    final bool e2ee = ref.watch(e2eeEnabledProvider);
+    final List<Widget> food = foodSettingsRows(context, ref);
+    void open(String route) => Navigator.of(context).pushNamed(route);
     return CardPage(
-      title: 'Settings',
+      title: Settings.title,
       children: <Widget>[
         DialCard(
           children: <Widget>[
             CardRow(
-              label: 'Account',
+              label: Settings.accountLabel,
               value: email == null || email.isEmpty
                   ? null
                   : Text(email, overflow: TextOverflow.ellipsis),
               glyph: DialGlyph.right,
-              onTap: () {
-                Navigator.of(context).pushNamed('/settings/account');
-              },
+              onTap: () => open(AccountSettings.route),
             ),
+          ],
+        ),
+        const CardSectionLabel(Settings.habitsSection),
+        DialCard(
+          top: 0,
+          children: <Widget>[
+            CardRow(
+              label: Settings.habitsLabel,
+              glyph: DialGlyph.right,
+              onTap: () => open(ManageData.route),
+            ),
+            CardRow(
+              label: Settings.reminderLabel,
+              value: Text(
+                nudge.enabled ? nudgeTimeLabel(context, nudge.time) : 'Off',
+              ),
+              glyph: DialGlyph.right,
+              onTap: () => open(ReminderSettings.route),
+            ),
+            if (defaultTargetPlatform == TargetPlatform.macOS) _calendarRow(),
+          ],
+        ),
+        const CardSectionLabel(Settings.trainingSection),
+        DialCard(
+          top: 0,
+          children: switch (ref.watch(trainingProfileProvider)) {
+            AsyncData<TrainingProfile?>(value: final TrainingProfile p) =>
+              trainingSettingsRows(context, ref, p),
+            AsyncData<TrainingProfile?>() => const <Widget>[
+              CardRow(label: TrainSettingsPage.noProfile),
+            ],
+            AsyncError<TrainingProfile?>() => const <Widget>[
+              CardRow(label: TrainSettingsPage.loadFailed),
+            ],
+            _ => const <Widget>[CardRow(label: Settings.trainingSection)],
+          },
+        ),
+        if (food.isNotEmpty) ...<Widget>[
+          const CardSectionLabel(Settings.foodSection),
+          DialCard(top: 0, children: food),
+        ],
+        const CardSectionLabel(Settings.claudeSection),
+        DialCard(
+          top: 0,
+          children: <Widget>[
+            CardRow(
+              label: Settings.coachLabel,
+              subtitle: Settings.coachSubtitle,
+              glyph: DialGlyph.right,
+              onTap: () =>
+                  pushSettings<void>(context, const TrainCoachSettingsPage()),
+            ),
+            CardRow(
+              label: ClaudeSettingsPage.title,
+              subtitle: ClaudeSettingsPage.rowValue,
+              glyph: DialGlyph.right,
+              onTap: () => open(ClaudeSettingsPage.route),
+            ),
+          ],
+        ),
+        const CardSectionLabel(Settings.dataSection),
+        DialCard(
+          top: 0,
+          children: <Widget>[
             CardRow(
               key: _exportRow,
               label: AccountCopy.exportTitle,
@@ -330,52 +409,42 @@ class _SettingsState extends ConsumerState<Settings> {
               label: ReportOptionsPage.settingsLabel,
               value: const Text(ReportOptionsPage.settingsValue),
               glyph: DialGlyph.right,
-              onTap: () {
-                Navigator.of(context).pushNamed(ReportOptionsPage.route);
-              },
+              onTap: () => open(ReportOptionsPage.route),
             ),
+            if (e2ee)
+              CardRow(
+                label: BackupCopy.settingsRow,
+                glyph: DialGlyph.right,
+                onTap: () => open(BackupPage.route),
+              ),
+            if (e2ee)
+              CardRow(
+                label: RecoveryKeyCopy.settingsRow,
+                glyph: DialGlyph.right,
+                onTap: () => open(RecoveryKeyPage.route),
+              ),
+            if (sealing != null)
+              CardRow(label: 'Encryption', value: Text(sealing)),
           ],
         ),
-        const CardSectionLabel('App'),
+        const CardFoot(Settings.dataFoot),
+        const CardSectionLabel(Settings.appSection),
         DialCard(
           top: 0,
           children: <Widget>[
+            _lockRow(),
             CardRow(
               label: 'Appearance',
               value: Text(appearanceLabel(ref.watch(appearanceProvider))),
               glyph: DialGlyph.right,
-              onTap: () {
-                Navigator.of(context).pushNamed(AppearanceSettings.route);
-              },
+              onTap: () => open(AppearanceSettings.route),
             ),
             CardRow(
               label: 'Reduce motion',
               value: Text(motionRowValue(ref.watch(reduceMotionProvider))),
               glyph: DialGlyph.right,
-              onTap: () {
-                Navigator.of(context).pushNamed(ReduceMotionSettings.route);
-              },
+              onTap: () => open(ReduceMotionSettings.route),
             ),
-            _lockRow(),
-            if (defaultTargetPlatform == TargetPlatform.macOS) _calendarRow(),
-            CardRow(
-              label: Settings.trainingLabel,
-              glyph: DialGlyph.right,
-              onTap: () =>
-                  Navigator.of(context).pushNamed(TrainPage.settingsRoute),
-            ),
-            CardRow(
-              label: 'Reminder',
-              value: Text(
-                nudge.enabled ? nudgeTimeLabel(context, nudge.time) : 'Off',
-              ),
-              glyph: DialGlyph.right,
-              onTap: () {
-                Navigator.of(context).pushNamed(ReminderSettings.route);
-              },
-            ),
-            if (sealing != null)
-              CardRow(label: 'Encryption', value: Text(sealing)),
             CardRow(
               label: 'About',
               value: version == null
@@ -399,33 +468,6 @@ class _SettingsState extends ConsumerState<Settings> {
             ),
           ],
         ),
-        const CardSectionLabel('Claude'),
-        const DialCard(
-          top: 0,
-          children: <Widget>[
-            NoteReaderSetting(),
-            FollowUpSetting(),
-            OlderNotesRow(),
-            TagTidyRow(),
-            WeeklyWordsSetting(),
-            AskJournalSetting(),
-            AnalystSetting(),
-            LetterSetting(),
-            EntryReadingSetting(EntryMode.now),
-            EntryReadingSetting(EntryMode.days),
-          ],
-        ),
-        if (useFirebaseEmulators)
-          DialCard(
-            children: <Widget>[
-              CardRow(
-                label: ClaudeWorkingGallery.title,
-                glyph: DialGlyph.right,
-                onTap: () =>
-                    Navigator.of(context).pushNamed(ClaudeWorkingGallery.route),
-              ),
-            ],
-          ),
         DialCard(
           top: DialSpace.xl,
           children: <Widget>[

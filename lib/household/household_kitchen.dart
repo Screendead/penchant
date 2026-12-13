@@ -26,6 +26,7 @@ import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
@@ -237,6 +238,12 @@ class HouseholdMealPlanStore implements MealPlanStore {
       op: base == null ? WriteOp.create : WriteOp.update,
     );
   }
+
+  // The household rules let a plan change only with its rev; ticks there
+  // need a ticks-only update that skips the rev (docs/fitness/coach-kitchen.md).
+  @override
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) async =>
+      throw const CoachStateRefused('household_ticks');
 }
 
 /// The stores while the household is loading or its key will not open
@@ -266,6 +273,9 @@ class UnavailableKitchenStore implements KitchenStore, MealPlanStore {
 
   @override
   Future<SentWrite> write(String uid, Object change) async =>
+      throw const CoachStateRefused('no_key');
+  @override
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) async =>
       throw const CoachStateRefused('no_key');
 }
 

@@ -382,7 +382,7 @@ void main() {
     for (final (String name, String route, String shows) in [
       ('Today', '/', 'Today'),
       ('Manage Data', '/manage-data', 'Sweets'),
-      ('Settings', '/settings', 'About'),
+      ('Settings', '/settings', 'Your habits'),
       ('Account Settings', '/settings/account', 'someone@example.com'),
       ('Add Habit', '/vices/add', 'Unit'),
       ('Edit Habit', '/vices/coffee/edit', 'Coffee'),

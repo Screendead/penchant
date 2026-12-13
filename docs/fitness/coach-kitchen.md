@@ -20,7 +20,15 @@ The app sends the capability `train7` beside `train4` and `train6`. Without it t
   holds it), steps, time and figures per serving. "Log this" opens the coach's composer prefilled ("I had ... from my
   plan"), so the one way to log stays the one way; the coach logs the meal and takes what it used out of the kitchen.
 - **Shopping list** (`/train/shopping`): what the plan's meals from today to the week's end need, less what the
-  kitchen holds, with Share (the system share sheet, plain text).
+  kitchen holds, with Share (the system share sheet, plain text, leaving out lines ticked as bought). A spoonful (tsp
+  or tbsp) is never to buy: it is in when the kitchen holds that name at all, else under "Check there is enough".
+  Each line has a tick (Ticks, below). With a supermarket chosen ("Your supermarket" in Settings > Food, or from the
+  list's foot, "Supermarket: <name> · Change"), each line also gets a link to that shop's own product search for the name
+  (`lib/train/kitchen/supermarket.dart`), opened with url_launcher as an external application, so a universal link
+  reaches the shop's app when installed, else the browser. The choice is the training profile's sealed `supermarket`
+  (a name from the list, or absent for none). Tesco, Sainsbury's, Asda, Morrisons, Ocado, Waitrose, Aldi, Lidl,
+  Iceland and M&S, each URL checked live in a browser on 2026-12-13; Co-op is left out, having no product search to
+  link to. Share is unchanged.
 
 ## The intake
 
@@ -72,7 +80,7 @@ out, 105 s for the turn). The callable allows 260 s; the device matches the same
 
 A **meal** is cooked, `{slot, time?, name, servings, per, minutes, ingredients, steps}`, or eaten from one cooked
 earlier in the same plan, `{slot, time?, name, leftover: day}`. `slot` is breakfast, lunch, dinner or snack; `time`
-HH:mm; `name` 1-60; `servings` 1-12, what the recipe makes; `per`, the figures for one serving, `kcal` 0-2500,
+HH:mm; `name` 1-60; `servings` 1-24, what the recipe makes (a week of one breakfast for two makes 14); `per`, the figures for one serving, `kcal` 0-2500,
 `proteinG` 0-300, `carbG` 0-500, `fatG` 0-300, `fibreG` 0-100, all five; `minutes` 0-240, active time; `ingredients`
 1-15 of `{name 1-60, amount above 0 to 5000, unit g | ml | item | tsp | tbsp}` for the whole recipe; `steps` 3-6, each
 1-200 characters, one line. A leftover meal takes its source's `per`.
@@ -113,6 +121,31 @@ more than which week it is for; `sealed` is `MealPlan {v: 1, weekStart, kcal, wh
 (`lib/train/kitchen/meal_plan.dart`) under `sealFile`, at most 262144 + 29 bytes. Update changes `sealed` alone. Read by
 `ownerID` with `createdAt` from last week's Monday, newest first (index `ownerID` ascending, `createdAt`
 descending). Where two documents hold one week, the one with the later `at` is the plan.
+
+### Ticks
+
+A plan document may also hold `ticks`, the shopping list's ticks: `ShoppingTicks {v: 1, planAt, lines: {"<name as
+sameName reads it>|<g | ml | item | spoon>": {item, added?, unit?}}}` (`lib/train/kitchen/shopping_ticks.dart`, the
+only guard) under `sealFile` with the context `mealPlans/{id}/ticks`, so it never opens as the plan or the plan as it;
+at most 65536 + 29 bytes and 400 lines. Only an update writes it, a plain `update` of `ticks` alone
+(`MealPlanStore.writeTicks`), so it queues offline like the kitchen writes and survives the app closing in Firestore's
+cache (firebase.google.com/docs/firestore/manage-data/enable-offline). The rules allow an update to change `sealed`,
+`ticks` or both (firebase.google.com/docs/firestore/security/rules-fields); create never takes it, so restore drops it.
+
+- **Ticking** a line puts it in the kitchen: what is left to buy (a count whole), or what the meals need when the
+  kitchen holds the name unmeasured, added to the item holding that name in that unit, else a new item (`via: person`,
+  in the place the name is kept, or the cupboard); a spoonful adds a new item holding "some". The tick records the item
+  and the amount. **Unticking** takes that amount back off the item, removing it when nothing is left; an item since
+  removed, or changed to another unit, is left as it is.
+- The list is worked out from the kitchen as it was before the ticks (`kitchenBeforeTicks`), so a ticked line keeps
+  its place and amount rather than turning into "in your kitchen".
+- **Reset.** `planAt` is the `at` of the plan the ticks were made on. A plan set in its place (a new `at`, same
+  document) reads as having none, as do ticks a queued write lands on a newer plan.
+- Ticks live with the plan, not in a document of their own, so they need nothing more in `ownedCollections`, deletion
+  or the orphan sweep, and a household sharing the plan shares its ticks. A household's plan writes are rev-checked
+  transactions, which fail offline (firebase.google.com/docs/firestore/manage-data/transactions); its rules must let an
+  update that changes `ticks` alone skip the `rev` bump, so ticking stays a plain queued write. Two phones ticking
+  offline then last-write-wins on the whole field.
 
 Quantities are sealed too: what is in someone's fridge and what they plan to eat say as much as what they ate. Both
 are in `Account.ownedCollections` and `OWNED_COLLECTIONS`, so backup, restore, export, deletion and the orphan sweep
@@ -180,8 +213,11 @@ summary: {name? <=40, diet?: {way?, pattern?, meals?, avoid? <=300}, targets?: {
 
 The server answers an accepted household plan with each person's day totals, and a refused one's shape with the first
 part out of bounds (`planShapeHint`), so a 240 s turn fixes it in one more call. A household plan's ask gets 20000
-tokens (`HOUSEHOLD_PLAN_MAX_TOKENS`): in a trial (2026-12-13) the first call of a two-person week took about 140 s and
-15600 tokens, under 10000 characters of it the plan, so the turn's 240 s survive at most two refusals.
+tokens (`HOUSEHOLD_PLAN_MAX_TOKENS`): in three trials (2026-12-13) the first call of a two-person week ran out at
+16000, then took 141 s and 15600 tokens, then 175 s and 18400, under 10000 characters of it the plan, so the turn's
+240 s survive one refusal at most. In the last, the coach planned from both summaries (the partner's kcal, their
+allergy as an avoid term, the mushrooms they dislike stirred into the other's portions only), but its fixed plan was
+refused by 1 g of the partner's fat and the turn ran out of time before a third call.
 
 The coach's writes in a household carry the `rev` each item and plan was read at (`KitchenWrite.baseRev`,
 `MealPlanWrite.baseRev`), and one reply writes each document once (`KitchenLog._write` folds an add and a use of one

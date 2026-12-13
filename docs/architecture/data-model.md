@@ -167,7 +167,8 @@ the time inside, so the app reads every weigh-in by `ownerID` alone (no composit
 by itself, firebase.google.com/docs/firestore/query-data/index-overview) and sorts by the sealed time; nothing windows
 or orders on `createdAt`. `kitchenItems` and `mealPlans` (round 28; `docs/fitness/coach-kitchen.md`) are born sealed in
 the file envelope with plaintext `ownerID` and `createdAt` only, at most 4 KiB an item and 256 KiB a plan, an update
-changing `sealed` alone; quantities are sealed too. The kitchen is read whole by `ownerID`; a plan's `createdAt` is its
+changing `sealed` alone (a plan's may also change `ticks`, the shopping list's ticks in a second envelope of at most
+64 KiB, never set on create); quantities are sealed too. The kitchen is read whole by `ownerID`; a plan's `createdAt` is its
 Monday's local midnight, and the plans are read by `ownerID` with `createdAt` from last week's Monday, newest first: an
 equality and a range on two fields need a composite index (`mealPlans`: `ownerID` asc, `createdAt` desc;
 firebase.google.com/docs/firestore/query-data/index-overview). The rules let only the owner read, and the query's
@@ -192,3 +193,12 @@ set is checked against the rules' lists by `test/household/household_fields_test
 (uid to servings, quarters) and `made` (`{at, by}`, the cooked mark); a summary's body is `HouseholdSummary` (name,
 diet, targets, cooking, the last 48 hours of uses, the switches' words; `docs/fitness/coach-kitchen.md`). A cooked mark
 changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeAll`, at most 16 documents).
+
+**Food spend** (round 29; `training.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
+file envelope, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an update changes `sealed` alone. Inside:
+the shop's own time, the total (0.01 to 10,000, two places), an ISO 4217 currency code (a new shop takes the latest
+shop's, else the device region's, `deviceCurrency`), an optional shop name (60 characters) and note (200), and `via`,
+`typed` or `receipt` (`lib/train/food/spend/food_spend.dart`, the only guard). Like weigh-ins it is read whole by
+`ownerID` and sorted by the sealed time, so it needs no index and no plaintext day. A week's total sums only the shops in
+the latest shop's currency; others are named under the totals and counted in none. Owner only: no household shares it
+yet.

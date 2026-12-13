@@ -268,6 +268,7 @@ class FirestoreCoachStore implements CoachStore {
     await _forgetAll(kitchenItemsCollection, uid, page: 400);
     // Up to 256 KiB each.
     await _forgetAll(mealPlansCollection, uid, page: 30);
+    await _forgetAll(foodSpendCollection, uid, page: 400);
     await _forgetAll(coachPhotosCollection, uid, page: Account.photoPageSize);
   }
 

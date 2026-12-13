@@ -91,7 +91,8 @@ it (`coach-food-photos.md`, "Supplements"); `train6` is weigh-ins and the intake
 `log_habit` actions, refused as `needs_update` without it, whose tools only an app with `train4` and `train6` is given
 (`TOOLS6`). `train7` is the kitchen and the week's meals (`coach-kitchen.md`): the request's `kitchen` (refused whole
 without it) and the `kitchen_set`, `kitchen_add`, `kitchen_use` and `set_meal_plan` actions, refused as `needs_update`
-without it, whose tools only an app with `train4`, `train6` and `train7` is given (`TOOLS7`).
+without it, whose tools only an app with `train4`, `train6` and `train7` is given (`TOOLS7`), and the request's `spend` (refused
+whole without it).
 
 ## Variant ids and the menu
 
@@ -182,6 +183,8 @@ given when the session is placed, unique on its day, and never reused.
   is the load of one implement. When `profile.loads` holds that item's list, `kg` must be in it (within 0.005), else
   `load` with the two nearest in the hint ("Goblet squat: 8 kg is not a load the kit makes; nearest 7.5 or 10 kg").
   `adjust_dose` takes `kg` too; it is checked against the step itself when the request holds the session.
+  Only a load the call sets is checked, on the server and the device alike: a load already in the plan that the kit
+  cannot make (planned before the kit changed) refuses no change to another step, nor one leaving `kg` out.
 - **In a session** (`SessionRun`, `lib/train/player/session_run.dart`) a set's load steps through the item's list
   (2.5 kg or 5 lb steps when there is none), starting at the step's `kg`, else the last logged load for the variant,
   either moved to the nearest in the list (a step planned before the kit changed may hold a load it cannot make). The player Start opens today does not use it yet and steps 2.5 kg or 5 lb from the
@@ -342,6 +345,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `menu` | as above |
 | `body` (`train6`) | the weigh-ins as Train holds them: `weighIns`, the latest 8 `{at: "yyyy-MM-ddTHH:mm", kg, waistCm?, neckCm?, hipsCm?}` newest first; `weeks`, up to 12 `{weekStart, meanKg, count}` means of them; `fat`, at most 2 `{pct, date, method}`: the latest Navy estimate from a weigh-in's tape (`tape`) and, only under the Health switch at words 5, the latest body fat a scale wrote to Health (`scale`). Absent when the weigh-ins did not load. `profile.bodyKg` is the latest weigh-in, else the profile's number |
 | `kitchen` (`train7`) | the plan's `targets` (the meal guide's protein and fat figures and `diet.meals`), the kitchen's `items` by handle `i<n>`, and this week's and next week's stored `plans` without their steps: `coach-kitchen.md`, "The request". Items and plans absent when they did not load in 3 s |
+| `spend` (`train7`) | food shopping by week, numbers only: `currency` (three capitals), `weeks`, the four Monday weeks before this one `{weekStart, total}` oldest first, `thisWeek` so far, and `budget` once a weekly budget can be set. Totals sum the shops in the latest shop's currency. Never a shop's name, note or day. Absent with no shop in those five weeks or when the shops did not load in 3 s. The deployed function refuses a request with a key it does not know, so it deploys before an app that sends this |
 | `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md`; with `train4`, `food.new`, a day's `partial`, and an item's `tap`, `caffeineMg` and `alcoholG`: `one-event.md`; an item's `creatineG`: `coach-food-photos.md` |
 
 **While "Share Health with your coach" is on** (`TrainingProfile.coachSeesHealth`), what goes depends on the version

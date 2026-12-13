@@ -758,7 +758,7 @@ const PLANNED_MEAL_IN = {
   slot: S.oneOf(SLOTS),
   time: S.str(5, { pattern: TIME }),
   name: S.str(60),
-  servings: S.int(1, 12),
+  servings: S.int(1, 24),
   leftover: S.str(10, { pattern: DAY }),
   per: KITCHEN_PER,
   minutes: S.int(0, 240),
@@ -826,6 +826,15 @@ const HOUSEHOLD_IN = S.obj({
     at: S.str(16, { pattern: /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/ }),
   }, ['name', 'by', 'at']), 40),
 });
+
+// Food shopping's weekly totals, numbers only (train7; data-model.md, "Food
+// spend"): never a shop's name, note or day.
+const SPEND_IN = S.obj({
+  currency: S.str(3, { pattern: /^[A-Z]{3}$/ }),
+  weeks: S.arr(S.obj({ weekStart: S.str(10, { pattern: DAY }), total: S.num(0, 1000000) }, ['weekStart', 'total']), 4),
+  thisWeek: S.num(0, 1000000),
+  budget: S.num(0, 1000000),
+}, ['currency', 'weeks']);
 
 const REQUEST = S.obj(
   {
@@ -1197,6 +1206,7 @@ const REQUEST = S.obj(
     body: BODY_IN,
     kitchen: KITCHEN_IN,
     household: HOUSEHOLD_IN,
+    spend: SPEND_IN,
   },
   ['v', 'triggers', 'now', 'menu'],
 );
@@ -1305,6 +1315,7 @@ function validInput(data) {
   if (data.triggers.includes('retry') !== (data.retryOf !== undefined)) return null;
   if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
   if (!train6(data) && data.body !== undefined) return null;
+  if (data.spend !== undefined && !train7(data)) return null;
   if (data.kitchen !== undefined && (!train7(data) || (data.kitchen.items || []).some((i) => (i.amount == null) !== (i.unit == null)))) return null;
   if (data.household !== undefined && !householdReads(data)) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
