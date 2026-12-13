@@ -2293,6 +2293,48 @@ for (const [name, bucket, updates] of [
   });
 }
 
+// The shopping list's ticks: a second envelope on a plan, written alone by a
+// plain update so it queues offline (docs/fitness/coach-kitchen.md, "Ticks").
+describe('mealPlans ticks', () => {
+  const at = new Date('2026-12-08T18:40:00Z');
+  const plan = (overrides = {}) => ({ sealed: bytesOf(29 + 4096), ownerID: ALICE, createdAt: at, ...overrides });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'mealPlans/alice1'), plan());
+    });
+  });
+
+  it('lets the owner set and replace the ticks alone, or with the plan', async () => {
+    const own = doc(asAlice(), 'mealPlans/alice1');
+    await assertSucceeds(updateDoc(own, { ticks: bytesOf(29 + 4096) }));
+    await assertSucceeds(updateDoc(own, { ticks: bytesOf(29 + 65536) }));
+    await assertSucceeds(updateDoc(own, { sealed: bytesOf(29 + 8192), ticks: bytesOf(29 + 4096) }));
+    await assertSucceeds(updateDoc(own, { sealed: bytesOf(29 + 4096) }));
+  });
+
+  it('denies ticks that are not bytes, too big or too small, or someone else\'s', async () => {
+    const own = doc(asAlice(), 'mealPlans/alice1');
+    await assertFails(updateDoc(own, { ticks: 'salt|spoon' }));
+    await assertFails(updateDoc(own, { ticks: bytesOf(29 + 65536 + 1) }));
+    await assertFails(updateDoc(own, { ticks: bytesOf(29) }));
+    await assertFails(updateDoc(own, { ticks: bytesOf(29 + 4096), createdAt: new Date() }));
+    await assertFails(updateDoc(doc(asBob(), 'mealPlans/alice1'), { ticks: bytesOf(29 + 4096) }));
+  });
+
+  it('never takes ticks on create', async () => {
+    await assertFails(addDoc(collection(asAlice(), 'mealPlans'), plan({ ticks: bytesOf(29 + 4096) })));
+  });
+
+  it('queues a ticks update offline and lands it when back', async () => {
+    const db = asAlice();
+    await disableNetwork(db);
+    const sent = updateDoc(doc(db, 'mealPlans/alice1'), { ticks: bytesOf(29 + 4096) });
+    await enableNetwork(db);
+    await assertSucceeds(sent);
+  });
+});
+
 // One event, logged once (docs/fitness/one-event.md): an entry, the entries
 // that came with it and its meal are separate queued writes under ids two
 // devices both know. What the app may assume of them, whatever order they land in.

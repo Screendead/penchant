@@ -315,7 +315,10 @@ void main() {
       expect(find.text('£23.45'), findsWidgets);
       expect(find.textContaining('of £60.00 budget'), findsOneWidget);
       expect(find.textContaining('£36.55 left'), findsOneWidget);
-      expect(find.text('Week of ${formatShortDay(DateTime(2026, 11, 30))}'), findsOneWidget);
+      expect(
+        find.text('Week of ${formatShortDay(DateTime(2026, 11, 30))}'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Tesco'), findsOneWidget);
     });
 

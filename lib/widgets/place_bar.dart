@@ -266,6 +266,7 @@ class PlaceRail extends StatelessWidget {
             child: Tooltip(
               message: full ? '' : 'Settings',
               child: InkWell(
+                key: SettingsGear.openKey,
                 onTap: onSettings,
                 borderRadius: BorderRadius.circular(DialRadius.tile),
                 child: Padding(

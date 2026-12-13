@@ -20,6 +20,7 @@ import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
@@ -67,7 +68,19 @@ abstract interface class MealPlanStore {
   /// key. The write returned is made on this device at once;
   /// [settleMealPlan] follows it to the server.
   Future<SentWrite> write(String uid, MealPlanWrite change);
+
+  /// Replaces plan [planId]'s shopping list ticks with [ticks]: a plain
+  /// update of the `ticks` field alone, so it queues offline. Throws
+  /// [CoachStateRefused] `no_key` as [write].
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks);
 }
+
+/// The ticks' associated data: the plan document's path and the field, so
+/// neither envelope opens as the other.
+String ticksContext(String planId) =>
+    '${sealContext(mealPlansCollection, planId)}/$ticksField';
+
+const String ticksField = 'ticks';
 
 class FirestoreMealPlanStore implements MealPlanStore {
   FirestoreMealPlanStore(this._firestore, this._sealer);
@@ -108,6 +121,7 @@ class FirestoreMealPlanStore implements MealPlanStore {
     return LoggedMealPlan(
       plan,
       id: id,
+      storedTicks: await _ticks(id, data[ticksField]),
       createdAt: switch (data['createdAt']) {
         final Timestamp t => t.toDate(),
         _ => plan.weekStart,
@@ -115,8 +129,44 @@ class FirestoreMealPlanStore implements MealPlanStore {
     );
   }
 
+  // Ticks that will not open are none: they only ever save a few taps.
+  Future<ShoppingTicks?> _ticks(String id, Object? envelope) async {
+    final FieldSealer? sealer = _sealer;
+    if (envelope is! Blob || sealer is! FileSealer) return null;
+    try {
+      return ShoppingTicks.fromJson(
+        await openStateFile(
+          sealer as FileSealer,
+          envelope.bytes,
+          context: ticksContext(id),
+        ),
+      );
+    } on Object catch (e, stack) {
+      reportError(e, stack, context: 'while opening a plan\'s ticks');
+      return null;
+    }
+  }
+
   @override
   String newId() => _firestore.collection(mealPlansCollection).doc().id;
+
+  @override
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) async {
+    final FieldSealer? sealer = _sealer;
+    if (sealer is! FileSealer) throw const CoachStateRefused('no_key');
+    final Uint8List envelope = await (sealer as FileSealer).sealFile(
+      utf8.encode(jsonEncode(ticks.toJson())),
+      context: ticksContext(planId),
+    );
+    return SentWrite(
+      _firestore.collection(mealPlansCollection).doc(planId).update(
+        <String, Object?>{ticksField: Blob(envelope)},
+      ),
+      collection: mealPlansCollection,
+      id: planId,
+      op: WriteOp.update,
+    );
+  }
 
   @override
   Future<SentWrite> write(String uid, MealPlanWrite change) async {
@@ -164,6 +214,24 @@ Future<bool> settleMealPlan(
     return true;
   } on FirebaseException catch (e, stack) {
     reportError(e, stack, context: 'while writing a meal plan');
+    report(e);
+    return false;
+  }
+}
+
+const String ticksRefused = 'Not saved: a tick on the shopping list';
+
+/// [settleMealPlan] for a [MealPlanStore.writeTicks].
+Future<bool> settleTicks(RejectedWrites rejected, SentWrite sent) async {
+  final void Function(FirebaseException) report = rejected.reporter(
+    ticksRefused,
+    changes: sent.id,
+  );
+  try {
+    await rejected.settle(sent, ticksRefused);
+    return true;
+  } on FirebaseException catch (e, stack) {
+    reportError(e, stack, context: 'while writing shopping list ticks');
     report(e);
     return false;
   }

@@ -429,10 +429,15 @@ service cloud.firestore {
     // A week of planned meals, born sealed with the file envelope, at most
     // 256 KiB; lib/train/kitchen/meal_plan.dart is the only guard of what is
     // inside. `createdAt` is the plan's Monday, so it says only which week.
-    // A change replaces the envelope and nothing else.
+    // A change replaces the envelope, the shopping list's ticks (a second
+    // file envelope, at most 64 KiB, only ever added by an update), or both.
     match /mealPlans/{planID} {
       function validSealedMealPlan(sealed) {
         return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
+      }
+
+      function validTicks(ticks) {
+        return ticks is bytes && ticks.size() > 29 && ticks.size() <= 65536 + 29;
       }
 
       allow read, delete: if ownsExisting();
@@ -444,8 +449,9 @@ service cloud.firestore {
         && validSealedMealPlan(request.resource.data.sealed);
 
       allow update: if ownsExisting()
-        && changedKeys().hasOnly(['sealed'])
-        && validSealedMealPlan(request.resource.data.get('sealed', null));
+        && changedKeys().hasOnly(['sealed', 'ticks'])
+        && validSealedMealPlan(request.resource.data.get('sealed', null))
+        && (!('ticks' in request.resource.data) || validTicks(request.resource.data.ticks));
     }
 
     // A photo sent to Train's coach: one JPEG in the file envelope, at most

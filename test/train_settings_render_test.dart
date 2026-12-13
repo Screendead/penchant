@@ -176,15 +176,6 @@ Future<void> Function(WidgetTester) _firstRun(int step) =>
     };
 
 final Map<String, _Case> _cases = <String, _Case>{
-  'settings': _case(const TrainSettingsPage()),
-  'settings-wide': _case(const TrainSettingsPage(), width: 1100),
-  'settings-mac': _case(const TrainSettingsPage(), ios: false),
-  'settings-restart': _case(
-    const TrainSettingsPage(),
-    grow: false,
-    act: (WidgetTester tester) =>
-        _tap(tester, find.text(TrainSettingsPage.restartLabel)),
-  ),
   'kit': _case(const TrainKitPage()),
   'kit-gym-no-loads': _case(
     const TrainKitPage(),

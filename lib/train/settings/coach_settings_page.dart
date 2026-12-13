@@ -37,7 +37,7 @@ class TrainCoachSettingsPage extends ConsumerStatefulWidget {
   const TrainCoachSettingsPage({super.key});
 
   static const String title = 'Coach';
-  static const String eyebrow = 'Train settings';
+  static const String eyebrow = 'Settings';
   static const String toneLabel = 'How your coach talks';
   static const String pushLabel = 'How hard it pushes';
   static const String notSet = 'Not set';
@@ -181,16 +181,24 @@ class _TrainCoachSettingsPageState
 
   @override
   Widget build(BuildContext context) {
-    final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
+    final AsyncValue<TrainingProfile?> loaded = ref.watch(
+      trainingProfileProvider,
+    );
+    final TrainingProfile? profile = loaded.value;
     final bool claude = ref.watch(claudeAllowedProvider);
     final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
     final bool coachWritable = coach?.writable ?? false;
     final CalendarSource? calendar = ref.watch(calendarSourceProvider);
     if (profile == null) {
-      return const TrainRoute(
+      return TrainRoute(
         eyebrow: TrainCoachSettingsPage.eyebrow,
         title: TrainCoachSettingsPage.title,
-        children: <Widget>[SettingsLoading()],
+        children: <Widget>[
+          if (loaded.hasValue)
+            const TrainNotice(title: TrainSettingsPage.noProfile)
+          else
+            const SettingsLoading(),
+        ],
       );
     }
     final bool healthAgain =

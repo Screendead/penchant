@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/firebase_init.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
@@ -72,7 +71,7 @@ void main() {
           .done;
     }
 
-    await openFromMenu(tester, Homepage.habitsItem);
+    await openHabits(tester);
     await pumpUntil(tester, habitsCount('$stored entries'));
     await tap(tester, find.text('Coffee'));
     await pumpUntilRouteSettled(tester, historyTitle('Coffee'));

@@ -242,7 +242,7 @@ void main() {
       c.read(pendingSiriQuestionProvider.notifier).request('How many?');
       open(SiriAskOutcome.turnOn);
       await tester.pumpAndSettle();
-      expect(find.text('route /settings'), findsOneWidget);
+      expect(find.text('route /settings/claude'), findsOneWidget);
       expect(find.text(siriTurnOnNotice), findsOneWidget);
       expect(c.read(pendingSiriQuestionProvider), isNull);
     });

@@ -19,6 +19,7 @@ import 'package:tracker/widgets/info_box.dart';
 class ManageData extends ConsumerStatefulWidget {
   const ManageData({super.key});
 
+  static const String route = '/manage-data';
   static const String title = 'Habits';
   static const String archivedLabel = 'Archived';
   static const String colourNote =

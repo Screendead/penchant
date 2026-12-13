@@ -6,7 +6,6 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/formats.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/writes/tracker_writes.dart';
@@ -34,7 +33,7 @@ Future<void> _setArchived(
   String viceName, {
   required bool archived,
 }) async {
-  await openFromMenu(tester, Homepage.habitsItem);
+  await openHabits(tester);
   await tap(tester, find.text(viceName));
   await pumpUntilRouteSettled(tester, historyTitle(viceName));
   await tap(tester, find.byTooltip(archived ? 'Archive' : 'Unarchive'));
@@ -121,7 +120,7 @@ void main() {
       2,
     );
 
-    await openFromMenu(tester, Homepage.habitsItem);
+    await openHabits(tester);
     await tap(tester, find.text('Coffee'));
     await pumpUntil(tester, historyTitle('Coffee'));
     await tap(tester, historyEntry(1.5));
