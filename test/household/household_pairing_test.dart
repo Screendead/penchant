@@ -477,6 +477,25 @@ void main() {
       expect(find.text(HouseholdCopy.leave), findsOneWidget);
     });
 
+    testWidgets('words not yet agreed show on the row, and Share these '
+        'agrees from Settings', (tester) async {
+      await paired(tester);
+      await pumpPage(tester);
+      await settle(tester);
+      expect(find.text(HouseholdCopy.shareNotAgreed), findsOneWidget);
+      await tester.tap(find.text(HouseholdCopy.shareLabel));
+      await settle(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(SharePage.agreeButton),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(SharePage.agreeButton));
+      await settle(tester);
+      expect(writes.trainingProfile!.householdShareSeen, householdShareWords);
+      expect(writes.trainingProfile!.householdShares, HouseholdShare.values);
+    });
+
     testWidgets('leave keeps a copy by default, then leaves', (tester) async {
       final HouseholdOpen h = await paired(tester);
       final _OwnStores own = _OwnStores();

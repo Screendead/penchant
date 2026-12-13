@@ -14,14 +14,20 @@ import 'package:tracker/household/ui/bring_in_page.dart';
 import 'package:tracker/household/ui/invite_page.dart';
 import 'package:tracker/household/ui/join_page.dart';
 import 'package:tracker/household/ui/share_page.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/model.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 /// How long the leaver's copy may take before leaving is called off: each
 /// write waits for the server, which never answers offline.
 const Duration leaveCopyTimeout = Duration(seconds: 30);
+
+/// How long starting a household or making a code may wait for the server,
+/// which never answers offline; the step is then said to have failed.
+const Duration householdStepTimeout = Duration(seconds: 20);
 
 /// Settings > Household: start or join one, or, once in one, its members,
 /// what you share, pairing a device again and leaving.
@@ -73,14 +79,17 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
     try {
       household = await ref
           .read(householdServiceProvider)
-          .create(uid: uid, journalKey: key);
+          .create(uid: uid, journalKey: key)
+          .timeout(householdStepTimeout);
     } on HouseholdRefused catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text(HouseholdCopy.refused(e.code))),
       );
       return;
     } on Object catch (e, stack) {
-      reportError(e, stack, context: 'while starting a household');
+      if (e is! TimeoutException) {
+        reportError(e, stack, context: 'while starting a household');
+      }
       messenger.showSnackBar(
         SnackBar(content: Text(HouseholdCopy.refused('failed'))),
       );
@@ -276,7 +285,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
               label: HouseholdCopy.waitingForSecond,
               glyph: DialGlyph.right,
               value: const Text(HouseholdCopy.showCode),
-              enabled: !_busy,
+              enabled: !_busy && !household.needsMove,
               onTap: () => _invite(household, repair: false),
             ),
         ],
@@ -286,6 +295,12 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
         children: <Widget>[
           CardRow(
             label: HouseholdCopy.shareLabel,
+            value: switch (ref.watch(trainingProfileProvider).value) {
+              final TrainingProfile p
+                  when p.householdShareSeen < householdShareWords =>
+                const Text(HouseholdCopy.shareNotAgreed),
+              _ => null,
+            },
             glyph: DialGlyph.right,
             onTap: _share,
           ),
@@ -293,7 +308,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
             label: HouseholdCopy.pairAgain,
             subtitle: HouseholdCopy.pairAgainBody,
             glyph: DialGlyph.right,
-            enabled: !_busy,
+            enabled: !_busy && !household.needsMove,
             onTap: () => _invite(household, repair: true),
           ),
         ],

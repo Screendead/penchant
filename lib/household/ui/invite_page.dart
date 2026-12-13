@@ -103,14 +103,18 @@ class _InvitePageState extends ConsumerState<InvitePage> {
     });
     if (old != null) unawaited(_cancel(old));
     try {
-      final MadeInvite made = await _service.invite(widget.household, uid: uid);
+      final MadeInvite made = await _service
+          .invite(widget.household, uid: uid)
+          .timeout(householdStepTimeout);
       if (!mounted) {
         unawaited(_cancel(made));
         return;
       }
       setState(() => _shown = made);
     } on Object catch (e, stack) {
-      reportError(e, stack, context: 'while making a household code');
+      if (e is! TimeoutException) {
+        reportError(e, stack, context: 'while making a household code');
+      }
       if (mounted) setState(() => _failed = true);
     }
   }
@@ -122,9 +126,13 @@ class _InvitePageState extends ConsumerState<InvitePage> {
     final ShareCode share = ref.read(shareCodeProvider);
     final MadeInvite sent;
     try {
-      sent = await _service.invite(widget.household, uid: uid, sent: true);
+      sent = await _service
+          .invite(widget.household, uid: uid, sent: true)
+          .timeout(householdStepTimeout);
     } on Object catch (e, stack) {
-      reportError(e, stack, context: 'while making a household code to send');
+      if (e is! TimeoutException) {
+        reportError(e, stack, context: 'while making a household code to send');
+      }
       messenger.showSnackBar(
         const SnackBar(content: Text(HouseholdCopy.codeFailed)),
       );

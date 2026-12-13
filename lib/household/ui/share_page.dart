@@ -30,6 +30,7 @@ class SharePage extends ConsumerStatefulWidget {
 
   static Key switchKey(HouseholdShare part) => Key('household-share-$part');
   static const Key doneButton = Key('household-share-done');
+  static const Key agreeButton = Key('household-share-agree');
 
   @override
   ConsumerState<SharePage> createState() => _SharePageState();
@@ -64,6 +65,12 @@ class _SharePageState extends ConsumerState<SharePage> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) popToHousehold(context);
+  }
+
+  Future<void> _agree() async {
+    setState(() => _saving = true);
+    await _save();
+    if (mounted) setState(() => _saving = false);
   }
 
   @override
@@ -108,6 +115,16 @@ class _SharePageState extends ConsumerState<SharePage> {
               ? HouseholdCopy.shareNoProfile
               : HouseholdCopy.shareAlways,
         ),
+        if (!widget.pairing &&
+            profile != null &&
+            profile.householdShareSeen < householdShareWords) ...<Widget>[
+          const CardFoot(HouseholdCopy.shareAgreeNote),
+          FilledButton(
+            key: SharePage.agreeButton,
+            onPressed: _saving ? null : _agree,
+            child: const Text(HouseholdCopy.shareAgree),
+          ),
+        ],
         if (widget.pairing) ...<Widget>[
           const SizedBox(height: DialSpace.l),
           FilledButton(

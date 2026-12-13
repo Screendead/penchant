@@ -196,6 +196,10 @@ class HouseholdCopy {
       'Set up Training first: your diet, targets and cooking come from it. '
       'Until then nothing of yours is shared.';
   static const String shareSaveFailed = "Couldn't save. Try again.";
+  static const String shareNotAgreed = 'Not agreed yet';
+  static const String shareAgree = 'Share these';
+  static const String shareAgreeNote =
+      'Nothing of yours goes until you agree to these words.';
 
   // Leaving.
   static const String leaveTitle = 'Leave the household?';
