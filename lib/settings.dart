@@ -26,15 +26,17 @@ import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/mac_calendar_provider.dart';
 import 'package:tracker/providers/package_info_provider.dart';
 import 'package:tracker/providers/reduce_motion_provider.dart';
+import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reduce_motion_settings.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart';
 import 'package:tracker/report/report_page.dart';
 import 'package:tracker/settings_food_rows.dart';
+import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/coach_settings_page.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
-import 'package:tracker/train/train_page.dart';
+import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 // Nothing signs a guest back in, so signing out erases their journal rather
@@ -80,9 +82,6 @@ class Settings extends ConsumerStatefulWidget {
   static const String habitsLabel = 'Your habits';
   static const String reminderLabel = 'Reminder';
   static const String trainingSection = 'Training';
-  static const String trainingLabel = 'Training';
-  static const String trainingSubtitle =
-      'Kit, schedule, units, Watch, during a session, you, programme';
   static const String foodSection = 'Food';
   static const String claudeSection = 'Claude';
   static const String coachLabel = 'Coach';
@@ -353,14 +352,17 @@ class _SettingsState extends ConsumerState<Settings> {
         const CardSectionLabel(Settings.trainingSection),
         DialCard(
           top: 0,
-          children: <Widget>[
-            CardRow(
-              label: Settings.trainingLabel,
-              subtitle: Settings.trainingSubtitle,
-              glyph: DialGlyph.right,
-              onTap: () => open(TrainPage.settingsRoute),
-            ),
-          ],
+          children: switch (ref.watch(trainingProfileProvider)) {
+            AsyncData<TrainingProfile?>(value: final TrainingProfile p) =>
+              trainingSettingsRows(context, ref, p),
+            AsyncData<TrainingProfile?>() => const <Widget>[
+              CardRow(label: TrainSettingsPage.noProfile),
+            ],
+            AsyncError<TrainingProfile?>() => const <Widget>[
+              CardRow(label: TrainSettingsPage.loadFailed),
+            ],
+            _ => const <Widget>[CardRow(label: Settings.trainingSection)],
+          },
         ),
         if (food.isNotEmpty) ...<Widget>[
           const CardSectionLabel(Settings.foodSection),

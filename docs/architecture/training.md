@@ -105,7 +105,8 @@ state is writable). It saves once. Only the year holds a step; every other answe
 (Monday, Wednesday and Friday at 18:00, walking, notifications on, no kit, week 1). The profile's arrival replaces
 what Plan shows, so the coach answers are written through a store read before the save.
 
-**Settings** (`TrainSettingsPage`, `lib/train/settings/`, Settings > Training; `/train/settings`). Rows that each push a page, each saving as
+**Settings** (`trainingSettingsRows` in `lib/train/settings/train_settings_page.dart`, listed in Settings' Training
+section; `/train/settings` opens Settings; `TrainSettingsPage` holds the words). Rows that each push a page, each saving as
 it changes through one pure `ProfileEdit` per setting (`settings_edits.dart`) applied to the profile as it is at save
 time (`test/train_settings_edits_test.dart`): Kit and loads (Home or a gym, the kit, the loads, cardio); Schedule
 (days, a quarter-hour time, session length as the intake's `schedule.minutes` answer, notifications); Units (weights in pounds); Watch; During a

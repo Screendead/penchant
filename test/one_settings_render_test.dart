@@ -1,4 +1,4 @@
-// Renders the one Settings page and two of its sections, light and dark at
+// Renders the one Settings page and two of its pages (Coach, Claude in your journal), light and dark at
 // 390x844, and each at 320 pt with the largest text, as PNGs. At the largest
 // text it also fails on any overflow, so it runs without RENDER_DIR too:
 //
@@ -68,7 +68,7 @@ final TrainingProfile _profile = TrainingProfile(
 
 final Map<String, Widget> _pages = <String, Widget>{
   'settings': const Settings(),
-  'training': const TrainSettingsPage(),
+  'coach': const TrainCoachSettingsPage(),
   'claude': const ClaudeSettingsPage(),
 };
 

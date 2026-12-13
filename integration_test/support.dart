@@ -296,7 +296,7 @@ Future<void> skipTheOnboarding(WidgetTester tester) async {
   await pumpUntil(tester, find.byType(Onboarding), present: false);
 }
 
-// Opens a page from the Penchant menu: Homepage.habitsItem.
+// Opens a page from the Penchant menu, such as Homepage.insightsItem.
 // Waits out the push: until it ends, Today's habit names under the sliding
 // page are hit-testable, so a tap on a name lands on Today instead.
 Future<void> openFromMenu(WidgetTester tester, String item) async {
@@ -306,12 +306,20 @@ Future<void> openFromMenu(WidgetTester tester, String item) async {
   await pumpUntilRouteSettled(tester, find.byTooltip('Back'));
 }
 
+// Settings > Habits, the one way to the habits page.
+Future<void> openHabits(WidgetTester tester) async {
+  await openSettings(tester);
+  await tap(tester, find.text(Settings.habitsLabel));
+  await pumpUntil(tester, find.byType(ManageData));
+  await pumpUntilRouteSettled(tester, find.byTooltip('Back'));
+}
+
 // Three vices by default.
 Future<void> addVicesThroughManageData(
   WidgetTester tester, [
   List<String> names = const <String>['Coffee', 'Tea', 'Water'],
 ]) async {
-  await openFromMenu(tester, Homepage.habitsItem);
+  await openHabits(tester);
   await pumpUntil(tester, find.byType(ManageData));
   for (final String name in names) {
     await tap(tester, find.byTooltip('Add habit'));
@@ -364,8 +372,13 @@ Future<void> swipeToDelete(WidgetTester tester, Finder entry) async {
 }
 
 // Closes a page opened from the menu with its back button, back to Today.
+// Back to Today, through Settings when the page was opened from there.
 Future<void> closeMenuPage(WidgetTester tester) async {
-  await tap(tester, find.byTooltip('Back'));
+  final Finder back = find.byTooltip('Back').hitTestable();
+  while (back.evaluate().isNotEmpty) {
+    await tap(tester, back.first);
+    await pumpFor(tester, const Duration(milliseconds: 700));
+  }
   await pumpUntil(tester, find.byTooltip('Back'), present: false);
   await pumpUntil(tester, find.byKey(Homepage.menuKey).hitTestable());
 }

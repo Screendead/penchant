@@ -17,7 +17,7 @@ class TrainPage extends ConsumerStatefulWidget {
 
   static const String route = '/train';
 
-  /// Settings > Training.
+  /// Settings, whose Training section is near its top.
   static const String settingsRoute = '/train/settings';
 
   static String routeOf(TrainPlace place) => switch (place) {

@@ -236,9 +236,8 @@ void main() {
     await recordActivity(tester, 'Coffee', 2);
     await recordActivity(tester, 'Tea', 1);
 
-    await _openAccountSettings(tester);
-    await tester.ensureVisible(find.text(AccountCopy.exportTitle));
-    await tap(tester, find.text(AccountCopy.exportTitle));
+    await openSettings(tester);
+    await tapInSettings(tester, AccountCopy.exportTitle);
     await pumpUntilTrue(
       tester,
       () => share.shared.isNotEmpty,
@@ -259,9 +258,7 @@ void main() {
 
     await FirebaseFirestore.instance.disableNetwork();
     addTearDown(FirebaseFirestore.instance.enableNetwork);
-    await pumpUntil(tester, find.text(AccountCopy.exportTitle));
-    await tester.ensureVisible(find.text(AccountCopy.exportTitle));
-    await tap(tester, find.text(AccountCopy.exportTitle));
+    await tapInSettings(tester, AccountCopy.exportTitle);
     await pumpUntil(
       tester,
       find.textContaining(AccountCopy.exportFailed('No connection')),

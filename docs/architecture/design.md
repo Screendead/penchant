@@ -140,7 +140,7 @@ Training's Plan (the week, the programme, changing either) and Progress (standin
 the person, then the conversation). `TrainScaffold` is the frame of the places but Today inside the shell: the name, the gear and the
 content. Wide, `TrainColumns` sets a page's main and side columns beside each other (3:2, content to 1040 pt), and the
 gear is gone: the rail's foot opens Settings instead. The gear opens the app's one Settings page
-(`today-and-trends.md`), whose Training section is Kit and loads, Schedule, Units, Watch, During a session, About you,
+(`today-and-trends.md`), whose Training section lists in place Kit and loads, Schedule, Units, Watch, During a session, About you,
 Programme; the coach's page is its own section. Everything that waits on the person (a morning check, an owed session, a promise made to the coach, a finished
 Watch workout, the intake) is a row of one inbox card at the top of Coach, its count on the bar; there is no other card,
 banner or sheet for them. On Today pink is the Start button and the coach's mark, nothing else. Four ways to leave a place:

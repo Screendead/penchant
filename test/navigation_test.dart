@@ -121,16 +121,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the Penchant menu reaches Habits, a page opened from it '
-        'returns to Today with the menu shut, and the gear opens Settings', (
+    testWidgets('the Penchant menu has neither Habits nor Settings; the '
+        'gear opens Settings, whose Your habits opens Habits', (
       WidgetTester tester,
     ) async {
       await pumpHome(tester);
 
       await tester.tap(find.byKey(Homepage.menuKey));
       await tester.pumpAndSettle();
+      expect(find.text(Homepage.insightsItem), findsOneWidget);
       expect(find.text(Settings.title), findsNothing);
-      await tester.tap(find.text(Homepage.habitsItem));
+      expect(find.text(ManageData.title), findsNothing);
+      await tester.tap(find.byKey(Homepage.menuKey));
+      await tester.pumpAndSettle();
+      expect(find.text(Homepage.insightsItem), findsNothing);
+
+      await tester.tap(find.byKey(SettingsGear.openKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(Settings), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+
+      await tester.tap(find.text(Settings.habitsLabel));
       await tester.pumpAndSettle();
       expect(find.byType(ManageData), findsOneWidget);
       expect(find.text(ManageData.title), findsOneWidget);
@@ -138,12 +149,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.byType(ManageData), findsNothing);
-      expect(find.text(Homepage.habitsItem), findsNothing);
-
-      await tester.tap(find.byKey(SettingsGear.openKey));
-      await tester.pumpAndSettle();
       expect(find.byType(Settings), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
     });
 
     testWidgets('the menu button is one labelled, 44 pt screen-reader stop', (

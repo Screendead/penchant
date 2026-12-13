@@ -47,7 +47,6 @@ class Homepage extends ConsumerStatefulWidget {
 
   static const String menuLabel = 'Penchant menu';
   static const Key menuKey = ValueKey<String>('penchant-menu');
-  static const String habitsItem = 'Habits';
   static const String insightsItem = 'Insights';
   static const String searchItem = 'Search';
   static const String askItem = 'Ask your journal';
@@ -371,13 +370,6 @@ class PenchantMenu extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              MenuItemButton(
-                style: itemStyle,
-                leadingIcon: const StrokeIcon(DialGlyph.habits, size: 20),
-                onPressed: () =>
-                    Navigator.of(context).pushNamed('/manage-data'),
-                child: const Text(Homepage.habitsItem),
-              ),
               MenuItemButton(
                 style: itemStyle,
                 leadingIcon: const StrokeIcon(DialGlyph.insights, size: 20),

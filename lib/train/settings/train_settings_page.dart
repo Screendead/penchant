@@ -2,7 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tracker/design/page_transitions.dart';
+import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -23,17 +23,12 @@ import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/train_actions.dart' show movedToWeek;
 import 'package:tracker/train/train_watch.dart';
 import 'package:tracker/train/ui/train_settings_rows.dart';
-import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/placement.dart';
+import 'package:tracker/widgets/settings_card.dart';
 
-/// Settings > Training: kit and loads, schedule, units, the Watch, the cues
-/// during a session, the person and the programme. Each row opens a page
-/// that saves as it is changed. The coach's page is Settings > Coach.
-class TrainSettingsPage extends ConsumerWidget {
-  const TrainSettingsPage({super.key});
-
-  static const String title = 'Training';
-  static const String eyebrow = 'Settings';
+/// The words of Settings' Training section ([trainingSettingsRows]) and of
+/// the coach's page, which shares the disclosures.
+abstract final class TrainSettingsPage {
   static const String kitTitle = 'Kit and loads';
   static const String scheduleTitle = 'Schedule';
   static const String unitsTitle = 'Units';
@@ -156,34 +151,6 @@ class TrainSettingsPage extends ConsumerWidget {
   static const String coachFoot =
       'When you message your coach, the same goes with your words. Never your '
       'name, email, urges, check-ins or day notes.';
-
-  /// Pushes the settings page.
-  static Future<void> open(BuildContext context) => Navigator.of(
-    context,
-  ).push(DialPageRoute<void>(builder: (_) => const TrainSettingsPage()));
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<TrainingProfile?> profile = ref.watch(
-      trainingProfileProvider,
-    );
-    return TrainRoute(
-      eyebrow: eyebrow,
-      title: title,
-      children: switch (profile) {
-        AsyncData<TrainingProfile?>(value: final TrainingProfile p) => <Widget>[
-          _Rows(profile: p),
-        ],
-        AsyncData<TrainingProfile?>() => const <Widget>[
-          TrainNotice(title: noProfile),
-        ],
-        AsyncError<TrainingProfile?>() => const <Widget>[
-          TrainNotice(title: loadFailed, danger: true),
-        ],
-        _ => const <Widget>[SettingsLoading()],
-      },
-    );
-  }
 }
 
 String _join(List<String> words) => switch (words.length) {
@@ -221,124 +188,92 @@ String daysSummary(Set<int> days) {
   ]);
 }
 
-class _Rows extends ConsumerWidget {
-  const _Rows({required this.profile});
-
-  final TrainingProfile profile;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final TrainingProfile p = profile;
-    final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
-    final int? week = p.startWeek == null
-        ? null
-        : ref.watch(trainStateProvider).value?.week;
-    final num? minutes = coach == null
-        ? null
-        : intakeNumber(coach.intake, sessionMinutesId);
-    final String schedule = <String>[
-      daysSummary(p.weekdays),
-      nudgeTimeLabel(
-        context,
-        TimeOfDay(hour: p.trainAtMinute ~/ 60, minute: p.trainAtMinute % 60),
+/// Settings' Training section, a row per page, each saving as it changes:
+/// kit and loads, schedule, units, the Watch, the cues during a session, the
+/// person and the programme, then starting the programme again.
+List<Widget> trainingSettingsRows(
+  BuildContext context,
+  WidgetRef ref,
+  TrainingProfile p,
+) {
+  final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
+  final int? week = p.startWeek == null
+      ? null
+      : ref.watch(trainStateProvider).value?.week;
+  final num? minutes = coach == null
+      ? null
+      : intakeNumber(coach.intake, sessionMinutesId);
+  final String schedule = <String>[
+    daysSummary(p.weekdays),
+    nudgeTimeLabel(
+      context,
+      TimeOfDay(hour: p.trainAtMinute ~/ 60, minute: p.trainAtMinute % 60),
+    ),
+    if (minutes != null) '${minutes.round()} min',
+  ].join(' · ');
+  CardRow row(String title, String detail, Widget page) => CardRow(
+    label: title,
+    subtitle: detail,
+    glyph: DialGlyph.right,
+    onTap: () => pushSettings<void>(context, page),
+  );
+  return <Widget>[
+    row(TrainSettingsPage.kitTitle, kitSummary(p), const TrainKitPage()),
+    row(TrainSettingsPage.scheduleTitle, schedule, const TrainSchedulePage()),
+    row(
+      TrainSettingsPage.unitsTitle,
+      p.liftsInPounds ? 'Pounds' : 'Kilograms',
+      const TrainUnitsPage(),
+    ),
+    row(
+      TrainSettingsPage.watchTitle,
+      watchSummary(
+        ref.watch(liveAvailabilityProvider).value,
+        ref.watch(trainWatchProvider),
+        ref.watch(liveWorkoutProvider) != null,
       ),
-      if (minutes != null) '${minutes.round()} min',
-    ].join(' · ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        TrainCard(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: TrainRows(
-            children: <Widget>[
-              TrainInboxRow(
-                icon: const TrainIcon(TrainGlyph.dumbbell),
-                title: TrainSettingsPage.kitTitle,
-                detail: kitSummary(p),
-                onTap: () => pushSettings<void>(context, const TrainKitPage()),
-              ),
-              TrainInboxRow(
-                icon: const TrainIcon(TrainGlyph.plan),
-                title: TrainSettingsPage.scheduleTitle,
-                detail: schedule,
-                onTap: () =>
-                    pushSettings<void>(context, const TrainSchedulePage()),
-              ),
-              TrainInboxRow(
-                icon: const TrainIcon(TrainGlyph.swap),
-                title: TrainSettingsPage.unitsTitle,
-                detail: p.liftsInPounds ? 'Pounds' : 'Kilograms',
-                onTap: () =>
-                    pushSettings<void>(context, const TrainUnitsPage()),
-              ),
-              TrainInboxRow(
-                icon: const TrainIcon(TrainGlyph.watch),
-                title: TrainSettingsPage.watchTitle,
-                detail: watchSummary(
-                  ref.watch(liveAvailabilityProvider).value,
-                  ref.watch(trainWatchProvider),
-                  ref.watch(liveWorkoutProvider) != null,
-                ),
-                onTap: () =>
-                    pushSettings<void>(context, const TrainWatchPage()),
-              ),
-              TrainInboxRow(
-                icon: const TrainIcon(TrainGlyph.play),
-                title: TrainSessionCuesPage.title,
-                detail: sessionCuesSummary(ref.watch(sessionCuesProvider)),
-                onTap: () =>
-                    pushSettings<void>(context, const TrainSessionCuesPage()),
-              ),
-              TrainInboxRow(
-                icon: const TrainIcon(TrainGlyph.heart),
-                title: TrainSettingsPage.aboutTitle,
-                detail: <String>[
-                  'Born ${p.birthYear}',
-                  if (ref.watch(bodyKgProvider) case final double kg)
-                    bodyWeightWords(kg, pounds: p.liftsInPounds),
-                ].join(' · '),
-                onTap: () =>
-                    pushSettings<void>(context, const TrainAboutPage()),
-              ),
-              if (week != null)
-                TrainInboxRow(
-                  icon: const TrainIcon(TrainGlyph.flag),
-                  title: TrainSettingsPage.programmeTitle,
-                  detail: TrainSettingsPage.weekOf(week),
-                  onTap: () =>
-                      pushSettings<void>(context, const TrainProgrammePage()),
-                ),
-            ],
-          ),
-        ),
-        if (p.startWeek != null) ...<Widget>[
-          const SizedBox(height: DialSpace.xl),
-          Center(
-            child: TrainButton(
-              label: TrainSettingsPage.restartLabel,
-              kind: TrainButtonKind.quiet,
-              expand: false,
-              onPressed: () => _restart(context, ref),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+      const TrainWatchPage(),
+    ),
+    row(
+      TrainSessionCuesPage.title,
+      sessionCuesSummary(ref.watch(sessionCuesProvider)),
+      const TrainSessionCuesPage(),
+    ),
+    row(
+      TrainSettingsPage.aboutTitle,
+      <String>[
+        'Born ${p.birthYear}',
+        if (ref.watch(bodyKgProvider) case final double kg)
+          bodyWeightWords(kg, pounds: p.liftsInPounds),
+      ].join(' · '),
+      const TrainAboutPage(),
+    ),
+    if (week != null)
+      row(
+        TrainSettingsPage.programmeTitle,
+        TrainSettingsPage.weekOf(week),
+        const TrainProgrammePage(),
+      ),
+    if (p.startWeek != null)
+      CardRow(
+        label: TrainSettingsPage.restartLabel,
+        onTap: () => _restart(context, ref),
+      ),
+  ];
+}
 
-  Future<void> _restart(BuildContext context, WidgetRef ref) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final int? week = await showDialog<int>(
-      context: context,
-      builder: (BuildContext context) => const _RestartDialog(),
-    );
-    if (week == null) return;
-    await saveProfileEdit(
-      ref,
-      messenger,
-      (TrainingProfile p) => movedToWeek(p, week, clock.now()),
-    );
-  }
+Future<void> _restart(BuildContext context, WidgetRef ref) async {
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final int? week = await showDialog<int>(
+    context: context,
+    builder: (BuildContext context) => const _RestartDialog(),
+  );
+  if (week == null) return;
+  await saveProfileEdit(
+    ref,
+    messenger,
+    (TrainingProfile p) => movedToWeek(p, week, clock.now()),
+  );
 }
 
 // Confirms a fresh start and asks where from, with the placement's lines.

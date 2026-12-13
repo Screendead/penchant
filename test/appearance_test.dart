@@ -65,6 +65,8 @@ void main() {
     await tester.pumpWidget(_settingsApp());
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Appearance'), 200);
+    await tester.ensureVisible(find.text('Appearance'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Match system'), findsOneWidget);
     await tester.tap(find.text('Appearance'));

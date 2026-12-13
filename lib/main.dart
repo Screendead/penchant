@@ -67,7 +67,6 @@ import 'package:tracker/train/train_nudges.dart';
 import 'package:tracker/train/player/player_follow.dart';
 import 'package:tracker/train/debrief/debrief_page.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
-import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
@@ -383,7 +382,7 @@ Widget routePage(String? name, {DateTime? now}) {
     case ['train', 'coach']:
       return const TrainPage(place: TrainPlace.coach);
     case ['train', 'settings']:
-      return const TrainSettingsPage();
+      return const Settings();
     case ['train', 'session', final String logId]:
       return SessionDetailPage(logId: logId);
     case ['train', 'debrief', final String logId]:
