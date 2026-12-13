@@ -654,7 +654,7 @@ the writes come back from `applyActions` and are made after the state, settled i
 The Food place shows the week's meals (today first; a meal's recipe; "Log this" opens the coach's composer prefilled,
 the one way to log), the kitchen (editing only: rename, amount, place, remove) and a shopping list (`shopping.dart`:
 the plan's cooked meals to Sunday less the kitchen, matched by name) with Share. Seven optional diet questions
-(`diet.skill` to `diet.budget`) tell the coach how they cook. A turn asking for a meal plan runs on the plan model.
+(`diet.skill` to `diet.budget`) tell the coach how they cook. A message asking for a week of meals gets 16000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
 
 **One event's screens** (`docs/fitness/one-event.md`; `lib/train/food/ui/`, `test/one_event_render_test.dart`,
