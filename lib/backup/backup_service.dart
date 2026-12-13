@@ -11,6 +11,7 @@ import 'package:tracker/crypto/key_service.dart';
 import 'package:tracker/crypto/native_aes.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/providers/user_provider.dart';
 
 /// What a backup needs of the signed-in account's key: the key itself, the
@@ -103,11 +104,13 @@ Future<Uint8List> makeBackup({
   required DateTime now,
 }) async {
   final Map<String, List<StoredDocument>> stored = await account.fetchStored();
+  final List<HouseholdBackup> households = await account.fetchHouseholds();
   final Uint8List bytes = await BackupFile.write(
     uid: key.uid,
     journalKey: key.journalKey,
     record: key.record,
     collections: stored,
+    households: households,
     aes256: ciphers.aes256,
     createdAt: now,
   );
@@ -125,6 +128,15 @@ Future<Uint8List> makeBackup({
         if (opened.collections[key]?.length != value.length) {
           throw StateError('$key came back with a different count');
         }
+      }
+      final List<int> sent = <int>[
+        for (final HouseholdBackup h in households) h.documentCount,
+      ];
+      final List<int> back = <int>[
+        for (final HouseholdBackup h in opened.households) h.documentCount,
+      ];
+      if (sent.join(',') != back.join(',')) {
+        throw StateError('The household came back with a different count');
       }
     } on Object catch (e) {
       throw BackupSelfCheckFailed(e);

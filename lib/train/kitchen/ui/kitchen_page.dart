@@ -360,6 +360,7 @@ class _KitchenItemSheetState extends ConsumerState<KitchenItemSheet> {
           createdAt: widget.item.createdAt,
           creates: false,
           entry: e,
+          baseRev: widget.item.rev,
         ),
         KitchenWords.saved,
       ),
@@ -372,6 +373,7 @@ class _KitchenItemSheetState extends ConsumerState<KitchenItemSheet> {
         widget.item.id,
         createdAt: widget.item.createdAt,
         creates: false,
+        baseRev: widget.item.rev,
       ),
       KitchenWords.removed,
       undo: KitchenWrite(

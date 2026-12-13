@@ -528,7 +528,7 @@ food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
 `caps: ["train2", "train3", "train4", "train5", "train6", "train7", "train8"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
-(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below), the seventh buying, the budget and a plan's prices; without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below), the seventh buying, the budget and a plan's prices, and in a household turn a household's (below); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the device
@@ -567,6 +567,16 @@ to type calls `coachDraftProvider.request()` and shows the Coach place; the conv
 focuses its field, and the debrief leaves through `debriefLeftForProvider`, which the home follows and clears. Loads
 are put into words only by `lib/train/loads.dart` (`loadWords`), durations by `durationWords`, a planned session's
 time by `sessionWhenWords`, and the coach's weekday and date by `weekdayName` and `dateWords`.
+
+**Household switches** (`TrainingProfile.householdName`, `householdShares`, `householdShareSeen`; sealed profile
+fields `householdName`, `householdShareOff`, the switches turned off, and `householdShareSeen`). The three parts a household member's summary
+may carry to the other member's phone and from there to their coach: diet and allergies, nutrition targets, cooking
+(`HouseholdShare`). All on by default, but a part goes only once `householdShareSeen` reaches `householdShareWords`
+(1), the version of the words on "What you share" (`lib/household/ui/share_page.dart`), which the person agrees to at
+the end of pairing or by turning a switch in Settings > Household; a wider version is agreed to again before more
+goes (`sharesWithHousehold`). The same page sets the name the other member sees. `householdSummaryWriterProvider`
+(`lib/household/household_summary_providers.dart`) writes the summary from these alone. With no Train profile the
+switches cannot be saved, and nothing is shared.
 
 **Coach switches** (Settings' Coach page, `lib/train/coach/shares.dart`, `coachTurnRequest`,
 `test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.
@@ -730,6 +740,13 @@ profile's sealed `buying` and `foodBudget`; `food_pages.dart`) reach it as `kitc
 and the total within 110 % of it, both checked on both sides; the plan, the meal and the list show the coach's prices as
 "est." with the total beside the budget (`cost_line.dart`; `coach-kitchen.md`, "Buying and the budget"). A message asking for a week of meals gets 24000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
+In a household (`train8`; `coach-kitchen.md`, "The coach in a household") the request's `household` carries the shared
+kitchen (`k<n>`) and plans (`s<n>`, each meal's cook, portions and cooked mark), the partner's summary as their switches
+allow and the last 48 hours of uses, under `you` and `partner`, never a uid; `kitchen` keeps only this person's targets.
+`set_meal_plan` gains `partnerKcal`, `portions` and `cook`, each person's day checked on their own servings; `cooked`
+marks a planned meal and takes its uses in one transaction (`lib/household/household_cook.dart`), the second coach
+refused as `already_cooked`. Each member's phone keeps its summary (`lib/household/household_summary.dart`,
+`householdSummaryWriterProvider`). `functions/tools/coach-household-trial.js` runs one two-person week (about $0.50).
 
 **Food spend** (round 29, Jack, 2026-12-13; `lib/train/food/spend/`; storage in `data-model.md`, Food spend). "Log a
 shop" (`showShopSheet`) records a food shop's total, typed or read from a photo of the receipt, with an optional shop,

@@ -94,7 +94,9 @@ without it) and the `kitchen_set`, `kitchen_add`, `kitchen_use` and `set_meal_pl
 without it, whose tools only an app with `train4`, `train6` and `train7` is given (`TOOLS7`), and the request's `spend` (refused
 whole without it). `train8`, only beside `train7`, is buying, the budget and a plan's prices (`coach-kitchen.md`, "Buying
 and the budget"): the request's `kitchen.currency`, `buying`, `budget` and a plan's `prices` and `currency` (the request
-refused whole without it), and set_meal_plan's `prices`, refused as `needs_update` without it (`TOOLS8`).
+refused whole without it), and set_meal_plan's `prices`, refused as `needs_update` without it (`TOOLS8`). The same cap
+carries a household's turn (`coach-kitchen.md`, "In a household"): the request's `household`, set_meal_plan's
+`partnerKcal`, `portions` and `cook`, and `cooked`, offered only with a request that carries `household` (`TOOLS8H`).
 
 ## Variant ids and the menu
 

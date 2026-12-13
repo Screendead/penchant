@@ -1,9 +1,9 @@
 // Where the kitchen lives (docs/fitness/coach-kitchen.md, "Storage"):
 // `kitchenItems/{id}`, each one [KitchenItem] sealed with the file envelope,
 // beside plaintext `ownerID` and `createdAt`. The kitchen is read whole by
-// owner. A household would read by its id instead and seal with its key
-// (coach-kitchen.md, "Toward a household"): [FirestoreKitchenStore]'s
-// sealer is that seam.
+// owner. In a household [kitchenStoreProvider] gives the household's store
+// instead (lib/household/household_kitchen.dart): the same items at
+// `households/{hid}/kitchenItems`, sealed with the household key.
 
 import 'dart:async';
 import 'dart:convert';
@@ -14,11 +14,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_kitchen.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_remote.dart';
+import 'package:tracker/household/household_service.dart';
 import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 /// One change to the kitchen: [entry] written to document [id], or with
@@ -29,6 +34,7 @@ class KitchenWrite {
     required this.createdAt,
     required this.creates,
     this.entry,
+    this.baseRev,
   });
 
   final String id;
@@ -37,6 +43,11 @@ class KitchenWrite {
   /// Whether the document does not exist yet.
   final bool creates;
   final KitchenItem? entry;
+
+  /// The household item's [LoggedKitchenItem.rev] this change was made
+  /// from. Without it a household store checks against the `rev` its
+  /// listener last delivered. A personal store ignores it.
+  final int? baseRev;
 
   /// The banner's line when the server refuses it. The queued-write journal
   /// keeps it in plain text, so it never names the item.
@@ -158,6 +169,11 @@ Future<bool> settleKitchen(
     changes: creates ? null : sent.id,
   );
   try {
+    // A household write is a transaction, which the SDK never queues, so
+    // there is nothing for the queued-write journal to check next launch.
+    if (isHouseholdShelfPath(sent.collection)) {
+      return await settleWrite(sent.done, onRejectedLater: report);
+    }
     await rejected.settle(sent, change.refused);
     return true;
   } on FirebaseException catch (e, stack) {
@@ -167,12 +183,38 @@ Future<bool> settleKitchen(
   }
 }
 
-final Provider<KitchenStore> kitchenStoreProvider = Provider<KitchenStore>(
-  (Ref ref) => FirestoreKitchenStore(
-    FirebaseFirestore.instance,
-    ref.watch(sealerProvider),
-  ),
-);
+/// The person's own kitchen, or their household's while they are in one.
+/// While the household is loading or its key will not open here, a store
+/// that reads nothing and refuses every write: never the personal kitchen in
+/// its place. With no journal key nothing opens or saves either way, so the
+/// household is not asked.
+final Provider<KitchenStore> kitchenStoreProvider = Provider<KitchenStore>((
+  Ref ref,
+) {
+  if (ref.watch(sealerProvider) == null) {
+    return ref.watch(personalKitchenStoreProvider);
+  }
+  return switch (ref.watch(householdProvider)) {
+    AsyncData(value: NoHousehold()) => ref.watch(personalKitchenStoreProvider),
+    AsyncData(value: final HouseholdOpen open) => HouseholdKitchenStore(
+      ref.watch(householdRemoteProvider),
+      open,
+    ),
+    AsyncError(:final Object error) => UnavailableKitchenStore(error: error),
+    _ => UnavailableKitchenStore(),
+  };
+});
+
+/// The person's own kitchen whether or not they are in a household: where
+/// leaving copies the household's kitchen to
+/// (HouseholdService.copyToOwnAccount).
+final Provider<KitchenStore> personalKitchenStoreProvider =
+    Provider<KitchenStore>(
+      (Ref ref) => FirestoreKitchenStore(
+        FirebaseFirestore.instance,
+        ref.watch(sealerProvider),
+      ),
+    );
 
 final kitchenItemsForUserProvider = StreamProvider.autoDispose
     .family<List<LoggedKitchenItem>, String>(

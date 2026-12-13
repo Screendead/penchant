@@ -174,6 +174,30 @@ equality and a range on two fields need a composite index (`mealPlans`: `ownerID
 firebase.google.com/docs/firestore/query-data/index-overview). The rules let only the owner read, and the query's
 `ownerID` filter is what lets them allow it, since rules are not filters
 (firebase.google.com/docs/firestore/security/rules-conditions).
+**Households** (Jack, 2026-12-13; `docs/design/household.md`, option A; `lib/household/`). At most two accounts share a
+kitchen and a meal plan. `households/{hid}` holds plaintext `members` (the uids), `createdBy`, `createdAt`, `keyID` and,
+once someone has joined, `joinedWith` (the last invite used); found by `members array-contains uid` (single-field
+index). Under it: `keys/{uid}` (that member's wrap of the household key, read and written by that member only),
+`summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}` and `mealPlans/{yyyy-MM-dd}` (the
+single-account bodies in the file envelope under the household key, plaintext `rev`, `createdAt`, `updatedAt`, no
+`ownerID`). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
+expiry; the id is derived from the code, so it is fetched, never listed. The rules check membership with one billed
+`get` of the household per rule: a join adds only the joiner, only with a live invite to that household that the same
+batch deletes, and only up to two; a member removes only themselves; only the last member deletes the household; every
+shelf write raises `rev` by exactly one, so a write from a stale copy fails. Household documents carry no `ownerID`, so
+`Account.ownedCollections` and `OWNED_COLLECTIONS` do not cover them. `Account.deleteAccount` first leaves every
+household the account is in, openable or not (`leaveEveryHousehold`: its wrap and summary deleted and itself removed
+from `members`, or as the last member every document and the household), then sweeps its own collections; the other
+member's phone then moves the household to a fresh key. Invites cannot be listed, so the last member leaves live ones to
+expire, and `dailyOrphanCleanup` deletes expired ones (server.md). Backup, restore and export: sealing-and-backup.md. Writes go through `HouseholdService` (`household_service.dart`) over
+`HouseholdRemote` (`household_remote.dart`, faked whole in `test/household/fake_household_remote.dart`); each write's key
+set is checked against the rules' lists by `test/household/household_fields_test.dart`. A household plan's sealed
+`MealPlan` adds, all optional, `kcals` (uid to each member's daily target) and on each meal `cook` (uids), `portions`
+(uid to servings, quarters) and `made` (`{at, by}`, the cooked mark); a summary's body is `HouseholdSummary` (name,
+diet, targets, cooking, the last 48 hours of uses, the switches' words; `docs/fitness/coach-kitchen.md`). A cooked mark
+changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeAll`, at most 16 documents). A plan's
+`ticks` (a second file envelope, at most 64 KiB) change alone in a plain update that leaves `rev` as it is, so a tick
+queues offline (`coach-kitchen.md`, "Ticks").
 
 **Food spend** (round 29; `training.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
 file envelope, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an update changes `sealed` alone. Inside:

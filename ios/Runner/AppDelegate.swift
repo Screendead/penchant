@@ -75,6 +75,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CoachPhotosChannel") {
       CoachPhotosChannel.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HouseholdScanChannel") {
+      HouseholdScanChannel.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightChannel") {
       NightChannel.register(with: registrar)
     }

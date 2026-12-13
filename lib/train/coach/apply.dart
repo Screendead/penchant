@@ -18,6 +18,7 @@ import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/change.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/household/household_cook.dart';
 import 'package:tracker/train/coach/kitchen_apply.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
@@ -66,6 +67,8 @@ class Applied {
     this.weighIns = const <WeighInWrite>[],
     this.kitchen = const <KitchenWrite>[],
     this.mealPlans = const <MealPlanWrite>[],
+    this.cooks = const <(int, CookWrite)>[],
+    this.taken = const <KitchenTaken>[],
   ]);
 
   final CoachState state;
@@ -86,6 +89,15 @@ class Applied {
 
   /// The plans set_meal_plan made, one a week, written once [state] is.
   final List<MealPlanWrite> mealPlans;
+
+  /// Each household meal marked cooked, with its outcome's index in
+  /// [outcomes]: one transaction apiece once the rest are written, which
+  /// may still find it cooked by the other member's coach.
+  final List<(int, CookWrite)> cooks;
+
+  /// What the reply took from a household's kitchen, for the member's
+  /// summary.
+  final List<KitchenTaken> taken;
 }
 
 /// The food log as a reply's actions change it: several may fix one meal.
@@ -256,6 +268,8 @@ Applied applyActions({
   KitchenContext? kitchen,
   String Function()? newKitchenId,
   String Function()? newMealPlanId,
+  HouseholdTurn? household,
+  Map<String, SlotRef> slots = const <String, SlotRef>{},
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
@@ -267,8 +281,11 @@ Applied applyActions({
     plans: mealPlans,
     newItemId: newKitchenId ?? newMessageId,
     newPlanId: newMealPlanId ?? newMessageId,
+    household: household,
+    slots: slots,
     currency: kitchen?.currency,
   );
+  final List<(int, CookWrite)> cooks = <(int, CookWrite)>[];
   final _MealLog log = _MealLog(
     meals,
     newMealId ?? newMessageId,
@@ -322,8 +339,10 @@ Applied applyActions({
     if (a is KitchenSet ||
         a is KitchenAdd ||
         a is KitchenUse ||
-        a is SetMealPlan) {
+        a is SetMealPlan ||
+        a is Cooked) {
       try {
+        final int made = pantry.cooks.length;
         outcomes.add(
           ActionOutcome(
             type: a.type,
@@ -331,6 +350,9 @@ Applied applyActions({
             summary: pantry.apply(a, now),
           ),
         );
+        if (pantry.cooks.length > made) {
+          cooks.add((outcomes.length - 1, pantry.cooks.last));
+        }
         held = held?.after(a);
       } on KitchenRefused catch (e) {
         outcomes.add(
@@ -452,6 +474,8 @@ Applied applyActions({
     weighIns,
     pantry.writes,
     pantry.planWrites,
+    cooks,
+    pantry.taken,
   );
 }
 
@@ -1483,7 +1507,11 @@ MealEntry _bare(MealEntry m) => m.copyWith(
     // applyActions writes them before this is reached.
     case LogWeight():
       throw StateError('a weigh-in is not the coach state');
-    case KitchenSet() || KitchenAdd() || KitchenUse() || SetMealPlan():
+    case KitchenSet() ||
+        KitchenAdd() ||
+        KitchenUse() ||
+        SetMealPlan() ||
+        Cooked():
       throw StateError('the kitchen is not the coach state');
 
     case RefusedAction(:final String reason):

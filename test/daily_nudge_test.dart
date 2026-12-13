@@ -18,6 +18,7 @@ import 'package:tracker/reminder/heavy_day_nudge.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/reminder_settings.dart';
 import 'package:tracker/settings.dart';
+import 'package:tracker/widgets/settings_card.dart';
 
 class _FakeScheduler implements NudgeScheduler {
   _FakeScheduler({this.grant = true, this.launched}) : permitted = grant;
@@ -157,7 +158,13 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Off'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(CardRow, 'Reminder'),
+        matching: find.text('Off'),
+      ),
+      findsNothing,
+    );
     expect(find.text('9:00 PM'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Reminder'));

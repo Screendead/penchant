@@ -185,3 +185,30 @@ footer: `TrackerWrites` reports each write as issued, and the tracker calls `wai
 (a wait covers only writes issued before it, earlier sessions' included), so Synced means every write is acknowledged.
 The day's "not yet synced" note shows only offline. The whole-journal read (Query bounds) waits up to 2 s for queued
 writes before its `count()`, which skips the cache and queued writes, and offline answers from the cache as before.
+
+**Household seam** (`lib/household/household_providers.dart`, `household_kitchen.dart`). `householdProvider` (a
+`householdForUserProvider` family behind `watchForSignedInUser`) resolves the account's household and opens its key:
+`NoHousehold`, `HouseholdOpen` or `HouseholdLocked`. `kitchenStoreProvider` and `mealPlanStoreProvider` follow it: the
+personal Firestore stores in none (or with no journal key), the household's stores while open, and
+`UnavailableKitchenStore` (reads nothing, refuses writes) while it loads or is locked, never the personal stores in its
+place. A household write's `SentWrite.collection` is the household path, so `settleKitchen` and `settleMealPlan` skip the
+queued-write journal for it: a transaction is never queued, and needs a connection. A household plan's shopping
+ticks are the exception, a plain update of `ticks` alone that queues offline (`HouseholdMealPlanStore.writeTicks`);
+`settleTicks` skips the journal for them too.
+
+**Household pages** (`lib/household/ui/`, Settings > Household, route `/settings/household`; stills in
+`docs/pitch/round-29/household/`). `HouseholdPage` shows each state: none (Start, Join; both need the journal key),
+open (members as "You" and "The other member" until summaries carry a name, What you share, Pair a device again, Leave
+household) and locked (Pair this device again, which is `join` re-pairing). It calls `finishMove` once per household id
+whenever `HouseholdOpen.needsMove`. Start creates the household, then "Bring your kitchen in?" (`BringInPage`, through
+`kitchenBringInProvider`, null until the merge is built, so the page steps aside) and `InvitePage`: the QR
+(`HouseholdQr`, the `barcode` package, dark modules on a light field in both themes), the code in groups, a countdown
+from `clock`, and "Send code instead", which makes a sent code (`inviteSentFor`) for the share sheet and withdraws the
+shown one; leaving the page withdraws an unspent shown code, never a sent one. It says "Joined." when the household
+gains a member. `JoinPage` opens the iPhone's camera (`qr_scanner.dart` over `ios/Runner/HouseholdScanChannel.swift`,
+an AVFoundation QR reader that returns the text and keeps nothing) with "Type the code instead"; the Mac types it, with
+the recovery key's typo checks in household words (`householdCodeProblem`). The code never reaches an error report,
+log or route name. `JoinConfirmPage` joins, then bring-in and `SharePage`. Leaving asks with "Keep a copy of the
+kitchen and plan" checked; the copy goes through the personal stores, bounded by `leaveCopyTimeout`, and a copy that
+fails or times out leaves the person in the household. A locked member cannot leave from here yet (`leave` takes a
+`HouseholdOpen`).

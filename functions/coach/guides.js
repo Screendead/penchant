@@ -23,7 +23,8 @@
 // An app without train3 (photos and food) has GUIDES, one with it GUIDES3, one
 // with train4 (meals it did not hear of from the coach) GUIDES4, one with
 // train5 (supplements) GUIDES5, one with train7 too (the kitchen and the
-// week's meals) GUIDES7: each is a cached prefix of its own.
+// week's meals) GUIDES7, one with train8 too (a household's) GUIDES8: each is
+// a cached prefix of its own.
 // A guide whose tools grow the tool list past about 10k tokens can bring its
 // own: mark them defer_loading: true in TOOLS and add a tool_reference block
 // for each to open_guide's tool_result.
@@ -31,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4, train5, train7 } = require('./brief.js');
+const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4, train5, train7, train8 } = require('./brief.js');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8').trim();
 
@@ -138,7 +139,9 @@ const GUIDES = {
   },
 };
 for (const [name, g] of Object.entries(GUIDES)) g.rules = read('guides', `${name}.md`);
-const KITCHEN_RULES = read('guides', 'kitchen.md');
+// kitchen.md is in two parts: for every app with train7, and a household's
+// (train8).
+const [KITCHEN_RULES, HOUSEHOLD_RULES] = read('guides', 'kitchen.md').split(/\n<!-- .* -->\n/);
 
 // food.md is in five parts: for every app, for one without train3, for one
 // with it, what one with train4 has besides, and what one with train5 has
@@ -174,7 +177,16 @@ const GUIDES7 = {
     asked: /\b(meal ?plans?|plan (my|our|the) (meals|food|week'?s? meals)|meals for (the|next|this) week|shopping( list)?|groceries|what (can|should|shall) i (cook|make|eat)|recipes?|fridge|freezer|cupboards?|pantry|larder|cook(ed|ing)?|made (dinner|lunch|breakfast|tea)|leftovers?|batch|(food |grocery |weekly )?budget|spend on food)\b/i,
   },
 };
-const guidesFor = (input) => (train5(input) && train7(input) ? GUIDES7
+const GUIDES8 = {
+  ...GUIDES7,
+  kitchen: {
+    ...GUIDES7.kitchen,
+    when: `${GUIDES7.kitchen.when}, and in a household to plan for both`,
+    rules: `${KITCHEN_RULES}\n\n${HOUSEHOLD_RULES.trim()}`,
+  },
+};
+const guidesFor = (input) => (train5(input) && train7(input) && train8(input) && input.household != null ? GUIDES8
+  : train5(input) && train7(input) ? GUIDES7
   : train5(input) ? GUIDES5 : train4(input) ? GUIDES4 : train3(input) ? GUIDES3 : GUIDES);
 
 // ------------------------------------------------------------ the evidence
@@ -237,7 +249,9 @@ const systemOf = (guides) => core.replace(
 const SYSTEM = systemOf(GUIDES);
 const SYSTEM3 = systemOf(GUIDES3);
 const SYSTEM7 = systemOf(GUIDES7);
-const systemFor = (input) => (train5(input) && train7(input) ? SYSTEM7 : train3(input) ? SYSTEM3 : SYSTEM);
+const SYSTEM8 = systemOf(GUIDES8);
+const systemFor = (input) => (train5(input) && train7(input) && train8(input) && input.household != null ? SYSTEM8
+  : train5(input) && train7(input) ? SYSTEM7 : train3(input) ? SYSTEM3 : SYSTEM);
 
 const list = (names) => ({ type: 'array', items: { type: 'string', ...(names ? { enum: names } : {}) } });
 const tool = (name, description, key, items) => ({
@@ -375,5 +389,5 @@ class Reading {
 }
 
 module.exports = {
-  EVIDENCE, GUIDES, GUIDES3, GUIDES4, GUIDES5, GUIDES7, READS, Reading, SYSTEM, askedFor, preload, readTools, sectionsOf, systemFor,
+  EVIDENCE, GUIDES, GUIDES3, GUIDES4, GUIDES5, GUIDES7, GUIDES8, READS, Reading, SYSTEM, askedFor, preload, readTools, sectionsOf, systemFor,
 };

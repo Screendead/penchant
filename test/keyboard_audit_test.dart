@@ -29,6 +29,9 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/household/household_copy.dart';
+import 'package:tracker/household/ui/join_page.dart';
+import 'package:tracker/household/ui/share_page.dart';
 import 'package:tracker/insights/photos_source.dart';
 import 'package:tracker/insights/places.dart';
 import 'package:tracker/insights/places_source.dart';
@@ -1355,6 +1358,65 @@ void main() {
           _Field('key', _plain(find.byKey(RecoveryKeyEntryPage.field))),
         ],
         action: find.text(RecoveryKeyCopy.unlock),
+      ),
+    );
+  });
+
+  testWidgets('household code entry', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'household code entry',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            ProviderScope(
+              overrides: <Override>[
+                userProvider.overrideWith(
+                  (ref) => Stream<User?>.value(FakeUser('u')),
+                ),
+              ],
+              child: MaterialApp(
+                theme: appTheme(Brightness.light),
+                home: const JoinPage(),
+              ),
+            ),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('code', _plain(find.byKey(JoinPage.codeField))),
+        ],
+        action: find.text(HouseholdCopy.continueLabel),
+      ),
+    );
+  });
+
+  testWidgets('household name', (WidgetTester tester) async {
+    _report(
+      await _audit(
+        tester,
+        surface: 'household name',
+        open: (WidgetTester t) async {
+          await t.pumpWidget(
+            _host(<Override>[
+              userProvider.overrideWith((ref) => Stream.value(FakeUser('u'))),
+              trainingProfileProvider.overrideWithValue(
+                AsyncData<TrainingProfile?>(
+                  TrainingProfile(
+                    weekSetAt: DateTime(2026, 12),
+                    startedOn: DateTime(2026, 12),
+                    birthYear: 1996,
+                  ),
+                ),
+              ),
+            ], home: const SharePage(pairing: true)),
+          );
+          await t.pump();
+        },
+        fields: <_Field>[
+          _Field('name', _plain(find.byKey(SharePage.nameField))),
+        ],
+        action: find.byKey(SharePage.doneButton),
       ),
     );
   });

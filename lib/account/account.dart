@@ -5,6 +5,7 @@ import 'package:tracker/data/sealed.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/writes/queued_write_journal.dart';
 
 typedef StoredDocument = ({String id, Map<String, dynamic> data});
@@ -27,6 +28,7 @@ class AccountData {
     this.kitchenItems = const <StoredDocument>[],
     this.mealPlans = const <StoredDocument>[],
     this.foodSpend = const <StoredDocument>[],
+    this.household,
   });
 
   final List<StoredDocument> vices;
@@ -46,6 +48,10 @@ class AccountData {
   final List<StoredDocument> kitchenItems;
   final List<StoredDocument> mealPlans;
   final List<StoredDocument> foodSpend;
+
+  /// The household's kitchen and plans, opened, and this member's own
+  /// summary; null when there is none this device can open.
+  final HouseholdExport? household;
 }
 
 // Thrown by signOut and deleteAccount when entries recorded on this device
@@ -96,14 +102,20 @@ class Account {
     this._queuedWrites, {
     FieldSealer? sealer,
     Future<void> Function()? clearDeviceFiles,
+    AccountHouseholds? households,
   }) : _sealer = sealer,
-       _clearDeviceFiles = clearDeviceFiles;
+       _clearDeviceFiles = clearDeviceFiles,
+       _households = households;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final QueuedWriteJournal _queuedWrites;
   final FieldSealer? _sealer;
   final Future<void> Function()? _clearDeviceFiles;
+
+  /// Household documents carry no `ownerID`, so [ownedCollections] never
+  /// reaches them.
+  final AccountHouseholds? _households;
 
   // The quotas page sets no per-batch write count, only a 10 MiB request
   // limit; 500 deletes stay far below it.
@@ -293,8 +305,14 @@ class Account {
       kitchenItems: await _readOwned(kitchenItemsCollection, uid),
       mealPlans: await _readOwned(mealPlansCollection, uid),
       foodSpend: await _readOwned(foodSpendCollection, uid),
+      household: await _households?.opened(uid),
     );
   }
+
+  /// The household as stored, for a backup beside [fetchStored].
+  Future<List<HouseholdBackup>> fetchHouseholds() async =>
+      await _households?.stored(_signedInUser().uid) ??
+      const <HouseholdBackup>[];
 
   /// Every owned document of every collection but [leftOutOfBackup] as the
   /// server holds it, envelopes unopened, for a backup. Waits for this device's queued writes
@@ -349,6 +367,12 @@ class Account {
     }
     bool removing = false;
     try {
+      // First, while the account can still prove it is a member: the
+      // household's documents are reached only through membership.
+      await _households?.leaveAll(
+        user.uid,
+        beforeCommit: () => removing = true,
+      );
       for (final String collection in ownedCollections) {
         await _deleteOwned(
           collection,

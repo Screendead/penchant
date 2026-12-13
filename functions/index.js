@@ -2,7 +2,7 @@
 
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { FieldPath, Timestamp, getFirestore } = require('firebase-admin/firestore');
+const { FieldPath, FieldValue, Timestamp, getFirestore } = require('firebase-admin/firestore');
 const { logger } = require('firebase-functions');
 const { defineString } = require('firebase-functions/params');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
@@ -141,14 +141,46 @@ function idScan(db, name) {
   };
 }
 
+// Households by id, each page giving every member it holds.
+function memberScan(db) {
+  return async (cursor) => {
+    let q = db.collection('households').orderBy(FieldPath.documentId()).select('members').limit(PAGE);
+    if (cursor) q = q.startAfter(cursor);
+    const page = await q.get();
+    return {
+      uids: page.docs.flatMap((doc) => {
+        const members = doc.get('members');
+        return Array.isArray(members) ? members : [];
+      }),
+      cursor: page.empty ? cursor : page.docs[page.size - 1],
+      done: page.size < PAGE,
+    };
+  };
+}
+
+// A household and everything under it (its keys, summaries, kitchen items
+// and plans; a document delete does not cascade), then its invites.
+async function deleteHousehold(db, ref) {
+  await db.recursiveDelete(ref);
+  for (let pages = 0; pages < MAX_DELETE_PAGES; pages++) {
+    const page = await db.collection('householdInvites').where('hid', '==', ref.id).select().limit(BATCH).get();
+    if (page.empty) break;
+    const batch = db.batch();
+    for (const doc of page.docs) batch.delete(doc.ref);
+    await batch.commit();
+  }
+}
+
 function cleanupIO(db, auth) {
   const state = db.collection('cleanup').doc('state');
   const owned = (name, uid) => db.collection(name).where('ownerID', '==', uid);
+  const homes = (uid) => db.collection('households').where('members', 'array-contains', uid);
   return {
     sources: [
       ...OWNED_COLLECTIONS.map((name) => [name, ownerScan(db, name), MAX_OWNERS_PER_COLLECTION]),
       ['keys', idScan(db, 'keys'), MAX_ID_PAGES],
       ['summaries', idScan(db, 'summaries'), MAX_ID_PAGES],
+      ['households', memberScan(db), MAX_ID_PAGES],
     ],
     getUsers: (identifiers) => auth.getUsers(identifiers),
     async readState() {
@@ -162,15 +194,17 @@ function cleanupIO(db, auth) {
       await state.set({ candidates, scannedAt: Timestamp.fromDate(scannedAt) });
     },
     async countOwned(uid) {
-      const [counts, key, summary] = await Promise.all([
+      const [counts, key, summary, households] = await Promise.all([
         Promise.all(OWNED_COLLECTIONS.map((name) => owned(name, uid).count().get())),
         db.collection('keys').doc(uid).get(),
         db.collection('summaries').doc(uid).get(),
+        homes(uid).count().get(),
       ]);
       return {
         ...Object.fromEntries(OWNED_COLLECTIONS.map((name, i) => [name, counts[i].data().count])),
         keys: key.exists ? 1 : 0,
         summaries: summary.exists ? 1 : 0,
+        households: households.data().count,
       };
     },
     async deleteOwned(uid) {
@@ -186,6 +220,35 @@ function cleanupIO(db, auth) {
       const batch = db.batch();
       batch.delete(db.collection('keys').doc(uid));
       batch.delete(db.collection('summaries').doc(uid));
+      await batch.commit();
+    },
+    async householdsOf(uid) {
+      const page = await homes(uid).select('members').get();
+      return page.docs.map((doc) => ({ hid: doc.id, members: doc.get('members') }));
+    },
+    async leaveHousehold(hid, uid, { lastMember }) {
+      const home = db.collection('households').doc(hid);
+      const batch = db.batch();
+      batch.delete(home.collection('keys').doc(uid));
+      batch.delete(home.collection('summaries').doc(uid));
+      if (!lastMember) batch.update(home, { members: FieldValue.arrayRemove(uid) });
+      await batch.commit();
+    },
+    async deleteHousehold(hid) {
+      await deleteHousehold(db, db.collection('households').doc(hid));
+    },
+    async expiredInvites(now) {
+      const page = await db
+        .collection('householdInvites')
+        .where('expiresAt', '<', Timestamp.fromDate(now))
+        .select()
+        .limit(BATCH)
+        .get();
+      return page.docs.map((doc) => doc.id);
+    },
+    async deleteInvites(ids) {
+      const batch = db.batch();
+      for (const id of ids) batch.delete(db.collection('householdInvites').doc(id));
       await batch.commit();
     },
     log: (level, message, fields) => logger[level](message, fields),

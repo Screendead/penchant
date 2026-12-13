@@ -242,6 +242,20 @@ const int coachHealthLiveWords = 4;
 /// request's `body.fat`.
 const int coachHealthBodyFatWords = 5;
 
+/// A part of a household member's summary that goes to the other member's
+/// phone, sealed, and from there to their coach (docs/design/household.md).
+enum HouseholdShare { diet, targets, cooking }
+
+/// The "What you share" page's words: 1 names diet and allergies (pattern,
+/// avoids, allergies, dislikes, meals a day), nutrition targets (calories,
+/// protein and the other targets the coach set) and cooking (skill, time on
+/// a weeknight and at the weekend, what the person is willing to make). A
+/// wider version is agreed to again before more goes.
+const int householdShareWords = 1;
+
+/// The longest household name kept.
+const int householdNameMax = 40;
+
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
   const TrainingProfile({
@@ -260,9 +274,12 @@ class TrainingProfile {
     this.coachHealthSeen = 0,
     this.liftsInPounds = false,
     this.kit,
+    this.householdName,
     this.buying,
     this.foodBudget,
     this.supermarket,
+    this.householdShares = HouseholdShare.values,
+    this.householdShareSeen = 0,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -308,6 +325,10 @@ class TrainingProfile {
   /// person sets them up, and then any load is taken.
   final KitLoads? kit;
 
+  /// The first name or nickname a household's other member sees, at most
+  /// [householdNameMax] characters.
+  final String? householdName;
+
   /// How much a meal plan may buy; null for not said.
   final BuyingLevel? buying;
 
@@ -316,6 +337,19 @@ class TrainingProfile {
 
   /// Where the shopping list's lines search; null for none.
   final Supermarket? supermarket;
+
+  /// The household switches that are on; all of them unless the person
+  /// turned one off.
+  final List<HouseholdShare> householdShares;
+
+  /// The version of the household words the person last agreed to: a part
+  /// goes only while its switch is on and this is at least
+  /// [householdShareWords].
+  final int householdShareSeen;
+
+  bool sharesWithHousehold(HouseholdShare part) =>
+      householdShareSeen >= householdShareWords &&
+      householdShares.contains(part);
 
   TrainingProfile copyWith({
     DateTime? weekSetAt,
@@ -333,9 +367,12 @@ class TrainingProfile {
     int? coachHealthSeen,
     bool? liftsInPounds,
     KitLoads? kit,
+    String? Function()? householdName,
     BuyingLevel? Function()? buying,
     FoodBudget? Function()? foodBudget,
     Supermarket? Function()? supermarket,
+    List<HouseholdShare>? householdShares,
+    int? householdShareSeen,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -352,9 +389,12 @@ class TrainingProfile {
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
+    householdName: householdName == null ? this.householdName : householdName(),
     buying: buying == null ? this.buying : buying(),
     foodBudget: foodBudget == null ? this.foodBudget : foodBudget(),
     supermarket: supermarket == null ? this.supermarket : supermarket(),
+    householdShares: householdShares ?? this.householdShares,
+    householdShareSeen: householdShareSeen ?? this.householdShareSeen,
   );
 }
 

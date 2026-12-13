@@ -10,9 +10,12 @@ const {
   OWNED_COLLECTIONS,
   chunk,
   distinctOwners,
+  householdLeave,
   missingUids,
   reconcile,
+  leaveHouseholds,
   runCleanup,
+  sweepHouseholds,
 } = require('./cleanup.js');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -164,6 +167,22 @@ describe('runCleanup', () => {
       deleteOwned: async (uid) => {
         io.deleted.push(uid);
       },
+      homes: [],
+      left: [],
+      deletedHouseholds: [],
+      expired: [],
+      deletedInvites: [],
+      householdsOf: async () => io.homes,
+      leaveHousehold: async (hid, uid) => {
+        io.left.push([hid, uid]);
+      },
+      deleteHousehold: async (hid) => {
+        io.deletedHouseholds.push(hid);
+      },
+      expiredInvites: async () => io.expired,
+      deleteInvites: async (ids) => {
+        io.deletedInvites.push(...ids);
+      },
       log: (level, message, fields) => io.logs.push({ level, message, fields }),
     };
     return io;
@@ -188,6 +207,18 @@ describe('runCleanup', () => {
     const second = await runCleanup(io, { dryRun: false, now: later(DAY), maxDeletes: 50 });
     assert.deepEqual(second.acted, ['gone']);
     assert.deepEqual(io.deleted, ['gone']);
+  });
+
+  it('a confirmed uid leaves its households, and in dry run nothing is touched', async () => {
+    for (const dryRun of [true, false]) {
+      const io = world({ existing: [], owners: ['gone'], state: { candidates: ['gone'], scannedAt: t0 } });
+      io.homes = [{ hid: 'h1', members: ['gone'] }];
+      io.expired = ['i1'];
+      await runCleanup(io, { dryRun, now: later(DAY), maxDeletes: 50 });
+      assert.deepEqual(io.left, dryRun ? [] : [['h1', 'gone']]);
+      assert.deepEqual(io.deletedHouseholds, dryRun ? [] : ['h1']);
+      assert.deepEqual(io.deletedInvites, dryRun ? [] : ['i1']);
+    }
   });
 
   it('leaves the state alone when run again too soon', async () => {
@@ -230,6 +261,88 @@ describe('runCleanup', () => {
         );
       }
     }
+  });
+});
+
+describe('householdLeave', () => {
+  it('removes only the deleted account and says when that empties the household', () => {
+    assert.deepEqual(householdLeave(['alice', 'bob'], 'bob'), { members: ['alice'], empty: false });
+    assert.deepEqual(householdLeave(['bob'], 'bob'), { members: [], empty: true });
+    assert.deepEqual(householdLeave(['alice'], 'bob'), { members: ['alice'], empty: false });
+  });
+
+  it('reads a household without a members list as empty', () => {
+    assert.deepEqual(householdLeave(undefined, 'bob'), { members: [], empty: true });
+  });
+});
+
+describe('leaveHouseholds', () => {
+  function homes(list) {
+    const io = {
+      calls: [],
+      householdsOf: async (uid) => {
+        io.calls.push(['householdsOf', uid]);
+        return list;
+      },
+      leaveHousehold: async (hid, uid, { lastMember }) => {
+        io.calls.push(['leave', hid, uid, lastMember]);
+      },
+      deleteHousehold: async (hid) => {
+        io.calls.push(['delete', hid]);
+      },
+    };
+    return io;
+  }
+
+  it('one of two leaves the members, taking its wrap and summary', async () => {
+    const io = homes([{ hid: 'h1', members: ['alice', 'gone'] }]);
+    await leaveHouseholds(io, 'gone');
+    assert.deepEqual(io.calls, [
+      ['householdsOf', 'gone'],
+      ['leave', 'h1', 'gone', false],
+    ]);
+  });
+
+  it('the last member takes the household with it, and leaves both mid-move', async () => {
+    const io = homes([
+      { hid: 'old', members: ['gone'] },
+      { hid: 'fresh', members: ['gone'] },
+    ]);
+    await leaveHouseholds(io, 'gone');
+    assert.deepEqual(io.calls.slice(1), [
+      ['leave', 'old', 'gone', true],
+      ['delete', 'old'],
+      ['leave', 'fresh', 'gone', true],
+      ['delete', 'fresh'],
+    ]);
+  });
+});
+
+describe('sweepHouseholds', () => {
+  function sweepWorld(expired) {
+    const io = {
+      deletedInvites: [],
+      logs: [],
+      expiredInvites: async () => expired,
+      deleteInvites: async (ids) => {
+        io.deletedInvites.push(...ids);
+      },
+      log: (level, message, fields) => io.logs.push({ level, message, fields }),
+    };
+    return io;
+  }
+
+  it('in dry run counts expired invites and deletes none', async () => {
+    const io = sweepWorld(['i1', 'i2']);
+    await sweepHouseholds(io, { dryRun: true, now: t0 });
+    assert.deepEqual(io.deletedInvites, []);
+    assert.deepEqual(io.logs[0].fields, { dryRun: true, counts: { expiredInvites: 2 } });
+  });
+
+  it('deletes them when not dry', async () => {
+    const io = sweepWorld(['i1']);
+    await sweepHouseholds(io, { dryRun: false, now: t0 });
+    assert.deepEqual(io.deletedInvites, ['i1']);
   });
 });
 

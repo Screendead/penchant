@@ -12,6 +12,7 @@ import 'package:tracker/crypto/key_store.dart';
 import 'package:tracker/crypto/native_aes.dart';
 import 'package:tracker/crypto/recovery_key.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/journal_key/recovery_key_state.dart';
 import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -131,6 +132,12 @@ final List<Override> keyServiceOverrides = <Override>[
   sealerProvider.overrideWith(
     (ref) => switch (_enabledState(ref)) {
       final KeyReady ready => ready.sealer,
+      _ => null,
+    },
+  ),
+  householdJournalKeyProvider.overrideWith(
+    (ref) => switch (_enabledState(ref)) {
+      KeyReady(:final StoredKey stored) => stored.journalKey,
       _ => null,
     },
   ),

@@ -484,6 +484,205 @@ service cloud.firestore {
         && request.resource.data.cardDismissed is bool;
     }
 
+    // A household (docs/design/household.md): at most two accounts sharing a
+    // kitchen, a meal plan and each member's chosen summary, all sealed with a
+    // household key the server never holds. Membership is the plaintext
+    // `members` list; every check of it is one billed read.
+    function inHousehold(hid) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/households/$(hid)).data.members;
+    }
+
+    // The membership a batch leaves behind, so a join, or a new household,
+    // can write its own documents in the same batch.
+    function inHouseholdAfter(hid) {
+      return signedIn()
+        && request.auth.uid in getAfter(/databases/$(database)/documents/households/$(hid)).data.members;
+    }
+
+    // Sealer's envelope around the 32-byte household key: a member's wrap
+    // under their journal key, or an invite's under its one-time code.
+    function validHouseholdWrap(wrapped) {
+      return wrapped is bytes && wrapped.size() == 61;
+    }
+
+    // A member's own document (key wrap, summary) may be deleted by its owner,
+    // or by a remaining member once its owner has left.
+    function deletesMemberDoc(hid, uid) {
+      return signedIn()
+        && (request.auth.uid == uid
+          || (inHousehold(hid)
+            && !(uid in get(/databases/$(database)/documents/households/$(hid)).data.members)));
+    }
+
+    match /households/{hid} {
+      // A join adds only the joiner, and only with an unexpired invite to
+      // this household that the same batch deletes, so each one-time code
+      // admits one person once; nobody can add themselves without it. A
+      // leave cannot delete its member's invites (they cannot be listed), so
+      // an invite admits nobody once its creator is no longer a member.
+      function joins() {
+        let inviteID = request.resource.data.get('joinedWith', '');
+        let invitePath = /databases/$(database)/documents/householdInvites/$(inviteID);
+        return !(request.auth.uid in resource.data.members)
+          && changedKeys().hasOnly(['members', 'joinedWith'])
+          && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+          && request.resource.data.members.size() <= 2
+          && inviteID is string
+          && inviteID.size() == 24
+          && invitedBy(get(invitePath).data)
+          && !existsAfter(invitePath);
+      }
+
+      function invitedBy(invite) {
+        return invite.hid == hid
+          && invite.expiresAt > request.time
+          && invite.createdBy in resource.data.members;
+      }
+
+      // A member removes only themselves; the last one deletes instead.
+      function leaves() {
+        return request.auth.uid in resource.data.members
+          && changedKeys().hasOnly(['members'])
+          && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
+          && request.resource.data.members.size() > 0;
+      }
+
+      allow get, list: if signedIn() && request.auth.uid in resource.data.members;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['members', 'createdBy', 'createdAt', 'keyID'])
+        && request.resource.data.keys().hasOnly(['members', 'createdBy', 'createdAt', 'keyID'])
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keyID is string
+        && request.resource.data.keyID.size() == 24;
+
+      allow update: if signedIn() && (joins() || leaves());
+
+      allow delete: if signedIn() && resource.data.members == [request.auth.uid];
+
+      // The household key wrapped under this member's journal key; only they
+      // can open it, so only they read or write it.
+      match /keys/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid && inHousehold(hid);
+        allow delete: if deletesMemberDoc(hid, uid);
+
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && inHouseholdAfter(hid)
+          && request.resource.data.keys().hasAll(['wrapped', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['wrapped', 'createdAt'])
+          && request.resource.data.createdAt is timestamp
+          && validHouseholdWrap(request.resource.data.wrapped);
+      }
+
+      // What a member chose to share (diet, targets, cooking), born sealed;
+      // every member reads it, only its member writes it.
+      match /summaries/{uid} {
+        allow read: if inHousehold(hid);
+        allow delete: if deletesMemberDoc(hid, uid);
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && inHouseholdAfter(hid)
+          && request.resource.data.keys().hasAll(['sealed', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'createdAt', 'updatedAt'])
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealed(request.resource.data.sealed);
+
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && inHousehold(hid)
+          && changedKeys().hasOnly(['sealed', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && validSealed(request.resource.data.get('sealed', null));
+      }
+
+      // One kitchen item, born sealed: a personal kitchen item's file
+      // envelope (at most 4 KiB) under the household key. Either member's
+      // coach may change it, so `rev` rises by exactly one on each write and
+      // a write from a stale copy fails rather than undo the other's.
+      match /kitchenItems/{itemID} {
+        allow read, delete: if inHousehold(hid);
+
+        allow create: if inHouseholdAfter(hid)
+          && request.resource.data.keys().hasAll(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.rev == 1
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealed(request.resource.data.sealed);
+
+        allow update: if inHousehold(hid)
+          && changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.updatedAt == request.time
+          && validSealed(request.resource.data.get('sealed', null));
+      }
+
+      // One week's plan under its Monday, born sealed with the file envelope
+      // (at most 256 KiB, as a single-account plan), `rev`-checked as an item
+      // is; `createdAt` is that Monday. The shopping list's ticks (a second
+      // file envelope, at most 64 KiB, only ever added by an update) change
+      // alone and leave `rev` as it is, so a tick is a plain write that
+      // queues offline; two phones ticking offline last-write-win.
+      match /mealPlans/{weekStart} {
+        function validSealedPlan(sealed) {
+          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
+        }
+
+        function validTicks(ticks) {
+          return ticks is bytes && ticks.size() > 29 && ticks.size() <= 65536 + 29;
+        }
+
+        allow read, delete: if inHousehold(hid);
+
+        allow create: if inHouseholdAfter(hid)
+          && weekStart.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.keys().hasAll(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.rev == 1
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealedPlan(request.resource.data.sealed);
+
+        allow update: if inHousehold(hid)
+          && ((changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
+              && request.resource.data.rev == resource.data.rev + 1
+              && request.resource.data.updatedAt == request.time
+              && validSealedPlan(request.resource.data.get('sealed', null)))
+            || (changedKeys().hasOnly(['ticks'])
+              && validTicks(request.resource.data.get('ticks', null))));
+      }
+    }
+
+    // A one-time invite: the household key sealed under a code shown on a
+    // member's phone. The id is derived from the code, so only someone given
+    // the code can fetch it; nobody can list invites. Lives at most 24 hours.
+    match /householdInvites/{inviteID} {
+      allow get: if signedIn();
+
+      allow create: if signedIn()
+        && inviteID.size() == 24
+        && request.resource.data.keys().hasAll(['hid', 'sealedKey', 'createdBy', 'createdAt', 'expiresAt'])
+        && request.resource.data.keys().hasOnly(['hid', 'sealedKey', 'createdBy', 'createdAt', 'expiresAt'])
+        && request.resource.data.hid is string
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
+        && validHouseholdWrap(request.resource.data.sealedKey)
+        && inHouseholdAfter(request.resource.data.hid);
+
+      allow delete: if signedIn()
+        && (resource.data.createdBy == request.auth.uid
+          || inHouseholdAfter(resource.data.hid));
+    }
+
     // Written only by the monthly summaries function, whose Admin SDK bypasses
     // these rules; nobody edits a typical by hand.
     match /summaries/{uid} {

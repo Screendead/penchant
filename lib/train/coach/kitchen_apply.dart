@@ -1,11 +1,15 @@
-// What kitchen_set, kitchen_add, kitchen_use and set_meal_plan do on the
-// device (docs/fitness/coach-kitchen.md, "Actions"). Neither the kitchen nor
-// the plan is the coach's state: each action's documents come back as
-// writes, made once the state is, and none leaves an undo.
+// What kitchen_set, kitchen_add, kitchen_use, set_meal_plan and cooked do
+// on the device (docs/fitness/coach-kitchen.md, "Actions" and "In a
+// household"). Neither the kitchen nor the plan is the coach's state: each
+// action's documents come back as writes, made once the state is, and none
+// leaves an undo. A household's writes carry the `rev` each document was
+// read at, and one reply writes each document once, so its own second write
+// never conflicts with its first.
 
 import 'dart:convert';
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/household/household_cook.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -60,6 +64,27 @@ String _names(Iterable<String> names) {
   return shown.join(', ') + (more > 0 ? ' and $more more' : '');
 }
 
+/// A household turn's members: this phone's and the partner's uid, which
+/// the request names `you` and `partner`.
+class HouseholdTurn {
+  const HouseholdTurn({required this.uid, this.partner});
+
+  final String uid;
+  final String? partner;
+
+  /// An action's words to uids.
+  Map<String, String> get stored => <String, String>{
+    youKey: uid,
+    partnerKey: ?partner,
+  };
+
+  /// A stored plan's uids to the request's words.
+  Map<String, String> get request => <String, String>{
+    uid: youKey,
+    if (partner case final String p) p: partnerKey,
+  };
+}
+
 /// The kitchen and the plans as a reply's actions change them, and the
 /// writes that make it so.
 class KitchenLog {
@@ -69,19 +94,36 @@ class KitchenLog {
     required List<LoggedMealPlan> plans,
     required this.newItemId,
     required this.newPlanId,
+    this.household,
+    Map<String, SlotRef> slots = const <String, SlotRef>{},
     this.currency,
-  }) : _handles = handles {
+  }) : _handles = handles,
+       _slots = slots {
     for (final LoggedKitchenItem i in items) {
       _items[i.id] = i.entry;
+      _before[i.id] = i.entry;
       _stored.add(i.id);
+      _revs[i.id] = i.rev;
     }
     for (final LoggedMealPlan p in planByWeek(plans)) {
       _plans[p.weekStart] = (p.id, p.plan, false);
+      _planRevs[p.id] = p.rev;
     }
   }
 
   final String Function() newItemId;
   final String Function() newPlanId;
+
+  /// A household turn's members; null outside a household.
+  final HouseholdTurn? household;
+  final Map<String, SlotRef> _slots;
+
+  /// A household document's `rev` as read, by id.
+  final Map<String, int?> _revs = <String, int?>{};
+  final Map<String, int?> _planRevs = <String, int?>{};
+
+  /// The slots this reply marked cooked.
+  final Set<String> _cooked = <String>{};
 
   /// The request's currency, which a plan's prices are in.
   final String? currency;
@@ -99,6 +141,40 @@ class KitchenLog {
 
   final List<KitchenWrite> writes = <KitchenWrite>[];
   final List<MealPlanWrite> planWrites = <MealPlanWrite>[];
+  final List<CookWrite> cooks = <CookWrite>[];
+
+  /// What this reply took from a household's kitchen.
+  final List<KitchenTaken> taken = <KitchenTaken>[];
+
+  /// [w], folded into this reply's earlier write of the same document: a
+  /// create stays one, and a document created and removed in one reply is
+  /// never written.
+  void _write(KitchenWrite w) {
+    final int at = writes.indexWhere((KitchenWrite x) => x.id == w.id);
+    if (at < 0) {
+      writes.add(
+        KitchenWrite(
+          w.id,
+          createdAt: w.createdAt,
+          creates: w.creates,
+          entry: w.entry,
+          baseRev: w.creates ? null : _revs[w.id],
+        ),
+      );
+      return;
+    }
+    final KitchenWrite had = writes.removeAt(at);
+    if (had.creates && w.entry == null) return;
+    writes.add(
+      KitchenWrite(
+        w.id,
+        createdAt: had.createdAt,
+        creates: had.creates,
+        entry: w.entry,
+        baseRev: had.baseRev,
+      ),
+    );
+  }
 
   /// [a] applied as of [now]: its summary. Throws [KitchenRefused], leaving
   /// nothing changed.
@@ -107,6 +183,7 @@ class KitchenLog {
     KitchenAdd() => _add(a, now),
     KitchenUse() => _use(a, now),
     SetMealPlan() => _plan(a, now),
+    Cooked() => _cook(a, now),
     _ => throw ArgumentError.value(a.type, 'a', 'not a kitchen action'),
   };
 
@@ -131,7 +208,7 @@ class KitchenLog {
       _stored.add(id);
       made.add(KitchenWrite(id, createdAt: now, creates: true, entry: item));
     }
-    writes.addAll(made);
+    made.forEach(_write);
     final String place = switch (a.place) {
       KitchenPlace.fridge => 'fridge',
       KitchenPlace.freezer => 'freezer',
@@ -184,9 +261,7 @@ class KitchenLog {
     }
     for (final (String id, bool creates, KitchenItem item) in made) {
       _items[id] = item;
-      writes.add(
-        KitchenWrite(id, createdAt: now, creates: creates, entry: item),
-      );
+      _write(KitchenWrite(id, createdAt: now, creates: creates, entry: item));
       _stored.add(id);
     }
     return 'Kitchen: added ${_names(a.items.map((KitchenEntry e) => e.name))}';
@@ -228,11 +303,11 @@ class KitchenLog {
       if (item == null) {
         _items.remove(id);
         if (_stored.remove(id)) {
-          writes.add(KitchenWrite(id, createdAt: now, creates: false));
+          _write(KitchenWrite(id, createdAt: now, creates: false));
         }
       } else {
         _items[id] = item;
-        writes.add(
+        _write(
           KitchenWrite(
             id,
             createdAt: now,
@@ -243,18 +318,145 @@ class KitchenLog {
         _stored.add(id);
       }
     }
-    final String said = words.join('; ');
-    return said.length <= 160 ? said : '${said.substring(0, 157)}...';
+    _took(a.items, now, dish: a.why);
+    return _cut(words.join('; '));
+  }
+
+  String _cut(String said) =>
+      said.length <= 160 ? said : '${said.substring(0, 157)}...';
+
+  /// [takes] recorded for the member's summary, in a household turn.
+  void _took(List<KitchenTake> takes, DateTime now, {String? dish}) {
+    if (household != null) taken.addAll(_taken(takes, now, dish: dish));
+  }
+
+  List<KitchenTaken> _taken(
+    List<KitchenTake> takes,
+    DateTime now, {
+    String? dish,
+  }) => <KitchenTaken>[
+    for (final KitchenTake t in takes)
+      if (_handles[t.item] case final String id)
+        if (_items[id] ?? _before[id] case final KitchenItem item)
+          KitchenTaken(
+            item: id,
+            name: item.name,
+            amount: t.amount,
+            unit: t.amount == null ? null : item.unit,
+            dish: dish,
+            at: now,
+          ),
+  ];
+
+  /// Items as the request had them, for the names of those used up.
+  final Map<String, KitchenItem> _before = <String, KitchenItem>{};
+
+  /// The takes [a] names, each item checked as kitchen_use's are; throws
+  /// [KitchenRefused].
+  Map<String, double?> _takes(List<KitchenTake> takes) {
+    final Map<String, double?> out = <String, double?>{};
+    for (final KitchenTake t in takes) {
+      final String? id = _handles[t.item];
+      final KitchenItem? had = id == null ? null : _items[id];
+      if (id == null || had == null) throw KitchenRefused('no_item', t.item);
+      if (t.amount != null && had.amount == null) {
+        throw KitchenRefused('no_amount', t.item);
+      }
+      out[id] = t.amount;
+    }
+    return out;
+  }
+
+  /// A household meal marked cooked and its uses taken: checked here
+  /// against the plan as the request had it (and as this reply changed it),
+  /// made in one transaction once the state is (cooks). Nothing here takes
+  /// the uses off the items: the transaction does, from what is stored then,
+  /// so a later kitchen_use in this reply takes from the amount as read.
+  String _cook(Cooked a, DateTime now) {
+    final HouseholdTurn? h = household;
+    if (h == null) throw const KitchenRefused('no_household');
+    final SlotRef? ref = _slots[a.slot];
+    final (String, MealPlan, bool)? had = ref == null ? null : _plans[ref.week];
+    if (ref == null || had == null) throw KitchenRefused('no_slot', a.slot);
+    final MealPlan plan = had.$2;
+    final PlanDay? day = plan.dayOf(ref.day);
+    final int at =
+        day?.meals.indexWhere(
+          (PlannedMeal m) =>
+              m.slot == ref.slot && sameName(m.name) == sameName(ref.name),
+        ) ??
+        -1;
+    if (day == null || at < 0) throw KitchenRefused('no_slot', a.slot);
+    final PlannedMeal meal = day.meals[at];
+    if (!meal.cooked) throw KitchenRefused('leftover', a.slot);
+    if (meal.made != null || _cooked.contains(a.slot)) {
+      throw KitchenRefused('already_cooked', a.slot);
+    }
+    final Map<String, double?> uses = _takes(a.uses);
+    final MealMade made = MealMade(at: now, by: h.uid);
+    _cooked.add(a.slot);
+    _plans[ref.week] = (
+      had.$1,
+      MealPlan(
+        weekStart: plan.weekStart,
+        kcal: plan.kcal,
+        why: plan.why,
+        avoid: plan.avoid,
+        kcals: plan.kcals,
+        at: plan.at,
+        prices: plan.prices,
+        currency: plan.currency,
+        days: <PlanDay>[
+          for (final PlanDay d in plan.days)
+            d != day
+                ? d
+                : PlanDay(
+                    day: d.day,
+                    kcal: d.kcal,
+                    offTarget: d.offTarget,
+                    meals: <PlannedMeal>[
+                      for (final (int i, PlannedMeal m) in d.meals.indexed)
+                        i == at ? m.copyWith(made: () => made) : m,
+                    ],
+                  ),
+        ],
+      ),
+      had.$3,
+    );
+    cooks.add(
+      CookWrite(
+        slot: ref,
+        uses: uses,
+        by: h.uid,
+        at: now,
+        taken: _taken(a.uses, now, dish: meal.name),
+      ),
+    );
+    final List<String> words = <String>[
+      for (final KitchenTake t in a.uses)
+        if (_items[_handles[t.item]] case final KitchenItem i)
+          t.amount == null
+              ? '${i.name} used up'
+              : 'used ${_measure(t.amount!, i.unit!)} of ${i.name}',
+    ];
+    return _cut(
+      'Cooked: ${meal.name}${words.isEmpty ? '' : '; ${words.join('; ')}'}',
+    );
   }
 
   String _plan(SetMealPlan a, DateTime now) {
-    final MealPlan given = a.plan;
+    final HouseholdTurn? h = household;
+    // A household plan names its members by uid, and keeps each one's kcal.
+    final MealPlan given = h == null ? a.plan : a.plan.rekeyed(h.stored);
     final (String, MealPlan, bool)? had = _plans[given.weekStart];
     final MealPlan stamped = MealPlan(
       weekStart: given.weekStart,
       kcal: given.kcal,
       why: given.why,
       avoid: given.avoid,
+      kcals: h == null
+          ? given.kcals
+          : <String, int>{...given.kcals, h.uid: given.kcal},
       days: given.days,
       at: now,
       prices: given.prices,
@@ -271,7 +473,14 @@ class KitchenLog {
     _plans[given.weekStart] = (id, stamped, true);
     planWrites
       ..removeWhere((MealPlanWrite w) => w.id == id)
-      ..add(MealPlanWrite(id, creates: creates, plan: stamped));
+      ..add(
+        MealPlanWrite(
+          id,
+          creates: creates,
+          plan: stamped,
+          baseRev: had == null ? null : _planRevs[id],
+        ),
+      );
     final DateTime m = startOfDay(given.weekStart);
     final int meals = stamped.days
         .where((PlanDay d) => !d.day.isBefore(startOfDay(now)))

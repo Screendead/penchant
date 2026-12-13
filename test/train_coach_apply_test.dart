@@ -226,6 +226,7 @@ void main() {
             kitchen: KitchenContext.fromJson(
               context['kitchen'],
               intake: context['intake'],
+              household: context['household'],
             ),
           ),
           c['actions'],

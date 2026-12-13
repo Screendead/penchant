@@ -118,7 +118,7 @@ server's by the fixture's `mealPlanAsks`) and waits 365 s (`coachMealPlanTimeout
 
 A **meal** is cooked, `{slot, time?, name, servings, per, minutes, ingredients, steps}`, or eaten from one cooked
 earlier in the same plan, `{slot, time?, name, leftover: day}`. `slot` is breakfast, lunch, dinner or snack; `time`
-HH:mm; `name` 1-60; `servings` 1-12, what the recipe makes; `per`, the figures for one serving, `kcal` 0-2500,
+HH:mm; `name` 1-60; `servings` 1-24, what the recipe makes (a week of one breakfast for two makes 14); `per`, the figures for one serving, `kcal` 0-2500,
 `proteinG` 0-300, `carbG` 0-500, `fatG` 0-300, `fibreG` 0-100, all five; `minutes` 0-240, active time; `ingredients`
 1-15 of `{name 1-60, amount above 0 to 5000, unit g | ml | item | tsp | tbsp}` for the whole recipe; `steps` 3-6, each
 1-200 characters, one line. A leftover meal takes its source's `per`.
@@ -191,30 +191,117 @@ cache (firebase.google.com/docs/firestore/manage-data/enable-offline). The rules
   document) reads as having none, as do ticks a queued write lands on a newer plan.
 - Ticks live with the plan, not in a document of their own, so they need nothing more in `ownedCollections`, deletion
   or the orphan sweep, and a household sharing the plan shares its ticks. A household's plan writes are rev-checked
-  transactions, which fail offline (firebase.google.com/docs/firestore/manage-data/transactions); its rules must let an
-  update that changes `ticks` alone skip the `rev` bump, so ticking stays a plain queued write. Two phones ticking
-  offline then last-write-wins on the whole field.
+  transactions, which fail offline (firebase.google.com/docs/firestore/manage-data/transactions), so its rules let an
+  update that changes `ticks` alone skip the `rev` bump and ticking stays a plain queued write
+  (`HouseholdMealPlanStore.writeTicks`, `HouseholdRemote.putTicks`), sealed with the context
+  `households/{hid}/mealPlans/{week}/ticks`. Two phones ticking offline then last-write-wins on the whole field, and
+  a move to a fresh key drops the ticks.
 
 Quantities are sealed too: what is in someone's fridge and what they plan to eat say as much as what they ate. Both
 are in `Account.ownedCollections` and `OWNED_COLLECTIONS`, so backup, restore, export, deletion and the orphan sweep
 cover them.
 
-## Toward a household
+## In a household
 
-Jack's whole ask links two accounts so both coaches see both people's preferences, targets, cooking and one kitchen.
-Nothing here reaches across accounts, and the pieces a household would share were kept out of `coachState`:
+Jack chose (2026-12-13) two accounts paired in person that share one kitchen and one plan
+(`docs/design/household.md`, option A). The shared copies are not these documents with a new field: they live at
+`households/{hid}/kitchenItems/{id}` and `households/{hid}/mealPlans/{yyyy-MM-dd}`, holding the same sealed bodies
+(`KitchenItem`, `MealPlan`) under the household key, with the document's full path as the seal context, beside a
+plaintext `rev` (rises by one each write), `createdAt` (a plan's is its Monday) and `updatedAt`; no `ownerID`.
+`kitchenStoreProvider` and `mealPlanStoreProvider` give the household's stores (`lib/household/household_kitchen.dart`)
+while the account is in a household whose key opens here, the personal ones when it is in none, and a store that reads
+nothing and refuses every write while the household loads or its key will not open, so nothing meant for the household
+lands in a personal kitchen. A household write is a transaction (it needs a connection). It carries the `rev` of the
+copy it was made from (`KitchenWrite.baseRev` from `LoggedKitchenItem.rev`, likewise for plans) and is refused when the
+stored `rev` differs; the kitchen page and the coach's writes (`kitchen_apply.dart`) pass it.
+A change to a stored document made from no copy is refused. `HouseholdService.changeKitchenItem` and `changeMealPlan`
+re-apply a change on the fresh copy instead. `personalKitchenStoreProvider` and `personalMealPlanStoreProvider` are the
+person's own stores whatever the household (a leaver's copy goes there).
 
-- The kitchen and the plan are documents of their own, one per item and one per week, never fields of a person's
-  state. A household would give each a plaintext `householdID` beside `ownerID`, rules letting any member read and
-  write a household's documents, and a query by `householdID` in place of `ownerID`.
-- Their content is sealed with the file envelope under the document path. A household key (made by the first member,
-  wrapped under each member's journal key in a `households/{id}` record, as `keys/{uid}` wraps the journal key under
-  the recovery key) would reseal each document in place: open with the journal key, seal with the household key, same
-  path, so nothing else changes. The store's `sealer` is the one seam: it would take the household's for these two
-  collections.
-- Buying and the budget become household settings once linked (one kitchen, one shop, one budget): the request would
-  send the household's in `kitchen` in place of the person's. The household coach work moves them; until then they are
-  the person's own, on their training profile.
-- A plan's meals carry `servings`, so a dish already feeds more than one; the plan checks read one serving per person,
-  so a household plan checks each member's day against their own `targets` (each member's request sends theirs), and
-  the other person's targets and answers would join the request as a second `targets` and their intake's diet answers.
+### The coach in a household (`train8`)
+
+`train8` is the cap that also brings buying, the budget and prices (above): one cap carries both. The server refuses a
+request's `household` without it, and `cooked` or a plan's household fields (`partnerKcal`, `portions`, `cook`) as
+`needs_update`, so the function deploys before the app. An app with `train8` in no household is offered nothing of the
+household's: its tools (`TOOLS8H`, `TOOLS8` with the household's `set_meal_plan` and `cooked`), the kitchen guide's
+household part come only with a request that carries `household`. Buying and the budget stay
+each person's own: a household turn's `kitchen` carries the sender's `currency`, `buying` and `budget` beside their
+`targets`, and the kitchen-only, prices and budget checks run on the shared plan against the shared kitchen after each
+person's day is checked. One budget for the household is not built. A household of one (waiting for the
+second member, or after the other left) is a kitchen of one to the coach: its documents, sent as `kitchen.items` and
+`kitchen.plans`, no `household`.
+
+```
+household: {
+  partner?: summary, you?: summary,              // `you` is what the partner's coach sees of this person
+  kitchen?: [{ref: "k<n>", name, place, amount?, unit?, opened?, useBy?, day}] <=300,
+  plans?: [{weekStart, kcal, partnerKcal?, avoid?, days: [{day, kcal?, offTarget?, meals: [{ref: "s<n>", slot, time?, name,
+            servings?, leftover?, per, ingredients?, cook?: "you" | "partner" | "both",
+            portions?: {you?: {servings, kcal, proteinG}, partner?: {...}}, cooked?: true}]}]}] <=2,
+  recentUses: [{item?: "k<n>", name, amount?, unit?, all?: true, dish?, by: "you" | "partner", at: "yyyy-MM-dd HH:mm"}] <=40
+}
+summary: {name? <=40, diet?: {way?, pattern?, meals?, avoid? <=300}, targets?: {proteinLowG, proteinAimLowG, proteinAimHighG,
+          fatLowG, fatHighG, meals?, kcal?}, cooking?: {share? 1-5, skill?, weekday?, weekend?, kit? <=8, leftovers?}, at}
+```
+
+- In a household turn `kitchen` carries only this person's `targets`; the shared items and plans travel under
+  `household` instead, by their own handles (`k<n>`, oldest first; `s<n>`, every meal of both weeks in order), so the
+  inventory is never sent twice. The kitchen tools take `k<n>` there; `i<n>` is refused as `no_item`.
+- The stored plan names its members by uid (`MealPlan.kcals`, `PlannedMeal.cooks`, `portions`, `made`); the request
+  renames them `you` and `partner` for the phone sending it (`MealPlan.rekeyed`, `HouseholdTurn`), so the same document
+  reads from either side and no uid, email or other account detail is sent. A portion's `kcal` and `proteinG` are its
+  servings times the dish's `per`, worked out by the app. `kcal` is this person's target from the plan
+  (`kcals[uid]`, else the plan's `kcal`), `partnerKcal` the partner's.
+- `partner` and `you` are each member's own summary (below), only the parts their switches allow; the partner's is
+  parsed on this phone into bounded types (`HouseholdSummary.fromJson`) and sent from those, never as read. Never the
+  partner's weight, weigh-ins, body or health answers, habits, journal, logged meals, chat, training or photos.
+- `recentUses` is what either took from the kitchen in the last 48 hours, newest first, from both summaries; `item` is
+  given while that item is still in the kitchen.
+
+**Actions** (household turns):
+
+| type | fields | stateless checks (server and device) | stateful (device) and effect |
+| --- | --- | --- | --- |
+| `set_meal_plan` | as above, plus `partnerKcal?` 1200-6000; each meal `portions` `{you?, partner?}` of `{servings 0-12 in quarters, kcal?, proteinG?}` (the figures the request shows may come back; they are ignored), and on a cooked meal `cook` | without a household any of these is `no_household`; in one, a day's own `kcal` is `day_kcal` and a meal without `portions` is `portions`; servings eaten of a dish, its leftovers included, never pass what it makes (`leftover`); `avoid` is required when either person's diet names foods they avoid (this person's intake, the partner's summary); each person's day, without `offTarget`, is checked on their own servings: as many meals as their targets' `meals` (`meals`, `partner_meals`), kcal within 10 % of `kcal` or `partnerKcal` (`kcal`, `partner_kcal`), protein and fat in their own range (`protein`, `fat`, `partner_protein`, `partner_fat`); the partner's protein and fat only while they share targets | Stored by uid, each member's kcal kept; a meal kept from today on keeps its cooked mark. |
+| `cooked` | `slot: "s<n>"`, `uses?` 0-15 of kitchen_use's items by `k<n>`, `why?` <=200 | not in a household (`no_household`); a slot the request has not (`no_slot`); a leftover (`leftover`); marked cooked in the request or earlier in the turn (`already_cooked`); each use as kitchen_use's (`no_item`, `no_amount`) | Once the rest of the reply is written, one transaction (`cookInHousehold`, `lib/household/household_cook.dart`) reads the week's plan and the items, finds the meal by day, slot and name, marks it cooked (`made: {at, by}`) and takes each use off the item as stored then (an item gone since is skipped, one used up deleted). A mark another member made first refuses it as `already_cooked`, and the outcome says so; nothing is taken. At most 16 documents a transaction (`householdTransactionDocs`): each write's rule reads the household once, under the 20 access calls (rules test: the plan and 15 items). |
+
+The server answers an accepted household plan with each person's day totals, and a refused one's shape with the first
+part out of bounds (`planShapeHint`), so the turn fixes it in one more call. A household plan's ask has the same 24000
+tokens and 330 s as any week of meals (Models, above): in three trials (2026-12-13, under the earlier 20000 tokens and
+240 s) the first call of a two-person week ran out at 16000, then took 141 s and 15600 tokens, then 175 s and 18400,
+under 10000 characters of it the plan, so 240 s survived one refusal at most. In the last, the coach planned from both summaries (the partner's kcal, their
+allergy as an avoid term, the mushrooms they dislike stirred into the other's portions only), but its fixed plan was
+refused by 1 g of the partner's fat and the turn ran out of time before a third call.
+
+The coach's writes in a household carry the `rev` each item and plan was read at (`KitchenWrite.baseRev`,
+`MealPlanWrite.baseRev`), and one reply writes each document once (`KitchenLog._write` folds an add and a use of one
+item), so its own second write never conflicts with its first. What a reply took (kitchen_use, and cooked once its
+transaction lands) joins the member's summary's recent uses.
+
+### Each member's summary
+
+`households/{hid}/summaries/{uid}` holds plaintext `createdAt` and `updatedAt` and a file envelope (at most 4096 bytes,
+the oldest uses dropped to fit) under the household key, bound to its path: `HouseholdSummary {v: 1, name?, diet?,
+targets?, cooking?, uses?, words, at}` (`lib/household/household_summary.dart`). Only that member's phone writes it
+(`householdSummaryWriterProvider`, listened to by the app while someone is signed in), whenever what it would say
+changes (compared without `at`):
+
+- `name`: `TrainingProfile.householdName`, the first name or nickname they chose.
+- `diet` (switch "My diet and allergies"): the intake's `diet.way`, `diet.pattern`, `diet.meals` and `diet.avoid` (their
+  own words, up to 300 characters).
+- `targets` (switch "My nutrition targets"): the meal guide's figures (`nutritionFor` with the latest weigh-in, as
+  `MealTargets`) and `kcal`, this member's energy target in the newest household plan that holds one.
+- `cooking` (switch "My cooking"): `diet.cook`, `diet.skill`, `diet.weekday`, `diet.weekend`, `diet.kit` and
+  `diet.leftovers`. The two cooking-time questions the design asked for were already in the intake (`diet.weekday`,
+  `diet.weekend`, from the single-account kitchen).
+- `uses`: what they took from the shared kitchen in the last 48 hours, at most 16 (always sent: the kitchen is the
+  household's).
+- `words`: the switches' words they agreed to. The name and the switches are the ones "What you share" saves on
+  `TrainingProfile` (`householdName`, at most 40 characters; `householdShares`, each part on unless turned off, Jack's
+  default, stored as the parts turned off; `householdShareSeen`); nothing of a part goes until the person has agreed
+  to `householdShareWords` (1) or later (`TrainingProfile.sharesWithHousehold`).
+- The summary is one file envelope of its JSON under the household key, bound to its path
+  (`householdSummaryContext`); the export opens the member's own as JSON.
+
+Not built: the meals page showing each person's portion (it totals one serving against the plan's `kcal`, which for
+the member who did not plan it is the other's target).

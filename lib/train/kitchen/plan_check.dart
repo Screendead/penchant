@@ -136,19 +136,38 @@ typedef PlanRefusal = (String code, String hint);
 String _day(DateTime d) => dayKey(d);
 String _n(double v) => v.round().toString();
 
+/// What a household turn's request said of the partner, for the plan
+/// checks: their targets, when they share them.
+class PartnerTargets {
+  const PartnerTargets(this.targets);
+
+  final MealTargets? targets;
+}
+
 /// The first check [plan] fails as of [now], or null. [avoidAnswered]: the
-/// intake's diet.avoid says something. [held]: the names the kitchen holds,
-/// as [sameName] reads them; null when it is not known. [buying] and
-/// [budget]: the person's settings.
+/// intake's diet.avoid says something (in a household, either person's).
+/// [household]: a household turn, when each person's day is held to their
+/// own servings ([PlannedMeal.portions] by [youKey] and [partnerKey]) and
+/// targets; [plan] is then an action's, keyed by those words. [held]: the
+/// names the kitchen holds, as [sameName] reads them; null when it is not
+/// known. [buying] and [budget]: the person's settings.
 PlanRefusal? mealPlanRefusal(
   MealPlan plan,
   DateTime now, {
   required MealTargets targets,
   required bool avoidAnswered,
+  PartnerTargets? household,
   Set<String>? held,
   BuyingLevel? buying,
   double? budget,
 }) {
+  final bool shared = household != null;
+  if (!shared && plan.shared) {
+    return (
+      'no_household',
+      'they share no kitchen: give no portions, cook or partnerKcal',
+    );
+  }
   final DateTime today = startOfDay(now);
   final DateTime monday = addDays(today, -(today.weekday - 1));
   final DateTime start = plan.weekStart;
@@ -167,17 +186,43 @@ PlanRefusal? mealPlanRefusal(
     if (d.day.isBefore(today)) return ('past', '${_day(d.day)} has passed');
     if (!seen.add(d.day)) return ('same_day', '${_day(d.day)} is given twice');
   }
+  if (shared) {
+    for (final PlanDay d in plan.days) {
+      if (d.kcal != null) {
+        return (
+          'day_kcal',
+          '${_day(d.day)}: a shared plan\'s days take no kcal of their own; '
+              'give kcal and partnerKcal, and offTarget for a day off them',
+        );
+      }
+      for (final PlannedMeal m in d.meals) {
+        if (m.portions.isEmpty) {
+          return (
+            'portions',
+            '${m.name} on ${_day(d.day)} needs portions: servings for you, '
+                'the partner or both',
+          );
+        }
+      }
+    }
+  }
 
-  // A cooked meal by day and name, and how often it is eaten.
+  // A cooked meal by day and name, and how much of it is eaten: a serving
+  // a meal, or in a household both people's servings.
+  double servings(PlannedMeal m) =>
+      shared ? (m.portions[youKey] ?? 0) + (m.portions[partnerKey] ?? 0) : 1;
   final Map<(DateTime, String), PlannedMeal> cooked =
       <(DateTime, String), PlannedMeal>{
         for (final PlanDay d in plan.days)
           for (final PlannedMeal m in d.meals)
             if (m.cooked) (d.day, sameName(m.name)): m,
       };
-  final Map<(DateTime, String), int> eaten = <(DateTime, String), int>{
-    for (final (DateTime, String) k in cooked.keys) k: 1,
+  final Map<(DateTime, String), double> eaten = <(DateTime, String), double>{
+    for (final MapEntry<(DateTime, String), PlannedMeal> e in cooked.entries)
+      e.key: servings(e.value),
   };
+  String count(double v) =>
+      v == v.roundToDouble() ? v.round().toString() : v.toString();
   for (final PlanDay d in plan.days) {
     for (final PlannedMeal m in d.meals) {
       final DateTime? from = m.leftover;
@@ -190,12 +235,26 @@ PlanRefusal? mealPlanRefusal(
               'cooks no meal of that name',
         );
       }
-      eaten[key] = eaten[key]! + 1;
-      if (eaten[key]! > cooked[key]!.servings!) {
+      eaten[key] = eaten[key]! + servings(m);
+      if (eaten[key]! > cooked[key]!.servings! + 1e-9) {
         return (
           'leftover',
-          '${m.name} from ${_day(from)} makes ${cooked[key]!.servings} '
-              'servings and is eaten ${eaten[key]} times',
+          shared
+              ? '${m.name} from ${_day(from)} makes ${cooked[key]!.servings} '
+                    'servings and ${count(eaten[key]!)} are eaten'
+              : '${m.name} from ${_day(from)} makes ${cooked[key]!.servings} '
+                    'servings and is eaten ${count(eaten[key]!)} times',
+        );
+      }
+    }
+  }
+  if (shared) {
+    for (final MapEntry<(DateTime, String), PlannedMeal> e in cooked.entries) {
+      if (eaten[e.key]! > e.value.servings! + 1e-9) {
+        return (
+          'leftover',
+          '${e.value.name} makes ${e.value.servings} servings and '
+              '${count(eaten[e.key]!)} are eaten',
         );
       }
     }
@@ -217,7 +276,10 @@ PlanRefusal? mealPlanRefusal(
   if (avoidAnswered && plan.avoid.isEmpty) {
     return (
       'avoid_list',
-      'their intake names foods they avoid: give them as avoid terms',
+      shared
+          ? 'one of them names foods they avoid: give what either avoids as '
+                'avoid terms'
+          : 'their intake names foods they avoid: give them as avoid terms',
     );
   }
   for (final PlanDay d in plan.days) {
@@ -235,7 +297,56 @@ PlanRefusal? mealPlanRefusal(
     }
   }
 
-  for (final PlanDay d in plan.days) {
+  if (shared) {
+    final List<(String, String, MealTargets?, int?)> people =
+        <(String, String, MealTargets?, int?)>[
+          (youKey, '', targets, plan.kcal),
+          (partnerKey, 'partner_', household.targets, plan.kcals[partnerKey]),
+        ];
+    for (final PlanDay d in plan.days) {
+      if (d.offTarget != null) continue;
+      final String day = _day(d.day);
+      for (final (String who, String code, MealTargets? t, int? kcal)
+          in people) {
+        final String them = who == youKey ? 'them' : 'the partner';
+        final int theirs = d.meals
+            .where((PlannedMeal m) => (m.portions[who] ?? 0) > 0)
+            .length;
+        if (t?.meals case final int meals when theirs != meals) {
+          return (
+            '${code}meals',
+            '$day gives $them $theirs meals and they eat $meals a day; give '
+                'offTarget when that is meant',
+          );
+        }
+        final MealFigures total = plan.personTotalOf(d, who);
+        if (kcal != null && (total.kcal - kcal).abs() > kcal * 0.1) {
+          return (
+            '${code}kcal',
+            '$day comes to ${_n(total.kcal)} kcal for $them against $kcal '
+                '(within ${(kcal * 0.1).round()})',
+          );
+        }
+        if (t == null) continue;
+        if (total.proteinG < t.proteinMin || total.proteinG > t.proteinMax) {
+          return (
+            '${code}protein',
+            '$day gives $them ${_n(total.proteinG)} g of protein; it needs '
+                '${t.proteinMin} to ${t.proteinMax}',
+          );
+        }
+        if (total.fatG < t.fatMin || total.fatG > t.fatMax) {
+          return (
+            '${code}fat',
+            '$day gives $them ${_n(total.fatG)} g of fat; it needs '
+                '${t.fatMin} to ${t.fatMax}',
+          );
+        }
+      }
+    }
+  }
+
+  for (final PlanDay d in shared ? const <PlanDay>[] : plan.days) {
     if (d.offTarget != null) continue;
     final String day = _day(d.day);
     final int? meals = targets.meals;

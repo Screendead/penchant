@@ -338,6 +338,15 @@ void main() {
           },
         ],
       },
+      <String, Object?>{
+        'type': 'cooked',
+        'slot': 's1',
+        'uses': <Object?>[
+          <String, Object?>{'item': 'k1', 'amount': 400.0},
+          <String, Object?>{'item': 'k2', 'all': true},
+        ],
+        'why': 'Dinner for both',
+      },
     ];
 
     test('every type has a sample', () {
@@ -364,15 +373,24 @@ void main() {
                     breach: BreachKind.hrHigh,
                   )
                 : null,
-            kitchen: const KitchenContext(
-              targets: MealTargets(
+            kitchen: KitchenContext(
+              targets: const MealTargets(
                 proteinLowG: 130,
                 proteinAimLowG: 150,
                 proteinAimHighG: 175,
                 fatLowG: 41,
                 fatHighG: 122,
               ),
-              items: <String, bool>{'i1': true, 'i2': true},
+              items: a is Cooked
+                  ? const <String, bool>{'k1': true, 'k2': true}
+                  : const <String, bool>{'i1': true, 'i2': true},
+              household: a is Cooked
+                  ? const HouseholdContext(
+                      slots: <String, SlotState>{
+                        's1': (leftover: false, cooked: false),
+                      },
+                    )
+                  : null,
             ),
           ),
           isNull,

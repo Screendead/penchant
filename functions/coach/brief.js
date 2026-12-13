@@ -6,7 +6,7 @@
 // server's checks read the request itself, never this.
 
 const { KEYS, LABEL, LEAVES_OUT, nutrientWords, totalsOf } = require('./food.js');
-const { kitchenBrief, kitchenItemsWords, plansWords } = require('./kitchen.js');
+const { householdWords, kitchenBrief, kitchenItemsWords, kitchenView, plansWords } = require('./kitchen.js');
 
 const DAY_MS = 86400000;
 const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
@@ -37,7 +37,9 @@ const train5 = (input) => train4(input) && input.caps.includes('train5');
 const train6 = (input) => (input.caps || []).includes('train6');
 // And the kitchen and the week's meals (docs/fitness/coach-kitchen.md).
 const train7 = (input) => (input.caps || []).includes('train7');
-// And buying, the budget and a plan's prices (coach-kitchen.md, "Buying and the budget").
+// And buying, the budget and a plan's prices (coach-kitchen.md, "Buying and
+// the budget"); in a household turn, its shared kitchen and plan too
+// (coach-kitchen.md, "In a household").
 const train8 = (input) => train7(input) && input.caps.includes('train8');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
@@ -340,9 +342,12 @@ const PARTS = {
     words: (r) => block(PARTS.habits.title, (r.habits || []).map((h) => `${h.name}${h.unit ? ` (${h.unit})` : ''}: ${series(h.days, 'date', 'total')}`)),
   },
   kitchen: {
-    holds: 'what is in their kitchen, with ids for kitchen_use, and their meal plans day by day with ingredients',
+    holds: 'what is in their kitchen, with ids for kitchen_use, and their meal plans day by day with ingredients; in a household, what the partner shares and the last 48 hours of uses',
     title: 'Their kitchen and meal plans',
-    words: (r) => (r.kitchen ? join([kitchenItemsWords(r.kitchen), plansWords(r.kitchen)], '\n\n') || null : null),
+    words: (r) => {
+      const view = kitchenView(r);
+      return view ? join([householdWords(view), kitchenItemsWords(view), plansWords(view)], '\n\n') || null : null;
+    },
   },
   workouts: {
     holds: 'every workout Health recorded lately, with its id for credit_workout',
@@ -583,7 +588,7 @@ function state(input) {
     block('Meals, yesterday and today', meals.map(mealWords)),
     healthWords(input.health),
     bodyWords(input.body, today),
-    kitchenBrief(input.kitchen, today),
+    kitchenBrief(kitchenView(input), today),
     spendWords(input.spend),
     block('Workouts outside the plan, not yet credited', workouts.map(workoutWords)),
     habitWords(input),

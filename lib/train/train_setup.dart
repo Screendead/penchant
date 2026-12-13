@@ -134,6 +134,9 @@ class TrainSettings {
     buying: base.buying,
     foodBudget: base.foodBudget,
     supermarket: base.supermarket,
+    householdName: base.householdName,
+    householdShares: base.householdShares,
+    householdShareSeen: base.householdShareSeen,
   );
 }
 

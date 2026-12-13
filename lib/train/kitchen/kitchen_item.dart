@@ -174,6 +174,7 @@ class LoggedKitchenItem {
     this.entry, {
     required this.id,
     required this.createdAt,
+    this.rev,
   });
 
   final KitchenItem entry;
@@ -181,6 +182,11 @@ class LoggedKitchenItem {
 
   /// The document's plaintext time, when it was first recorded.
   final DateTime createdAt;
+
+  /// A household item's `rev` as read; a change made from this copy carries
+  /// it ([KitchenWrite.baseRev]), so it is refused if the other member's
+  /// change landed first. Null for a personal item.
+  final int? rev;
 
   String get name => entry.name;
   KitchenPlace get place => entry.place;
@@ -190,10 +196,11 @@ class LoggedKitchenItem {
       other is LoggedKitchenItem &&
       other.id == id &&
       other.entry == entry &&
-      other.createdAt == createdAt;
+      other.createdAt == createdAt &&
+      other.rev == rev;
 
   @override
-  int get hashCode => Object.hash(id, entry, createdAt);
+  int get hashCode => Object.hash(id, entry, createdAt, rev);
 }
 
 /// [all] by place (fridge, freezer, cupboard), then name ignoring case.
