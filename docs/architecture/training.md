@@ -414,8 +414,8 @@ turn, else the first after it the coach opened itself. Its applied plan changes 
 written since (once it has, it has looked at the session, and the row goes; `wantsFeedback`, which holds back the
 coach's own turns, reads the same), a debrief while something was said and the coach has not answered since.
 
-**Movement snacks** (`SessionLog.isSnack`: key `snack` or `snack-…`). Plan's "Do one now" plays a snack in the player
-with no Watch. Its log has no `ref` and no snapshot, so nothing may take it for the day's session: the player closes
+**Movement snacks** (`SessionLog.isSnack`: key `snack` or `snack-…`). Log > Workout plays a snack in the player
+with no Watch (Plan only mentions them). Its log has no `ref` and no snapshot, so nothing may take it for the day's session: the player closes
 on it with a line instead of the debrief; it asks no feedback, debrief or next-morning check and starts no
 `afterSession` turn; standing, medals, the week's counts and the outside-workout match leave it out (`logFacts`,
 `logTimes`); its title comes from `planForKey`. The coach is not sent it (`logs` leaves it out): the server names a
