@@ -288,7 +288,7 @@ keeps nothing of the user's after a run.
 **Train** (`training.md`; the coach's interface is `docs/fitness/coach-contract.md`). Its card is on Today, its inbox at
 the top of Coach; launching into Today never opens the coach (`TrainHost`). The plan is the table programme from `docs/fitness/evidence.md`, started at the week the person
 picks (`TrainingProfile.startWeek`; choosing one restamps `weekSetAt` and never wipes logs), or, while "Let the coach run my plan" is on, the weeks the coach writes in `coachState` (sealed, `rev`-checked
-transactions; `coachStateVersion` 2: a build reading a higher one never writes it). Every step has bounds (the coach's,
+transactions; `coachStateVersion` 5: a build reading a higher one never writes it). Every step has bounds (the coach's,
 else `defaultBounds`); `SessionEngine` checks them and on a breach asks the coach (`decide`) or answers alone, though
 the player Start opens does not use it yet. The coach acts only through tool calls that both the server and the device check
 (`functions/coach_talk_fixture.json`), and the server refuses Train-only fields to an app that does not send

@@ -542,8 +542,8 @@ document, under its own larger cap.
   with `rev + 1`, so a write based on a stale copy is refused, never silently merged. Offline, a person's edit (an
   intake answer, a switch, Bought it) is held in memory, shown as saved when back online, and retried every 30 s
   (`intakeStoreProvider`). A device-derived change (closing days, medals) is recomputed at the next open.
-- **Version.** The content carries `v`, written as `coachStateVersion`, now 3: from 2, authored steps may carry `kg`, `moves`
-  and `bounds`, and a ledger entry its `miss`; from 3, `foods`, `album` and `nextPhoto` (`coach-food-photos.md`). An
+- **Version.** The content carries `v`, written as `coachStateVersion`, now 5: from 2, authored steps may carry `kg`, `moves`
+  and `bounds`, and a ledger entry its `miss`; from 3, `foods`, `album` and `nextPhoto` (`coach-food-photos.md`); from 4, the usuals and unshared habits; from 5, `intake.stale`. An
   older build would drop them on its next write. A build that reads
   a `v` above its own shows the state, the coach's plan included, and never writes it (`CoachState.writable`), so an
   older app can read the coach's plan but not change it until updated.
