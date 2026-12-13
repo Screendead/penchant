@@ -8,6 +8,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_copy.dart';
+import 'package:tracker/household/household_move.dart';
 import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/household/ui/bring_in_page.dart';
@@ -61,10 +62,14 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
   bool _busy = false;
   String? _busyWords;
 
-  /// The household id a move was tried for, so a failed one is not retried
-  /// on every rebuild.
-  String? _moveTriedFor;
-  bool _moveFailed = false;
+  @override
+  void initState() {
+    super.initState();
+    // A move that failed elsewhere tries again when this page opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(householdMoveProvider.notifier).retry();
+    });
+  }
 
   String? get _uid => ref.read(userProvider).value?.uid;
 
@@ -125,32 +130,6 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => const SharePage()));
 
-  Future<void> _finishMove(HouseholdOpen household) async {
-    final String? uid = _uid;
-    final JournalKey? key = ref.read(householdJournalKeyProvider);
-    if (uid == null || key == null) return;
-    setState(() {
-      _busy = true;
-      _busyWords = HouseholdCopy.moving;
-      _moveFailed = false;
-    });
-    try {
-      await ref
-          .read(householdServiceProvider)
-          .finishMove(household, uid: uid, journalKey: key);
-    } on Object catch (e, stack) {
-      reportError(e, stack, context: 'while moving a household to a new key');
-      if (mounted) setState(() => _moveFailed = true);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _busyWords = null;
-        });
-      }
-    }
-  }
-
   Future<void> _leave(HouseholdOpen household) async {
     final String? uid = _uid;
     if (uid == null) return;
@@ -209,20 +188,14 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<HouseholdState> state = ref.watch(householdProvider);
-    final HouseholdState? household = state.value;
-    if (household is HouseholdOpen &&
-        household.needsMove &&
-        _moveTriedFor != household.hid &&
-        !_busy) {
-      _moveTriedFor = household.hid;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_finishMove(household));
-      });
-    }
+    final HouseholdMovePhase move = ref.watch(householdMoveProvider);
     return CardPage(
       title: HouseholdCopy.pageTitle,
       children: <Widget>[
-        if (_busyWords case final String words) _BusyLine(words),
+        if (_busyWords case final String words)
+          _BusyLine(words)
+        else if (move == HouseholdMovePhase.moving)
+          const _BusyLine(HouseholdCopy.moving),
         ...switch (state) {
           AsyncValue(value: final HouseholdState s?) => switch (s) {
             NoHousehold() => _none(context),
@@ -290,7 +263,8 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
             ),
         ],
       ),
-      if (_moveFailed) const CardFoot(HouseholdCopy.moveFailed),
+      if (ref.watch(householdMoveProvider) == HouseholdMovePhase.failed)
+        const CardFoot(HouseholdCopy.moveFailed),
       DialCard(
         children: <Widget>[
           CardRow(

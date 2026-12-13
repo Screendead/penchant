@@ -313,10 +313,14 @@ Future<RestorePlan> planRestore(
       aes256,
     );
     for (final HouseholdShelf shelf in HouseholdShelf.values) {
-      final String collection = switch (shelf) {
+      // The shared settings stay with the household; the restored account
+      // keeps the buying and budget on its own training profile.
+      final String? collection = switch (shelf) {
         HouseholdShelf.kitchenItems => kitchenItemsCollection,
         HouseholdShelf.mealPlans => mealPlansCollection,
+        HouseholdShelf.settings => null,
       };
+      if (collection == null) continue;
       for (final StoredDocument doc
           in h.shelves[shelf.name] ?? const <StoredDocument>[]) {
         try {

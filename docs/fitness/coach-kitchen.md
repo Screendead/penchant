@@ -71,6 +71,21 @@ or the coach suggests, both household-wide once linked, and the plan's estimated
   thing once however many meals use it, nothing for what the kitchen holds enough of, spoonfuls or water. The device
   stamps the plan with the request's currency. The week's estimated cost is the prices added up, by code; an accepted
   plan's result says it ("Estimated shopping: 38.20 GBP against their budget of 40.00 (an estimate: say so).").
+- **In a household** (`lib/household/household_food.dart`): the two settings are the household's, at
+  `households/{hid}/settings/food`, a file envelope under the household key holding `{v: 1, buying?, budget?, seeded:
+  [uids], edited: ["buying" | "budget"]}` beside a plaintext `rev` (rises by one each write, so either member's edit is
+  a `rev`-checked transaction that re-applies on the fresh copy) and `createdAt`/`updatedAt`. Each member's phone seeds
+  it once from its own profile (`householdFoodSeederProvider`): the creator's set values win, a joiner's fill only what
+  is unset, and no seed replaces a member's edit, so the household ends with the creator's values unless unset, then
+  the joiner's, whichever phone seeds first. Settings > Food reads and writes them (`foodSettingsProvider`), says
+  "Shared with" and the other member's chosen name (or "the other member of your household" until their summary
+  arrives), and needs a connection to save; while the household loads or its key will not open here it shows none and
+  saves none. Until the household has the document, each phone shows its own. The request's `kitchen.buying` and
+  `kitchen.budget` in a household turn are the household's, so the plan checks on both sides (`kitchen_only`,
+  `prices`, `over_budget`) read them from the request with no new field or capability; the fixture has a household case
+  for each. The profile's own values stay and return when the person leaves. Food spend stays per person: no sharing
+  switch covers it, so the Spend tab and the request's `spend.budget` carry no budget in a household, rather than
+  compare one person's spend with both people's budget.
 - **The levels in planning** (the kitchen guide): from the kitchen alone, only what the kitchen holds plus spoonfuls and
   water, planning fewer days and saying so when it cannot fill the week; a few things, about 3 to 8 bought; freely, what
   the best week needs.
@@ -194,8 +209,26 @@ cache (firebase.google.com/docs/firestore/manage-data/enable-offline). The rules
   transactions, which fail offline (firebase.google.com/docs/firestore/manage-data/transactions), so its rules let an
   update that changes `ticks` alone skip the `rev` bump and ticking stays a plain queued write
   (`HouseholdMealPlanStore.writeTicks`, `HouseholdRemote.putTicks`), sealed with the context
-  `households/{hid}/mealPlans/{week}/ticks`. Two phones ticking offline then last-write-wins on the whole field, and
-  a move to a fresh key drops the ticks.
+  `households/{hid}/mealPlans/{week}/ticks`. Two phones ticking offline then last-write-wins on the whole field; a move
+  to a fresh key re-seals the ticks at the new path.
+
+### Ticks in a household
+
+The shared kitchen changes only in a `rev`-checked transaction, so a household tick cannot write its item beside the
+queued ticks. Instead the tick's kitchen change waits in the ticks: `pending: [{id, item, take, name, place, added?,
+unit?}]` (`PendingKitchen`, a random 12-character id; at most 200), a delta (a tick adds `added`, or makes the item when
+there is none; an untick takes it off, or removes an item that held "some"), so it lands on the item as it is then.
+Unticking appends its own take rather than cancelling a waiting add, so the two land in order. The shopping page works
+from the kitchen with the waiting changes applied (`kitchenWithPending`) and applies them once the ticks reach the
+server (`lib/household/household_ticks.dart`): it waits for this app's queued writes (`waitForPendingWrites`), then one
+transaction reads the plan's ticks, up to 12 items and `households/{hid}/settings/ticksApplied` (`{v: 1, ids}`, the
+last 300 applied ids, sealed and `rev`-checked as the food settings are), puts each waiting change on its item, adds its
+id to the ledger and writes the ticks without it (a ticks-alone update, inside the same transaction). Whichever member's
+phone has a connection may apply it; a phone that writes the ticks back from an older copy can return an applied change
+to `pending`, and the ledger drops it instead of applying it again. The app applies what waits whenever a plan arrives
+with changes pending and on resume (`householdTicksKeeperProvider`), so a tick made before the app closed lands on the
+next open. Plans set in a week's place keep the changes still waiting (`ShoppingTicks.of`). An older build reading the
+ticks drops `pending` when it next writes them.
 
 Quantities are sealed too: what is in someone's fridge and what they plan to eat say as much as what they ate. Both
 are in `Account.ownedCollections` and `OWNED_COLLECTIONS`, so backup, restore, export, deletion and the orphan sweep

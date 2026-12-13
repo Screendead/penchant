@@ -59,7 +59,9 @@ could open: one, or two while a move to a fresh key was unfinished, the fresh on
 `penchant:v1:household-key-wrap:{hid}:{uid}`), `keyID` the household's, `summary` the member's own
 `households/{hid}/summaries/{uid}` envelope when it has one (never the other member's), and `collections` every
 kitchen item and plan as stored: `rev`, `sealed` (a file envelope under the household key bound to
-`households/{hid}/{collection}/{id}`) and `createdAt`, tagged as above.
+`households/{hid}/{collection}/{id}`) and `createdAt`, tagged as above. `collections` also carries `settings` (the
+household's food settings and its ledger of applied ticks); restore leaves it, since the restored account keeps its
+own buying level and budget.
 
 One envelope, not a chunked stream: `padFile` takes up to 2^31 bytes and AES-GCM's limit for one message is about
 64 GiB, while a journal of 20,000 entries is a few megabytes. No new construction is needed.

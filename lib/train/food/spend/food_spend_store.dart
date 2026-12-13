@@ -198,7 +198,10 @@ final Provider<AsyncValue<List<LoggedFoodSpend>>> foodSpendProvider =
 
 /// The weekly food budget the spend is shown against, from Settings > Food,
 /// in [weeklyFoodBudgetCurrencyProvider]'s currency; null while none is set.
+/// None in a household: the budget covers both people and the spend is one
+/// person's, so the comparison would always read as under.
 final Provider<double?> weeklyFoodBudgetProvider =
-    Provider.autoDispose<double?>(
-      (Ref ref) => ref.watch(foodBudgetProvider)?.amount,
-    );
+    Provider.autoDispose<double?>((Ref ref) {
+      final FoodSettings? food = ref.watch(foodSettingsProvider);
+      return food?.household == null ? food?.budget?.amount : null;
+    });

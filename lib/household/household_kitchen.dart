@@ -43,6 +43,10 @@ FirebaseException householdConflictError(String path) => FirebaseException(
   message: 'Changed on the other phone first: $path',
 );
 
+/// The associated data of a household plan's ticks envelope.
+String householdTicksContext(String hid, String planId) =>
+    '${sealContext(householdShelfPath(hid, HouseholdShelf.mealPlans), planId)}/$ticksField';
+
 class _Revs {
   final Map<String, int> _seen = <String, int>{};
 
@@ -208,7 +212,7 @@ class HouseholdMealPlanStore implements MealPlanStore {
     );
   }
 
-  String _ticksContext(String id) => '${sealContext(_path, id)}/$ticksField';
+  String _ticksContext(String id) => householdTicksContext(household.hid, id);
 
   Future<ShoppingTicks?> _ticks(SealedRecord r) async {
     final Uint8List? envelope = r.ticks;

@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -209,6 +212,9 @@ void main() {
     );
     List<Override> profile(TrainingProfile p) => <Override>[
       trainingProfileProvider.overrideWithValue(AsyncData<TrainingProfile?>(p)),
+      householdProvider.overrideWithValue(
+        const AsyncData<HouseholdState>(NoHousehold()),
+      ),
     ];
 
     testWidgets('the rows say what is set', (WidgetTester tester) async {
@@ -218,9 +224,16 @@ void main() {
       await tester.pumpWidget(
         host(
           profile(p),
-          Builder(
-            builder: (BuildContext c) =>
-                Scaffold(body: Column(children: foodBudgetRows(c, p))),
+          Consumer(
+            builder: (BuildContext c, WidgetRef ref, _) => Scaffold(
+              body: Column(
+                children: foodBudgetRows(
+                  c,
+                  ref,
+                  FoodSettings(buying: p.buying, budget: p.foodBudget),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -231,9 +244,16 @@ void main() {
       await tester.pumpWidget(
         host(
           profile(_base),
-          Builder(
-            builder: (BuildContext c) =>
-                Scaffold(body: Column(children: foodBudgetRows(c, _base))),
+          Consumer(
+            builder: (BuildContext c, WidgetRef ref, _) => Scaffold(
+              body: Column(
+                children: foodBudgetRows(
+                  c,
+                  ref,
+                  FoodSettings(buying: _base.buying, budget: _base.foodBudget),
+                ),
+              ),
+            ),
           ),
         ),
       );

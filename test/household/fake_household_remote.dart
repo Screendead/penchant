@@ -49,6 +49,27 @@ class FakeHouseholdRemote implements HouseholdRemote {
   /// phone killed mid-move would stop.
   int? failAfter;
 
+  /// With no connection: every transaction and server read fails with
+  /// `unavailable`, and plain writes of ticks wait in order until [online].
+  bool offline = false;
+  final List<void Function()> _queued = <void Function()>[];
+  Completer<void>? _flushed;
+
+  /// The connection back: queued writes reach the store in order.
+  void online() {
+    offline = false;
+    for (final void Function() write in _queued) {
+      write();
+    }
+    _queued.clear();
+    _flushed?.complete();
+    _flushed = null;
+  }
+
+  void _needsServer() {
+    if (offline) throw FirebaseException(plugin: 'fake', code: 'unavailable');
+  }
+
   int _ids = 0;
   int transactionAttempts = 0;
   final StreamController<void> _changed = StreamController<void>.broadcast();
@@ -246,6 +267,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
 
   @override
   Future<List<SealedRecord>> list(String hid, HouseholdShelf shelf) async {
+    _needsServer();
     _member(hid);
     return this.shelf(hid, shelf).values.toList();
   }
@@ -268,6 +290,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
     String id,
     Future<SealedChange?> Function(SealedRecord? current) apply,
   ) async {
+    _needsServer();
     _member(hid);
     for (int attempt = 0; attempt < 5; attempt++) {
       transactionAttempts++;
@@ -319,6 +342,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
     )
     apply,
   ) async {
+    _needsServer();
     _member(hid);
     if (docs.length > householdTransactionDocs) throw _denied('access calls');
     for (int attempt = 0; attempt < 5; attempt++) {
@@ -375,7 +399,91 @@ class FakeHouseholdRemote implements HouseholdRemote {
   /// As the rules: a member's update of an existing plan's `ticks` alone,
   /// bounded, leaving `rev` as it is.
   @override
-  Future<void> putTicks(String hid, String id, Uint8List ticks) async {
+  Future<void> putTicks(String hid, String id, Uint8List ticks) {
+    if (!offline) return _putTicks(hid, id, ticks);
+    final Completer<void> done = Completer<void>();
+    _queued.add(() => done.complete(_putTicks(hid, id, ticks)));
+    return done.future;
+  }
+
+  @override
+  Future<void> waitForPendingWrites() async {
+    if (_queued.isEmpty) return;
+    await (_flushed ??= Completer<void>()).future;
+  }
+
+  /// As the rules: the item and settings writes `rev`-checked, the plan's
+  /// ticks alone, all or nothing.
+  @override
+  Future<void> changeWithTicks(
+    String hid,
+    String planId,
+    List<ShelfDoc> docs,
+    Future<TicksChange?> Function(
+      Uint8List? ticks,
+      Map<ShelfDoc, SealedRecord?> current,
+    )
+    apply,
+  ) async {
+    _needsServer();
+    _member(hid);
+    if (docs.length + 1 > householdTransactionDocs) {
+      throw _denied('access calls');
+    }
+    final Map<String, SealedRecord> plans = shelf(
+      hid,
+      HouseholdShelf.mealPlans,
+    );
+    for (int attempt = 0; attempt < 5; attempt++) {
+      transactionAttempts++;
+      final SealedRecord? plan = plans[planId];
+      final Map<ShelfDoc, SealedRecord?> read = <ShelfDoc, SealedRecord?>{
+        for (final ShelfDoc d in docs) d: shelf(hid, d.$1)[d.$2],
+      };
+      final TicksChange? next = await apply(plan?.ticks, read);
+      final Future<void> Function(String, HouseholdShelf, String)? race =
+          betweenReadAndCommit;
+      if (race != null) {
+        betweenReadAndCommit = null;
+        await race(hid, HouseholdShelf.mealPlans, planId);
+      }
+      if (!identical(plans[planId], plan) ||
+          docs.any(
+            (ShelfDoc d) => !identical(shelf(hid, d.$1)[d.$2], read[d]),
+          )) {
+        continue;
+      }
+      if (next == null || plan == null) return;
+      for (final MapEntry<ShelfDoc, SealedChange> e in next.docs.entries) {
+        final Map<String, SealedRecord> s = shelf(hid, e.key.$1);
+        final SealedRecord? had = read[e.key];
+        switch (e.value) {
+          case SealedDelete():
+            s.remove(e.key.$2);
+          case SealedPut(:final Uint8List sealed, :final DateTime createdAt):
+            s[e.key.$2] = SealedRecord(
+              id: e.key.$2,
+              rev: (had?.rev ?? 0) + 1,
+              sealed: sealed,
+              createdAt: had?.createdAt ?? createdAt,
+              ticks: had?.ticks,
+            );
+        }
+      }
+      plans[planId] = SealedRecord(
+        id: planId,
+        rev: plan.rev,
+        sealed: plan.sealed,
+        createdAt: plan.createdAt,
+        ticks: next.ticks,
+      );
+      _notify();
+      return;
+    }
+    throw FirebaseException(plugin: 'fake', code: 'aborted');
+  }
+
+  Future<void> _putTicks(String hid, String id, Uint8List ticks) async {
     _member(hid);
     final Map<String, SealedRecord> plans = shelf(
       hid,
