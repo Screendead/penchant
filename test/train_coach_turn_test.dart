@@ -849,6 +849,7 @@ void main() {
       'train5',
       'train6',
       'train7',
+      'train8',
     ]);
     // One dumbbell may use both pairs of each size; two share them.
     expect(

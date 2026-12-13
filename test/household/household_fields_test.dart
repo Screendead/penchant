@@ -129,6 +129,27 @@ void main() {
     });
   }
 
+  test("a member's summary", () {
+    final String household = block('match /households/{hid}');
+    final String inner = household.substring(
+      household.indexOf('match /summaries/{uid}'),
+    );
+    expect(
+      summaryCreateFields(bytes).keys.toSet(),
+      listAfter(
+        inner.substring(inner.indexOf('allow create')),
+        'keys().hasOnly(',
+      ),
+    );
+    expect(
+      summaryUpdateFields(bytes).keys.toSet(),
+      listAfter(
+        inner.substring(inner.indexOf('allow update')),
+        'changedKeys().hasOnly(',
+      ),
+    );
+  });
+
   test("a personal kitchen item's change holds no rev, unlike a "
       "household one's", () {
     expect(updateKeys('match /kitchenItems/{itemID}'), <String>{'sealed'});

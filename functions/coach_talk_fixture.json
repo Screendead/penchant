@@ -8412,7 +8412,8 @@
               "kit": [
                 "Oven",
                 "Hob"
-              ]
+              ],
+              "leftovers": "Happy to: cook once, eat twice"
             },
             "at": "2026-12-08"
           },
@@ -8591,6 +8592,12 @@
               "dish": "Chicken soup",
               "by": "partner",
               "at": "2026-12-09 12:10"
+            },
+            {
+              "name": "Fresh basil",
+              "all": true,
+              "by": "you",
+              "at": "2026-12-08 19:30"
             }
           ]
         }
@@ -8773,7 +8780,8 @@
               "kit": [
                 "Oven",
                 "Hob"
-              ]
+              ],
+              "leftovers": "Happy to: cook once, eat twice"
             },
             "at": "2026-12-08"
           },
@@ -8952,6 +8960,12 @@
               "dish": "Chicken soup",
               "by": "partner",
               "at": "2026-12-09 12:10"
+            },
+            {
+              "name": "Fresh basil",
+              "all": true,
+              "by": "you",
+              "at": "2026-12-08 19:30"
             }
           ]
         }
@@ -15573,7 +15587,8 @@
             "kit": [
               "Oven",
               "Hob"
-            ]
+            ],
+            "leftovers": "Happy to: cook once, eat twice"
           },
           "at": "2026-12-08"
         },
@@ -15752,6 +15767,12 @@
             "dish": "Chicken soup",
             "by": "partner",
             "at": "2026-12-09 12:10"
+          },
+          {
+            "name": "Fresh basil",
+            "all": true,
+            "by": "you",
+            "at": "2026-12-08 19:30"
           }
         ]
       }
