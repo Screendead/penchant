@@ -587,10 +587,10 @@ service cloud.firestore {
       }
 
       // One week's plan under its Monday, born sealed with the file envelope
-      // (at most 64 KiB), `rev`-checked as an item is.
+      // (at most 256 KiB, as a single-account plan), `rev`-checked as an item is.
       match /mealPlans/{weekStart} {
         function validSealedPlan(sealed) {
-          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 65536 + 29;
+          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
         }
 
         allow read, delete: if inHousehold(hid);

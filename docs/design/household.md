@@ -2,7 +2,7 @@
 
 Status: design for a decision, with a data-layer prototype on the same branch. Nothing here is decided until Jack
 decides it. The single-account kitchen (`kitchenItems`, `mealPlans` and the coach tools that fill them) is being
-built separately and has not landed, so every kitchen and plan field below is provisional: a household document
+built separately and has not landed (this branch is based on `master`), so every kitchen and plan field below is provisional: a household document
 holds the same sealed body as its single-account twin, at another path, under another key.
 
 ## The ask
@@ -157,7 +157,7 @@ All new; no existing document changes shape, so existing data stays compatible.
 | `householdInvites/{inviteId}` | `hid`, `sealedKey` (61 bytes, under the code), `createdBy`, `createdAt`, `expiresAt` | the key inside | a member; fetched (never listed) by anyone signed in; deleted by its creator or by the joiner's batch |
 | `households/{hid}/summaries/{uid}` | `createdAt`, `updatedAt` | the member's shared summary (below) | that member only; read by members |
 | `households/{hid}/kitchenItems/{id}` | `rev`, `createdAt`, `updatedAt` | the single-account item's body (provisionally name, amount, unit, where kept, opened, use-by, how it was added) | any member; `rev` rises by one each write |
-| `households/{hid}/mealPlans/{weekStart}` | `rev`, `createdAt`, `updatedAt` | the week (file envelope, at most 64 KiB): days, slots, dishes, who cooks, per-person portions, the items each slot uses, whether it was cooked | any member; `rev` rises by one each write |
+| `households/{hid}/mealPlans/{weekStart}` | `rev`, `createdAt`, `updatedAt` | the week (file envelope, at most 256 KiB, as the single-account plan): days, slots, dishes, who cooks, per-person portions, the items each slot uses, whether it was cooked | any member; `rev` rises by one each write |
 
 A summary's sealed body (each part present only while its switch is on):
 
@@ -199,7 +199,7 @@ match /households/{hid} {
   match /keys/{uid}      { read: uid == me && isMember(hid); create, update: uid == me && isMemberAfter(hid), wrapped 61 bytes; delete: uid == me, or uid no longer a member }
   match /summaries/{uid} { read: isMember(hid); create, update: uid == me && isMemberAfter(hid), sealed only; delete: as keys }
   match /kitchenItems/{id} { read, delete: isMember(hid); create: rev == 1, sealed only; update: rev + 1, only sealed, rev, updatedAt }
-  match /mealPlans/{week}  { as kitchenItems, week a yyyy-MM-dd id, the file envelope up to 64 KiB }
+  match /mealPlans/{week}  { as kitchenItems, week a yyyy-MM-dd id, the file envelope up to 256 KiB }
 }
 
 match /householdInvites/{inviteId} {
@@ -264,7 +264,7 @@ Leaving runs the same move backwards when the person asks for a copy.
 
 ### What each coach is sent of the other member
 
-A new request key, `household`, sent only to an app that declares a new capability (`home1` in `caps`); the server's
+A new request key, `household`, sent only to an app that declares a new capability in `caps` (the single-account kitchen takes `train7`; the household takes the next, `train8`); the server's
 `validInput` refuses it otherwise, so the function deploys before the app, as with every coach capability.
 
 ```json
@@ -344,7 +344,7 @@ people's portions; each person's Coach page plans for both.
 | Pairing screens, QR render, native QR scanner channel, switches | 2 |
 | Bringing a kitchen in and out (merge) | 1 |
 | Summaries from the intake and targets, versioned share words, two cooking questions | 1 |
-| Coach: `household` request key and `home1`, server validation and fixtures, portions, `cooked`, the guide | 2.5 |
+| Coach: `household` request key and its capability, server validation and fixtures, portions, `cooked`, the guide | 2.5 |
 | Deletion, backup format and restore, export, orphan cleanup | 1.5 |
 | Architecture doc, two-phone device pass | 1 |
 | **Total** | **about 13** |
