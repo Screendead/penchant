@@ -13,6 +13,9 @@ import 'package:tracker/appearance_settings.dart';
 import 'package:tracker/account/sign_out.dart';
 import 'package:tracker/crypto/plaintext_migration.dart';
 import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_copy.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/ui/household_page.dart';
 import 'package:tracker/insights/calendar_source.dart';
 import 'package:tracker/providers/mac_calendar_provider.dart';
 import 'package:tracker/providers/account_provider.dart';
@@ -311,6 +314,12 @@ class _SettingsState extends ConsumerState<Settings> {
               onTap: () {
                 Navigator.of(context).pushNamed('/settings/account');
               },
+            ),
+            CardRow(
+              label: HouseholdCopy.settingsLabel,
+              value: Text(HouseholdPage.rowValue(ref.watch(householdProvider))),
+              glyph: DialGlyph.right,
+              onTap: () => Navigator.of(context).pushNamed(HouseholdPage.route),
             ),
             CardRow(
               key: _exportRow,

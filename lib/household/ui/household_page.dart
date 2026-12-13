@@ -1,0 +1,413 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/crypto/journal_key.dart';
+import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/tokens.dart';
+import 'package:tracker/errors/report_error.dart';
+import 'package:tracker/household/household_copy.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/household/ui/bring_in_page.dart';
+import 'package:tracker/household/ui/invite_page.dart';
+import 'package:tracker/household/ui/join_page.dart';
+import 'package:tracker/household/ui/share_page.dart';
+import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/widgets/settings_card.dart';
+
+/// How long the leaver's copy may take before leaving is called off: each
+/// write waits for the server, which never answers offline.
+const Duration leaveCopyTimeout = Duration(seconds: 30);
+
+/// Settings > Household: start or join one, or, once in one, its members,
+/// what you share, pairing a device again and leaving.
+class HouseholdPage extends ConsumerStatefulWidget {
+  const HouseholdPage({super.key});
+
+  static const String route = '/settings/household';
+
+  static const Key startButton = Key('household-start');
+  static const Key joinButton = Key('household-join');
+
+  /// The settings row's value for [state].
+  static String rowValue(AsyncValue<HouseholdState> state) =>
+      switch (state.value) {
+        HouseholdOpen() => HouseholdCopy.settingsOn,
+        HouseholdLocked() => HouseholdCopy.settingsLocked,
+        _ => HouseholdCopy.settingsOff,
+      };
+
+  @override
+  ConsumerState<HouseholdPage> createState() => _HouseholdPageState();
+}
+
+/// Back to [HouseholdPage] from a page pushed above it, or to the first
+/// route when it is not on the stack.
+void popToHousehold(BuildContext context) => Navigator.of(context).popUntil(
+  (Route<dynamic> r) => r.settings.name == HouseholdPage.route || r.isFirst,
+);
+
+class _HouseholdPageState extends ConsumerState<HouseholdPage> {
+  bool _busy = false;
+  String? _busyWords;
+
+  /// The household id a move was tried for, so a failed one is not retried
+  /// on every rebuild.
+  String? _moveTriedFor;
+  bool _moveFailed = false;
+
+  String? get _uid => ref.read(userProvider).value?.uid;
+
+  Future<void> _start() async {
+    final String? uid = _uid;
+    final JournalKey? key = ref.read(householdJournalKeyProvider);
+    if (uid == null || key == null) return;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final NavigatorState navigator = Navigator.of(context);
+    setState(() => _busy = true);
+    final HouseholdOpen household;
+    try {
+      household = await ref
+          .read(householdServiceProvider)
+          .create(uid: uid, journalKey: key);
+    } on HouseholdRefused catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(HouseholdCopy.refused(e.code))),
+      );
+      return;
+    } on Object catch (e, stack) {
+      reportError(e, stack, context: 'while starting a household');
+      messenger.showSnackBar(
+        SnackBar(content: Text(HouseholdCopy.refused('failed'))),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => BringInPage(
+            hid: household.hid,
+            creator: true,
+            next: (_) => InvitePage(household: household),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _join({required bool repair}) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => JoinPage(repair: repair)));
+
+  void _invite(HouseholdOpen household, {required bool repair}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => InvitePage(household: household, repair: repair),
+        ),
+      );
+
+  void _share() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const SharePage()));
+
+  Future<void> _finishMove(HouseholdOpen household) async {
+    final String? uid = _uid;
+    final JournalKey? key = ref.read(householdJournalKeyProvider);
+    if (uid == null || key == null) return;
+    setState(() {
+      _busy = true;
+      _busyWords = HouseholdCopy.moving;
+      _moveFailed = false;
+    });
+    try {
+      await ref
+          .read(householdServiceProvider)
+          .finishMove(household, uid: uid, journalKey: key);
+    } on Object catch (e, stack) {
+      reportError(e, stack, context: 'while moving a household to a new key');
+      if (mounted) setState(() => _moveFailed = true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyWords = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _leave(HouseholdOpen household) async {
+    final String? uid = _uid;
+    if (uid == null) return;
+    final bool? keep = await showDialog<bool>(
+      context: context,
+      builder: (_) => const LeaveHouseholdDialog(),
+    );
+    if (keep == null || !mounted) return;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final HouseholdService service = ref.read(householdServiceProvider);
+    setState(() {
+      _busy = true;
+      _busyWords = HouseholdCopy.leaving;
+    });
+    try {
+      if (keep) {
+        try {
+          await service
+              .copyToOwnAccount(
+                household,
+                uid: uid,
+                kitchen: ref.read(personalKitchenStoreProvider),
+                plans: ref.read(personalMealPlanStoreProvider),
+              )
+              .timeout(leaveCopyTimeout);
+        } on Object catch (e, stack) {
+          if (e is! TimeoutException) {
+            reportError(e, stack, context: 'while copying a household out');
+          }
+          messenger.showSnackBar(
+            const SnackBar(content: Text(HouseholdCopy.copyFailed)),
+          );
+          return;
+        }
+      }
+      try {
+        await service.leave(household, uid: uid);
+      } on Object catch (e, stack) {
+        reportError(e, stack, context: 'while leaving a household');
+        messenger.showSnackBar(
+          const SnackBar(content: Text(HouseholdCopy.leaveFailed)),
+        );
+        return;
+      }
+      messenger.showSnackBar(const SnackBar(content: Text(HouseholdCopy.left)));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyWords = null;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<HouseholdState> state = ref.watch(householdProvider);
+    final HouseholdState? household = state.value;
+    if (household is HouseholdOpen &&
+        household.needsMove &&
+        _moveTriedFor != household.hid &&
+        !_busy) {
+      _moveTriedFor = household.hid;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_finishMove(household));
+      });
+    }
+    return CardPage(
+      title: HouseholdCopy.pageTitle,
+      children: <Widget>[
+        if (_busyWords case final String words) _BusyLine(words),
+        ...switch (state) {
+          AsyncValue(value: final HouseholdState s?) => switch (s) {
+            NoHousehold() => _none(context),
+            HouseholdOpen() => _open(context, s),
+            HouseholdLocked() => _locked(context, s),
+          },
+          AsyncValue(hasError: true) => <Widget>[
+            const _Lead(HouseholdCopy.loadFailed),
+            Padding(
+              padding: const EdgeInsets.only(top: DialSpace.m),
+              child: OutlinedButton(
+                onPressed: () => ref.invalidate(householdForUserProvider),
+                child: const Text(HouseholdCopy.tryAgain),
+              ),
+            ),
+          ],
+          _ => const <Widget>[
+            Padding(
+              padding: EdgeInsets.all(DialSpace.xl),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+        },
+      ],
+    );
+  }
+
+  List<Widget> _none(BuildContext context) {
+    final bool hasKey = ref.watch(householdJournalKeyProvider) != null;
+    return <Widget>[
+      const _Lead(HouseholdCopy.intro),
+      const SizedBox(height: DialSpace.l),
+      FilledButton(
+        key: HouseholdPage.startButton,
+        onPressed: hasKey && !_busy ? _start : null,
+        child: const Text(HouseholdCopy.start),
+      ),
+      const SizedBox(height: DialSpace.s),
+      OutlinedButton(
+        key: HouseholdPage.joinButton,
+        onPressed: hasKey && !_busy ? () => _join(repair: false) : null,
+        child: const Text(HouseholdCopy.join),
+      ),
+      CardFoot(hasKey ? HouseholdCopy.twoOnly : HouseholdCopy.needsKey),
+    ];
+  }
+
+  List<Widget> _open(BuildContext context, HouseholdOpen household) {
+    final String? partner = _uid == null ? null : household.partnerOf(_uid!);
+    return <Widget>[
+      const CardSectionLabel(HouseholdCopy.membersLabel),
+      DialCard(
+        top: 0,
+        children: <Widget>[
+          const CardRow(label: HouseholdCopy.you),
+          if (partner != null)
+            const CardRow(label: HouseholdCopy.otherMember)
+          else
+            CardRow(
+              label: HouseholdCopy.waitingForSecond,
+              glyph: DialGlyph.right,
+              value: const Text(HouseholdCopy.showCode),
+              enabled: !_busy,
+              onTap: () => _invite(household, repair: false),
+            ),
+        ],
+      ),
+      if (_moveFailed) const CardFoot(HouseholdCopy.moveFailed),
+      DialCard(
+        children: <Widget>[
+          CardRow(
+            label: HouseholdCopy.shareLabel,
+            glyph: DialGlyph.right,
+            onTap: _share,
+          ),
+          CardRow(
+            label: HouseholdCopy.pairAgain,
+            subtitle: HouseholdCopy.pairAgainBody,
+            glyph: DialGlyph.right,
+            enabled: !_busy,
+            onTap: () => _invite(household, repair: true),
+          ),
+        ],
+      ),
+      const CardFoot(HouseholdCopy.kitchenShared),
+      DialCard(
+        children: <Widget>[
+          CardRow(
+            label: HouseholdCopy.leave,
+            danger: true,
+            enabled: !_busy,
+            onTap: () => _leave(household),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _locked(BuildContext context, HouseholdLocked household) =>
+      <Widget>[
+        _Lead(HouseholdCopy.lockedWhy(household.why)),
+        if (household.why != 'no_key') ...<Widget>[
+          const SizedBox(height: DialSpace.l),
+          FilledButton(
+            onPressed: _busy ? null : () => _join(repair: true),
+            child: const Text(HouseholdCopy.pairThisAgain),
+          ),
+        ],
+      ];
+}
+
+class _Lead extends StatelessWidget {
+  const _Lead(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, DialSpace.l, 6, 0),
+    child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+  );
+}
+
+class _BusyLine extends StatelessWidget {
+  const _BusyLine(this.words);
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, DialSpace.m, 6, 0),
+    child: Row(
+      children: <Widget>[
+        const SizedBox.square(
+          dimension: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        const SizedBox(width: DialSpace.s),
+        Expanded(
+          child: Text(
+            words,
+            style: TextStyle(color: DialColors.of(context).muted),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Asks before leaving; pops true to keep a copy of the kitchen and plan,
+/// false to leave without one, null to stay.
+class LeaveHouseholdDialog extends StatefulWidget {
+  const LeaveHouseholdDialog({super.key});
+
+  static const Key keepBox = Key('household-keep-copy');
+
+  @override
+  State<LeaveHouseholdDialog> createState() => _LeaveHouseholdDialogState();
+}
+
+class _LeaveHouseholdDialogState extends State<LeaveHouseholdDialog> {
+  bool _keep = true;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text(HouseholdCopy.leaveTitle),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Text(HouseholdCopy.leaveBody),
+        const SizedBox(height: DialSpace.m),
+        CheckboxListTile(
+          key: LeaveHouseholdDialog.keepBox,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _keep,
+          onChanged: (bool? v) => setState(() => _keep = v ?? false),
+          title: const Text(HouseholdCopy.keepCopy),
+        ),
+      ],
+    ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text(HouseholdCopy.cancel),
+      ),
+      TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: Theme.of(context).colorScheme.error,
+        ),
+        onPressed: () => Navigator.of(context).pop(_keep),
+        child: const Text(HouseholdCopy.leave),
+      ),
+    ],
+  );
+}

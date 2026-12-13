@@ -39,6 +39,9 @@ const String coachSeesHealthField = 'coachSeesHealth';
 const String coachHealthSeenField = 'coachHealthSeen';
 const String liftsInPoundsField = 'liftsInPounds';
 const String kitField = 'kit';
+// The switches that are off, so a profile without the field has all on.
+const String householdShareOffField = 'householdShareOff';
+const String householdShareSeenField = 'householdShareSeen';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -113,6 +116,12 @@ Map<String, Object?> trainingProfileContent(
   if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
   if (p.liftsInPounds) liftsInPoundsField: true,
   if (p.kit case final KitLoads kit when !kit.isEmpty) kitField: kit.toJson(),
+  if (HouseholdShare.values.where((s) => !p.householdShares.contains(s))
+      case final Iterable<HouseholdShare> off when off.isNotEmpty)
+    householdShareOffField: <String>[
+      for (final HouseholdShare s in off) s.name,
+    ],
+  if (p.householdShareSeen > 0) householdShareSeenField: p.householdShareSeen,
 };
 
 /// Never throws. Null when the start day or the birth year will not read:
@@ -164,6 +173,16 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
       KitLoads(isEmpty: true) => null,
       final KitLoads kit => kit,
     },
+    householdShares: switch (_names(
+      HouseholdShare.values,
+      content[householdShareOffField],
+    )) {
+      final Set<HouseholdShare> off => <HouseholdShare>[
+        for (final HouseholdShare s in HouseholdShare.values)
+          if (!off.contains(s)) s,
+      ],
+    },
+    householdShareSeen: _intIn(content[householdShareSeenField], 0, 100) ?? 0,
   );
 }
 

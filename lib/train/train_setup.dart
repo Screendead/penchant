@@ -131,6 +131,8 @@ class TrainSettings {
     coachHealthSeen: base.coachHealthSeen,
     liftsInPounds: base.liftsInPounds,
     kit: base.kit,
+    householdShares: base.householdShares,
+    householdShareSeen: base.householdShareSeen,
   );
 }
 

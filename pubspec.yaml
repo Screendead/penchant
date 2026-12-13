@@ -62,6 +62,8 @@ dependencies:
   # dart:ffi itself: no native package, no build hook, nothing downloaded.
   ffi: 2.2.0
   pdf: ^3.13.1
+  # Draws the household code's QR; pdf already depends on it.
+  barcode: ^2.2.9
   printing: ^5.15.1
   material_ui: ^1.13.0
   cupertino_ui: ^1.1.8
