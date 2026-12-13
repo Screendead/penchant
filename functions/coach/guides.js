@@ -189,7 +189,7 @@ const GUIDES8 = {
 };
 // A turn with children: the kitchen guide brings their rules too, under the
 // same `when`, so the system prompt is the one it would be without them.
-const withChildRules = (guides) => ({ ...guides, kitchen: { ...guides.kitchen, rules: `${guides.kitchen.rules}\n\n${CHILD_RULES.trim()}` } });
+const withChildRules = (guides) => ({ ...guides, kitchen: { ...guides.kitchen, sections: [...guides.kitchen.sections, '6.6'], rules: `${guides.kitchen.rules}\n\n${CHILD_RULES.trim()}` } });
 const GUIDES9 = withChildRules(GUIDES7);
 const GUIDES9H = withChildRules(GUIDES8);
 const guidesFor = (input) => (train5(input) && withChildren(input) && input.household != null ? GUIDES9H
