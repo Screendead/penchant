@@ -196,7 +196,12 @@ LiveEdit editLive({
       final StepSpec x = steps[step];
       final StepSpec next = adjusted(x, action);
       if (menu[x.variant] != null) {
-        final String? why = checkStep(next, menu, loads: loads);
+        // As the server checks it: the kit's loads only when it sets one.
+        final String? why = checkStep(
+          next,
+          menu,
+          loads: action.kg == null ? null : loads,
+        );
         if (why != null) return (plan: null, reason: why, summary: null);
       }
       if (action.rounds case final int r) {

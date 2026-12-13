@@ -729,6 +729,43 @@ test('a load they do not have is refused with their two nearest, found through t
   assert.match(named.sent[1].messages.at(-1).content[0].content, /nearest loads for Romanian deadlift are 2\.5 and 5 kg/);
 });
 
+test('a load in the plan the kit cannot make holds back no change but one setting it', async () => {
+  const r = train2();
+  r.triggers = ['message'];
+  r.text = 'Use my weights.';
+  delete r.live;
+  r.profile.loads = { db: [7.5, 9, 12], db2: [7.5, 9, 12] };
+  r.plan.days[0].sessions[0].spec = {
+    kind: 'strength',
+    title: 'Strength B',
+    groups: [{
+      rounds: 1,
+      steps: [
+        { variant: 'goblet-squat-db', sets: 3, reps: '8-12', kg: 8 },
+        { variant: 'romanian-deadlift-db', sets: 3, reps: '8-12', kg: 8 },
+      ],
+    }],
+  };
+  const client = scripted([
+    {
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        use('a', 'adjust_dose', { session: '2026-12-09/1', step: 0, kg: 7.5 }),
+        use('b', 'adjust_dose', { session: '2026-12-09/1', step: 1, kg: 8 }),
+        use('c', 'adjust_dose', { session: '2026-12-09/1', step: 1, kg: 9 }),
+      ],
+    },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Set to 7.5 and 9 kg.' }] },
+  ]);
+  const turn = await talk.coachTalk(client, r);
+  const results = client.sent[1].messages.at(-1).content.map((c) => c.content);
+  assert.equal(results[0], 'Accepted.');
+  assert.match(results[1], /^Refused: load .*nearest loads for Romanian deadlift are 7\.5 and 9 kg/);
+  assert.equal(results[2], 'Accepted.');
+  assert.deepEqual(turn.reply.actions.map((a) => a.kg), [7.5, 9]);
+});
+
 test('a breach turn keeps its taken decide when the call for words fails', async () => {
   const turn = await talk.coachTalk(
     scripted([
