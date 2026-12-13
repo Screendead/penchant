@@ -17,7 +17,8 @@ import 'package:tracker/train/food/counts.dart' show countOf;
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/nutrients.dart';
-import 'package:tracker/train/coach/intake_bank.dart' show dairyFreeId, dairyFreeYes;
+import 'package:tracker/train/coach/intake_bank.dart'
+    show dairyFreeId, dairyFreeYes;
 import 'package:tracker/train/kitchen/child_food.dart';
 import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';

@@ -13,6 +13,7 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
+import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 
@@ -79,13 +80,18 @@ class HouseholdExport {
     required this.kitchen,
     required this.plans,
     this.summary,
+    this.children = const <Map<String, Object?>>[],
   });
 
   final List<LoggedKitchenItem> kitchen;
   final List<LoggedMealPlan> plans;
   final Map<String, Object?>? summary;
 
-  bool get isEmpty => kitchen.isEmpty && plans.isEmpty && summary == null;
+  /// The children the household cooks for, each as stored.
+  final List<Map<String, Object?>> children;
+
+  bool get isEmpty =>
+      kitchen.isEmpty && plans.isEmpty && summary == null && children.isEmpty;
 }
 
 /// The household work [Account] does on deletion, backup and export.
@@ -163,7 +169,21 @@ class ServiceAccountHouseholds implements AccountHouseholds {
     final Map<String, LoggedKitchenItem> kitchen =
         <String, LoggedKitchenItem>{};
     final Map<String, LoggedMealPlan> plans = <String, LoggedMealPlan>{};
+    final Map<String, Map<String, Object?>> children =
+        <String, Map<String, Object?>>{};
     for (final HouseholdOpen h in open) {
+      for (final SealedRecord r in await remote.list(
+        h.hid,
+        HouseholdShelf.dependents,
+      )) {
+        if (children.containsKey(r.id)) continue;
+        if (Dependent.fromJson(
+              await openHouseholdJson(h, HouseholdShelf.dependents, r),
+            )
+            case final Dependent d) {
+          children[r.id] = d.toJson();
+        }
+      }
       for (final SealedRecord r in await remote.list(
         h.hid,
         HouseholdShelf.kitchenItems,
@@ -201,6 +221,7 @@ class ServiceAccountHouseholds implements AccountHouseholds {
       kitchen: byPlace(kitchen.values),
       plans: planByWeek(plans.values),
       summary: await _summary(open.first, uid),
+      children: children.values.toList(),
     );
   }
 

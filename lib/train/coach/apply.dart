@@ -270,6 +270,7 @@ Applied applyActions({
   String Function()? newMealPlanId,
   HouseholdTurn? household,
   Map<String, SlotRef> slots = const <String, SlotRef>{},
+  Map<String, String> childHandles = const <String, String>{},
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
@@ -284,6 +285,7 @@ Applied applyActions({
     household: household,
     slots: slots,
     currency: kitchen?.currency,
+    children: childHandles,
   );
   final List<(int, CookWrite)> cooks = <(int, CookWrite)>[];
   final _MealLog log = _MealLog(

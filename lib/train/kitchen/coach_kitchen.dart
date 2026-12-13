@@ -8,6 +8,7 @@ import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/household/household_cook.dart';
 import 'package:tracker/household/household_summary.dart';
 import 'package:tracker/train/coach/kitchen_apply.dart' show HouseholdTurn;
+import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -26,6 +27,7 @@ CoachKitchen coachKitchenJson({
   List<LoggedMealPlan>? plans,
   BuyingLevel? buying,
   FoodBudget? budget,
+  Map<String, String> childRefs = const <String, String>{},
 }) {
   final (Map<String, String> handles, Map<String, String> handleOf) =
       _handlesOf(items, 'i');
@@ -44,7 +46,8 @@ CoachKitchen coachKitchenJson({
       if (plans != null)
         'plans': <Object?>[
           for (final LoggedMealPlan p in planByWeek(plans))
-            if (weeks.contains(p.weekStart)) _plan(p.plan),
+            if (weeks.contains(p.weekStart))
+              _plan(p.plan.rekeyedChildren(childRefs)),
         ],
     },
     handles,
@@ -101,6 +104,7 @@ CoachHousehold coachHouseholdJson({
   List<LoggedMealPlan>? plans,
   HouseholdSummary? mine,
   HouseholdSummary? theirs,
+  Map<String, String> childRefs = const <String, String>{},
 }) {
   final (Map<String, String> handles, Map<String, String> handleOf) =
       _handlesOf(items, 'k');
@@ -133,7 +137,10 @@ CoachHousehold coachHouseholdJson({
         'plans': <Object?>[
           for (final LoggedMealPlan p in planByWeek(plans))
             if (weeks.contains(p.weekStart))
-              _sharedPlan(p.plan.rekeyed(members.request), slots),
+              _sharedPlan(
+                p.plan.rekeyed(members.request).rekeyedChildren(childRefs),
+                slots,
+              ),
         ],
       'recentUses': <Object?>[
         for (final (String by, KitchenTaken u) in uses.take(maxRequestUses))
@@ -233,6 +240,8 @@ Map<String, Object?> _plan(MealPlan p) => <String, Object?>{
                 'ingredients': <Object?>[
                   for (final Ingredient i in m.ingredients) i.toJson(),
                 ],
+              if (m.children.isNotEmpty) 'children': m.children,
+              if (m.childOnly) 'childOnly': true,
             },
         ],
       },
@@ -241,3 +250,30 @@ Map<String, Object?> _plan(MealPlan p) => <String, Object?>{
     'prices': <Object?>[for (final PlanPrice x in p.prices) x.toJson()],
   'currency': ?p.currency,
 };
+
+/// The request's `dependents` (train9) and their handles: `c1` to `c4`,
+/// oldest first, to document ids, and back. A child past the fourth is not
+/// sent.
+typedef CoachDependents = (
+  List<Object?> json,
+  Map<String, String> handles,
+  Map<String, String> refOf,
+);
+
+CoachDependents coachDependentsJson(
+  List<LoggedDependent> children,
+  DateTime now,
+) {
+  final Map<String, String> handles = <String, String>{};
+  final Map<String, String> refOf = <String, String>{};
+  final List<Object?> json = <Object?>[];
+  for (final LoggedDependent c in oldestFirst(
+    children,
+  ).take(DependentBounds.children)) {
+    final String ref = 'c${handles.length + 1}';
+    handles[ref] = c.id;
+    refOf[c.id] = ref;
+    json.add(c.entry.toRequestJson(ref, now));
+  }
+  return (json, handles, refOf);
+}

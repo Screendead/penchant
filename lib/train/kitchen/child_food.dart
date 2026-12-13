@@ -8,7 +8,13 @@
 /// a label's word list misses. Lactose-free, goat's and sheep's milk hold it
 /// too: "milk" in them is never excused.
 const List<String> milkWords = <String>[
-  'milk', 'dairy', 'buttermilk', 'butter', 'buttered', 'buttery', 'butterfat', //
+  'milk',
+  'dairy',
+  'buttermilk',
+  'butter',
+  'buttered',
+  'buttery',
+  'butterfat', //
   'ghee', 'cream', 'creamed', 'creamy', 'crème fraîche', 'creme fraiche',
   'cheese', 'cheesy', 'curd', 'yoghurt', 'yogurt', 'fromage frais', 'casein',
   'caseinate', 'whey', 'lactalbumin', 'lactoglobulin', 'lactoferrin',
@@ -154,8 +160,7 @@ String? firstFoodHit(
       final String head = n.substring(0, m.start).trimRight();
       final String tail = n.substring(m.end);
       if (before.any(
-        (String b) =>
-            head == b || head.endsWith(' $b') || head.endsWith('-$b'),
+        (String b) => head == b || head.endsWith(' $b') || head.endsWith('-$b'),
       )) {
         continue;
       }
@@ -282,9 +287,7 @@ class ChildCheck {
   if (child.allergicToMilk) {
     final String n = _lower(name).trim();
     final String? hit = firstFoodHit(name, unverifiedWords);
-    final bool checked = child.checked.any(
-      (String c) => _lower(c).trim() == n,
-    );
+    final bool checked = child.checked.any((String c) => _lower(c).trim() == n);
     if (hit != null && !checked && !freeFromWords.any(n.contains)) {
       return (
         'child_unverified',

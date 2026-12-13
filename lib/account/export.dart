@@ -432,6 +432,12 @@ List<ExportFile> householdExportFiles(HouseholdExport? h, String stamp) =>
           mimeType: 'text/csv',
           contents: mealPlansCsv(h.plans),
         ),
+      if (h != null && h.children.isNotEmpty)
+        ExportFile(
+          name: 'penchant-household-children-$stamp.json',
+          mimeType: 'application/json',
+          contents: const JsonEncoder.withIndent('  ').convert(h.children),
+        ),
       if (h?.summary case final Map<String, Object?> summary)
         ExportFile(
           name: 'penchant-household-summary-$stamp.json',

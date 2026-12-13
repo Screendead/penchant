@@ -421,7 +421,9 @@ class PlannedMeal {
       final Object? key = e.key;
       final double? n = servingsIn(e.value);
       if (n == null || n <= 0 || n > PlanBounds.maxChildServings) return null;
-      if (stored ? !_memberKey(key) : key is! String || !_childRef.hasMatch(key)) {
+      if (stored
+          ? !_memberKey(key)
+          : key is! String || !_childRef.hasMatch(key)) {
         return null;
       }
       out[key! as String] = n;

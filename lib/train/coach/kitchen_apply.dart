@@ -97,6 +97,7 @@ class KitchenLog {
     this.household,
     Map<String, SlotRef> slots = const <String, SlotRef>{},
     this.currency,
+    this.children = const <String, String>{},
   }) : _handles = handles,
        _slots = slots {
     for (final LoggedKitchenItem i in items) {
@@ -127,6 +128,11 @@ class KitchenLog {
 
   /// The request's currency, which a plan's prices are in.
   final String? currency;
+
+  /// The request's child handles (`c1`) to their documents' ids: a plan is
+  /// stored by id, so it reads the same whichever handles a later request
+  /// gives.
+  final Map<String, String> children;
 
   /// Document id to item, as the reply has left it.
   final Map<String, KitchenItem> _items = <String, KitchenItem>{};
@@ -447,7 +453,8 @@ class KitchenLog {
   String _plan(SetMealPlan a, DateTime now) {
     final HouseholdTurn? h = household;
     // A household plan names its members by uid, and keeps each one's kcal.
-    final MealPlan given = h == null ? a.plan : a.plan.rekeyed(h.stored);
+    final MealPlan named = h == null ? a.plan : a.plan.rekeyed(h.stored);
+    final MealPlan given = named.rekeyedChildren(children);
     final (String, MealPlan, bool)? had = _plans[given.weekStart];
     final MealPlan stamped = MealPlan(
       weekStart: given.weekStart,

@@ -306,7 +306,8 @@ PlanRefusal? mealPlanRefusal(
     }
   }
 
-  if (_childRefusal(plan, shared, children, milkFree) case final PlanRefusal r) {
+  if (_childRefusal(plan, shared, children, milkFree)
+      case final PlanRefusal r) {
     return r;
   }
 
@@ -493,8 +494,8 @@ PlanRefusal? _childRefusal(
       }
       final List<String> names = <String>[
         m.name,
-        for (final Ingredient i in plan.cookedOf(m)?.ingredients ??
-            const <Ingredient>[])
+        for (final Ingredient i
+            in plan.cookedOf(m)?.ingredients ?? const <Ingredient>[])
           i.name,
       ];
       for (final String ref in m.children.keys) {

@@ -21,6 +21,8 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_key.dart';
 import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_remote.dart';
+import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -376,7 +378,8 @@ class HouseholdService {
   Future<void> _leaveOrDissolve(HouseholdRecord record, String uid) =>
       leaveOrDissolve(remote, record, uid);
 
-  /// Copies the household's kitchen and every week's plan into [uid]'s own
+  /// Copies the household's kitchen, every week's plan and, with [children],
+  /// the children it cooks for into [uid]'s own
   /// account through its own stores (sealed there with the journal key), at
   /// ids derived from the household's, so a copy run again overwrites what a
   /// cut-short one wrote. Returns how many documents it copied. A document
@@ -386,6 +389,7 @@ class HouseholdService {
     required String uid,
     required KitchenStore kitchen,
     required MealPlanStore plans,
+    DependentStore? children,
   }) async {
     final List<Future<void>> sent = <Future<void>>[];
     for (final SealedRecord r in await remote.list(
@@ -421,6 +425,25 @@ class HouseholdService {
           copiedHouseholdDocId(household.hid, 'mealPlans', r.id),
           creates: true,
           plan: plan,
+        ),
+      );
+      sent.add(w.done);
+    }
+    for (final SealedRecord r
+        in children == null
+            ? const <SealedRecord>[]
+            : await remote.list(household.hid, HouseholdShelf.dependents)) {
+      final Dependent? child = Dependent.fromJson(
+        await openHouseholdJson(household, HouseholdShelf.dependents, r),
+      );
+      if (child == null) continue;
+      final SentWrite w = await children!.write(
+        uid,
+        DependentWrite(
+          copiedHouseholdDocId(household.hid, 'dependents', r.id),
+          createdAt: r.createdAt ?? child.at,
+          creates: true,
+          entry: child,
         ),
       );
       sent.add(w.done);

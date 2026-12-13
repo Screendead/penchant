@@ -26,14 +26,12 @@ void main() {
     expect(milkAfter, words('after'));
     expect(unverifiedWords, words('unverified'));
     expect(freeFromWords, words('freeFrom'));
-    expect(
-      <Object?>[for (final ChildFoodRule r in underFiveRules) r.toJson()],
-      f['underFive'],
-    );
-    expect(
-      <Object?>[for (final ChildFoodRule r in underSixteenRules) r.toJson()],
-      f['underSixteen'],
-    );
+    expect(<Object?>[
+      for (final ChildFoodRule r in underFiveRules) r.toJson(),
+    ], f['underFive']);
+    expect(<Object?>[
+      for (final ChildFoodRule r in underSixteenRules) r.toJson(),
+    ], f['underSixteen']);
   });
 
   test('plant versions pass by name, and every cow\'s, goat\'s or sheep\'s '
