@@ -132,6 +132,8 @@ class TrainSettings {
     liftsInPounds: base.liftsInPounds,
     kit: base.kit,
     supermarket: base.supermarket,
+    householdShares: base.householdShares,
+    householdShareSeen: base.householdShareSeen,
   );
 }
 

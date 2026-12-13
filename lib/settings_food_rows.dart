@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/household/household_copy.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/ui/household_page.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/kitchen/ui/supermarket_page.dart';
 import 'package:tracker/train/model.dart';
@@ -8,7 +11,6 @@ import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
 /// The rows of Settings' Food section, which is hidden while this is empty.
-/// Settings > Household (docs/design/household.md) joins here as a `CardRow`.
 List<Widget> foodSettingsRows(BuildContext context, WidgetRef ref) {
   // The supermarket is kept in the training profile, so it waits for one.
   final TrainingProfile? profile = ref.watch(trainingProfileProvider).value;
@@ -20,5 +22,11 @@ List<Widget> foodSettingsRows(BuildContext context, WidgetRef ref) {
         glyph: DialGlyph.right,
         onTap: () => pushSettings<void>(context, const SupermarketPage()),
       ),
+    CardRow(
+      label: HouseholdCopy.settingsLabel,
+      value: Text(HouseholdPage.rowValue(ref.watch(householdProvider))),
+      glyph: DialGlyph.right,
+      onTap: () => Navigator.of(context).pushNamed(HouseholdPage.route),
+    ),
   ];
 }

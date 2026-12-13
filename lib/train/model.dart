@@ -241,6 +241,17 @@ const int coachHealthLiveWords = 4;
 /// request's `body.fat`.
 const int coachHealthBodyFatWords = 5;
 
+/// A part of a household member's summary that goes to the other member's
+/// phone, sealed, and from there to their coach (docs/design/household.md).
+enum HouseholdShare { diet, targets, cooking }
+
+/// The "What you share" page's words: 1 names diet and allergies (pattern,
+/// avoids, allergies, dislikes, meals a day), nutrition targets (calories,
+/// protein and the other targets the coach set) and cooking (skill, time on
+/// a weeknight and at the weekend, what the person is willing to make). A
+/// wider version is agreed to again before more goes.
+const int householdShareWords = 1;
+
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
   const TrainingProfile({
@@ -260,6 +271,8 @@ class TrainingProfile {
     this.liftsInPounds = false,
     this.kit,
     this.supermarket,
+    this.householdShares = HouseholdShare.values,
+    this.householdShareSeen = 0,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -307,6 +320,18 @@ class TrainingProfile {
 
   /// Where the shopping list's lines search; null for none.
   final Supermarket? supermarket;
+  /// The household switches that are on; all of them unless the person
+  /// turned one off.
+  final List<HouseholdShare> householdShares;
+
+  /// The version of the household words the person last agreed to: a part
+  /// goes only while its switch is on and this is at least
+  /// [householdShareWords].
+  final int householdShareSeen;
+
+  bool sharesWithHousehold(HouseholdShare part) =>
+      householdShareSeen >= householdShareWords &&
+      householdShares.contains(part);
 
   TrainingProfile copyWith({
     DateTime? weekSetAt,
@@ -325,6 +350,8 @@ class TrainingProfile {
     bool? liftsInPounds,
     KitLoads? kit,
     Supermarket? Function()? supermarket,
+    List<HouseholdShare>? householdShares,
+    int? householdShareSeen,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -342,6 +369,8 @@ class TrainingProfile {
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
     supermarket: supermarket == null ? this.supermarket : supermarket(),
+    householdShares: householdShares ?? this.householdShares,
+    householdShareSeen: householdShareSeen ?? this.householdShareSeen,
   );
 }
 

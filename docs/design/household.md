@@ -383,8 +383,13 @@ B adds 3 to 4 days; C saves about 3.
   yet and fall back to the `rev` the store's listener last delivered.
 - Tests (`test/household/`): the service and the seam over an in-memory store that refuses what the rules refuse, and
   each write's key set against the rules' lists.
+- The pages (`lib/household/ui/`, `test/household/household_pairing_test.dart`, stills in
+  `docs/pitch/round-29/household/`): Settings > Household in each state, Start, the QR and code with its countdown and
+  "Send code instead", the iPhone's camera scan (`ios/Runner/HouseholdScanChannel.swift`) or the typed code, "Join this
+  household?", "Bring your kitchen in?" (waiting on the merge), the three switches with their words
+  (`householdShareWords`, kept in the sealed training profile), pairing a device again, and leaving with a copy.
 
-Not built: the pairing screens, QR and scanner, switches and summaries, bringing a kitchen in, the coach's
+Not built: summaries, the merge behind "Bring your kitchen in?", "Start again" after an unwanted join, the coach's
 `household` request and tools, deletion, backup and restore, export and the cleanup pass. Not proven: no pairing has
 run from Dart against the emulators (the store's Firestore calls and the rules suite meet only through the shared key
 lists); offline, a household change waits for the connection (Firestore never queues a transaction).
