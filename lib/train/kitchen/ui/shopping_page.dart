@@ -1,7 +1,10 @@
 // The shopping list (docs/fitness/coach-kitchen.md, "What the person sees"):
 // what the plan's meals from today to the week's end need, less what the
 // kitchen holds, with Share as plain text. A tick marks a line bought and
-// puts it in the kitchen; both are plain writes, so they queue offline.
+// puts it in the kitchen; both are plain writes, so they queue offline. In a
+// household the kitchen changes only in a transaction, so the tick carries
+// its kitchen change in the ticks and household_ticks.dart applies it once
+// there is a connection.
 
 import 'dart:async';
 
@@ -16,6 +19,9 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/household/household_kitchen.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/household/household_ticks.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -200,7 +206,10 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
         ticks = t;
         list = shoppingList(
           shown.plan,
-          kitchenBeforeTicks(_kitchenOf(kitchen.requireValue), t),
+          kitchenBeforeTicks(
+            kitchenWithPending(_kitchenOf(kitchen.requireValue), t.pending),
+            t,
+          ),
           today,
         );
       }
@@ -278,12 +287,20 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     final KitchenStore kitchenStore = ref.read(kitchenStoreProvider);
     final MealPlanStore planStore = ref.read(mealPlanStoreProvider);
     final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
-    final List<LoggedKitchenItem> kitchen = _kitchenOf(stored);
+    final HouseholdTicks applier = ref.read(householdTicksProvider);
     final ShoppingTicks was = _ticksOf(logged);
+    final List<LoggedKitchenItem> kitchen = kitchenWithPending(
+      _kitchenOf(stored),
+      was.pending,
+    );
     final ShopTick? had = was.lines[line.key];
+    final HouseholdOpen? household = switch (planStore) {
+      final HouseholdMealPlanStore h => h.household,
+      _ => null,
+    };
 
     KitchenWrite? change;
-    final ShoppingTicks next;
+    ShoppingTicks next;
     if (had == null) {
       final t = tickInto(
         kitchen,
@@ -318,6 +335,34 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       next = was.without(line.key);
     }
 
+    if (household != null) {
+      // The kitchen change waits in the ticks, which carry it to whichever
+      // phone applies it first.
+      final KitchenWrite? c = change;
+      final KitchenItem? entry = c?.entry;
+      final ShopTick? tick = had ?? next.lines[line.key];
+      final LoggedKitchenItem? item = kitchen
+          .where((LoggedKitchenItem k) => k.id == c?.id)
+          .firstOrNull;
+      final String? name = entry?.name ?? item?.name;
+      final KitchenPlace? place = entry?.place ?? item?.place;
+      if (c != null && tick != null && name != null && place != null) {
+        next = next.withPending(
+          PendingKitchen(
+            id: PendingKitchen.newId(),
+            item: c.id,
+            take: had != null,
+            name: name,
+            place: place,
+            added: tick.added,
+            unit: tick.unit,
+          ),
+        );
+        if (!next.fits) return;
+      }
+      change = null;
+    }
+
     // The ticks and the kitchen change show together, so the line never
     // reads one without the other while the writes are sealed and the
     // listeners catch up. Overlays go once the listeners match them; one
@@ -348,6 +393,9 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       }
       final SentWrite sent = await planStore.writeTicks(logged.id, next);
       unawaited(settleTicks(rejected, sent));
+      if (household != null && next.pending.isNotEmpty) {
+        unawaited(applier.apply(household, logged.id));
+      }
     } on CoachStateRefused {
       if (mounted) {
         setState(() {

@@ -19,6 +19,8 @@ import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_key.dart';
+import 'package:tracker/household/household_kitchen.dart'
+    show householdTicksContext;
 import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
@@ -459,23 +461,39 @@ class HouseholdService {
       for (final SealedRecord r in await remote.list(from.hid, shelf)) {
         final Uint8List? clear = await _openBytes(from, shelf, r);
         if (clear == null) continue;
-        await remote.change(
-          to.hid,
-          shelf,
-          r.id,
-          (SealedRecord? current) async => current != null
-              ? null
-              : SealedPut(
-                  await to.sealer.sealFile(
-                    clear,
-                    context: sealContext(
-                      householdShelfPath(to.hid, shelf),
-                      r.id,
-                    ),
-                  ),
-                  createdAt: r.createdAt ?? _now(),
-                ),
-        );
+        bool created = false;
+        await remote.change(to.hid, shelf, r.id, (SealedRecord? current) async {
+          created = current == null;
+          if (!created) return null;
+          return SealedPut(
+            await to.sealer.sealFile(
+              clear,
+              context: sealContext(householdShelfPath(to.hid, shelf), r.id),
+            ),
+            createdAt: r.createdAt ?? _now(),
+          );
+        });
+        // A plan's shopping ticks, and the kitchen changes waiting in them,
+        // move with it, re-sealed at the new path.
+        final Uint8List? ticks = r.ticks;
+        if (created && ticks != null) {
+          try {
+            final Uint8List clearTicks = await from.sealer.openFile(
+              ticks,
+              context: householdTicksContext(from.hid, r.id),
+            );
+            await remote.putTicks(
+              to.hid,
+              r.id,
+              await to.sealer.sealFile(
+                clearTicks,
+                context: householdTicksContext(to.hid, r.id),
+              ),
+            );
+          } on SealException catch (e, stack) {
+            reportError(e, stack, context: 'while moving a plan\'s ticks');
+          }
+        }
       }
     }
     await _leaveOrDissolve(from.record, uid);

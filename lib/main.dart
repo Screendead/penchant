@@ -35,6 +35,7 @@ import 'package:tracker/homepage.dart';
 import 'package:tracker/household/household_food_providers.dart';
 import 'package:tracker/household/household_move.dart';
 import 'package:tracker/household/household_summary_providers.dart';
+import 'package:tracker/household/household_ticks.dart';
 import 'package:tracker/household/ui/household_page.dart';
 import 'package:tracker/insights_page.dart';
 import 'package:tracker/weekly_review_page.dart';
@@ -185,6 +186,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   void _resumed() {
     if (ref.read(userProvider).value == null) return;
     ref.read(householdMoveProvider.notifier).retry();
+    ref.read(householdTicksProvider).retry();
   }
 
   // Brings note search to the top, or leaves it there if it already is.
@@ -252,6 +254,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(householdSummaryWriterProvider, (_, _) {});
     ref.listen(householdMoveProvider, (_, _) {});
     ref.listen(householdFoodSeederProvider, (_, _) {});
+    ref.listen(householdTicksKeeperProvider, (_, _) {});
 
     // Swapping `home` leaves pushed routes on the stack, where the previous
     // session's pages would sit over the sign-in screen. The root messenger
