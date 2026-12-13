@@ -85,6 +85,6 @@ at the new path. Ids are new and the same on every run: a day note's is `{uid}_{
 is 20 characters from SHA-256 of `penchant:v1:restore-id:{source uid}\n{collection}\n{old id}\n{new uid}`.
 
 A household's documents open with the household key unwrapped by the backup's journal key and `uid`, at their original
-paths, and land in the signed-in account's own `kitchenItems` and `mealPlans`, sealed again under its key; restore never
+paths, and land in the signed-in account's own `kitchenItems`, `mealPlans` and `dependents`, sealed again under its key; restore never
 re-joins the household. Their ids come from the same digest with collection `households/kitchenItems` or
 `households/mealPlans`, so a document both households of an unfinished move hold is written once, from the first.

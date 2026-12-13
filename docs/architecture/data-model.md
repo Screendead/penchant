@@ -173,12 +173,13 @@ Monday's local midnight, and the plans are read by `ownerID` with `createdAt` fr
 equality and a range on two fields need a composite index (`mealPlans`: `ownerID` asc, `createdAt` desc;
 firebase.google.com/docs/firestore/query-data/index-overview). The rules let only the owner read, and the query's
 `ownerID` filter is what lets them allow it, since rules are not filters
-(firebase.google.com/docs/firestore/security/rules-conditions).
+(firebase.google.com/docs/firestore/security/rules-conditions). `dependents` (the children a household cooks for;
+`docs/fitness/coach-kitchen.md`, "Children") is born sealed the same way, at most 16 KiB, read whole by `ownerID`.
 **Households** (Jack, 2026-12-13; `docs/design/household.md`, option A; `lib/household/`). At most two accounts share a
 kitchen and a meal plan. `households/{hid}` holds plaintext `members` (the uids), `createdBy`, `createdAt`, `keyID` and,
 once someone has joined, `joinedWith` (the last invite used); found by `members array-contains uid` (single-field
 index). Under it: `keys/{uid}` (that member's wrap of the household key, read and written by that member only),
-`summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}` and `mealPlans/{yyyy-MM-dd}` (the
+`summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}`, `dependents/{id}` and `mealPlans/{yyyy-MM-dd}` (the
 single-account bodies in the file envelope under the household key, plaintext `rev`, `createdAt`, `updatedAt`, no
 `ownerID`). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
 expiry; the id is derived from the code, so it is fetched, never listed. The rules check membership with one billed

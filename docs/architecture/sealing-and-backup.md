@@ -104,7 +104,8 @@ backup and restore carry like meals, re-sealed unchanged at the new id; the expo
 (`docs/fitness/coach-kitchen.md`) are file envelopes carried the same way, each keeping its `createdAt` (a plan's is its
 Monday); the export adds a kitchen CSV and gives the plans in the JSON. A plan's shopping list `ticks`, a second
 envelope bound to `mealPlans/{id}/ticks`, are left behind by restore (create never takes them, and the context names the
-old id) and reach the export JSON still sealed, as base64. `foodSpend` (`data-model.md`, Food spend) is carried like
+old id) and reach the export JSON still sealed, as base64. `dependents` (the children a household cooks for) are carried
+like the kitchen, opened in the export JSON; a household's go to `penchant-household-children-*.json`. `foodSpend` (`data-model.md`, Food spend) is carried like
 the kitchen, and the export adds a food spend CSV. A backup leaves `coachPhotos` out
 (`Account.leftOutOfBackup`), since it is built, sealed and checked in memory; restore then drops the album and renames the
 meal each undo names. A tap's meal takes its entry's new id (`restoredID('activities', …)`), and the habits and entries
