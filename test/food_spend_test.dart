@@ -14,6 +14,8 @@ import 'package:tracker/train/food/spend/food_spend_store.dart';
 import 'package:tracker/train/food/spend/receipt_reading.dart';
 import 'package:tracker/train/food/spend/shop_sheet.dart';
 import 'package:tracker/train/food/spend/spend_view.dart';
+import 'package:tracker/train/food/ui/food_list.dart';
+import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/writes/queued_write_journal.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
@@ -239,6 +241,28 @@ void main() {
     }
 
     setUp(() => store = _Store());
+
+    testWidgets('the food sheet offers Log a shop', (
+      WidgetTester tester,
+    ) async {
+      int shop = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FoodSheetView(
+                foods: const <FoodChoice>[],
+                onPhoto: () {},
+                onShop: () => shop++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('food-sheet-shop')));
+      expect(shop, 1);
+    });
 
     testWidgets('a typed total is saved as typed, in the shops\' currency', (
       WidgetTester tester,

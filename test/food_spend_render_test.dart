@@ -34,7 +34,9 @@ import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/food/spend/food_spend_store.dart';
 import 'package:tracker/train/food/spend/shop_sheet.dart';
+import 'package:tracker/train/food/ui/food_list.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/food/ui/food_sheet_view.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
 import 'package:tracker/train/model.dart';
 
@@ -161,6 +163,16 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
       FocusManager.instance.primaryFocus?.unfocus();
       await t.pump(const Duration(seconds: 1));
     },
+  ),
+  'food-sheet': _Scene(
+    () => _SheetGround(
+      FoodSheetView(
+        foods: const <FoodChoice>[],
+        onPhoto: () {},
+        onSay: () {},
+        onShop: () {},
+      ),
+    ),
   ),
   'spend': _Scene(() => const FoodPage(tab: FoodTab.spend), budget: 60),
   'spend-no-budget': _Scene(() => const FoodPage(tab: FoodTab.spend)),

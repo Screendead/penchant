@@ -130,10 +130,12 @@ class SpendView extends ConsumerWidget {
                           : TrainGlyph.basket,
                     ),
                     title: formatMoney(s.entry.total, s.entry.currency),
+                    // The shop and the day on lines of their own, so large
+                    // text breaks neither.
                     detail: <String>[
                       ?s.entry.shop,
                       '${dayWord(s.at, today)}, ${formatShortDay(s.at)}',
-                    ].join(' · '),
+                    ].join('\n'),
                     onTap: () => unawaited(showShopSheet(context, editing: s)),
                   ),
               ],
