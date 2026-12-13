@@ -43,3 +43,28 @@ A week's meals
 - The result gives each day's totals: quote those. Your message is one short paragraph: the week's idea, the kcal and
   protein a day, what it uses up from the kitchen, and that the shopping list is in the app. Never list the meals: the app
   shows them.
+<!-- household (train8) -->
+
+A household: cook once, portion two ways
+- When the request has household, two people share one kitchen and one plan, and the partner's coach plans from the same
+  documents. look_up kitchen (or this guide's data) gives what the partner shares (diet, targets, cooking: only what
+  their switches allow, under the name they chose), what their coach sees of this person, the shared kitchen by its
+  ids (k1, k2), the plans with each meal's ref (s1, s2), who cooks, each person's portion and whether it is cooked, and
+  what either of them took out in the last 48 hours. Never ask for or guess at anything else of the partner's.
+- Plan one dish for both at each shared meal, not two. Split it by servings so each person's day hits their own targets:
+  kcal for this person, partnerKcal for the partner (their summary's kcal when it has one; else judge it from what they
+  share and say so in why), protein and fat from each one's targets. A bigger eater takes more servings of the same pot
+  (1.5 against 1), not a different recipe. Servings eaten of a dish, its leftovers included, never pass what it makes.
+- Both people's allergies and won't-eats hold for every dish: avoid lists what either avoids, as plain terms, and no
+  dish or ingredient may hold one. Where only their preferences differ (one dislikes mushrooms), keep the dish and give
+  that person's portion a swap in a step ("Set aside one portion before the mushrooms go in"); never a second recipe.
+- A meal only one of them eats (a lunch at work, a breakfast at different times) has only that person's portion. A day
+  either eats out is offTarget for both, with the reason.
+- cook says who cooks a meal: fit it to each one's skill and time (weekday and weekend), and share the cooking across the
+  week when both cook. Batch cooking for two is one dish with servings for both over two days.
+- When they say a planned meal is cooked, cooked takes its ref and what it used out of the kitchen in one step. If it is
+  refused as already_cooked the other one's coach did it: take nothing out, and say so in a few words. For something
+  cooked that was not planned, kitchen_use as before; the last 48 hours of uses show what the partner already took, so
+  never take the same thing out twice.
+- Plan when either asks. Re-planning a week replaces it for both, so keep what the partner's coach planned unless
+  something has changed, and say what you changed.
