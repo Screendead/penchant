@@ -91,6 +91,27 @@ void main() {
       );
     });
 
+    test('snacks a day: the parent\'s 0 to 2, else 2 from 12 months', () {
+      final Map<String, Object?> json = _child().toJson();
+      expect(json.containsKey('snacks'), isFalse);
+      final Dependent d = Dependent.fromJson(json)!;
+      expect(d.snacks, isNull);
+      expect(d.snacksADay(DateTime(2026, 12, 2)), 2);
+      expect(d.snacksADay(DateTime(2026, 11, 1)), 0);
+      final Dependent none = Dependent.fromJson(<String, Object?>{
+        ...json,
+        'snacks': 0,
+      })!;
+      expect(none.snacksADay(_now), 0);
+      expect(none.toJson()['snacks'], 0);
+      for (final Object bad in <Object>[3, -1, 1.5, '2']) {
+        expect(
+          Dependent.fromJson(<String, Object?>{...json, 'snacks': bad}),
+          isNull,
+        );
+      }
+    });
+
     test('its age is whole months, to the day', () {
       final Dependent d = _child();
       expect(d.ageMonths(DateTime(2026, 12, 1)), 12);
@@ -105,6 +126,7 @@ void main() {
       () {
         final Map<String, Object?> sent = _child().toRequestJson('c1', _now);
         expect(sent['ageMonths'], 13);
+        expect(sent['snacks'], 2);
         expect(sent.containsKey('born'), isFalse);
         expect(sent.containsKey('name'), isFalse);
         expect(sent.containsKey('at'), isFalse);

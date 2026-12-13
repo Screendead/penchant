@@ -43,9 +43,12 @@ const DAY_MS = 86400000;
 // serving they eat: a quarter to 4, in quarters.
 const CHILD_REF = /^c[1-4]$/;
 const CHILD_MAX = 4;
-// The meals and snacks a toddler eats from the plan on a day held to its
-// targets (First Steps Nutrition Trust: 3 meals, 3 snacks).
+// The meals a child eats from the plan on a day held to its targets, snacks
+// apart (NHS: 3 meals a day from about 10 months).
 const CHILD_MEALS = 3;
+// A child's snacks a day as the parent set them (0 to 2); a request from an
+// app without the setting sends none, and then snacks go unchecked.
+const CHILD_SNACKS_MAX = 2;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
@@ -606,19 +609,27 @@ function childPlanRefusal(plan, { shared, dependents, milkFree }) {
     }
   }
   if (found.length) return allOf(found);
+  const ways = new Set();
   for (const [ref, kid] of kids) {
     if (!kid.eats) continue;
     for (const d of plan.days) {
       if (d.offTarget != null) continue;
-      const n = d.meals.filter((m) => (m.children?.[ref] ?? 0) > 0).length;
-      if (n < CHILD_MEALS) found.push(['child_meals', `${d.day} gives ${ref} ${n} meals`]);
+      const theirs = d.meals.filter((m) => (m.children?.[ref] ?? 0) > 0);
+      const n = theirs.filter((m) => m.slot !== 'snack').length;
+      if (n < CHILD_MEALS) {
+        found.push(['child_meals', `${d.day} gives ${ref} ${n} meals`]);
+        ways.add(`a child who eats from the plan has at least ${CHILD_MEALS} meals (breakfast, lunch, tea), on the family's dishes where they can`);
+      }
+      const snacks = theirs.length - n;
+      if (kid.snacks != null && snacks !== kid.snacks) {
+        found.push(['child_snacks', `${d.day} gives ${ref} ${snacks} snacks and they have ${kid.snacks}`]);
+        ways.add(kid.snacks === 0 ? `${ref} has no snacks` : `${ref}'s snacks are snack-slot meals, a plain childOnly food (banana, oatcakes) written once and eaten as leftovers`);
+      }
     }
   }
-  if (found.length) {
-    const [code, hint] = allOf(found);
-    return [code, `${hint}; they eat from the plan, so give them at least ${CHILD_MEALS} (breakfast, lunch, tea), on the family's dishes where they can`];
-  }
-  return null;
+  if (!found.length) return null;
+  const [code, hint] = allOf(found);
+  return [code, `${hint}; ${[...ways].join('; ')}`];
 }
 
 // The kitchen a turn works on, from [r]'s kitchen and household (a request,
@@ -906,7 +917,7 @@ function childWords(c) {
     `${m.formula ? ` (${m.formula})` : ''}${m.ml != null ? `, about ${m.ml} ml a day` : ''}`;
   const allergies = (c.allergies || []).map((a) => `${a.name}${a.kind ? ` (${KIND_WORDS[a.kind]})` : ''}` +
     `${a.aliases?.length ? `, also called ${a.aliases.join(', ')}` : ''}`);
-  return `${c.ref}${c.name ? ` (${c.name})` : ''}, ${age}, ${c.eats ? 'eats from the plan' : 'does not eat from the plan'}: ` + [
+  return `${c.ref}${c.name ? ` (${c.name})` : ''}, ${age}, ${c.eats ? `eats from the plan${c.snacks != null ? `, ${c.snacks} snacks a day` : ''}` : 'does not eat from the plan'}: ` + [
     allergies.length ? `allergic to ${allergies.join('; ')}` : 'no allergies recorded',
     c.mayContain && MAY_CONTAIN_WORDS[c.mayContain],
     c.soya === true && 'soya allowed', c.soya === false && 'no soya',
@@ -936,7 +947,7 @@ function kitchenBrief(kitchen, today) {
     lines.push(`Household: kitchen and meal plan shared with ${kitchen.household.partner?.name ?? 'their partner'}; plan for both (the kitchen guide says how).`);
   }
   if (kitchen.dependents?.length) {
-    lines.push(`Children: ${kitchen.dependents.map((c) => `${c.ref} ${c.ageMonths} months${(c.allergies || []).length ? `, allergic to ${c.allergies.map((a) => a.name).join(', ')}` : ''}${c.eats ? '' : ', not from the plan'}`).join('; ')} (the kitchen guide says how to plan for them).`);
+    lines.push(`Children: ${kitchen.dependents.map((c) => `${c.ref} ${c.ageMonths} months${(c.allergies || []).length ? `, allergic to ${c.allergies.map((a) => a.name).join(', ')}` : ''}${c.eats ? (c.snacks != null ? `, ${c.snacks} snacks a day` : '') : ', not from the plan'}`).join('; ')} (the kitchen guide says how to plan for them).`);
   }
   if (kitchen.milkFree?.you) lines.push('They cut out dairy for their baby: every meal they eat is milk-free.');
   if (kitchen.milkFree?.partner) lines.push('The partner cuts out dairy for their baby: every meal the partner eats is milk-free.');
@@ -970,7 +981,7 @@ function kitchenBrief(kitchen, today) {
 }
 
 module.exports = {
-  BUYING, CHILD_MAX, CHILD_MEALS, COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS, WHO,
+  BUYING, CHILD_MAX, CHILD_MEALS, CHILD_SNACKS_MAX, COOKS, INGREDIENT_UNITS, KITCHEN_TYPES, KITCHEN_UNITS, KitchenState, PER_MAX, PLACES, SLOTS, WHO,
   avoidSays, dependentsWords, heldAfter, heldOf, holdsTerm, householdWords, kitchenBrief, kitchenItemsWords, kitchenReads, kitchenRefusal, kitchenView,
   dairyFreeSays, planShapeHint, plansWords, totalOf, usesChildren, usesHousehold,
 };

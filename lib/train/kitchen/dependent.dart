@@ -100,6 +100,14 @@ abstract final class DependentBounds {
   /// The coach plans for at most this many children (`c1` to `c4`).
   static const int children = 4;
 
+  /// Snacks a day a parent may set.
+  static const int maxSnacks = maxChildSnacks;
+
+  /// From this age a child's snacks default to [defaultSnacks] (NHS: from
+  /// 12 months, 3 meals and maybe 2 healthy snacks); younger, none.
+  static const int snackAgeMonths = 12;
+  static const int defaultSnacks = 2;
+
   /// 17 years 11 months: the request's bound.
   static const int maxAgeMonths = 215;
 }
@@ -234,6 +242,7 @@ class Dependent {
     this.checked = const <String>[],
     this.eats = true,
     this.nameToCoach = false,
+    this.snacks,
   });
 
   /// Their name or a label ("Our youngest"); sent to the coach only with
@@ -267,12 +276,24 @@ class Dependent {
 
   /// Whether the plan feeds them.
   final bool eats;
+
+  /// Snacks a day the parent set, 0 to 2; null follows [snacksADay]'s
+  /// default by age.
+  final int? snacks;
   final bool nameToCoach;
 
   /// When it was last saved, the device clock.
   final DateTime at;
 
   bool get allergicToMilk => allergies.any((ChildAllergyEntry a) => a.milk);
+
+  /// The snacks a day the plan gives them as of [now]: the parent's number,
+  /// else 2 from 12 months and none before.
+  int snacksADay(DateTime now) =>
+      snacks ??
+      (ageMonths(now) >= DependentBounds.snackAgeMonths
+          ? DependentBounds.defaultSnacks
+          : 0);
 
   /// Whole months from [born] to [now], 0 to the request's bound.
   int ageMonths(DateTime now) {
@@ -300,6 +321,7 @@ class Dependent {
     'notes': ?notes,
     if (checked.isNotEmpty) 'checked': checked,
     'eats': eats,
+    'snacks': ?snacks,
     'nameToCoach': nameToCoach,
     'at': at.millisecondsSinceEpoch,
   };
@@ -326,6 +348,7 @@ class Dependent {
         'dislikes': ?dislikes,
         'notes': ?notes,
         if (checked.isNotEmpty) 'checked': checked,
+        'snacks': snacksADay(now),
       };
 
   /// What the plan checks need of them, by [ref], as of [now].
@@ -339,6 +362,7 @@ class Dependent {
     ],
     soya: soya,
     checked: checked,
+    snacks: snacksADay(now),
   );
 
   /// The child as stored, or null when any field is out of bounds.
@@ -403,6 +427,10 @@ class Dependent {
         (json['soya'] != null && json['soya'] is! bool) ||
         (json['bakedMilk'] != null && json['bakedMilk'] is! bool) ||
         json['eats'] is! bool ||
+        (json['snacks'] != null &&
+            (json['snacks'] is! int ||
+                (json['snacks']! as int) < 0 ||
+                (json['snacks']! as int) > DependentBounds.maxSnacks)) ||
         json['nameToCoach'] is! bool) {
       return null;
     }
@@ -422,6 +450,7 @@ class Dependent {
       notes: notes,
       checked: checked,
       eats: json['eats']! as bool,
+      snacks: json['snacks'] as int?,
       nameToCoach: json['nameToCoach']! as bool,
     );
   }

@@ -41,6 +41,8 @@ abstract final class ChildrenWords {
   static const String pickBorn = 'Choose';
   static const String eats = 'Plan their meals';
   static const String eatsDetail = 'Their meals and snacks go in the plan.';
+  static const String snacks = 'Snacks a day';
+  static const String snacksDetail = 'A plain food, like a banana.';
   static const String nameToCoach = 'Tell the coach their name';
   static const String nameToCoachDetail =
       'Otherwise the coach knows them by age alone.';
@@ -214,6 +216,7 @@ class ChildEditPage extends ConsumerStatefulWidget {
 
   static const Key nameField = Key('child-name');
   static const Key saveButton = Key('child-save');
+  static const Key snacksRow = Key('child-snacks');
 
   @override
   ConsumerState<ChildEditPage> createState() => _ChildEditPageState();
@@ -226,6 +229,7 @@ class _ChildEditPageState extends ConsumerState<ChildEditPage> {
   );
   late DateTime? _born = _had?.born;
   late bool _eats = _had?.eats ?? true;
+  late int? _snacks = _had?.snacks;
   late bool _nameToCoach = _had?.nameToCoach ?? false;
   late ChildAllergyEntry? _milk = _had?.allergies
       .where((ChildAllergyEntry a) => a.milk)
@@ -299,6 +303,7 @@ class _ChildEditPageState extends ConsumerState<ChildEditPage> {
       born: born,
       at: clock.now(),
       eats: _eats,
+      snacks: _snacks,
       nameToCoach: _nameToCoach,
       allergies: _allergies(),
       mayContain: _mayContain,
@@ -523,6 +528,24 @@ class _ChildEditPageState extends ConsumerState<ChildEditPage> {
               value: _eats,
               onChanged: (bool v) => setState(() => _eats = v),
             ),
+            if (_eats)
+              TrainStepperRow(
+                key: ChildEditPage.snacksRow,
+                label: ChildrenWords.snacks,
+                detail: ChildrenWords.snacksDetail,
+                values: <String>[
+                  for (int n = 0; n <= DependentBounds.maxSnacks; n++) '$n',
+                ],
+                index:
+                    _snacks ??
+                    Dependent(
+                      name: '-',
+                      born: born ?? now,
+                      at: now,
+                    ).snacksADay(now),
+                width: 120,
+                onChanged: (int n) => setState(() => _snacks = n),
+              ),
             TrainSwitchRow(
               title: ChildrenWords.nameToCoach,
               detail: ChildrenWords.nameToCoachDetail,

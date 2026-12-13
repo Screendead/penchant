@@ -230,6 +230,9 @@ typedef ChildAllergy = ({String name, List<String> aliases});
 /// What the checks need of a child: their handle, age in months, whether
 /// they eat from the plan, their allergies, whether soya is allowed (null:
 /// not said) and the names the parent recorded as checked.
+/// The most snacks a day a parent may set for a child.
+const int maxChildSnacks = 2;
+
 class ChildCheck {
   const ChildCheck({
     required this.ref,
@@ -238,6 +241,7 @@ class ChildCheck {
     this.allergies = const <ChildAllergy>[],
     this.soya,
     this.checked = const <String>[],
+    this.snacks,
   });
 
   final String ref;
@@ -246,6 +250,10 @@ class ChildCheck {
   final List<ChildAllergy> allergies;
   final bool? soya;
   final List<String> checked;
+
+  /// Their snacks a day, 0 to 2; null (a request from an app without the
+  /// setting) leaves snacks unchecked.
+  final int? snacks;
 
   bool get allergicToMilk =>
       allergies.any((ChildAllergy a) => canonicalAllergen(a.name) == 'milk');
@@ -277,6 +285,10 @@ class ChildCheck {
         for (final Object? c in json['checked'] as List<Object?>? ?? [])
           if (c is String) c,
       ],
+      snacks: switch (json['snacks']) {
+        final int n when n >= 0 && n <= maxChildSnacks => n,
+        _ => null,
+      },
     );
   }
 }
