@@ -312,8 +312,9 @@ class _DayCardState extends State<_DayCard> {
                         child: Text(
                           'Show its ${formatCount(day.meals.length)} '
                           '${pluralWord(day.meals.length, one: 'meal', other: 'meals')}',
-                          style: foodSmall(context)
-                              .copyWith(fontWeight: FontWeight.w700),
+                          style: foodSmall(
+                            context,
+                          ).copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                       StrokeIcon(DialGlyph.down, size: 18, color: dial.muted),

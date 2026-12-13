@@ -394,12 +394,13 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
     HouseholdShelf shelf, {
     String? fromId,
   }) {
+    // Plans from a week on, by id; a chain from .collection(...) so
+    // test/firestore_indexes_test.dart can read it.
     final Query<Map<String, dynamic>> query = fromId == null
         ? _shelf(hid, shelf)
-        : _shelf(
-            hid,
-            shelf,
-          ).where(FieldPath.documentId, isGreaterThanOrEqualTo: fromId);
+        : _household(hid)
+              .collection(shelf.name)
+              .where(FieldPath.documentId, isGreaterThanOrEqualTo: fromId);
     return query.snapshots().map(_sealedRecords);
   }
 
