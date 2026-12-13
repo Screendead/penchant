@@ -68,16 +68,22 @@ void _check(
   if (seen != null && current.rev != seen) throw HouseholdConflict(path);
 }
 
-Future<void> _done(Future<int?> change, _Revs revs, String id) => change.then(
-  (int? rev) => revs.wrote(id, rev),
-  onError: (Object e, StackTrace stack) => switch (e) {
-    HouseholdConflict(:final String path) => Error.throwWithStackTrace(
-      householdConflictError(path),
-      stack,
-    ),
-    _ => Error.throwWithStackTrace(e, stack),
-  },
-);
+// Marked handled at once: the caller follows it only after an await, and a
+// conflict found before then would otherwise surface as an uncaught error.
+Future<void> _done(Future<int?> change, _Revs revs, String id) {
+  final Future<void> done = change.then(
+    (int? rev) => revs.wrote(id, rev),
+    onError: (Object e, StackTrace stack) => switch (e) {
+      HouseholdConflict(:final String path) => Error.throwWithStackTrace(
+        householdConflictError(path),
+        stack,
+      ),
+      _ => Error.throwWithStackTrace(e, stack),
+    },
+  );
+  done.ignore();
+  return done;
+}
 
 class HouseholdKitchenStore implements KitchenStore {
   HouseholdKitchenStore(this._remote, this.household);
@@ -253,7 +259,7 @@ class UnavailableKitchenStore implements KitchenStore, MealPlanStore {
   );
 
   @override
-  Future<SentWrite> write(String uid, Object change) =>
+  Future<SentWrite> write(String uid, Object change) async =>
       throw const CoachStateRefused('no_key');
 }
 

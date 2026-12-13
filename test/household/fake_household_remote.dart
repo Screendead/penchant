@@ -1,0 +1,287 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:tracker/household/household_remote.dart';
+
+FirebaseException _denied(String why) =>
+    FirebaseException(plugin: 'fake', code: 'permission-denied', message: why);
+
+// The household's documents in memory, refusing what firestore.rules
+// refuses: a join without a live invite to this household (which the batch
+// spends), a third member, a leave by a non-member or the last one, a
+// dissolve by anyone but the last member, and a shelf write whose `rev` is
+// not the stored one plus one. Each batch applies whole or not at all.
+class FakeHouseholdRemote implements HouseholdRemote {
+  FakeHouseholdRemote({DateTime Function()? now}) : now = now ?? DateTime.now;
+
+  DateTime Function() now;
+
+  final Map<String, HouseholdRecord> households = <String, HouseholdRecord>{};
+  final Map<String, Uint8List> wraps = <String, Uint8List>{};
+  final Set<String> summaries = <String>{};
+  final Map<String, InviteRecord> invites = <String, InviteRecord>{};
+  final Map<String, Map<String, SealedRecord>> shelves =
+      <String, Map<String, SealedRecord>>{};
+
+  /// Runs once, inside the next [change] between its read and its commit,
+  /// as the other member's write landing in that gap would.
+  Future<void> Function(String hid, HouseholdShelf shelf, String id)?
+  betweenReadAndCommit;
+
+  /// Lets this many more shelf writes through, then throws on each, as a
+  /// phone killed mid-move would stop.
+  int? failAfter;
+
+  int _ids = 0;
+  int transactionAttempts = 0;
+  final StreamController<void> _changed = StreamController<void>.broadcast();
+
+  Map<String, SealedRecord> shelf(String hid, HouseholdShelf shelf) =>
+      shelves.putIfAbsent('$hid/${shelf.name}', () => <String, SealedRecord>{});
+
+  void _notify() => _changed.add(null);
+
+  Stream<T> _live<T>(T Function() read) async* {
+    yield read();
+    yield* _changed.stream.map((_) => read());
+  }
+
+  List<HouseholdRecord> _of(String uid) => <HouseholdRecord>[
+    for (final HouseholdRecord h in households.values)
+      if (h.members.contains(uid)) h,
+  ];
+
+  @override
+  Stream<List<HouseholdRecord>> householdsOf(String uid) =>
+      _live(() => _of(uid));
+
+  @override
+  Future<List<HouseholdRecord>> householdsOnce(String uid) async => _of(uid);
+
+  @override
+  String newId() => 'id${++_ids}';
+
+  HouseholdRecord _with(
+    HouseholdRecord h, {
+    List<String>? members,
+    String? joinedWith,
+  }) => HouseholdRecord(
+    hid: h.hid,
+    members: members ?? h.members,
+    createdBy: h.createdBy,
+    keyID: h.keyID,
+    createdAt: h.createdAt,
+    joinedWith: joinedWith ?? h.joinedWith,
+  );
+
+  @override
+  Future<void> create(
+    HouseholdRecord household, {
+    required Uint8List wrap,
+  }) async {
+    if (households.containsKey(household.hid)) {
+      throw _denied('exists');
+    }
+    households[household.hid] = HouseholdRecord(
+      hid: household.hid,
+      members: <String>[household.createdBy],
+      createdBy: household.createdBy,
+      keyID: household.keyID,
+      createdAt: now(),
+    );
+    wraps['${household.hid}/${household.createdBy}'] = wrap;
+    _notify();
+  }
+
+  @override
+  Future<Uint8List?> wrap(String hid, String uid) async {
+    if (!(households[hid]?.members.contains(uid) ?? false)) {
+      throw _denied('not a member');
+    }
+    return wraps['$hid/$uid'];
+  }
+
+  @override
+  Future<void> putInvite(
+    String inviteId, {
+    required String hid,
+    required Uint8List sealedKey,
+    required String createdBy,
+    required DateTime expiresAt,
+  }) async {
+    if (!(households[hid]?.members.contains(createdBy) ?? false)) {
+      throw _denied('not a member');
+    }
+    if (expiresAt.isAfter(now().add(const Duration(hours: 24)))) {
+      throw _denied('lives too long');
+    }
+    invites[inviteId] = InviteRecord(
+      hid: hid,
+      sealedKey: sealedKey,
+      createdBy: createdBy,
+      expiresAt: expiresAt,
+    );
+  }
+
+  @override
+  Future<InviteRecord?> invite(String inviteId) async => invites[inviteId];
+
+  @override
+  Future<void> deleteInvite(String inviteId) async => invites.remove(inviteId);
+
+  void _liveInvite(String hid, String inviteId) {
+    final InviteRecord? invite = invites[inviteId];
+    if (invite == null || invite.hid != hid) throw _denied('no such invite');
+    if (!invite.expiresAt.isAfter(now())) throw _denied('expired');
+  }
+
+  @override
+  Future<void> join({
+    required String hid,
+    required String uid,
+    required String inviteId,
+    required Uint8List wrap,
+  }) async {
+    final HouseholdRecord? h = households[hid];
+    if (h == null) throw _denied('no household');
+    _liveInvite(hid, inviteId);
+    if (h.members.contains(uid)) throw _denied('already a member');
+    if (h.members.length >= 2) throw _denied('full');
+    households[hid] = _with(
+      h,
+      members: <String>[...h.members, uid],
+      joinedWith: inviteId,
+    );
+    wraps['$hid/$uid'] = wrap;
+    invites.remove(inviteId);
+    _notify();
+  }
+
+  @override
+  Future<void> repair({
+    required String hid,
+    required String uid,
+    required String inviteId,
+    required Uint8List wrap,
+  }) async {
+    if (!(households[hid]?.members.contains(uid) ?? false)) {
+      throw _denied('not a member');
+    }
+    _liveInvite(hid, inviteId);
+    wraps['$hid/$uid'] = wrap;
+    invites.remove(inviteId);
+    _notify();
+  }
+
+  @override
+  Future<void> leave({required String hid, required String uid}) async {
+    final HouseholdRecord? h = households[hid];
+    if (h == null || !h.members.contains(uid) || h.members.length < 2) {
+      throw _denied('cannot leave');
+    }
+    households[hid] = _with(
+      h,
+      members: <String>[...h.members.where((String m) => m != uid)],
+    );
+    wraps.remove('$hid/$uid');
+    summaries.remove('$hid/$uid');
+    _notify();
+  }
+
+  @override
+  Future<void> dissolve({required String hid, required String uid}) async {
+    final HouseholdRecord? h = households[hid];
+    if (h == null || h.members.length != 1 || h.members.single != uid) {
+      throw _denied('not the last member');
+    }
+    for (final HouseholdShelf s in HouseholdShelf.values) {
+      shelves.remove('$hid/${s.name}');
+    }
+    summaries.removeWhere((String k) => k.startsWith('$hid/'));
+    wraps.remove('$hid/$uid');
+    households.remove(hid);
+    _notify();
+  }
+
+  void _member(String hid) {
+    if (!households.containsKey(hid)) throw _denied('no household');
+  }
+
+  @override
+  Stream<List<SealedRecord>> watch(
+    String hid,
+    HouseholdShelf shelf, {
+    String? fromId,
+  }) => _live(
+    () => <SealedRecord>[
+      for (final SealedRecord r in this.shelf(hid, shelf).values)
+        if (fromId == null || r.id.compareTo(fromId) >= 0) r,
+    ],
+  );
+
+  @override
+  Future<List<SealedRecord>> list(String hid, HouseholdShelf shelf) async {
+    _member(hid);
+    return this.shelf(hid, shelf).values.toList();
+  }
+
+  /// A plain write that skips the transaction, as a stale phone's would,
+  /// checked against the rules' `rev` rule.
+  void put(String hid, HouseholdShelf shelf, SealedRecord record) {
+    final SealedRecord? had = this.shelf(hid, shelf)[record.id];
+    if (record.rev != (had == null ? 1 : had.rev + 1)) {
+      throw _denied('rev');
+    }
+    this.shelf(hid, shelf)[record.id] = record;
+    _notify();
+  }
+
+  @override
+  Future<int?> change(
+    String hid,
+    HouseholdShelf shelf,
+    String id,
+    Future<SealedChange?> Function(SealedRecord? current) apply,
+  ) async {
+    _member(hid);
+    for (int attempt = 0; attempt < 5; attempt++) {
+      transactionAttempts++;
+      final SealedRecord? read = this.shelf(hid, shelf)[id];
+      final SealedChange? next = await apply(read);
+      final Future<void> Function(String, HouseholdShelf, String)? race =
+          betweenReadAndCommit;
+      if (race != null) {
+        betweenReadAndCommit = null;
+        await race(hid, shelf, id);
+      }
+      // The server refuses a commit whose read went stale; the SDK retries.
+      if (!identical(this.shelf(hid, shelf)[id], read)) continue;
+      if (failAfter case final int left) {
+        if (left <= 0) {
+          throw FirebaseException(plugin: 'fake', code: 'unavailable');
+        }
+        failAfter = left - 1;
+      }
+      switch (next) {
+        case null:
+          return null;
+        case SealedDelete():
+          this.shelf(hid, shelf).remove(id);
+          _notify();
+          return null;
+        case SealedPut(:final Uint8List sealed, :final DateTime createdAt):
+          final int rev = (read?.rev ?? 0) + 1;
+          this.shelf(hid, shelf)[id] = SealedRecord(
+            id: id,
+            rev: rev,
+            sealed: sealed,
+            createdAt: read?.createdAt ?? createdAt,
+          );
+          _notify();
+          return rev;
+      }
+    }
+    throw FirebaseException(plugin: 'fake', code: 'aborted');
+  }
+}

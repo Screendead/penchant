@@ -260,20 +260,13 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
   @override
   Future<void> create(HouseholdRecord household, {required Uint8List wrap}) {
     final WriteBatch batch = _firestore.batch()
-      ..set(_household(household.hid), <String, Object?>{
-        'members': <String>[household.createdBy],
-        'createdBy': household.createdBy,
-        'createdAt': FieldValue.serverTimestamp(),
-        'keyID': household.keyID,
-      })
-      ..set(_wrap(household.hid, household.createdBy), _wrapFields(wrap));
+      ..set(_household(household.hid), householdCreateFields(household))
+      ..set(
+        _wrap(household.hid, household.createdBy),
+        householdWrapFields(wrap),
+      );
     return batch.commit();
   }
-
-  Map<String, Object?> _wrapFields(Uint8List wrap) => <String, Object?>{
-    'wrapped': Blob(wrap),
-    'createdAt': FieldValue.serverTimestamp(),
-  };
 
   @override
   Future<Uint8List?> wrap(String hid, String uid) async {
@@ -294,13 +287,14 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
     required Uint8List sealedKey,
     required String createdBy,
     required DateTime expiresAt,
-  }) => _invite(inviteId).set(<String, Object?>{
-    'hid': hid,
-    'sealedKey': Blob(sealedKey),
-    'createdBy': createdBy,
-    'createdAt': FieldValue.serverTimestamp(),
-    'expiresAt': Timestamp.fromDate(expiresAt),
-  });
+  }) => _invite(inviteId).set(
+    householdInviteFields(
+      hid: hid,
+      sealedKey: sealedKey,
+      createdBy: createdBy,
+      expiresAt: expiresAt,
+    ),
+  );
 
   @override
   Future<InviteRecord?> invite(String inviteId) async {
@@ -340,11 +334,8 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
     // members list grows by arrayUnion; the rules check the result is the
     // old list plus this one uid.
     final WriteBatch batch = _firestore.batch()
-      ..update(_household(hid), <String, Object?>{
-        'members': FieldValue.arrayUnion(<String>[uid]),
-        'joinedWith': inviteId,
-      })
-      ..set(_wrap(hid, uid), _wrapFields(wrap))
+      ..update(_household(hid), householdJoinFields(uid, inviteId))
+      ..set(_wrap(hid, uid), householdWrapFields(wrap))
       ..delete(_invite(inviteId));
     return batch.commit();
   }
@@ -357,7 +348,7 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
     required Uint8List wrap,
   }) {
     final WriteBatch batch = _firestore.batch()
-      ..set(_wrap(hid, uid), _wrapFields(wrap))
+      ..set(_wrap(hid, uid), householdWrapFields(wrap))
       ..delete(_invite(inviteId));
     return batch.commit();
   }
@@ -461,27 +452,70 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
           return null;
         case SealedPut(:final Uint8List sealed, :final DateTime createdAt):
           if (!snap.exists) {
-            tx.set(ref, <String, Object?>{
-              'sealed': Blob(sealed),
-              'rev': 1,
-              'createdAt': Timestamp.fromDate(createdAt),
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
+            tx.set(ref, shelfCreateFields(sealed, createdAt: createdAt));
             return 1;
           }
           // A document whose rev will not read is left to fail the rules
           // rather than be overwritten from nothing.
           final int rev = (current?.rev ?? -1) + 1;
-          tx.update(ref, <String, Object?>{
-            'sealed': Blob(sealed),
-            'rev': rev,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+          tx.update(ref, shelfUpdateFields(sealed, rev: rev));
           return rev;
       }
     });
   }
 }
+
+// What each write holds; each key set is the rules' create or update list
+// (test/household/household_fields_test.dart compares them).
+
+Map<String, Object?> householdCreateFields(HouseholdRecord household) =>
+    <String, Object?>{
+      'members': <String>[household.createdBy],
+      'createdBy': household.createdBy,
+      'createdAt': FieldValue.serverTimestamp(),
+      'keyID': household.keyID,
+    };
+
+Map<String, Object?> householdJoinFields(String uid, String inviteId) =>
+    <String, Object?>{
+      'members': FieldValue.arrayUnion(<String>[uid]),
+      'joinedWith': inviteId,
+    };
+
+Map<String, Object?> householdWrapFields(Uint8List wrap) => <String, Object?>{
+  'wrapped': Blob(wrap),
+  'createdAt': FieldValue.serverTimestamp(),
+};
+
+Map<String, Object?> householdInviteFields({
+  required String hid,
+  required Uint8List sealedKey,
+  required String createdBy,
+  required DateTime expiresAt,
+}) => <String, Object?>{
+  'hid': hid,
+  'sealedKey': Blob(sealedKey),
+  'createdBy': createdBy,
+  'createdAt': FieldValue.serverTimestamp(),
+  'expiresAt': Timestamp.fromDate(expiresAt),
+};
+
+Map<String, Object?> shelfCreateFields(
+  Uint8List sealed, {
+  required DateTime createdAt,
+}) => <String, Object?>{
+  'sealed': Blob(sealed),
+  'rev': 1,
+  'createdAt': Timestamp.fromDate(createdAt),
+  'updatedAt': FieldValue.serverTimestamp(),
+};
+
+Map<String, Object?> shelfUpdateFields(Uint8List sealed, {required int rev}) =>
+    <String, Object?>{
+      'sealed': Blob(sealed),
+      'rev': rev,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
 
 DateTime? _time(Object? value) => switch (value) {
   final Timestamp t => t.toDate(),

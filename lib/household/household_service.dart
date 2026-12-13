@@ -350,9 +350,9 @@ class HouseholdService {
       throw const HouseholdRefused('refused');
     }
     // Only now a member, so only now can it read the household's keyID.
-    final HouseholdRecord? joined = (await remote.householdsOnce(uid))
-        .where((HouseholdRecord h) => h.hid == hid)
-        .firstOrNull;
+    final HouseholdRecord? joined = (await remote.householdsOnce(
+      uid,
+    )).where((HouseholdRecord h) => h.hid == hid).firstOrNull;
     if (joined == null || joined.keyID != key.keyID) {
       if (!repairing && joined != null) {
         await _leaveOrDissolve(joined, uid);
@@ -439,9 +439,9 @@ class HouseholdService {
     required JournalKey journalKey,
   }) async {
     final String hid = movedHouseholdId(journalKey, from.hid);
-    final HouseholdRecord? there = (await remote.householdsOnce(uid))
-        .where((HouseholdRecord h) => h.hid == hid)
-        .firstOrNull;
+    final HouseholdRecord? there = (await remote.householdsOnce(
+      uid,
+    )).where((HouseholdRecord h) => h.hid == hid).firstOrNull;
     final HouseholdOpen to;
     if (there == null) {
       to = await _create(hid, uid: uid, journalKey: journalKey);
