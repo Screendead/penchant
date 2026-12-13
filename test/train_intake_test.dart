@@ -758,7 +758,8 @@ void main() {
         expect(find.text(IntakePage.answersTitle), findsWidgets);
         expect(find.text('Get fit for a trek'), findsOne);
         expect(
-          find.text(IntakePage.counts(1, intakeBank.length - 1, 0)),
+          // The feeding questions wait for a baby in the last year.
+          find.text(IntakePage.counts(1, intakeBank.length - 3, 0)),
           findsOne,
         );
 

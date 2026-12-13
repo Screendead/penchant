@@ -7,16 +7,16 @@ import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
 import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
+import 'package:tracker/train/food/ui/guide_why.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
-/// "Eating to match", from Plan: the day's protein to aim for, big, with
-/// the floor under it; then the guide's other lines in its order (the split
-/// over meals, sources, energy, creatine, protein after lifting, the weekly
-/// weight check) and, when the evidence under it is thin, how thin. Every
-/// sentence is the guide's own, so the page says what the coach is told.
-/// Under a supplement's line, how much of it today's log holds: the coach
-/// logs a dose when told of one.
+/// "Eating to match", on Food: the day's protein to aim for, big, with the
+/// floor under it and a link to why each item fits them (GuideWhyPage); then
+/// the guide's other lines in its order and, when the evidence under it is
+/// thin, how thin. Every sentence is the guide's own, so the page says what
+/// the coach is told. Under a supplement's line, how much of it today's log
+/// holds: the coach logs a dose when told of one.
 class EatingPage extends ConsumerWidget {
   const EatingPage({super.key, required this.guide});
 
@@ -74,6 +74,7 @@ class EatingPage extends ConsumerWidget {
                   color: theme.colorScheme.onSurface,
                 ),
               ),
+              GuideWhyLink(guide: guide),
             ],
           ),
         ),

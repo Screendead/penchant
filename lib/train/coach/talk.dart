@@ -412,7 +412,7 @@ class CoachTalk {
           .toList(),
       outcomes: outcomes,
       menu: menu,
-      mealGuide: guide.lines,
+      mealGuide: guide.items,
       week: train?.week,
       weeks: programmeWeeks(),
       lighterWeek: train?.lighterWeek ?? false,

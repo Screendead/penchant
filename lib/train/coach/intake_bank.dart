@@ -2,6 +2,7 @@
 // stable: answers and their history are keyed by them, so a reworded
 // question keeps its id and a changed meaning gets a new one.
 
+import 'package:tracker/data/day.dart';
 import 'package:tracker/train/coach/intake.dart';
 
 const String _easy = 'Go easy';
@@ -289,6 +290,27 @@ const List<IntakeQuestion> intakeBank = <IntakeQuestion>[
       hadBaby,
     ],
     askIf: _asksPregnancy,
+  ),
+  IntakeQuestion(
+    id: feedingId,
+    section: IntakeSection.body,
+    kind: IntakeKind.choice,
+    text:
+        'Are you feeding your baby breast milk? It changes how much you need '
+        'to eat and what is worth taking.',
+    choices: <String>[feedingOnly, feedingPartly, feedingNo],
+    reask: true,
+    askIf: _asksFeeding,
+  ),
+  IntakeQuestion(
+    id: babyMonthsId,
+    section: IntakeSection.body,
+    kind: IntakeKind.number,
+    text: 'How old is your baby, in months?',
+    low: 0,
+    high: 12,
+    unit: 'months',
+    askIf: _asksFeeding,
   ),
   IntakeQuestion(
     id: menopauseId,
@@ -1362,6 +1384,12 @@ const String pregnantSecond = 'Pregnant: second trimester';
 const String pregnantThird = 'Pregnant: third trimester';
 const String hadBaby = 'I had a baby in the last year';
 
+const String feedingId = 'body.feeding';
+const String babyMonthsId = 'body.babyMonths';
+const String feedingOnly = 'Yes, only breast milk';
+const String feedingPartly = 'Partly: breast milk and formula or food';
+const String feedingNo = 'No';
+
 const String menopauseNo = 'Not there yet';
 const String menopauseIn = 'Going through it';
 const String menopausePast = 'Past it';
@@ -1431,6 +1459,29 @@ bool intakePregnant(IntakeState s) => intakeTrimester(s) != null;
 
 /// A baby in the last year, by their answer.
 bool intakeHadBaby(IntakeState s) => intakeChoice(s, pregnancyId) == hadBaby;
+
+bool _asksFeeding(IntakeState s, int? age) => intakeHadBaby(s);
+
+/// How they feed their baby, by their answer.
+enum Feeding { only, partly, no }
+
+/// Null when there is no baby in the last year, or no answer.
+Feeding? intakeFeeding(IntakeState s) => switch (intakeChoice(s, feedingId)) {
+  feedingOnly => Feeding.only,
+  feedingPartly => Feeding.partly,
+  feedingNo => Feeding.no,
+  _ => null,
+};
+
+/// The fewest whole weeks the baby can be on [now]: the months they gave,
+/// aged by the time since they gave them. Null without an answer.
+int? intakeBabyWeeks(IntakeState s, DateTime now) {
+  final num? months = intakeNumber(s, babyMonthsId);
+  final DateTime? at = s.answers[babyMonthsId]?.at;
+  if (months == null || at == null) return null;
+  final int days = (months * 30.44).floor() + daysBetween(at, now);
+  return days < 0 ? 0 : days ~/ 7;
+}
 
 /// In or past the menopause, by their answer.
 bool intakeMenopause(IntakeState s) => switch (intakeChoice(s, menopauseId)) {

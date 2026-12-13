@@ -12347,5 +12347,19 @@
         ]
       }
     }
+  },
+  "mealItems": {
+    "request": {
+      "meals": {
+        "recent": [],
+        "items": [
+          {
+            "text": "Protein 104-143 g.",
+            "why": "1.3–1.75 g per kg × your 81.5 kg.",
+            "wont": "It won’t make you bigger."
+          }
+        ]
+      }
+    }
   }
 }

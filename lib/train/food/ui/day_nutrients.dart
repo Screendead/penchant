@@ -7,6 +7,7 @@ import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/food/reference_intakes.dart';
 import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
+import 'package:tracker/train/food/ui/guide_why.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
@@ -105,6 +106,7 @@ class DayEnergyCard extends StatelessWidget {
                   : 'The band is your meal guide’s aim, in grams.',
               style: small,
             ),
+          if (guide != null) GuideWhyLink(guide: guide),
         ],
       ),
     );

@@ -18,8 +18,10 @@
 9. Other goals (strength, muscle, an endurance event, fat loss, health in later life, pregnancy and the year after
    birth) get weeks the coach writes from §4 and §9 to §13, checked against the device's Session bounds.
 10. Nutrition goes by goal and body weight (§6). The device's guide sets protein in g/kg by goal and age (1.6 with an
-    aim of 1.85–2.15 for building muscle, getting stronger or losing fat), energy by goal (about +10 % to gain, a
-    deficit to lose, maintenance otherwise), creatine 3–5 g, over the person's own number of meals (§6.2).
+    aim of 1.85–2.15 for building muscle, getting stronger or losing fat while lifting; 1.2–1.6 for health), energy by
+    goal (about +10 % to gain, a deficit to lose, maintenance otherwise), creatine 3–5 g except while pregnant or
+    breastfeeding, over the person's own number of meals, each item with its reason, what it does and does not do, and
+    how strong the evidence is (§6.2). Breastfeeding adds milk's energy and protein and changes the supplements (§6.1).
 11. Pings at one daily time and cue the person chooses; walking-break nudges only while idle (§7).
 12. Progress: Watch VO2max as a trend only (it reads about 6 mL/kg/min low), resting HR, and HR drop in the first
     minute after the last 4×4 rep (§8).
@@ -569,7 +571,8 @@ Holds for any eating pattern and number of meals. Numbers are per kg of body wei
 
 9. Adults 0.8 (per Mozaffarian 2025). Over 65: 1.0–1.2, 1.2 if active, 1.2–1.5 with disease; less with severe kidney
    disease not on dialysis (Bauer 2013).
-10. Muscle gain plateaued at 1.62 (95 % CI 1.03–2.20), about 2.2 to maximise, less benefit with age (Morton 2018);
+10. Muscle gain plateaued at 1.62 (95 % CI 1.03–2.20; the break point itself not statistically significant, p = 0.079),
+    about 2.2 to maximise, less benefit with age (Morton 2018);
     1.4–2.0 (Jäger 2017); 1.6–2.2 (Iraki 2019); benefit from ≥ 1.6 under 65 and 1.2–1.59 over 65 (Nunes 2022).
 11. Fat loss when lean: 2.3–3.1 per kg **FFM** (Helms 2014b); in a 40 % deficit 2.4 g/kg gained lean mass where 1.2 did
     not (Longland 2016).
@@ -580,6 +583,19 @@ Holds for any eating pattern and number of meals. Numbers are per kg of body wei
 14. Pregnancy: about 1.22 at 11–20 weeks and 1.52 at 31–38 (Stephens 2015; 29 women).
 15. Plant-based: soy matched whey at 1.6 g/kg (Hevia-Larraín 2021); planned vegan diets are adequate with B12
     (Melina 2016).
+15a. **Health, not muscle:** at least 1.2–1.6 a day beats the 0.8 RDA for health (Phillips 2016 **[abs]**); athletes'
+    stands are higher, 1.4–2.0 (Jäger 2017) and 1.2–2.0 (Thomas 2016). For fullness and weight loss the useful range is
+    about 1.2–1.6 with meals of 25–30 g (Leidy 2015 **[abs]**; meat, dairy and egg funding): 15 % to 30 % of energy from
+    protein cut intake by about 440 kcal a day (Weigle 2005 **[abs]**). In 24 RCTs of energy restriction, higher protein
+    kept 0.4 kg more lean mass (Wycherley 2012 **[abs]**). In healthy adults about 1.8 against 0.9 g/kg made no meaningful
+    difference to kidney function (Devries 2018 **[full]**; low-grade evidence).
+15b. **What protein does not do:** extra protein added 0.15 kg of lean mass in untrained people, not significant, even
+    with training (Morton 2018). 4.4 g/kg for 8 weeks, about 800 kcal a day extra, training unchanged: no significant
+    difference in body composition; the high-protein group gained 1.9 ± 2.4 kg fat-free mass and the controls 1.3 ± 2.0,
+    intake self-reported (Antonio 2014 **[full]**; supplement-industry links). Women gain muscle at the same relative
+    rate as men from a smaller start (Roberts 2020 **[abs]**; Hagstrom 2020 **[abs]**); no women-only figure in kg was
+    found. *Inference:* a woman new to lifting at maintenance or below gets stronger and firmer and perhaps a kilogram
+    of lean mass over months, not visible size.
 16. **Timing** points both ways. The daily total best predicts growth (Schoenfeld 2013); the case for frequent meals
     rests on one study (Schoenfeld 2015b). 4 × 20 g beat 2 × 40 or 8 × 10 (Areta 2013); 40 g beat 20 after whole-body
     work (Macnaughton 2016). Per meal: 0.4 g/kg over ≥ 4 meals (Schoenfeld & Aragon 2018), 0.25 every 3–4 h
@@ -599,9 +615,11 @@ Holds for any eating pattern and number of meals. Numbers are per kg of body wei
 **Supplements and micronutrients**
 
 20. Creatine: optional 0.3 g/kg for 5–7 days, then 3–5 g/day, safe long term (Kreider 2017); +1.37 kg lean mass in
-    older adults (Chilibeck 2017); women's stores are lower, with benefits around menopause (Smith-Ryan 2021).
+    older adults (Chilibeck 2017); women's stores are lower, with benefits around menopause (Smith-Ryan 2021). Kreider
+    2017 does not mention lactation; Smith-Ryan 2025 makes no recommendation for breastfeeding and cites no trial
+    (§6.1 item 27).
 21. Caffeine: 3–6 mg/kg 60 min before, 9 mg/kg adds side-effects only (Guest 2021); it cut sleep 45 min, and 107 mg
-    needs ≥ 8.8 h before bed (Gardiner 2023); ≤ 200 mg/day in pregnancy (NHS 2023).
+    needs ≥ 8.8 h before bed (Gardiner 2023); ≤ 200 mg/day in pregnancy (NHS 2023) and while breastfeeding (item 28).
 22. Vitamin D 10 µg/day (SACN 2016); likelier short above latitude 35°, indoors, with darker skin (Thomas 2016).
 23. Iron deficiency without anaemia (ferritin commonly < 20 µg/L): 24–47 % of female athletes, 0–17 % of males;
     absorption likely falls 3–6 h after exercise (McKay 2020). Dieting cuts intake (about 6 mg per 1,000 kcal); no
@@ -621,7 +639,43 @@ Holds for any eating pattern and number of meals. Numbers are per kg of body wei
 **Breastfeeding**
 
 26. Activity does not change milk quantity or quality; excessive fatigue after exercise points to anaemia or eating too
-    little (Davenport 2025). One baby may need 300–500 kcal a day more (Woodroffe 2024).
+    little (Davenport 2025). One baby may need 300–500 kcal a day more (Woodroffe 2024). 45 min a day, 5 days a week at
+    60–70 % heart-rate reserve from 6–8 weeks changed neither milk volume nor composition nor infant growth (Dewey 1994
+    **[abs]**). Milk lactate rises after maximal but not moderate exercise (Carey 1997 **[abs]**); with blinded raters,
+    babies took milk after even a maximal test as well as before (Wright 2002 **[abs]**).
+27. **Creatine:** LactMed's creatine record (read through the Europe PMC copy of the NLM book, record date 2025-07-15,
+    **[rec]**): creatine is a normal part of milk; milk levels have never been measured after a mother takes it; it
+    becomes creatinine and can raise the baby's serum creatinine; probably best avoided while breastfeeding until there
+    are more data. No human data on supplementation.
+28. **Other supplements** (LactMed records through Europe PMC **[rec]**): caffeine has too little data for a firm limit,
+    fussiness reported at very high intakes (about 10+ cups of coffee a day) and newborns clear it slowly; Europe sets
+    200 mg a day, as does the NHS (Breastfeeding and diet, 2026 **[full]**: coffee 90 mg, tea 55, a 250 ml energy drink
+    80). Vitamin D at 10–50 µg in the mother does not put enough into milk for the baby, who needs 10 µg directly.
+    Iodine: US intake 290 µg a day in lactation; the American Thyroid Association advises a 150 µg supplement for every
+    breastfeeding woman, and vegan and vegetarian mothers should supplement. Omega-3: 250–375 mg DHA plus EPA a day.
+    B12: lactation RDA 2.8 µg; babies of vegan and vegetarian mothers are at particular risk. Bitter orange or
+    synephrine and ashwagandha: no data, avoid; fenugreek: mixed small trials, with liver toxicity, severe allergic and
+    skin reactions and a warfarin interaction reported. Alcohol leaves milk as it leaves blood: about 2–3 hours per
+    drink, and expressing does not clear it faster (NHS 2026).
+29. **Energy:** +500 kcal a day feeding only breast milk in the first six months (EFSA 2013 **[press release]**); +400 for
+    months 7–12 is the older US value (IOM 2005, via CDC's 330–400 **[full]**), whose 0–6 month net figure is +330. NASEM
+    2023's figures (about +500 less 170 from stores at 0–6 months, +400 at 7–12) **[sec]**, unverified.
+30. **Losing weight:** from 4 weeks, 500 kcal a day less plus exercise lost about 0.5 kg a week for 10 weeks with infant
+    growth unchanged, in overweight women (BMI 25–30) feeding only breast milk (Lovelady 2000 **[abs]**); it showed that
+    pace safe, not that a faster one harms. A deficit of about 540 kcal for 10 weeks held milk volume in healthy,
+    well-nourished women (Dusdieker 1994 **[abs]**). Up to 2 kg a month is probably safe once lactation is established for
+    women overweight at the start (Dewey & McCrory 1994 **[abs]**). Diet, or diet with exercise, lost 1.7–1.9 kg more
+    than usual care without apparent harm to breastfeeding; diet alone lost fat-free mass, so diet with exercise is
+    preferred, and the authors want more evidence that it is not detrimental (Amorim Adegboye 2013, Cochrane **[abs]**).
+    No trial targeted lean women. No source gives a fixed calorie floor.
+31. **Protein:** lactation RDA 1.3 g/kg (IOM 2005, via Health Canada **[full]**); EFSA adds 19 g a day in the first six
+    months and 13 g after to the adult 0.83 g/kg (EFSA 2012 **[press release]**). A preliminary tracer study found about
+    1.7–1.9 g/kg at 3–6 months (Rasmussen 2020, conference abstract, 11 women **[abs]**). No trial has tested protein with
+    resistance training while breastfeeding.
+32. **Explaining a recommendation:** advice fitted to the person's own diet improved diet quality more than general
+    advice (Celis-Morales 2017 **[abs]**); asking about the person's own reasons added about 1.5 kg of weight loss
+    (Armstrong 2011 **[abs]**); support for the person's own choice goes with better outcomes (Ng 2012 **[abs]**); if-then
+    plans help people eat more healthily (Adriaanse 2011 **[abs]**).
 
 ### 6.2 What the app suggests
 
@@ -629,15 +683,25 @@ The device's meal guide (`nutritionFor`, `lib/train/nutrition.dart`) follows the
 losing fat is *lose* (0.5–1 % of body weight a week; Helms 2014a), or *lose slowly* when getting stronger or building
 muscle is chosen too (0.5–0.7 %; Garthe 2011); otherwise building muscle is *gain* (about 10 % above maintenance,
 0.25–0.5 % a week; Iraki 2019); anything else, or no answer, is *keep*. It is scaled to body weight (65 kg until one
-is given, with a line asking for it). Its lines, in order:
+is given, with an item asking for it and every sum saying it is a stand-in). Each item says what to do, why for this
+person with the figures it was worked from ("1.2–1.6 g per kg for health × your 62 kg, plus 20 g for the milk you
+make"), what it does, what it does not do (protein: "it won't make you bigger: muscle grows only with lifting plus
+eating more than you burn"), and how strong the evidence is in plain words. Its items, in order:
 - **Protein**, a daily floor and aim in g/kg, per kg of body weight (not of fat-free mass):
-  - any goal but *keep*, or getting stronger: floor 1.6 (Morton 2018), aim 1.85–2.15;
-  - anyone else: floor 1.4, aim 1.6–2.0 (Jäger 2017);
+  - building muscle, getting stronger, or losing fat alongside either: floor 1.6 (Morton 2018), aim 1.85–2.15; losing
+    fat alone, too, except while breastfeeding;
+  - a health or maintenance goal (*keep*): floor 1.2, aim 1.2–1.6 (Phillips 2016), not the athletes' 1.4–2.0;
   - aged 65 or over with neither: floor 1.2, aim 1.2–1.6 (Bauer 2013; Nunes 2022);
   - losing fat with a BMI of 30 or more (from the given weight and `body.height`): floor 1.2, aim 1.2–1.6
     (Mozaffarian 2025);
+  - losing fat alone while breastfeeding: 1.2–1.6 plus the milk's share (*Judgement*: the deficit is capped small;
+    Leidy 2015's range for weight loss);
   - in or past the menopause the top of the aim is 2.2 (Sims 2023); pregnant, the floor is at least 1.2 to the end of
-    the second trimester and 1.5 in the third (Stephens 2015).
+    the second trimester and 1.5 in the third (Stephens 2015);
+  - breastfeeding (`body.feeding`, asked after a baby in the last year): floor at least 1.3 (IOM 2005), and the aim
+    20 g higher in the first six months, 15 g after (EFSA 2012's 19 and 13, rounded), 10 g when feeding partly
+    (*Judgement*: about half the milk). The baby's age comes from `body.babyMonths`, aged by the time since it was
+    given; without it, the first six months (*Judgement*: the larger allowance is the safer error).
 - **Over the meals** the person eats (`diet.meals`, 1 to 8): the aim per meal; with one meal, all of it there; with no
   answer, a line to split it over the meals they eat. Aims and per-meal figures are rounded to 5 g.
 - **Sources** by the way they eat (`diet.way`: vegan, vegetarian, pescatarian, or anything else), two or more, added
@@ -646,8 +710,13 @@ is given, with a line asking for it). Its lines, in order:
 - **Energy** by goal: *gain*, fat (0.5–1.5 g/kg; Iraki 2019) and carbohydrate make about 10 % above maintenance;
   *lose*, below maintenance with fat at 0.5 g/kg or more; *lose slowly*, a small deficit with the same fat floor;
   *keep*, about maintenance with fat at 0.5–1.5 g/kg. Pregnant: eat to appetite, no deficit.
-- **After a birth in the last year**: feeding a baby takes about 300–500 kcal a day more (Woodroffe 2024).
-- **Creatine:** 3–5 g a day, optional; not shown in pregnancy.
+- **Breastfeeding** (item 29): energy plus about 500 kcal feeding only breast milk in the first six months, 400 after,
+  250 when feeding partly (*Judgement*). Losing fat: at most 500 kcal under that total, not before about 6 weeks after
+  the birth (*Judgement*; the trials began at 4–8 weeks), and at most 0.5 kg a week (Lovelady 2000). One item for
+  vitamin D 10 µg, iodine 150 µg and oily fish or 250–375 mg DHA plus EPA, saying creatine is left out and why; caffeine
+  at most 200 mg a day from everything, no pre-workout or fat burner (also in pregnancy); B12 for a vegetarian too.
+  A baby in the last year with no answer on feeding: an item asks, and creatine is left out until it is answered.
+- **Creatine:** 3–5 g a day, optional; not shown in pregnancy or while breastfeeding (item 27).
 - **Optional on strength days:** 0.4–0.55 g/kg of protein (e.g. whey or soya) within 2 h after training (Iraki 2019;
   Macnaughton 2016), framed as "probably helps a little, not essential", because Trommelen and Areta point opposite
   ways.
@@ -665,9 +734,11 @@ both carry the guide for the person's answers.
 - **Rate of change.** Fat loss 0.5–1 %/week, 0.5–0.7 % if the person is lean or chasing strength. Gaining +10–20 %,
   0.25–0.5 %/week, advanced lifters at the low end. Reset intake from the 7-day weight average every 2–3 weeks.
   *Judgement:* if loss stays above 1 %/week for 2 weeks, or strength falls in a deficit, add about 10 % to intake.
-- **Protein (g/kg/day):** healthy adult ≥ 0.8; over 65, 1.0–1.2 (1.2 if active) with about 0.4 g/kg a meal; building
-  muscle 1.6, up to 2.2; fat loss when lean 2.3–3.1 per kg FFM; obesity or a GLP-1 drug 1.2–1.6, or 80–120 g/day;
-  pregnancy about 1.2 early and 1.5 late; peri- and postmenopause toward 2.2; plant-based the same targets, plus B12.
+- **Protein (g/kg/day):** healthy adult ≥ 0.8, and 1.2–1.6 for a health goal; over 65, 1.0–1.2 (1.2 if active) with
+  about 0.4 g/kg a meal; building muscle 1.6, up to 2.2; fat loss when lean 2.3–3.1 per kg FFM; obesity or a GLP-1
+  drug 1.2–1.6, or 80–120 g/day;
+  pregnancy about 1.2 early and 1.5 late; breastfeeding at least 1.3, the goal's aim plus 20 g in the first six months
+  and 15 g after; peri- and postmenopause toward 2.2; plant-based the same targets, plus B12.
   Set the daily total, then split it over the meals the person eats; fewer meals means bigger portions. If the person
   has said they have kidney disease, do not raise protein.
 - **Recomposition** (*Judgement*): at maintenance or a small deficit for beginners, returners and people with higher
@@ -676,18 +747,30 @@ both carry the guide for the person's answers.
   or 90 min easy, 30–60 g/h; over 2.5 h, 60–90 g/h from mixed sources, rehearsed in training. Fasted is fine under
   60 min (the cut-off is *judgement*).
 - **Fibre** ≥ 25 g/day. **Fluid:** keep a session's loss under 2 % of body weight; replace 1.25–1.5 L per kg lost.
-- **Creatine** 3–5 g/day for anyone lifting; say that scale weight rises.
-- **Caffeine** 3–6 mg/kg about 60 min before; ≤ 200 mg/day in pregnancy. *Judgement:* none, or ≤ 2 mg/kg, within 9 h of
-  bed.
-- **Vitamin D** 10 µg/day.
+- **Explaining** (item 32): every target and supplement goes with the person's own figures, what it does for the goal they
+  gave, what it does not do, and how strong the evidence is; a range to choose within and an if-then plan for the change
+  they pick. A worry about getting bigger gets a straight answer (items 15b and 10) and the low end of their goal's range.
+- **Creatine** 3–5 g/day for anyone lifting, except while pregnant or breastfeeding; say that scale weight rises.
+- **Caffeine** 3–6 mg/kg about 60 min before; ≤ 200 mg/day from every source in pregnancy and while breastfeeding, where
+  the pre-session dose does not apply and no pre-workout or fat-burner product is suggested. *Judgement:* none, or
+  ≤ 2 mg/kg, within 9 h of bed.
+- **Vitamin D** 10 µg/day; breastfeeding, the mother's own (the baby needs drops of its own).
 - **Iron:** for people who menstruate, eat plant-based or are dieting: haem iron, or plant iron with vitamin C; never
   iron straight after hard sessions. *Judgement:* if fatigue or HR at usual paces rises alongside heavy periods or a
   restricted diet, name low iron as a common cause and hold intensity flat meanwhile.
 - **Alcohol:** after heavy drinking, the next session can only get easier (§5.2).
 - **GLP-1 drugs:** resistance training at least 2× a week (*Judgement* on frequency); protein first at every meal; no
   extra calorie target on top of the drug; with nausea, vomiting or diarrhoea, ease the session and prompt fluids.
-- **Breastfeeding:** never a deficit beyond what the person asks for; feed before running so the breasts are not
-  uncomfortably full (Goom 2019); if fatigue is excessive, ease off and ask about food.
+- **Breastfeeding:** energy plus about 500 kcal feeding only breast milk in the first six months, about 400 after, less as
+  formula or food takes over (item 29). Never a deficit beyond what the person asks for; asked for one, only from about
+  6 weeks after the birth with feeding going well, at most 500 kcal a day and 0.5 kg a week, less if not overweight
+  (*Judgement*: untested in lean women); no fixed calorie floor; supply dropping, a baby feeding less well or fatigue out
+  of line with training sends them back to maintenance at once (*Judgement*). Protein as above. Suggest vitamin D 10 µg,
+  iodine 150 µg, oily fish or 250–375 mg DHA plus EPA, B12 if vegan or vegetarian; never creatine, ashwagandha, bitter
+  orange or synephrine, fenugreek, test boosters, pre-workout or fat burners (items 27–28); a protein powder is a food
+  (*Judgement*). Alcohol: about 2–3 h per drink before a feed. Feed before running so the breasts are not uncomfortably
+  full (Goom 2019); if a baby fusses after a maximal session, feeding before hard sessions may help (*Judgement*; Wright
+  2002 found no problem). If fatigue is excessive, ease off and ask about food.
 - **Eating windows, one meal a day and diet breaks:** a window is a preference, with protein and training inside it.
   Offer maintenance weeks for hunger, noting they lengthen the diet.
 - **Tracking:** protein and morning weight by default; full calorie logging only when the trend stalls or the person
@@ -1163,7 +1246,8 @@ menopause: §9.3.
 - After a caesarean, trunk loading one stage later than after a vaginal birth, and drop any exercise that brings wound
   pain. *Judgement.*
 - Don't ban crunches or planks: train the abdominal wall, and regress any exercise that brings doming.
-- Short nights in the first 12 months: §5.3. Breastfeeding: §6.3.
+- Short nights in the first 12 months: §5.3. Breastfeeding: energy, protein, supplements and losing weight, §6.1 items
+  26–31 and §6.3.
 
 ---
 

@@ -1,4 +1,5 @@
-// Renders Train's Food page: a day, an empty one, one that is mostly
+// Renders Train's Food page: a day, an empty one, why the protein aim is what
+// it is (breastfeeding, and a baby with feeding not yet said), one that is mostly
 // estimates, a meal open, an amount being changed, the calendar, trends, the
 // saved foods, one of them, a correction refused, and the coach's chat with
 // a meal logged. Skipped unless a directory is given:
@@ -21,6 +22,8 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/train/coach/coach_place.dart';
 import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/intake_bank.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
@@ -43,6 +46,7 @@ class _Scene {
     this.height = 844,
     this.act,
     this.messages = const <CoachMessage>[],
+    this.intake = const IntakeState(),
   });
 
   final Widget home;
@@ -51,7 +55,26 @@ class _Scene {
   final double height;
   final Future<void> Function(WidgetTester tester)? act;
   final List<CoachMessage> messages;
+  final IntakeState intake;
 }
+
+IntakeState _baby({String? feeding}) {
+  final DateTime at = DateTime(2026, 11, 20);
+  IntakeAnswer one(String c) => IntakeAnswer(at: at, choices: <String>[c]);
+  return IntakeState(
+    answers: <String, IntakeAnswer>{
+      sexId: one(sexFemale),
+      pregnancyId: one(hadBaby),
+      'goals.look': one('More energy'),
+      'diet.meals': IntakeAnswer(at: at, number: 3),
+      feedingId: ?(feeding == null ? null : one(feeding)),
+      babyMonthsId: ?(feeding == null ? null : IntakeAnswer(at: at, number: 3)),
+    },
+  );
+}
+
+Future<void> _why(WidgetTester t) =>
+    _tap(t, find.textContaining(RegExp(r'^Why \d')));
 
 Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f.first);
@@ -70,6 +93,26 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     height: 2500,
   ),
   'empty': const _Scene(home: FoodPage()),
+  'why': _Scene(
+    home: const FoodPage(),
+    log: _day,
+    intake: _baby(feeding: feedingOnly),
+    act: _why,
+  ),
+  'why-all': _Scene(
+    home: const FoodPage(),
+    log: _day,
+    intake: _baby(feeding: feedingOnly),
+    height: 2300,
+    act: _why,
+  ),
+  'why-ask': _Scene(
+    home: const FoodPage(),
+    log: _day,
+    intake: _baby(),
+    height: 2100,
+    act: _why,
+  ),
   'estimates': _Scene(
     home: const FoodPage(),
     log: <LoggedMeal>[lunch, dinner],
@@ -229,6 +272,7 @@ void main() {
                 ...foodOverrides(
                   log: s.log,
                   state: CoachState(
+                    intake: s.intake,
                     foods: foods,
                     meals: s.older,
                     undos: <UndoRecord>[
