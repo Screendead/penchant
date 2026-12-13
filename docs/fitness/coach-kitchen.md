@@ -432,7 +432,7 @@ calcium and iodine references become 1,250 mg and 200 µg (`referenceIntake(dair
 with up to 32000 tokens (`CHILD_MEAL_PLAN_MAX_TOKENS`) and the same 330 s. At medium, in three trials (2026-12-13) the
 first call alone took 206 to 257 s and 23k to 29k tokens, nearly all thinking, and no week was accepted within the turn,
 though every plan passed the safety checks. The kitchen guide's children part now asks for one milk-free, unsalted menu
-for the whole family with the child's servings on its dishes (a childOnly snack recipe at most), lists the refused words
+for the whole family with the child's servings on its dishes, lists the refused words
 once, and tells the coach to correct from the refusal rather than add every day up first; the refusal lists every
 failure at once. At low, trials of the same household (`functions/tools/coach-children-trial.js`; a breastfeeding parent
 cutting out dairy, a partner, a 13-month-old with a non-IgE milk allergy) were accepted within the turn:

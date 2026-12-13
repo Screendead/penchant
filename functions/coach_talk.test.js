@@ -1458,10 +1458,10 @@ test('a turn with children offers their servings and brings their rules; one wit
   assert.ok(!none.tools.find((t) => t.name === 'set_meal_plan').input_schema.properties.days.items.properties.meals.items.properties.children);
   assert.deepEqual(none.system, body.system);
   const brief = JSON.stringify(body);
-  assert.match(brief, /Children: c1 13 months, allergic to milk; c2 60 months, not from the plan/);
+  assert.match(brief, /Children: c1 13 months, allergic to milk, 2 snacks a day; c2 60 months, not from the plan/);
   const asked = JSON.stringify(talk.messageRequest(nine({ text: 'Make us a meal plan for next week.' })));
   assert.match(asked, /Children they cook for/);
-  assert.match(asked, /c1, 13 months, eats from the plan: allergic to milk \(non-IgE, delayed\); ask them about \\"may contain\\" foods; soya allowed; main milk: oat drink, about 350 ml a day; takes Vitamin D drops; eats soft finger foods\./);
+  assert.match(asked, /c1, 13 months, eats from the plan, 2 snacks a day: allergic to milk \(non-IgE, delayed\); ask them about \\"may contain\\" foods; soya allowed; main milk: oat drink, about 350 ml a day; takes Vitamin D drops; eats soft finger foods\./);
   assert.doesNotMatch(JSON.stringify(talk.messageRequest(seven({ caps: T9, text: 'Make me a meal plan for next week.' }))), /Children they cook for/);
 });
 

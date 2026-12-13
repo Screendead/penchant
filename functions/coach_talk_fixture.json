@@ -27941,7 +27941,8 @@
           "supplements": [
             "Vitamin D drops"
           ],
-          "texture": "soft"
+          "texture": "soft",
+          "snacks": 2
         },
         {
           "ref": "c2",
