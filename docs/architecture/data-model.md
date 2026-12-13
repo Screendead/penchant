@@ -192,7 +192,8 @@ where absent, then the member joins `settings/broughtIn` and nothing is brought 
 move keeps only those still members, so a rejoin brings in what was added since; a child the household holds word for
 word is not brought twice); a kitchen item matching one the
 household holds (name, case and plural folded, unit) keeps the household's. Own documents are never changed by it;
-`copyToOwnAccount` with `personal` and restore land each brought-in document back over its source and drop an own
+`copyToOwnAccount` writes the rest at `copiedHouseholdDocId(shelf, householdDocId)`, free of the household id, so a
+second leave after a rejoin and a move overwrites the first copy; with `personal` it and restore land each brought-in document back over its source and drop an own
 kitchen item the household no longer holds once the member is listed; own children are never dropped. No sharing switch
 governs it (the switches cover the summary). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
 expiry; the id is derived from the code, so it is fetched, never listed. The rules check membership with one billed

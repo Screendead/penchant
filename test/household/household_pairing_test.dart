@@ -547,9 +547,7 @@ void main() {
       });
       await settle(tester);
 
-      expect(own.ids, <String>[
-        copiedHouseholdDocId(h.hid, 'kitchenItems', 'k1'),
-      ]);
+      expect(own.ids, <String>[copiedHouseholdDocId('kitchenItems', 'k1')]);
       expect(remote.households[h.hid]!.members, <String>['bob']);
       expect(find.text(HouseholdCopy.start), findsOneWidget);
     });
