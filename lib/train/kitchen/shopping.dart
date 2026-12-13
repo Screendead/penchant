@@ -39,6 +39,7 @@ class ShoppingLine {
     required this.need,
     this.have = 0,
     this.held,
+    this.price,
   });
 
   /// As the plan first names it.
@@ -55,6 +56,9 @@ class ShoppingLine {
   /// with none, or in another unit. The kitchen's words for it ("some",
   /// "3"), or null when it holds none of it that way.
   final String? held;
+
+  /// The coach's estimate of buying it for the week, in the plan's currency.
+  final double? price;
 
   double get toBuy => need - have > 0 ? need - have : 0;
 
@@ -91,6 +95,7 @@ class ShoppingList {
     required this.covered,
     required this.from,
     required this.to,
+    this.currency,
   });
 
   /// What to buy, by name.
@@ -106,7 +111,20 @@ class ShoppingList {
   final DateTime from;
   final DateTime to;
 
+  /// The currency of the lines' prices.
+  final String? currency;
+
   bool get isEmpty => buy.isEmpty && check.isEmpty;
+
+  /// The coach's estimates of what is to buy, added up; null with none.
+  double? get estimatedCost {
+    final List<double> prices = <double>[
+      for (final ShoppingLine l in buy) ?l.price,
+    ];
+    return prices.isEmpty
+        ? null
+        : prices.fold<double>(0, (double s, double p) => s + p);
+  }
 
   /// The list as plain text for the share sheet, less the lines [ticks]
   /// holds as bought.
@@ -214,6 +232,7 @@ ShoppingList shoppingList(
       measure: measure,
       need: e.value.need,
       have: have,
+      price: measure == ShopMeasure.spoon ? null : plan.priceOf(e.value.name),
     );
     if (have >= e.value.need) {
       covered++;
@@ -250,5 +269,6 @@ ShoppingList shoppingList(
     covered: covered,
     from: from,
     to: sunday,
+    currency: plan.currency,
   );
 }

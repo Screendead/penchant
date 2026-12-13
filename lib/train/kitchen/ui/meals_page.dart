@@ -16,11 +16,13 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/tell_coach.dart';
+import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping.dart';
+import 'package:tracker/train/kitchen/ui/cost_line.dart';
 import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
 import 'package:tracker/train/kitchen/ui/meal_sheet.dart';
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
@@ -182,7 +184,17 @@ class _MealsViewState extends ConsumerState<MealsView> {
           const SizedBox(height: DialSpace.s),
         ],
       ],
+      if (plan.estimatedCost case final double total) ...<Widget>[
+        const SizedBox(height: DialSpace.s),
+        CostLine(
+          total: total,
+          currency: plan.currency,
+          budget: ref.watch(foodBudgetProvider),
+        ),
+        const SizedBox(height: DialSpace.s),
+      ],
       const FoodFoot(MealsWords.estimateNote),
+      if (plan.estimatedCost != null) const FoodFoot(CostWords.note),
     ];
   }
 }

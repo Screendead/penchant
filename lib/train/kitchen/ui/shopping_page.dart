@@ -21,12 +21,14 @@ import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/tell_coach.dart';
+import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
+import 'package:tracker/train/kitchen/ui/cost_line.dart';
 import 'package:tracker/train/kitchen/ui/meals_page.dart' show PlanWeek;
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -430,6 +432,10 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
                 _LineRow(
                   name: l.name,
                   amount: l.buyWords,
+                  price: switch (l.price) {
+                    final double p => CostWords.est(p, list.currency),
+                    null => null,
+                  },
                   detail: l.have > 0
                       ? 'needs ${l.needWords}, you have ${l.haveWords}'
                       : null,
@@ -439,6 +445,14 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
             ],
           ),
         ),
+        if (list.estimatedCost case final double total) ...<Widget>[
+          const SizedBox(height: DialSpace.s),
+          CostLine(
+            total: total,
+            currency: list.currency,
+            budget: ref.watch(foodBudgetProvider),
+          ),
+        ],
         const SizedBox(height: DialSpace.l),
       ],
       if (list.check.isNotEmpty) ...<Widget>[
@@ -467,6 +481,7 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       FoodFoot(ShoppingWords.from(list.from, list.to)),
       const FoodFoot(ShoppingWords.ticks),
       if (list.covered > 0) FoodFoot(ShoppingWords.covered(list.covered)),
+      if (list.estimatedCost != null) const FoodFoot(CostWords.note),
     ];
   }
 }
@@ -477,11 +492,15 @@ class _LineRow extends StatelessWidget {
     required this.amount,
     required this.ticked,
     this.detail,
+    this.price,
     this.onTap,
   });
 
   final String name;
   final String amount;
+
+  /// "£1.50 est."
+  final String? price;
   final String? detail;
   final bool ticked;
   final VoidCallback? onTap;
@@ -491,7 +510,7 @@ class _LineRow extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextStyle title = foodTitle(context);
     return Semantics(
-      label: <String>[name, amount, ?detail].join(', '),
+      label: <String>[name, amount, ?price, ?detail].join(', '),
       checked: ticked,
       onTap: onTap,
       excludeSemantics: true,
@@ -527,12 +546,20 @@ class _LineRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: DialSpace.s),
-              Text(
-                amount,
-                style: DialTypeScale.label.copyWith(
-                  color: ticked ? scheme.onSurfaceVariant : scheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Text(
+                    amount,
+                    style: DialTypeScale.label.copyWith(
+                      color: ticked
+                          ? scheme.onSurfaceVariant
+                          : scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (price != null) Text(price!, style: foodSmall(context)),
+                ],
               ),
             ],
           ),
