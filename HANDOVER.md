@@ -1476,10 +1476,15 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 - **Inferred, unproven on a device:** the Watch dropped every cue because its 32-bit slice decoded the cue's
   millisecond timestamp as `Int` (older watches run the arm64_32 slice); now `Int64`, and cues also go by
   WatchConnectivity. Which Health sheet Jack saw is unknown; every request path now asks only on `shouldRequest`.
-- **Open calls (round 28 page):** household link (recommend pairing in person, draft #431, not to be merged before the
-  call: its rules deploy on merge); meal plans on the faster model (recommend keep); the other Start buttons beside
-  Log › Workout (recommend keep Today's, drop "Do one now"); raising `coachStateVersion` for `intake.stale` (recommend
-  yes).
+- **Calls decided (Jack, 2026-12-13, round 28 page):** household link: A, pair in person, two members, the three
+  sharing switches on and shown during pairing, the leaver keeps a copy (build under way: foundation PR, then pairing
+  UI, coach and lifecycle stacked on it; supersedes draft #431); meal plans: the strongest model with a turn of about
+  4 minutes (Jack overrode the recommendation to keep the faster model); Start buttons: keep Today's Start, drop "Do one
+  now"; `coachStateVersion`: raise it so builds from before `intake.stale` refuse to write.
+- **Jack's questions after the calls (2026-12-13), answered in chat:** a plan with an empty kitchen, a shopping list
+  ticked off and used offline, who wins when two linked accounts share a kitchen and plan, how freely the coach may
+  suggest buying and a food budget, planning for a dependent child with a cow's milk allergy, supermarket prices and
+  filled baskets, food spending. New features among them go to Jack as a round 29 pitch.
 - **Known gaps:** "don't want to get bigger" recorded in 4 of 8 trial runs; the shopping list matches by name only; a
   multi-day breakfast takes all its ingredients on day one; a plan turn uses about 55 of its 110 s; `fan-food` in
   `test/one_today_render_test.dart` taps an ambiguous "Food" since the bar gained one; the Day tab's date row
