@@ -367,15 +367,16 @@ test('the week\'s plan and the verdict go to Opus, the rest to Sonnet', () => {
   assert.equal(talk.messageRequest({ ...r, triggers: ['weekStart'] }).output_config.effort, 'medium');
   assert.equal(talk.messageRequest(r).output_config.effort, 'low');
   // A week of meals asked for, by an app that can take one: Opus, with room
-  // and four minutes; any other turn keeps its model and time.
+  // and five and a half minutes; any other turn keeps its model and time.
   const T7 = ['train2', 'train3', 'train4', 'train5', 'train6', 'train7'];
   const plan = { ...r, caps: T7, text: 'Make me a meal plan for next week.' };
   assert.equal(talk.modelFor(plan), talk.PLAN_MODEL);
-  assert.equal(talk.messageRequest(plan).max_tokens, 16000);
-  assert.equal(talk.messageRequest({ ...plan, triggers: ['retry'], retryOf: 'message' }).max_tokens, 16000);
+  assert.equal(talk.messageRequest(plan).max_tokens, 24000);
+  assert.equal(talk.messageRequest({ ...plan, triggers: ['retry'], retryOf: 'message' }).max_tokens, 24000);
+  assert.equal(talk.messageRequest({ ...r, triggers: ['weekStart'] }).max_tokens, 16000);
   assert.equal(talk.messageRequest(plan).output_config.effort, 'medium');
-  assert.equal(talk.budgetFor(plan), 240000);
-  assert.equal(talk.budgetFor({ ...plan, triggers: ['retry'], retryOf: 'message' }), 240000);
+  assert.equal(talk.budgetFor(plan), 330000);
+  assert.equal(talk.budgetFor({ ...plan, triggers: ['retry'], retryOf: 'message' }), 330000);
   for (const other of [{ ...plan, caps: T7.slice(0, 5) }, { ...plan, text: 'I cooked the chicken tonight.' }]) {
     assert.equal(talk.modelFor(other), talk.MODEL);
     assert.equal(talk.messageRequest(other).max_tokens, 8000);
@@ -1413,6 +1414,6 @@ test('an app with train8 but in no household is offered nothing of a household\'
   const asked = JSON.stringify(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })));
   assert.doesNotMatch(asked, /cook once, portion two ways/);
   assert.equal(talk.messageRequest(lone).max_tokens, 8000);
-  assert.equal(talk.messageRequest(household({ text: 'Make us a meal plan for next week.' })).max_tokens, 20000);
-  assert.equal(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })).max_tokens, 16000);
+  assert.equal(talk.messageRequest(household({ text: 'Make us a meal plan for next week.' })).max_tokens, 24000);
+  assert.equal(talk.messageRequest(seven({ caps: T8, text: 'Make me a meal plan for next week.' })).max_tokens, 24000);
 });

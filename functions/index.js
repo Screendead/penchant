@@ -332,8 +332,8 @@ const letterCap = new DailyCap(3);
 const tidyCap = new DailyCap(tagTidy.DAILY_CAP);
 // A turn of the coach's conversation: the person's messages and the device's
 // proactive turns share it. A turn is several model calls inside its budget
-// (coachTalk.budgetFor: 110 s, or 240 s for a week of meals), itself inside
-// the callable's 260 s and the app's wait for that kind of turn; each call is
+// (coachTalk.budgetFor: 110 s, or 330 s for a week of meals), itself inside
+// the callable's 360 s and the app's wait for that kind of turn; each call is
 // cut to what is left, so the callable's timeout lengthens no other turn.
 const coachTalkCap = new DailyCap(coachTalk.DAILY_CAP);
 const COACH_TALK_SDK_TIMEOUT_MS = coachTalk.MEAL_PLAN_TURN_BUDGET_MS;
@@ -440,7 +440,7 @@ exports.writeWeekly = onCall(CALLABLE, async (request) => {
 // Train's coach in conversation: one turn over what the device sends
 // (coach_talk.js says what that may hold, and logFields what is logged: never
 // the uid, the request, the reply or the search queries).
-exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 260, memory: COACH_TALK_MEMORY }, async (request) => {
+exports.coachTalk = onCall({ ...CALLABLE, timeoutSeconds: 360, memory: COACH_TALK_MEMORY }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to talk to your coach.');
   requireVerified('coachTalk', request.auth);
   const input = coachTalk.validInput(request.data);

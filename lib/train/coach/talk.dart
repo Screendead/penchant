@@ -77,8 +77,8 @@ import 'package:tracker/writes/tracker_writes.dart';
 const Duration coachTalkTimeout = Duration(seconds: 125);
 
 /// A week of meals asked for ([asksMealPlan]): the server gives the turn
-/// 240 s (220 with photos) and the callable gives up at 260 s.
-const Duration coachMealPlanTimeout = Duration(seconds: 265);
+/// 330 s (310 with photos) and the callable gives up at 360 s.
+const Duration coachMealPlanTimeout = Duration(seconds: 365);
 
 /// The server's `MEAL_PLAN_ASK` (functions/coach_talk.js), word for word;
 /// functions/coach_talk_fixture.json's `mealPlanAsks` holds both to it.

@@ -109,11 +109,12 @@ full, as does `look_up kitchen`.
 
 **Models.** A message from an app with `train7` asking for a week of meals ("meal plan", "plan my meals", "meals for
 next week", "plan next week's food"; `MEAL_PLAN_ASK` in `coach_talk.js`), or a retry of one, runs on Opus at effort
-medium with 16000 tokens (Jack, 2026-12-13) and a turn budget of 240 s, 220 s with photos (`MEAL_PLAN_TURN_BUDGET_MS`):
-a whole week in one call does not fit 8000, and Opus writes it in about 100 s (trial, 2026-12-13: about 12000 tokens
-out, 105 s for the turn). The callable allows 260 s; the device matches the same words (`asksMealPlan` in
-`lib/train/coach/talk.dart`, held to the server's by the fixture's `mealPlanAsks`) and waits 265 s
-(`coachMealPlanTimeout`). Every other turn keeps its own budget.
+medium with 24000 tokens (`MEAL_PLAN_MAX_TOKENS`) and a turn budget of 330 s, 310 s with photos
+(`MEAL_PLAN_TURN_BUDGET_MS`), both Claude's choice: a whole week in one call does not fit 8000, and a priced week took
+15834 tokens and 138 s in one call (trial, 2026-12-13), so the earlier 16000 and 240 s left no room for a retry. The
+callable allows 360 s; the device matches the same words (`asksMealPlan` in `lib/train/coach/talk.dart`, held to the
+server's by the fixture's `mealPlanAsks`) and waits 365 s (`coachMealPlanTimeout`). Other Opus turns keep 16000
+(`PLAN_MAX_TOKENS`). Every other turn keeps its own budget.
 
 A **meal** is cooked, `{slot, time?, name, servings, per, minutes, ingredients, steps}`, or eaten from one cooked
 earlier in the same plan, `{slot, time?, name, leftover: day}`. `slot` is breakfast, lunch, dinner or snack; `time`
@@ -223,7 +224,7 @@ person's own stores whatever the household (a leaver's copy goes there).
 request's `household` without it, and `cooked` or a plan's household fields (`partnerKcal`, `portions`, `cook`) as
 `needs_update`, so the function deploys before the app. An app with `train8` in no household is offered nothing of the
 household's: its tools (`TOOLS8H`, `TOOLS8` with the household's `set_meal_plan` and `cooked`), the kitchen guide's
-household part and its 20000-token room come only with a request that carries `household`. Buying and the budget stay
+household part come only with a request that carries `household`. Buying and the budget stay
 each person's own: a household turn's `kitchen` carries the sender's `currency`, `buying` and `budget` beside their
 `targets`, and the kitchen-only, prices and budget checks run on the shared plan against the shared kitchen after each
 person's day is checked. One budget for the household is not built. A household of one (waiting for the
@@ -265,10 +266,10 @@ summary: {name? <=40, diet?: {way?, pattern?, meals?, avoid? <=300}, targets?: {
 | `cooked` | `slot: "s<n>"`, `uses?` 0-15 of kitchen_use's items by `k<n>`, `why?` <=200 | not in a household (`no_household`); a slot the request has not (`no_slot`); a leftover (`leftover`); marked cooked in the request or earlier in the turn (`already_cooked`); each use as kitchen_use's (`no_item`, `no_amount`) | Once the rest of the reply is written, one transaction (`cookInHousehold`, `lib/household/household_cook.dart`) reads the week's plan and the items, finds the meal by day, slot and name, marks it cooked (`made: {at, by}`) and takes each use off the item as stored then (an item gone since is skipped, one used up deleted). A mark another member made first refuses it as `already_cooked`, and the outcome says so; nothing is taken. At most 16 documents a transaction (`householdTransactionDocs`): each write's rule reads the household once, under the 20 access calls (rules test: the plan and 15 items). |
 
 The server answers an accepted household plan with each person's day totals, and a refused one's shape with the first
-part out of bounds (`planShapeHint`), so a 240 s turn fixes it in one more call. A household plan's ask gets 20000
-tokens (`HOUSEHOLD_PLAN_MAX_TOKENS`): in three trials (2026-12-13) the first call of a two-person week ran out at
-16000, then took 141 s and 15600 tokens, then 175 s and 18400, under 10000 characters of it the plan, so the turn's
-240 s survive one refusal at most. In the last, the coach planned from both summaries (the partner's kcal, their
+part out of bounds (`planShapeHint`), so the turn fixes it in one more call. A household plan's ask has the same 24000
+tokens and 330 s as any week of meals (Models, above): in three trials (2026-12-13, under the earlier 20000 tokens and
+240 s) the first call of a two-person week ran out at 16000, then took 141 s and 15600 tokens, then 175 s and 18400,
+under 10000 characters of it the plan, so 240 s survived one refusal at most. In the last, the coach planned from both summaries (the partner's kcal, their
 allergy as an avoid term, the mushrooms they dislike stirred into the other's portions only), but its fixed plan was
 refused by 1 g of the partner's fat and the turn ran out of time before a third call.
 

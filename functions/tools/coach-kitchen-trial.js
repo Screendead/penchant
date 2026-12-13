@@ -257,7 +257,7 @@ async function main() {
   if (!dry) {
     apiKey();
     const Anthropic = require('@anthropic-ai/sdk');
-    api = new Anthropic({ maxRetries: 0, timeout: 240000 });
+    api = new Anthropic({ maxRetries: 0, timeout: 330000 });
   }
   // Each call's name, then what the checks answered it, as the model reads it.
   const named = new Map();
