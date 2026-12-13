@@ -339,7 +339,8 @@ final class TrainWorkout: NSObject, ObservableObject {
     if step != felt {
       self.felt = step
       warned = nil
-      if taps { TrainTaps.step() }
+      // The session's end has its own tap as the workout saves.
+      if taps, step != "end" { TrainTaps.step() }
       mark(step, "now")
     } else if warned != step, let end = shown.endDate, let total = shown.total, total >= TrainTaps.warnMinimum {
       let left = end.timeIntervalSince(now)

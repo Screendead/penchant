@@ -32,6 +32,8 @@ enum WorkoutChannel {
         return
       case "chime":
         let args = call.arguments as? [String: Any]
+        // Train's Sounds switch; a broken bound sounds regardless.
+        guard StepSounds.soundsOn || args?["always"] as? Bool == true else { return result(nil) }
         let id = SystemSoundID((args?["id"] as? NSNumber)?.uint32Value ?? 1057)
         AudioServicesPlaySystemSound(id)
         if args?["twice"] as? Bool == true {

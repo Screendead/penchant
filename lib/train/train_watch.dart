@@ -107,7 +107,7 @@ class TrainWatch extends Notifier<TrainWatchState> {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       final bool asked = prefs.getBool(askedKey) ?? false;
       // Once asked, this reads the answer without asking again.
-      final bool allowed = asked && await watch.requestAccess();
+      final bool allowed = asked && await watch.requestAccess(ask: false);
       if (!ref.mounted) return;
       state = state.copyWith(available: true, asked: asked, allowed: allowed);
       await refreshCompleted();

@@ -112,11 +112,16 @@ final healthAskAgainProvider = FutureProvider.autoDispose<bool>((ref) async {
 bool _askedHealthAgain = false;
 
 /// Shows the Health sheet once a run, from the page building [ref], when
-/// Health is connected but a type the app reads now was never asked for.
-/// Call from build.
-void askHealthAgainOnce(WidgetRef ref, BuildContext context) {
+/// Health is connected but a type the app reads now was never asked for;
+/// never while [notNow] says so (a session under way). Call from build.
+void askHealthAgainOnce(
+  WidgetRef ref,
+  BuildContext context, {
+  bool Function()? notNow,
+}) {
   ref.listen<AsyncValue<bool>>(healthAskAgainProvider, (_, next) {
     if (next.value != true || _askedHealthAgain) return;
+    if (notNow?.call() ?? false) return;
     _askedHealthAgain = true;
     unawaited(connectHealth(ProviderScope.containerOf(context, listen: false)));
   });

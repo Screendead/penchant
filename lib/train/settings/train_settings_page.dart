@@ -19,6 +19,7 @@ import 'package:tracker/train/settings/coach_settings_page.dart';
 import 'package:tracker/train/settings/kit_page.dart';
 import 'package:tracker/train/settings/more_pages.dart';
 import 'package:tracker/train/settings/schedule_page.dart';
+import 'package:tracker/train/settings/session_cues.dart';
 import 'package:tracker/train/settings/settings_edits.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/train_actions.dart' show movedToWeek;
@@ -300,6 +301,13 @@ class _Rows extends ConsumerWidget {
                 ),
                 onTap: () =>
                     pushSettings<void>(context, const TrainWatchPage()),
+              ),
+              TrainInboxRow(
+                icon: const TrainIcon(TrainGlyph.play),
+                title: TrainSessionCuesPage.title,
+                detail: sessionCuesSummary(ref.watch(sessionCuesProvider)),
+                onTap: () =>
+                    pushSettings<void>(context, const TrainSessionCuesPage()),
               ),
               TrainInboxRow(
                 icon: const TrainIcon(TrainGlyph.heart),

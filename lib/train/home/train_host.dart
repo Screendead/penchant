@@ -17,6 +17,8 @@ import 'package:tracker/train/debrief/debrief_ask.dart'
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/player/session_player.dart'
+    show SessionPlayerPage;
 import 'package:tracker/train/rewards/award_moment.dart';
 import 'package:tracker/train/train_notices.dart';
 import 'package:tracker/train/train_watch.dart';
@@ -211,7 +213,7 @@ class _TrainHostState extends ConsumerState<TrainHost> {
   @override
   Widget build(BuildContext context) {
     if (ref.watch(trainPlaceProvider) != TrainPlace.today) {
-      askHealthAgainOnce(ref, context);
+      askHealthAgainOnce(ref, context, notNow: () => SessionPlayerPage.anyOpen);
     }
     return widget.child;
   }
