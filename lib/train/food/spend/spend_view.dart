@@ -117,13 +117,7 @@ class SpendView extends ConsumerWidget {
         if (other > 0) FoodFoot(SpendWords.otherCurrency(other)),
         if (recent.isNotEmpty) ...<Widget>[
           const SizedBox(height: DialSpace.l),
-          TrainSectionLabel(
-            SpendWords.shops,
-            trailing: Text(
-              SpendWords.shopCount(recent.length),
-              style: foodSmall(context),
-            ),
-          ),
+          const TrainSectionLabel(SpendWords.shops),
           TrainCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: TrainRows(

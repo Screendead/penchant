@@ -1186,6 +1186,20 @@ test('the kitchen reaches the server only from an app with train7, and shows in 
   assert.match(asked, /lunch Chicken, rice and peas, makes 2, 780 kcal, 55 g protein a serving \[400 g Chicken thighs/);
 });
 
+test('food spend reaches the server only from an app with train7, as weekly numbers, and shows in the brief', () => {
+  assert.ok(talk.validInput(seven()));
+  assert.equal(talk.validInput(seven({ caps: T7.slice(0, 5) })), null);
+  assert.equal(talk.validInput(seven({ spend: { ...seven().spend, shop: 'Tesco' } })), null);
+  assert.equal(talk.validInput(seven({ spend: { ...seven().spend, currency: 'pounds' } })), null);
+  const five = seven();
+  five.spend.weeks.push({ weekStart: '2026-12-07', total: 1 });
+  assert.equal(talk.validInput(five), null);
+  const brief = JSON.stringify(talk.messageRequest(seven()));
+  assert.match(brief, /Food shopping spend in GBP[^\\]*\\nBy the week's Monday: 11-09 61\.4, 11-16 48\.25, 11-23 0, 11-30 72\.9\\nThis week so far: 23\.45/);
+  assert.doesNotMatch(brief, /weekly budget/);
+  assert.match(JSON.stringify(talk.messageRequest(seven({ spend: { ...seven().spend, budget: 60 } }))), /Their weekly budget: 60/);
+});
+
 test('an accepted meal plan is answered with each day\'s totals, and kitchen_use with what is left', async () => {
   const { turn, results } = await turnOf(seven({ text: 'Plan next week, I cooked the chicken.' }), [
     use('a', 'set_meal_plan', (({ type: _t, ...a }) => a)(mealPlan())),

@@ -4,6 +4,7 @@
 // guard of what is inside.
 
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/day_note.dart' show dayKey;
 
 /// How a shop's total was entered.
 enum SpendVia {
@@ -191,4 +192,31 @@ int otherCurrencyShops(
             s.entry.currency != currency && !s.at.isBefore(first),
       )
       .length;
+}
+
+/// What the coach is told of the spend: the four weeks before [today]'s and
+/// this week so far, in the latest shop's currency, numbers only. Null with
+/// no shop in those weeks.
+Map<String, Object?>? coachSpendJson(
+  List<LoggedFoodSpend> newestFirst, {
+  required DateTime today,
+  required String fallbackCurrency,
+  double? budget,
+}) {
+  final String currency = spendCurrency(newestFirst, fallbackCurrency);
+  final List<SpendWeek> weeks = spendWeeks(
+    newestFirst,
+    today: today,
+    currency: currency,
+  );
+  if (weeks.every((SpendWeek w) => w.shops == 0)) return null;
+  return <String, Object?>{
+    'currency': currency,
+    'weeks': <Map<String, Object?>>[
+      for (final SpendWeek w in weeks.take(weeks.length - 1))
+        <String, Object?>{'weekStart': dayKey(w.weekStart), 'total': w.total},
+    ],
+    'thisWeek': weeks.last.total,
+    'budget': ?budget,
+  };
 }

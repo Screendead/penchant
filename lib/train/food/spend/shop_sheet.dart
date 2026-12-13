@@ -28,12 +28,13 @@ class ShopWords {
   static const String changeTitle = 'Change shop';
   static const String totalLabel = 'Total paid';
   static const String totalError = 'Enter a total from 0.01 to 10,000.';
-  static const String takeReceipt = 'Photo of the receipt';
+  static const String takeReceipt = 'Take a photo';
   static const String chooseReceipt = 'Choose a photo';
   static const String reading = 'Reading the receipt…';
   static const String receiptPrivacy =
-      'Read on this phone. The photo and the words on it are not kept and '
-      'are sent nowhere.';
+      'Or take or choose a photo of the receipt, and Penchant fills in its '
+      'total for you to check. Read on this phone; the photo is not kept and '
+      'is sent nowhere.';
   static String fromReceipt(String money) =>
       'From the receipt: $money. Check it against the receipt.';
   static const String pickTotal =
@@ -45,8 +46,8 @@ class ShopWords {
       'This device has no camera. Choose a photo instead.';
   static const String readFailed =
       'Penchant couldn’t read that photo. Try another.';
-  static const String shopLabel = 'Shop (optional)';
-  static const String noteLabel = 'Note (optional)';
+  static const String shopLabel = 'Shop';
+  static const String noteLabel = 'Note';
   static const String when = 'When';
   static const String save = 'Save';
   static const String delete = 'Delete shop';
