@@ -30,7 +30,7 @@ const DAILY_CAP = 60;
 const MAX_TOKENS = 8000;
 const PLAN_MAX_TOKENS = 16000;
 // A week of meals for a household: two people's portions over the same
-// dishes ran out at 16000 in a trial (2026-12-13). At Opus's ~110 tokens a
+// dishes ran out at 16000 in a trial (2026-12-13). At the plan model's ~110 tokens a
 // second, 20000 still ends inside MEAL_PLAN_TURN_BUDGET_MS.
 const HOUSEHOLD_PLAN_MAX_TOKENS = 20000;
 // Model calls in one turn: actions, their results, the message; a search
