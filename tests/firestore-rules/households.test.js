@@ -1,5 +1,6 @@
 // Households (docs/design/household.md): membership, one-time invites, the
 // member's own documents and the shared, rev-checked kitchen.
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
@@ -16,6 +17,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   getDoc,
   getDocs,
   query,
@@ -396,5 +398,86 @@ describe('households: one kitchen, two coaches', () => {
       });
     await assertSucceeds(plan('2026-12-14'));
     await assertFails(plan('next-week'));
+  });
+});
+
+// The paths lib/household/household_remote.dart takes beyond pairing.
+describe('households: what the store does', () => {
+  it('a member whose journal key changed re-pairs: its wrap replaced and the invite spent', async () => {
+    await seedHousehold({ members: ['alice', 'bob'], invite: {} });
+    const db = as('bob');
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'households', HID, 'keys', 'bob'), { wrapped: wrap, createdAt: serverTimestamp() });
+    batch.delete(doc(db, 'householdInvites', INVITE));
+    await assertSucceeds(batch.commit());
+    // A non-member cannot use the same path to slip a wrap in.
+    await seedHousehold({ members: ['alice'], invite: {} });
+    const carol = as('carol');
+    const sneak = writeBatch(carol);
+    sneak.set(doc(carol, 'households', HID, 'keys', 'carol'), { wrapped: wrap, createdAt: serverTimestamp() });
+    sneak.delete(doc(carol, 'householdInvites', INVITE));
+    await assertFails(sneak.commit());
+  });
+
+  it('a member reads the plans from a week on by their ids', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      for (const week of ['2026-12-07', '2026-12-14']) {
+        await setDoc(doc(context.firestore(), 'households', HID, 'mealPlans', week), {
+          sealed: envelope,
+          rev: 1,
+          createdAt,
+          updatedAt: createdAt,
+        });
+      }
+    });
+    const plans = (db) =>
+      getDocs(
+        query(
+          collection(db, 'households', HID, 'mealPlans'),
+          where(documentId(), '>=', '2026-12-14'),
+        ),
+      );
+    const got = await assertSucceeds(plans(as('bob')));
+    assert.deepEqual(
+      got.docs.map((d) => d.id),
+      ['2026-12-14'],
+    );
+    await assertFails(plans(as('carol')));
+  });
+
+  it('the last member deletes the shelves and summaries, then its wrap and the household', async () => {
+    await seedHousehold({ members: ['alice'] });
+    const db = as('alice');
+    const children = writeBatch(db);
+    children.delete(doc(db, 'households', HID, 'kitchenItems', 'item1'));
+    children.delete(doc(db, 'households', HID, 'summaries', 'alice'));
+    await assertSucceeds(children.commit());
+    const last = writeBatch(db);
+    last.delete(doc(db, 'households', HID, 'keys', 'alice'));
+    last.delete(doc(db, 'households', HID));
+    await assertSucceeds(last.commit());
+  });
+
+  it('a move creates the fresh household and copies an item in at rev 1', async () => {
+    const db = as('alice');
+    const fresh = 'm'.repeat(22) + '==';
+    const create = writeBatch(db);
+    create.set(doc(db, 'households', fresh), {
+      members: ['alice'],
+      createdBy: 'alice',
+      createdAt: serverTimestamp(),
+      keyID: KEY_ID,
+    });
+    create.set(doc(db, 'households', fresh, 'keys', 'alice'), { wrapped: wrap, createdAt: serverTimestamp() });
+    await assertSucceeds(create.commit());
+    await assertSucceeds(
+      setDoc(doc(db, 'households', fresh, 'kitchenItems', 'item1'), {
+        sealed: envelope,
+        rev: 1,
+        createdAt,
+        updatedAt: serverTimestamp(),
+      }),
+    );
   });
 });
