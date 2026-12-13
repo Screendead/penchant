@@ -5,6 +5,7 @@ import 'package:tracker/data/day_note.dart' show dayKey, parseDayKey;
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart' show programmeWeeks;
@@ -39,6 +40,8 @@ const String coachSeesHealthField = 'coachSeesHealth';
 const String coachHealthSeenField = 'coachHealthSeen';
 const String liftsInPoundsField = 'liftsInPounds';
 const String kitField = 'kit';
+const String buyingField = 'buying';
+const String foodBudgetField = 'foodBudget';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -113,6 +116,8 @@ Map<String, Object?> trainingProfileContent(
   if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
   if (p.liftsInPounds) liftsInPoundsField: true,
   if (p.kit case final KitLoads kit when !kit.isEmpty) kitField: kit.toJson(),
+  buyingField: ?p.buying?.name,
+  foodBudgetField: ?p.foodBudget?.toJson(),
 };
 
 /// Never throws. Null when the start day or the birth year will not read:
@@ -164,6 +169,8 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
       KitLoads(isEmpty: true) => null,
       final KitLoads kit => kit,
     },
+    buying: BuyingLevel.read(content[buyingField]),
+    foodBudget: FoodBudget.read(content[foodBudgetField]),
   );
 }
 

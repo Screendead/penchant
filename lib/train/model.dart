@@ -7,6 +7,7 @@ import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/read.dart' show intIn, mapIn;
 import 'package:tracker/train/coach/session_spec.dart' show SessionSnapshot;
 import 'package:tracker/train/feedback.dart';
+import 'package:tracker/train/kitchen/food_budget.dart';
 import 'package:tracker/train/loads.dart';
 
 /// What a session trains. `snack` is a few minutes of movement in the day,
@@ -258,6 +259,8 @@ class TrainingProfile {
     this.coachHealthSeen = 0,
     this.liftsInPounds = false,
     this.kit,
+    this.buying,
+    this.foodBudget,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -303,6 +306,12 @@ class TrainingProfile {
   /// person sets them up, and then any load is taken.
   final KitLoads? kit;
 
+  /// How much a meal plan may buy; null for not said.
+  final BuyingLevel? buying;
+
+  /// The weekly food budget; null for none.
+  final FoodBudget? foodBudget;
+
   TrainingProfile copyWith({
     DateTime? weekSetAt,
     DateTime? startedOn,
@@ -319,6 +328,8 @@ class TrainingProfile {
     int? coachHealthSeen,
     bool? liftsInPounds,
     KitLoads? kit,
+    BuyingLevel? Function()? buying,
+    FoodBudget? Function()? foodBudget,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -335,6 +346,8 @@ class TrainingProfile {
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
+    buying: buying == null ? this.buying : buying(),
+    foodBudget: foodBudget == null ? this.foodBudget : foodBudget(),
   );
 }
 

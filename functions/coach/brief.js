@@ -37,6 +37,8 @@ const train5 = (input) => train4(input) && input.caps.includes('train5');
 const train6 = (input) => (input.caps || []).includes('train6');
 // And the kitchen and the week's meals (docs/fitness/coach-kitchen.md).
 const train7 = (input) => (input.caps || []).includes('train7');
+// And buying, the budget and a plan's prices (coach-kitchen.md, "Buying and the budget").
+const train8 = (input) => train7(input) && input.caps.includes('train8');
 const hasPhotos = (input) => (input.photos || []).length > 0;
 
 const FOOD_TALK = /\b(ate|eat|eaten|eating|had (?!(to|been|enough|no)\b|a (bad|rough|good|great|hard|long|busy|bit)\b)|breakfast|lunch|dinner|supper|for tea|snack|meals?|foods?|drank|drink|calories|kcal|macros|protein|carbs?|sugar|fibre|fiber|vitamins?|creatine|supplements?|breast ?feed\w*|nursing|bulk(y|ing)?|label|packs?|servings?|portion|scoops?|slices?|\d+ ?(g|grams?|ml))\b/i;
@@ -694,4 +696,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, turn };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, train8, turn };

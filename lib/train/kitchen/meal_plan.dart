@@ -47,6 +47,8 @@ abstract final class PlanBounds {
   static const int minSteps = 3;
   static const int maxSteps = 6;
   static const int step = 200;
+  static const int maxPrices = 60;
+  static const double maxPrice = 500;
 }
 
 final RegExp _time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
@@ -170,6 +172,38 @@ class Ingredient {
       return null;
     }
     return Ingredient(name: name, amount: amount, unit: unit);
+  }
+}
+
+/// The coach's estimate of what buying [name] for the week costs: whole
+/// packs at a supermarket's usual price, once however many meals use it.
+class PlanPrice {
+  const PlanPrice({required this.name, required this.price});
+
+  /// As an ingredient of the plan names it.
+  final String name;
+
+  /// In the plan's currency.
+  final double price;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'name': name,
+    'price': price,
+  };
+
+  static PlanPrice? read(Object? json) {
+    if (json is! Map) return null;
+    final String? name = kitchenName(json['name']);
+    final Object? price = json['price'];
+    if (name == null ||
+        price is! num ||
+        !price.isFinite ||
+        price < 0 ||
+        price > PlanBounds.maxPrice ||
+        json.keys.any((Object? k) => !<String>{'name', 'price'}.contains(k))) {
+      return null;
+    }
+    return PlanPrice(name: name, price: price.toDouble());
   }
 }
 
@@ -373,6 +407,8 @@ class MealPlan {
     required this.at,
     this.why,
     this.avoid = const <String>[],
+    this.prices = const <PlanPrice>[],
+    this.currency,
   });
 
   /// The Monday, a local midnight.
@@ -391,6 +427,27 @@ class MealPlan {
 
   /// When it was last set, the device clock.
   final DateTime at;
+
+  /// What the coach estimates buying each thing costs, in [currency].
+  final List<PlanPrice> prices;
+
+  /// The currency of [prices], an ISO 4217 code: the request's when the plan
+  /// was set. Null when there are none.
+  final String? currency;
+
+  /// The estimate for [name], or null.
+  double? priceOf(String name) {
+    final String key = sameName(name);
+    return prices
+        .where((PlanPrice p) => sameName(p.name) == key)
+        .firstOrNull
+        ?.price;
+  }
+
+  /// The week's estimated cost: every price added up; null with none.
+  double? get estimatedCost => prices.isEmpty
+      ? null
+      : prices.fold<double>(0, (double s, PlanPrice p) => s + p.price);
 
   PlanDay? dayOf(DateTime day) =>
       days.where((PlanDay d) => d.day == startOfDay(day)).firstOrNull;
@@ -434,8 +491,22 @@ class MealPlan {
       days: <PlanDay>[...kept, ...days.where((PlanDay d) => !d.day.isBefore(t))]
         ..sort((PlanDay a, PlanDay b) => a.day.compareTo(b.day)),
       at: at,
+      prices: prices,
+      currency: currency,
     );
   }
+
+  /// This plan with its prices in [code], as the request named it.
+  MealPlan inCurrency(String? code) => MealPlan(
+    weekStart: weekStart,
+    kcal: kcal,
+    why: why,
+    avoid: avoid,
+    days: days,
+    at: at,
+    prices: prices,
+    currency: prices.isEmpty ? null : code,
+  );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'v': 1,
@@ -444,6 +515,9 @@ class MealPlan {
     'why': ?why,
     if (avoid.isNotEmpty) 'avoid': avoid,
     'days': <Object?>[for (final PlanDay d in days) d.toJson()],
+    if (prices.isNotEmpty)
+      'prices': <Object?>[for (final PlanPrice p in prices) p.toJson()],
+    'currency': ?currency,
     'at': at.millisecondsSinceEpoch,
   };
 
@@ -453,7 +527,15 @@ class MealPlan {
     if (json is! Map) return null;
     final Object? at = json['at'];
     if (at is! int) return null;
-    return read(json, DateTime.fromMillisecondsSinceEpoch(at));
+    final Object? currency = json['currency'];
+    if (currency != null &&
+        (currency is! String || !RegExp(r'^[A-Z]{3}$').hasMatch(currency))) {
+      return null;
+    }
+    return read(
+      json,
+      DateTime.fromMillisecondsSinceEpoch(at),
+    )?.inCurrency(currency as String?);
   }
 
   /// The plan [json] describes as an action or a stored plan, stamped [at],
@@ -464,6 +546,7 @@ class MealPlan {
     final Object? why = json['why'];
     final Object? rawAvoid = json['avoid'];
     final Object? rawDays = json['days'];
+    final Object? rawPrices = json['prices'];
     if (weekStart == null ||
         !_kcalReads(kcal) ||
         (why != null && _text(why, PlanBounds.why) == null) ||
@@ -495,6 +578,19 @@ class MealPlan {
       if (d == null) return null;
       days.add(d);
     }
+    final List<PlanPrice> prices = <PlanPrice>[];
+    if (rawPrices != null) {
+      if (rawPrices is! List ||
+          rawPrices.isEmpty ||
+          rawPrices.length > PlanBounds.maxPrices) {
+        return null;
+      }
+      for (final Object? raw in rawPrices) {
+        final PlanPrice? p = PlanPrice.read(raw);
+        if (p == null) return null;
+        prices.add(p);
+      }
+    }
     return MealPlan(
       weekStart: weekStart,
       kcal: kcal! as int,
@@ -502,6 +598,7 @@ class MealPlan {
       avoid: avoid,
       days: days,
       at: at,
+      prices: prices,
     );
   }
 }

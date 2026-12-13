@@ -267,6 +267,7 @@ Applied applyActions({
     plans: mealPlans,
     newItemId: newKitchenId ?? newMessageId,
     newPlanId: newMealPlanId ?? newMessageId,
+    currency: kitchen?.currency,
   );
   final _MealLog log = _MealLog(
     meals,

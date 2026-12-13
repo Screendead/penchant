@@ -16,6 +16,7 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
+import 'package:tracker/formats.dart' show deviceCurrency;
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/event_desk.dart';
 import 'package:tracker/one_event/one_event.dart';
@@ -408,8 +409,11 @@ class CoachTalk {
         },
       ),
       now: now,
+      currency: deviceCurrency(),
       items: kitchenItems,
       plans: mealPlans,
+      buying: profile.buying,
+      budget: profile.foodBudget,
     );
 
     final LiveTurn? live = ask.live;
