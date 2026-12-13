@@ -251,7 +251,10 @@ void main() {
       expect(before.usuals, isEmpty);
       expect(before.foods.single.counts, isNull);
       expect(
-        CoachState.fromJson(<String, Object?>{...old, 'v': 5}).writable,
+        CoachState.fromJson(<String, Object?>{
+          ...old,
+          'v': coachStateVersion + 1,
+        }).writable,
         isFalse,
       );
     });
