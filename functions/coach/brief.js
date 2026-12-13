@@ -387,7 +387,7 @@ function mealGuideWords(meals) {
   const items = meals?.items;
   if (!items?.length) return block('Their meal guide', (meals?.guide || []).map(flat));
   return block('Their meal guide, as the app shows it: each item, then the reason it gives them with their own figures, what it does, what it won\'t do, and how strong the evidence is', items.map((i) => join([
-    flat(i.what), i.why && `Why: ${flat(i.why)}`, i.does && `Does: ${flat(i.does)}`,
+    flat(i.text), i.why && `Why: ${flat(i.why)}`, i.does && `Does: ${flat(i.does)}`,
     i.wont && `Won't: ${flat(i.wont)}`, i.evidence && `Evidence: ${flat(i.evidence)}`,
   ], ' ')));
 }

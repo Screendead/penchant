@@ -78,9 +78,10 @@ class GuideItem {
   /// (coach-food-photos.md, "Supplements").
   final Nutrient? taken;
 
-  /// As the coach's request carries it (coach-contract.md, `meals.items`).
+  /// As the coach's request carries it (coach-contract.md, `meals.items`):
+  /// `text`, since an outcome's `what` must never appear in a request.
   Map<String, Object?> toJson() => <String, Object?>{
-    'what': what,
+    'text': what,
     'why': ?why,
     'does': ?does,
     'wont': ?wont,

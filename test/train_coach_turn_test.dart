@@ -1027,7 +1027,7 @@ void main() {
       'recent': meals['recent'],
       'guide': <Object?>[
         for (final Object? i in meals['items']! as List<Object?>)
-          (i! as Map<String, Object?>)['what'],
+          (i! as Map<String, Object?>)['text'],
       ],
     };
     final Map<String, Object?> withFood = request(

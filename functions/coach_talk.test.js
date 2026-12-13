@@ -1112,9 +1112,9 @@ test('the meal guide\'s items and their reasons reach the brief from any app; an
   long.meals.items[0].why = 'x'.repeat(301);
   assert.equal(talk.validInput(long), null);
   const bare = now();
-  delete bare.meals.items[0].what;
+  delete bare.meals.items[0].text;
   assert.equal(talk.validInput(bare), null);
   const many = now();
-  many.meals.items = Array.from({ length: 11 }, () => ({ what: 'Eat.' }));
+  many.meals.items = Array.from({ length: 11 }, () => ({ text: 'Eat.' }));
   assert.equal(talk.validInput(many), null);
 });
