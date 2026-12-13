@@ -44,6 +44,7 @@ import 'package:tracker/train/settings/kit_page.dart';
 import 'package:tracker/train/settings/loads_editor_page.dart';
 import 'package:tracker/train/settings/more_pages.dart';
 import 'package:tracker/train/settings/schedule_page.dart';
+import 'package:tracker/train/settings/session_cues.dart';
 import 'package:tracker/train/train_setup.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/train/widgets/placement.dart';
@@ -259,6 +260,7 @@ final Map<String, _Case> _cases = <String, _Case>{
   'coach': _case(const TrainCoachSettingsPage()),
   'coach-no-email': _case(const TrainCoachSettingsPage()),
   'units': _case(const TrainUnitsPage()),
+  'session-cues': _case(const TrainSessionCuesPage()),
   'watch': _case(const TrainWatchPage()),
   'watch-mac': _case(const TrainWatchPage(), ios: false),
   'about': _case(const TrainAboutPage()),
@@ -329,7 +331,7 @@ class _FakeWatch implements WatchWorkouts {
   @override
   Future<bool> isAvailable() async => true;
   @override
-  Future<bool> requestAccess() async => true;
+  Future<bool> requestAccess({bool ask = true}) async => true;
   @override
   Future<void> scheduleWeek(
     List<ScheduledSession> sessions, {

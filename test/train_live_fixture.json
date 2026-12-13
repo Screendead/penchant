@@ -40,7 +40,30 @@
       "total": 240,
       "lo": 158,
       "hi": 171,
-      "next": "Easy jog"
+      "next": "Easy jog",
+      "s": "4.0",
+      "now": "Hard effort",
+      "ahead": [
+        {
+          "s": "5.0",
+          "title": "Easy jog",
+          "label": "Round 2 of 4",
+          "secs": 180,
+          "lead": 3,
+          "soon": "Easy jog next, 3 minutes",
+          "now": "Easy jog"
+        },
+        {
+          "s": "6.0",
+          "title": "Goblet squat",
+          "label": "8 reps · 16 kg",
+          "set": 1,
+          "sets": 3,
+          "soon": "Goblet squat next, set 1 of 3, 8 reps",
+          "now": "Goblet squat, set 1 of 3"
+        }
+      ],
+      "taps": false
     }
   },
   "cueHeld": {

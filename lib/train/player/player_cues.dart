@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/live/live_workout.dart';
 import 'package:tracker/train/loads.dart' show loadWords;
+import 'package:tracker/train/model.dart' show BlockMove;
 import 'package:tracker/train/player/session_run.dart';
 import 'package:tracker/train/widgets/train_words.dart';
 
@@ -313,30 +314,261 @@ String repsWords(String? reps) {
   return reps == 'AMRAP' ? 'As many as you can' : '$reps reps';
 }
 
+/// The most steps ahead a cue carries for the Watch to follow alone.
+const int liveAheadMax = 24;
+
+/// A step's identity in the session: its index, and for a timed step of
+/// several moves the move's.
+String liveStepId(int index, [int move = 0]) => '$index.$move';
+
+/// A length as the voice says it: "45 seconds", "10 minutes",
+/// "1 minute 30".
+String spokenLength(Duration d) {
+  final int minutes = d.inMinutes;
+  final int seconds = d.inSeconds % 60;
+  final String m = minutes == 1 ? '1 minute' : '$minutes minutes';
+  if (minutes == 0) return seconds == 1 ? '1 second' : '$seconds seconds';
+  return seconds == 0 ? m : '$m $seconds';
+}
+
+/// What the voice says a few seconds before a step and as it begins: "Brisk
+/// walk next, 10 minutes" and "Brisk walk"; "Goblet squat next, set 1 of 3,
+/// 8 to 12 reps" and "Goblet squat, set 1 of 3"; "Rest next, 90 seconds"
+/// and "Rest, 90 seconds". [name] and [length] stand in for a move's.
+({String soon, String now}) spokenStep(
+  PlayerStep step, {
+  String? name,
+  Duration? length,
+}) {
+  final String what = step.kind == PlayerStepKind.rest
+      ? 'Rest'
+      : name ?? stepName(step.block);
+  final String? set = step.set == null
+      ? null
+      : 'set ${step.set} of ${step.sets}';
+  final String reps = repsWords(step.block.reps).replaceAll('–', ' to ');
+  final Duration? d = length ?? step.duration;
+  final List<String> detail = switch (step.kind) {
+    PlayerStepKind.set => <String>[?set, if (reps.isNotEmpty) reps],
+    _ => <String>[if (d != null) spokenLength(d)],
+  };
+  return (
+    soon: <String>['$what next', ...detail].join(', '),
+    now: switch (step.kind) {
+      PlayerStepKind.set => <String>[what, ?set].join(', '),
+      PlayerStepKind.rest => <String>[what, ...detail].join(', '),
+      PlayerStepKind.timed => what,
+    },
+  );
+}
+
+/// How long before a timed step ends the Watch taps and the iPhone speaks
+/// what comes next (`TrainTaps` on the Watch keeps the same two numbers).
+const Duration stepWarnBefore = Duration(seconds: 5);
+
+/// Steps shorter than this, in seconds, get no warning: it would land on
+/// their start.
+const int stepWarnMinimum = 15;
+
+/// What the voice says a few seconds before the session's last step ends.
+const String spokenLastSoon = 'Nearly done';
+
+/// What it says as the session ends.
+const String spokenDone = 'Session done';
+
+// The length of each move of a timed step, as SessionRun.move cuts them:
+// the last runs to the step's end.
+List<Duration> _moveLengths(PlayerStep step) {
+  final Duration d = step.duration ?? Duration.zero;
+  final List<Duration> out = <Duration>[];
+  Duration from = Duration.zero;
+  for (final (int i, BlockMove m) in step.block.moves.indexed) {
+    Duration to = i == step.block.moves.length - 1 ? d : from + m.duration;
+    if (to > d) to = d;
+    out.add(to - from);
+    from = to;
+  }
+  return out;
+}
+
+String? _restLabel(PlayerStep? next) => next == null
+    ? null
+    : <String>[
+        stepName(next.block),
+        if (next.set case final int set) 'set $set of ${next.sets}',
+      ].join(', ');
+
+String? _setLabel(SessionRun run, int i, bool inPounds) {
+  final PlayerStep step = run.steps[i];
+  final double? kg = run.draft(i)?.kg;
+  return <String>[
+    if (step.section.isNotEmpty) step.section,
+    if (repsWords(step.block.reps) case final String r when r.isNotEmpty) r,
+    if (kg != null) loadWords(kg, pounds: inPounds),
+  ].join(' · ').emptyToNull;
+}
+
+String? _timedLabel(PlayerStep step) {
+  final String? label = stepLabel(step);
+  return label == stepName(step.block) ? null : label;
+}
+
+String _moveLabel(PlayerStep step, int move) =>
+    '${stepName(step.block)} · ${move + 1} of ${step.block.moves.length}';
+
+bool _hasMoves(PlayerStep step) =>
+    step.kind == PlayerStepKind.timed &&
+    step.block.moves.length >= 2 &&
+    step.duration != null;
+
+/// The steps the clock alone will move [run] through after where it is, for
+/// the Watch to follow while this device sleeps: the rest of a timed step's
+/// moves, then each rest and timed step (its moves one by one), ending at
+/// the next set, which waits for Done, or at the session's end. At most
+/// [max]; `more` when there were more. None while paused at a set, over
+/// time or finished, or before Start.
+({List<LiveStep> steps, bool more}) liveAhead(
+  SessionRun run, {
+  bool inPounds = false,
+  int max = liveAheadMax,
+}) {
+  final List<LiveStep> out = <LiveStep>[];
+  if (!run.started || run.finished || run.over) {
+    return (steps: out, more: false);
+  }
+  if (run.step.kind == PlayerStepKind.set) return (steps: out, more: false);
+  final int lead = SessionRun.leadIn.inSeconds;
+  bool add(LiveStep s) {
+    if (out.length >= max) return false;
+    out.add(s);
+    return true;
+  }
+
+  LiveStep move(int i, PlayerStep step, int m, Duration length, int lead) {
+    final BlockMove bm = step.block.moves[m];
+    final ({String soon, String now}) say = spokenStep(
+      step,
+      name: bm.name,
+      length: length,
+    );
+    return LiveStep(
+      step: liveStepId(i, m),
+      title: bm.name,
+      label: _moveLabel(step, m),
+      seconds: length.inSeconds,
+      lead: lead,
+      saySoon: say.soon,
+      sayNow: say.now,
+    );
+  }
+
+  if (run.move case final MoveNow now) {
+    final List<Duration> lengths = _moveLengths(run.step);
+    for (int m = now.index + 1; m < now.count; m++) {
+      if (!add(move(run.index, run.step, m, lengths[m], 0))) {
+        return (steps: out, more: true);
+      }
+    }
+  }
+  for (int i = run.index + 1; i < run.steps.length; i++) {
+    final PlayerStep step = run.steps[i];
+    final ({String soon, String now}) say = spokenStep(step);
+    switch (step.kind) {
+      case PlayerStepKind.set:
+        final bool fits = add(
+          LiveStep(
+            step: liveStepId(i),
+            title: stepName(step.block),
+            label: _setLabel(run, i, inPounds),
+            set: step.set,
+            sets: step.sets,
+            saySoon: say.soon,
+            sayNow: say.now,
+          ),
+        );
+        return (steps: out, more: !fits);
+      case PlayerStepKind.rest:
+        final bool fits = add(
+          LiveStep(
+            step: liveStepId(i),
+            title: 'Rest',
+            label: _restLabel(
+              i + 1 < run.steps.length ? run.steps[i + 1] : null,
+            ),
+            seconds: step.duration?.inSeconds,
+            saySoon: say.soon,
+            sayNow: say.now,
+          ),
+        );
+        if (!fits) return (steps: out, more: true);
+      case PlayerStepKind.timed:
+        if (_hasMoves(step)) {
+          final List<Duration> lengths = _moveLengths(step);
+          for (int m = 0; m < lengths.length; m++) {
+            if (!add(move(i, step, m, lengths[m], m == 0 ? lead : 0))) {
+              return (steps: out, more: true);
+            }
+          }
+        } else {
+          final bool fits = add(
+            LiveStep(
+              step: liveStepId(i),
+              title: stepName(step.block),
+              label: _timedLabel(step),
+              seconds: step.duration?.inSeconds,
+              lead: lead,
+              saySoon: say.soon,
+              sayNow: say.now,
+            ),
+          );
+          if (!fits) return (steps: out, more: true);
+        }
+    }
+  }
+  return (steps: out, more: false);
+}
+
 /// What the Watch shows for where [run] is; null before Start. [bounds]
 /// are the step's as they are judged now (`BoundsWatch.bounds`), whose
 /// heart-rate range the Watch draws. A countdown is its end on the wall
 /// clock, so the Watch ticks alone, and while paused the seconds held. A
 /// step of several moves is cued move by move: send the cue again whenever
-/// it differs from the last ([sameLiveCue]).
-LiveCue? liveCue(SessionRun run, {LiveBounds? bounds, bool inPounds = false}) {
+/// it differs from the last ([sameLiveCue]). The steps ahead let the Watch
+/// move on by itself; [taps] says whether it taps the wrist as it does.
+LiveCue? liveCue(
+  SessionRun run, {
+  LiveBounds? bounds,
+  bool inPounds = false,
+  bool taps = true,
+}) {
   if (!run.started) return null;
   if (run.finished) {
-    return LiveCue(title: run.endedEarly ? 'Ended early' : 'Session done');
+    return LiveCue(
+      title: run.endedEarly ? 'Ended early' : 'Session done',
+      step: 'end',
+      sayNow: spokenDone,
+      taps: taps,
+    );
   }
   final PlayerStep step = run.step;
+  final int? low = bounds?.hr?.low?.round();
+  final int? high = bounds?.hr?.high?.round();
   // Over time the Watch shows the session's clock and a Done that finishes.
   if (run.over) {
-    final int? low = bounds?.hr?.low?.round();
-    final int? high = bounds?.hr?.high?.round();
     return LiveCue(
       title: stepName(step.block),
       label: 'Over time',
       bpmLow: low,
       bpmHigh: high,
       paused: run.paused,
+      step: liveStepId(run.index),
+      taps: taps,
     );
   }
+  final ({List<LiveStep> steps, bool more}) ahead = liveAhead(
+    run,
+    inPounds: inPounds,
+  );
   final PlayerStep? next = run.nextStep;
   final String? after = next == null
       ? null
@@ -344,54 +576,45 @@ LiveCue? liveCue(SessionRun run, {LiveBounds? bounds, bool inPounds = false}) {
       ? 'Rest'
       : stepName(next.block);
   final Duration? left = run.remaining;
-  final int? low = bounds?.hr?.low?.round();
-  final int? high = bounds?.hr?.high?.round();
+  final ({String soon, String now}) say = spokenStep(step);
   switch (step.kind) {
     case PlayerStepKind.rest:
       return LiveCue(
         title: 'Rest',
-        label: next == null
-            ? null
-            : <String>[
-                stepName(next.block),
-                if (next.set case final int set) 'set $set of ${next.sets}',
-              ].join(', '),
+        label: _restLabel(next),
         endsAt: run.endsAt,
         secondsLeft: run.paused && left != null ? _secondsUp(left) : null,
         totalSeconds: step.duration?.inSeconds,
         next: after,
         paused: run.paused,
+        step: liveStepId(run.index),
+        sayNow: say.now,
+        ahead: ahead.steps,
+        more: ahead.more,
+        taps: taps,
       );
     case PlayerStepKind.set:
-      final double? kg = run.draft(run.index)?.kg;
       return LiveCue(
         title: stepName(step.block),
-        label: <String>[
-          if (step.section.isNotEmpty) step.section,
-          if (repsWords(step.block.reps) case final String r when r.isNotEmpty)
-            r,
-          if (kg != null) loadWords(kg, pounds: inPounds),
-        ].join(' · ').emptyToNull,
+        label: _setLabel(run, run.index, inPounds),
         set: step.set,
         sets: step.sets,
         bpmLow: low,
         bpmHigh: high,
         next: after,
         paused: run.paused,
+        step: liveStepId(run.index),
+        sayNow: say.now,
+        taps: taps,
       );
     case PlayerStepKind.timed:
       final Duration d = step.duration!;
       final MoveNow? move = run.move;
       final bool leadIn = run.phase == PlayerPhase.leadIn;
       final DateTime? end = run.endsAt;
-      final String? label = stepLabel(step);
       return LiveCue(
         title: move?.move.name ?? stepName(step.block),
-        label: move != null
-            ? '${stepName(step.block)} · ${move.index + 1} of ${move.count}'
-            : label == stepName(step.block)
-            ? null
-            : label,
+        label: move != null ? _moveLabel(step, move.index) : _timedLabel(step),
         endsAt: move != null
             ? move.endsAt
             : end == null
@@ -411,8 +634,22 @@ LiveCue? liveCue(SessionRun run, {LiveBounds? bounds, bool inPounds = false}) {
         bpmHigh: high,
         next: move?.next?.name ?? after,
         paused: run.paused,
+        step: liveStepId(run.index, move?.index ?? 0),
+        sayNow: move == null
+            ? say.now
+            : spokenStep(step, name: move.move.name).now,
+        ahead: ahead.steps,
+        more: ahead.more,
+        taps: taps,
       );
   }
+}
+
+/// What the voice says a few seconds before [cue]'s step ends: the step
+/// after it, or [spokenLastSoon] before the session's end.
+String? spokenSoonAfter(LiveCue cue) {
+  if (cue.ahead.isNotEmpty) return cue.ahead.first.saySoon;
+  return cue.next == null && !cue.more ? spokenLastSoon : null;
 }
 
 /// Whether two cues would show the same thing, so the second need not be
@@ -431,4 +668,9 @@ bool sameLiveCue(LiveCue? a, LiveCue? b) =>
         a.bpmLow == b.bpmLow &&
         a.bpmHigh == b.bpmHigh &&
         a.next == b.next &&
-        a.paused == b.paused);
+        a.paused == b.paused &&
+        a.step == b.step &&
+        a.sayNow == b.sayNow &&
+        listEquals(a.ahead, b.ahead) &&
+        a.more == b.more &&
+        a.taps == b.taps);

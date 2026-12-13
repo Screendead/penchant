@@ -34,6 +34,9 @@ enum SpeechChannel {
     return synthesizer
   }()
   private static var speaking: AVSpeechUtterance?
+
+  // Listening or speaking: the session is the coach's for now.
+  static var busy: Bool { engine.isRunning || synthesizer.isSpeaking }
   private static var spoken: FlutterResult?
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -239,7 +242,7 @@ enum SpeechChannel {
 
   /// The highest-quality voice installed for the person's language: premium,
   /// then enhanced, else the system's default for it.
-  private static func bestVoice() -> AVSpeechSynthesisVoice? {
+  static func bestVoice() -> AVSpeechSynthesisVoice? {
     let language = AVSpeechSynthesisVoice.currentLanguageCode()
     let voices = AVSpeechSynthesisVoice.speechVoices()
     let exact = voices.filter { $0.language == language }

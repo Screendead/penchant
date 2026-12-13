@@ -105,6 +105,12 @@ Map<String, Object?> liveCueWire(LiveCue cue, {required int n}) =>
         'hi': ?cue.bpmHigh,
         'next': ?cue.next,
         if (cue.paused) 'paused': true,
+        's': ?cue.step,
+        'now': ?cue.sayNow,
+        if (cue.ahead.isNotEmpty)
+          'ahead': <Object?>[for (final LiveStep s in cue.ahead) s.toWire()],
+        if (cue.more) 'more': true,
+        if (!cue.taps) 'taps': false,
       },
     };
 

@@ -11,8 +11,9 @@ abstract interface class WatchWorkouts {
   /// iOS 17 or later and WorkoutKit's scheduler supported here.
   Future<bool> isAvailable();
 
-  /// Asks to put workouts in the Workout app; true once allowed.
-  Future<bool> requestAccess();
+  /// Asks to put workouts in the Workout app; true once allowed. With [ask]
+  /// false it only reads the answer and never raises the prompt.
+  Future<bool> requestAccess({bool ask = true});
 
   /// Makes the scheduled set exactly [sessions]: earlier ones not in it are
   /// removed. Does nothing until access is allowed.
@@ -56,8 +57,11 @@ class MethodChannelWatchWorkouts implements WatchWorkouts {
   }
 
   @override
-  Future<bool> requestAccess() async =>
-      await _channel.invokeMethod<bool>('requestAccess') ?? false;
+  Future<bool> requestAccess({bool ask = true}) async =>
+      await _channel.invokeMethod<bool>('requestAccess', <String, Object>{
+        'ask': ask,
+      }) ??
+      false;
 
   @override
   Future<void> scheduleWeek(
