@@ -78,7 +78,7 @@ verdict due, quiet, check-in, intake done, breach)
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
   is `ok`.
 
-**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5", "train6"]`
+**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5", "train6", "train7"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
@@ -88,7 +88,9 @@ spoke (`one-event.md`); `train5`, only beside `train4`, is the `creatineG` nutri
 it (`coach-food-photos.md`, "Supplements"); `train6` is weigh-ins and the intake's dates: the request's `body`
 (refused whole without it) and each intake answer's `at` and `stale`, and the `log_weight`, `mark_stale` and
 `log_habit` actions, refused as `needs_update` without it, whose tools only an app with `train4` and `train6` is given
-(`TOOLS6`).
+(`TOOLS6`). `train7` is the kitchen and the week's meals (`coach-kitchen.md`): the request's `kitchen` (refused whole
+without it) and the `kitchen_set`, `kitchen_add`, `kitchen_use` and `set_meal_plan` actions, refused as `needs_update`
+without it, whose tools only an app with `train4`, `train6` and `train7` is given (`TOOLS7`).
 
 ## Variant ids and the menu
 
@@ -266,6 +268,7 @@ the ids of the answers given. The applier (`apply.dart`) runs the stateful ones,
 | `end_session` | `why` ≤200 | only in a turn carrying `live` (else `no_live`) | Ends the session under way; in a breach reply it reads as `decide` `end`. |
 | `log_weight` (`train6`) | `kg` 20–400, `waistCm` 40–250?, `neckCm` 20–80?, `hipsCm` 50–250?, `at` local `yyyy-MM-ddTHH:mm`? (absent: now) | each figure in bounds (else `shape`); `at` not ahead of now (`future`), ≤6 days back (`too_old`) | Writes a `weighIns` document (`training.md`, Weigh-ins) after the state, `via` coach. No undo: the editor changes or deletes it. |
 | `decide` | `verdict`, `why` 1–240, `restSec` 15–600 | only in a turn whose `live` has a `breach` (else `no_breach`); A breach, below | Goes to the running session, never to `coachState`. |
+| `kitchen_set`, `kitchen_add`, `kitchen_use`, `set_meal_plan` (`train7`) | `coach-kitchen.md`, "Actions" | `coach-kitchen.md`, "Actions" and "Plan checks" | Kitchen items and the week's plan are documents of their own (`kitchenItems`, `mealPlans`), written after the state, never in it. No undo: the kitchen page edits the kitchen, and a plan is replaced by another. |
 | `mark_stale` (`train6`) | `answers` 1–12 intake ids, distinct; `why` ≤200? | each an answer the request sent, not skipped (`no_answer`) | Not all already marked (`same`). Marks each in `intake.stale` with the time; its question comes back on the re-ask card (Intake). The answer stands, and is sent, until a newer one is given. |
 | `log_habit` (`train6`) | `habit` ≤60 (a name from the request's `habits`), `amount` 0.01–1000, `day`, `time` HH:mm?, `another: true`? | within the last 7 days, not future; habits shared (`no_habits`); the name one of theirs, any case (`unknown_habit`), and only one (`same_name`) | Habits shared on the device too, the habit unarchived and unlocked. Not when a meal earlier in the reply made an entry of that habit that day (`counted`). An entry through the one-event service, matched as a coach's item is (`one-event.md`, "A habit entry from the coach"). |
 
@@ -337,6 +340,7 @@ the request's own handles (session refs, `m<n>`, `c<n>`, `p<n>`, `w<n>`, `t<n>`,
 | `commitments` | the newest 20: `{id, what, made, by, measure, target, have, status}` |
 | `menu` | as above |
 | `body` (`train6`) | the weigh-ins as Train holds them: `weighIns`, the latest 8 `{at: "yyyy-MM-ddTHH:mm", kg, waistCm?, neckCm?, hipsCm?}` newest first; `weeks`, up to 12 `{weekStart, meanKg, count}` means of them; `fat`, at most 2 `{pct, date, method}`: the latest Navy estimate from a weigh-in's tape (`tape`) and, only under the Health switch at words 5, the latest body fat a scale wrote to Health (`scale`). Absent when the weigh-ins did not load. `profile.bodyKg` is the latest weigh-in, else the profile's number |
+| `kitchen` (`train7`) | the plan's `targets` (the meal guide's protein and fat figures and `diet.meals`), the kitchen's `items` by handle `i<n>`, and this week's and next week's stored `plans` without their steps: `coach-kitchen.md`, "The request". Items and plans absent when they did not load in 3 s |
 | `food`, `album?`, `photos?`, `again?` | the food log's totals, meals and saved foods; the album's entries; at most 6 photos, those just sent or that the coach asked to see again: `coach-food-photos.md`; with `train4`, `food.new`, a day's `partial`, and an item's `tap`, `caffeineMg` and `alcoholG`: `one-event.md`; an item's `creatineG`: `coach-food-photos.md` |
 
 **While "Share Health with your coach" is on** (`TrainingProfile.coachSeesHealth`), what goes depends on the version
@@ -582,7 +586,8 @@ left the steps' planned loads, zones and rests. A test encodes a log at every bo
 ### Everything a collection needs
 
 `Account.ownedCollections` and `OWNED_COLLECTIONS` in `functions/cleanup.js` both hold `coachState`,
-`coachMessages`, `meals` and `coachPhotos` (matched by a test). Export, backup, restore and account deletion cover them,
+`coachMessages`, `meals`, `coachPhotos`, `weighIns`, `kitchenItems` and `mealPlans` (matched by a test). Export,
+backup, restore, "Start a new journal" (`CoachStore.forget`) and account deletion cover them,
 less the photos in a backup (`Account.leftOutOfBackup`). Restore re-seals the
 state at the new path with `rev` 1 (opening it with `openFile` under the source path, sealing it with `sealFile` under
 the destination's) and rewrites each verdict's and commendation's `messageId`, and each undo's meal, to
