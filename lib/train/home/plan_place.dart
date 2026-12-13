@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
@@ -358,12 +357,6 @@ class PlanPlace extends ConsumerWidget {
                 if (home.stairs case final ({int perDay, int daysPerWeek}) s)
                   stairsLine(s.perDay, s.daysPerWeek),
               ].join(' '),
-              action: 'Do one now',
-              onAction: () => unawaited(
-                act.start(
-                  ScheduledSession(plan: snackSession(), at: clock.now()),
-                ),
-              ),
             ),
           ],
           const SizedBox(height: DialSpace.xl),
