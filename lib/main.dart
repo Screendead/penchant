@@ -70,6 +70,9 @@ import 'package:tracker/train/settings/train_settings_page.dart';
 import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 import 'package:tracker/train/food/ui/food_page.dart';
+import 'package:tracker/train/kitchen/ui/kitchen_page.dart';
+import 'package:tracker/train/kitchen/ui/meals_page.dart';
+import 'package:tracker/train/kitchen/ui/shopping_page.dart';
 import 'package:tracker/train/rewards/rewards_page.dart';
 import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/train_watch.dart';
@@ -387,6 +390,12 @@ Widget routePage(String? name, {DateTime? now}) {
       return const IntakePage(mode: IntakeMode.review);
     case ['train', 'food']:
       return const FoodPage();
+    case ['train', 'meals']:
+      return const MealsPage();
+    case ['train', 'kitchen']:
+      return const KitchenPage();
+    case ['train', 'shopping']:
+      return const ShoppingPage();
     case ['train', 'record']:
       return RewardsPage(today: startOfDay(now ?? DateTime.now()));
     case ['ask']:

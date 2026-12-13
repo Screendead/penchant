@@ -1,0 +1,237 @@
+// The shopping list (docs/fitness/coach-kitchen.md, "What the person sees"):
+// what a plan's cooked meals from today to the week's end need, less what the
+// kitchen holds. Pure.
+
+import 'package:intl/intl.dart';
+import 'package:tracker/data/day.dart';
+import 'package:tracker/formats.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
+
+/// How an amount is counted: tsp and tbsp together, in tsp.
+enum ShopMeasure {
+  g,
+  ml,
+  item,
+  spoon;
+
+  static ShopMeasure of(IngredientUnit u) => switch (u) {
+    IngredientUnit.g => g,
+    IngredientUnit.ml => ml,
+    IngredientUnit.item => item,
+    IngredientUnit.tsp || IngredientUnit.tbsp => spoon,
+  };
+
+  KitchenUnit? get kitchen => switch (this) {
+    g => KitchenUnit.g,
+    ml => KitchenUnit.ml,
+    item => KitchenUnit.item,
+    spoon => null,
+  };
+}
+
+/// One thing the plan uses.
+class ShoppingLine {
+  const ShoppingLine({
+    required this.name,
+    required this.measure,
+    required this.need,
+    this.have = 0,
+    this.held,
+  });
+
+  /// As the plan first names it.
+  final String name;
+  final ShopMeasure measure;
+
+  /// What the meals use, in [measure] (tsp for a spoon).
+  final double need;
+
+  /// What the kitchen holds of it in the same unit.
+  final double have;
+
+  /// The kitchen holds it, but not in an amount that can be taken off:
+  /// with none, or in another unit. The kitchen's words for it ("some",
+  /// "3"), or null when it holds none of it that way.
+  final String? held;
+
+  double get toBuy => need - have > 0 ? need - have : 0;
+
+  /// Covered, as far as the list can tell, but worth a look.
+  bool get check => held != null;
+
+  /// [toBuy] in its unit: "400 g", "1.2 kg", "2", "1 tbsp"; a count whole,
+  /// since half an onion is bought as one.
+  String get buyWords => amountWords(
+    measure == ShopMeasure.item ? toBuy.ceilToDouble() : toBuy,
+    measure,
+  );
+  String get needWords => amountWords(need, measure);
+  String get haveWords => amountWords(have, measure);
+
+  /// "Chicken thighs, 400 g"; a line that holds a count reads "Onion, 2".
+  String get shareWords => '$name, $buyWords';
+}
+
+/// What a list holds, in reading order.
+class ShoppingList {
+  const ShoppingList({
+    required this.buy,
+    required this.check,
+    required this.covered,
+    required this.from,
+    required this.to,
+  });
+
+  /// What to buy, by name.
+  final List<ShoppingLine> buy;
+
+  /// What the kitchen holds some of in a way the list cannot measure.
+  final List<ShoppingLine> check;
+
+  /// How many things the kitchen already holds enough of.
+  final int covered;
+
+  /// The days counted, local midnights.
+  final DateTime from;
+  final DateTime to;
+
+  bool get isEmpty => buy.isEmpty && check.isEmpty;
+
+  /// The list as plain text for the share sheet.
+  String shareText() {
+    final String week = DateFormat.MMMd(formatLocale).format(from);
+    return <String>[
+      'Shopping for meals from $week',
+      '',
+      for (final ShoppingLine l in buy) l.shareWords,
+      if (check.isNotEmpty) ...<String>[
+        '',
+        'Check there is enough:',
+        for (final ShoppingLine l in check) l.name,
+      ],
+    ].join('\n').trim();
+  }
+}
+
+/// [v] of [m] for a person: whole grams and millilitres, kilograms and
+/// litres from 1000, a count to a half, a spoon as tbsp when it is whole
+/// ones.
+String amountWords(double v, ShopMeasure m) {
+  String n(double x, int places) {
+    final NumberFormat f = NumberFormat.decimalPattern(formatLocale)
+      ..maximumFractionDigits = places;
+    return f.format(x);
+  }
+
+  return switch (m) {
+    ShopMeasure.g when v >= 1000 => '${n(v / 1000, 2)} kg',
+    ShopMeasure.g => '${n(v.ceilToDouble(), 0)} g',
+    ShopMeasure.ml when v >= 1000 => '${n(v / 1000, 2)} L',
+    ShopMeasure.ml => '${n(v.ceilToDouble(), 0)} ml',
+    ShopMeasure.item => n((v * 2).ceilToDouble() / 2, 1),
+    ShopMeasure.spoon when v >= 3 && (v / 3) == (v / 3).roundToDouble() =>
+      '${n(v / 3, 0)} tbsp',
+    ShopMeasure.spoon => '${n(v, 1)} tsp',
+  };
+}
+
+/// The plain words of what a kitchen item holds: "600 g", "3", "some".
+String kitchenAmountWords(KitchenItem item) => switch (item.unit) {
+  null => 'some',
+  final KitchenUnit u => amountWords(item.amount!, switch (u) {
+    KitchenUnit.g => ShopMeasure.g,
+    KitchenUnit.ml => ShopMeasure.ml,
+    KitchenUnit.item => ShopMeasure.item,
+  }),
+};
+
+/// What [plan]'s cooked meals from [today] (or its first day, if later) to
+/// its Sunday need, less what [kitchen] holds.
+ShoppingList shoppingList(
+  MealPlan plan,
+  Iterable<KitchenItem> kitchen,
+  DateTime today,
+) {
+  final DateTime t = startOfDay(today);
+  final DateTime sunday = addDays(plan.weekStart, 6);
+  final DateTime from = t.isAfter(plan.weekStart) ? t : plan.weekStart;
+
+  final Map<(String, ShopMeasure), ({String name, double need})> needs =
+      <(String, ShopMeasure), ({String name, double need})>{};
+  for (final PlanDay d in plan.days) {
+    if (d.day.isBefore(from) || d.day.isAfter(sunday)) continue;
+    for (final PlannedMeal m in d.meals) {
+      if (!m.cooked) continue;
+      for (final Ingredient i in m.ingredients) {
+        final ShopMeasure measure = ShopMeasure.of(i.unit);
+        final double amount = i.unit == IngredientUnit.tbsp
+            ? i.amount * 3
+            : i.amount;
+        final (String, ShopMeasure) key = (sameName(i.name), measure);
+        final ({String name, double need})? had = needs[key];
+        needs[key] = (
+          name: had?.name ?? i.name,
+          need: (had?.need ?? 0) + amount,
+        );
+      }
+    }
+  }
+
+  final Map<String, List<KitchenItem>> held = <String, List<KitchenItem>>{};
+  for (final KitchenItem k in kitchen) {
+    (held[sameName(k.name)] ??= <KitchenItem>[]).add(k);
+  }
+
+  final List<ShoppingLine> buy = <ShoppingLine>[];
+  final List<ShoppingLine> check = <ShoppingLine>[];
+  int covered = 0;
+  for (final MapEntry<(String, ShopMeasure), ({String name, double need})> e
+      in needs.entries) {
+    final ShopMeasure measure = e.key.$2;
+    final List<KitchenItem> items = held[e.key.$1] ?? const <KitchenItem>[];
+    final KitchenUnit? unit = measure.kitchen;
+    final double have = unit == null
+        ? 0
+        : items
+              .where((KitchenItem k) => k.unit == unit)
+              .fold<double>(0, (double s, KitchenItem k) => s + k.amount!);
+    final ShoppingLine line = ShoppingLine(
+      name: e.value.name,
+      measure: measure,
+      need: e.value.need,
+      have: have,
+    );
+    if (have >= e.value.need) {
+      covered++;
+    } else if (items.isNotEmpty &&
+        (unit == null ||
+            have == 0 && items.every((KitchenItem k) => k.unit != unit))) {
+      // A spoonful of something the kitchen holds at all is in; an item
+      // held with no amount, or in another unit, cannot be counted against.
+      if (measure == ShopMeasure.spoon) {
+        covered++;
+      } else {
+        check.add(
+          ShoppingLine(
+            name: line.name,
+            measure: measure,
+            need: line.need,
+            held: items.map(kitchenAmountWords).join(', '),
+          ),
+        );
+      }
+    } else {
+      buy.add(line);
+    }
+  }
+  int byName(ShoppingLine a, ShoppingLine b) =>
+      sameName(a.name).compareTo(sameName(b.name));
+  return ShoppingList(
+    buy: buy..sort(byName),
+    check: check..sort(byName),
+    covered: covered,
+    from: from,
+    to: sunday,
+  );
+}

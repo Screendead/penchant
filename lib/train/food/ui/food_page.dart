@@ -22,6 +22,7 @@ import 'package:tracker/train/food/ui/food_day.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/food_trends.dart';
 import 'package:tracker/train/food/ui/saved_foods.dart';
+import 'package:tracker/train/kitchen/ui/meal_plan_entry.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -102,6 +103,11 @@ class _FoodPageState extends ConsumerState<FoodPage> {
           onTap: (FoodTab t) => setState(() => _tab = t),
         ),
         SizedBox(height: _tab == FoodTab.day ? DialSpace.s : DialSpace.l),
+        // The week's meals and the kitchen (docs/fitness/coach-kitchen.md).
+        if (_tab == FoodTab.day) ...const <Widget>[
+          MealPlanEntry(),
+          SizedBox(height: DialSpace.s),
+        ],
         if (needed is AsyncError<Object?>)
           TrainNotice(
             title: FoodPage.failed,
