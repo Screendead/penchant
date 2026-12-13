@@ -1465,8 +1465,8 @@ possible to estimate (or better: calculate) bodyfat percentage?"
 
 Round 28 (`docs/pitch/round-28/index.html`). Jack asked for step-change cues (a recognisable Watch tap, sounds on both
 devices, a few words to AirPods, all switchable), the Watch face to show the step, its countdown and the next step, the
-Health workouts sheet at a session's start gone, a deep pass on diet advice after the second person was offered creatine
-while breastfeeding and a protein target with no reasons, Food and the training plan as easy to reach as habits and the
+Health workouts sheet at a session's start gone, a deep pass on diet advice after a breastfeeding user was offered creatine and a
+protein target with no reasons, Food and the training plan as easy to reach as habits and the
 coach, weekly meal plans from the coach, and, asked as "Possible?", linked accounts sharing a kitchen.
 
 - **Merged and installed:** Food and Training places in the bar (#430); step cues, the Watch's step face and the Health
@@ -1474,7 +1474,7 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
   meal plans, the kitchen and the shopping list under `train7` (#434; rules, index and function deployed by CI).
   Dependabot #381, #382, #385, #395 merged; #383, #384, #389 asked to rebase.
 - **Inferred, unproven on a device:** the Watch dropped every cue because its 32-bit slice decoded the cue's
-  millisecond timestamp as `Int` (Jack's watch is a Series 8, arm64_32); now `Int64`, and cues also go by
+  millisecond timestamp as `Int` (older watches run the arm64_32 slice); now `Int64`, and cues also go by
   WatchConnectivity. Which Health sheet Jack saw is unknown; every request path now asks only on `shouldRequest`.
 - **Open calls (round 28 page):** household link (recommend pairing in person, draft #431, not to be merged before the
   call: its rules deploy on merge); meal plans on the faster model (recommend keep); the other Start buttons beside

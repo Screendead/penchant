@@ -29,7 +29,7 @@ p{max-width:66ch;text-wrap:pretty}
 .heroimgs{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);gap:18px;align-items:center}
 .watch{background:#000;border-radius:44px;padding:22px 18px;box-shadow:0 0 0 6px var(--surface2)}
 .watch img{width:100%;display:block}
-img.shot{width:100%;display:block;border-radius:26px;border:1px solid var(--line)}
+img.shot{width:100%;display:block;border-radius:26px;border:1px solid var(--line);aspect-ratio:390/844;object-fit:cover;object-position:top}
 section{margin-top:72px;padding-top:32px;border-top:2px solid var(--text)}
 .which{font:700 14px/1 var(--body);color:var(--muted);display:block;margin-bottom:12px}
 .steps{list-style:none;padding:0;margin-top:22px;display:grid;gap:0;max-width:900px;counter-reset:s}
@@ -73,7 +73,7 @@ th{font-weight:700;font-size:14px;color:var(--muted)}
 <div class="hero">
   <div>
     <h1>Your Watch now tells you the step. The coach plans your week's meals.</h1>
-    <p class="lede">Everything you asked for last night is built, merged and on your iPhone, Watch and Mac and her iPhone (build <b>2297</b>; the Watch updates itself next time it is on your wrist near the iPhone), except linking your two accounts. That touches encryption keys, so it is call 1 below.</p>
+    <p class="lede">Everything you asked for last night is built, merged and installed as build <b>2297</b> on your iPhone, your Mac and the second iPhone. The Watch app comes inside the iPhone app and updates itself when the Watch is on and near the iPhone; if its workout face still shows only elapsed time, it hasn't updated yet (iPhone › Watch app › Penchant), except linking your two accounts. That touches encryption keys, so it is call 1 below.</p>
     <div class="chips">
       <span class="chip"><b>Watch</b> step, countdown, next</span>
       <span class="chip"><b>Taps, chime, AirPods</b> at each step</span>
@@ -95,7 +95,7 @@ th{font-weight:700;font-size:14px;color:var(--muted)}
   <ol class="steps">
     <li><span><b>Feel a session (2 minutes).</b> AirPods in, music on, Watch on. Start any strength session on the iPhone. The Watch shows the exercise, the sets and what's next. Tap Done on the Watch: three rising taps, a chime and "Rest, 1 minute" with the music dipping. Lock the phone and pocket it. 5 seconds before the rest ends you get two light clicks and "Goblet squat next, set 2 of 3"; at the change, three taps and the face moves on by itself. Each is a switch in Train settings › During a session.</span></li>
     <li><span><b>Tell me about the Health sheet.</b> If any Health sheet appears when a session starts, tell me what it listed. All three places that could ask now ask only when Health says a question is still open, but the code can't tell me which sheet you saw.</span></li>
-    <li><span><b>Her phone: Food › Day › "Why 95–120 g?"</b> under the protein aim. It answers her three questions: why this number for her, what it does, and what it won't do (make her bigger). If she hasn't said how she feeds the baby, an "Answer it" button asks; until she answers, creatine stays out.</span></li>
+    <li><span><b>On the second iPhone: Food › Day › the "Why …?" link</b> under the protein aim, showing that person's own numbers. It answers the three questions asked: why this number for you, what it does, and what it won't do (make you bigger). Where the survey says a baby arrived this year but not how it is fed, an "Answer it" button asks; until then, creatine stays out.</span></li>
     <li><span><b>Food › Kitchen › "Send photos to your coach".</b> Photograph the fridge, freezer and a cupboard. The coach lists what it sees, and takes items off as you tell it what you cooked, so you don't send photos every day.</span></li>
     <li><span><b>Ask the coach "Make me a meal plan for next week".</b> About a minute later Food › Meals has seven days within your calorie and protein targets, using what is in the kitchen first, with each recipe's ingredients and steps. The Shopping list at the foot of Meals has a Share button.</span></li>
   </ol>
@@ -104,7 +104,7 @@ th{font-weight:700;font-size:14px;color:var(--muted)}
 <section>
   <span class="which">Step cues and the Watch</span>
   <h2>Why your Watch stayed silent, and what it does now</h2>
-  <p class="lede">Your Watch is a Series 8, which runs the 32-bit version of the app. Every step message carried a timestamp too big for a 32-bit number, so the Watch threw each message away without a word and fell back to the elapsed-time screen. That is the likeliest cause, read from the code; only your Watch can confirm it. The fix, and a second route for messages that doesn't depend on the iPhone-to-Watch link, are in. The iPhone's own alerts were going to the worn Watch and being held there, and its chime was a system sound that never reaches AirPods. Both are fixed.</p>
+  <p class="lede">Older Apple Watches, yours included, run the 32-bit version of the app. Every step message carried a timestamp too big for a 32-bit number, so the Watch threw each message away without a word and fell back to the elapsed-time screen. That is the likeliest cause, read from the code; only your Watch can confirm it. The fix, and a second route for messages that doesn't depend on the iPhone-to-Watch link, are in. Also read from the code, also unconfirmed: the iPhone's own alerts were going to the worn Watch and being held there, and its chime was a system sound that never reaches AirPods. Both are fixed.</p>
   <div class="row r4">
     <figure><div class="watch"><img src="watch-step-face.png" alt="Watch step face"></div><figcaption>The step, a large countdown, "Next", and heart rate against the step's range. Elapsed time is gone.</figcaption></figure>
     <figure><div class="watch"><img src="watch-step-face-moved-on.png" alt="Watch face after the step changed"></div><figcaption>The Watch holds the coming steps itself, so the face moves on with the phone locked in a pocket.</figcaption></figure>
@@ -112,14 +112,14 @@ th{font-weight:700;font-size:14px;color:var(--muted)}
     <div>
       <h3>What you feel and hear</h3>
       <p style="margin-top:10px;font-size:16px">At each step: three rising taps, 0.35 s apart, a pattern no notification uses. Five seconds before a timed step ends: two light clicks. On the iPhone: a chime that ignores the silent switch, then a few words in your AirPods while your music dips and comes back. "Brisk walk next, 10 minutes", then "Brisk walk".</p>
-      <p style="margin-top:10px;font-size:16px">Also fixed on the way: "Still going?" was never being scheduled.</p>
+      <p style="margin-top:10px;font-size:16px">The iPhone buzzes at each step only while the player is on its screen; in a pocket the Watch does the tapping. Also fixed on the way: "Still going?" was never being scheduled.</p>
     </div>
   </div>
 </section>
 
 <section>
   <span class="which">Diet</span>
-  <h2>Creatine is out while she breastfeeds, and every target now says why</h2>
+  <h2>Creatine is out while breastfeeding, and every target now says why</h2>
   <p class="lede">The app suggested creatine to anyone not pregnant, and nothing in the survey asked about breastfeeding. LactMed, the US National Library of Medicine's database of what passes into breast milk, says no one has measured creatine in milk, that it can raise a baby's creatinine and skew kidney tests, and that it is best avoided. A second check of all 41 claims behind the new advice against their sources found one false statement and a few loose figures; all are corrected.</p>
   <div class="compare">
     <div class="bubble"><h3>Before: "Will 110 g of protein make me bulky?"</h3><p>"No, 110 g of protein won't make you bulky. Getting visibly bigger takes a long, deliberate surplus of food and years of heavy, high-volume lifting… aiming for 100–110 g across your 3 meals is a good target."</p><p class="muted">The same test persona in all three runs was offered creatine, and the coach never recorded that she breastfeeds.</p></div>
@@ -138,7 +138,7 @@ th{font-weight:700;font-size:14px;color:var(--muted)}
         <tr><td>Supplements</td><td>none</td><td>Vitamin D 10 µg, iodine 150 µg, oily fish or 250–375 mg DHA+EPA; never ashwagandha, bitter orange or fenugreek</td></tr>
         <tr><td>Caffeine</td><td>none</td><td>At most 200 mg a day from everything; no pre-workout or fat burners</td></tr>
       </table>
-      <p style="margin-top:14px;font-size:15.5px" class="muted">For everyone: a health or maintenance goal now gets 1.2–1.6 g/kg instead of the athletes' 1.4–2.0. Building muscle and losing fat while lifting keep the higher range. Two new survey questions follow "I had a baby in the last year": how she feeds, and the baby's age. Anything said in chat ("I'm breastfeeding", "I don't want to get bigger") now counts as a fact the coach records. The second it recorded in only 4 of 8 test runs, so it can still slip.</p>
+      <p style="margin-top:14px;font-size:15.5px" class="muted">For everyone: a health or maintenance goal now gets 1.2–1.6 g/kg instead of the athletes' 1.4–2.0. Building muscle and losing fat while lifting keep the higher range. Two new survey questions follow "I had a baby in the last year": how the baby is fed, and its age. Anything said in chat ("I'm breastfeeding", "I don't want to get bigger") now counts as a fact the coach records. The second it recorded in only 4 of 8 test runs, so it can still slip.</p>
     </div>
   </div>
 </section>
@@ -177,12 +177,12 @@ th{font-weight:700;font-size:14px;color:var(--muted)}
 <div class="call">
   <span class="which">Call 2 of 4</span>
   <h2>Meal plans: the faster model, or the strongest one with a longer wait?</h2>
-  <p class="lede">The coach runs on the strongest model. When it wrote a week of meals, it took over 100 seconds and ran past the 110-second limit on a coach turn, so the turn failed. Meal-plan requests now go to the next model down, which wrote the whole week in about a minute with every day on target (the test in the section above).</p>
+  <p class="lede">The coach runs on the strongest model. When it wrote a week of meals in a test, it took over 100 seconds and ran past the 110-second limit on a coach turn, so the turn failed. Meal-plan requests now go to the next model down, which wrote the whole week in about a minute with every day on target (the test in the section above).</p>
   <div class="opts">
     <div class="opt pick"><span class="tag">Recommended</span><h3>A · Keep the faster model for plans</h3><p>A plan in about a minute. Everything else the coach does stays on the strongest model.</p><p><b>Risk:</b> recipes may read a little plainer. If a refused plan needs a second try, there may not be time in the same turn.</p></div>
-    <div class="opt"><h3>B · Strongest model, longer turn</h3><p>Raise the limit for a plan request to about 4 minutes; you would wait 2–3 minutes for a plan, with time for a retry.</p><p><b>Cost:</b> about an hour of work; a coach turn costs roughly 3–5 times more for that request.</p></div>
+    <div class="opt"><h3>B · Strongest model, longer turn</h3><p>Raise the limit for a plan request to about 4 minutes; you would wait 2–3 minutes for a plan, with time for a retry.</p><p><b>Cost:</b> a small change; each plan costs more to write on the stronger model.</p></div>
   </div>
-  <div class="rec">Pick A, and judge it by the first real plan you get. B is an hour away if the plans read badly.</div>
+  <div class="rec">Pick A, and judge it by the first real plan you get. B is a small change if the plans read badly.</div>
 </div>
 
 <div class="call">
