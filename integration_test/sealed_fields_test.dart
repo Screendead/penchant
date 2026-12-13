@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/firebase_init.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/main.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/vice_form.dart';
@@ -104,7 +103,7 @@ void main() {
       isIn(vices.map((QueryDocumentSnapshot<Object?> v) => v.id)),
     );
 
-    await openFromMenu(tester, Homepage.habitsItem);
+    await openHabits(tester);
     await tap(tester, find.text('Coffee'));
     await pumpUntilRouteSettled(tester, historyTitle('Coffee'));
     await tap(tester, find.byTooltip('Edit habit'));

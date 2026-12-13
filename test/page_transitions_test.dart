@@ -443,6 +443,7 @@ void main() {
       '/manage-data',
       '/settings',
       '/settings/account',
+      '/settings/claude',
       '/settings/appearance',
       '/settings/reduce-motion',
       '/settings/reminder',

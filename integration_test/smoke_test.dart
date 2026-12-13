@@ -9,7 +9,6 @@ import 'package:tracker/crypto/key_store.dart';
 import 'package:tracker/crypto/native_aes.dart';
 import 'package:tracker/crypto/recovery_key.dart';
 import 'package:tracker/data/sealed.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/main.dart' as app;
 
@@ -42,7 +41,7 @@ void main() {
       'Water (0 drinks)',
     });
 
-    await openFromMenu(tester, Homepage.habitsItem);
+    await openHabits(tester);
     await pumpUntil(tester, find.byType(ManageData));
     // Each row's count is its own server request, so the rows fill in any order.
     await pumpUntil(tester, habitsCount('1 entry'));
@@ -87,9 +86,10 @@ void main() {
 
     // Settings shows the version the binary was built with.
     await closeMenuPage(tester);
-    await openFromMenu(tester, Homepage.settingsItem);
+    await openSettings(tester);
     final PackageInfo info = await PackageInfo.fromPlatform();
     expect(info.version, matches(RegExp(r'^\d+\.\d+\.\d+$')));
+    await showInSettings(tester, find.text('About'));
     await pumpUntil(tester, find.text('${info.version} (${info.buildNumber})'));
   });
 

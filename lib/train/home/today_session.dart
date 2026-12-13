@@ -18,7 +18,8 @@ import 'package:tracker/train/home/home_providers.dart';
 import 'package:tracker/train/home/session_preview_page.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/rewards/ledger_engine.dart';
-import 'package:tracker/train/train_page.dart';
+import 'package:tracker/train/settings/schedule_page.dart';
+import 'package:tracker/train/settings/settings_widgets.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/widgets/placement.dart' show placementQuestion;
 import 'package:tracker/train/widgets/train_words.dart'
@@ -210,7 +211,7 @@ class TodaySession extends ConsumerWidget {
         action: ask ? 'Ask your coach' : 'Your days',
         onTap: ask
             ? () => act.openCoach(tapped: CoachTrigger.weekStart)
-            : () => TrainPage.openSettings(act.context),
+            : () => pushSettings<void>(act.context, const TrainSchedulePage()),
       );
     }
     if (owed != null) {

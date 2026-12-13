@@ -14,6 +14,7 @@ import 'package:tracker/ask/ask_page.dart';
 import 'package:tracker/insights_page.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/say_it/entry_reader.dart';
+import 'package:tracker/settings.dart';
 import 'package:tracker/say_it/entry_words_page.dart';
 import 'package:tracker/letter/letter_page.dart';
 import 'package:tracker/letter/letter_setting.dart';
@@ -34,7 +35,6 @@ import 'package:tracker/train/home/train_place.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/home/training_place.dart';
 import 'package:tracker/train/home/workout_sheet.dart';
-import 'package:tracker/train/train_page.dart';
 import 'package:tracker/train/ui/train_scaffold.dart';
 import 'package:tracker/vice_tracker.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
@@ -47,12 +47,10 @@ class Homepage extends ConsumerStatefulWidget {
 
   static const String menuLabel = 'Penchant menu';
   static const Key menuKey = ValueKey<String>('penchant-menu');
-  static const String habitsItem = 'Habits';
   static const String insightsItem = 'Insights';
   static const String searchItem = 'Search';
   static const String askItem = 'Ask your journal';
   static const String letterItem = 'Letter';
-  static const String settingsItem = 'Settings';
 
   @override
   ConsumerState<Homepage> createState() => _HomepageState();
@@ -118,7 +116,7 @@ class _HomepageState extends ConsumerState<Homepage> {
     _built.add(shown);
     final TrainShell shell = TrainShell(
       onPlace: _go,
-      onSettings: () => TrainPage.openSettings(context),
+      onSettings: () => Navigator.of(context).pushNamed(Settings.route),
     );
     return Stack(
       key: _placesKey,
@@ -198,7 +196,7 @@ class _HomepageState extends ConsumerState<Homepage> {
                             : LogButtonLook.disc,
                       ),
                       onSettings: () =>
-                          Navigator.of(context).pushNamed('/settings'),
+                          Navigator.of(context).pushNamed(Settings.route),
                     ),
                   ),
                   // The rail is outside the Scaffold, whose floating bars
@@ -269,23 +267,47 @@ class ShellLog extends ConsumerWidget {
   }
 }
 
-/// Today's top row on a phone: the menu, then [picker].
+/// Today's top row on a phone: the menu, [picker], then the gear into
+/// Settings, where the other places have theirs.
 class TodayHeader extends StatelessWidget {
   const TodayHeader({super.key, required this.picker});
 
   final Widget picker;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 5, 18, 0),
-    child: Row(
-      children: <Widget>[
-        const PenchantMenu(),
-        const SizedBox(width: DialSpace.xxs),
-        Expanded(child: picker),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final Widget gear = SettingsGear(
+      onPressed: () => Navigator.of(context).pushNamed(Settings.route),
+    );
+    // Past twice the text size the picker would wrap too tall beside both,
+    // so the menu and the gear take a row over it.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 2;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 5, 18, 0),
+      child: stacked
+          ? Column(
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const PenchantMenu(),
+                    const Spacer(),
+                    gear,
+                  ],
+                ),
+                picker,
+              ],
+            )
+          : Row(
+              children: <Widget>[
+                const PenchantMenu(),
+                const SizedBox(width: DialSpace.xxs),
+                Expanded(child: picker),
+                const SizedBox(width: DialSpace.xxs),
+                gear,
+              ],
+            ),
+    );
+  }
 }
 
 /// The Penchant menu: the mark, and beside it the name where there is room
@@ -350,13 +372,6 @@ class PenchantMenu extends ConsumerWidget {
             children: <Widget>[
               MenuItemButton(
                 style: itemStyle,
-                leadingIcon: const StrokeIcon(DialGlyph.habits, size: 20),
-                onPressed: () =>
-                    Navigator.of(context).pushNamed('/manage-data'),
-                child: const Text(Homepage.habitsItem),
-              ),
-              MenuItemButton(
-                style: itemStyle,
                 leadingIcon: const StrokeIcon(DialGlyph.insights, size: 20),
                 onPressed: () =>
                     Navigator.of(context).pushNamed(InsightsPage.route),
@@ -385,12 +400,6 @@ class PenchantMenu extends ConsumerWidget {
                       Navigator.of(context).pushNamed(LetterPage.route),
                   child: const Text(Homepage.letterItem),
                 ),
-              MenuItemButton(
-                style: itemStyle,
-                leadingIcon: const StrokeIcon(DialGlyph.gear, size: 20),
-                onPressed: () => Navigator.of(context).pushNamed('/settings'),
-                child: const Text(Homepage.settingsItem),
-              ),
               const SyncFooter(),
             ],
           ),
