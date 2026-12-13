@@ -143,9 +143,11 @@ cache (firebase.google.com/docs/firestore/manage-data/enable-offline). The rules
   document) reads as having none, as do ticks a queued write lands on a newer plan.
 - Ticks live with the plan, not in a document of their own, so they need nothing more in `ownedCollections`, deletion
   or the orphan sweep, and a household sharing the plan shares its ticks. A household's plan writes are rev-checked
-  transactions, which fail offline (firebase.google.com/docs/firestore/manage-data/transactions); its rules must let an
-  update that changes `ticks` alone skip the `rev` bump, so ticking stays a plain queued write. Two phones ticking
-  offline then last-write-wins on the whole field.
+  transactions, which fail offline (firebase.google.com/docs/firestore/manage-data/transactions), so its rules let an
+  update that changes `ticks` alone skip the `rev` bump and ticking stays a plain queued write
+  (`HouseholdMealPlanStore.writeTicks`, `HouseholdRemote.putTicks`), sealed with the context
+  `households/{hid}/mealPlans/{week}/ticks`. Two phones ticking offline then last-write-wins on the whole field, and
+  a move to a fresh key drops the ticks.
 
 Quantities are sealed too: what is in someone's fridge and what they plan to eat say as much as what they ate. Both
 are in `Account.ownedCollections` and `OWNED_COLLECTIONS`, so backup, restore, export, deletion and the orphan sweep
@@ -242,10 +244,12 @@ changes (compared without `at`):
   `diet.weekend`, from the single-account kitchen).
 - `uses`: what they took from the shared kitchen in the last 48 hours, at most 16 (always sent: the kitchen is the
   household's).
-- `words`: the switches' words they agreed to. The switches live on `TrainingProfile` (`householdUnshared`, each part on
-  unless turned off, Jack's default; `householdSharesSeen`); nothing of a part goes until the person has agreed to
-  `householdShareWords` (1) or later, which the pairing screens and Settings > Household record.
+- `words`: the switches' words they agreed to. The name and the switches are the ones "What you share" saves on
+  `TrainingProfile` (`householdName`, at most 40 characters; `householdShares`, each part on unless turned off, Jack's
+  default, stored as the parts turned off; `householdShareSeen`); nothing of a part goes until the person has agreed
+  to `householdShareWords` (1) or later (`TrainingProfile.sharesWithHousehold`).
+- The summary is one file envelope of its JSON under the household key, bound to its path
+  (`householdSummaryContext`); the export opens the member's own as JSON.
 
-Not built in this piece: the pairing screens and Settings > Household that set the name, the switches and the words; the
-meals page showing each person's portion (it totals one serving against the plan's `kcal`, which for the member who did
-not plan it is the other's target).
+Not built: the meals page showing each person's portion (it totals one serving against the plan's `kcal`, which for
+the member who did not plan it is the other's target).

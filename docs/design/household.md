@@ -162,9 +162,9 @@ All new; no existing document changes shape, so existing data stays compatible.
 | `households/{hid}` | `members` (uids, at most 2), `createdBy`, `createdAt`, `keyID`, `joinedWith` (the last invite used) | nothing | creator; a joiner adds only itself; a member removes only itself |
 | `households/{hid}/keys/{uid}` | `wrapped` (61 bytes, under that member's journal key), `createdAt` | the wrap is itself sealed | that member only; read by that member only |
 | `householdInvites/{inviteId}` | `hid`, `sealedKey` (61 bytes, under the code), `createdBy`, `createdAt`, `expiresAt` | the key inside | a member; fetched (never listed) by anyone signed in; deleted by its creator or by the joiner's batch |
-| `households/{hid}/summaries/{uid}` | `createdAt`, `updatedAt` | the member's shared summary (below) | that member only; read by members |
+| `households/{hid}/summaries/{uid}` | `createdAt`, `updatedAt` | the member's shared summary (below), a file envelope of its JSON bound to its path | that member only; read by members |
 | `households/{hid}/kitchenItems/{id}` | `rev`, `createdAt` (first recorded), `updatedAt` | the single-account item's body, `KitchenItem {v: 1, name, place, amount?, unit?, opened?, useBy?, at, via}`, as a file envelope of at most 4096 + 29 bytes | any member; `rev` rises by one each write |
-| `households/{hid}/mealPlans/{yyyy-MM-dd}` | `rev`, `createdAt` (the Monday's local midnight), `updatedAt` | the single-account plan's body, `MealPlan {v: 1, weekStart, kcal, why?, avoid?, days, at}`, as a file envelope of at most 262144 + 29 bytes; who cooks, per-person portions and the cooked mark join it with the coach's household tools | any member; `rev` rises by one each write |
+| `households/{hid}/mealPlans/{yyyy-MM-dd}` | `rev`, `createdAt` (the Monday's local midnight), `updatedAt` | the single-account plan's body, `MealPlan {v: 1, weekStart, kcal, why?, avoid?, days, at}`, as a file envelope of at most 262144 + 29 bytes; who cooks, per-person portions and the cooked mark join it with the coach's household tools; `ticks`, the shopping list's ticks, a second file envelope of at most 65536 + 29 bytes | any member; `rev` rises by one each write, except a write of `ticks` alone |
 
 A summary's sealed body (each part present only while its switch is on):
 
@@ -211,7 +211,8 @@ match /households/{hid} {
   match /keys/{uid}      { read: uid == me && isMember(hid); create, update: uid == me && isMemberAfter(hid), wrapped 61 bytes; delete: uid == me, or uid no longer a member }
   match /summaries/{uid} { read: isMember(hid); create, update: uid == me && isMemberAfter(hid), sealed only; delete: as keys }
   match /kitchenItems/{id} { read, delete: isMember(hid); create: rev == 1, sealed only (file envelope up to 4 KiB, as the personal item); update: rev + 1, only sealed, rev, updatedAt }
-  match /mealPlans/{week}  { as kitchenItems, week a yyyy-MM-dd id, the file envelope up to 256 KiB }
+  match /mealPlans/{week}  { as kitchenItems, week a yyyy-MM-dd id, the file envelope up to 256 KiB;
+                             or an update of the sealed `ticks` alone, up to 64 KiB, rev unchanged }
 }
 
 match /householdInvites/{inviteId} {

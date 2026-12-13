@@ -192,7 +192,9 @@ writes before its `count()`, which skips the cache and queued writes, and offlin
 personal Firestore stores in none (or with no journal key), the household's stores while open, and
 `UnavailableKitchenStore` (reads nothing, refuses writes) while it loads or is locked, never the personal stores in its
 place. A household write's `SentWrite.collection` is the household path, so `settleKitchen` and `settleMealPlan` skip the
-queued-write journal for it: a transaction is never queued, and needs a connection.
+queued-write journal for it: a transaction is never queued, and needs a connection. A household plan's shopping
+ticks are the exception, a plain update of `ticks` alone that queues offline (`HouseholdMealPlanStore.writeTicks`);
+`settleTicks` skips the journal for them too.
 
 **Household pages** (`lib/household/ui/`, Settings > Household, route `/settings/household`; stills in
 `docs/pitch/round-29/household/`). `HouseholdPage` shows each state: none (Start, Join; both need the journal key),

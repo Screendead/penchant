@@ -195,7 +195,9 @@ set is checked against the rules' lists by `test/household/household_fields_test
 `MealPlan` adds, all optional, `kcals` (uid to each member's daily target) and on each meal `cook` (uids), `portions`
 (uid to servings, quarters) and `made` (`{at, by}`, the cooked mark); a summary's body is `HouseholdSummary` (name,
 diet, targets, cooking, the last 48 hours of uses, the switches' words; `docs/fitness/coach-kitchen.md`). A cooked mark
-changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeAll`, at most 16 documents).
+changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeAll`, at most 16 documents). A plan's
+`ticks` (a second file envelope, at most 64 KiB) change alone in a plain update that leaves `rev` as it is, so a tick
+queues offline (`coach-kitchen.md`, "Ticks").
 
 **Food spend** (round 29; `training.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
 file envelope, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an update changes `sealed` alone. Inside:

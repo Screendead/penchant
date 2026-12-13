@@ -568,14 +568,15 @@ focuses its field, and the debrief leaves through `debriefLeftForProvider`, whic
 are put into words only by `lib/train/loads.dart` (`loadWords`), durations by `durationWords`, a planned session's
 time by `sessionWhenWords`, and the coach's weekday and date by `weekdayName` and `dateWords`.
 
-**Household switches** (`TrainingProfile.householdShares`, `householdShareSeen`; sealed profile fields
-`householdShareOff`, the switches turned off, and `householdShareSeen`). The three parts a household member's summary
+**Household switches** (`TrainingProfile.householdName`, `householdShares`, `householdShareSeen`; sealed profile
+fields `householdName`, `householdShareOff`, the switches turned off, and `householdShareSeen`). The three parts a household member's summary
 may carry to the other member's phone and from there to their coach: diet and allergies, nutrition targets, cooking
 (`HouseholdShare`). All on by default, but a part goes only once `householdShareSeen` reaches `householdShareWords`
 (1), the version of the words on "What you share" (`lib/household/ui/share_page.dart`), which the person agrees to at
 the end of pairing or by turning a switch in Settings > Household; a wider version is agreed to again before more
-goes (`sharesWithHousehold`). Nothing writes the summary yet. With no Train profile the switches cannot be saved, and
-nothing is shared.
+goes (`sharesWithHousehold`). The same page sets the name the other member sees. `householdSummaryWriterProvider`
+(`lib/household/household_summary_providers.dart`) writes the summary from these alone. With no Train profile the
+switches cannot be saved, and nothing is shared.
 
 **Coach switches** (Settings' Coach page, `lib/train/coach/shares.dart`, `coachTurnRequest`,
 `test/train_coach_turn_test.dart`; Jack, 2026-12-08). Three switches, each saying exactly what goes before it turns on.
