@@ -104,6 +104,22 @@ class _SheetGround extends StatelessWidget {
   );
 }
 
+// Usual UK supermarket prices for what the fixtures' plan buys, invented.
+const List<(String, double)> _prices = <(String, double)>[
+  ('Cannellini beans', 1.6),
+  ('Cherry tomatoes', 2.2),
+  ('Egg noodles', 1.1),
+  ('Firm tofu', 2.5),
+  ('Greek yoghurt', 3.5),
+  ('Lemon', 0.45),
+  ('New potatoes', 1.3),
+  ('Red onion', 0.9),
+  ('Sourdough', 2.4),
+  ('Stir-fry vegetables', 1.75),
+  ('Tenderstem broccoli', 2.0),
+  ('Tuna', 3.8),
+];
+
 // The fixtures' plan with the coach's estimates: a price for each thing
 // bought, whole packs, in GBP.
 List<LoggedMealPlan> _priced() => <LoggedMealPlan>[
@@ -112,15 +128,8 @@ List<LoggedMealPlan> _priced() => <LoggedMealPlan>[
       MealPlan.read(<String, Object?>{
         ...p.plan.toJson(),
         'prices': <Object?>[
-          for (final (int n, String name) in <String>{
-            for (final PlanDay d in p.plan.days)
-              for (final PlannedMeal m in d.meals)
-                for (final Ingredient i in m.ingredients)
-                  if (i.unit != IngredientUnit.tsp &&
-                      i.unit != IngredientUnit.tbsp)
-                    i.name,
-          }.indexed)
-            <String, Object?>{'name': name, 'price': 0.85 + (n * 0.6) % 3.4},
+          for (final (String name, double price) in _prices)
+            <String, Object?>{'name': name, 'price': price},
         ],
       }, p.plan.at)!.inCurrency('GBP'),
       id: p.id,

@@ -165,7 +165,7 @@ name, place, amount?, unit?, opened?, useBy?, at, via: coach | person}` (`lib/tr
 `mealPlans/{id}`: plaintext `ownerID` and `createdAt`, the local midnight of the plan's Monday, so the document says no
 more than which week it is for; `sealed` is `MealPlan {v: 1, weekStart, kcal, why?, avoid?, days, at}`
 (`lib/train/kitchen/meal_plan.dart`) under `sealFile`, at most 262144 + 29 bytes. A priced plan also holds `prices` and `currency` (train8); a build from before
-them reads such a plan as unreadable, so both devices update together, as they follow `master`. Update changes `sealed` alone. Read by
+them reads the plan and ignores both, since the plan's reader checks only the fields it knows. Update changes `sealed` alone. Read by
 `ownerID` with `createdAt` from last week's Monday, newest first (index `ownerID` ascending, `createdAt`
 descending). Where two documents hold one week, the one with the later `at` is the plan.
 

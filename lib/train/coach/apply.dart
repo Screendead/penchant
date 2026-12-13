@@ -279,6 +279,8 @@ Applied applyActions({
           meals: meals.values,
         ),
   );
+  // What the kitchen holds as this reply's applied sets and adds leave it.
+  KitchenContext? held = kitchen;
   for (final CoachAction a in actions) {
     final String? stateless = checkAction(
       a,
@@ -292,7 +294,7 @@ Applied applyActions({
       ],
       loads: loads,
       live: live,
-      kitchen: kitchen,
+      kitchen: held,
     );
     if (stateless != null) {
       outcomes.add(
@@ -329,6 +331,7 @@ Applied applyActions({
             summary: pantry.apply(a, now),
           ),
         );
+        held = held?.after(a);
       } on KitchenRefused catch (e) {
         outcomes.add(
           ActionOutcome(

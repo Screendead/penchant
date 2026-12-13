@@ -51,7 +51,7 @@ abstract final class FoodSettingsWords {
 List<Widget> foodBudgetRows(BuildContext context, TrainingProfile p) {
   CardRow row(String label, String value, Widget page) => CardRow(
     label: label,
-    value: Text(value, overflow: TextOverflow.ellipsis),
+    subtitle: value,
     glyph: DialGlyph.right,
     onTap: () => pushSettings<void>(context, page),
   );
