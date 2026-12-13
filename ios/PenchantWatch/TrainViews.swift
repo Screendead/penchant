@@ -168,11 +168,14 @@ struct WorkoutWait: View {
   }
 }
 
-// The step and its clock at the top, the heart rate against the step's range
-// at the foot, and a button only when the step waits on one: Done for a set or
-// for the session's last step once its time is up (it runs on until then),
-// Resume when paused. Pause, End and Skip are a swipe away (WorkoutControls),
-// so the whole face fits the smallest watch without scrolling.
+// The step, its countdown and what comes next at the top, the heart rate
+// against the step's range at the foot, and a button only when the step waits
+// on one: Done for a set or for the session's last step once its time is up
+// (it runs on until then), Resume when paused. Pause, End and Skip are a swipe
+// away (WorkoutControls), so the whole face fits the smallest watch without
+// scrolling. The steps move on with the clock while the iPhone sleeps
+// (TrainCue.shown); the session's own clock shows only before any step has
+// come from the iPhone.
 struct WorkoutMetrics: View {
   let face: TrainFace
   let actions: TrainActions
@@ -187,38 +190,50 @@ struct WorkoutMetrics: View {
     }
   }
 
-  private var cue: TrainCue? { face.cue }
   private var paused: Bool { face.phase == .paused }
 
   // The last step past its end before the iPhone has said so: it runs on
   // until the wearer finishes.
-  private func overTime(_ now: Date) -> Bool { cue?.next == nil && face.overdue(now) }
+  private func overTime(_ cue: TrainCue?, _ now: Date) -> Bool {
+    cue?.next == nil && cue?.more != true && face.overdue(now)
+  }
 
   private func page(_ now: Date) -> some View {
-    GeometryReader { box in
+    let cue = face.shown(now)
+    return GeometryReader { box in
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           Text(cue?.title ?? face.title)
-            .font(WatchType.text(16, .semibold))
+            .font(WatchType.text(17, .semibold))
             .foregroundStyle(WatchPalette.text)
             .lineLimit(2)
-            .minimumScaleFactor(0.85)
-          Text(label(now))
-            .font(WatchType.text(13))
-            .foregroundStyle(WatchPalette.muted)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .padding(.top, 2)
-          clock(now)
-            .font(WatchType.mono(40, .semibold))
+            .minimumScaleFactor(0.8)
+          if let label = label(cue, now), !label.isEmpty {
+            Text(label)
+              .font(WatchType.text(13))
+              .foregroundStyle(WatchPalette.muted)
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
+              .padding(.top, 1)
+          }
+          clock(cue, now)
+            .font(WatchType.mono(46, .semibold))
             .foregroundStyle(paused ? WatchPalette.muted : WatchPalette.text)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            .padding(.vertical, -3)
-          StepBar(share: share(now))
+            .padding(.vertical, -4)
+          StepBar(share: share(cue, now))
+          if let next = cue?.next, !overTime(cue, now) {
+            (Text("Next ").foregroundColor(WatchPalette.muted) + Text(next).foregroundColor(WatchPalette.text))
+              .font(WatchType.text(14, .semibold))
+              .lineLimit(2)
+              .minimumScaleFactor(0.8)
+              .padding(.top, 5)
+              .accessibilityLabel("Next: \(next)")
+          }
           Spacer(minLength: 6)
-          HeartRow(face: face, gauge: !paused)
-          button(now)
+          HeartRow(face: face, cue: cue, gauge: !paused)
+          button(cue, now)
         }
         .padding(.horizontal, 6)
         // Clear of the page dots.
@@ -229,20 +244,20 @@ struct WorkoutMetrics: View {
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 
-  private func label(_ now: Date) -> String {
+  private func label(_ cue: TrainCue?, _ now: Date) -> String? {
     if paused { return "Paused" }
     guard let cue else { return "Steps show from your iPhone" }
-    if overTime(now) { return "Over time" }
-    if face.overdue(now) { return cue.next.map { "Next: \($0)" } ?? "Open Penchant on your iPhone" }
-    return cue.label ?? ""
+    if overTime(cue, now) { return "Over time" }
+    if face.overdue(now) { return "Open Penchant on your iPhone" }
+    return cue.label
   }
 
   // The step's countdown, the set it waits on, or the session's clock.
-  @ViewBuilder private func clock(_ now: Date) -> some View {
+  @ViewBuilder private func clock(_ cue: TrainCue?, _ now: Date) -> some View {
     if let cue, let left = cue.left {
       Text(trainClock(TimeInterval(left)))
     } else if let end = cue?.endDate {
-      if overTime(now) {
+      if overTime(cue, now) {
         Text(timerInterval: end...end.addingTimeInterval(86_400), countsDown: false)
       } else if paused || end <= now {
         Text(trainClock(max(0, end.timeIntervalSince(now))))
@@ -266,18 +281,18 @@ struct WorkoutMetrics: View {
   }
 
   // How much of a timed step is left.
-  private func share(_ now: Date) -> Double? {
+  private func share(_ cue: TrainCue?, _ now: Date) -> Double? {
     guard let cue, let total = cue.total, total > 0 else { return nil }
-    if let left = cue.left { return Double(left) / Double(total) }
+    if let left = cue.left { return min(1, Double(left) / Double(total)) }
     guard let end = cue.endDate else { return nil }
     return min(1, max(0, end.timeIntervalSince(now) / Double(total)))
   }
 
-  @ViewBuilder private func button(_ now: Date) -> some View {
+  @ViewBuilder private func button(_ cue: TrainCue?, _ now: Date) -> some View {
     if paused {
       WorkoutButton(title: "Resume", glyph: "play.fill", action: actions.resume)
         .padding(.top, 6)
-    } else if let cue, !cue.timed || overTime(now) {
+    } else if let cue, !cue.timed || overTime(cue, now) {
       WorkoutButton(title: "Done", glyph: "checkmark", action: actions.done)
         .padding(.top, 6)
     }
@@ -307,6 +322,9 @@ private struct StepBar: View {
 // rate sits against it.
 private struct HeartRow: View {
   let face: TrainFace
+  // The step shown, whose range this is: a step the watch moved on to by
+  // itself has none until the iPhone sends it.
+  let cue: TrainCue?
   var gauge = true
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -315,7 +333,7 @@ private struct HeartRow: View {
   private var colour: Color { face.bpm == nil ? WatchPalette.muted : WatchPalette.zone(face.zone) }
 
   private var range: String? {
-    switch (face.cue?.lo, face.cue?.hi) {
+    switch (cue?.lo, cue?.hi) {
     case (let lo?, let hi?): return "\(lo)–\(hi)"
     case (let lo?, nil): return "\(lo)+"
     case (nil, let hi?): return "to \(hi)"
@@ -350,7 +368,7 @@ private struct HeartRow: View {
             .lineLimit(1)
         }
       }
-      if gauge, let lo = face.cue?.lo, let hi = face.cue?.hi, hi > lo {
+      if gauge, let lo = cue?.lo, let hi = cue?.hi, hi > lo {
         RangeGauge(lo: lo, hi: hi, bpm: face.bpm, colour: colour)
       }
     }
@@ -619,6 +637,20 @@ struct SummaryScreen: View {
         kcal: 141, max: 186, ceiling: 181,
         cue: cue("Hard effort", "Round 2 of 4", ends: 152, total: 240, lo: 158, hi: 171, next: "Easy jog", now: now),
         linked: true)
+    }
+
+    // A walk with its steps ahead, as the iPhone sends them.
+    static func walk(now: Date = Date()) -> TrainFace {
+      var cue = cue("Slow walk", "Round 1 of 3", ends: 94, total: 180, lo: 100, hi: 115, next: "Brisk walk", now: now)
+      cue.s = "3.0"
+      cue.ahead = [
+        TrainStep(s: "4.0", title: "Brisk walk", label: "Round 1 of 3", secs: 600, lead: 3),
+        TrainStep(s: "5.0", title: "Slow walk", label: "Round 2 of 3", secs: 180, lead: 3),
+      ]
+      cue.more = true
+      return TrainFace(
+        phase: .running, title: "Walk intervals", kind: "walk", started: now.addingTimeInterval(-806), bpm: 108,
+        kcal: 61, max: 186, ceiling: 181, cue: cue, linked: true)
     }
 
     static func set(now: Date = Date()) -> TrainFace {

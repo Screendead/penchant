@@ -123,6 +123,10 @@ class SessionEngine implements LiveTurn, BreachDoer {
   bool _pausedByWatch = false;
   LiveCue? _sentCue;
 
+  /// Whether the Watch taps the wrist at each step (Train's settings, "During
+  /// a session"); sent with each cue.
+  bool watchTaps = true;
+
   // This side judges nothing while a panel holds the session, and the
   // Watch fires once for each time the heart rate goes over.
   RemoteCommand? _stopWaiting;
@@ -147,7 +151,12 @@ class SessionEngine implements LiveTurn, BreachDoer {
   LiveCue? get cue {
     final BreachFlow? flow = breach;
     if (flow == null || run.finished || !run.started) {
-      return liveCue(run, bounds: watch.bounds, inPounds: inPounds);
+      return liveCue(
+        run,
+        bounds: watch.bounds,
+        inPounds: inPounds,
+        taps: watchTaps,
+      );
     }
     final BreachPanel panel = flow.panel;
     if (panel.stage == BreachStage.resting) {
@@ -159,6 +168,8 @@ class SessionEngine implements LiveTurn, BreachDoer {
         next: run.step.kind == PlayerStepKind.rest
             ? 'Rest'
             : stepName(run.step.block),
+        step: 'breach',
+        taps: watchTaps,
       );
     }
     return LiveCue(
@@ -169,6 +180,8 @@ class SessionEngine implements LiveTurn, BreachDoer {
         _ => 'Look at your iPhone',
       },
       paused: true,
+      step: 'breach',
+      taps: watchTaps,
     );
   }
 

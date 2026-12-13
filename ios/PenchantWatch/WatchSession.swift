@@ -145,6 +145,12 @@ extension WatchJournal: WCSessionDelegate {
     }
   }
 
+  // A running workout's cue by the second road (LiveWorkoutChannel.swift).
+  nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    guard let data = message[LiveMessage.cueKey] as? Data, let cue = LiveMessage(data: data) else { return }
+    Task { @MainActor in TrainWorkout.shared.took(linked: cue) }
+  }
+
   nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
     guard let context = WatchContext(dictionary: applicationContext) else { return }
     // Train's sessions ride beside the habits; a context without them means
