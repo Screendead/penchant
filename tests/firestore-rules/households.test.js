@@ -424,6 +424,32 @@ describe('households: one kitchen, two coaches', () => {
     await assertSucceeds(deleteDoc(doc(db, 'households', HID, 'kitchenItems', 'item1')));
   });
 
+  // docs/fitness/coach-kitchen.md, "Children": a child the household cooks
+  // for is born sealed (up to 16 KiB) and rev-checked as an item is, and only
+  // members read or write one.
+  it('a child is born sealed at rev 1, members alone read it, and each write raises rev by one', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    const big = (n) => Bytes.fromUint8Array(new Uint8Array(n).fill(3));
+    const child = (db, id = 'child1') => doc(db, 'households', HID, 'dependents', id);
+    const born = (db, fields = {}, id = 'child1') =>
+      setDoc(child(db, id), { sealed: envelope, rev: 1, createdAt, updatedAt: serverTimestamp(), ...fields });
+    await assertFails(born(as('carol')));
+    await assertFails(born(as('alice'), { name: 'Robin' }));
+    await assertFails(born(as('alice'), { rev: 2 }));
+    await assertFails(born(as('alice'), { sealed: big(16384 + 30) }));
+    await assertFails(born(as('alice'), { sealed: 'allergic to milk' }));
+    await assertSucceeds(born(as('alice'), { sealed: big(16384 + 29) }));
+    await assertSucceeds(getDocs(collection(as('bob'), 'households', HID, 'dependents')));
+    await assertFails(getDoc(child(as('carol'))));
+    await assertFails(getDocs(collection(as('carol'), 'households', HID, 'dependents')));
+    await assertSucceeds(updateDoc(child(as('bob')), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(child(as('alice')), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(child(as('alice')), { sealed: envelope, rev: 3, updatedAt: serverTimestamp(), ageMonths: 13 }));
+    await assertFails(updateDoc(child(as('carol')), { sealed: envelope, rev: 3, updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(child(as('carol'))));
+    await assertSucceeds(deleteDoc(child(as('alice'))));
+  });
+
   it("a week's plan lives under its Monday", async () => {
     await seedHousehold({ members: ['alice', 'bob'] });
     const plan = (week) =>
