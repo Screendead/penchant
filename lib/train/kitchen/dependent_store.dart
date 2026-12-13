@@ -13,13 +13,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_kitchen.dart';
 import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_remote.dart'
+    show isHouseholdShelfPath;
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/providers/signed_in_user.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/writes/rejected_writes.dart';
+import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 /// One change to a child: [entry] written to document [id], or with none
@@ -140,6 +145,32 @@ class FirestoreDependentStore implements DependentStore {
           ? WriteOp.create
           : WriteOp.update,
     );
+  }
+}
+
+/// Follows [sent], which [change] became, to the server's answer, as
+/// settleKitchen does. False when it was refused before the write timeout.
+Future<bool> settleDependent(
+  RejectedWrites rejected,
+  SentWrite sent,
+  DependentWrite change,
+) async {
+  final bool creates = sent.op == WriteOp.create;
+  final void Function(FirebaseException) report = rejected.reporter(
+    change.refused,
+    creates: creates ? sent.id : null,
+    changes: creates ? null : sent.id,
+  );
+  try {
+    if (isHouseholdShelfPath(sent.collection)) {
+      return await settleWrite(sent.done, onRejectedLater: report);
+    }
+    await rejected.settle(sent, change.refused);
+    return true;
+  } on FirebaseException catch (e, stack) {
+    reportError(e, stack, context: 'while writing a child you cook for');
+    report(e);
+    return false;
   }
 }
 

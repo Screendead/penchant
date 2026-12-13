@@ -16,6 +16,8 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/tell_coach.dart';
+import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/food_budget_provider.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -396,6 +398,7 @@ class PlannedMealRow extends StatelessWidget {
                     ),
                     Text(meal.name, style: foodTitle(context)),
                     Text(detail, style: foodSmall(context)),
+                    ChildPortions(meal: meal),
                   ],
                 ),
               ),
@@ -461,6 +464,37 @@ class _Links extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Who among the children eats [meal], and how much: "Robin: ¼ serving".
+/// Nothing while the children have not loaded, or none eat it.
+class ChildPortions extends ConsumerWidget {
+  const ChildPortions({super.key, required this.meal});
+
+  final PlannedMeal meal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (meal.children.isEmpty) return const SizedBox.shrink();
+    final Map<String, String> names = <String, String>{
+      for (final LoggedDependent d
+          in ref.watch(dependentsProvider).value ?? const <LoggedDependent>[])
+        d.id: d.entry.name,
+    };
+    final List<String> parts = <String>[
+      for (final MapEntry<String, double> e in meal.children.entries)
+        if (names[e.key] case final String name)
+          '$name: ${quarterWords(e.value)} '
+              '${e.value > 1 ? 'servings' : 'serving'}',
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Text(
+      '${meal.childOnly ? 'Only the children · ' : ''}${parts.join(' · ')}',
+      style: foodSmall(
+        context,
+      ).copyWith(color: TrainColors.of(context).accent.ink),
     );
   }
 }

@@ -72,14 +72,14 @@ enum PlantDrink {
 }
 
 /// What the child eats now.
-enum Texture {
+enum FoodTexture {
   smooth,
   mashed,
   soft,
   family;
 
-  static Texture? read(Object? v) =>
-      values.where((Texture t) => t.name == v).firstOrNull;
+  static FoodTexture? read(Object? v) =>
+      values.where((FoodTexture t) => t.name == v).firstOrNull;
 }
 
 abstract final class DependentBounds {
@@ -256,7 +256,7 @@ class Dependent {
   final LadderStep? ladder;
   final MainMilk? mainMilk;
   final List<String> supplements;
-  final Texture? texture;
+  final FoodTexture? texture;
   final String? dislikes;
 
   /// What their clinician said, in the parent's words.
@@ -388,7 +388,7 @@ class Dependent {
     final MayContain? mayContain = MayContain.read(json['mayContain']);
     final LadderStep? ladder = LadderStep.fromJson(json['ladder']);
     final MainMilk? milk = MainMilk.fromJson(json['mainMilk']);
-    final Texture? texture = Texture.read(json['texture']);
+    final FoodTexture? texture = FoodTexture.read(json['texture']);
     final String? dislikes = _text(json['dislikes'], DependentBounds.dislikes);
     final String? notes = _text(json['notes'], DependentBounds.notes);
     bool bad(String key, Object? read) => json[key] != null && read == null;
