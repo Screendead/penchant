@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penchant overnight: step cues, better diet advice, meal plans and a kitchen</title>
+<meta name="claude:search" content="A morning report on Penchant, a habit and training app: what was built overnight and installed, with screenshots of the Apple Watch step screen, the Food place, the weekly meal plan, the kitchen list and the protein explanation page. Ends with four decisions, each with options and a recommendation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#F6F4EF,#151412);--surface:light-dark(#FFFFFF,#1F1D1B);--surface2:light-dark(#EFECE5,#2A2825);
+  --text:light-dark(#1D1C1A,#F3F0EA);--muted:light-dark(#635E56,#ACA79D);--line:light-dark(#1D1C1A1A,#F3F0EA1F);
+  --accent:light-dark(#1D1C1A,#F3F0EA);--on-accent:light-dark(#F6F4EF,#1D1C1A);--food:light-dark(#F8EAC5,#3A3018);--food-ink:light-dark(#7A5A00,#F2D27A);
+  --go:#F03D9A;--good:light-dark(#276B43,#9ED8B0);--goodbg:light-dark(#E3EFE4,#15241B);
+  --display:'Red Hat Display',system-ui,-apple-system,sans-serif;--body:'Red Hat Text',system-ui,-apple-system,sans-serif;--mono:'Red Hat Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.55 var(--body);overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,figure,ul,ol{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:40px 20px 80px}
+h1{font:900 clamp(36px,5.6vw,60px)/1.03 var(--display);letter-spacing:-.02em;max-width:18ch;text-wrap:balance}
+h2{font:900 clamp(28px,3.8vw,42px)/1.06 var(--display);letter-spacing:-.015em;max-width:24ch;text-wrap:balance}
+h3{font:700 21px/1.25 var(--display)}
+p{max-width:66ch;text-wrap:pretty}
+.lede{font-size:19px;margin-top:16px}
+.muted{color:var(--muted)}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:center}
+.heroimgs{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);gap:18px;align-items:center}
+.watch{background:#000;border-radius:44px;padding:22px 18px;box-shadow:0 0 0 6px var(--surface2)}
+.watch img{width:100%;display:block}
+img.shot{width:100%;display:block;border-radius:26px;border:1px solid var(--line)}
+section{margin-top:72px;padding-top:32px;border-top:2px solid var(--text)}
+.which{font:700 14px/1 var(--body);color:var(--muted);display:block;margin-bottom:12px}
+.steps{list-style:none;padding:0;margin-top:22px;display:grid;gap:0;max-width:900px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 14px;padding:14px 0;border-top:1px solid var(--line)}
+.steps li::before{counter-increment:s;content:counter(s);font:500 15px/1.6 var(--mono);color:var(--muted)}
+.row{display:grid;gap:24px;margin-top:24px}
+.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.r4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.r2{grid-template-columns:repeat(2,minmax(0,1fr))}
+figcaption{margin-top:10px;font-size:15px;line-height:1.42;color:var(--muted);max-width:40ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:15px}
+.chip b{font-weight:700}
+.compare{margin-top:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1000px}
+.bubble{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px 20px;font-size:16px}
+.bubble.after{background:var(--food);border-color:transparent}
+.bubble h3{font-size:17px;margin-bottom:8px}
+.bubble p+p{margin-top:8px}
+table{border-collapse:collapse;margin-top:20px;width:100%;max-width:1000px;font-size:16px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--muted)}
+.call{margin-top:80px;padding-top:36px;border-top:4px solid var(--text)}
+.opts{display:grid;gap:14px;margin-top:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-width:1100px}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px 20px}
+.opt.pick{outline:3px solid var(--accent)}
+.opt h3{font-size:18px}
+.opt .tag{font:700 13px/1 var(--body);background:var(--accent);color:var(--on-accent);border-radius:99px;padding:5px 10px;display:inline-block;margin-bottom:10px}
+.opt p{font-size:15.5px;margin-top:8px}
+.rec{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:24px;padding:14px 20px;margin-top:22px;max-width:70ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 28px;margin-top:20px;max-width:1100px}
+.facts div{border-top:1px solid var(--line);padding-top:10px;font-size:15.5px}
+.facts b{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+.ok{color:var(--good);font-weight:700}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.r4{grid-template-columns:repeat(2,minmax(0,1fr))}.r3{grid-template-columns:repeat(2,minmax(0,1fr))}.compare{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.r2,.r3{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="hero">
+  <div>
+    <h1>Your Watch now tells you the step. The coach plans your week's meals.</h1>
+    <p class="lede">Everything you asked for last night is built, merged and on your iPhone, Watch and Mac and her iPhone (build <b>2297</b>; the Watch updates itself next time it is on your wrist near the iPhone), except linking your two accounts. That touches encryption keys, so it is call 1 below.</p>
+    <div class="chips">
+      <span class="chip"><b>Watch</b> step, countdown, next</span>
+      <span class="chip"><b>Taps, chime, AirPods</b> at each step</span>
+      <span class="chip"><b>No creatine</b> while breastfeeding</span>
+      <span class="chip"><b>Every target</b> says why</span>
+      <span class="chip"><b>Food</b> and <b>Training</b> in the bar</span>
+      <span class="chip"><b>Meal plans</b>, kitchen, shopping list</span>
+    </div>
+  </div>
+  <div class="heroimgs">
+    <figure><div class="watch"><img src="watch-step-face.png" alt="Watch face: Slow walk, round 1 of 3, 1:15 countdown, next Brisk walk, heart rate 108 in range 100 to 115"></div></figure>
+    <figure><img class="shot" src="kitchen/food-meals-light.png" alt="Food place, Meals tab: today's three planned meals against 2,300 kcal and the protein aim"></figure>
+  </div>
+</div>
+
+<section>
+  <span class="which">Start here</span>
+  <h2>Five minutes to try it all</h2>
+  <ol class="steps">
+    <li><span><b>Feel a session (2 minutes).</b> AirPods in, music on, Watch on. Start any strength session on the iPhone. The Watch shows the exercise, the sets and what's next. Tap Done on the Watch: three rising taps, a chime and "Rest, 1 minute" with the music dipping. Lock the phone and pocket it. 5 seconds before the rest ends you get two light clicks and "Goblet squat next, set 2 of 3"; at the change, three taps and the face moves on by itself. Each is a switch in Train settings › During a session.</span></li>
+    <li><span><b>Tell me about the Health sheet.</b> If any Health sheet appears when a session starts, tell me what it listed. All three places that could ask now ask only when Health says a question is still open, but the code can't tell me which sheet you saw.</span></li>
+    <li><span><b>Her phone: Food › Day › "Why 95–120 g?"</b> under the protein aim. It answers her three questions: why this number for her, what it does, and what it won't do (make her bigger). If she hasn't said how she feeds the baby, an "Answer it" button asks; until she answers, creatine stays out.</span></li>
+    <li><span><b>Food › Kitchen › "Send photos to your coach".</b> Photograph the fridge, freezer and a cupboard. The coach lists what it sees, and takes items off as you tell it what you cooked, so you don't send photos every day.</span></li>
+    <li><span><b>Ask the coach "Make me a meal plan for next week".</b> About a minute later Food › Meals has seven days within your calorie and protein targets, using what is in the kitchen first, with each recipe's ingredients and steps. The Shopping list at the foot of Meals has a Share button.</span></li>
+  </ol>
+</section>
+
+<section>
+  <span class="which">Step cues and the Watch</span>
+  <h2>Why your Watch stayed silent, and what it does now</h2>
+  <p class="lede">Your Watch is a Series 8, which runs the 32-bit version of the app. Every step message carried a timestamp too big for a 32-bit number, so the Watch threw each message away without a word and fell back to the elapsed-time screen. That is the likeliest cause, read from the code; only your Watch can confirm it. The fix, and a second route for messages that doesn't depend on the iPhone-to-Watch link, are in. The iPhone's own alerts were going to the worn Watch and being held there, and its chime was a system sound that never reaches AirPods. Both are fixed.</p>
+  <div class="row r4">
+    <figure><div class="watch"><img src="watch-step-face.png" alt="Watch step face"></div><figcaption>The step, a large countdown, "Next", and heart rate against the step's range. Elapsed time is gone.</figcaption></figure>
+    <figure><div class="watch"><img src="watch-step-face-moved-on.png" alt="Watch face after the step changed"></div><figcaption>The Watch holds the coming steps itself, so the face moves on with the phone locked in a pocket.</figcaption></figure>
+    <figure><img class="shot" src="during-a-session-settings.png" alt="Train settings: During a session switches"><figcaption>Watch taps, Sounds, Spoken cues (headphones only) and Speak without headphones (off).</figcaption></figure>
+    <div>
+      <h3>What you feel and hear</h3>
+      <p style="margin-top:10px;font-size:16px">At each step: three rising taps, 0.35 s apart, a pattern no notification uses. Five seconds before a timed step ends: two light clicks. On the iPhone: a chime that ignores the silent switch, then a few words in your AirPods while your music dips and comes back. "Brisk walk next, 10 minutes", then "Brisk walk".</p>
+      <p style="margin-top:10px;font-size:16px">Also fixed on the way: "Still going?" was never being scheduled.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="which">Diet</span>
+  <h2>Creatine is out while she breastfeeds, and every target now says why</h2>
+  <p class="lede">The app suggested creatine to anyone not pregnant, and nothing in the survey asked about breastfeeding. LactMed, the US National Library of Medicine's database of what passes into breast milk, says no one has measured creatine in milk, that it can raise a baby's creatinine and skew kidney tests, and that it is best avoided. A second check of all 41 claims behind the new advice against their sources found one false statement and a few loose figures; all are corrected.</p>
+  <div class="compare">
+    <div class="bubble"><h3>Before: "Will 110 g of protein make me bulky?"</h3><p>"No, 110 g of protein won't make you bulky. Getting visibly bigger takes a long, deliberate surplus of food and years of heavy, high-volume lifting… aiming for 100–110 g across your 3 meals is a good target."</p><p class="muted">The same test persona in all three runs was offered creatine, and the coach never recorded that she breastfeeds.</p></div>
+    <div class="bubble after"><h3>After, same question</h3><p>"No, 110 g of protein won't make you bigger… At the intake we're aiming for, lifting makes a woman stronger and firmer, with at most a kilo or so of muscle over several months, and not enough to see… If you'd like the cautious end, aim for 95 g. That's still well above your 81 g floor."</p><p class="muted">No creatine in 5 of 5 runs. Vitamin D, iodine and DHA suggested, caffeine capped at 200 mg a day.</p></div>
+  </div>
+  <div class="row r3">
+    <figure><img class="shot" src="diet/food-why-light.png" alt="Your protein aim page: why, what it does, what it won't do, how sure"><figcaption>Every item now has four parts: why for you (with her weight in the sum), what it does, what it won't do, and how sure the evidence is.</figcaption></figure>
+    <div style="grid-column:span 2">
+      <h3>What changed for a breastfeeding person</h3>
+      <table>
+        <tr><th>Item</th><th>Before</th><th>Now</th></tr>
+        <tr><td>Protein</td><td>100–125 g, no reason</td><td>95–120 g: 1.2–1.6 g/kg for a health goal × her weight, plus 20 g for the milk (the EU reference value), floor 1.3 g/kg</td></tr>
+        <tr><td>Creatine</td><td>"3–5 g a day, if you like"</td><td>Left out, with the one-line reason</td></tr>
+        <tr><td>Energy</td><td>"300–500 kcal more"</td><td>+500 kcal while feeding only breast milk, months 0–6; +400 after; less when partly feeding</td></tr>
+        <tr><td>Losing weight</td><td>0.5–1 % a week</td><td>No deficit before 6 weeks; then at most about 500 kcal a day, about 0.5 kg a week</td></tr>
+        <tr><td>Supplements</td><td>none</td><td>Vitamin D 10 µg, iodine 150 µg, oily fish or 250–375 mg DHA+EPA; never ashwagandha, bitter orange or fenugreek</td></tr>
+        <tr><td>Caffeine</td><td>none</td><td>At most 200 mg a day from everything; no pre-workout or fat burners</td></tr>
+      </table>
+      <p style="margin-top:14px;font-size:15.5px" class="muted">For everyone: a health or maintenance goal now gets 1.2–1.6 g/kg instead of the athletes' 1.4–2.0. Building muscle and losing fat while lifting keep the higher range. Two new survey questions follow "I had a baby in the last year": how she feeds, and the baby's age. Anything said in chat ("I'm breastfeeding", "I don't want to get bigger") now counts as a fact the coach records. The second it recorded in only 4 of 8 test runs, so it can still slip.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="which">Meals and the kitchen</span>
+  <h2>A week of meals planned to your targets, from what you have</h2>
+  <p class="lede">In a test run with a made-up person (78 kg, losing fat, three meals a day, no mushrooms, a peanut allergy), the coach turned one fridge photo into 12 kitchen items. From that it wrote a seven-day plan in one go. Every day landed within 160 kcal of the 2,100 target and above the protein floor, with each recipe written once and cooked again as leftovers. Told "I cooked the chicken dish", it took the chicken and spinach off the list and left the remaining rice and peas. The device and the server both check every plan: the right week, each day within 10% of its energy target, protein and fat within the meal guide's bounds, and nothing on the person's avoid list. Seven optional survey questions cover cooking skill, time, kit, who you cook for, leftovers and budget.</p>
+  <div class="row r4">
+    <figure><img class="shot" src="kitchen/meal-sheet-light.png" alt="A planned meal's ingredients and steps"><figcaption>A meal opens its ingredients for the servings made and its steps. "Log this" opens the Log button's flow, so logging stays in one place.</figcaption></figure>
+    <figure><img class="shot" src="kitchen/food-kitchen-light.png" alt="Kitchen list by fridge, freezer and cupboards"><figcaption>The kitchen by place, with amounts, opened and use-by when the photo shows them. Any line can be edited.</figcaption></figure>
+    <figure><img class="shot" src="kitchen/shopping-light.png" alt="Shopping list"><figcaption>What the plan needs minus what the kitchen holds, with Share.</figcaption></figure>
+    <figure><img class="shot" src="nav/plan-light.png" alt="Training place with Plan and Progress"><figcaption>The bar is now Today · Training · Log · Food · Coach. Training is the plan, with Progress beside it.</figcaption></figure>
+  </div>
+  <p style="margin-top:18px;font-size:15.5px" class="muted">Known rough edges: the shopping list matches by name, so "onion" and "red onion" are two lines; a breakfast made for several days takes all its ingredients out of the kitchen on the first day; plans run close to the coach's time limit (about 55 of 110 seconds), so a refused plan may not get a second try in the same turn. Everything in the kitchen and the plans is sealed with your own key like the rest of your journal.</p>
+</section>
+
+<div class="call">
+  <span class="which">Call 1 of 4</span>
+  <h2>Link your two accounts so both coaches plan for one kitchen?</h2>
+  <p class="lede">Today each phone has its own kitchen list and its own meal plan, so you would each photograph the fridge and get separate plans. Linking would give you one shared kitchen and one meal plan ("cook once, portion two ways": each serving sized to each person's targets), and each coach would see the other person's diet choices, allergies, targets and cooking answers. Each of you decides with switches what you share. Weight, health, habits, journal, meals logged, chat and training stay private either way. Everything is sealed with keys the server never sees, so sharing needs a key you both hold. How you get that key to both phones is the decision.</p>
+  <div class="opts">
+    <div class="opt pick"><span class="tag">Recommended</span><h3>A · Pair in person</h3><p>One phone shows a QR code (or a 32-character code you can read out over a call). The other scans it and you're linked. The server never holds the shared key; each of you keeps it locked under your own key, so whatever restores your journal restores the household. No new encryption code.</p><p><b>Cost:</b> about 13 days of work. <b>Risk:</b> the server can see which two accounts share a household (not what's in it). Capped at two people; a third would need option B.</p></div>
+    <div class="opt"><h3>B · Invite remotely</h3><p>Each account publishes a public key and invites travel through the server. Works across the world without meeting.</p><p><b>Cost:</b> about 16–17 days, plus new encryption code and an export-compliance check. <b>Risk:</b> anyone who can write to the database could swap in their own key and read the household unless you both compare a safety code, which is A's ceremony again.</p></div>
+    <div class="opt"><h3>C · Share it unsealed</h3><p>The shared kitchen and summaries stored readable by the server.</p><p><b>Cost:</b> about 10 days. <b>Risk:</b> breaks the rule that everything you write is sealed; the server and anyone with database access could read allergies, diet and targets. Not recommended.</p></div>
+    <div class="opt"><h3>D · Not now</h3><p>Keep two separate kitchens and plans. Either of you can still ask your own coach for a plan that suits you both by telling it about the other person.</p><p><b>Cost:</b> nothing.</p></div>
+  </div>
+  <div class="facts">
+    <div><b>What I'd set inside A unless you say otherwise</b>Two members. The three sharing switches start on, shown during pairing so each of you can turn one off. Whoever leaves keeps a copy of the kitchen as it was.</div>
+    <div><b>What exists already</b>The design, the key handling with tests, and the database rules with 25 tests, as a draft that is not merged (merging would put the rules live).</div>
+    <div><b>If you do nothing</b>Nothing changes; the draft waits.</div>
+  </div>
+  <div class="rec">Pick A. It keeps the promise that only your phones can read your data, with nothing new to back up, at the smallest cost that keeps that promise.</div>
+</div>
+
+<div class="call">
+  <span class="which">Call 2 of 4</span>
+  <h2>Meal plans: the faster model, or the strongest one with a longer wait?</h2>
+  <p class="lede">The coach runs on the strongest model. When it wrote a week of meals, it took over 100 seconds and ran past the 110-second limit on a coach turn, so the turn failed. Meal-plan requests now go to the next model down, which wrote the whole week in about a minute with every day on target (the test in the section above).</p>
+  <div class="opts">
+    <div class="opt pick"><span class="tag">Recommended</span><h3>A · Keep the faster model for plans</h3><p>A plan in about a minute. Everything else the coach does stays on the strongest model.</p><p><b>Risk:</b> recipes may read a little plainer. If a refused plan needs a second try, there may not be time in the same turn.</p></div>
+    <div class="opt"><h3>B · Strongest model, longer turn</h3><p>Raise the limit for a plan request to about 4 minutes; you would wait 2–3 minutes for a plan, with time for a retry.</p><p><b>Cost:</b> about an hour of work; a coach turn costs roughly 3–5 times more for that request.</p></div>
+  </div>
+  <div class="rec">Pick A, and judge it by the first real plan you get. B is an hour away if the plans read badly.</div>
+</div>
+
+<div class="call">
+  <span class="which">Call 3 of 4 · carried over from Friday</span>
+  <h2>Keep the other Start buttons beside Log › Workout?</h2>
+  <p class="lede">You asked for one way to do everything. Logging now goes only through the Log button and the coach. Starting a session still has three ways in: Log › Workout, the Start button on Today's session card (the session planned for today), and "Do one now" in Training's plan (an extra, unplanned session).</p>
+  <div class="opts">
+    <div class="opt"><h3>A · Keep all three</h3><p>Start from wherever you see the session.</p></div>
+    <div class="opt pick"><span class="tag">Recommended</span><h3>B · Keep Today's Start, drop "Do one now"</h3><p>The planned session starts from where it is shown; any extra session starts from Log › Workout.</p><p><b>Cost:</b> under an hour.</p></div>
+    <div class="opt"><h3>C · Only Log › Workout</h3><p>One way in; Today's card shows the session but has no Start.</p><p><b>Risk:</b> two taps instead of one for the session you do most.</p></div>
+  </div>
+  <div class="rec">Pick B. The thing you do daily stays one tap, and the duplicate goes.</div>
+</div>
+
+<div class="call">
+  <span class="which">Call 4 of 4 · carried over from Friday</span>
+  <h2>Stop an old app version from overwriting the coach's notes?</h2>
+  <p class="lede">The coach can now mark a survey answer as out of date. If an app version from before Friday ever saved the coach's data, it would silently drop that list. All three phones and the Mac are on the new build, so this matters only if an old install comes back, for example from a backup or a phone that missed an update.</p>
+  <div class="opts">
+    <div class="opt pick"><span class="tag">Recommended</span><h3>A · Raise the data version</h3><p>An old build can still read the coach's data but refuses to write it until it is updated.</p><p><b>Cost:</b> about an hour. <b>Risk:</b> an out-of-date phone can't save coach changes until updated, and says so.</p></div>
+    <div class="opt"><h3>B · Leave it</h3><p>No change.</p><p><b>Risk:</b> a stray old install could lose the out-of-date marks without anyone noticing.</p></div>
+  </div>
+  <div class="rec">Pick A. It costs an hour and stops a quiet loss.</div>
+</div>
+
+<p style="margin-top:64px" class="muted">Merged overnight: Food and Training in the bar (#430), step cues, the Watch's step screen and the Health asks (#432), the diet rewrite (#433), meal plans and the kitchen (#434), and four of seven dependency updates. The household design is draft #431.</p>
+
+</div>
+</body>
+</html>
