@@ -15,7 +15,7 @@ const String householdInvitesCollection = 'householdInvites';
 
 /// The shared collections under `households/{hid}`. Each document holds one
 /// file envelope under the household key and a plaintext `rev`.
-enum HouseholdShelf { kitchenItems, mealPlans }
+enum HouseholdShelf { kitchenItems, mealPlans, dependents }
 
 /// `households/{hid}/kitchenItems`: the collection part of a household
 /// document's seal context, so an envelope opens only at its own path.

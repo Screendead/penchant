@@ -691,6 +691,7 @@ String exportJson(AccountData data, DateTime exportedAt) {
     kitchenItemsCollection: documents(data.kitchenItems),
     mealPlansCollection: documents(data.mealPlans),
     foodSpendCollection: documents(data.foodSpend),
+    dependentsCollection: documents(data.dependents),
     'coachPhotos': documents(<StoredDocument>[
       for (final StoredDocument photo in data.coachPhotos)
         (

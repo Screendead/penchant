@@ -206,6 +206,11 @@ function planShapeHint(a) {
       if (isObject(m) && m.childOnly !== undefined && !childPartsRead(m)) return `${name} on ${day}: childOnly: true goes with children and no portions`;
       if (isObject(m) && m.leftover != null && m.cook !== undefined) return `${name} on ${day}: a leftover takes no cook`;
       if (isObject(m) && m.cook !== undefined && !COOKS.includes(m.cook)) return `${name} on ${day}: cook is you, partner or both`;
+      const odd = isObject(m) && Array.isArray(m.ingredients) ? m.ingredients.find((i) => !ingredientReads(i)) : null;
+      if (odd != null) {
+        return `${name} on ${day}: ingredient ${isObject(odd) && typeof odd.name === 'string' ? odd.name : 'one'} is {name, amount above 0 to ` +
+          `${MAX_INGREDIENT}, unit g, ml, item, tsp or tbsp} and nothing else`;
+      }
       if (isObject(m) && m.per !== undefined && figuresRead(m.per) == null) {
         return `${name} on ${day}: per is all five of kcal, proteinG, carbG, fatG and fibreG, each within its bound`;
       }

@@ -156,6 +156,10 @@ const String kitchenItemsCollection = 'kitchenItems';
 /// (lib/train/kitchen/meal_plan_store.dart).
 const String mealPlansCollection = 'mealPlans';
 
+/// The children a household cooks for: each document one file envelope of
+/// a child's JSON (lib/train/kitchen/dependent_store.dart).
+const String dependentsCollection = 'dependents';
+
 /// Food shops: each document one file envelope of a shop's total and what
 /// goes with it (lib/train/food/spend/food_spend_store.dart).
 const String foodSpendCollection = 'foodSpend';
@@ -173,6 +177,7 @@ const Set<String> fileEnvelopeCollections = <String>{
   kitchenItemsCollection,
   mealPlansCollection,
   foodSpendCollection,
+  dependentsCollection,
 };
 
 /// The decoded JSON in a file envelope sealed for [context].

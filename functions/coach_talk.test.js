@@ -1441,7 +1441,7 @@ test('children reach the server only from an app with train9, as age in months a
   assert.equal(talk.validInput(partner), null);
   assert.ok(talk.validInput({ ...partner, caps: T9 }));
   const stored = seven({ caps: T8 });
-  stored.kitchen.plans = [{ ...childPlan(), type: undefined }];
+  stored.kitchen.plans = [JSON.parse(JSON.stringify(childPlan()))];
   delete stored.kitchen.plans[0].type;
   delete stored.kitchen.plans[0].why;
   for (const d of stored.kitchen.plans[0].days) for (const m of d.meals) delete m.steps && delete m.minutes;
@@ -1499,4 +1499,11 @@ test('the words that refuse a child\'s meal are the fixture\'s, which the device
   assert.equal(c.childRefusal('Egg noodles', { ageMonths: 72, allergies: [{ name: 'egg' }] })?.[0], 'child_allergen');
   assert.equal(c.childRefusal('Sesame bagel', { ageMonths: 72, allergies: [{ name: 'sesame', aliases: ['tahini'] }] })?.[0], 'child_allergen');
   assert.equal(c.childRefusal('Hummus with tahini', { ageMonths: 72, allergies: [{ name: 'sesame', aliases: ['tahini'] }] })?.[0], 'child_allergen');
+});
+
+test('a plan refused for an ingredient\'s shape names the ingredient', () => {
+  const { planShapeHint } = require('./coach/kitchen.js');
+  const odd = JSON.parse(JSON.stringify(childPlan()));
+  odd.days[0].meals[1].ingredients[0] = { name: 'Chicken thighs', amount: 600, tbsp: 0, unit: 'g' };
+  assert.match(planShapeHint(odd), /^Chicken, rice and peas on 2026-12-14: ingredient Chicken thighs is \{name, amount above 0 to 5000/);
 });
