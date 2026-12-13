@@ -372,11 +372,14 @@ Future<void> swipeToDelete(WidgetTester tester, Finder entry) async {
 }
 
 // Closes a page opened from the menu with its back button, back to Today.
-// Back to Today, through Settings when the page was opened from there.
+// Back to Today, through Settings when the page was opened from there. Each
+// Back is waited for until it can be hit: right after a write, something
+// covers it for a moment.
 Future<void> closeMenuPage(WidgetTester tester) async {
-  final Finder back = find.byTooltip('Back').hitTestable();
+  final Finder back = find.byTooltip('Back');
   while (back.evaluate().isNotEmpty) {
-    await tap(tester, back.first);
+    await pumpUntil(tester, back.hitTestable());
+    await tap(tester, back.hitTestable().first);
     await pumpFor(tester, const Duration(milliseconds: 700));
   }
   await pumpUntil(tester, find.byTooltip('Back'), present: false);

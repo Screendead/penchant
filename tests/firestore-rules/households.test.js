@@ -685,7 +685,7 @@ describe('households: shared settings', () => {
     await assertFails(setDoc(settings(as('carol'), 'broughtIn'), born()));
   });
 
-  // A move to a fresh key and the bring-in read the whole shelf.
+  // Moving to a fresh key, dissolving, backup and the bring-in list every shelf.
   it('a member lists them; an outsider does not', async () => {
     await seedHousehold({ members: ['alice', 'bob'] });
     await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));
