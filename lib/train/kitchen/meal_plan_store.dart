@@ -246,6 +246,10 @@ Future<bool> settleTicks(RejectedWrites rejected, SentWrite sent) async {
     changes: sent.id,
   );
   try {
+    // The queued-write journal reconciles personal collections only.
+    if (isHouseholdShelfPath(sent.collection)) {
+      return await settleWrite(sent.done, onRejectedLater: report);
+    }
     await rejected.settle(sent, ticksRefused);
     return true;
   } on FirebaseException catch (e, stack) {

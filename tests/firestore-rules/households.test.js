@@ -436,6 +436,49 @@ describe('households: one kitchen, two coaches', () => {
     await assertSucceeds(plan('2026-12-14'));
     await assertFails(plan('next-week'));
   });
+
+  // docs/fitness/coach-kitchen.md, "Ticks": a tick is a plain update, so it
+  // queues offline as a transaction cannot.
+  it("a shopping tick changes the plan's sealed ticks alone, with no rev bump", async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    const week = '2026-12-14';
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'households', HID, 'mealPlans', week), {
+        sealed: envelope,
+        rev: 1,
+        createdAt,
+        updatedAt: createdAt,
+      });
+    });
+    const plan = (uid) => doc(as(uid), 'households', HID, 'mealPlans', week);
+    const ticks = (n) => Bytes.fromUint8Array(new Uint8Array(n).fill(2));
+    await assertSucceeds(updateDoc(plan('bob'), { ticks: ticks(29 + 64) }));
+    assert.equal((await getDoc(plan('bob'))).data().rev, 1);
+    await assertSucceeds(updateDoc(plan('alice'), { ticks: ticks(65536 + 29) }));
+    // The plan's next write still raises rev from 1, keeping the ticks.
+    await assertSucceeds(
+      updateDoc(plan('alice'), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(plan('bob'), { ticks: ticks(65536 + 30) }));
+    await assertFails(updateDoc(plan('bob'), { ticks: ticks(29) }));
+    await assertFails(updateDoc(plan('bob'), { ticks: 'milk, eggs' }));
+    await assertFails(updateDoc(plan('bob'), { ticks: ticks(64), rev: 3 }));
+    await assertFails(updateDoc(plan('bob'), { ticks: ticks(64), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(plan('carol'), { ticks: ticks(64) }));
+    await assertFails(
+      setDoc(doc(as('bob'), 'households', HID, 'mealPlans', '2026-12-21'), {
+        sealed: envelope,
+        rev: 1,
+        createdAt,
+        updatedAt: serverTimestamp(),
+        ticks: ticks(64),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(as('bob'), 'households', HID, 'kitchenItems', 'item1'), { ticks: ticks(64) }),
+    );
+    assert.equal((await getDoc(plan('alice'))).data().rev, 2);
+  });
 });
 
 // The paths lib/household/household_remote.dart takes beyond pairing.

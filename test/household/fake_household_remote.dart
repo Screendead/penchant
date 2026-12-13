@@ -19,6 +19,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
 
   final Map<String, HouseholdRecord> households = <String, HouseholdRecord>{};
   final Map<String, Uint8List> wraps = <String, Uint8List>{};
+
   /// Every summary document, by `hid/uid`.
   final Map<String, SealedRecord> summaryRecords = <String, SealedRecord>{};
 
@@ -34,6 +35,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
       createdAt: now(),
     );
   }
+
   final Map<String, InviteRecord> invites = <String, InviteRecord>{};
   final Map<String, Map<String, SealedRecord>> shelves =
       <String, Map<String, SealedRecord>>{};
@@ -299,6 +301,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
             rev: rev,
             sealed: sealed,
             createdAt: read?.createdAt ?? createdAt,
+            ticks: read?.ticks,
           );
           _notify();
           return rev;
@@ -350,6 +353,7 @@ class FakeHouseholdRemote implements HouseholdRemote {
               rev: rev,
               sealed: sealed,
               createdAt: had?.createdAt ?? createdAt,
+              ticks: had?.ticks,
             );
             revs[e.key] = rev;
         }
@@ -367,6 +371,32 @@ class FakeHouseholdRemote implements HouseholdRemote {
         if (e.key.startsWith('$hid/')) e.key.substring(hid.length + 1): e.value,
     },
   );
+
+  /// As the rules: a member's update of an existing plan's `ticks` alone,
+  /// bounded, leaving `rev` as it is.
+  @override
+  Future<void> putTicks(String hid, String id, Uint8List ticks) async {
+    _member(hid);
+    final Map<String, SealedRecord> plans = shelf(
+      hid,
+      HouseholdShelf.mealPlans,
+    );
+    final SealedRecord? had = plans[id];
+    if (had == null) {
+      throw FirebaseException(plugin: 'fake', code: 'not-found');
+    }
+    if (ticks.length <= 29 || ticks.length > 65536 + 29) {
+      throw _denied('ticks size');
+    }
+    plans[id] = SealedRecord(
+      id: id,
+      rev: had.rev,
+      sealed: had.sealed,
+      createdAt: had.createdAt,
+      ticks: ticks,
+    );
+    _notify();
+  }
 
   /// Every summary written, in order, by `hid/uid`.
   final List<String> summaryWrites = <String>[];

@@ -129,6 +129,21 @@ void main() {
     });
   }
 
+  test("a household plan's ticks change alone", () {
+    final String household = block('match /households/{hid}');
+    final String plans = household.substring(
+      household.indexOf('match /mealPlans/{weekStart}'),
+    );
+    final String update = plans.substring(plans.indexOf('allow update'));
+    expect(
+      planTicksFields(bytes).keys.toSet(),
+      listAfter(
+        update.substring(update.indexOf('||')),
+        'changedKeys().hasOnly(',
+      ),
+    );
+  });
+
   test("a member's summary", () {
     final String household = block('match /households/{hid}');
     final String inner = household.substring(

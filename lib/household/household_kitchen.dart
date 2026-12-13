@@ -15,11 +15,15 @@
 // copy use HouseholdService.changeKitchenItem and changeMealPlan instead.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
+import 'package:tracker/data/sealed.dart';
+import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
@@ -200,7 +204,27 @@ class HouseholdMealPlanStore implements MealPlanStore {
       id: r.id,
       createdAt: r.createdAt ?? plan.weekStart,
       rev: r.rev,
+      storedTicks: await _ticks(r),
     );
+  }
+
+  String _ticksContext(String id) => '${sealContext(_path, id)}/$ticksField';
+
+  Future<ShoppingTicks?> _ticks(SealedRecord r) async {
+    final Uint8List? envelope = r.ticks;
+    if (envelope == null) return null;
+    try {
+      return ShoppingTicks.fromJson(
+        await openStateFile(
+          household.sealer,
+          envelope,
+          context: _ticksContext(r.id),
+        ),
+      );
+    } on Object catch (e, stack) {
+      reportError(e, stack, context: 'while opening a household plan\'s ticks');
+      return null;
+    }
   }
 
   @override
@@ -239,11 +263,21 @@ class HouseholdMealPlanStore implements MealPlanStore {
     );
   }
 
-  // The household rules let a plan change only with its rev; ticks there
-  // need a ticks-only update that skips the rev (docs/fitness/coach-kitchen.md).
+  // Not a transaction: the rules let `ticks` change alone without the rev,
+  // so the tick queues offline (docs/fitness/coach-kitchen.md, "Ticks").
   @override
-  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) async =>
-      throw const CoachStateRefused('household_ticks');
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) async {
+    final Uint8List envelope = await household.sealer.sealFile(
+      utf8.encode(jsonEncode(ticks.toJson())),
+      context: _ticksContext(planId),
+    );
+    return SentWrite(
+      _remote.putTicks(household.hid, planId, envelope),
+      collection: _path,
+      id: planId,
+      op: WriteOp.update,
+    );
+  }
 }
 
 /// The stores while the household is loading or its key will not open

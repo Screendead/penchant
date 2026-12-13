@@ -73,12 +73,16 @@ class SealedRecord {
     required this.rev,
     required this.sealed,
     required this.createdAt,
+    this.ticks,
   });
 
   final String id;
   final int rev;
   final Uint8List sealed;
   final DateTime? createdAt;
+
+  /// A plan's shopping-list ticks envelope, when it has one.
+  final Uint8List? ticks;
 }
 
 /// What a [HouseholdRemote.change] callback asks for.
@@ -207,6 +211,10 @@ abstract interface class HouseholdRemote {
 
   /// The members' summaries, by uid (`households/{hid}/summaries`).
   Stream<Map<String, SealedRecord>> watchSummaries(String hid);
+
+  /// The shopping list's [ticks] envelope on the plan [id]: a plain update of
+  /// `ticks` alone that leaves `rev` as it is, so it queues offline.
+  Future<void> putTicks(String hid, String id, Uint8List ticks);
 
   /// [uid]'s summary written: created with [exists] false, else only its
   /// envelope changed. A plain write, so it waits offline.
@@ -484,6 +492,10 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
       rev: rev,
       sealed: sealed.bytes,
       createdAt: _time(data?['createdAt']),
+      ticks: switch (data?['ticks']) {
+        final Blob b => b.bytes,
+        _ => null,
+      },
     );
   }
 
@@ -604,6 +616,12 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
   }
 
   @override
+  Future<void> putTicks(String hid, String id, Uint8List ticks) => _shelf(
+    hid,
+    HouseholdShelf.mealPlans,
+  ).doc(id).update(planTicksFields(ticks));
+
+  @override
   Future<void> putSummary(
     String hid,
     String uid,
@@ -665,6 +683,10 @@ Map<String, Object?> shelfUpdateFields(Uint8List sealed, {required int rev}) =>
       'rev': rev,
       'updatedAt': FieldValue.serverTimestamp(),
     };
+
+Map<String, Object?> planTicksFields(Uint8List ticks) => <String, Object?>{
+  'ticks': Blob(ticks),
+};
 
 Map<String, Object?> summaryCreateFields(Uint8List sealed) => <String, Object?>{
   'sealed': Blob(sealed),

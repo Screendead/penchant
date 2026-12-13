@@ -162,11 +162,7 @@ void main() {
       remote
         ..seedSummary('${h.hid}/alice')
         ..seedSummary('${h.hid}/bob');
-      remote.seedSummary('${h.hid}/alice', await summaryOf(
-        h,
-        'alice',
-        'Al',
-      ));
+      remote.seedSummary('${h.hid}/alice', await summaryOf(h, 'alice', 'Al'));
       remote.seedSummary('${h.hid}/bob', await summaryOf(h, 'bob', 'B'));
 
       final List<HouseholdBackup> backups = await accountFor(
@@ -217,13 +213,9 @@ void main() {
         final HouseholdOpen h = await paired();
         await stock(h);
         remote
-        ..seedSummary('${h.hid}/alice')
-        ..seedSummary('${h.hid}/bob');
-        remote.seedSummary('${h.hid}/alice', await summaryOf(
-          h,
-          'alice',
-          'Al',
-        ));
+          ..seedSummary('${h.hid}/alice')
+          ..seedSummary('${h.hid}/bob');
+        remote.seedSummary('${h.hid}/alice', await summaryOf(h, 'alice', 'Al'));
         remote.seedSummary('${h.hid}/bob', await summaryOf(h, 'bob', 'B'));
 
         final HouseholdExport? e = await accountFor(alice).opened('alice');

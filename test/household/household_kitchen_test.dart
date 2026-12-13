@@ -18,6 +18,7 @@ import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 import '../fake_sealer.dart';
@@ -254,6 +255,61 @@ void main() {
         await expectLater(blind.done, throwsA(isA<FirebaseException>()));
       },
     );
+
+    test('a tick is a plain write of the ticks alone: both members read it '
+        'and the plan keeps its rev and its next write', () async {
+      final HouseholdMealPlanStore a = HouseholdMealPlanStore(remote, forAlice);
+      final HouseholdMealPlanStore b = HouseholdMealPlanStore(remote, forBob);
+      final MealPlan week = kitchenPlans().last.plan;
+      await (await a.write(
+        'alice',
+        MealPlanWrite('x', creates: true, plan: week),
+      )).done;
+      final LoggedMealPlan read =
+          (await b.watch('bob', week.weekStart).first).single;
+      final ShoppingTicks ticks = read.ticks.withTick(
+        'eggs|item',
+        const ShopTick(item: 'eggs', added: 6, unit: KitchenUnit.item),
+      );
+
+      final SentWrite sent = await b.writeTicks(read.id, ticks);
+      await sent.done;
+      expect(sent.op, WriteOp.update);
+      expect(isHouseholdShelfPath(sent.collection), isTrue);
+      final SealedRecord stored = remote.shelf(
+        forAlice.hid,
+        HouseholdShelf.mealPlans,
+      )[read.id]!;
+      expect(stored.rev, 1);
+      expect(stored.ticks, isNotNull);
+
+      final LoggedMealPlan seen =
+          (await a.watch('alice', week.weekStart).first).single;
+      expect(seen.ticks.ticked('eggs|item'), isTrue);
+      expect(seen.ticks.lines['eggs|item']!.added, 6);
+
+      // The tick left rev at 1, so Alice's plan from her copy still lands
+      // and keeps the ticks.
+      await (await a.write(
+        'alice',
+        MealPlanWrite(seen.id, creates: false, plan: week, baseRev: seen.rev),
+      )).done;
+      final SealedRecord after = remote.shelf(
+        forAlice.hid,
+        HouseholdShelf.mealPlans,
+      )[read.id]!;
+      expect(after.rev, 2);
+      expect(after.ticks, stored.ticks);
+    });
+
+    test('ticks on a week with no plan are refused', () async {
+      final HouseholdMealPlanStore b = HouseholdMealPlanStore(remote, forBob);
+      final SentWrite sent = await b.writeTicks(
+        '2026-12-14',
+        ShoppingTicks.none(DateTime(2026, 12, 14)),
+      );
+      await expectLater(sent.done, throwsA(isA<FirebaseException>()));
+    });
   });
 
   group('the stores the kitchen providers give', () {

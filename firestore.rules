@@ -625,10 +625,17 @@ service cloud.firestore {
 
       // One week's plan under its Monday, born sealed with the file envelope
       // (at most 256 KiB, as a single-account plan), `rev`-checked as an item
-      // is; `createdAt` is that Monday.
+      // is; `createdAt` is that Monday. The shopping list's ticks (a second
+      // file envelope, at most 64 KiB, only ever added by an update) change
+      // alone and leave `rev` as it is, so a tick is a plain write that
+      // queues offline; two phones ticking offline last-write-win.
       match /mealPlans/{weekStart} {
         function validSealedPlan(sealed) {
           return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
+        }
+
+        function validTicks(ticks) {
+          return ticks is bytes && ticks.size() > 29 && ticks.size() <= 65536 + 29;
         }
 
         allow read, delete: if inHousehold(hid);
@@ -643,10 +650,12 @@ service cloud.firestore {
           && validSealedPlan(request.resource.data.sealed);
 
         allow update: if inHousehold(hid)
-          && changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
-          && request.resource.data.rev == resource.data.rev + 1
-          && request.resource.data.updatedAt == request.time
-          && validSealedPlan(request.resource.data.get('sealed', null));
+          && ((changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
+              && request.resource.data.rev == resource.data.rev + 1
+              && request.resource.data.updatedAt == request.time
+              && validSealedPlan(request.resource.data.get('sealed', null)))
+            || (changedKeys().hasOnly(['ticks'])
+              && validTicks(request.resource.data.get('ticks', null))));
       }
     }
 

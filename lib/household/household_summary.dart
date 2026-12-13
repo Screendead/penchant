@@ -12,7 +12,6 @@ import 'dart:typed_data';
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
-import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_cook.dart';
 import 'package:tracker/household/household_remote.dart';
