@@ -35,7 +35,9 @@ final RegExp _notTheTotal = RegExp(
 );
 
 // 12.34 or 12,34, after an optional currency sign; at most five whole digits.
-final RegExp _money = RegExp(r'(?<![\d.,])[£$€]?\s?(\d{1,5})[.,](\d{2})(?![\d])');
+final RegExp _money = RegExp(
+  r'(?<![\d.,])[£$€]?\s?(\d{1,5})[.,](\d{2})(?![\d])',
+);
 
 List<double> _amounts(String line) => <double>[
   for (final RegExpMatch m in _money.allMatches(line))

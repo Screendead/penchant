@@ -105,7 +105,11 @@ class FoodSpend {
 
 /// A shop as stored: its document and what it holds.
 class LoggedFoodSpend {
-  const LoggedFoodSpend(this.entry, {required this.id, required this.createdAt});
+  const LoggedFoodSpend(
+    this.entry, {
+    required this.id,
+    required this.createdAt,
+  });
 
   final FoodSpend entry;
   final String id;
@@ -164,7 +168,11 @@ List<SpendWeek> spendWeeks(
   }
   return <SpendWeek>[
     for (int i = 0; i < weeks; i++)
-      (weekStart: addDays(first, 7 * i), total: pence[i] / 100, shops: shops[i]),
+      (
+        weekStart: addDays(first, 7 * i),
+        total: pence[i] / 100,
+        shops: shops[i],
+      ),
   ];
 }
 

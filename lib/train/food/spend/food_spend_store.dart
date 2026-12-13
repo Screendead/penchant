@@ -16,7 +16,6 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/providers/signed_in_user.dart';
-import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/train/food/spend/food_spend.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
 import 'package:tracker/writes/rejected_writes.dart';
@@ -176,12 +175,13 @@ Future<bool> settleFoodSpend(
   }
 }
 
-final Provider<FoodSpendStore> foodSpendStoreProvider = Provider<FoodSpendStore>(
-  (Ref ref) => FirestoreFoodSpendStore(
-    FirebaseFirestore.instance,
-    ref.watch(sealerProvider),
-  ),
-);
+final Provider<FoodSpendStore> foodSpendStoreProvider =
+    Provider<FoodSpendStore>(
+      (Ref ref) => FirestoreFoodSpendStore(
+        FirebaseFirestore.instance,
+        ref.watch(sealerProvider),
+      ),
+    );
 
 final foodSpendForUserProvider = StreamProvider.autoDispose
     .family<List<LoggedFoodSpend>, String>(

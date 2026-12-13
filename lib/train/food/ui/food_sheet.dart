@@ -12,6 +12,7 @@ import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart';
+import 'package:tracker/train/food/spend/shop_sheet.dart';
 import 'package:tracker/train/food/ui/count_chips.dart';
 import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/train/food/ui/event_words.dart';
@@ -154,6 +155,10 @@ class FoodSheet extends ConsumerWidget {
     return FoodSheetView(
       onPhoto: () => coach(photo: true),
       onSay: coach,
+      onShop: () {
+        final NavigatorState navigator = Navigator.of(context)..pop();
+        unawaited(showShopSheet(navigator.context));
+      },
       loading: locked || (!saved.hasValue && !saved.hasError),
       foods: byLast(choices),
     );
