@@ -664,6 +664,14 @@ describe('households: shared settings', () => {
     );
   });
 
+  // Moving to a fresh key, dissolving and backup list every shelf.
+  it('a member lists them; an outsider does not', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));
+    await assertSucceeds(getDocs(collection(as('bob'), 'households', HID, 'settings')));
+    await assertFails(getDocs(collection(as('carol'), 'households', HID, 'settings')));
+  });
+
   it('an outsider reads and writes none of them', async () => {
     await seedHousehold({ members: ['alice', 'bob'] });
     await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));
