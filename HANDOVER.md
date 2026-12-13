@@ -1489,7 +1489,9 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
   feeding them under `train9` with hard checks on both sides, and a breastfeeding parent's milk-free meals with calcium
   and iodine targets (#458; `coach-kitchen.md`, "Children"). Open: a household-and-child week does not yet finish in one
   turn (first call 206 to 257 s; a fix about 50 s); the milk ladder stays out of the plan at every step; a personal
-  child is not brought into a household on joining.
+  child and kitchen are brought into a household by themselves on joining or starting (own copies kept;
+  `lib/household/household_bring_in.dart`), so "Bring your kitchen in?" stays skipped: whether to drop that page is
+  Jack's call.
 - **Known gaps:** "don't want to get bigger" recorded in 4 of 8 trial runs; the shopping list matches by name only; a
   multi-day breakfast takes all its ingredients on day one; a plan turn uses about 55 of its 110 s; `fan-food` in
   `test/one_today_render_test.dart` taps an ambiguous "Food" since the bar gained one; the Day tab's date row
