@@ -720,55 +720,87 @@ void main() {
       );
     });
 
-    test('a weigh-in is sealed again for its new id, unchanged', () async {
-      const Map<String, Object?> entry = <String, Object?>{
-        'v': 1,
-        'at': 1796716800000,
-        'kg': 82.4,
-        'waistCm': 90.5,
-        'via': 'sheet',
-      };
-      final Map<String, List<StoredDocument>> stored = await journal();
-      stored['weighIns'] = <StoredDocument>[
-        (
-          id: 'w1',
-          data: <String, dynamic>{
-            'ownerID': _from,
-            'createdAt': _at,
-            'sealed': Blob(
-              await _source.sealFile(
-                utf8.encode(jsonEncode(entry)),
-                context: sealContext('weighIns', 'w1'),
+    // A weigh-in, a kitchen item and a meal plan each keep their time and
+    // content, sealed again for a new id.
+    for (final (String name, Map<String, Object?> entry)
+        in <(String, Map<String, Object?>)>[
+          (
+            'weighIns',
+            <String, Object?>{
+              'v': 1,
+              'at': 1796716800000,
+              'kg': 82.4,
+              'waistCm': 90.5,
+              'via': 'sheet',
+            },
+          ),
+          (
+            'kitchenItems',
+            <String, Object?>{
+              'v': 1,
+              'name': 'Chicken thighs',
+              'place': 'fridge',
+              'amount': 600,
+              'unit': 'g',
+              'at': 1796716800000,
+              'via': 'coach',
+            },
+          ),
+          (
+            'mealPlans',
+            <String, Object?>{
+              'v': 1,
+              'weekStart': '2026-12-14',
+              'kcal': 2300,
+              'days': <Object?>[],
+              'at': 1796716800000,
+            },
+          ),
+        ]) {
+      test('$name: sealed again for its new id, unchanged', () async {
+        final Map<String, List<StoredDocument>> stored = await journal();
+        stored[name] = <StoredDocument>[
+          (
+            id: 'w1',
+            data: <String, dynamic>{
+              'ownerID': _from,
+              'createdAt': _at,
+              'sealed': Blob(
+                await _source.sealFile(
+                  utf8.encode(jsonEncode(entry)),
+                  context: sealContext(name, 'w1'),
+                ),
+              ),
+            },
+          ),
+        ];
+        final RestorePlan plan = await planRestore(
+          await _backup(stored),
+          destinationUid: _to,
+          destination: destination,
+          aes256: _aes256,
+        );
+        final RestoreWrite w = plan.writes[name]!.single;
+        expect(w.id, isNot('w1'));
+        expect(w.data['ownerID'], _to);
+        expect(w.data['createdAt'], _at);
+        expect(
+          w.data.keys,
+          unorderedEquals(<String>['ownerID', 'sealed', 'createdAt']),
+        );
+        expect(
+          jsonDecode(
+            utf8.decode(
+              await destination.openFile(
+                (w.data['sealed']! as Blob).bytes,
+                context: sealContext(name, w.id),
               ),
             ),
-          },
-        ),
-      ];
-      final RestorePlan plan = await planRestore(
-        await _backup(stored),
-        destinationUid: _to,
-        destination: destination,
-        aes256: _aes256,
-      );
-      final RestoreWrite w = plan.writes['weighIns']!.single;
-      expect(w.id, isNot('w1'));
-      expect(w.data['ownerID'], _to);
-      expect(
-        w.data.keys,
-        unorderedEquals(<String>['ownerID', 'sealed', 'createdAt']),
-      );
-      expect(
-        jsonDecode(
-          utf8.decode(
-            await destination.openFile(
-              (w.data['sealed']! as Blob).bytes,
-              context: sealContext('weighIns', w.id),
-            ),
           ),
-        ),
-        entry,
-      );
-    });
+          entry,
+        );
+      });
+    }
 
     test('restored state bytes that are not a JSON map pass on unchanged', () {
       final List<int> bytes = utf8.encode('[1, 2]');
