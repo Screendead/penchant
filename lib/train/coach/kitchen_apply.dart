@@ -323,23 +323,26 @@ class KitchenLog {
 
   /// [takes] recorded for the member's summary, in a household turn.
   void _took(List<KitchenTake> takes, DateTime now, {String? dish}) {
-    if (household == null) return;
-    for (final KitchenTake t in takes) {
-      final String? id = _handles[t.item];
-      final KitchenItem? item = id == null ? null : _items[id] ?? _before[id];
-      if (id == null || item == null) continue;
-      taken.add(
-        KitchenTaken(
-          item: id,
-          name: item.name,
-          amount: t.amount,
-          unit: t.amount == null ? null : item.unit,
-          dish: dish,
-          at: now,
-        ),
-      );
-    }
+    if (household != null) taken.addAll(_taken(takes, now, dish: dish));
   }
+
+  List<KitchenTaken> _taken(
+    List<KitchenTake> takes,
+    DateTime now, {
+    String? dish,
+  }) => <KitchenTaken>[
+    for (final KitchenTake t in takes)
+      if (_handles[t.item] case final String id)
+        if (_items[id] ?? _before[id] case final KitchenItem item)
+          KitchenTaken(
+            item: id,
+            name: item.name,
+            amount: t.amount,
+            unit: t.amount == null ? null : item.unit,
+            dish: dish,
+            at: now,
+          ),
+  ];
 
   /// Items as the request had them, for the names of those used up.
   final Map<String, KitchenItem> _before = <String, KitchenItem>{};
@@ -414,8 +417,15 @@ class KitchenLog {
       ),
       had.$3,
     );
-    cooks.add(CookWrite(slot: ref, uses: uses, by: h.uid, at: now));
-    _took(a.uses, now, dish: meal.name);
+    cooks.add(
+      CookWrite(
+        slot: ref,
+        uses: uses,
+        by: h.uid,
+        at: now,
+        taken: _taken(a.uses, now, dish: meal.name),
+      ),
+    );
     final List<String> words = <String>[
       for (final KitchenTake t in a.uses)
         if (_items[_handles[t.item]] case final KitchenItem i)

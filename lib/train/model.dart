@@ -240,6 +240,15 @@ const int coachHealthLiveWords = 4;
 /// request's `body.fat`.
 const int coachHealthBodyFatWords = 5;
 
+/// What a household member may share with the other's coach
+/// (docs/design/household.md, "Each person's switches").
+enum HouseholdPart { diet, targets, cooking }
+
+/// The version of the household switches' words: a part goes to the other
+/// member only once the person has agreed to the words at this version or
+/// later (TrainingProfile.householdSharesSeen).
+const int householdShareWords = 1;
+
 /// Train's settings, synced as one sealed document per person.
 class TrainingProfile {
   const TrainingProfile({
@@ -258,6 +267,9 @@ class TrainingProfile {
     this.coachHealthSeen = 0,
     this.liftsInPounds = false,
     this.kit,
+    this.householdName,
+    this.householdUnshared = const <HouseholdPart>{},
+    this.householdSharesSeen = 0,
   });
 
   /// When the plan was last placed at [startWeek]: the replay starts here,
@@ -303,6 +315,24 @@ class TrainingProfile {
   /// person sets them up, and then any load is taken.
   final KitLoads? kit;
 
+  /// The first name or nickname a household's other member sees.
+  final String? householdName;
+
+  /// The household switches turned off; each starts on (Jack, 2026-12-13).
+  final Set<HouseholdPart> householdUnshared;
+
+  /// The version of the household switches' words the person last agreed
+  /// to; 0 until they have, and nothing of theirs is shared before.
+  final int householdSharesSeen;
+
+  /// The parts the other member's coach may be sent now.
+  Set<HouseholdPart> get householdShared => householdSharesSeen <= 0
+      ? const <HouseholdPart>{}
+      : <HouseholdPart>{
+          for (final HouseholdPart p in HouseholdPart.values)
+            if (!householdUnshared.contains(p)) p,
+        };
+
   TrainingProfile copyWith({
     DateTime? weekSetAt,
     DateTime? startedOn,
@@ -319,6 +349,9 @@ class TrainingProfile {
     int? coachHealthSeen,
     bool? liftsInPounds,
     KitLoads? kit,
+    String? householdName,
+    Set<HouseholdPart>? householdUnshared,
+    int? householdSharesSeen,
   }) => TrainingProfile(
     weekSetAt: weekSetAt ?? this.weekSetAt,
     startedOn: startedOn ?? this.startedOn,
@@ -335,6 +368,9 @@ class TrainingProfile {
     coachHealthSeen: coachHealthSeen ?? this.coachHealthSeen,
     liftsInPounds: liftsInPounds ?? this.liftsInPounds,
     kit: kit ?? this.kit,
+    householdName: householdName ?? this.householdName,
+    householdUnshared: householdUnshared ?? this.householdUnshared,
+    householdSharesSeen: householdSharesSeen ?? this.householdSharesSeen,
   );
 }
 

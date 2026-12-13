@@ -16,6 +16,11 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
+import 'package:tracker/household/household_cook.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/household/household_summary.dart';
+import 'package:tracker/household/household_summary_providers.dart';
 import 'package:tracker/one_event/event_change.dart';
 import 'package:tracker/one_event/event_desk.dart';
 import 'package:tracker/one_event/one_event.dart';
@@ -29,6 +34,7 @@ import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/intake_bank.dart' show intakeNumber;
+import 'package:tracker/train/coach/kitchen_apply.dart' show HouseholdTurn;
 import 'package:tracker/train/kitchen/coach_kitchen.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
@@ -396,7 +402,25 @@ class CoachTalk {
             s.at.month == now.month,
       ),
     );
-    final (
+    // In a household the kitchen and plans read above are the household's
+    // (kitchenStoreProvider), sent under `household` with the partner's
+    // summary; `kitchen` keeps only this person's targets.
+    final HouseholdOpen? home = switch (ref.read(householdProvider).value) {
+      final HouseholdOpen h => h,
+      _ => null,
+    };
+    final HouseholdTurn? members = home == null
+        ? null
+        : HouseholdTurn(uid: user.uid, partner: home.partnerOf(user.uid));
+    final Map<String, HouseholdSummary> summaries = home == null
+        ? const <String, HouseholdSummary>{}
+        : await settledValue(
+                ref,
+                householdSummariesProvider,
+                wait: mealsWait,
+              ) ??
+              const <String, HouseholdSummary>{};
+    var (
       Map<String, Object?> kitchenJson,
       Map<String, String> handles,
     ) = coachKitchenJson(
@@ -408,9 +432,21 @@ class CoachTalk {
         },
       ),
       now: now,
-      items: kitchenItems,
-      plans: mealPlans,
+      items: members == null ? kitchenItems : null,
+      plans: members == null ? mealPlans : null,
     );
+    Map<String, Object?>? householdJson;
+    Map<String, SlotRef> slots = const <String, SlotRef>{};
+    if (members != null) {
+      (householdJson, handles, slots) = coachHouseholdJson(
+        members: members,
+        now: now,
+        items: kitchenItems,
+        plans: mealPlans,
+        mine: summaries[members.uid],
+        theirs: summaries[members.partner],
+      );
+    }
 
     final LiveTurn? live = ask.live;
     final String? liveAt = live == null ? null : liveRef(live, plan, now);
@@ -468,11 +504,13 @@ class CoachTalk {
               scale: scaleFat,
             ),
       kitchen: kitchenJson,
+      household: householdJson,
     );
     // The checks read the kitchen as the request told it.
     final KitchenContext? kitchen = KitchenContext.fromJson(
       request['kitchen'],
       intake: request['intake'],
+      household: request['household'],
     );
     // Read from the request, not the player: a heart-rate breach the
     // request may not carry is one the coach was not told of.
@@ -581,6 +619,8 @@ class CoachTalk {
           kitchen: kitchen,
           newKitchenId: () => ref.read(kitchenStoreProvider).newId(),
           newMealPlanId: () => ref.read(mealPlanStoreProvider).newId(),
+          household: members,
+          slots: slots,
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -643,7 +683,48 @@ class CoachTalk {
         reportError(e, stack, context: 'while writing the coach\'s meal plan');
       }
     }
-    final Iterator<ActionOutcome> planned = done.outcomes.iterator;
+    // Each household meal cooked: its own transaction once the rest are
+    // written, which finds it cooked already when the other member's coach
+    // got there first, and then takes nothing.
+    final List<ActionOutcome> made = <ActionOutcome>[...done.outcomes];
+    final List<KitchenTaken> taken = <KitchenTaken>[...done.taken];
+    for (final (int i, CookWrite c) in done.cooks) {
+      String? why;
+      try {
+        why = home == null
+            ? 'no_household'
+            : await cookInHousehold(ref.read(householdRemoteProvider), home, c);
+      } on FirebaseException catch (e, stack) {
+        reportError(e, stack, context: 'while marking a household meal');
+        why = 'not_saved';
+      }
+      if (why == null) {
+        taken.addAll(c.taken);
+      } else {
+        made[i] = ActionOutcome(
+          type: made[i].type,
+          applied: false,
+          reason: why,
+        );
+      }
+    }
+    if (home != null && taken.isNotEmpty) {
+      try {
+        await ref
+            .read(householdSummaryWritesProvider)
+            .addUses(
+              home,
+              user.uid,
+              taken,
+              had: summaries[user.uid],
+              profile: profile,
+              now: clock.now(),
+            );
+      } on Object catch (e, stack) {
+        reportError(e, stack, context: 'while noting the kitchen\'s uses');
+      }
+    }
+    final Iterator<ActionOutcome> planned = made.iterator;
     final List<ActionOutcome> merged = <ActionOutcome>[
       for (final (int i, CoachAction a) in actions.indexed)
         if (liveAt != null && isLiveAction(a, liveAt))

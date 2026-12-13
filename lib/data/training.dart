@@ -39,6 +39,9 @@ const String coachSeesHealthField = 'coachSeesHealth';
 const String coachHealthSeenField = 'coachHealthSeen';
 const String liftsInPoundsField = 'liftsInPounds';
 const String kitField = 'kit';
+const String householdNameField = 'householdName';
+const String householdUnsharedField = 'householdUnshared';
+const String householdSharesSeenField = 'householdSharesSeen';
 
 const String sessionKeyField = 'sessionKey';
 const String plannedForField = 'plannedFor';
@@ -113,6 +116,13 @@ Map<String, Object?> trainingProfileContent(
   if (p.coachHealthSeen > 0) coachHealthSeenField: p.coachHealthSeen,
   if (p.liftsInPounds) liftsInPoundsField: true,
   if (p.kit case final KitLoads kit when !kit.isEmpty) kitField: kit.toJson(),
+  householdNameField: ?p.householdName,
+  if (p.householdUnshared.isNotEmpty)
+    householdUnsharedField: <String>[
+      for (final HouseholdPart h in p.householdUnshared) h.name,
+    ],
+  if (p.householdSharesSeen > 0)
+    householdSharesSeenField: p.householdSharesSeen,
 };
 
 /// Never throws. Null when the start day or the birth year will not read:
@@ -164,6 +174,16 @@ TrainingProfile? readTrainingProfile(Map<String, Object?> content) {
       KitLoads(isEmpty: true) => null,
       final KitLoads kit => kit,
     },
+    householdName: switch (content[householdNameField]) {
+      final String n when n.trim().isNotEmpty && n.trim().length <= 40 =>
+        n.trim(),
+      _ => null,
+    },
+    householdUnshared: _names(
+      HouseholdPart.values,
+      content[householdUnsharedField],
+    ),
+    householdSharesSeen: _intIn(content[householdSharesSeenField], 0, 100) ?? 0,
   );
 }
 

@@ -45,7 +45,11 @@ class CookWrite {
     required this.uses,
     required this.by,
     required this.at,
+    this.taken = const <KitchenTaken>[],
   });
+
+  /// The uses as the member's summary keeps them, once the mark is made.
+  final List<KitchenTaken> taken;
 
   final SlotRef slot;
 

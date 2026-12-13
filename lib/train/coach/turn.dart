@@ -45,6 +45,7 @@ const List<String> requestCaps = <String>[
   'train5',
   'train6',
   'train7',
+  'train8',
 ];
 const int logDays = 28;
 const int chatTurns = 20;
@@ -514,6 +515,7 @@ Map<String, Object?> coachTurnRequest({
   double? bodyKg,
   Map<String, Object?>? body,
   Map<String, Object?>? kitchen,
+  Map<String, Object?>? household,
 }) {
   final DateTime today = startOfDay(now);
   final DateTime monday = mondayOf(today);
@@ -805,6 +807,7 @@ Map<String, Object?> coachTurnRequest({
     'menu': menu.toJson(),
     'body': ?body,
     'kitchen': ?kitchen,
+    'household': ?household,
     if (profile.coachSeesHealth && health != null)
       'health': health.toJson(words: profile.coachHealthSeen),
     if (heart) 'workouts': _workouts(state, logs, today),
