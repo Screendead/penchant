@@ -1,0 +1,290 @@
+// A planned meal opened: its figures, its ingredients (marked where the
+// kitchen holds them) and its steps, and "Log this", which opens the coach's
+// composer prefilled. It never logs anything itself: the Log button and the
+// coach are the one way to log (Jack, 2026-12-11).
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/tokens.dart';
+import 'package:tracker/formats.dart';
+import 'package:tracker/train/food/ui/food_parts.dart';
+import 'package:tracker/train/food/ui/tell_coach.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/ui/plan_parts.dart';
+import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/widgets/amount_sheet_frame.dart';
+
+class MealSheetWords {
+  static const String ingredients = 'Ingredients';
+  static const String steps = 'Steps';
+  static const String held = 'In your kitchen';
+  static const String log = 'Log this';
+  static const String logFoot =
+      'Opens your coach with it written out, to change or send. Your coach '
+      'logs it and takes what it used out of your kitchen.';
+  static String forServings(int n) =>
+      'Ingredients for ${formatCount(n)} '
+      '${pluralWord(n, one: 'serving', other: 'servings')}';
+}
+
+Future<void> showMealSheet(
+  BuildContext context, {
+  required MealPlan plan,
+  required PlanDay day,
+  required PlannedMeal meal,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => MealSheet(plan: plan, day: day, meal: meal),
+);
+
+/// [i]'s amount as a recipe says it: "400 g", "2", "1 tbsp".
+String ingredientAmount(Ingredient i) {
+  final NumberFormat f = NumberFormat.decimalPattern(formatLocale)
+    ..maximumFractionDigits = 1;
+  final String n = f.format(i.amount);
+  return switch (i.unit) {
+    IngredientUnit.item => n,
+    IngredientUnit.g => '$n g',
+    IngredientUnit.ml => '$n ml',
+    IngredientUnit.tsp => '$n tsp',
+    IngredientUnit.tbsp => '$n tbsp',
+  };
+}
+
+class MealSheet extends ConsumerWidget {
+  const MealSheet({
+    super.key,
+    required this.plan,
+    required this.day,
+    required this.meal,
+  });
+
+  final MealPlan plan;
+  final PlanDay day;
+  final PlannedMeal meal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final DialColors dial = DialColors.of(context);
+    final TrainColors train = TrainColors.of(context);
+    final PlannedMeal? cooked = plan.cookedOf(meal);
+    final MealFigures? per = cooked?.per;
+    final Set<String> held = <String>{
+      for (final LoggedKitchenItem k
+          in ref.watch(kitchenItemsProvider).value ??
+              const <LoggedKitchenItem>[])
+        sameName(k.name),
+    };
+    final String when = <String>[
+      slotWord(meal.slot),
+      ?meal.time,
+      planDayWords(day.day),
+    ].join(' · ');
+
+    return AmountSheetFrame(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      when,
+                      style: DialTypeScale.monoM.copyWith(
+                        fontSize: 13,
+                        color: dial.muted,
+                      ),
+                    ),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        meal.name,
+                        style: DialTypeScale.displayM.copyWith(
+                          fontSize: 22,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SheetCloseButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
+          ),
+          if (!meal.cooked)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(leftoverWords(plan, meal), style: foodSmall(context)),
+            ),
+          if (per != null) ...<Widget>[
+            const SizedBox(height: DialSpace.m),
+            TrainStatRow(
+              children: <Widget>[
+                TrainStat(
+                  label: 'A serving',
+                  value: per.kcal,
+                  unit: 'kcal',
+                  hue: train.sun,
+                  format: estimate,
+                ),
+                TrainStat(
+                  label: 'Protein',
+                  value: per.proteinG,
+                  unit: 'g',
+                  format: estimate,
+                ),
+              ],
+            ),
+            const SizedBox(height: DialSpace.xs),
+            FoodFoot(
+              '${estimate(per.carbG)} g carbohydrate · '
+              '${estimate(per.fatG)} g fat · ${estimate(per.fibreG)} g fibre',
+            ),
+          ],
+          if (cooked != null) ...<Widget>[
+            if (<String>[
+                  if (cooked.minutes case final int m) '$m min active',
+                  if (cooked.servings case final int n)
+                    'makes ${formatCount(n)} '
+                        '${pluralWord(n, one: 'serving', other: 'servings')}',
+                ].join(' · ')
+                case final String line when line.isNotEmpty)
+              FoodFoot(line[0].toUpperCase() + line.substring(1)),
+            const SizedBox(height: DialSpace.l),
+            TrainSectionLabel(
+              cooked.servings == null || cooked.servings == 1
+                  ? MealSheetWords.ingredients
+                  : MealSheetWords.forServings(cooked.servings!),
+            ),
+            TrainCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: TrainRows(
+                inset: DialSpace.m,
+                children: <Widget>[
+                  for (final Ingredient i in cooked.ingredients)
+                    _IngredientRow(
+                      ingredient: i,
+                      held: held.contains(sameName(i.name)),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: DialSpace.l),
+            const TrainSectionLabel(MealSheetWords.steps),
+            for (final (int n, String step) in cooked.steps.indexed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, DialSpace.s),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(
+                      width: 28,
+                      child: Text(
+                        '${n + 1}',
+                        style: DialTypeScale.label.copyWith(
+                          color: train.sun.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        step,
+                        style: DialTypeScale.body.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          const SizedBox(height: DialSpace.l),
+          TrainButton(
+            label: MealSheetWords.log,
+            large: true,
+            icon: const TrainIcon(TrainGlyph.coach),
+            onPressed: () =>
+                tellCoach(Navigator.of(context), draft: logDraft(plan, meal)),
+          ),
+          const FoodFoot(MealSheetWords.logFoot),
+        ],
+      ),
+    );
+  }
+}
+
+class _IngredientRow extends StatelessWidget {
+  const _IngredientRow({required this.ingredient, required this.held});
+
+  final Ingredient ingredient;
+  final bool held;
+
+  @override
+  Widget build(BuildContext context) {
+    final TrainHue leaf = TrainColors.of(context).leaf;
+    final String amount = ingredientAmount(ingredient);
+    return Semantics(
+      label: <String>[
+        ingredient.name,
+        amount,
+        if (held) MealSheetWords.held,
+      ].join(', '),
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(DialSpace.m, 10, DialSpace.m, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(ingredient.name, style: foodTitle(context)),
+                  if (held)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        StrokeIcon(DialGlyph.check, size: 14, color: leaf.ink),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            MealSheetWords.held,
+                            style: DialTypeScale.bodyS.copyWith(
+                              color: leaf.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: DialSpace.s),
+            Text(
+              amount,
+              style: DialTypeScale.label.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

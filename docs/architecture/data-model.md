@@ -165,4 +165,11 @@ update changes `sealed` alone. Inside: the weigh-in's own time, kg (20 to 400, t
 hips in cm (`lib/train/body/weigh_in.dart`, the only guard). `createdAt` stays as first written while an edit may move
 the time inside, so the app reads every weigh-in by `ownerID` alone (no composite index: Firestore indexes each field
 by itself, firebase.google.com/docs/firestore/query-data/index-overview) and sorts by the sealed time; nothing windows
-or orders on `createdAt`.
+or orders on `createdAt`. `kitchenItems` and `mealPlans` (round 28; `docs/fitness/coach-kitchen.md`) are born sealed in
+the file envelope with plaintext `ownerID` and `createdAt` only, at most 4 KiB an item and 256 KiB a plan, an update
+changing `sealed` alone; quantities are sealed too. The kitchen is read whole by `ownerID`; a plan's `createdAt` is its
+Monday's local midnight, and the plans are read by `ownerID` with `createdAt` from last week's Monday, newest first: an
+equality and a range on two fields need a composite index (`mealPlans`: `ownerID` asc, `createdAt` desc;
+firebase.google.com/docs/firestore/query-data/index-overview). The rules let only the owner read, and the query's
+`ownerID` filter is what lets them allow it, since rules are not filters
+(firebase.google.com/docs/firestore/security/rules-conditions).

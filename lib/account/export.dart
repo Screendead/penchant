@@ -21,6 +21,7 @@ import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/model.dart';
 
 @immutable
@@ -89,6 +90,12 @@ List<ExportFile> exportFiles(AccountData data, DateTime exportedAt) {
         name: 'penchant-weigh-ins-$stamp.csv',
         mimeType: 'text/csv',
         contents: exportWeighInsCsv(data),
+      ),
+    if (data.kitchenItems.isNotEmpty)
+      ExportFile(
+        name: 'penchant-kitchen-$stamp.csv',
+        mimeType: 'text/csv',
+        contents: exportKitchenCsv(data),
       ),
     for (final StoredDocument photo in data.coachPhotos)
       if (photo.data[openedPhotoField] case final Blob jpeg)
@@ -319,6 +326,46 @@ String exportWeighInsCsv(AccountData data) {
   return csv.toString();
 }
 
+const List<String> kitchenCsvHeader = <String>[
+  'place',
+  'name',
+  'amount',
+  'unit',
+  'opened',
+  'use_by',
+  'set_at',
+  'set_by',
+  'item_id',
+];
+
+// One row per kitchen item, by place then name; one that will not open is
+// left out. The meal plans are in the JSON alone.
+String exportKitchenCsv(AccountData data) {
+  final List<LoggedKitchenItem> rows = byPlace(<LoggedKitchenItem>[
+    for (final StoredDocument k in data.kitchenItems)
+      if (KitchenItem.fromJson(k.data) case final KitchenItem e)
+        LoggedKitchenItem(e, id: k.id, createdAt: e.at),
+  ]);
+  final StringBuffer csv = StringBuffer()..write(_csvRow(kitchenCsvHeader));
+  for (final LoggedKitchenItem k in rows) {
+    final KitchenItem e = k.entry;
+    csv.write(
+      _csvRow(<Object?>[
+        e.place.name,
+        e.name,
+        _number(e.amount),
+        e.unit?.name ?? '',
+        e.opened ? 'yes' : '',
+        e.useBy == null ? '' : dayKey(e.useBy!),
+        e.at.toIso8601String().substring(0, 16),
+        e.via.name,
+        k.id,
+      ]),
+    );
+  }
+  return csv.toString();
+}
+
 const List<String> dayNotesCsvHeader = <String>[
   'day',
   'text',
@@ -513,6 +560,8 @@ String exportJson(AccountData data, DateTime exportedAt) {
     'coachMessages': documents(data.coachMessages),
     'meals': documents(data.meals),
     weighInsCollection: documents(data.weighIns),
+    kitchenItemsCollection: documents(data.kitchenItems),
+    mealPlansCollection: documents(data.mealPlans),
     'coachPhotos': documents(<StoredDocument>[
       for (final StoredDocument photo in data.coachPhotos)
         (

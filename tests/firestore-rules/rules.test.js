@@ -2221,9 +2221,12 @@ describe('coachMessages', () => {
   });
 });
 
-// Train's food log, weigh-ins and the photos sent to its coach: the file
-// envelope at three sizes; a meal or a weigh-in may be replaced, a photo never.
-for (const [name, bucket, updates] of [['meals', 16384, true], ['weighIns', 4096, true], ['coachPhotos', 524288, false]]) {
+// Train's food log, weigh-ins, kitchen, meal plans and the photos sent to its
+// coach: the file envelope at five sizes; all may be replaced but a photo.
+for (const [name, bucket, updates] of [
+  ['meals', 16384, true], ['weighIns', 4096, true], ['kitchenItems', 4096, true], ['mealPlans', 262144, true],
+  ['coachPhotos', 524288, false],
+]) {
   describe(name, () => {
     const at = new Date('2026-12-08T18:40:00Z');
     const newDoc = (overrides = {}) => ({ sealed: bytesOf(29 + 4096), ownerID: ALICE, createdAt: at, ...overrides });

@@ -18,6 +18,7 @@ import 'package:tracker/train/coach/block.dart';
 import 'package:tracker/train/coach/change.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
+import 'package:tracker/train/coach/kitchen_apply.dart';
 import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/read.dart';
@@ -29,6 +30,10 @@ import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/meal_store.dart' show MealWrite;
 import 'package:tracker/train/food/nutrients.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart' show KitchenWrite;
+import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/meal_plan_store.dart' show MealPlanWrite;
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/plan.dart' show authoredWeekFor;
@@ -59,6 +64,8 @@ class Applied {
     this.meals = const <MealWrite>[],
     this.entries = const <EntryChange>[],
     this.weighIns = const <WeighInWrite>[],
+    this.kitchen = const <KitchenWrite>[],
+    this.mealPlans = const <MealPlanWrite>[],
   ]);
 
   final CoachState state;
@@ -73,6 +80,12 @@ class Applied {
 
   /// The weigh-ins log_weight made, written once [state] is.
   final List<WeighInWrite> weighIns;
+
+  /// The kitchen's changes, in order, written once [state] is.
+  final List<KitchenWrite> kitchen;
+
+  /// The plans set_meal_plan made, one a week, written once [state] is.
+  final List<MealPlanWrite> mealPlans;
 }
 
 /// The food log as a reply's actions change it: several may fix one meal.
@@ -237,11 +250,24 @@ Applied applyActions({
   String Function()? newMealId,
   EventDesk? desk,
   String Function()? newWeighInId,
+  List<LoggedKitchenItem> kitchenItems = const <LoggedKitchenItem>[],
+  Map<String, String> kitchenHandles = const <String, String>{},
+  List<LoggedMealPlan> mealPlans = const <LoggedMealPlan>[],
+  KitchenContext? kitchen,
+  String Function()? newKitchenId,
+  String Function()? newMealPlanId,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
   final List<WeighInWrite> weighIns = <WeighInWrite>[];
   final List<ExtraMessage> extra = <ExtraMessage>[];
+  final KitchenLog pantry = KitchenLog(
+    items: kitchenItems,
+    handles: kitchenHandles,
+    plans: mealPlans,
+    newItemId: newKitchenId ?? newMessageId,
+    newPlanId: newMealPlanId ?? newMessageId,
+  );
   final _MealLog log = _MealLog(
     meals,
     newMealId ?? newMessageId,
@@ -265,6 +291,7 @@ Applied applyActions({
       ],
       loads: loads,
       live: live,
+      kitchen: kitchen,
     );
     if (stateless != null) {
       outcomes.add(
@@ -285,6 +312,32 @@ Applied applyActions({
           },
         ),
       );
+      continue;
+    }
+    // The kitchen and the plan are documents of their own, never the coach
+    // state's; the kitchen page edits them, so they have no undo.
+    if (a is KitchenSet ||
+        a is KitchenAdd ||
+        a is KitchenUse ||
+        a is SetMealPlan) {
+      try {
+        outcomes.add(
+          ActionOutcome(
+            type: a.type,
+            applied: true,
+            summary: pantry.apply(a, now),
+          ),
+        );
+      } on KitchenRefused catch (e) {
+        outcomes.add(
+          ActionOutcome(
+            type: a.type,
+            applied: false,
+            reason: e.reason,
+            summary: e.hint,
+          ),
+        );
+      }
       continue;
     }
     // A weigh-in is its own document, never the coach state's, and the
@@ -393,6 +446,8 @@ Applied applyActions({
     log.writes,
     log.entries,
     weighIns,
+    pantry.writes,
+    pantry.planWrites,
   );
 }
 
@@ -1414,9 +1469,11 @@ MealEntry _bare(MealEntry m) => m.copyWith(
     case Decide():
       throw const _Refused('no_breach');
 
-    // applyActions writes it before this is reached.
+    // applyActions writes them before this is reached.
     case LogWeight():
       throw StateError('a weigh-in is not the coach state');
+    case KitchenSet() || KitchenAdd() || KitchenUse() || SetMealPlan():
+      throw StateError('the kitchen is not the coach state');
 
     case RefusedAction(:final String reason):
       throw _Refused(reason);

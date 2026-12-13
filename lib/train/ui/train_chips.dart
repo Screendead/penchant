@@ -19,6 +19,7 @@ class TrainChoiceChips<T> extends StatelessWidget {
     this.hue,
     this.even = false,
     this.dense = false,
+    this.scroll = false,
   });
 
   final List<(T value, String label)> options;
@@ -28,6 +29,9 @@ class TrainChoiceChips<T> extends StatelessWidget {
   final bool even;
   // 36 pt pills (44 pt targets) for a row inside a list.
   final bool dense;
+  // One line of pills that scrolls sideways, for more than fit a phone's
+  // width; past 1.3 times the text size they wrap like the rest.
+  final bool scroll;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +61,20 @@ class TrainChoiceChips<T> extends StatelessWidget {
             Expanded(child: chips[i]),
           ],
         ],
+      );
+    }
+    if (scroll && MediaQuery.textScalerOf(context).scale(1) <= 1.3) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(
+          children: <Widget>[
+            for (int i = 0; i < chips.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 8),
+              chips[i],
+            ],
+          ],
+        ),
       );
     }
     return Wrap(spacing: 8, runSpacing: 8, children: chips);
