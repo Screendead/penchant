@@ -404,7 +404,7 @@ void main() {
     test('state and message read back; a newer state is never written', () {
       final CoachState s = _fixtureState();
       expect(CoachState.fromJson(_json(s.toJson())).toJson(), s.toJson());
-      expect(_json(s.toJson())['v'], 4);
+      expect(_json(s.toJson())['v'], coachStateVersion);
       expect(
         CoachState.fromJson(<String, Object?>{
           ..._json(s.toJson()),
