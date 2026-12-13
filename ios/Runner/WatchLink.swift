@@ -312,8 +312,8 @@ struct WatchSeen: Codable, Equatable {
     // A running workout's step mark, which wakes this app in the background
     // (TrainWorkout.mark).
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-      guard let data = message[LiveMessage.markKey] as? Data else { return }
-      LiveWorkoutChannel.marked(data)
+      if let data = message[LiveMessage.markKey] as? Data { LiveWorkoutChannel.marked(data) }
+      if let data = message[LiveMessage.stateKey] as? Data { LiveWorkoutChannel.marked(data) }
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {

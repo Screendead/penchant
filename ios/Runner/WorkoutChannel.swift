@@ -515,6 +515,8 @@ final class StepSounds: NSObject, AVSpeechSynthesizerDelegate {
       utterance.preUtteranceDelay = delay
       if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .word) }
       synthesizer.speak(utterance)
+      // In case the synthesizer never says it finished.
+      settle(after: delay + 6)
     } else {
       settle(after: delay + 0.6)
     }
@@ -528,7 +530,7 @@ final class StepSounds: NSObject, AVSpeechSynthesizerDelegate {
   private func begin() -> Bool {
     quiet?.cancel()
     let session = AVAudioSession.sharedInstance()
-    borrowed = session.category == .playAndRecord
+    borrowed = SpeechChannel.busy
     if !borrowed {
       do {
         try session.setCategory(
@@ -583,7 +585,8 @@ final class StepSounds: NSObject, AVSpeechSynthesizerDelegate {
   private func settle(after seconds: TimeInterval) {
     quiet?.cancel()
     let work = DispatchWorkItem { [weak self] in
-      guard let self, !self.synthesizer.isSpeaking else { return }
+      guard let self else { return }
+      if self.synthesizer.isSpeaking { return self.settle(after: 1) }
       self.player.stop()
       self.engine.stop()
       if !self.borrowed {

@@ -168,6 +168,8 @@ class SessionEngine implements LiveTurn, BreachDoer {
         next: run.step.kind == PlayerStepKind.rest
             ? 'Rest'
             : stepName(run.step.block),
+        step: 'breach',
+        taps: watchTaps,
       );
     }
     return LiveCue(
@@ -178,6 +180,8 @@ class SessionEngine implements LiveTurn, BreachDoer {
         _ => 'Look at your iPhone',
       },
       paused: true,
+      step: 'breach',
+      taps: watchTaps,
     );
   }
 

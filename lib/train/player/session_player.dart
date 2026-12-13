@@ -277,14 +277,22 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
     if (_left) return;
     if (state == AppLifecycleState.resumed) {
       if (_cue != null) widget.cues.alerts(const <StepAlert>[]);
-      if (_run.started) _tick();
+      if (_run.started) {
+        _engine.tick();
+        _catchUpQuietly();
+        _tick();
+      }
     } else if (state == AppLifecycleState.paused && _cue != null) {
       _engine.tick();
       // A Watch following the session taps each step itself and keeps
       // time while this app sleeps; its marks wake the app for the sound and
       // words. The alerts would only reach the Watch and be held there.
+      final LiveWorkoutState? watch = _live?.state;
       final bool watchCues =
-          _linkNow == WatchLink.live && ref.read(sessionCuesProvider).taps;
+          _linkNow == WatchLink.live &&
+          (watch == LiveWorkoutState.running ||
+              watch == LiveWorkoutState.paused) &&
+          ref.read(sessionCuesProvider).taps;
       widget.cues.alerts(
         watchCues ? const <StepAlert>[] : stepAlerts(_run, _engine.plan.title),
       );
@@ -489,6 +497,19 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
   // Each step's sound and words as it begins, and what comes next a few
   // seconds before a timed one ends. The Watch asks for the same by its
   // marks, and each is made once.
+  // Back from the background: the step under way was sounded by whoever was
+  // awake (or by the alerts), so it is not announced again on unlocking.
+  void _catchUpQuietly() {
+    final LiveCue? cue = liveCue(_run, inPounds: _engine.inPounds);
+    final String? step = cue?.step;
+    if (cue == null || step == null) return;
+    _sounded = step;
+    final DateTime? end = cue.endsAt;
+    if (end != null && end.difference(_now()) <= stepWarnBefore) {
+      _warnedOf = step;
+    }
+  }
+
   void _stepSounds() {
     if (!_run.started || _engine.breach != null) return;
     final LiveCue? cue = liveCue(_run, inPounds: _engine.inPounds);

@@ -268,6 +268,17 @@ final class TrainWorkout: NSObject, ObservableObject {
     message.at = Date().timeIntervalSince1970
     message.ceiling = ceiling.ceiling
     send(message)
+    if face?.linked != true { relay(message, LiveMessage.stateKey) }
+  }
+
+  // By WatchConnectivity, which wakes the iPhone app in the background, the
+  // mirror or no mirror.
+  private func relay(_ message: LiveMessage, _ key: String) {
+    guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable
+    else { return }
+    var message = message
+    message.id = active?.id
+    WCSession.default.sendMessage([key: message.data], replyHandler: nil, errorHandler: nil)
   }
 
   private func say(_ command: LiveMessage.Command) {
@@ -357,12 +368,31 @@ final class TrainWorkout: NSObject, ObservableObject {
     message.w = word
     message.at = Date().timeIntervalSince1970
     send(message)
-    // A message from the watch wakes the iPhone app in the background, the
-    // mirror or no mirror; the iPhone sounds each mark once.
-    guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable
-    else { return }
-    message.id = active?.id
-    WCSession.default.sendMessage([LiveMessage.markKey: message.data], replyHandler: nil, errorHandler: nil)
+    // The iPhone sounds each mark once, whichever road brings it first.
+    relay(message, LiveMessage.markKey)
+  }
+
+  // The clock stops: the step shown is held with its seconds left, so the
+  // watch does not move on through steps not reached while the iPhone
+  // sleeps. A newer cue from the iPhone replaces it.
+  private func freeze(_ now: Date) {
+    guard var cue = face?.cue?.shown(at: now), cue.paused != true else { return }
+    if let end = cue.endDate {
+      cue.left = max(0, Int(end.timeIntervalSince(now).rounded(.up)))
+      cue.ends = nil
+    }
+    cue.paused = true
+    face?.cue = cue
+  }
+
+  private func thaw(_ now: Date) {
+    guard var cue = face?.cue, cue.paused == true else { return }
+    if let left = cue.left {
+      cue.ends = now.addingTimeInterval(TimeInterval(left)).timeIntervalSince1970
+      cue.left = nil
+    }
+    cue.paused = nil
+    face?.cue = cue
   }
 
   // MARK: The wrist
@@ -527,11 +557,13 @@ final class TrainWorkout: NSObject, ObservableObject {
     switch state {
     case .running:
       face?.started = Date().addingTimeInterval(-(builder?.elapsedTime ?? 0))
+      if face?.phase == .paused { thaw(Date()) }
       face?.phase = .running
       // The start did not see the session prepared in time.
       if mirrorTries == 0 { mirror() }
     case .paused:
       face?.held = builder?.elapsedTime ?? 0
+      freeze(Date())
       face?.phase = .paused
     case .stopped:
       // The iPhone stopped it. Its word on whether to save travels beside
@@ -614,11 +646,13 @@ extension TrainWorkout: HKLiveWorkoutBuilderDelegate {
 // heart-rate sensor while it plays.
 enum TrainTaps {
   static let warnBefore: TimeInterval = 5
+  // Apart enough that the three taps stay three on the wrist.
+  static let stepGap: TimeInterval = 0.35
   // Steps shorter than this get no warning: it would land on their start.
   static let warnMinimum = 15
 
   @MainActor static func step() {
-    play([.directionUp, .directionUp, .directionUp], every: 0.22)
+    play([.directionUp, .directionUp, .directionUp], every: TrainTaps.stepGap)
   }
 
   @MainActor static func soon() {

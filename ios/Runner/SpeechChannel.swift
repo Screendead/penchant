@@ -34,6 +34,9 @@ enum SpeechChannel {
     return synthesizer
   }()
   private static var speaking: AVSpeechUtterance?
+
+  // Listening or speaking: the session is the coach's for now.
+  static var busy: Bool { engine.isRunning || synthesizer.isSpeaking }
   private static var spoken: FlutterResult?
 
   static func register(with registrar: FlutterPluginRegistrar) {

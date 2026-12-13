@@ -313,7 +313,7 @@ minutes", "Goblet squat next, set 1 of 3, 8 to 12 reps", "Rest next, 90 seconds"
 squat, set 1 of 3", "Rest, 90 seconds"; "Nearly done" before the session's end and "Session done" at it. Three cues,
 each a switch under Train settings, During a session, kept in this device's preferences (`train.cues.*`, the native
 side reads its copy, so a launch in the background knows them): *Watch taps* (on), three rising `directionUp` taps
-0.22 s apart as a step begins and two light `click`s 5 s before a timed step of 15 s or more ends
+0.35 s apart (`TrainTaps.stepGap`) as a step begins and two light `click`s 5 s before a timed step of 15 s or more ends
 (`stepWarnBefore`, `stepWarnMinimum`; `TrainTaps` keeps the same two numbers), a pattern no system alert uses (they
 use `notification`) and under a second, since a haptic pauses the heart-rate sensor; the end of the session keeps its
 own tap. *Sounds* (on), a chime made in code, two rising notes as a step begins and one soft one before it ends, and
@@ -359,7 +359,9 @@ launches the app for a start at the wrist. Every message is small JSON (`LiveMes
 `ios/PenchantWatch/TrainModel.swift`; Dart's side `live_wire.dart`; `test/train_live_fixture.json` is read by both
 sides' tests) sent with `sendToRemoteWorkoutSession` and never waited on (a cue also goes as a WatchConnectivity
 message while the watch is reachable, and the watch keeps the newer of the two by `n`, milliseconds since the epoch
-and so an `Int64`: a plain `Int` is 32 bits on arm64_32 watches, where such a cue failed to decode): the watch sends heart rate and active energy
+and so an `Int64`: a plain `Int` is 32 bits on watches that run the arm64_32 slice, where such a cue failed to
+decode; while the mirror is down the watch's state goes the same way, so a start that gave up waiting for the mirror
+(`askedFor`) is taken up again and Dart keeps sending cues): the watch sends heart rate and active energy
 at most every 3 s, each stamped with the session, its state and its start, so a lost message costs nothing; the iPhone
 sends the step to show (`TrainCue`) and may pause, resume or end. The link returns with a new session object each
 time, so the iPhone sends its begin and last cue again, and what the watch said while no Flutter engine listened is
@@ -370,6 +372,8 @@ never ends the workout by itself. The face shows the step (`TrainFace.shown`: th
 word the step the clock has moved on to through its steps ahead, "Get ready" through a lead-in), a large countdown to
 the next step or the set of sets, "Next" and the next step's name, and the heart rate against the step's range (a step
 the watch moved on to alone has none until the iPhone sends it); the session's own clock shows only before any cue.
+A pause holds the step shown with its seconds left (`freeze`), and a resume counts on from there (`thaw`), so the watch
+never moves through steps not reached while the iPhone sleeps.
 The last step sent has no `next`: past its end, unless more steps follow than were sent, the watch shows "Over time", counts
 up from it and offers Done (`overTime` in `TrainViews.swift`), and the iPhone's over-time cue (no countdown, label
 "Over time") gives the session's clock and the same Done, which finishes the session there. An end is `stopActivity`, then `endCollection` and `finishWorkout` (or

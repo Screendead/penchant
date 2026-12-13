@@ -31,8 +31,9 @@ enum LiveWorkoutChannel {
     }
   }
 
-  // A step mark from the watch by WatchConnectivity (WatchLink), which wakes
-  // this app in the background even with the mirror down.
+  // A step mark, or the workout's state, from the watch by WatchConnectivity
+  // (WatchLink), which wakes this app in the background even with the
+  // mirror down.
   static func marked(_ data: Data) {
     if #available(iOS 17.0, *) {
       DispatchQueue.main.async { LiveMirror.shared.marked(data) }
@@ -141,6 +142,9 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
   // When the workout last heard to have ended did, by the watch's clock:
   // its end arrives twice, over the mirror and by WatchConnectivity.
   private var endedAt: Double?
+  // The session a start that gave up waiting for the mirror asked for: the
+  // watch may still be running it, and say so by WatchConnectivity.
+  private var askedFor: String?
 
   func listen() {
     store.workoutSessionMirroringStartHandler = { [weak self] session in
@@ -275,6 +279,7 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
   private func gaveUp() {
     begin = nil
     cue = nil
+    askedFor = id
     id = nil
     by = nil
     state = "idle"
@@ -385,9 +390,26 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
   }
 
   func marked(_ data: Data) {
-    guard let message = LiveMessage(data: data), message.kindRead == .mark, message.id == nil || message.id == id
+    guard let message = LiveMessage(data: data), message.id == nil || id == nil || message.id == id,
+      let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     else { return }
-    sound(message)
+    switch message.kindRead {
+    case .mark:
+      sound(message)
+    case .state:
+      // The watch runs the workout with no mirror here: the state still
+      // reaches Dart, which keeps sending cues, by the second road.
+      starting?.cancel()
+      var message = message
+      var raw = raw
+      if message.id == nil, id == nil, let asked = askedFor {
+        message.id = asked
+        raw["id"] = asked
+      }
+      took(message, raw: raw)
+    default:
+      break
+    }
   }
 
   // The watch's word that a step begins or is about to end: the sound and
