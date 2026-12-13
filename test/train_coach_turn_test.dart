@@ -32,6 +32,7 @@ import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/plan.dart';
 
 const String _fixturePath = 'functions/coach_talk_fixture.json';
@@ -506,7 +507,14 @@ Map<String, Object?> request({
       ActionOutcome(type: 'swap_exercise', applied: false, reason: 'off_menu'),
     ],
     menu: menu,
-    mealGuide: const <String>['Protein 104-143 g.'],
+    mealGuide: const <GuideItem>[
+      GuideItem(
+        GuideTopic.protein,
+        'Protein 104-143 g.',
+        why: '1.3–1.75 g per kg × your 81.5 kg.',
+        wont: 'It won’t make you bigger.',
+      ),
+    ],
     week: 6,
     weeks: 12,
     // Always given: the request alone decides from the switches.
@@ -1011,6 +1019,17 @@ void main() {
       'intake': all['intake'],
     };
     all['intake'] = _undated(all['intake']! as Map<String, Object?>);
+    // `mealItems.request` is this build's meal guide, each item with its
+    // reasons; older builds sent the sentences alone.
+    final Map<String, Object?> meals = all['meals']! as Map<String, Object?>;
+    final Map<String, Object?> mealItems = <String, Object?>{'meals': meals};
+    all['meals'] = <String, Object?>{
+      'recent': meals['recent'],
+      'guide': <Object?>[
+        for (final Object? i in meals['items']! as List<Object?>)
+          (i! as Map<String, Object?>)['what'],
+      ],
+    };
     final Map<String, Object?> withFood = request(
       runsPlan: true,
       shareHealth: true,
@@ -1029,6 +1048,7 @@ void main() {
       fixture['request'] = all;
       (fixture['train3']! as Map<String, Object?>)['request'] = train3;
       (fixture['train6']! as Map<String, Object?>)['request'] = train6;
+      fixture['mealItems'] = <String, Object?>{'request': mealItems};
       file.writeAsStringSync(
         '${const JsonEncoder.withIndent('  ').convert(fixture)}\n',
       );
@@ -1036,6 +1056,10 @@ void main() {
     expect(all, fixture['request']);
     expect(train3, (fixture['train3']! as Map<String, Object?>)['request']);
     expect(train6, (fixture['train6']! as Map<String, Object?>)['request']);
+    expect(
+      mealItems,
+      (fixture['mealItems']! as Map<String, Object?>)['request'],
+    );
     expect(
       <String, Object?>{...withFood, ...all},
       <String, Object?>{

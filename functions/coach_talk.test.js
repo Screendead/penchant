@@ -1097,3 +1097,24 @@ test('an app with train6 dates each answer, and the brief and tools follow', () 
   assert.deepEqual(talk.messageRequest(six()).tools.map((t) => t.name).filter((n) => ['mark_stale', 'log_habit'].includes(n)), ['mark_stale', 'log_habit']);
   assert.ok(!talk.messageRequest(fixture.request).tools.some((t) => t.name === 'log_habit'));
 });
+
+test('the meal guide\'s items and their reasons reach the brief from any app; an older app\'s sentences still do', () => {
+  const now = () => JSON.parse(JSON.stringify({ ...fixture.request, ...fixture.train6.request, ...fixture.mealItems.request }));
+  assert.deepEqual(talk.validInput(now()), now());
+  const words = person(now());
+  assert.match(words, /Their meal guide, as the app shows it/);
+  assert.match(words, /Protein 104-143 g\. Why: 1\.3–1\.75 g per kg × your 81\.5 kg\. Won't: It won’t make you bigger\./);
+  assert.match(person(fixture.request), /Their meal guide\nProtein 104-143 g\./);
+  const old = { ...JSON.parse(JSON.stringify(fixture.request)), ...fixture.mealItems.request };
+  old.caps = ['train2'];
+  assert.ok(talk.validInput(old));
+  const long = now();
+  long.meals.items[0].why = 'x'.repeat(301);
+  assert.equal(talk.validInput(long), null);
+  const bare = now();
+  delete bare.meals.items[0].what;
+  assert.equal(talk.validInput(bare), null);
+  const many = now();
+  many.meals.items = Array.from({ length: 11 }, () => ({ what: 'Eat.' }));
+  assert.equal(talk.validInput(many), null);
+});
