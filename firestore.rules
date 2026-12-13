@@ -723,7 +723,11 @@ service cloud.firestore {
           return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
         }
 
-        allow read, delete: if knownSetting() && inHousehold(hid);
+        // A list cannot be checked by document id, and no other document can
+        // be written here, so a member lists the whole shelf (a move to a
+        // fresh key and the food settings' listener do).
+        allow get, delete: if knownSetting() && inHousehold(hid);
+        allow list: if inHousehold(hid);
 
         allow create: if knownSetting()
           && inHouseholdAfter(hid)

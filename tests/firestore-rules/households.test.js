@@ -685,6 +685,16 @@ describe('households: shared settings', () => {
     await assertFails(setDoc(settings(as('carol'), 'broughtIn'), born()));
   });
 
+  // A move to a fresh key and the bring-in read the whole shelf.
+  it('a member lists them; an outsider does not', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));
+    await assertSucceeds(setDoc(settings(as('alice'), 'broughtIn'), born()));
+    const listed = await assertSucceeds(getDocs(collection(as('bob'), 'households', HID, 'settings')));
+    assert.equal(listed.size, 2);
+    await assertFails(getDocs(collection(as('carol'), 'households', HID, 'settings')));
+  });
+
   it('an outsider reads and writes none of them', async () => {
     await seedHousehold({ members: ['alice', 'bob'] });
     await assertSucceeds(setDoc(settings(as('alice'), 'food'), born()));
