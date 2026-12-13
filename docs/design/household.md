@@ -269,12 +269,20 @@ short, and deletes expired invites; it stays dry while `DELETE_ORPHANED_DATA` is
 
 ### Bringing an existing single-account kitchen in
 
-On creating or joining, the phone offers "Bring my kitchen in": each of the person's own `kitchenItems` is re-sealed
-under the household key at a household path (deterministic ids, so a cut-short move finishes), then deleted from the
-person's own collection. Items whose names match one already in the household (case and plural folded, same unit)
-are kept once with the household's amount, since both people photographed the same fridge; the screen lists what
-was merged. The joiner's own meal plan stays personal; the household's plan starts from the creator's current week.
-Leaving runs the same move backwards when the person asks for a copy.
+On creating or joining, once the household opens on the phone, each of the person's own `kitchenItems` and
+`dependents` is re-sealed under the household key at an id derived from the person's uid and the document's own id
+(`broughtInDocId`; free of the household id, so a move to a fresh key keeps it), created only where nothing is there,
+and the person is added to `settings/broughtIn`; once listed, nothing is brought again, so a retry or a second device
+doubles nothing and what the household used up never returns. Leaving takes the person off it (and a move keeps only
+members), so coming back brings in what they added in between; a child the household already holds word for word (the
+partner's, copied out on leaving) is not brought as a second profile. It runs by itself (`householdBringInProvider`, on open
+and resume, never while a move is due), so the "Bring your kitchen in?" page stays skipped. Kitchen items whose names
+match one already in the household (case and plural folded, same unit) are kept once with the household's amount,
+since both people photographed the same fridge. The person's own documents are never changed by it: leaving without
+a copy finds them as they were; leaving with one writes each brought-in document back over the own document it came
+from, and deletes an own kitchen item the household no longer holds; own children are never deleted. A restore lands
+them the same way. The joiner's own meal plan stays personal; the household's plan starts from the creator's current
+week. No sharing switch governs the kitchen or children: the switches cover only the summary.
 
 ## The coach
 

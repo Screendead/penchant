@@ -135,6 +135,8 @@ envelopes unopened; never the other member's summary. `makeBackup`'s self-check 
 household key with the backup's journal key and source uid, opens each document at `households/{hid}/{shelf}/{id}`, and
 lands it in the restored account's own `kitchenItems` or `mealPlans`, sealed again under its key at an id from
 `restoredID('households/{shelf}', …)` (so a document both households of a move hold lands once, and never at a
-personal document's id); it never re-joins (the uid is new and the other member's copy newer), and a wrap or document
+personal document's id, except a document the member brought in (`broughtInDocId`), which lands over the own document
+it came from, and an own kitchen item the household no longer holds stays out once `settings/broughtIn` lists the
+member); it never re-joins (the uid is new and the other member's copy newer), and a wrap or document
 that will not open counts under "earlier key". The export adds a household kitchen CSV, a meal-plans CSV (one row per
 planned meal) and the member's own summary as JSON.

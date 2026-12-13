@@ -201,7 +201,7 @@ ticks are the exception, a plain update of `ticks` alone that queues offline (`H
 open (members as "You" and "The other member" until summaries carry a name, What you share, Pair a device again, Leave
 household) and locked (Pair this device again, which is `join` re-pairing). It calls `finishMove` once per household id
 whenever `HouseholdOpen.needsMove`. Start creates the household, then "Bring your kitchen in?" (`BringInPage`, through
-`kitchenBringInProvider`, null until the merge is built, so the page steps aside) and `InvitePage`: the QR
+`kitchenBringInProvider`, which nothing provides since the bring-in runs by itself, so the page steps aside) and `InvitePage`: the QR
 (`HouseholdQr`, the `barcode` package, dark modules on a light field in both themes), the code in groups, a countdown
 from `clock`, and "Send code instead", which makes a sent code (`inviteSentFor`) for the share sheet and withdraws the
 shown one; leaving the page withdraws an unspent shown code, never a sent one. It says "Joined." when the household

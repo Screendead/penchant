@@ -113,6 +113,21 @@ class FirestoreKitchenStore implements KitchenStore {
     );
   }
 
+  /// The whole kitchen as the server holds it, never a cache; throws when
+  /// the server cannot be reached. One that will not open is left out.
+  Future<List<LoggedKitchenItem>> readFromServer(String uid) async {
+    final SealedOpener opener = SealedOpener(_sealer);
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _firestore
+        .collection(kitchenItemsCollection)
+        .where('ownerID', isEqualTo: uid)
+        .get(const GetOptions(source: Source.server));
+    return <LoggedKitchenItem>[
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snapshot.docs)
+        ?await _open(opener, doc.id, doc.data()),
+    ];
+  }
+
   @override
   String newId() => _firestore.collection(kitchenItemsCollection).doc().id;
 

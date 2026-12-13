@@ -33,6 +33,7 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/health_write/health_write_sync.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/household/household_food_providers.dart';
+import 'package:tracker/household/household_bring_in.dart';
 import 'package:tracker/household/household_move.dart';
 import 'package:tracker/household/household_summary_providers.dart';
 import 'package:tracker/household/household_ticks.dart';
@@ -186,6 +187,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   void _resumed() {
     if (ref.read(userProvider).value == null) return;
     ref.read(householdMoveProvider.notifier).retry();
+    ref.read(householdBringInProvider.notifier).retry();
     ref.read(householdTicksProvider).retry();
   }
 
@@ -253,6 +255,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(logZoneProvider, (_, _) {});
     ref.listen(householdSummaryWriterProvider, (_, _) {});
     ref.listen(householdMoveProvider, (_, _) {});
+    ref.listen(householdBringInProvider, (_, _) {});
     ref.listen(householdFoodSeederProvider, (_, _) {});
     ref.listen(householdTicksKeeperProvider, (_, _) {});
 

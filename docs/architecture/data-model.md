@@ -181,9 +181,20 @@ once someone has joined, `joinedWith` (the last invite used); found by `members 
 index). Under it: `keys/{uid}` (that member's wrap of the household key, read and written by that member only),
 `summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}`, `dependents/{id}` and `mealPlans/{yyyy-MM-dd}` (the
 single-account bodies in the file envelope under the household key, plaintext `rev`, `createdAt`, `updatedAt`, no
-`ownerID`), and `settings/food` (the household's buying level and weekly budget) and `settings/ticksApplied` (the
-ledger of offline shopping ticks already in the kitchen), held and checked as the shelves are and nothing else under
-`settings` (`docs/fitness/coach-kitchen.md`). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
+`ownerID`), and `settings/food` (the household's buying level and weekly budget), `settings/ticksApplied` (the
+ledger of offline shopping ticks already in the kitchen) and `settings/broughtIn` (the members whose own children and
+kitchen are in), held and checked as the shelves are and nothing else under `settings`; a member lists the whole
+`settings` shelf, since a list cannot be checked by id (`docs/fitness/coach-kitchen.md`). **Bring-in**
+(`lib/household/household_bring_in.dart`): once a household opens on a member's phone (`householdBringInProvider`,
+kept listened to in `MyApp`, retried on resume, never while a move is due), their own `dependents` and `kitchenItems`,
+read from the server, never a cache, are re-sealed into the shelves at `broughtInDocId(uid, shelf, ownId)`, created only
+where absent, then the member joins `settings/broughtIn` and nothing is brought again (leaving takes them off it, and a
+move keeps only those still members, so a rejoin brings in what was added since; a child the household holds word for
+word is not brought twice); a kitchen item matching one the
+household holds (name, case and plural folded, unit) keeps the household's. Own documents are never changed by it;
+`copyToOwnAccount` with `personal` and restore land each brought-in document back over its source and drop an own
+kitchen item the household no longer holds once the member is listed; own children are never dropped. No sharing switch
+governs it (the switches cover the summary). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and
 expiry; the id is derived from the code, so it is fetched, never listed. The rules check membership with one billed
 `get` of the household per rule: a join adds only the joiner, only with a live invite to that household that the same
 batch deletes, and only up to two; a member removes only themselves; only the last member deletes the household; every
