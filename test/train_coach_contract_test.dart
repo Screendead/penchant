@@ -9,6 +9,7 @@ import 'package:tracker/train/coach/menu.dart';
 import 'package:tracker/train/coach/messages.dart';
 import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
+import 'package:tracker/train/kitchen/plan_check.dart';
 import 'package:tracker/train/loads.dart';
 import 'package:tracker/train/model.dart';
 
@@ -253,6 +254,90 @@ void main() {
         'neckCm': 38.0,
         'at': '2026-12-08T07:40',
       },
+      <String, Object?>{
+        'type': 'kitchen_set',
+        'place': 'fridge',
+        'items': <Object?>[
+          <String, Object?>{
+            'name': 'Greek yoghurt',
+            'amount': 500.0,
+            'unit': 'g',
+            'opened': true,
+            'useBy': '2026-12-12',
+          },
+          <String, Object?>{'name': 'Ketchup'},
+        ],
+      },
+      <String, Object?>{
+        'type': 'kitchen_add',
+        'items': <Object?>[
+          <String, Object?>{
+            'name': 'Rice',
+            'place': 'cupboard',
+            'amount': 1000.0,
+            'unit': 'g',
+          },
+        ],
+      },
+      <String, Object?>{
+        'type': 'kitchen_use',
+        'items': <Object?>[
+          <String, Object?>{'item': 'i1', 'amount': 400.0},
+          <String, Object?>{'item': 'i2', 'all': true},
+        ],
+        'why': 'Chicken and rice',
+      },
+      <String, Object?>{
+        'type': 'set_meal_plan',
+        'weekStart': '2026-12-14',
+        'kcal': 2300,
+        'why': 'Maintenance less a little.',
+        'days': <Object?>[
+          <String, Object?>{
+            'day': '2026-12-14',
+            'offTarget': 'One meal planned.',
+            'meals': <Object?>[
+              <String, Object?>{
+                'slot': 'dinner',
+                'time': '19:00',
+                'name': 'Chicken and rice',
+                'servings': 2,
+                'per': <String, Object?>{
+                  'kcal': 780.0,
+                  'proteinG': 55.0,
+                  'carbG': 90.0,
+                  'fatG': 20.0,
+                  'fibreG': 7.0,
+                },
+                'minutes': 25,
+                'ingredients': <Object?>[
+                  <String, Object?>{
+                    'name': 'Chicken thighs',
+                    'amount': 400.0,
+                    'unit': 'g',
+                  },
+                ],
+                'steps': <Object?>[
+                  'Cook the rice.',
+                  'Fry the chicken.',
+                  'Serve.',
+                ],
+              },
+            ],
+          },
+          <String, Object?>{
+            'day': '2026-12-15',
+            'offTarget': 'One meal planned.',
+            'meals': <Object?>[
+              <String, Object?>{
+                'slot': 'lunch',
+                'name': 'Chicken and rice',
+                'leftover': '2026-12-14',
+              },
+            ],
+          },
+        ],
+      },
     ];
 
     test('every type has a sample', () {
@@ -279,6 +364,16 @@ void main() {
                     breach: BreachKind.hrHigh,
                   )
                 : null,
+            kitchen: const KitchenContext(
+              targets: MealTargets(
+                proteinLowG: 130,
+                proteinAimLowG: 150,
+                proteinAimHighG: 175,
+                fatLowG: 41,
+                fatHighG: 122,
+              ),
+              items: <String, bool>{'i1': true, 'i2': true},
+            ),
           ),
           isNull,
         );

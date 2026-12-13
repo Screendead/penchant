@@ -89,8 +89,8 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
   group('the bank', () {
-    test('has about 90 questions in every section, ids stable and unique', () {
-      expect(intakeBank.length, inInclusiveRange(85, 110));
+    test('has about 115 questions in every section, ids stable and unique', () {
+      expect(intakeBank.length, inInclusiveRange(90, 125));
       final Set<String> ids = <String>{};
       for (final IntakeQuestion q in intakeBank) {
         expect(ids.add(q.id), isTrue, reason: q.id);

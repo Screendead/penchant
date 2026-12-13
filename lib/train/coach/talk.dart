@@ -28,6 +28,13 @@ import 'package:tracker/train/body/coach_body.dart';
 import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/body/weigh_in_store.dart';
 import 'package:tracker/train/coach/actions.dart';
+import 'package:tracker/train/coach/intake_bank.dart' show intakeNumber;
+import 'package:tracker/train/kitchen/coach_kitchen.dart';
+import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/kitchen_store.dart';
+import 'package:tracker/train/kitchen/meal_plan.dart';
+import 'package:tracker/train/kitchen/meal_plan_store.dart';
+import 'package:tracker/train/kitchen/plan_check.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -344,6 +351,44 @@ class CoachTalk {
         ? (await _share(() => ref.read(bodyHealthProvider.future)))?.latestFat
         : null;
 
+    // Null when they did not load, as the meals.
+    final List<LoggedKitchenItem>? kitchenItems = await settledValue(
+      ref,
+      kitchenItemsProvider,
+      wait: mealsWait,
+    );
+    final List<LoggedMealPlan>? mealPlans = await settledValue(
+      ref,
+      mealPlansProvider,
+      wait: mealsWait,
+    );
+    final NutritionGuide guide = nutritionFor(
+      profile,
+      intake: state.intake,
+      bodyKg: weighIns?.firstOrNull?.kg,
+      strengthDay: plan.any(
+        (ScheduledSession s) =>
+            s.plan.kind == SessionKind.strength &&
+            s.at.day == now.day &&
+            s.at.month == now.month,
+      ),
+    );
+    final (
+      Map<String, Object?> kitchenJson,
+      Map<String, String> handles,
+    ) = coachKitchenJson(
+      targets: MealTargets.of(
+        guide,
+        meals: switch (intakeNumber(state.intake, 'diet.meals')) {
+          final num n when n >= 1 && n <= 8 => n.round(),
+          _ => null,
+        },
+      ),
+      now: now,
+      items: kitchenItems,
+      plans: mealPlans,
+    );
+
     final LiveTurn? live = ask.live;
     final String? liveAt = live == null ? null : liveRef(live, plan, now);
 
@@ -367,17 +412,7 @@ class CoachTalk {
           .toList(),
       outcomes: outcomes,
       menu: menu,
-      mealGuide: nutritionFor(
-        profile,
-        intake: state.intake,
-        bodyKg: weighIns?.firstOrNull?.kg,
-        strengthDay: plan.any(
-          (ScheduledSession s) =>
-              s.plan.kind == SessionKind.strength &&
-              s.at.day == now.day &&
-              s.at.month == now.month,
-        ),
-      ).lines,
+      mealGuide: guide.lines,
       week: train?.week,
       weeks: programmeWeeks(),
       lighterWeek: train?.lighterWeek ?? false,
@@ -409,6 +444,12 @@ class CoachTalk {
               ).firstOrNull,
               scale: scaleFat,
             ),
+      kitchen: kitchenJson,
+    );
+    // The checks read the kitchen as the request told it.
+    final KitchenContext? kitchen = KitchenContext.fromJson(
+      request['kitchen'],
+      intake: request['intake'],
     );
     // Read from the request, not the player: a heart-rate breach the
     // request may not carry is one the coach was not told of.
@@ -459,6 +500,7 @@ class CoachTalk {
       now,
       loads: loads,
       live: context,
+      kitchen: kitchen,
     );
 
     // The session under way takes its own changes; the store, the rest.
@@ -506,6 +548,12 @@ class CoachTalk {
           newMealId: () => ref.read(mealStoreProvider).newId(),
           newWeighInId: () => ref.read(weighInStoreProvider).newId(),
           desk: desk(),
+          kitchenItems: kitchenItems ?? const <LoggedKitchenItem>[],
+          kitchenHandles: handles,
+          mealPlans: mealPlans ?? const <LoggedMealPlan>[],
+          kitchen: kitchen,
+          newKitchenId: () => ref.read(kitchenStoreProvider).newId(),
+          newMealPlanId: () => ref.read(mealPlanStoreProvider).newId(),
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -542,6 +590,30 @@ class CoachTalk {
         );
       } on CoachStateRefused catch (e, stack) {
         reportError(e, stack, context: 'while writing the coach\'s weigh-in');
+      }
+    }
+    for (final KitchenWrite w in done.kitchen) {
+      try {
+        final SentWrite sent = await ref
+            .read(kitchenStoreProvider)
+            .write(user.uid, w);
+        unawaited(
+          settleKitchen(ref.read(rejectedWritesProvider.notifier), sent, w),
+        );
+      } on CoachStateRefused catch (e, stack) {
+        reportError(e, stack, context: 'while writing the coach\'s kitchen');
+      }
+    }
+    for (final MealPlanWrite w in done.mealPlans) {
+      try {
+        final SentWrite sent = await ref
+            .read(mealPlanStoreProvider)
+            .write(user.uid, w);
+        unawaited(
+          settleMealPlan(ref.read(rejectedWritesProvider.notifier), sent, w),
+        );
+      } on CoachStateRefused catch (e, stack) {
+        reportError(e, stack, context: 'while writing the coach\'s meal plan');
       }
     }
     final Iterator<ActionOutcome> planned = done.outcomes.iterator;
