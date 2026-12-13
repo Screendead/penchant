@@ -84,9 +84,11 @@ class FoodDayPicker extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 6,
                         children: <Widget>[
-                          Text(
-                            dayPillDate(day, today),
-                            style: foodSmall(context),
+                          Flexible(
+                            child: Text(
+                              dayPillDate(day, today),
+                              style: foodSmall(context),
+                            ),
                           ),
                           StrokeIcon(
                             DialGlyph.down,
