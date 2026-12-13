@@ -377,7 +377,7 @@ Future<void> swipeToDelete(WidgetTester tester, Finder entry) async {
 Future<void> closeMenuPage(WidgetTester tester) async {
   final Finder back = find.byTooltip('Back');
   while (back.evaluate().isNotEmpty) {
-    await pumpUntil(tester, back.hitTestable().first);
+    await pumpUntil(tester, back.hitTestable());
     await tap(tester, back.hitTestable().first);
     await pumpFor(tester, const Duration(milliseconds: 700));
   }
