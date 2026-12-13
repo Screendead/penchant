@@ -112,26 +112,18 @@ class HouseholdInvite {
     required String hid,
   }) => Sealer(aes: aes128, key: code).seal(key.bytes, aad: _aad(hid));
 
-  /// Opens the invite's sealed key and checks it is the household's.
-  /// Throws [SealException] for another code, another household or a key
-  /// whose id is not [expectedKeyID].
+  /// Opens the invite's sealed key. The code and the household-bound
+  /// associated data authenticate it; a joiner cannot read the household's
+  /// `keyID` until it is a member, so it compares [HouseholdKey.keyID] on its
+  /// first read after joining and leaves on a mismatch. Throws
+  /// [SealException] for another code or another household.
   Future<HouseholdKey> open(
     List<int> sealedKey, {
     required AesGcm aes128,
     required String hid,
-    required String expectedKeyID,
-  }) async {
-    final HouseholdKey key = _sized(
-      await Sealer(aes: aes128, key: code).open(sealedKey, aad: _aad(hid)),
-    );
-    if (key.keyID != expectedKeyID) {
-      throw SealException(
-        SealFailure.notAuthentic,
-        "The invite's key is not this household's",
-      );
-    }
-    return key;
-  }
+  }) async => _sized(
+    await Sealer(aes: aes128, key: code).open(sealedKey, aad: _aad(hid)),
+  );
 
   List<int> _aad(String hid) =>
       utf8.encode('penchant:v1:household-invite:$hid:$inviteId');

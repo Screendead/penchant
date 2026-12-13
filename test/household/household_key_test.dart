@@ -83,9 +83,9 @@ void main() {
             sealedKey,
             aes128: aes128,
             hid: 'h1',
-            expectedKeyID: key.keyID,
           );
           expect(opened.sameAs(key), isTrue);
+          expect(opened.keyID, key.keyID);
         }
       },
     );
@@ -101,7 +101,7 @@ void main() {
       expect(key.keyID, hasLength(24));
     });
 
-    test('another code, household or key id does not open it', () async {
+    test('another code or household does not open it', () async {
       final HouseholdInvite shown = HouseholdInvite.generate(Random(7));
       final Uint8List sealedKey = await shown.seal(
         key,
@@ -111,25 +111,11 @@ void main() {
       await expectLater(
         HouseholdInvite.generate(
           Random(8),
-        ).open(sealedKey, aes128: aes128, hid: 'h1', expectedKeyID: key.keyID),
+        ).open(sealedKey, aes128: aes128, hid: 'h1'),
         throwsA(isA<SealException>()),
       );
       await expectLater(
-        shown.open(
-          sealedKey,
-          aes128: aes128,
-          hid: 'h2',
-          expectedKeyID: key.keyID,
-        ),
-        throwsA(isA<SealException>()),
-      );
-      await expectLater(
-        shown.open(
-          sealedKey,
-          aes128: aes128,
-          hid: 'h1',
-          expectedKeyID: HouseholdKey.generate(Random(9)).keyID,
-        ),
+        shown.open(sealedKey, aes128: aes128, hid: 'h2'),
         throwsA(isA<SealException>()),
       );
     });
