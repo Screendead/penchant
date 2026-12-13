@@ -28,7 +28,7 @@ abstract final class FoodSettingsWords {
   static const String buyingFoot =
       'How much your coach plans for you to buy each week. From your kitchen '
       'alone, a plan may cover fewer days, and your coach says so.';
-  static const String amountLabel = 'A week’s food';
+  static const String amountLabel = 'Per week';
   static const String amountError = 'Enter an amount from 1 to 10,000.';
   static const String save = 'Save';
   static const String clear = 'Remove the budget';
@@ -186,14 +186,18 @@ class _FoodBudgetPageState extends ConsumerState<FoodBudgetPage> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: DialSpace.l),
-        TrainButton(
-          label: FoodSettingsWords.ask,
-          kind: TrainButtonKind.outline,
-          icon: const TrainIcon(TrainGlyph.coach),
-          onPressed: () => tellCoach(
-            Navigator.of(context),
-            draft: FoodSettingsWords.askDraft,
-          ),
+        DialCard(
+          top: 0,
+          children: <Widget>[
+            CardRow(
+              label: FoodSettingsWords.ask,
+              glyph: DialGlyph.right,
+              onTap: () => tellCoach(
+                Navigator.of(context),
+                draft: FoodSettingsWords.askDraft,
+              ),
+            ),
+          ],
         ),
         if (_initial != null) ...<Widget>[
           const SizedBox(height: DialSpace.s),
