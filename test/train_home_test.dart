@@ -756,6 +756,8 @@ void main() {
       await tester.pumpAndSettle();
       container.read(trainPlaceProvider.notifier).go(TrainPlace.food);
       await tester.pumpAndSettle();
+      container.read(trainPlaceProvider.notifier).go(TrainPlace.coach);
+      await tester.pumpAndSettle();
       expect(opens, hasLength(1));
     });
   });

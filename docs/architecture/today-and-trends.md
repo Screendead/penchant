@@ -18,7 +18,8 @@ and then kept mounted offstage and inert as the places are; `/train/plan` and `/
 an older build's meal mark) shows the place on that day; `/train/food` hands over to it. It shows and edits and adds
 nothing: logging stays with the Log button and the coach. Under its day comes "Eating to match" (`EatingPage`) once
 Train is set up. A coming view of Food (the coach's meal plan, the kitchen) is a `FoodTab` with its arm in
-`FoodPage.build`; past four tabs the chips wrap. Four places keep the bar's slots as wide as before, which is what lets
+`FoodPage.build`; the chips' even row holds three tabs on a 320 pt phone, so with more they need `even: false`,
+which wraps. Four places keep the bar's slots as wide as before, which is what lets
 it read on a 320 pt iPhone and at the largest text. `TrainScaffold.tabs` puts a place's views at the top of its scroll.
 Below `trainWideFrom` (840 pt) they are a bar with Log in its middle, between Training and Food
 (`PlaceBar`, `lib/widgets/place_bar.dart`); from there a rail down the left (`PlaceRail`) with the Penchant menu over

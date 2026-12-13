@@ -575,6 +575,10 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 2));
+        // Eating to match is under Food's day.
+        await tester.tap(find.text(TrainPlace.food.label).last);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
         await tester.ensureVisible(find.text('Eating to match'));
         await tester.tap(find.text('Eating to match'));
         await tester.pump();

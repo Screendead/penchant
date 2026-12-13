@@ -45,6 +45,7 @@ import 'package:tracker/train/coach/rewards.dart';
 import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
+import 'package:tracker/train/food/ui/food_page.dart' show FoodTab;
 import 'package:tracker/train/home/train_place.dart' show TrainingView;
 import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
@@ -430,6 +431,11 @@ Future<void> _toProgress(WidgetTester tester) async {
   await _settle(tester);
 }
 
+Future<void> _toFoodTrends(WidgetTester tester) async {
+  await tester.tap(find.text(FoodTab.trends.label));
+  await _settle(tester);
+}
+
 Future<void> _yesterday(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Previous day'));
   await _settle(tester);
@@ -565,6 +571,8 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
     looks: Brightness.values,
   ),
   'food-largest': const _Scene(place: TrainPlace.food, scale: _largest),
+  'food-320': const _Scene(place: TrainPlace.food, size: Size(320, 568)),
+  'food-trends': const _Scene(place: TrainPlace.food, then: _toFoodTrends),
   'food-1180': const _Scene(place: TrainPlace.food, size: _rail),
   'food-mac': const _Scene(place: TrainPlace.food, size: _mac),
   'today-1180': const _Scene(size: _rail, looks: Brightness.values),

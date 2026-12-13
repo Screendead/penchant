@@ -496,8 +496,8 @@ never sent); every applied action except a verdict, commendation or `decide` lea
 shown as Undo while it lives (plan changes until midnight, others 7 days) and nothing it made has changed since;
 undoing writes the event "Undid: ..." that the coach reads next turn. A purchase line has Copy link.
 
-**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Training,
-Food or Coach is an open (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
+**Proactive turns** (`lib/train/coach/proactive.dart`, `test/train_proactive_test.dart`). Each visit from Today to Training
+or Coach is an open (Food stays calm, as Today does: `TrainPlace.ofTraining`) (`TrainHost`), as is a coach notice's tap; launching into Today is not, so it never sends
 anything to the coach or counts as contact with it: on launch, on resume and at midnight `closeDays` only closes days, so
 that what is owed is true, and a medal it finds waits for a place of training. An open closes the
 days since the last open into the ledger and stores new medals and the high-water marks in one `coachState`

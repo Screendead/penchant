@@ -19,6 +19,11 @@ enum TrainPlace {
 
   final String label;
   final TrainGlyph glyph;
+
+  /// A place of training: a visit opens the coach, shows a medal won and may
+  /// ask for Health again. Today and Food stay calm, as Food was a page over
+  /// Today before it was a place.
+  bool get ofTraining => this == training || this == coach;
 }
 
 // From this width the app uses the window: the bar becomes a rail down the
