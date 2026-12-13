@@ -187,4 +187,8 @@ shelf write raises `rev` by exactly one, so a write from a stale copy fails. Hou
 `Account.ownedCollections` and `OWNED_COLLECTIONS` do not cover them: deletion, backup, export and the cleanup pass
 handle them apart (not built yet). Writes go through `HouseholdService` (`household_service.dart`) over
 `HouseholdRemote` (`household_remote.dart`, faked whole in `test/household/fake_household_remote.dart`); each write's key
-set is checked against the rules' lists by `test/household/household_fields_test.dart`.
+set is checked against the rules' lists by `test/household/household_fields_test.dart`. A household plan's sealed
+`MealPlan` adds, all optional, `kcals` (uid to each member's daily target) and on each meal `cook` (uids), `portions`
+(uid to servings, quarters) and `made` (`{at, by}`, the cooked mark); a summary's body is `HouseholdSummary` (name,
+diet, targets, cooking, the last 48 hours of uses, the switches' words; `docs/fitness/coach-kitchen.md`). A cooked mark
+changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeAll`, at most 16 documents).

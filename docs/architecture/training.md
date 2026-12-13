@@ -525,9 +525,9 @@ With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged s
 food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3", "train4", "train5", "train6", "train7"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+`caps: ["train2", "train3", "train4", "train5", "train6", "train7", "train8"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
-(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below), the seventh a household's (below); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the device
@@ -721,6 +721,13 @@ the one way to log), the kitchen (editing only: rename, amount, place, remove) a
 the plan's cooked meals to Sunday less the kitchen, matched by name) with Share. Seven optional diet questions
 (`diet.skill` to `diet.budget`) tell the coach how they cook. A message asking for a week of meals gets 16000 tokens.
 After changing the guide or the tools, run `functions/tools/coach-kitchen-trial.js` (three turns, about $0.50).
+In a household (`train8`; `coach-kitchen.md`, "The coach in a household") the request's `household` carries the shared
+kitchen (`k<n>`) and plans (`s<n>`, each meal's cook, portions and cooked mark), the partner's summary as their switches
+allow and the last 48 hours of uses, under `you` and `partner`, never a uid; `kitchen` keeps only this person's targets.
+`set_meal_plan` gains `partnerKcal`, `portions` and `cook`, each person's day checked on their own servings; `cooked`
+marks a planned meal and takes its uses in one transaction (`lib/household/household_cook.dart`), the second coach
+refused as `already_cooked`. Each member's phone keeps its summary (`lib/household/household_summary.dart`,
+`householdSummaryWriterProvider`). `functions/tools/coach-household-trial.js` runs one two-person week (about $0.50).
 
 **One event's screens** (`docs/fitness/one-event.md`; `lib/train/food/ui/`, `test/one_event_render_test.dart`,
 `test/one_event_ui_test.dart`). `lib/one_event/one_event.dart` logs, changes and deletes; these only show and ask.

@@ -119,4 +119,7 @@ code (the recovery key's format, shown as a QR or typed), bound to the household
 until the other member shows a code again and this phone re-wraps. When one member remains after a join, their phone
 moves the household to a fresh key and an id derived from their journal key, so the one who left, who kept the old key,
 opens nothing written after. `householdJournalKeyProvider` is the only reader of the journal key itself outside the key
-service. Backup, restore and export do not carry household documents yet.
+service. A member's summary (`summaries/{uid}`) is a file envelope under the household key bound to its path, written
+only by that member's phone (`lib/household/household_summary.dart`); a summary read from the other phone is parsed into
+bounded types before anything of it reaches that phone's coach. Backup, restore and export do not carry household
+documents yet.
