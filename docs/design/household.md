@@ -60,10 +60,11 @@ to back up, sync or recover.
    under the code (`Sealer(aes128, code).seal(householdKey, aad: "penchant:v1:household-invite:{hid}:{inviteId}")`,
    61 bytes, as the journal key is wrapped under the recovery key), its creator and an expiry.
 3. Phone 1 shows the code as a QR and as text. Phone 2 scans it (or types it), derives the same invite id, reads the
-   invite, opens the household key with the code, checks its `keyID` against the household's, and in **one batch**
-   adds itself to the household's members, writes its own wrap under its journal key, and deletes the invite. The
-   rules refuse the join unless that invite exists, is unexpired, names this household, and is gone after the batch,
-   so each code admits one person once.
+   invite, opens the household key with the code (the code and the household-bound associated data authenticate it),
+   and in **one batch** adds itself to the household's members, writes its own wrap under its journal key, and
+   deletes the invite. The rules refuse the join unless that invite exists, is unexpired, names this household, and
+   is gone after the batch, so each code admits one person once. Only a member can read the household, so phone 2
+   compares the key's `keyID` with the household's on its first read after joining, and leaves if they differ.
 
 The code is the capability: an invite cannot be listed, only fetched by an id that only the code yields, and the
 household key inside opens only with the code. 128 bits cannot be guessed, online or offline.
@@ -355,7 +356,7 @@ B adds 3 to 4 days; C saves about 3.
 - `lib/household/household_key.dart` (`test/household/household_key_test.dart`): the household key, its id, the
   wrap under a member's journal key (opens only with that journal key, household and member), and the one-time
   invite (code, QR payload, typed text with the recovery key's typo checks, invite id, the key sealed under the code
-  and checked against the household's `keyID`). Pure Dart over the existing `Sealer`; no new dependency.
+  and bound to the household). Pure Dart over the existing `Sealer`; no new dependency.
 - `firestore.rules` (`tests/firestore-rules/households.test.js`, 25 cases on the emulators): creating a household of
   only yourself; outsiders read and write nothing; nobody joins without an unexpired invite to this household that
   the same batch deletes; a joiner adds only themselves; two at most; each member reads and writes only their own
@@ -365,13 +366,17 @@ B adds 3 to 4 days; C saves about 3.
 - `tests/firestore-rules/package.json` runs the rules test files one at a time (`--test-concurrency=1`), since each
   file clears the one emulator before every case.
 
-Not built: screens, the store and providers, the coach, backup, deletion and the cleanup pass.
+Not built or proven: no pairing has run from Dart against the emulators (the two suites meet only in this
+document); the screens, the store and providers, the `rev` transactions and the cooked-slot logic, the coach, backup,
+deletion and the cleanup pass.
 
 ## Risks
 
 - **Metadata.** The server learns which two accounts share a household. Accepted by A and B alike; only hiding
   membership behind a server-side function would avoid it, at the cost of rules that can no longer check membership.
 - **Leaver keeps what they saw.** Unavoidable in any design; the move to a fresh key keeps them out of what comes after.
+- **Offline.** Firestore transactions need the server, so every inventory and plan change waits for a connection
+  (the coach itself already does); the kitchen shows what it last read and says the change is waiting.
 - **Two coaches writing at once.** `rev` transactions and the cooked mark close lost updates and double counts; the
   rare collision is retried, not merged by hand.
 - **The partner's summary leaves via my coach.** Each member's switch words say so; nothing is sent until that person
