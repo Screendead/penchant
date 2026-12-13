@@ -88,10 +88,33 @@ struct TrainActivity: Equatable {
   }
 }
 
+// A step after the one a cue is for, as far as the clock alone will go: the
+// watch moves through these itself while the iPhone is asleep in a pocket.
+struct TrainStep: Codable, Equatable {
+  // The step's identity in the session ("12.0", a move "12.2"): a change of
+  // it is a change of step, which the wrist feels.
+  var s: String
+  var title: String
+  var label: String?
+  // A timed step's length; none on a set, which waits for Done and so ends
+  // what the watch can foresee.
+  var secs: Int?
+  // The 3-2-1 before a timed step, counted in the step that begins.
+  var lead: Int?
+  var set: Int?
+  var sets: Int?
+  // What the voice says a few seconds before the step ("Brisk walk next,
+  // 10 minutes") and as it begins ("Brisk walk").
+  var soon: String?
+  var now: String?
+}
+
 // What the watch shows for the step the iPhone's player is on.
 struct TrainCue: Codable, Equatable {
   // Rises with each cue of a session: a late one never replaces a newer one.
-  var n: Int
+  // Milliseconds since the epoch, so 64 bits: Int is 32 on arm64_32 watches,
+  // where a cue with a plain Int failed to decode and was dropped.
+  var n: Int64
   var title: String
   var label: String?
   // A running countdown's end and a held one's seconds left; neither on a
@@ -107,9 +130,52 @@ struct TrainCue: Codable, Equatable {
   var hi: Int?
   var next: String?
   var paused: Bool?
+  // This step's identity and spoken words, as TrainStep's.
+  var s: String?
+  var now: String?
+  // The steps the clock will move through after this one, and whether more
+  // follow than were sent.
+  var ahead: [TrainStep]?
+  var more: Bool?
+  // The wearer turned the watch's taps at each step off in Train's settings.
+  var taps: Bool?
 
   var endDate: Date? { ends.map { Date(timeIntervalSince1970: $0) } }
   var timed: Bool { ends != nil || left != nil }
+
+  // The step to show at a moment: this cue, or, once its countdown has run
+  // out with no newer word from the iPhone, the step the clock has moved on
+  // to through `ahead`. Stops at a set, which waits for Done, and at the last
+  // step sent, whose end the face shows as over time.
+  func shown(at moment: Date) -> TrainCue {
+    guard paused != true, var end = ends, let ahead, !ahead.isEmpty, moment.timeIntervalSince1970 >= end else {
+      return self
+    }
+    let t = moment.timeIntervalSince1970
+    for (i, step) in ahead.enumerated() {
+      let rest = Array(ahead.dropFirst(i + 1))
+      var cue = TrainCue(
+        n: n, title: step.title, label: step.label, ends: nil, left: nil, total: step.secs, set: step.set,
+        sets: step.sets, lo: nil, hi: nil, next: rest.first?.title, paused: nil, s: step.s, now: step.now,
+        ahead: rest, more: more, taps: taps)
+      guard let secs = step.secs else { return cue }
+      let lead = Double(step.lead ?? 0)
+      if t < end + lead { cue.label = "Get ready" }
+      end += lead + Double(secs)
+      cue.ends = end
+      if t < end || rest.isEmpty { return cue }
+    }
+    return self
+  }
+
+  // What the voice says for step `s`: as it begins, or, `soon`, a few
+  // seconds before the step after it.
+  func words(for s: String, soon: Bool) -> String? {
+    let steps = [TrainStep(s: self.s ?? "", title: title, now: now)] + (ahead ?? [])
+    guard let i = steps.firstIndex(where: { $0.s == s }) else { return nil }
+    if !soon { return steps[i].now }
+    return i + 1 < steps.count ? steps[i + 1].soon : nil
+  }
 }
 
 // One message through the mirrored workout session, either way, as JSON with
@@ -121,11 +187,16 @@ struct LiveMessage: Codable, Equatable {
   // down when a workout ends on the wrist.
   static let endedKey = "trainEnded"
 
+  // The key a cue also travels under in a WatchConnectivity message, the
+  // second road for when the mirror is down.
+  static let cueKey = "trainCue"
+
   enum Kind: String {
     // iPhone to watch.
     case hello, begin, cue, end, clear
-    // Watch to iPhone.
-    case vitals = "v", state = "s", command = "c", stop, ended = "e"
+    // Watch to iPhone. A mark is the watch's word that step `s` is about to
+    // end (`w` "soon") or has begun ("now"), so the iPhone can sound it.
+    case vitals = "v", state = "s", command = "c", stop, ended = "e", mark = "m"
   }
 
   enum Command: String {
@@ -158,6 +229,9 @@ struct LiveMessage: Codable, Equatable {
   var secs: Double?
   var avg: Int?
   var peak: Int?
+  // A mark's step and which word: soon or now.
+  var s: String?
+  var w: String?
 
   init(_ kind: Kind) {
     t = kind.rawValue
@@ -299,9 +373,14 @@ struct TrainFace: Equatable {
 
   var zone: Int? { bpm.flatMap { HeartZone.of(bpm: $0, max: max) } }
 
-  // A cue whose countdown ran out with no word since: the iPhone is asleep.
+  // The step to show at now, the watch moving on by itself while the iPhone
+  // is quiet (TrainCue.shown).
+  func shown(_ now: Date) -> TrainCue? { cue?.shown(at: now) }
+
+  // The step shown has run out with no word since: the last step sent is
+  // over its time, or the iPhone is asleep.
   func overdue(_ now: Date) -> Bool {
-    guard phase == .running, let end = cue?.endDate else { return false }
+    guard phase == .running, let end = shown(now)?.endDate else { return false }
     return now.timeIntervalSince(end) > 3
   }
 }

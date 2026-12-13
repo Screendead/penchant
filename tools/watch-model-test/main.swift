@@ -325,6 +325,26 @@ do {
   check("a cue parses", cue?.title == "Hard effort" && cue?.label == "Round 2 of 4" && cue?.next == "Easy jog")
   check("with its end, length and range", cue?.ends == 1_765_274_552 && cue?.total == 240 && cue?.lo == 158 && cue?.hi == 171)
   check("and its order", cue?.n == 1_765_274_400_000)
+  check("with its step, words and what follows", cue?.s == "4.0" && cue?.now == "Hard effort" && cue?.ahead?.count == 2)
+  check("and the taps turned off", cue?.taps == false)
+  if let cue {
+    let end = 1_765_274_552.0
+    let at = { (seconds: Double) in Date(timeIntervalSince1970: end + seconds) }
+    check("before its end the cue is shown as sent", cue.shown(at: at(-1)) == cue)
+    let lead = cue.shown(at: at(1))
+    check("past it the watch moves on alone", lead.s == "5.0" && lead.title == "Easy jog" && lead.next == "Goblet squat")
+    check("through the lead-in first", lead.label == "Get ready" && lead.ends == end + 183 && lead.total == 180)
+    check("then the step itself", cue.shown(at: at(10)).label == "Round 2 of 4")
+    let set = cue.shown(at: at(200))
+    check("and stops at a set, which waits for Done", set.s == "6.0" && set.ends == nil && set.set == 1 && set.next == nil)
+    check("which stays put", cue.shown(at: at(4000)) == set)
+    var paused = cue
+    paused.paused = true
+    check("a paused cue never moves on", paused.shown(at: at(60)) == paused)
+    check("the words before the next step", cue.words(for: "4.0", soon: true) == "Easy jog next, 3 minutes")
+    check("and as one begins", cue.words(for: "5.0", soon: false) == "Easy jog")
+    check("an unknown step has none", cue.words(for: "9.0", soon: false) == nil)
+  }
   let held = LiveMessage(data: bytes("cueHeld"))?.cue
   check("a held cue has seconds left and no end", held?.left == 42 && held?.ends == nil && held?.paused == true)
   check("and its set", held?.set == 2 && held?.sets == 3 && held?.timed == true)
