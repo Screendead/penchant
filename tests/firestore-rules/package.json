@@ -7,7 +7,7 @@
   },
   "scripts": {
     "test": "firebase emulators:exec --only firestore --project demo-tracker \"npm run test:run\"",
-    "test:run": "node --test"
+    "test:run": "node --test --test-concurrency=1"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.2",

@@ -350,6 +350,23 @@ people's portions; each person's Coach page plans for both.
 
 B adds 3 to 4 days; C saves about 3.
 
+## The prototype on this branch
+
+- `lib/household/household_key.dart` (`test/household/household_key_test.dart`): the household key, its id, the
+  wrap under a member's journal key (opens only with that journal key, household and member), and the one-time
+  invite (code, QR payload, typed text with the recovery key's typo checks, invite id, the key sealed under the code
+  and checked against the household's `keyID`). Pure Dart over the existing `Sealer`; no new dependency.
+- `firestore.rules` (`tests/firestore-rules/households.test.js`, 25 cases on the emulators): creating a household of
+  only yourself; outsiders read and write nothing; nobody joins without an unexpired invite to this household that
+  the same batch deletes; a joiner adds only themselves; two at most; each member reads and writes only their own
+  wrap and summary; leaving removes only yourself; only the last member deletes the household; kitchen items and
+  plans are sealed only and `rev`-checked so a stale write fails. Removing the single-use check or the cap of two
+  makes the matching cases fail.
+- `tests/firestore-rules/package.json` runs the rules test files one at a time (`--test-concurrency=1`), since each
+  file clears the one emulator before every case.
+
+Not built: screens, the store and providers, the coach, backup, deletion and the cleanup pass.
+
 ## Risks
 
 - **Metadata.** The server learns which two accounts share a household. Accepted by A and B alike; only hiding
