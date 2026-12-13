@@ -9,8 +9,8 @@
 // Nothing here is a real person's, product's or kitchen's. From the
 // repository's root:
 //   node functions/tools/coach-kitchen-trial.js [--turn a|b|c] [--dry] [folder]
-// The key is ANTHROPIC_API_KEY, else read from tracker-tools/anthropic.env
-// beside the repository's folder; never printed. --dry builds and checks the
+// The key is ANTHROPIC_API_KEY, else read from the file ANTHROPIC_ENV names
+// (a line ANTHROPIC_API_KEY=...); never printed. --dry builds and checks the
 // requests without calling the API. It stops once TRIAL_BUDGET dollars
 // (default 3) are spent. The drawn photo goes in [folder] (default: a folder
 // in the system's temporary one).
@@ -117,11 +117,10 @@ function drawFridge() {
 
 function apiKey() {
   if (process.env.ANTHROPIC_API_KEY) return;
-  const file = path.join(__dirname, '..', '..', '..', 'tracker-tools', 'anthropic.env');
-  const alt = path.join(os.homedir(), 'development', 'tracker-tools', 'anthropic.env');
-  const text = fs.readFileSync(fs.existsSync(file) ? file : alt, 'utf8');
+  if (!process.env.ANTHROPIC_ENV) throw new Error('Set ANTHROPIC_API_KEY, or ANTHROPIC_ENV to a file that holds it.');
+  const text = fs.readFileSync(process.env.ANTHROPIC_ENV, 'utf8');
   const m = /^\s*(?:export\s+)?ANTHROPIC_API_KEY\s*=\s*["']?([^"'\s]+)/m.exec(text);
-  if (!m) throw new Error('no ANTHROPIC_API_KEY in anthropic.env');
+  if (!m) throw new Error('no ANTHROPIC_API_KEY in ANTHROPIC_ENV');
   process.env.ANTHROPIC_API_KEY = m[1];
 }
 
