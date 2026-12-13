@@ -6,6 +6,7 @@
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/train/kitchen/kitchen_item.dart';
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
 
 enum MealSlot {
   breakfast,
@@ -512,10 +513,18 @@ class LoggedMealPlan {
     required this.id,
     required this.createdAt,
     this.rev,
+    this.storedTicks,
   });
 
   final MealPlan plan;
   final String id;
+
+  /// The document's `ticks` as stored, whichever plan they were for.
+  final ShoppingTicks? storedTicks;
+
+  /// The shopping list's ticks for this plan: none once a later plan
+  /// replaced the one they were for.
+  ShoppingTicks get ticks => ShoppingTicks.of(storedTicks, plan.at);
 
   /// The plaintext time: its Monday's local midnight.
   final DateTime createdAt;

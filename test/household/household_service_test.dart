@@ -14,6 +14,8 @@ import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
+import 'package:tracker/train/kitchen/shopping_ticks.dart';
+
 import '../kitchen_fixtures.dart';
 import 'fake_household_remote.dart';
 import 'household_fixtures.dart';
@@ -30,6 +32,10 @@ class _Recorded implements KitchenStore, MealPlanStore {
 
   @override
   String newId() => 'own';
+
+  @override
+  Future<SentWrite> writeTicks(String planId, ShoppingTicks ticks) =>
+      throw UnimplementedError();
 
   @override
   Future<SentWrite> write(String uid, Object change) async {

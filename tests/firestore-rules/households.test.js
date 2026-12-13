@@ -75,7 +75,7 @@ async function seedHousehold({ members = ['alice'], invite } = {}) {
       await setDoc(doc(db, 'householdInvites', invite.id ?? INVITE), {
         hid: invite.hid ?? HID,
         sealedKey: wrap,
-        createdBy: 'alice',
+        createdBy: invite.createdBy ?? 'alice',
         createdAt,
         expiresAt: invite.expiresAt ?? inFuture(15),
       });
@@ -264,6 +264,42 @@ describe('households: joining', () => {
   it('a household holds at most two', async () => {
     await seedHousehold({ members: ['alice', 'bob'], invite: {} });
     await assertFails(joinBatch(as('carol'), 'carol'));
+  });
+
+  // Invites cannot be listed, so a leave cannot delete the ones its member
+  // made; the rules make them dead instead.
+  async function bobMadeAnInviteThenLeft() {
+    await seedHousehold({ members: ['alice', 'bob'], invite: { createdBy: 'bob' } });
+    const db = as('bob');
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'households', HID, 'keys', 'bob'));
+    batch.delete(doc(db, 'households', HID, 'summaries', 'bob'));
+    batch.update(doc(db, 'households', HID), { members: arrayRemove('bob') });
+    await assertSucceeds(batch.commit());
+  }
+
+  it('an invite made by someone who has since left admits nobody', async () => {
+    await bobMadeAnInviteThenLeft();
+    await assertFails(joinBatch(as('carol'), 'carol'));
+  });
+
+  it('a leaver cannot come back with an invite they made', async () => {
+    await bobMadeAnInviteThenLeft();
+    await assertFails(joinBatch(as('bob'), 'bob'));
+  });
+
+  it("the one who stays can still invite after the other left", async () => {
+    await bobMadeAnInviteThenLeft();
+    await testEnv.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), 'householdInvites', OTHER_INVITE), {
+        hid: HID,
+        sealedKey: wrap,
+        createdBy: 'alice',
+        createdAt,
+        expiresAt: inFuture(15),
+      }),
+    );
+    await assertSucceeds(joinBatch(as('carol'), 'carol', { inviteID: OTHER_INVITE }));
   });
 });
 

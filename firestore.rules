@@ -406,10 +406,15 @@ service cloud.firestore {
     // A week of planned meals, born sealed with the file envelope, at most
     // 256 KiB; lib/train/kitchen/meal_plan.dart is the only guard of what is
     // inside. `createdAt` is the plan's Monday, so it says only which week.
-    // A change replaces the envelope and nothing else.
+    // A change replaces the envelope, the shopping list's ticks (a second
+    // file envelope, at most 64 KiB, only ever added by an update), or both.
     match /mealPlans/{planID} {
       function validSealedMealPlan(sealed) {
         return sealed is bytes && sealed.size() > 29 && sealed.size() <= 262144 + 29;
+      }
+
+      function validTicks(ticks) {
+        return ticks is bytes && ticks.size() > 29 && ticks.size() <= 65536 + 29;
       }
 
       allow read, delete: if ownsExisting();
@@ -421,8 +426,9 @@ service cloud.firestore {
         && validSealedMealPlan(request.resource.data.sealed);
 
       allow update: if ownsExisting()
-        && changedKeys().hasOnly(['sealed'])
-        && validSealedMealPlan(request.resource.data.get('sealed', null));
+        && changedKeys().hasOnly(['sealed', 'ticks'])
+        && validSealedMealPlan(request.resource.data.get('sealed', null))
+        && (!('ticks' in request.resource.data) || validTicks(request.resource.data.ticks));
     }
 
     // A photo sent to Train's coach: one JPEG in the file envelope, at most
@@ -489,7 +495,9 @@ service cloud.firestore {
     match /households/{hid} {
       // A join adds only the joiner, and only with an unexpired invite to
       // this household that the same batch deletes, so each one-time code
-      // admits one person once; nobody can add themselves without it.
+      // admits one person once; nobody can add themselves without it. A
+      // leave cannot delete its member's invites (they cannot be listed), so
+      // an invite admits nobody once its creator is no longer a member.
       function joins() {
         let inviteID = request.resource.data.get('joinedWith', '');
         let invitePath = /databases/$(database)/documents/householdInvites/$(inviteID);
@@ -499,9 +507,14 @@ service cloud.firestore {
           && request.resource.data.members.size() <= 2
           && inviteID is string
           && inviteID.size() == 24
-          && get(invitePath).data.hid == hid
-          && get(invitePath).data.expiresAt > request.time
+          && invitedBy(get(invitePath).data)
           && !existsAfter(invitePath);
+      }
+
+      function invitedBy(invite) {
+        return invite.hid == hid
+          && invite.expiresAt > request.time
+          && invite.createdBy in resource.data.members;
       }
 
       // A member removes only themselves; the last one deletes instead.
