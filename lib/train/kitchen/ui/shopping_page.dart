@@ -287,7 +287,6 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     final KitchenStore kitchenStore = ref.read(kitchenStoreProvider);
     final MealPlanStore planStore = ref.read(mealPlanStoreProvider);
     final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
-    final HouseholdTicks applier = ref.read(householdTicksProvider);
     final ShoppingTicks was = _ticksOf(logged);
     final List<LoggedKitchenItem> kitchen = kitchenWithPending(
       _kitchenOf(stored),
@@ -298,6 +297,9 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       final HouseholdMealPlanStore h => h.household,
       _ => null,
     };
+    final HouseholdTicks? applier = household == null
+        ? null
+        : ref.read(householdTicksProvider);
 
     KitchenWrite? change;
     ShoppingTicks next;
@@ -393,7 +395,7 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       }
       final SentWrite sent = await planStore.writeTicks(logged.id, next);
       unawaited(settleTicks(rejected, sent));
-      if (household != null && next.pending.isNotEmpty) {
+      if (household != null && applier != null && next.pending.isNotEmpty) {
         unawaited(applier.apply(household, logged.id));
       }
     } on CoachStateRefused {

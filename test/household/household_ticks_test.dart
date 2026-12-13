@@ -11,7 +11,6 @@ import 'package:tracker/household/household_service.dart';
 import 'package:tracker/household/household_ticks.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
-import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/shopping_ticks.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
