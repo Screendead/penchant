@@ -32,6 +32,7 @@ import 'package:tracker/firebase_init.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/health_write/health_write_sync.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/household/household_move.dart';
 import 'package:tracker/household/household_summary_providers.dart';
 import 'package:tracker/household/ui/household_page.dart';
 import 'package:tracker/insights_page.dart';
@@ -163,6 +164,27 @@ class _MyAppState extends ConsumerState<MyApp> {
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
   final GlobalKey<ScaffoldMessengerState> messengerKey =
       GlobalKey<ScaffoldMessengerState>();
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: _resumed,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  // Household upkeep that failed, most likely offline, tries again.
+  void _resumed() {
+    if (ref.read(userProvider).value == null) return;
+    ref.read(householdMoveProvider.notifier).retry();
+  }
 
   // Brings note search to the top, or leaves it there if it already is.
   void _openNoteSearch() {
@@ -227,6 +249,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(placesProvider, (_, _) {});
     ref.listen(logZoneProvider, (_, _) {});
     ref.listen(householdSummaryWriterProvider, (_, _) {});
+    ref.listen(householdMoveProvider, (_, _) {});
 
     // Swapping `home` leaves pushed routes on the stack, where the previous
     // session's pages would sit over the sign-in screen. The root messenger
