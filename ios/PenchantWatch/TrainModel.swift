@@ -190,6 +190,8 @@ struct LiveMessage: Codable, Equatable {
   // The key a cue also travels under in a WatchConnectivity message, the
   // second road for when the mirror is down.
   static let cueKey = "trainCue"
+  // And a mark, watch to iPhone.
+  static let markKey = "trainMark"
 
   enum Kind: String {
     // iPhone to watch.

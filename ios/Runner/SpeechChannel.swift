@@ -239,7 +239,7 @@ enum SpeechChannel {
 
   /// The highest-quality voice installed for the person's language: premium,
   /// then enhanced, else the system's default for it.
-  private static func bestVoice() -> AVSpeechSynthesisVoice? {
+  static func bestVoice() -> AVSpeechSynthesisVoice? {
     let language = AVSpeechSynthesisVoice.currentLanguageCode()
     let voices = AVSpeechSynthesisVoice.speechVoices()
     let exact = voices.filter { $0.language == language }

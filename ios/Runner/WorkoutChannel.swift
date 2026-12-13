@@ -1,3 +1,4 @@
+import AVFoundation
 import AudioToolbox
 import CryptoKit
 import Flutter
@@ -38,8 +39,19 @@ enum WorkoutChannel {
         }
         result(nil)
         return
-      case "sessionCue", "sessionEnd", "stepAlerts", "standing":
+      case "sessionCue", "sessionEnd", "stepAlerts", "stillGoing", "standing":
         PlayerCues.handle(call, result: result)
+        return
+      case "stepSound":
+        let args = call.arguments as? [String: Any] ?? [:]
+        if let step = args["step"] as? String, let word = args["word"] as? String {
+          StepSounds.shared.play(step: step, word: word, words: args["words"] as? String)
+        }
+        result(nil)
+        return
+      case "cuePrefs":
+        StepSounds.save(call.arguments as? [String: Any] ?? [:])
+        result(nil)
         return
       default:
         break
@@ -76,7 +88,9 @@ enum WorkoutChannel {
         case "isAvailable":
           result(WorkoutScheduler.isSupported)
         case "requestAccess":
-          result(await authorized(asking: true))
+          // ask false reads the answer: the launch-time check never raises
+          // the scheduler's prompt, which only Coach's inbox asks for.
+          result(await authorized(asking: args["ask"] as? Bool ?? true))
         case "scheduleWeek":
           let sessions = args["sessions"] as? [[String: Any]] ?? []
           await scheduleWeek(sessions)
@@ -385,7 +399,7 @@ enum PlayerCues {
         let content = UNMutableNotificationContent()
         content.title = title
         if let body = alert["body"] as? String { content.body = body }
-        content.sound = .default
+        content.sound = StepSounds.soundsOn ? .default : nil
         content.threadIdentifier = "train-player"
         content.interruptionLevel = .active
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSince(now), repeats: false)
@@ -430,5 +444,159 @@ enum PlayerCues {
 
   private static func date(_ value: Any?) -> Date? {
     (value as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+  }
+}
+
+// The sound and the spoken words at each step of a session
+// (lib/train/player/player_effects.dart, and the watch's marks through
+// LiveWorkoutChannel.swift): a chime, and a few words to headphones. Each
+// step's word is sounded once, whichever of the player, the mirror or
+// WatchConnectivity brings it first. One playback session that ducks other
+// audio and hands it back after, so music and podcasts carry on; the playback
+// category ignores the Ring/Silent switch (the Sounds switch in Train's
+// settings is the control) and follows the route to AirPods, which system
+// sounds never reach. Speaks only while headphones are the route, unless the
+// person allowed the speaker. In the background it needs the audio mode
+// (Info.plist) and a process the watch's messages keep waking.
+final class StepSounds: NSObject, AVSpeechSynthesizerDelegate {
+  static let shared = StepSounds()
+
+  // Kept natively so a launch in the background for a mark knows them.
+  private static let soundsKey = "train.cues.sounds"
+  private static let voiceKey = "train.cues.voice"
+  private static let speakerKey = "train.cues.speaker"
+
+  static var soundsOn: Bool { UserDefaults.standard.object(forKey: soundsKey) as? Bool ?? true }
+  private static var voiceOn: Bool { UserDefaults.standard.object(forKey: voiceKey) as? Bool ?? true }
+  private static var speakerOn: Bool { UserDefaults.standard.bool(forKey: speakerKey) }
+
+  static func save(_ prefs: [String: Any]) {
+    let defaults = UserDefaults.standard
+    if let on = prefs["sounds"] as? Bool { defaults.set(on, forKey: soundsKey) }
+    if let on = prefs["voice"] as? Bool { defaults.set(on, forKey: voiceKey) }
+    if let on = prefs["speaker"] as? Bool { defaults.set(on, forKey: speakerKey) }
+  }
+
+  private let synthesizer = AVSpeechSynthesizer()
+  private let engine = AVAudioEngine()
+  private let player = AVAudioPlayerNode()
+  private var format: AVAudioFormat?
+  // Each step's words already sounded, with when, for a minute.
+  private var sounded: [String: Date] = [:]
+  private var quiet: DispatchWorkItem?
+  // The coach's talk holds the session for its microphone: leave it be.
+  private var borrowed = false
+
+  override init() {
+    super.init()
+    synthesizer.delegate = self
+  }
+
+  // Main thread.
+  func play(step: String, word: String, words: String?) {
+    let now = Date()
+    sounded = sounded.filter { now.timeIntervalSince($0.value) < 60 }
+    let key = "\(step)|\(word)"
+    guard sounded[key] == nil else { return }
+    sounded[key] = now
+    let speak = Self.voiceOn && !(words ?? "").isEmpty && (Self.speakerOn || Self.headphones)
+    guard Self.soundsOn || speak else { return }
+    guard begin() else { return }
+    var delay: TimeInterval = 0
+    if Self.soundsOn {
+      chime(soon: word == "soon")
+      delay = word == "soon" ? 0.25 : 0.45
+    }
+    if speak, let words {
+      let utterance = AVSpeechUtterance(string: words)
+      utterance.voice = SpeechChannel.bestVoice()
+      utterance.preUtteranceDelay = delay
+      if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .word) }
+      synthesizer.speak(utterance)
+    } else {
+      settle(after: delay + 0.6)
+    }
+  }
+
+  private static var headphones: Bool {
+    let kinds: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
+    return AVAudioSession.sharedInstance().currentRoute.outputs.contains { kinds.contains($0.portType) }
+  }
+
+  private func begin() -> Bool {
+    quiet?.cancel()
+    let session = AVAudioSession.sharedInstance()
+    borrowed = session.category == .playAndRecord
+    if !borrowed {
+      do {
+        try session.setCategory(
+          .playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+        try session.setActive(true)
+      } catch {
+        NSLog("Penchant: the step sound could not take the audio: %@", error.localizedDescription)
+        return false
+      }
+    }
+    if !engine.isRunning {
+      let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
+      self.format = format
+      if engine.attachedNodes.contains(player) == false { engine.attach(player) }
+      engine.connect(player, to: engine.mainMixerNode, format: format)
+      do {
+        try engine.start()
+      } catch {
+        return true
+      }
+    }
+    return true
+  }
+
+  // Two rising notes as a step begins; one soft, lower note before it ends.
+  private func chime(soon: Bool) {
+    guard engine.isRunning, let format else { return }
+    let notes: [(Double, Double)] = soon ? [(660, 0.14)] : [(784, 0.12), (1175, 0.22)]
+    let rate = format.sampleRate
+    let frames = notes.reduce(0) { $0 + Int(rate * $1.1) }
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+      let samples = buffer.floatChannelData?[0]
+    else { return }
+    var i = 0
+    for (pitch, length) in notes {
+      let count = Int(rate * length)
+      for k in 0..<count {
+        let t = Double(k) / rate
+        let attack = min(1, t / 0.008)
+        let decay = exp(-t * (soon ? 18 : 12))
+        samples[i] = Float(sin(2 * .pi * pitch * t) * attack * decay * (soon ? 0.35 : 0.5))
+        i += 1
+      }
+    }
+    buffer.frameLength = AVAudioFrameCount(frames)
+    player.scheduleBuffer(buffer, at: nil, options: [])
+    if !player.isPlaying { player.play() }
+  }
+
+  // Gives the audio back a moment after the last sound, so other apps come
+  // back up once rather than between a chime and its words.
+  private func settle(after seconds: TimeInterval) {
+    quiet?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      guard let self, !self.synthesizer.isSpeaking else { return }
+      self.player.stop()
+      self.engine.stop()
+      if !self.borrowed {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      }
+    }
+    quiet = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+  }
+
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    DispatchQueue.main.async { self.settle(after: 0.3) }
+  }
+
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+    DispatchQueue.main.async { self.settle(after: 0.3) }
   }
 }

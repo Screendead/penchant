@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 import SwiftUI
+import UserNotifications
 import WatchConnectivity
 import WatchKit
 
@@ -45,6 +46,10 @@ final class TrainWorkout: NSObject, ObservableObject {
   private var mirrorTries = 0
   private var finishing = false
   private var live = true
+  // The step the wrist last felt begin, and the one it was last warned of.
+  private var felt: String?
+  private var warned: String?
+  private var beat: Task<Void, Never>?
 
   // MARK: Today's list
 
@@ -106,14 +111,16 @@ final class TrainWorkout: NSObject, ObservableObject {
     }
   }
 
+  // The sheet shows only while a type of this set was never put to the
+  // wearer (watchOS 6 and later show it here on the watch); after that the
+  // share answer is read, never asked again. The iPhone asks for the same set
+  // (LiveWorkoutChannel.swift).
   private func authorised() async -> Bool {
     guard HKHealthStore.isHealthDataAvailable() else { return false }
     let workouts = HKObjectType.workoutType()
-    do {
-      try await store.requestAuthorization(
-        toShare: [workouts], read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
-    } catch {
-      return false
+    let read: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
+    if (try? await store.statusForAuthorizationRequest(toShare: [workouts], read: read)) == .shouldRequest {
+      try? await store.requestAuthorization(toShare: [workouts], read: read)
     }
     return store.authorizationStatus(for: workouts) == .sharingAuthorized
   }
@@ -186,9 +193,20 @@ final class TrainWorkout: NSObject, ObservableObject {
     mirrorTries = 0
     finishing = false
     lastSent = .distantPast
+    felt = nil
+    warned = nil
+    beat?.cancel()
+    beat = Task { [weak self] in
+      while !Task.isCancelled {
+        self?.feel(Date())
+        try? await Task.sleep(nanoseconds: 500_000_000)
+      }
+    }
   }
 
   private func drop() {
+    beat?.cancel()
+    beat = nil
     session = nil
     builder = nil
     active = nil
@@ -280,11 +298,7 @@ final class TrainWorkout: NSObject, ObservableObject {
       face?.max = meta.max
       sendState()
     case .cue:
-      guard let cue = message.cue, cue.n >= face?.cue?.n ?? .min else { return }
-      if let shown = face?.cue, (shown.title, shown.label, shown.set) != (cue.title, cue.label, cue.set) {
-        WKInterfaceDevice.current().play(.start)
-      }
-      face?.cue = cue
+      take(cue: message.cue)
     case .end:
       Task { await finish(save: message.save) }
     case .clear:
@@ -292,6 +306,62 @@ final class TrainWorkout: NSObject, ObservableObject {
     default:
       break
     }
+  }
+
+  // A cue from the iPhone, by the mirror or by WatchConnectivity: the
+  // second road, for when the mirror is down. The newer of the two stands.
+  private func take(cue: TrainCue?) {
+    guard let cue, face != nil, cue.n >= face?.cue?.n ?? .min else { return }
+    face?.cue = cue
+    feel(Date())
+  }
+
+  func took(linked message: LiveMessage) {
+    guard message.kindRead == .cue, message.id == nil || message.id == active?.id else { return }
+    take(cue: message.cue)
+  }
+
+  // Twice a second, and at each cue: the wrist feels each step begin and,
+  // a few seconds before a timed one ends, a lighter warning; the iPhone is
+  // told of both (marks) so it can sound them. The watch keeps time itself
+  // through the steps ahead while the iPhone sleeps.
+  private func feel(_ now: Date) {
+    guard let face, face.phase == .running, face.stopped == nil, !finishing, let shown = face.shown(now) else {
+      return
+    }
+    let step = shown.s ?? "\(shown.title)|\(shown.label ?? "")|\(shown.set ?? 0)"
+    let taps = shown.taps != false
+    guard let felt else {
+      // The first step: the start's own tap has just played.
+      self.felt = step
+      return
+    }
+    if step != felt {
+      self.felt = step
+      warned = nil
+      if taps { TrainTaps.step() }
+      mark(step, "now")
+    } else if warned != step, let end = shown.endDate, let total = shown.total, total >= TrainTaps.warnMinimum {
+      let left = end.timeIntervalSince(now)
+      guard left > 0, left <= TrainTaps.warnBefore else { return }
+      warned = step
+      if taps { TrainTaps.soon() }
+      mark(step, "soon")
+    }
+  }
+
+  private func mark(_ step: String, _ word: String) {
+    var message = LiveMessage(.mark)
+    message.s = step
+    message.w = word
+    message.at = Date().timeIntervalSince1970
+    send(message)
+    // A message from the watch wakes the iPhone app in the background, the
+    // mirror or no mirror; the iPhone sounds each mark once.
+    guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable
+    else { return }
+    message.id = active?.id
+    WCSession.default.sendMessage([LiveMessage.markKey: message.data], replyHandler: nil, errorHandler: nil)
   }
 
   // MARK: The wrist
@@ -329,6 +399,9 @@ final class TrainWorkout: NSObject, ObservableObject {
     face?.stopped = nil
     say(.resume)
   }
+
+  // A workout is running with the steps from the iPhone and the taps on.
+  var cueing: Bool { face?.cue != nil && face?.cue?.taps != false }
 
   func dismissSummary() {
     summary = nil
@@ -534,9 +607,50 @@ extension TrainWorkout: HKLiveWorkoutBuilderDelegate {
   nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
 }
 
+// The wrist's own language for a session's steps, apart from every system
+// alert: three rising taps as a step begins, two light clicks a few seconds
+// before a timed one ends. Each is under a second, since a haptic pauses the
+// heart-rate sensor while it plays.
+enum TrainTaps {
+  static let warnBefore: TimeInterval = 5
+  // Steps shorter than this get no warning: it would land on their start.
+  static let warnMinimum = 15
+
+  @MainActor static func step() {
+    play([.directionUp, .directionUp, .directionUp], every: 0.22)
+  }
+
+  @MainActor static func soon() {
+    play([.click, .click], every: 0.2)
+  }
+
+  @MainActor private static func play(_ taps: [WKHapticType], every gap: TimeInterval) {
+    for (i, tap) in taps.enumerated() {
+      DispatchQueue.main.asyncAfter(deadline: .now() + gap * Double(i)) {
+        WKInterfaceDevice.current().play(tap)
+      }
+    }
+  }
+}
+
 // HealthKit hands a workout to the app through its delegate: the iPhone's
-// start (startWatchApp), and a relaunch with a workout still running.
-final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+// start (startWatchApp), and a relaunch with a workout still running. It is
+// also the notification centre's delegate: the iPhone's step alerts reach
+// the watch while the iPhone is locked, and during a workout the watch taps
+// each step itself, so those stay quiet here.
+final class WatchAppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
+  func applicationDidFinishLaunching() {
+    UNUserNotificationCenter.current().delegate = self
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+  ) async -> UNNotificationPresentationOptions {
+    let step = notification.request.content.threadIdentifier == "train-player"
+    let cueing = await MainActor.run { TrainWorkout.shared.cueing }
+    return step && cueing ? [] : [.banner, .sound, .list]
+  }
+
   func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
     Task { @MainActor in TrainWorkout.shared.start(workoutConfiguration) }
   }

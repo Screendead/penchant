@@ -31,6 +31,14 @@ enum LiveWorkoutChannel {
     }
   }
 
+  // A step mark from the watch by WatchConnectivity (WatchLink), which wakes
+  // this app in the background even with the mirror down.
+  static func marked(_ data: Data) {
+    if #available(iOS 17.0, *) {
+      DispatchQueue.main.async { LiveMirror.shared.marked(data) }
+    }
+  }
+
   static func register(with registrar: FlutterPluginRegistrar) {
     FlutterEventChannel(name: eventsName, binaryMessenger: registrar.messenger())
       .setStreamHandler(LiveEvents.shared)
@@ -167,7 +175,15 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
         id: id, begin: data, result)
     case "cue":
       cue = (args["json"] as? String)?.data(using: .utf8)
-      if let cue { send(cue) }
+      if let cue {
+        send(cue)
+        // And by the second road, for when the mirror is down: the watch keeps
+        // the newer of the two.
+        let watch = WCSession.default
+        if WCSession.isSupported(), watch.activationState == .activated, watch.isReachable {
+          watch.sendMessage([LiveMessage.cueKey: cue], replyHandler: nil, errorHandler: nil)
+        }
+      }
       result(nil)
     case "pause":
       session?.pause()
@@ -211,14 +227,14 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
   }
 
   // Sharing workouts is what lets the watch app start one for this app and
-  // mirror it here. Asked from Train, never at launch.
+  // mirror it here. Asked from Train, never at launch, and only while a type
+  // of the set was never put to the person: after that the share answer is
+  // read and no sheet shows (the watch app asks for the same set).
   private func authorised() async -> Bool {
     let workouts = HKObjectType.workoutType()
-    do {
-      try await store.requestAuthorization(
-        toShare: [workouts], read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
-    } catch {
-      return false
+    let read: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
+    if (try? await store.statusForAuthorizationRequest(toShare: [workouts], read: read)) == .shouldRequest {
+      try? await store.requestAuthorization(toShare: [workouts], read: read)
     }
     return store.authorizationStatus(for: workouts) == .sharingAuthorized
   }
@@ -348,6 +364,8 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     if let by = message.by { self.by = by }
     if let word = message.st, ["starting", "running", "paused", "ended"].contains(word) { state = word }
     switch message.kindRead {
+    case .mark:
+      sound(message)
     case .vitals, .command, .stop:
       tell()
       LiveEvents.shared.emit(raw)
@@ -364,6 +382,22 @@ final class LiveMirror: NSObject, HKWorkoutSessionDelegate {
     default:
       tell()
     }
+  }
+
+  func marked(_ data: Data) {
+    guard let message = LiveMessage(data: data), message.kindRead == .mark, message.id == nil || message.id == id
+    else { return }
+    sound(message)
+  }
+
+  // The watch's word that a step begins or is about to end: the sound and
+  // the words for it, from the last cue sent, whose steps ahead name them.
+  private func sound(_ message: LiveMessage) {
+    guard let step = message.s, let word = message.w, let at = message.at,
+      Date().timeIntervalSince1970 - at < 20,
+      let data = cue, let cue = LiveMessage(data: data)?.cue
+    else { return }
+    StepSounds.shared.play(step: step, word: word, words: cue.words(for: step, soon: word == "soon"))
   }
 
   func workoutSession(
