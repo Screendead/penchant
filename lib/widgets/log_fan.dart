@@ -59,6 +59,9 @@ class LogButton extends StatefulWidget {
   static const String sayIt = 'Say it';
   static const String sayItLabel = 'Say it to log';
   static const String food = 'Food';
+
+  /// Keys the fan's Food wedge label; the bar's Food place has the same text.
+  static const Key foodWedge = Key('log-fan-food-wedge');
   static const String foodLabel = 'Log food';
   static const String workout = 'Workout';
   static const String workoutLabel = 'Log a workout';
@@ -811,6 +814,7 @@ class _WedgeState extends State<_Wedge> {
                                   ),
                                 Text(
                                   name,
+                                  key: food ? LogButton.foodWedge : null,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,

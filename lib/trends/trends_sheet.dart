@@ -191,7 +191,7 @@ class TrendsSheet extends ConsumerStatefulWidget {
         // caption.
         scaler.scale(25) +
         4 +
-        scaler.scale(12) +
+        scaler.scale(12).ceilToDouble() +
         _sparkGap +
         sparkHeight +
         _peekBottom;

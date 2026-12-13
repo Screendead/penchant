@@ -418,7 +418,12 @@ Future<void> _openFan(WidgetTester tester) async {
 
 Future<void> _openFood(WidgetTester tester) async {
   await _openFan(tester);
-  await tester.tap(find.text(LogButton.food));
+  await tester.tap(find.byKey(LogButton.foodWedge));
+  await _settle(tester);
+}
+
+Future<void> _scrollFoodDay(WidgetTester tester) async {
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
   await _settle(tester);
 }
 
@@ -486,6 +491,7 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'today': const _Scene(looks: Brightness.values),
   'today-end': const _Scene(looks: Brightness.values, then: _toEnd),
   'today-mac': const _Scene(size: _mac, looks: Brightness.values),
+  'today-largest': const _Scene(scale: _largest),
   'today-large': const _Scene(scale: 2, full: true),
   'today-large-top': const _Scene(scale: 2),
   'today-pro-max': const _Scene(size: Size(440, 956)),
@@ -603,6 +609,12 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   ),
   'food-largest': const _Scene(place: TrainPlace.food, scale: _largest),
   'food-320': const _Scene(place: TrainPlace.food, size: Size(320, 568)),
+  'food-320-largest': const _Scene(
+    place: TrainPlace.food,
+    size: Size(320, 568),
+    scale: _largest,
+    then: _scrollFoodDay,
+  ),
   'food-trends': const _Scene(place: TrainPlace.food, then: _toFoodTrends),
   'food-1180': const _Scene(place: TrainPlace.food, size: _rail),
   'food-meals': _Scene(
