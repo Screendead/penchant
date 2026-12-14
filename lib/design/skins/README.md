@@ -32,6 +32,7 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `haptic(part)` | | The tap that goes with a press. |
 | `physics`, `paintParticle` | `Canvas`, `SkinParticle`, palette | Gravity and wind; how each particle kind looks. |
 | `backdrop`, `veil` | a `SkinLayer` | Behind the shell's places and card pages; over the whole app. |
+| `SkinLayer.nextActiveIn(time)` | | For an animated layer that rests between bursts: how long until it next moves (zero while moving). The clock stops and nothing repaints until then. |
 | `pageTransitions`, `placeSwitch`, `placeReveal` | | Pushed routes that take the theme's transition (`DialPageRoute`); one place of the shell giving way to another; the same with a picture of the place being left (`ui.Image`, disposed by the engine), to reveal one over the other. |
 | `type` | a `SkinType` | Font families and capitals for labels; `heaviest` is the heaviest cut the named faces have (700 by default: Red Hat Text and Mono stop there), and heavier styles are set in it. |
 | `undoBar(palette)` | | The undo bar's fill, ink and shape (`SkinBar`). Particles and overlays are clipped off the bar. |
@@ -119,7 +120,7 @@ class LavaSkin extends Skin {
   component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard` (cards answer a tap, not a drag, and not a press a dressed control inside them answered), Today's tally tiles, `CardRow`,
   `PillToggle`, Train chips, `CircleButton`, `TrainRoundButton`, `TrainButton`, the place bar and its buttons, the Log
   button and each wedge of its fan (`fanTile`: `rect` is that wedge's bounds, `shape` its outline, `index` of `count` and `label` say which), the Trends
-  strip (`strip`), a theme's tile in the picker (`themeTile`, dressed in the skin now on), `TrainSheet`. A new component joins by wrapping itself the same way.
+  strip (`strip`) and the opened sheet with its tiles and cards, a session's phase strip (`sessionStrip`), Train's rows (`row`), a theme's tile in the picker (`themeTile`, dressed in the skin now on), `TrainSheet`. A new component joins by wrapping itself the same way.
 - **One effect layer.** `SkinHost` sits in `MaterialApp.builder`. It owns the only ticker, made on first use: it runs
   while a particle is alive, an overlay plays or an animated layer is on screen, and stops otherwise. Particles are
   pooled (`SkinHost.capacity`); a full pool recycles its oldest.
@@ -131,6 +132,7 @@ class LavaSkin extends Skin {
 
 - **Paper is untouched.** With `Skin.none` every wrapper returns its child. `test/skin_engine_test.dart` holds Paper to
   no scheduled frame, and Paper's Today renders byte for byte as before.
+- **A press is a tap.** `onPress` runs once a touch has stayed put for a moment or lifted where it landed; a touch that turns into a scroll says nothing, and a press already begun is taken back (its particles fade). Cards and rows answer only the lift. What a press threw goes when a page comes over the control.
 - **Nothing moves that should not.** A hidden place is inert (`TickerMode`), so its backdrop stops. Under reduce
   motion (`MediaQuery.disableAnimationsOf`) resting decoration stays and is painted with `still`; particles, press
   motion, overlays and animated layers do not run. In the background nothing ticks. The same test holds these.

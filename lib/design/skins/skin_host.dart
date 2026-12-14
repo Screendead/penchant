@@ -91,7 +91,12 @@ class SkinHostState extends State<SkinHost>
   /// Seconds the ticker has run; animated layers paint from it.
   double time = 0;
 
-  final Set<Object> _ambient = <Object>{};
+  // What is animating at rest, each with the layer it paints where it is a
+  // layer (which may say it is resting); null for chrome and the dial.
+  final Map<Object, SkinLayer?> _ambient = <Object, SkinLayer?>{};
+  // Set while every animated layer rests: it wakes the clock for the first
+  // of them to move again.
+  Timer? _wake;
   bool _hadEffects = false;
   Timer? _swap;
   Ticker? _ticker;
@@ -230,12 +235,17 @@ class SkinHostState extends State<SkinHost>
     _screen = MediaQuery.sizeOf(context);
     _padding = MediaQuery.paddingOf(context);
     if (_still) _clear();
-    _setAmbient(this, (_skin.veil?.animated ?? false) && !_still);
+    _setAmbient(
+      this,
+      (_skin.veil?.animated ?? false) && !_still,
+      paints: _skin.veil,
+    );
   }
 
   @override
   void dispose() {
     _swap?.cancel();
+    _wake?.cancel();
     // The next app (a test's) starts in the design system's own faces.
     DialFonts.use();
     _lifecycle.dispose();
@@ -253,16 +263,51 @@ class SkinHostState extends State<SkinHost>
     _overlay = null;
   }
 
-  /// An animated layer says whether it is on screen and allowed to move.
-  void setAmbient(Object layer, bool running) => _setAmbient(layer, running);
+  /// An animated layer says whether it is on screen and allowed to move;
+  /// [paints] is the SkinLayer it draws, if it is one, so the clock can rest
+  /// while that layer does.
+  void setAmbient(Object layer, bool running, {SkinLayer? paints}) =>
+      _setAmbient(layer, running, paints: paints);
 
-  void _setAmbient(Object layer, bool running) {
-    if (running ? _ambient.add(layer) : _ambient.remove(layer)) _sync();
+  void _setAmbient(Object layer, bool running, {SkinLayer? paints}) {
+    final bool was = _ambient.containsKey(layer);
+    if (running) {
+      if (was && identical(_ambient[layer], paints)) return;
+      _ambient[layer] = paints;
+    } else {
+      if (!was) return;
+      _ambient.remove(layer);
+    }
+    _sync();
+  }
+
+  // How long every animated layer on screen will rest from now: null if any
+  // of them is moving, or never rests.
+  Duration? _rest() {
+    Duration? least;
+    for (final SkinLayer? layer in _ambient.values) {
+      final Duration? next = layer?.nextActiveIn(time);
+      if (next == null || next <= Duration.zero) return null;
+      if (least == null || next < least) least = next;
+    }
+    return least;
   }
 
   void _sync() {
+    _wake?.cancel();
+    _wake = null;
+    final bool effects = _live > 0 || _overlay != null;
+    final Duration? rest = effects || _ambient.isEmpty ? null : _rest();
+    if (_resumed && rest != null) {
+      // Nothing moves until then: no frames, and the layers' time jumps on.
+      _wake = Timer(rest, () {
+        _wake = null;
+        time += rest.inMicroseconds / 1e6;
+        if (mounted) _sync();
+      });
+    }
     final bool run =
-        _resumed && (_live > 0 || _overlay != null || _ambient.isNotEmpty);
+        _resumed && (effects || (_ambient.isNotEmpty && rest == null));
     if (run) {
       final Ticker ticker = _ticker ??= createTicker(_tick);
       if (!ticker.isActive) {
@@ -321,6 +366,8 @@ class SkinHostState extends State<SkinHost>
     if (_ambient.isNotEmpty && _sinceAmbient >= 1 / 30 - 0.002) {
       _sinceAmbient = 0;
       _ambientFrame.fire();
+      // The layers may all have come to rest.
+      if (!effects && _rest() != null) _sync();
     }
     if (_live == 0 && _overlay == null && _ambient.isEmpty) _sync();
   }
@@ -531,7 +578,18 @@ class SkinHostState extends State<SkinHost>
           Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
-                child: CustomPaint(painter: _EffectsPainter(this)),
+                child: _overlay == null
+                    ? CustomPaint(painter: _EffectsPainter(this))
+                    // While an overlay covers the window the status bar is
+                    // read against it, not against the theme under it.
+                    : AnnotatedRegion<SystemUiOverlayStyle>(
+                        value:
+                            (_overlayPalette ?? _palette).brightness ==
+                                Brightness.dark
+                            ? SystemUiOverlayStyle.light
+                            : SystemUiOverlayStyle.dark,
+                        child: CustomPaint(painter: _EffectsPainter(this)),
+                      ),
               ),
             ),
           ),
@@ -759,6 +817,7 @@ class _SkinBackdropState extends State<SkinBackdrop> {
           layer.animated &&
           !MediaQuery.disableAnimationsOf(context) &&
           TickerMode.valuesOf(context).enabled,
+      paints: layer,
     );
   }
 

@@ -287,6 +287,29 @@ void main() {
     expect(food, 1);
   });
 
+  testWidgets('the clock stops while every animated layer rests', (
+    WidgetTester tester,
+  ) async {
+    const PenchantTheme theme = PenchantTheme(
+      id: 'resting',
+      name: 'Resting',
+      blurb: '',
+      dark: DialPalette.dark,
+      skin: _Resting(),
+    );
+    await tester.pumpWidget(_app(theme));
+    await tester.pump(const Duration(milliseconds: 100));
+    // Its veil moves for the first second of every ten.
+    expect(_host(tester).ticking, isTrue);
+    await _run(tester, 2);
+    expect(_host(tester).ticking, isFalse);
+    expect(_scheduled(), 0);
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_host(tester).ticking, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a part plays in once when it appears, then is still', (
     WidgetTester tester,
   ) async {
@@ -329,6 +352,31 @@ class _FanDressed extends Skin {
 
   @override
   bool skins(SkinPart part) => part == SkinPart.fanTile;
+}
+
+class _Resting extends Skin {
+  const _Resting();
+
+  @override
+  SkinLayer get veil => const _Burst();
+}
+
+class _Burst extends SkinLayer {
+  const _Burst();
+
+  @override
+  bool get animated => true;
+
+  @override
+  Duration? nextActiveIn(double time) {
+    final double at = time % 10;
+    return at < 1
+        ? Duration.zero
+        : Duration(microseconds: ((10 - at) * 1e6).round());
+  }
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) {}
 }
 
 class _Probe extends StatelessWidget {
