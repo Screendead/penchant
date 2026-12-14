@@ -73,6 +73,10 @@ class TerminalSkin extends Skin {
   @override
   bool animates(SkinPart part) => _filled(part);
 
+  // The cursor is on or off, half a second each.
+  @override
+  int ambientFps(SkinPart part) => _filled(part) ? 4 : super.ambientFps(part);
+
   // A pane draws its frame in when it first appears, a cursor at the head.
   @override
   Duration appearSpan(SkinPart part) =>
@@ -752,6 +756,13 @@ class TerminalSkin extends Skin {
   @override
   bool get animatesDial => true;
 
+  // paintBead's ring follows the beam.
+  @override
+  bool get animatesBeads => true;
+
+  @override
+  int get dialFps => _fps;
+
   @override
   void paintDial(
     Canvas canvas,
@@ -924,6 +935,11 @@ class _Scope {
   }
 }
 
+// One rate for the rain, the glass and the scope: the clock beats at the
+// fastest rate on screen, so a faster one would set the whole screen's.
+// Nothing here steps more than ten times a second.
+const int _fps = 15;
+
 // The ground: the tube, its bloom and the glyph rain.
 class _Rain extends SkinLayer {
   const _Rain();
@@ -934,12 +950,26 @@ class _Rain extends SkinLayer {
   bool get animated => true;
 
   @override
+  int get fps => _fps;
+
+  @override
+  bool get hasStatic => true;
+
+  // A flat fill and a wide soft gradient.
+  @override
+  double get bakeScale => 0.5;
+
+  @override
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) =>
+      _rain.paintGround(canvas, size);
+
+  @override
   void paint(Canvas canvas, Size size, SkinLayerState state) =>
-      _rain.paint(canvas, size, state.time, opacity: state.still ? 0.7 : 1);
+      _rain.paintRain(canvas, size, state.time, opacity: state.still ? 0.7 : 1);
 }
 
 // The glass: scanlines, vignette, and while motion is allowed the refresh
-// band and the odd flicker.
+// band and the odd dip.
 class _Glass extends SkinLayer {
   const _Glass();
 
@@ -949,12 +979,27 @@ class _Glass extends SkinLayer {
   bool get animated => true;
 
   @override
-  void paint(Canvas canvas, Size size, SkinLayerState state) => _veil.paint(
-    canvas,
-    size,
-    state.still ? 3 : state.time,
-    intensity: state.still ? 0 : 1,
-  );
+  int get fps => _fps;
+
+  @override
+  bool get hasStatic => true;
+
+  @override
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) =>
+      _veil.paintGlass(canvas, size);
+
+  // Rounded up to a whole millisecond, so a rest never ends just short of
+  // the band and has to be taken again.
+  @override
+  Duration? nextActiveIn(double time) =>
+      Duration(milliseconds: (_veil.nextMove(time) * 1000).ceil());
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) {
+    if (!state.still) {
+      _veil.paintBeam(canvas, size, state.time);
+    }
+  }
 }
 
 // A pushed page types itself in, line by line from the top, over the old one.
