@@ -108,6 +108,7 @@ void main() {
   for (final String shelf in <String>[
     'match /kitchenItems/{itemID}',
     'match /mealPlans/{weekStart}',
+    'match /batches/{batchID}',
     'match /settings/{docID}',
   ]) {
     test('a shelf document: $shelf', () {

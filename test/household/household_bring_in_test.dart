@@ -5,8 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/crypto/journal_key.dart';
 import 'package:tracker/household/household_bring_in.dart';
 import 'package:tracker/household/household_key.dart';
+import 'package:tracker/household/household_kitchen.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
+import 'package:tracker/train/coach/read.dart' show instantOut;
+import 'package:tracker/train/food/food.dart';
+import 'package:tracker/train/food/nutrients.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
@@ -35,6 +39,7 @@ SentWrite _sent(String collection, String id, WriteOp op) =>
 class _Own implements PersonalShelves {
   final Map<String, LoggedDependent> children_ = <String, LoggedDependent>{};
   final Map<String, LoggedKitchenItem> items = <String, LoggedKitchenItem>{};
+  List<Food> foods = <Food>[];
 
   /// No journal key on this device.
   bool locked = false;
@@ -69,7 +74,27 @@ class _Own implements PersonalShelves {
     if (locked) throw const HouseholdRefused('no_key');
     return items.values.toList();
   }
+
+  @override
+  Future<List<Food>> batches(String uid) async {
+    if (locked) throw const HouseholdRefused('no_key');
+    return <Food>[
+      for (final Food f in foods)
+        if (f.batch != null) f,
+    ];
+  }
 }
+
+Food _food(String name, {bool batch = false, int day = 1}) => Food(
+  name: name,
+  unit: FoodUnit.g,
+  per100: const Nutrients(<Nutrient, double>{Nutrient.kcal: 100}),
+  source: FoodSource.estimate,
+  at: DateTime(2026, 12, day),
+  batch: batch
+      ? const FoodBatch(items: <BatchItem>[], madeG: 1000, servings: 4)
+      : null,
+);
 
 class _OwnKitchen implements KitchenStore, MealPlanStore {
   _OwnKitchen(this.own);
@@ -310,6 +335,60 @@ void main() {
       expect(fresh.hid, moved);
       expect(await childNames(fresh), <String>['Robin', 'Wren']);
       expect(await run(fresh), 0);
+    },
+  );
+
+  test(
+    'own batches come in, never own labels; one the household holds by '
+    'name keeps its own; leaving with a copy brings every batch back',
+    () async {
+      final HouseholdOpen h = await bobJoins();
+      await remote.change(h.hid, HouseholdShelf.batches, 'theirs', (_) async {
+        return SealedPut(
+          await sealHouseholdJson(
+            h,
+            HouseholdShelf.batches,
+            'theirs',
+            _food('Soup', batch: true, day: 3).toJson(),
+          ),
+          createdAt: DateTime(2026, 12, 3),
+        );
+      });
+      bobOwn.foods = <Food>[
+        _food('Skyr'),
+        _food('Chilli', batch: true),
+        _food('soup', batch: true, day: 2),
+      ];
+      await run(h);
+      Future<List<String>> names() async => <String>[
+        for (final SealedRecord r
+            in remote.shelf(h.hid, HouseholdShelf.batches).values)
+          Food.fromJson(
+            await openHouseholdJson(h, HouseholdShelf.batches, r),
+          )!.name,
+      ]..sort();
+      expect(await names(), <String>['Chilli', 'Soup']);
+      expect(remote.shelf(h.hid, HouseholdShelf.batches).keys.toSet(), <String>{
+        'theirs',
+        broughtInDocId('bob', 'batches', '${instantOut(DateTime(2026, 12))}'),
+      });
+      // Alice's phone opens them.
+      expect(
+        (await HouseholdBatchStore(
+          remote,
+          await openFor('alice', alice),
+        ).list()).map((LoggedBatch b) => b.food.name).toSet(),
+        <String>{'Chilli', 'Soup'},
+      );
+      List<Food> kept = <Food>[];
+      await service.copyToOwnAccount(
+        h,
+        uid: 'bob',
+        kitchen: bobOwn.kitchenStore,
+        plans: bobOwn.kitchenStore,
+        keepBatches: (List<Food> batches) async => kept = batches,
+      );
+      expect(kept.map((Food f) => f.name).toSet(), <String>{'Chilli', 'Soup'});
     },
   );
 

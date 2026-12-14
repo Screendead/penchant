@@ -19,7 +19,8 @@
 // - asked: words of theirs that all but always lead to it, which saves the
 //   call that would open it. A miss costs only that call. `about` is the same
 //   for the whole request, and its guide comes without evidence and data,
-//   which logging a meal does not need, until it is opened.
+//   which logging a meal does not need, until it is opened. `named` is as
+//   `asked`, from the request (a saved batch their words name).
 // An app without train3 (photos and food) has GUIDES, one with it GUIDES3, one
 // with train4 (meals it did not hear of from the coach) GUIDES4, one with
 // train5 (supplements) GUIDES5, one with train7 too (the kitchen and the
@@ -200,12 +201,21 @@ const withBatches = (guides) => ({
     kitchen: {
       ...guides.kitchen,
       rules: `${guides.kitchen.rules}\n\n${BATCH_KITCHEN.trim()}`,
+      // A portion of a batch they name, which leaves the kitchen too. Not
+      // `about`, which would bring the guide bare, without the kitchen list.
+      named: namesBatch,
       // "It made about 2 kg": a pot they cooked, whose ingredients leave the kitchen.
       asked: new RegExp(`${guides.kitchen.asked.source}|\\b(it|that|this) made\\b|\\bmade (about |around )?\\d`, 'i'),
     },
   } : {}),
 });
 const BATCH_GUIDES = new Map();
+// Whether their words name one of their saved batches by a word of its name.
+function namesBatch(input) {
+  const said = typeof input.text === 'string' && input.live == null ? input.text.toLowerCase() : '';
+  return said !== '' && (input.food?.foods || []).some((f) => f.batch != null &&
+    (f.name.toLowerCase().match(/\p{L}{4,}/gu) ?? []).some((w) => new RegExp(`\\b${w}\\b`, 'u').test(said)));
+}
 const guidesFor = (input) => {
   const guides = guidesBefore10(input);
   if (!train10(input)) return guides;
@@ -333,7 +343,7 @@ function askedFor(input) {
   if (isTurn(input, ['breach'])) return [];
   const words = input.live == null && input.text ? input.text : '';
   const guides = guidesFor(input);
-  return Object.keys(guides).filter((name) => guides[name].about?.(input) || guides[name].asked?.test(words));
+  return Object.keys(guides).filter((name) => guides[name].about?.(input) || guides[name].asked?.test(words) || guides[name].named?.(input));
 }
 
 function sectionsOf(name, input) {

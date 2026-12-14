@@ -515,7 +515,7 @@ const WORDS9 = {
 };
 
 const WORDS10 = {
-  save_batch: `Save a batch they cooked as a food by name, the dish and the day ("Chilli, 14 Dec"), replacing one of that name. items 1 to ${MAX_BATCH_ITEMS}: what went into the pot, each as in log_meal: food (a saved food's name) with amount and unit, or, when it is not saved, name, amount, unit and nutrients, your estimate for that whole amount, with kcal, proteinG, carbG, fatG and fibreG at least, 0 where it has none. madeG: what the whole batch weighed cooked, servings: the portions it made (1 to ${MAX_SERVINGS}); one or both. The app adds the items up and divides by what it made; the result gives the figures, so work out none yourself. Then kitchen_use what went in, by the kitchen list's ids. A portion later is a log_meal of it.`,
+  save_batch: `Save a batch they cooked as a food by name, the dish and the day ("Chilli, 14 Dec"), replacing one of that name. items 1 to ${MAX_BATCH_ITEMS}: what went into the pot, each as in log_meal: food (a saved food's name) with amount and unit, or, when it is not saved, name, amount, unit and nutrients, your estimate for that whole amount, with kcal, proteinG, carbG, fatG and fibreG at least, 0 where it has none. madeG: what the whole batch weighed cooked, servings: the portions it made (1 to ${MAX_SERVINGS}); one or both. The app adds the items up and divides by what it made; the result gives the figures, so work out none yourself. Then kitchen_use what went in, by the kitchen list's ids, and kitchen_add the batch under its name with its cooked weight (fridge unless they say freezer). A portion later is a log_meal of it.`,
 };
 
 const FOOD_WORDS4 = {
@@ -2158,6 +2158,15 @@ function checkTurnReply(reply, menuList, now, context = {}) {
   };
 }
 
+// A cooked batch is kitchen stock (the food guide, "Cooking a batch"): the
+// result of saving one or logging a portion says so where it is read.
+function stockWords(a, input, context) {
+  if (!train10(input) || context.kitchenState == null) return '';
+  if (a.type === 'save_batch') return ' Now, in one call each this turn: kitchen_use each thing that went in, by the ids in their kitchen list above, and kitchen_add the batch as stock.';
+  const batch = a.type === 'log_meal' && (a.items || []).some((i) => i.food != null && context.food?.named(i.food)?.batch != null);
+  return batch ? ' Now, in this turn, kitchen_use the portion from the batch\'s kitchen item, if the kitchen holds it.' : '';
+}
+
 // ------------------------------------------------------------- the call
 
 // Their words asking for a week of meals (coach-kitchen.md, "Models"): Opus
@@ -2558,7 +2567,7 @@ async function coachTalk(client, input, options = {}) {
         return {
           type: 'tool_result',
           tool_use_id: call.id,
-          content: why == null ? `Accepted.${did?.words ? ` ${did.words}` : ''}`
+          content: why == null ? `Accepted.${did?.words ? ` ${did.words}` : ''}${stockWords(a, input, context)}`
             : refusal(why, [did?.hint, hintFor(why, a, menu, context)].filter(Boolean).join('; ')),
           ...(why == null ? {} : { is_error: true }),
         };

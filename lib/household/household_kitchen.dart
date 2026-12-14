@@ -27,6 +27,7 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/train/coach/store.dart' show CoachStateRefused;
+import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
@@ -424,3 +425,81 @@ class UnavailableKitchenStore implements KitchenStore, MealPlanStore {
 
 const String _alphabet =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+/// One of the household's batches: a saved food either member's coach
+/// cooked (`households/{hid}/batches`), with its document's id and `rev`.
+class LoggedBatch {
+  const LoggedBatch(this.food, {required this.id, required this.rev});
+
+  final Food food;
+  final String id;
+  final int rev;
+}
+
+/// The household's batches. A batch saved under the name of one already
+/// there replaces it at its id, whoever saved it: saving it again is how a
+/// batch is corrected, so it is no stale copy to refuse.
+class HouseholdBatchStore {
+  HouseholdBatchStore(this._remote, this.household);
+
+  final HouseholdRemote _remote;
+  final HouseholdOpen household;
+
+  String get _path => householdShelfPath(household.hid, HouseholdShelf.batches);
+
+  Stream<List<LoggedBatch>> watch() =>
+      _remote.watch(household.hid, HouseholdShelf.batches).asyncMap(_openAll);
+
+  Future<List<LoggedBatch>> list() async =>
+      _openAll(await _remote.list(household.hid, HouseholdShelf.batches));
+
+  Future<List<LoggedBatch>> _openAll(List<SealedRecord> records) async =>
+      <LoggedBatch>[for (final SealedRecord r in records) ?await _open(r)];
+
+  Future<LoggedBatch?> _open(SealedRecord r) async {
+    final Food? food = Food.fromJson(
+      await openHouseholdJson(household, HouseholdShelf.batches, r),
+    );
+    return food == null ? null : LoggedBatch(food, id: r.id, rev: r.rev);
+  }
+
+  /// Saves [food], or deletes the batch called [deletes].
+  Future<SentWrite> write({Food? food, String? deletes}) async {
+    final String name = (food?.name ?? deletes!).trim().toLowerCase();
+    final String? had = (await list())
+        .where((LoggedBatch b) => b.food.name.trim().toLowerCase() == name)
+        .firstOrNull
+        ?.id;
+    final String id = had ?? _remote.newId();
+    final Future<int?> sent = food == null && had == null
+        ? Future<int?>.value()
+        : _remote.change(household.hid, HouseholdShelf.batches, id, (
+            SealedRecord? current,
+          ) async {
+            if (food == null) {
+              return current == null ? null : const SealedDelete();
+            }
+            return SealedPut(
+              await sealHouseholdJson(
+                household,
+                HouseholdShelf.batches,
+                id,
+                food.toJson(),
+              ),
+              createdAt: current?.createdAt ?? food.at,
+            );
+          });
+    final Future<void> done = sent.then<void>((_) {});
+    done.ignore();
+    return SentWrite(
+      done,
+      collection: _path,
+      id: id,
+      op: food == null
+          ? WriteOp.delete
+          : had == null
+          ? WriteOp.create
+          : WriteOp.update,
+    );
+  }
+}

@@ -450,6 +450,31 @@ describe('households: one kitchen, two coaches', () => {
     await assertSucceeds(deleteDoc(child(as('alice'))));
   });
 
+  // docs/fitness/coach-food-photos.md, "A cooked batch": a batch is the
+  // household's, born sealed (up to 16 KiB) and rev-checked as an item is.
+  it('a batch is born sealed at rev 1, members alone read it, and each write raises rev by one', async () => {
+    await seedHousehold({ members: ['alice', 'bob'] });
+    const big = (n) => Bytes.fromUint8Array(new Uint8Array(n).fill(4));
+    const batch = (db, id = 'batch1') => doc(db, 'households', HID, 'batches', id);
+    const born = (db, fields = {}) =>
+      setDoc(batch(db), { sealed: envelope, rev: 1, createdAt, updatedAt: serverTimestamp(), ...fields });
+    await assertFails(born(as('carol')));
+    await assertFails(born(as('alice'), { name: 'Chilli' }));
+    await assertFails(born(as('alice'), { rev: 2 }));
+    await assertFails(born(as('alice'), { sealed: big(16384 + 30) }));
+    await assertFails(born(as('alice'), { sealed: 'Chilli, 14 Dec' }));
+    await assertSucceeds(born(as('alice'), { sealed: big(16384 + 29) }));
+    await assertSucceeds(getDocs(collection(as('bob'), 'households', HID, 'batches')));
+    await assertFails(getDoc(batch(as('carol'))));
+    await assertFails(getDocs(collection(as('carol'), 'households', HID, 'batches')));
+    await assertSucceeds(updateDoc(batch(as('bob')), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(batch(as('alice')), { sealed: envelope, rev: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(batch(as('alice')), { sealed: envelope, rev: 3, updatedAt: serverTimestamp(), name: 'Chilli' }));
+    await assertFails(updateDoc(batch(as('carol')), { sealed: envelope, rev: 3, updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(batch(as('carol'))));
+    await assertSucceeds(deleteDoc(batch(as('alice'))));
+  });
+
   it("a week's plan lives under its Monday", async () => {
     await seedHousehold({ members: ['alice', 'bob'] });
     const plan = (week) =>

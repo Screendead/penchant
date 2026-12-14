@@ -1250,6 +1250,81 @@ void main() {
       expect(restored.skipped, isEmpty);
     });
 
+    test('the household\'s batches join the restored saved foods, over an '
+        'own food of the same name', () async {
+      Map<String, Object?> food(String name, {bool batch = false}) =>
+          <String, Object?>{
+            'name': name,
+            'unit': 'g',
+            'per100': <String, Object?>{'kcal': batch ? 120 : 62},
+            'source': 'estimate',
+            'at': 1796716800000,
+            if (batch)
+              'batch': <String, Object?>{'items': <Object?>[], 'madeG': 2100},
+          };
+      final HouseholdBackup h = await household('hh1');
+      final HouseholdBackup withBatch = HouseholdBackup(
+        hid: h.hid,
+        keyID: h.keyID,
+        wrapped: h.wrapped,
+        shelves: <String, List<StoredDocument>>{
+          ...h.shelves,
+          'batches': <StoredDocument>[
+            await shelved(
+              'hh1',
+              HouseholdShelf.batches,
+              'b1',
+              food('Chilli', batch: true),
+            ),
+          ],
+        },
+      );
+      final RestorePlan restored = await planRestore(
+        await withHouseholds(
+          <HouseholdBackup>[withBatch],
+          collections: <String, List<StoredDocument>>{
+            'coachState': <StoredDocument>[
+              (
+                id: _from,
+                data: <String, dynamic>{
+                  'ownerID': _from,
+                  'createdAt': _at,
+                  'rev': 3,
+                  'sealed': Blob(
+                    await _source.sealFile(
+                      utf8.encode(
+                        jsonEncode(<String, Object?>{
+                          'v': 5,
+                          'rev': 3,
+                          'foods': <Object?>[food('Skyr'), food('chilli')],
+                        }),
+                      ),
+                      context: sealContext('coachState', _from),
+                    ),
+                  ),
+                },
+              ),
+            ],
+          },
+        ),
+        destinationUid: _to,
+        destination: destination,
+        aes256: _aes256,
+      );
+      final Map<String, dynamic> state =
+          await openedFile(restored.writes['coachState']!.single)
+              as Map<String, dynamic>;
+      expect(
+        <Object?>[
+          for (final Object? f in state['foods'] as List<dynamic>)
+            (f! as Map<String, dynamic>)['name'],
+        ],
+        <String>['Chilli', 'Skyr'],
+      );
+      expect(restored.writes.keys, isNot(contains('batches')));
+      expect(restored.skipped, isEmpty);
+    });
+
     test(
       'what the member brought in lands over the own document it came '
       'from, and an own item the household no longer holds stays out',

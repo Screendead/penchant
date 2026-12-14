@@ -24,6 +24,7 @@ import 'package:tracker/household/household_kitchen.dart'
     show householdTicksContext;
 import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_remote.dart';
+import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
@@ -390,8 +391,8 @@ class HouseholdService {
   Future<void> _leaveOrDissolve(HouseholdRecord record, String uid) =>
       leaveOrDissolve(remote, record, uid);
 
-  /// Copies the household's kitchen, every week's plan and, with [children],
-  /// the children it cooks for into [uid]'s own
+  /// Copies the household's kitchen, every week's plan, with [children] the
+  /// children it cooks for, and with [keepBatches] its batches into [uid]'s own
   /// account through its own stores (sealed there with the journal key), at
   /// ids derived from the household's, so a copy run again overwrites what a
   /// cut-short one wrote. Returns how many documents it wrote. A document
@@ -410,6 +411,7 @@ class HouseholdService {
     required MealPlanStore plans,
     DependentStore? children,
     PersonalShelves? personal,
+    Future<void> Function(List<Food> batches)? keepBatches,
   }) async {
     final Map<String, LoggedKitchenItem> ownItems =
         <String, LoggedKitchenItem>{};
@@ -499,6 +501,23 @@ class HouseholdService {
         ),
       );
       sent.add(w.done);
+    }
+    // The household's batches join their own saved foods, over an own food
+    // of the same name: what they brought in comes back as the household
+    // kept it.
+    if (keepBatches != null) {
+      final List<Food> batches = <Food>[
+        for (final SealedRecord r in await remote.list(
+          household.hid,
+          HouseholdShelf.batches,
+        ))
+          if (Food.fromJson(
+                await openHouseholdJson(household, HouseholdShelf.batches, r),
+              )
+              case final Food f)
+            f,
+      ];
+      if (batches.isNotEmpty) sent.add(keepBatches(batches));
     }
     await Future.wait(sent);
     return sent.length;

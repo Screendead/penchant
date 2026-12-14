@@ -671,6 +671,32 @@ service cloud.firestore {
           && validSealedChild(request.resource.data.get('sealed', null));
       }
 
+      // A batch either member cooked, kept as a saved food both can log a
+      // portion of (docs/fitness/coach-food-photos.md, "A cooked batch"),
+      // born sealed: a saved food's file envelope (at most 16 KiB) under the
+      // household key, `rev`-checked as an item is.
+      match /batches/{batchID} {
+        function validSealedBatch(sealed) {
+          return sealed is bytes && sealed.size() > 29 && sealed.size() <= 16384 + 29;
+        }
+
+        allow read, delete: if inHousehold(hid);
+
+        allow create: if inHouseholdAfter(hid)
+          && request.resource.data.keys().hasAll(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['sealed', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.rev == 1
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && validSealedBatch(request.resource.data.sealed);
+
+        allow update: if inHousehold(hid)
+          && changedKeys().hasOnly(['sealed', 'rev', 'updatedAt'])
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.updatedAt == request.time
+          && validSealedBatch(request.resource.data.get('sealed', null));
+      }
+
       // One week's plan under its Monday, born sealed with the file envelope
       // (at most 256 KiB, as a single-account plan), `rev`-checked as an item
       // is; `createdAt` is that Monday. The shopping list's ticks (a second

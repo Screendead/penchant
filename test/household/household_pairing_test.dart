@@ -23,6 +23,7 @@ import 'package:tracker/household/ui/share_page.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
@@ -67,6 +68,9 @@ class _NoOwn implements PersonalShelves {
   @override
   Future<List<LoggedKitchenItem>> kitchen(String uid) async =>
       const <LoggedKitchenItem>[];
+
+  @override
+  Future<List<Food>> batches(String uid) async => const <Food>[];
 }
 
 class _BringIn implements KitchenBringIn {

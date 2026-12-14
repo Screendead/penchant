@@ -69,6 +69,7 @@ class Applied {
     this.mealPlans = const <MealPlanWrite>[],
     this.cooks = const <(int, CookWrite)>[],
     this.taken = const <KitchenTaken>[],
+    this.batches = const <Food>[],
   ]);
 
   final CoachState state;
@@ -98,6 +99,9 @@ class Applied {
   /// What the reply took from a household's kitchen, for the member's
   /// summary.
   final List<KitchenTaken> taken;
+
+  /// The batches saved to the household, in order, written once [state] is.
+  final List<Food> batches;
 }
 
 /// The food log as a reply's actions change it: several may fix one meal.
@@ -107,6 +111,16 @@ class _MealLog {
 
   final Map<String, LoggedMeal> _meals;
   final String Function() newId;
+
+  /// The household's batches while the person is in one, null otherwise:
+  /// found by name beside their own foods, and where save_batch saves.
+  List<Food>? shelf;
+
+  /// The batches this reply saved to the household, in order.
+  final List<Food> batches = <Food>[];
+
+  /// [own] with the household's batches before them.
+  List<Food> foods(List<Food> own) => <Food>[...?shelf, ...own];
 
   /// Holds [_meals] as well.
   final EventDesk desk;
@@ -271,6 +285,7 @@ Applied applyActions({
   HouseholdTurn? household,
   Map<String, SlotRef> slots = const <String, SlotRef>{},
   Map<String, String> childHandles = const <String, String>{},
+  List<Food>? householdFoods,
 }) {
   CoachState s = state;
   final List<ActionOutcome> outcomes = <ActionOutcome>[];
@@ -297,7 +312,7 @@ Applied applyActions({
           newEntryId: newMealId ?? newMessageId,
           meals: meals.values,
         ),
-  );
+  )..shelf = householdFoods;
   // What the kitchen holds as this reply's applied sets and adds leave it.
   KitchenContext? held = kitchen;
   for (final CoachAction a in actions) {
@@ -478,6 +493,7 @@ Applied applyActions({
     pantry.planWrites,
     cooks,
     pantry.taken,
+    log.batches,
   );
 }
 
@@ -722,11 +738,15 @@ String? _energyHint(CoachAction a) {
 
 /// The items for the log and the state with their foods the last used;
 /// refuses `no_food` and `unit`.
-(CoachState, List<MealItem>) _items(CoachState s, List<MealItemSpec> specs) {
+(CoachState, List<MealItem>) _items(
+  CoachState s,
+  List<MealItemSpec> specs,
+  _MealLog log,
+) {
   CoachState t = s;
   final List<MealItem> out = <MealItem>[];
   for (final MealItemSpec i in specs) {
-    final (MealItem? item, String? why) = i.resolve(t.foods);
+    final (MealItem? item, String? why) = i.resolve(log.foods(t.foods));
     if (item == null) throw _Refused(why!, i.name);
     if (item.saved) t = t.copyWith(foods: usedFood(t.foods, item.name));
     out.add(item);
@@ -978,6 +998,7 @@ MealEntry _bare(MealEntry m) => m.copyWith(
       final (CoachState t, List<MealItem> eaten) = _items(
         s,
         items ?? const <MealItemSpec>[],
+        log,
       );
       final MealEntry entry = items == null
           ? plainMeal(
@@ -997,7 +1018,7 @@ MealEntry _bare(MealEntry m) => m.copyWith(
             );
       log.add(
         entry,
-        t.foods,
+        log.foods(t.foods),
         another: <int>{
           for (final (int i, MealItemSpec x)
               in (items ?? const <MealItemSpec>[]).indexed)
@@ -1011,12 +1032,13 @@ MealEntry _bare(MealEntry m) => m.copyWith(
       if (found == null || !found.editable) throw const _Refused('no_meal');
       final MealEntry was = found.entry;
       if (a.remove) {
-        log.change(meal, null, s.foods);
+        log.change(meal, null, log.foods(s.foods));
         return (s, _mealWords('Deleted', was), null);
       }
       final (CoachState t, List<MealItem> eaten) = _items(
         s,
         items ?? const <MealItemSpec>[],
+        log,
       );
       final MealEntry entry = was.copyWith(
         day: a.day,
@@ -1027,7 +1049,7 @@ MealEntry _bare(MealEntry m) => m.copyWith(
       if (mealMark(_bare(entry)) == mealMark(_bare(was))) {
         throw const _Refused('same');
       }
-      log.change(meal, entry, t.foods);
+      log.change(meal, entry, log.foods(t.foods));
       final String what = textIn(was.text, 80) ?? 'A meal';
       String when(MealEntry m) =>
           '${_day(m.day)}${m.time == null ? '' : ' ${m.time}'}';
@@ -1082,22 +1104,30 @@ MealEntry _bare(MealEntry m) => m.copyWith(
       :final double? madeG,
       :final int? servings,
     ):
-      final (CoachState t, List<MealItem> went) = _items(s, a.items);
+      final (CoachState t, List<MealItem> went) = _items(s, a.items, log);
+      final List<Food>? shelf = log.shelf;
       final Food food = batchFood(
         name: name,
         items: went,
         madeG: madeG,
         servings: servings,
         at: now,
-        counts: foodNamed(t.foods, name)?.counts,
+        counts: shelf == null ? foodNamed(t.foods, name)?.counts : null,
       );
       final String? wrong = food.per100.isEmpty
           ? 'nutrients'
           : checkNutrients(food.per100, weight: food.weightless ? null : 100);
       if (wrong != null) throw _Refused(wrong, name);
       final String said = energyWords(food.per100);
+      // In a household the batch is the household's, a document of its own
+      // written after the state, as the kitchen is.
+      if (shelf != null) {
+        log
+          ..shelf = withFood(shelf, food)
+          ..batches.add(food);
+      }
       return (
-        t.copyWith(foods: withFood(t.foods, food)),
+        shelf != null ? t : t.copyWith(foods: withFood(t.foods, food)),
         said.isEmpty
             ? 'Saved $name'
             : 'Saved $name: ${food.source == FoodSource.estimate ? 'about ' : ''}'

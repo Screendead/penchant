@@ -139,5 +139,6 @@ lands it in the restored account's own `kitchenItems` or `mealPlans`, sealed aga
 personal document's id, except a document the member brought in (`broughtInDocId`), which lands over the own document
 it came from, and an own kitchen item the household no longer holds stays out once `settings/broughtIn` lists the
 member); it never re-joins (the uid is new and the other member's copy newer), and a wrap or document
-that will not open counts under "earlier key". The export adds a household kitchen CSV, a meal-plans CSV (one row per
-planned meal) and the member's own summary as JSON.
+that will not open counts under "earlier key". The household's `batches` join the restored coach state's saved foods
+instead, over an own food of the same name. The export adds a household kitchen CSV, a meal-plans CSV (one row per
+planned meal), the household's batches (`penchant-household-batches-*.json`) and the member's own summary as JSON.
