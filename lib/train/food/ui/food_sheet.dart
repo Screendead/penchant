@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -59,6 +61,7 @@ class FoodSheet extends ConsumerWidget {
     try {
       final LoggedEvent event = await log(events);
       if (!messenger.mounted || !navigator.mounted) return;
+      SkinHost.mark(navigator.context, SkinOccasion.entrySaved);
       final LoggedMeal? meal = event.meal;
       final String counted = countedText(navigator.context, <CountedHabit>[
         for (final ItemCount c in event.also)

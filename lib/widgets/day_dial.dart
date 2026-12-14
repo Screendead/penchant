@@ -1165,6 +1165,12 @@ class _DayDialState extends ConsumerState<DayDial>
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: <Widget>[
+                    const Positioned.fill(
+                      child: SkinAnchor(
+                        kind: SkinAnchorKind.dial,
+                        child: SizedBox.expand(),
+                      ),
+                    ),
                     ExcludeSemantics(child: face),
                     if (dialSkin != null)
                       ExcludeSemantics(
