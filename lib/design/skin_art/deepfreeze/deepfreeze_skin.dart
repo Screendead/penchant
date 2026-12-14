@@ -46,6 +46,8 @@ class DeepFreezeSkin extends Skin {
     SkinPart.sheet,
     SkinPart.pill,
     SkinPart.chip,
+    SkinPart.textButton,
+    SkinPart.iconButton,
     SkinPart.dial,
   };
 
@@ -77,6 +79,8 @@ class DeepFreezeSkin extends Skin {
     SkinPart.placeButton ||
     SkinPart.pill ||
     SkinPart.chip ||
+    SkinPart.textButton ||
+    SkinPart.iconButton ||
     SkinPart.dial => Duration.zero,
     _ => const Duration(milliseconds: _appearMs),
   };
@@ -91,7 +95,9 @@ class DeepFreezeSkin extends Skin {
   SkinHaptic haptic(SkinPart part) => switch (part) {
     SkinPart.placeButton ||
     SkinPart.pill ||
-    SkinPart.chip => SkinHaptic.selection,
+    SkinPart.chip ||
+    SkinPart.textButton ||
+    SkinPart.iconButton => SkinHaptic.selection,
     // The ice cracks: a sharp tap.
     _ => SkinHaptic.heavy,
   };
@@ -148,6 +154,17 @@ class DeepFreezeSkin extends Skin {
 
   @override
   void paintUnder(Canvas canvas, SkinSurface s) {
+    // Text and icon buttons carry nothing at rest; under the finger a patch
+    // of frost forms behind the label, inside the button's own shape.
+    if (s.part == SkinPart.textButton || s.part == SkinPart.iconButton) {
+      if (s.pressed) {
+        _Ice.control(
+          s,
+          IceSlabStyle.quiet,
+        ).paint(canvas, _Ice.tones(s.palette), pressed: true);
+      }
+      return;
+    }
     if (s.clipped) return;
     final IceTones t = _Ice.tones(s.palette);
     switch (s.part) {
@@ -401,9 +418,11 @@ class DeepFreezeSkin extends Skin {
   @override
   SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
       switch (occasion) {
-        SkinOccasion.launch => const _Thaw(),
+        SkinOccasion.launch => _Thaw(where.dial?.center),
         SkinOccasion.themeChosen => _FreezeOver(where.origin),
-        SkinOccasion.entrySaved => _Bloom(where.at ?? where.source?.center),
+        SkinOccasion.entrySaved => _Bloom(
+          where.at ?? where.source?.center ?? where.logButton?.center,
+        ),
       };
 
   @override
@@ -583,14 +602,25 @@ class _IceBreath extends SkinLayer {
 
 // Launch: the window opens frosted over and clears from the middle.
 class _Thaw extends SkinOverlay {
-  const _Thaw();
+  const _Thaw(this.centre);
+
+  // The Day Dial's centre when it shows; else the window's middle.
+  final Offset? centre;
 
   @override
   Duration get duration => const Duration(milliseconds: 1200);
 
+  static final Map<int, IceLaunch> _runs = <int, IceLaunch>{};
+
   @override
-  void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
-      IceLaunch(_Ice.sheet(size)).paint(canvas, _Ice.tones(palette), t);
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    if (_runs.length > 4) _runs.clear();
+    final IceLaunch run = _runs[Object.hash(size, centre)] ??= IceLaunch(
+      _Ice.sheet(size),
+      centre: centre,
+    );
+    run.paint(canvas, _Ice.tones(palette), t);
+  }
 }
 
 // Theme picked: frost spreads over the window, cracks and falls away in
