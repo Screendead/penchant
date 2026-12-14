@@ -586,6 +586,9 @@ class _FanPageState extends State<_FanPage>
         ? route.slots.shown[k]
         : null;
     final bool hot = route.hot.value == k;
+    // The wedge's own outline and bounds inside the fan's box, for a skin.
+    final Path outline = wedgePath(k, n, scale).shift(Offset(box, box));
+    final Rect bounds = outline.getBounds();
 
     return Positioned.fromRect(
       rect: Rect.fromCircle(center: centre, radius: box),
@@ -606,7 +609,15 @@ class _FanPageState extends State<_FanPage>
             part: SkinPart.fanTile,
             shaped: true,
             radius: 0,
+            inset: EdgeInsets.fromLTRB(
+              bounds.left,
+              bounds.top,
+              box * 2 - bounds.right,
+              box * 2 - bounds.bottom,
+            ),
+            shape: outline,
             index: k,
+            count: n,
             label: route.isFood(k)
                 ? 'food'
                 : route.isWeight(k)
