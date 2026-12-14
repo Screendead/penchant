@@ -486,7 +486,9 @@ class _SettingsState extends ConsumerState<Settings> {
           ],
         ),
         const CardFoot(
-          'Your journal is private to your account. Nothing is shared.',
+          'Your journal is private to your account. A household shares only '
+          'its kitchen, meal plan and children, and what each of you chooses '
+          'to share.',
         ),
       ],
     );
