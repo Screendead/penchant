@@ -62,6 +62,11 @@ class MidwinterSkin extends Skin {
   @override
   bool animates(SkinPart part) => part == SkinPart.placeBar;
 
+  // The bar's lights twinkle over a second or more; a drift settling back
+  // after a press grows over four.
+  @override
+  int ambientFps(SkinPart part) => part == SkinPart.placeBar ? 8 : 15;
+
   @override
   SkinHaptic haptic(SkinPart part) => switch (part) {
     SkinPart.pill ||
@@ -394,7 +399,12 @@ class MidwinterSkin extends Skin {
   }
 
   // A flurry down the whole window.
-  static void _flurry(SkinFx fx, int count, {double over = 1.2}) {
+  static void _flurry(
+    SkinFx fx,
+    int count, {
+    double over = 1.2,
+    double life = 5,
+  }) {
     final math.Random r = fx.random;
     final Size screen = fx.screen;
     for (int i = 0; i < count; i++) {
@@ -404,7 +414,7 @@ class MidwinterSkin extends Skin {
         at: Offset(screen.width * r.nextDouble(), -12 - r.nextDouble() * 60),
         velocity: Offset(r.nextDouble() * 60 - 30, 120 + r.nextDouble() * 200),
         size: big ? 5 + r.nextDouble() * 5 : 2.4 + r.nextDouble() * 3,
-        life: 5,
+        life: life,
         rotation: r.nextDouble() * 6.283,
         spin: r.nextDouble() * 6 - 3,
         gravity: big ? 0.5 : 0.16,
@@ -418,7 +428,7 @@ class MidwinterSkin extends Skin {
   void onOccasion(SkinOccasion occasion, SkinFx fx) {
     switch (occasion) {
       case SkinOccasion.entrySaved:
-        _flurry(fx, 120, over: 0.9);
+        _flurry(fx, 80, over: 0.9, life: 3.5);
         final math.Random r = fx.random;
         for (int i = 0; i < 9; i++) {
           fx.emit(

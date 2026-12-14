@@ -37,10 +37,27 @@ class Snowfall extends SkinLayer {
   @override
   bool get animated => true;
 
+  // The near flakes fall about 52 points a second: fewer frames would show.
+  @override
+  int get fps => 24;
+
+  // The pines never move.
+  @override
+  bool get hasStatic => true;
+
+  @override
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) =>
+      _pines(canvas, size, state);
+
+  // The tallest pine is 101 points.
+  @override
+  List<Rect> bakeAreas(Size size) => <Rect>[
+    Rect.fromLTRB(0, size.height - 104, size.width, size.height),
+  ];
+
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) {
     final bool dark = state.palette.brightness == Brightness.dark;
-    _pines(canvas, size, state);
     // Snow on a dark ground; on a light one a white flake needs a frost
     // halo to show at all.
     final SnowColors snow = SnowColors.of(state.palette.brightness);
@@ -144,11 +161,28 @@ class Snowfall extends SkinLayer {
 class Frost extends SkinLayer {
   const Frost();
 
+  static double _full(Size size) => math.min(size.shortestSide * 0.3, 132);
+
+  // The frost lies in the corners only: four small images, not a window's
+  // worth. A fern's barbs end within 1.12 of its corner's reach.
+  @override
+  List<Rect> bakeAreas(Size size) {
+    final double top = _full(size) * 1.15 + 2;
+    final double foot = _full(size) * 0.55 * 1.15 + 2;
+    final Rect window = Offset.zero & size;
+    return <Rect>[
+      Rect.fromLTWH(0, 0, top, top),
+      Rect.fromLTWH(size.width - top, 0, top, top),
+      Rect.fromLTWH(0, size.height - foot, foot, foot),
+      Rect.fromLTWH(size.width - foot, size.height - foot, foot, foot),
+    ].map(window.intersect).toList();
+  }
+
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) {
     final bool dark = state.palette.brightness == Brightness.dark;
     final Color ice = dark ? const Color(0xFFDDEEFF) : const Color(0xFF6FA5C9);
-    final double full = math.min(size.shortestSide * 0.3, 132);
+    final double full = _full(size);
     for (final (int corner, Offset at) in <Offset>[
       Offset.zero,
       Offset(size.width, 0),
