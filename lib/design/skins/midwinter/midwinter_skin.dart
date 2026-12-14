@@ -100,6 +100,8 @@ class MidwinterSkin extends Skin {
           s.radius >= s.rect.shortestSide / 2 - 1 &&
           s.rect.height > 44
       ? SnowCapShape.crown
+      : s.rect.height < 46 && _shape(s.part) == SnowCapShape.button
+      ? SnowCapShape.compact
       : _shape(s.part);
 
   /// How much of the drift lies on a control [t] seconds after a press: it

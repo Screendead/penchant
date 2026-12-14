@@ -42,6 +42,13 @@ class SnowCapShape {
     reach: 0,
     heaps: false,
   );
+  // On a short pill, a drift in keeping with it.
+  static const SnowCapShape compact = SnowCapShape(
+    lift: 6.5,
+    sag: 4,
+    reach: 6,
+    wrap: 10,
+  );
   static const SnowCapShape tile = SnowCapShape(
     lift: 5,
     sag: 3,

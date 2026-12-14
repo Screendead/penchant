@@ -37,7 +37,7 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 
 **`SkinSurface`** is one control as a painter sees it: `part`, `rect` and `radius` (the drawn shape, in the canvas's
 own coordinates), `states` (`pressed`, `disabled`, `selected`), `palette`, `fill` and `edge` (a Material button's
-body colours), `seed` (the same for a control of one kind and size on every frame), `sincePress`, `touch` (where the
+body colours), `seed` (each control's own, the same on every frame), `sincePress`, `touch` (where the
 press landed), `time`, `still` (reduce motion) and `clipped` (true where nothing can overhang).
 
 **`SkinPress`** is a press in global coordinates: `part`, `rect`, `touch`, `palette`, `seed`.
@@ -104,7 +104,7 @@ class LavaSkin extends Skin {
   style from `filledIn(context, fill:, ink:)`, since a `backgroundColor` at the call site would fill the whole box.
   Text and icon buttons are not dressed.
 - **The app's own components** wrap themselves in `SkinChrome(part: ..., child: ...)`, which sits outside the
-  component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard`, `CardRow`,
+  component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard`, Today's tally tiles, `CardRow`,
   `PillToggle`, `CircleButton`, `TrainButton`, the place bar and its buttons, the Log button, `TrainSheet`. Material's
   bottom sheet takes `SkinDecorShape` from the theme. A new component joins by wrapping itself the same way.
 - **One effect layer.** `SkinHost` sits in `MaterialApp.builder`. It owns the only ticker, made on first use: it runs

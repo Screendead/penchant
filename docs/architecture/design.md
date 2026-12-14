@@ -32,7 +32,7 @@ no wrapper adds a widget, a painter or a ticker. A skin can dress a surface (`Sk
 move it while a press plays out, and throw particles when it is pressed. Material's Filled, Elevated and Outlined
 buttons are dressed through the theme (`SkinButtonChrome` from `ButtonStyle.backgroundBuilder`: the Material becomes a
 clear box with room round the pill, since Material clips a button with a layer builder to its shape); the app's own
-components wrap themselves in `SkinChrome`, outside their own clip (both `DialCard`s, `TrainCard`, `CardRow`,
+components wrap themselves in `SkinChrome`, outside their own clip (both `DialCard`s, `TrainCard`, Today's tally tiles, `CardRow`,
 `PillToggle`, `CircleButton`, `TrainButton`, the place bar and its buttons, the Log button, `TrainSheet`); the Day
 Dial asks `paintDial` over its face. A skin can also give a backdrop behind the shell's places and the card pages
 (`SkinBackdrop`), a veil over the whole app, page and place-switch transitions, faces (`SkinType`, which reaches the

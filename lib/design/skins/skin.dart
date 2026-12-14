@@ -66,7 +66,7 @@ class SkinSurface {
   final Color? fill;
   final Color? edge;
   final double edgeWidth;
-  // The same for a control of one kind and size on every frame.
+  // The control's own, the same on every frame.
   final int seed;
   // Seconds since the last press began; infinity at rest. It runs for
   // Skin.pressSpan and never under reduce motion.
