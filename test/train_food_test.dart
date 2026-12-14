@@ -183,6 +183,11 @@ void main() {
           );
           expect(named.single.name, want['name']);
           _expectFigures(named.single.per100.toJson(), want['per100'], 'food');
+          // A batch's sizes and what went into it.
+          final Map<String, Object?> got = _json(named.single.toJson());
+          for (final String k in const <String>['serving', 'pack', 'batch']) {
+            if (want.containsKey(k)) expect(got[k], want[k], reason: k);
+          }
         }
         if (c['album'] case final Map<String, Object?> want) {
           final AlbumPhoto p = done.state.album.singleWhere(

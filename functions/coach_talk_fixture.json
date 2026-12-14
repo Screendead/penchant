@@ -26118,6 +26118,906 @@
             }
           }
         ]
+      },
+      {
+        "name": "a batch by its cooked weight and portions, a saved food among what went in, then 450 g of it (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Chilli, 9 Dec",
+            "items": [
+              {
+                "name": "Beef mince",
+                "amount": 500,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 685,
+                  "proteinG": 105,
+                  "carbG": 0,
+                  "sugarG": 0,
+                  "fatG": 25,
+                  "satFatG": 11,
+                  "fibreG": 0,
+                  "saltG": 0.4
+                }
+              },
+              {
+                "name": "Chopped tomatoes",
+                "amount": 800,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 168,
+                  "proteinG": 8,
+                  "carbG": 28,
+                  "sugarG": 24,
+                  "fatG": 1.6,
+                  "satFatG": 0.3,
+                  "fibreG": 8,
+                  "saltG": 0.6
+                }
+              },
+              {
+                "food": "Skyr",
+                "amount": 150,
+                "unit": "g"
+              }
+            ],
+            "madeG": 1800,
+            "servings": 6
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Chilli",
+            "items": [
+              {
+                "food": "chilli, 9 dec",
+                "amount": 450,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          null,
+          null
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Chilli, 9 Dec",
+                "food": true,
+                "amount": 450,
+                "unit": "g",
+                "est": true,
+                "nutrients": {
+                  "kcal": 236.5,
+                  "proteinG": 32.375,
+                  "carbG": 8.3875,
+                  "sugarG": 7.3876,
+                  "fatG": 6.7248,
+                  "satFatG": 2.8625,
+                  "saltG": 0.2875
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 236.5,
+              "proteinG": 32.375,
+              "carbG": 8.3875,
+              "sugarG": 7.3876,
+              "fatG": 6.7248,
+              "satFatG": 2.8625,
+              "saltG": 0.2875
+            }
+          }
+        ],
+        "foods": [
+          {
+            "name": "Chilli, 9 Dec",
+            "per100": {
+              "kcal": 52.556,
+              "proteinG": 7.1944,
+              "carbG": 1.8639,
+              "sugarG": 1.6417,
+              "fatG": 1.4944,
+              "satFatG": 0.63611,
+              "saltG": 0.063889
+            },
+            "serving": 300,
+            "pack": 1800,
+            "batch": {
+              "items": [
+                {
+                  "name": "Beef mince",
+                  "amount": 500,
+                  "unit": "g"
+                },
+                {
+                  "name": "Chopped tomatoes",
+                  "amount": 800,
+                  "unit": "g"
+                },
+                {
+                  "name": "Skyr",
+                  "amount": 150,
+                  "unit": "g"
+                }
+              ],
+              "madeG": 1800,
+              "servings": 6
+            }
+          }
+        ]
+      },
+      {
+        "name": "a batch by its portions alone: a serving, a quarter of it, and grams refused (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Pasta bake",
+            "items": [
+              {
+                "name": "Beef mince",
+                "amount": 500,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 685,
+                  "proteinG": 105,
+                  "carbG": 0,
+                  "sugarG": 0,
+                  "fatG": 25,
+                  "satFatG": 11,
+                  "fibreG": 0,
+                  "saltG": 0.4
+                }
+              },
+              {
+                "name": "Dry pasta",
+                "amount": 300,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 1065,
+                  "proteinG": 39,
+                  "carbG": 213,
+                  "sugarG": 9,
+                  "fatG": 4.5,
+                  "fibreG": 9
+                }
+              }
+            ],
+            "servings": 4
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Pasta bake",
+            "items": [
+              {
+                "food": "Pasta bake",
+                "amount": 1,
+                "unit": "serving"
+              }
+            ]
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Pasta bake",
+            "items": [
+              {
+                "food": "Pasta bake",
+                "amount": 0.25,
+                "unit": "pack"
+              }
+            ]
+          },
+          {
+            "type": "log_meal",
+            "day": "2026-12-09",
+            "text": "Pasta bake",
+            "items": [
+              {
+                "food": "Pasta bake",
+                "amount": 300,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          null,
+          null,
+          null,
+          "unit"
+        ],
+        "meals": [
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Pasta bake",
+                "food": true,
+                "amount": 1,
+                "unit": "serving",
+                "est": true,
+                "nutrients": {
+                  "kcal": 437.5,
+                  "proteinG": 36,
+                  "carbG": 53.25,
+                  "sugarG": 2.25,
+                  "fatG": 7.375,
+                  "fibreG": 2.25
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 437.5,
+              "proteinG": 36,
+              "carbG": 53.25,
+              "sugarG": 2.25,
+              "fatG": 7.375,
+              "fibreG": 2.25
+            }
+          },
+          {
+            "day": "2026-12-09",
+            "items": [
+              {
+                "name": "Pasta bake",
+                "food": true,
+                "amount": 0.25,
+                "unit": "pack",
+                "est": true,
+                "nutrients": {
+                  "kcal": 437.5,
+                  "proteinG": 36,
+                  "carbG": 53.25,
+                  "sugarG": 2.25,
+                  "fatG": 7.375,
+                  "fibreG": 2.25
+                }
+              }
+            ],
+            "totals": {
+              "kcal": 437.5,
+              "proteinG": 36,
+              "carbG": 53.25,
+              "sugarG": 2.25,
+              "fatG": 7.375,
+              "fibreG": 2.25
+            }
+          }
+        ],
+        "foods": [
+          {
+            "name": "Pasta bake",
+            "per100": {
+              "kcal": 437.5,
+              "proteinG": 36,
+              "carbG": 53.25,
+              "sugarG": 2.25,
+              "fatG": 7.375,
+              "fibreG": 2.25
+            },
+            "serving": 100,
+            "pack": 400,
+            "batch": {
+              "items": [
+                {
+                  "name": "Beef mince",
+                  "amount": 500,
+                  "unit": "g"
+                },
+                {
+                  "name": "Dry pasta",
+                  "amount": 300,
+                  "unit": "g"
+                }
+              ],
+              "servings": 4
+            }
+          }
+        ]
+      },
+      {
+        "name": "a batch by its cooked weight alone has no serving (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Soup",
+            "items": [
+              {
+                "name": "Chopped tomatoes",
+                "amount": 800,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 168,
+                  "proteinG": 8,
+                  "carbG": 28,
+                  "sugarG": 24,
+                  "fatG": 1.6,
+                  "satFatG": 0.3,
+                  "fibreG": 8,
+                  "saltG": 0.6
+                }
+              }
+            ],
+            "madeG": 1200
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          null
+        ],
+        "foods": [
+          {
+            "name": "Soup",
+            "per100": {
+              "kcal": 14,
+              "proteinG": 0.66667,
+              "carbG": 2.3333,
+              "sugarG": 2,
+              "fatG": 0.13333,
+              "satFatG": 0.025,
+              "fibreG": 0.66667,
+              "saltG": 0.05
+            },
+            "pack": 1200,
+            "batch": {
+              "items": [
+                {
+                  "name": "Chopped tomatoes",
+                  "amount": 800,
+                  "unit": "g"
+                }
+              ],
+              "madeG": 1200
+            }
+          }
+        ]
+      },
+      {
+        "name": "a batch with neither its weight nor its portions (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Soup",
+            "items": [
+              {
+                "name": "Chopped tomatoes",
+                "amount": 800,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 168,
+                  "proteinG": 8,
+                  "carbG": 28,
+                  "sugarG": 24,
+                  "fatG": 1.6,
+                  "satFatG": 0.3,
+                  "fibreG": 8,
+                  "saltG": 0.6
+                }
+              }
+            ]
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a batch of 41 portions (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Soup",
+            "items": [
+              {
+                "name": "Chopped tomatoes",
+                "amount": 800,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 168,
+                  "proteinG": 8,
+                  "carbG": 28,
+                  "sugarG": 24,
+                  "fatG": 1.6,
+                  "satFatG": 0.3,
+                  "fibreG": 8,
+                  "saltG": 0.6
+                }
+              }
+            ],
+            "servings": 41
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a batch past 5000 g (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Soup",
+            "items": [
+              {
+                "name": "Chopped tomatoes",
+                "amount": 800,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 168,
+                  "proteinG": 8,
+                  "carbG": 28,
+                  "sugarG": 24,
+                  "fatG": 1.6,
+                  "satFatG": 0.3,
+                  "fibreG": 8,
+                  "saltG": 0.6
+                }
+              }
+            ],
+            "madeG": 5001
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a batch of 31 things (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Soup",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              },
+              {
+                "food": "Skyr",
+                "amount": 10,
+                "unit": "g"
+              }
+            ],
+            "servings": 2
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "shape"
+        ]
+      },
+      {
+        "name": "a batch whose cooked weight is too little for what went in (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Chilli",
+            "items": [
+              {
+                "name": "Beef mince",
+                "amount": 500,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 685,
+                  "proteinG": 105,
+                  "carbG": 0,
+                  "sugarG": 0,
+                  "fatG": 25,
+                  "satFatG": 11,
+                  "fibreG": 0,
+                  "saltG": 0.4
+                }
+              },
+              {
+                "name": "Chopped tomatoes",
+                "amount": 800,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 168,
+                  "proteinG": 8,
+                  "carbG": 28,
+                  "sugarG": 24,
+                  "fatG": 1.6,
+                  "satFatG": 0.3,
+                  "fibreG": 8,
+                  "saltG": 0.6
+                }
+              }
+            ],
+            "madeG": 100
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "a batch of a food never saved (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Chilli",
+            "items": [
+              {
+                "food": "Quark",
+                "amount": 100,
+                "unit": "g"
+              }
+            ],
+            "servings": 2
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "no_food"
+        ]
+      },
+      {
+        "name": "a batch with an estimate that outweighs itself (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Chilli",
+            "items": [
+              {
+                "name": "Stew",
+                "amount": 100,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 480,
+                  "proteinG": 120
+                }
+              }
+            ],
+            "servings": 2
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "a batch with an estimate that leaves out carbohydrate (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Chilli",
+            "items": [
+              {
+                "name": "Beef mince",
+                "amount": 500,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 685,
+                  "proteinG": 105,
+                  "carbG": 0,
+                  "sugarG": 0,
+                  "fatG": 25,
+                  "satFatG": 11,
+                  "fibreG": 0,
+                  "saltG": 0.4
+                }
+              },
+              {
+                "name": "Olive oil",
+                "amount": 15,
+                "unit": "ml",
+                "nutrients": {
+                  "kcal": 120,
+                  "proteinG": 0,
+                  "fatG": 14
+                }
+              }
+            ],
+            "servings": 4
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
+        "name": "a batch item that is another (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Chilli",
+            "items": [
+              {
+                "food": "Skyr",
+                "amount": 100,
+                "unit": "g",
+                "another": true
+              }
+            ],
+            "servings": 2
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "shape"
+        ]
       }
     ],
     "request": {

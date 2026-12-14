@@ -47,6 +47,7 @@ const List<String> requestCaps = <String>[
   'train7',
   'train8',
   'train9',
+  'train10',
 ];
 const int logDays = 28;
 const int chatTurns = 20;

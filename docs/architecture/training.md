@@ -507,7 +507,7 @@ go-ahead plainly, with no doctor caveats; it may suggest a purchase only with a 
 intake; rewards, standing, owed sessions and weekly verdicts, where a sting never removes a reward; gym exercises;
 distance medals read on the device. Its state (`CoachState`, `coach_state.dart`) is one sealed `coachState/{uid}`
 document written in transactions through `CoachStore`; its messages are append-only sealed `coachMessages`. The
-state's content version is `coachStateVersion`, 5 (4 added the usuals and unshared habits, 5 `intake.stale`); from 3, authored steps may carry loads, moves and bounds, a ledger entry
+state's content version is `coachStateVersion`, 6 (4 added the usuals and unshared habits, 5 `intake.stale`, 6 a saved food's `batch`); from 3, authored steps may carry loads, moves and bounds, a ledger entry
 its miss cost, and the state the saved foods and the photo album, which an older build would drop, so an older build shows the state (the coach's plan included) but
 never writes it (`CoachState.writable`) until updated. "Start a new journal" deletes `coachState` and `coachMessages`
 (`CoachStore.forget`), since a state sealed under the old key refuses every write. The device strips the control and
@@ -527,9 +527,9 @@ With `train4` (`docs/fitness/one-event.md`) the request marks the meals logged s
 food up unasked: after changing them run `functions/tools/coach-fresh-trial.js` and read the replies.
 
 **A turn** (`talk.dart`, `turn.dart`, `functions/coach_talk.js`). `coachTurnRequest` builds all that is sent, with
-`caps: ["train2", "train3", "train4", "train5", "train6", "train7", "train8"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
+`caps: ["train2", "train3", "train4", "train5", "train6", "train7", "train8", "train9", "train10"]` (`requestCaps`): the first lets the server accept the loads, bounds, moves, longer sessions
 and `decide`, the second photos and food, the third the meals logged since the coach last spoke, the fourth creatine
-(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below), the seventh buying, the budget and a plan's prices, and in a household turn a household's (below); without it the server refuses them as `needs_update`. Each action is a tool call; the server checks each
+(`creatineG`), the fifth weigh-ins and dated answers, the sixth the kitchen and the week's meals (Kitchen and meal plan, below), the seventh buying, the budget and a plan's prices, and in a household turn a household's (below), the eighth children, the ninth a cooked batch (`save_batch`; `coach-food-photos.md`, "A cooked batch"); without one the server refuses what it brings as `needs_update`. Each action is a tool call; the server checks each
 statelessly and answers "Accepted" or "Refused: <code> (hint)", so the model fixes it in the same turn, then writes
 the message last. Turns triggered by `weekStart`, `verdictDue` or `intakeDone` run on Opus 5.5 at effort medium, the
 rest on Sonnet 5.5 at effort low, all with adaptive thinking, at most 5 model calls within 110 s, 90 s with photos (the device

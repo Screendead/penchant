@@ -88,10 +88,11 @@ typedef FoodAmount = ({Food food, double amount, AmountUnit unit});
 
 extension FoodAmountWords on FoodAmount {
   /// "500 ml", a serving or a pack given as what it holds.
-  String get size => switch (food.amountOf(amount, unit)) {
-    final double v => '${amountFigure(v)} ${food.unit.name}',
-    null => amountWords(amount, unit),
-  };
+  String get size =>
+      switch (food.weightless ? null : food.amountOf(amount, unit)) {
+        final double v => '${amountFigure(v)} ${food.unit.name}',
+        null => amountWords(amount, unit),
+      };
 
   /// "Energy drink, 500 ml".
   String get title => '${food.name}, $size';
@@ -106,7 +107,8 @@ extension FoodAmountWords on FoodAmount {
 }
 
 /// How much of [food] to offer: what was last eaten of it in [log], newest
-/// first, else its serving, its pack or 100.
+/// first, else its serving, its pack or 100. A batch's pack is the whole
+/// pot, never offered.
 FoodAmount usualAmountOf(Food food, Iterable<LoggedMeal> log) {
   for (final LoggedMeal m in log) {
     for (final MealItem i in m.entry.items) {
@@ -120,7 +122,9 @@ FoodAmount usualAmountOf(Food food, Iterable<LoggedMeal> log) {
   if (food.serving != null) {
     return (food: food, amount: 1, unit: AmountUnit.serving);
   }
-  if (food.pack != null) return (food: food, amount: 1, unit: AmountUnit.pack);
+  if (food.pack != null && food.batch == null) {
+    return (food: food, amount: 1, unit: AmountUnit.pack);
+  }
   return (
     food: food,
     amount: 100,

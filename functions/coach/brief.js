@@ -44,6 +44,9 @@ const train8 = (input) => train7(input) && input.caps.includes('train8');
 // And the children a household cooks for, a plan's servings for them and the
 // parents' milk-free meals (coach-kitchen.md, "Children").
 const train9 = (input) => train8(input) && input.caps.includes('train9');
+// And a batch they cooked saved as a food (save_batch; coach-food-photos.md,
+// "A cooked batch").
+const train10 = (input) => train9(input) && train4(input) && input.caps.includes('train10');
 // A turn that plans for children: train9 and at least one child sent.
 const withChildren = (input) => train9(input) && (input.dependents || []).length > 0;
 const hasPhotos = (input) => (input.photos || []).length > 0;
@@ -263,10 +266,17 @@ const itemWords = (i) => {
   return `${i.amount} ${i.unit} ${flat(i.name)}${figures ? ` (${figures})` : ''}`;
 };
 const loggedWords = (m) => `${m.id} ${dated(m.day)}${m.time ? ` ${m.time}` : ''} "${flat(m.text)}"${m.items.length ? `: ${m.items.map(itemWords).join(', ')}` : ''}`;
-const savedWords = (f, keys) => `${join([
+// [from]: a batch's ingredients too.
+const savedWords = (f, keys, from = false) => (f.batch == null ? `${join([
   `${flat(f.name)}${f.brand ? ` (${flat(f.brand)})` : ''}, per 100 ${f.unit}: ${nutrientWords(f.per100, keys) || 'no figures'}`,
   f.serving != null && `serving ${f.serving} ${f.unit}`, f.pack != null && `pack ${f.pack} ${f.unit}`, f.source === 'estimate' && 'estimate',
-], ', ')}`;
+], ', ')}` : join([
+  f.batch.madeG != null
+    ? `${flat(f.name)}, a batch they cooked, per 100 g: ${nutrientWords(f.per100, keys) || 'no figures'}, made ${f.batch.madeG} g${f.batch.servings != null ? ` in ${f.batch.servings} servings of ${f.serving} g` : ''}`
+    : `${flat(f.name)}, a batch they cooked, per serving: ${nutrientWords(f.per100, keys) || 'no figures'}, made ${f.batch.servings} servings, weight not known (log by serving or pack)`,
+  f.source === 'estimate' && 'estimate',
+  from && (f.batch.items?.length ?? 0) > 0 && `from ${f.batch.items.map((i) => `${i.amount} ${i.unit} ${flat(i.name)}`).join('; ')}`,
+], ', '));
 
 // [meals] in one line's figures: what is eaten, and caffeine, alcohol and
 // creatine where there is any.
@@ -329,7 +339,7 @@ const PARTS = {
     words: (r) => join([
       block(PARTS.meals.title, [...byDay(r.meals?.recent).map(mealWords), ...(r.food?.meals || []).map(loggedWords)]),
       r.food && block('Totals by day', [...r.food.days.map((d) => foodDay(d, LABEL)), foodDay(r.food.today, KEYS)]),
-      block('Saved foods, the main figures of each (its vitamins and minerals are saved too, and not shown)', (r.food?.foods || []).map((f) => savedWords(f, LABEL))),
+      block('Saved foods, the main figures of each (its vitamins and minerals are saved too, and not shown)', (r.food?.foods || []).map((f) => savedWords(f, LABEL, true))),
     ], '\n\n') || null,
   },
   health: {
@@ -717,4 +727,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, turn, withChildren };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, train10, turn, withChildren };

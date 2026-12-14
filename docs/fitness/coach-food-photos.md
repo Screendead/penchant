@@ -104,7 +104,7 @@ sees a dose already logged.
 ## Foods
 
 `Food {name <=60, brand? <=40, unit: "g" | "ml", per100: Nutrients, serving?, pack?, source: "label" | "estimate", at,
-photo?}` in `coachState.foods`, at most 200 and 80 KiB, the least recently used dropped. The list's order is the record of
+photo?, counts?, batch?}` in `coachState.foods`, at most 200 and 80 KiB, the least recently used dropped. The list's order is the record of
 use, the last being the most recent: saving a food or eating it moves it to the end, which is nothing to undo. `serving` and `pack` are amounts in the
 food's unit. A food is named by `name`, unique ignoring case; a brand belongs in the name when two would collide.
 
@@ -115,6 +115,7 @@ food's unit. A food is named by `name`, unique ignoring case; a brand belongs in
 | `note_photo` | `photo`, `kind`, `note` <=120 | the photo is in the request or its album, else `no_photo`. Sets the album entry. |
 | `save_food` | `name`, `brand?`, `unit`, `basis` (what amount the figures are for: 100, or the serving the label prints), `nutrients`, `serving?`, `pack?`, `source`, `photo?` | `basis` above 0 to 2000 (it, `serving` and `pack` out of range are `shape`); `photo` must be in the album, else `no_photo`; figures are scaled to 100 in code, then checked as above; `serving` and `pack` above 0 to 5000. The same name replaces the food. |
 | `log_meal` | as before, with `items` 1 to 12 in place of `proteinG` and `kcal` | each item is `{food, amount, unit}` for a saved food (including one saved earlier in the same turn; else `no_food`) or `{name, amount, unit, nutrients}` for one that is not, its `nutrients` being the coach's estimate for that whole amount. `unit` is `g`, `ml`, `serving` or `pack`; `amount` above 0 to 5000. A serving or pack the food has no size for, g for an ml food, or more than 5000 of the food's unit in all is `unit`. `proteinG` and `kcal` beside `items` are ignored. Not `items`, 0 or over 12 of them, or one that is both forms or neither, is `shape`. Estimates are checked before any food is looked up. |
+| `save_batch` (`train10`) | `name`, `items` 1 to 30, `madeG?`, `servings?` | below, "A cooked batch". |
 | `fix_meal` | `meal` (`e<n>`, from the request), any of `day`, `time`, `text`, `items`, or `remove: true` | replaces those parts of the meal, or deletes it; `no_meal`. Nothing to change, or `remove` with anything else, is `shape`; a change that leaves the meal as it was is `same`; `day` is checked as `log_meal`'s is. It applies to the meal as stored when the reply lands, which the person may have edited meanwhile. |
 
 The server answers an accepted `save_food` with the figures per 100 as saved, and an accepted `log_meal` or `fix_meal`
@@ -141,9 +142,43 @@ what the request's handles name) are the state every case starts from, at the fi
 actions, expect: [null or the refusal code, one per action], caps?}` (`caps`, for the server alone, in place of
 `train3.request`'s) with, where they apply, `meals` (each write in order: null
 for a deletion, else `{day, time?, items, totals, known?}`, `known` only for shares under 1), `foods` (`{name, per100}`
-after the reply), `album` (`{id, kind, note}`), and the device's own `summary` and `hint`. `train3.request` holds `caps`,
+after the reply, and `serving`, `pack` and `batch` where a case gives them), `album` (`{id, kind, note}`), and the device's own `summary` and `hint`. `train3.request` holds `caps`,
 `food`, `album` and `photos` as this build sends them: laid over the top-level `request`, which stays an older build's, it
 is a whole request the server must take.
+
+## A cooked batch
+
+The person says what went into a pot and what it made; the coach calls `save_batch` and the app, never the model, adds
+the figures up and saves the dish as a food, so a portion later is an ordinary `log_meal` of it by g, serving or pack.
+Fields: `name` (the dish and the day, "Chilli, 14 Dec"); `items`, 1 to 30, each exactly a `log_meal` item (a saved food
+by name, or an estimate for its whole amount), never `another`; `madeG`, the whole batch cooked, above 0 to 5000 g;
+`servings`, the portions it made, an integer 1 to 40. One of `madeG` and `servings` is required; any of this out of
+range is `shape`. Estimates are checked as in a meal, and each must give kcal, protein, carbohydrate, fat and fibre (0 where
+it has none; else `nutrients`), since one short of them would take them from the whole pot; then the items resolve as `log_meal`'s do (`no_food`, `unit`).
+
+Arithmetic, the same on both sides (`batchFood` in `lib/train/food/meal.dart`, `FoodState.batch` in
+`functions/coach/food.js`): the items' total as a meal's (`NutrientTotals.of`, `totalsOf`), keeping only the nutrients
+whose `known` share is 1, so a figure some ingredient lacks is left out rather than understated. With `madeG`: per 100 =
+total x (100 / madeG), `pack` = madeG, `serving` = figure(madeG / servings) when servings is given, and per 100 is
+checked as a label's (`nutrients`, `energy`: a cooked weight too small for what went in is caught here). With servings
+alone the batch has no weight: per 100 holds one serving (total x (1 / servings)), `serving` is 100 and `pack` 100 x
+servings, checked as an estimate of unknown weight. Such a food is `weightless`: g or ml of it is `unit`, with a hint to
+ask what the batch weighed, and the app shows it per serving. No figure known for every item is `nutrients`. The unit is
+g, `source` is `estimate` when any item is one, else `label`; the same name replaces the food, keeping its `counts`.
+
+Stored: the food as any other, with `batch {items: [{name, amount, unit}], madeG?, servings?}` (`FoodBatch`), inside the
+sealed coach state, so no rules change. `coachStateVersion` is 6, so an older build shows the state but never writes
+it, and cannot drop `batch`. The server answers with the figures per 100 g (or
+per serving), with a weight and servings one serving's, and names any label nutrient left out, so the coach quotes
+them.
+
+Request (`train10`): each of `food.foods` may carry `batch {madeG?, servings?, items?}`, `items` only for the 20 foods
+used most recently, at most 30; the brief calls it a batch they cooked, says what it made or that its weight is not
+known, and lists what went in only in `look_up meals`, for a correction (saved again whole under its name). The food
+guide's "Cooking a batch" and a line of the kitchen guide come only with `train10`; words like "it made about 2 kg"
+bring the kitchen guide, so the ingredients leave the kitchen (`kitchen_use`) in the same turn. Saved foods on the
+Food page mark a batch, say what it made and list what went in; a weightless one shows its serving's figures and has
+no figures page or counts, both being in g.
 
 ## The food log
 

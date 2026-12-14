@@ -133,6 +133,27 @@ void main() {
         'photo': 'f1',
       },
       <String, Object?>{
+        'type': 'save_batch',
+        'name': 'Chilli, 14 Dec',
+        'items': <Object?>[
+          <String, Object?>{'food': 'Skyr', 'amount': 150, 'unit': 'g'},
+          <String, Object?>{
+            'name': 'Beef mince',
+            'amount': 500,
+            'unit': 'g',
+            'nutrients': <String, Object?>{
+              'kcal': 685,
+              'proteinG': 105,
+              'carbG': 0,
+              'fatG': 25,
+              'fibreG': 0,
+            },
+          },
+        ],
+        'madeG': 2100,
+        'servings': 6,
+      },
+      <String, Object?>{
         'type': 'note_photo',
         'photo': 'f1',
         'kind': 'label',

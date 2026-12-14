@@ -317,7 +317,7 @@ Future<(FoodChange, LoggedMeal, int)?> _askChange(
         title: itemTitle(item, foods),
         figures: mealFigures(item.nutrients, est: item.est, sugar: true),
         amount: itemSize(item, foods),
-        counts: foodNamed(foods, item.name) == null || !item.saved
+        counts: !item.saved || (foodNamed(foods, item.name)?.weightless ?? true)
             ? null
             : countedNames(ref, counted),
         canSwap: entry != null || counted.isNotEmpty,

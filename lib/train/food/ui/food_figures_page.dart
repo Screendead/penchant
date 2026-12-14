@@ -123,6 +123,7 @@ class _FoodFiguresPageState extends ConsumerState<FoodFiguresPage> {
         source: source,
         at: at,
         photo: now.photo,
+        batch: now.batch,
       ),
     );
     if (!mounted) return;
