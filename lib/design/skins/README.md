@@ -118,7 +118,7 @@ class LavaSkin extends Skin {
 - **The app's own components** wrap themselves in `SkinChrome(part: ..., child: ...)`, which sits outside the
   component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard` (cards answer a tap, not a drag, and not a press a dressed control inside them answered), Today's tally tiles, `CardRow`,
   `PillToggle`, Train chips, `CircleButton`, `TrainRoundButton`, `TrainButton`, the place bar and its buttons, the Log
-  button and each wedge of its fan (`fanTile`: the rect is the wedge's box, `index` and `label` say which), the Trends
+  button and each wedge of its fan (`fanTile`: `rect` is that wedge's bounds, `shape` its outline, `index` of `count` and `label` say which), the Trends
   strip (`strip`), a theme's tile in the picker (`themeTile`, dressed in the skin now on), `TrainSheet`. A new component joins by wrapping itself the same way.
 - **One effect layer.** `SkinHost` sits in `MaterialApp.builder`. It owns the only ticker, made on first use: it runs
   while a particle is alive, an overlay plays or an animated layer is on screen, and stops otherwise. Particles are

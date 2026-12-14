@@ -24,7 +24,9 @@ class SkinChrome extends StatelessWidget {
     this.inset = EdgeInsets.zero,
     this.fill,
     this.index,
+    this.count,
     this.label,
+    this.shape,
   });
 
   final SkinPart part;
@@ -33,7 +35,10 @@ class SkinChrome extends StatelessWidget {
   // tint); and which of a set it is.
   final Color? fill;
   final int? index;
+  final int? count;
   final String? label;
+  // The component's outline in its own box, where that is not its box.
+  final Path? shape;
   // Where the component's drawn shape sits inside its box (a tap target
   // larger than the disc it shows).
   final EdgeInsets inset;
@@ -71,7 +76,9 @@ class SkinChrome extends StatelessWidget {
       clipped: false,
       fill: fill,
       index: index,
+      count: count,
       label: label,
+      shape: shape,
       child: inner,
     );
   }
@@ -250,14 +257,19 @@ class _Dressed extends StatefulWidget {
     this.shaped = false,
     this.fill,
     this.index,
+    this.count,
     this.label,
+    this.shape,
   });
 
   final bool onTap;
   final bool shaped;
   final Color? fill;
   final int? index;
+  final int? count;
   final String? label;
+  // The component's outline in its own box, where that is not its box.
+  final Path? shape;
   final Skin skin;
   final DialPalette palette;
   final SkinPart part;
@@ -354,7 +366,9 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
       states: widget.states,
       fill: widget.look?.fill ?? widget.fill,
       index: widget.index,
+      count: widget.count,
       label: widget.label,
+      shape: widget.shape,
       edge: widget.look?.edge,
       edgeWidth: widget.look?.edgeWidth ?? 1,
       seed:
@@ -507,6 +521,8 @@ class _SkinPainter extends CustomPainter {
       old.widget.look != widget.look ||
       old.widget.fill != widget.fill ||
       old.widget.label != widget.label ||
+      old.widget.index != widget.index ||
+      old.widget.count != widget.count ||
       old.widget.part != widget.part ||
       old.widget.radius != widget.radius ||
       old.widget.room != widget.room ||
