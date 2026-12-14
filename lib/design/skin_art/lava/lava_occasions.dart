@@ -249,6 +249,9 @@ class LavaThemeSwitch {
   final List<Path> _plates = <Path>[];
   final List<double> _centres = <double>[];
   final List<double> _plateBirth = <double>[];
+  // How far each plate is from where the cracks began, 0..1: the order the
+  // crust breaks away in.
+  final List<double> _plateOrder = <double>[];
   // Every crack between plates, once.
   final Path _net = Path();
   final Path _cracks = Path();
@@ -263,6 +266,7 @@ class LavaThemeSwitch {
     _plates.clear();
     _centres.clear();
     _plateBirth.clear();
+    _plateOrder.clear();
     final LavaRandom r = LavaRandom(seed + 3);
     // Cracks branch up from the bottom edge, fastest along their trunks.
     void grow(double x, double y, double dir, double birth, int depth) {
@@ -353,6 +357,15 @@ class LavaThemeSwitch {
         ),
       );
     }
+    final Offset start = from ?? Offset(size.width / 2, size.height);
+    final double far = size.longestSide * 1.1;
+    for (int p = 0; p < _plateBirth.length; p++) {
+      _plateOrder.add(
+        lavaClamp01(
+          (Offset(_centres[p * 2], _centres[p * 2 + 1]) - start).distance / far,
+        ),
+      );
+    }
     _net.reset();
     for (final LavaEdge e in v.edges) {
       final List<double> p = e.points;
@@ -400,7 +413,7 @@ class LavaThemeSwitch {
         );
       }
       final double grow = lavaClamp01(t / 0.32);
-      _fill.color = LavaInk.soot.withValues(alpha: 0.35 * grow);
+      _fill.color = LavaInk.soot.withValues(alpha: 0.5 * grow);
       canvas.drawRect(dst, _fill);
       _cracks.reset();
       for (int i = 0; i < _segs.length; i += 5) {
@@ -410,21 +423,27 @@ class LavaThemeSwitch {
           ..moveTo(_segs[i], _segs[i + 1])
           ..lineTo(_segs[i + 2], _segs[i + 3]);
       }
+      // A wide red heat round each crack, its charred lips, then the melt
+      // itself, so the cracks read as hot on a light page too.
       _stroke
-        ..strokeWidth = 3.2
+        ..strokeWidth = 10
+        ..color = LavaHeat.color(0.45, 0.4);
+      canvas.drawPath(_cracks, _stroke);
+      _stroke
+        ..strokeWidth = 3.6
         ..color = LavaInk.soot;
       canvas.drawPath(_cracks, _stroke);
-      lavaStrokeGlow(canvas, _cracks, 0.7 + 0.5 * grow, 1.1);
+      lavaStrokeGlow(canvas, _cracks, 0.85 + 0.15 * grow, 1.3);
     }
 
     // 2. Magma floods up from the bottom.
     final double flood = lavaEaseInOut(lavaClamp01((t - 0.2) / 0.42));
-    final double crust = lavaClamp01((t - 0.55) / 0.33);
-    // As a cover, the whole thing fades off the new app at the end.
-    final double away = to == null ? lavaSmoothstep(0.84, 1, t) : 0;
-    if (away > 0) {
-      canvas.saveLayer(dst, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - away));
-    }
+    final bool cover = to == null;
+    // As a cover the crust forms sooner, and then breaks away plate by plate
+    // from where the theme was picked, showing the new app.
+    final double crust = cover
+        ? lavaClamp01((t - 0.5) / 0.26)
+        : lavaClamp01((t - 0.55) / 0.33);
     if (flood > 0 && crust < 1) {
       final double level = h + 24 - (h + 90) * flood;
       _surface.reset();
@@ -493,26 +512,35 @@ class LavaThemeSwitch {
           crust,
         );
         if (a <= 0) continue;
+        final double start = 0.77 + 0.13 * _plateOrder[p];
+        final double broken = cover ? lavaSmoothstep(start, start + 0.1, t) : 0;
+        if (broken >= 1) continue;
         final double cx = _centres[p * 2], cy = _centres[p * 2 + 1];
-        final double s = 0.3 + 0.68 * lavaEaseOutCubic(a);
+        final double s = (0.3 + 0.68 * lavaEaseOutCubic(a)) * (1 - broken);
         canvas.save();
-        canvas.translate(cx, cy);
+        canvas.translate(cx, cy + 34 * broken * broken);
         canvas.scale(s);
+        canvas.rotate(0.5 * broken * (_plateOrder[p] - 0.5));
         canvas.translate(-cx, -cy);
         _fill
           ..shader = LavaTextures.crust
-          ..color = const Color(0xFFFFFFFF);
+          ..color = Color.fromRGBO(255, 255, 255, 1 - broken * broken);
         canvas.drawPath(_plates[p], _fill);
+        // Glowing as it forms, and flaring again as it breaks.
+        final double glow = 0.85 * (1 - a) + 1.6 * broken * (1 - broken);
         _fill
           ..shader = null
-          ..color = LavaHeat.color(0.4 + 0.15 * (1 - a), 0.85 * (1 - a));
+          ..color = LavaHeat.color(0.4 + 0.2 * glow, math.min(0.9, glow));
         canvas.drawPath(_plates[p], _fill);
         canvas.restore();
       }
+      final double netFade = cover
+          ? 1 - lavaSmoothstep(0.76, 0.86, t)
+          : (1 - fade) * (1 - fade);
       lavaStrokeGlow(
         canvas,
         _net,
-        0.6 * lavaSmoothstep(0.55, 0.95, crust) * (1 - fade) * (1 - fade),
+        0.6 * lavaSmoothstep(0.55, 0.95, crust) * netFade,
         0.7,
       );
 
@@ -528,7 +556,6 @@ class LavaThemeSwitch {
         _image.color = const Color(0xFFFFFFFF);
       }
     }
-    if (away > 0) canvas.restore();
   }
 }
 

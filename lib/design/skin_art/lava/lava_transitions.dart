@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart';
 import 'lava_crust.dart';
 import 'lava_noise.dart';
 import 'lava_palette.dart';
+import 'lava_voronoi.dart';
 
 // Page and place transitions, painted from snapshots of the two screens
 // (as a SnapshotPainter receives them): [scale] is the snapshots' pixels per
@@ -135,8 +136,174 @@ class LavaTransitions {
     return 0.7 * h * (run * 1.25 + run * run * 1.2 * _drip(x, w));
   }
 
-  /// A page push: the new page cools in underneath while the old one melts
-  /// down off the screen over it.
+  // ---- The page fall: no meshes, so it draws the same on every renderer.
+
+  final Path _edge = Path();
+  final Path _molten = Path();
+  final Path _net = Path();
+  Size? _netSize;
+  final Paint _fallPaint = Paint()..filterQuality = FilterQuality.medium;
+  final Paint _fillPaint = Paint()..isAntiAlias = true;
+
+  // How far the old page has fallen at t: slow to start, then away.
+  static double _fall(double h, double t) =>
+      h * 1.08 * math.pow(lavaClamp01(t), 1.7).toDouble();
+
+  /// The y of the old page's top edge at x as it falls, molten strands
+  /// stretching up from it, at fall progress [t]. A page arriving above it
+  /// shows only above this line.
+  double fallEdge(double x, double w, double h, double t) {
+    _drip(x, w);
+    double bumps = 0;
+    for (int i = 0; i < _drips.length; i += 3) {
+      final double u = (x - _drips[i]) / (_drips[i + 1] * 0.6);
+      if (u.abs() < 3) bumps += _drips[i + 2] * math.exp(-u * u);
+    }
+    final double grow = lavaSmoothstep(0, 0.55, t);
+    return _fall(h, t) - 3 * grow - 0.15 * h * grow * bumps;
+  }
+
+  void _crackNet(Size size) {
+    if (size == _netSize) return;
+    _netSize = size;
+    final LavaRandom r = LavaRandom(seed + 31);
+    const double cell = 74;
+    final List<double> sites = <double>[];
+    for (double y = cell * 0.2; y < size.height; y += cell * 0.9) {
+      for (double x = cell * 0.2; x < size.width; x += cell) {
+        sites
+          ..add(x + r.range(-0.4, 0.4) * cell)
+          ..add(y + r.range(-0.4, 0.4) * cell);
+      }
+    }
+    final LavaVoronoi v = LavaVoronoi(
+      sites,
+      Offset.zero & size,
+      reach: cell * 3,
+      jag: 1.4,
+      step: 5,
+      seed: seed,
+    );
+    _net.reset();
+    for (final LavaEdge e in v.edges) {
+      final List<double> p = e.points;
+      _net.moveTo(p[0], p[1]);
+      for (int k = 2; k < p.length; k += 2) {
+        _net.lineTo(p[k], p[k + 1]);
+      }
+    }
+  }
+
+  /// The old page leaving: it darkens and reddens, cracks into plates of
+  /// glowing seams, and falls away down the window, molten strands
+  /// stretching up from its top edge.
+  void paintFallOut(
+    Canvas canvas,
+    Size size,
+    ui.Image screen,
+    double t, {
+    double scale = 1,
+  }) {
+    if (t >= 1) return;
+    final double w = size.width, h = size.height;
+    final Rect src =
+        Offset.zero & Size(screen.width.toDouble(), screen.height.toDouble());
+    if (t <= 0) {
+      canvas.drawImageRect(screen, src, Offset.zero & size, _plain);
+      return;
+    }
+    final double d = _fall(h, t);
+    final double heat = lavaSmoothstep(0, 0.5, t);
+    final double alpha = 1 - lavaSmoothstep(0.82, 1, t);
+    final double k = 1 - 0.55 * heat;
+    _fallPaint
+      ..color = Color.fromRGBO(255, 255, 255, alpha)
+      ..colorFilter = ColorFilter.matrix(<double>[
+        k, 0, 0, 0, 34 * heat, //
+        0, k * 0.86, 0, 0, 4 * heat,
+        0, 0, k * 0.7, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+    canvas.drawImageRect(screen, src, Rect.fromLTWH(0, d, w, h), _fallPaint);
+
+    // Cracks open across it as it heats.
+    _crackNet(size);
+    canvas.save();
+    canvas.translate(0, d);
+    canvas.clipRect(Offset.zero & size);
+    lavaStrokeGlow(canvas, _net, heat * 0.95 * alpha, 0.9);
+    canvas.restore();
+
+    // The molten top edge, and the strands it trails.
+    _edge.reset();
+    _molten.reset();
+    const int steps = 96;
+    for (int i = 0; i <= steps; i++) {
+      final double x = w * i / steps;
+      final double y = fallEdge(x, w, h, t);
+      if (i == 0) {
+        _edge.moveTo(x, y);
+        _molten.moveTo(x, y);
+      } else {
+        _edge.lineTo(x, y);
+        _molten.lineTo(x, y);
+      }
+    }
+    _molten
+      ..lineTo(w, d + 3)
+      ..lineTo(0, d + 3)
+      ..close();
+    _fillPaint.color = LavaHeat.color(0.5, 0.35 * alpha);
+    canvas.save();
+    canvas.translate(0, -2);
+    canvas.drawPath(_molten, _fillPaint);
+    canvas.restore();
+    _fillPaint.color = LavaHeat.color(0.78, alpha);
+    canvas.drawPath(_molten, _fillPaint);
+    lavaStrokeGlow(canvas, _edge, (0.9 + 0.3 * heat) * alpha, 1.6);
+  }
+
+  /// The new page arriving above the falling one: shown only above its
+  /// edge, red-hot at first and cooling to itself.
+  void paintCoolAbove(
+    Canvas canvas,
+    Size size,
+    ui.Image screen,
+    double t, {
+    double scale = 1,
+  }) {
+    final double w = size.width, h = size.height;
+    final Rect src =
+        Offset.zero & Size(screen.width.toDouble(), screen.height.toDouble());
+    final Rect dst = Offset.zero & size;
+    if (t >= 1) {
+      canvas.drawImageRect(screen, src, dst, _plain);
+      return;
+    }
+    // Everything once the old page has gone.
+    final double extra = h * 1.3 * lavaSmoothstep(0.82, 1, t);
+    _clip
+      ..reset()
+      ..moveTo(0, -1);
+    for (int i = 0; i <= 64; i++) {
+      final double x = w * i / 64;
+      _clip.lineTo(x, fallEdge(x, w, h, t) + extra);
+    }
+    _clip
+      ..lineTo(w, -1)
+      ..close();
+    canvas.save();
+    canvas.clipPath(_clip);
+    canvas.drawImageRect(screen, src, dst, _glow);
+    _fallPaint
+      ..colorFilter = null
+      ..color = Color.fromRGBO(255, 255, 255, lavaSmoothstep(0.08, 0.85, t));
+    canvas.drawImageRect(screen, src, dst, _fallPaint);
+    canvas.restore();
+  }
+
+  /// A page push: the old page cracks and falls away down the window; the
+  /// new one shows above its edge, red-hot and cooling.
   void paintPage(
     Canvas canvas,
     Size size,
@@ -145,8 +312,8 @@ class LavaTransitions {
     double t, {
     double scale = 1,
   }) {
-    paintCoolIn(canvas, size, to, lavaClamp01(t * 1.15 - 0.15), scale: scale);
-    paintMeltOut(canvas, size, from, t, scale: scale);
+    paintFallOut(canvas, size, from, t, scale: scale);
+    paintCoolAbove(canvas, size, to, t, scale: scale);
   }
 
   /// The old screen melting: columns sag and run, stretching as they fall,
