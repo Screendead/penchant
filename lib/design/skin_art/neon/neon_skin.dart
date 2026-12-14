@@ -282,7 +282,9 @@ class NeonSkin extends Skin {
       shape,
       s.rect.topLeft,
       ink,
-      power * rest,
+      // A card rests dimmer than a button, but its press flashes as bright:
+      // the flash is added to its resting light, not scaled by it.
+      power < 1 ? power * rest : rest + (power - 1) * 1.5,
       cache: _chrome.glows,
       width: s.part == SkinPart.card || s.part == SkinPart.tile ? 1.5 : 2,
       bloom: pressable && !_boxed(s.part)
@@ -683,7 +685,7 @@ class NeonSkin extends Skin {
   SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
       switch (occasion) {
         SkinOccasion.launch => const _Launch(),
-        SkinOccasion.themeChosen => _Ignite(where.source),
+        SkinOccasion.themeChosen => const _Ignite(),
         SkinOccasion.entrySaved => _Laser(where),
       };
 
@@ -900,15 +902,12 @@ double _stutterOn(double t, double from, double to) {
 }
 
 // The theme picked: the window goes dark and the theme changes under the
-// dark. On the black the picked tile's outline strikes, then a NEON sign,
-// letter by letter, each tube stuttering on; the screen comes back in bands
-// from the top down, each striking like a tube, as the sign fades; last the
-// floor, its grid rolling in from the horizon.
+// dark. On the black a NEON sign strikes letter by letter, each tube
+// stuttering on; the screen comes back in bands from the top down, each
+// striking like a tube, as the sign fades; last the floor, its grid rolling
+// in from the horizon.
 class _Ignite extends SkinOverlay {
-  const _Ignite(this.tile);
-
-  // The picked theme's tile, in window coordinates, when known.
-  final Rect? tile;
+  const _Ignite();
 
   static const int _bands = 6;
   static const String _word = 'NEON';
@@ -952,8 +951,11 @@ class _Ignite extends SkinOverlay {
         );
       }
     }
+    // The floor is the last band: its grid rolls in from the horizon as
+    // the band above it strikes, so no unlit slab is left between them.
+    const double floorFrom = 0.56 + (_bands - 1) * 0.045;
     final double roll = Curves.easeOutCubic.transform(
-      ((t - 0.74) / 0.26).clamp(0.0, 1.0),
+      ((t - floorFrom) / (1 - floorFrom)).clamp(0.0, 1.0),
     );
     final double top = floorTop + (size.height - floorTop) * roll;
     if (top < size.height) {
@@ -966,24 +968,11 @@ class _Ignite extends SkinOverlay {
           Rect.fromLTWH(0, top - 1, size.width, 2),
           Paint()
             ..blendMode = BlendMode.plus
-            ..color = NeonInk.pink.withValues(alpha: t < 0.74 ? 0 : 0.9),
+            ..color = NeonInk.pink.withValues(alpha: t < floorFrom ? 0 : 0.9),
         );
     }
     final double fade = 1 - revealed;
     if (fade <= 0) return;
-    final Rect? picked = tile;
-    if (picked != null) {
-      final double r = math.min(16, picked.shortestSide / 2);
-      paintNeonTube(
-        canvas,
-        _chrome.rrect(picked.size, r),
-        picked.topLeft,
-        NeonTubeInk.pink,
-        _stutterOn(t, 0.1, 0.2) * fade,
-        cache: _chrome.glows,
-        glass: false,
-      );
-    }
     _sign(canvas, size, t, fade);
   }
 
