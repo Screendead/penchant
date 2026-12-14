@@ -43,6 +43,7 @@ class MainFlutterWindow: NSWindow {
     SpeechChannel.register(with: flutterViewController.registrar(forPlugin: "SpeechChannel"))
     BackupFiles.register(with: flutterViewController.registrar(forPlugin: "BackupFiles").messenger)
     CoachPhotosChannel.register(with: flutterViewController.registrar(forPlugin: "CoachPhotosChannel"))
+    PowerChannel.register(with: flutterViewController.registrar(forPlugin: "PowerChannel"))
     registerForDraggedTypes(CoachPhotosChannel.dropTypes)
     super.awakeFromNib()
   }

@@ -437,7 +437,6 @@ class _Buttons extends StatelessWidget {
   Widget build(BuildContext context) {
     final ButtonStyle shape = FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(52),
-      shape: const StadiumBorder(),
       textStyle: DialTypeScale.body.copyWith(fontWeight: FontWeight.w600),
     );
     return Column(

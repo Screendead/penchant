@@ -160,7 +160,7 @@ class _DebriefDoneState extends State<DebriefDone>
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return ColoredBox(
-      color: theme.scaffoldBackgroundColor,
+      color: theme.colorScheme.surface,
       child: AnimatedBuilder(
         animation: _run,
         builder: (BuildContext context, Widget? _) {

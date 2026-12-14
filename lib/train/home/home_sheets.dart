@@ -19,6 +19,8 @@ Future<T?> showTrainSheet<T>(BuildContext context, Widget sheet) =>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      // The sheet inside draws its own frame; this clear host has none.
+      shape: const RoundedRectangleBorder(),
       elevation: 0,
       builder: (BuildContext context) => Padding(
         padding: EdgeInsets.only(

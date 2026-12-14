@@ -573,7 +573,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
           minLines: 1,
           maxLines: 3,
           textCapitalization: TextCapitalization.characters,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: DialFonts.mono,
             fontFeatures: DialFonts.tabular,
             fontSize: 20,
