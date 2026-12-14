@@ -14,10 +14,10 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 const double blueprintGridMinor = 10;
 const int blueprintGridMajorEvery = 5;
 
-final OnePerBrightness<Picture> _sheets = OnePerBrightness<Picture>(
+final PerBrightness<Picture> _sheets = PerBrightness<Picture>(
   (Picture p) => p.dispose(),
 );
-final OnePerBrightness<Picture> _papers = OnePerBrightness<Picture>(
+final PerBrightness<Picture> _papers = PerBrightness<Picture>(
   (Picture p) => p.dispose(),
 );
 
@@ -61,6 +61,12 @@ double _origin(double extent) {
   return (extent / 2) % major;
 }
 
+// Down the sheet the grid is measured from the top, not the middle: the
+// shell's places show the sheet at their own height (the window's less the
+// bar) and a pushed page and the eraser's paper at the window's, all from
+// the same top edge, and their rules have to meet.
+const double _originDown = 22;
+
 void _paper(Canvas c, Size size, BlueprintInk ink) {
   c.drawRect(Offset.zero & size, fillPaint(ink.paper));
   if (ink.brightness == Brightness.dark) {
@@ -71,7 +77,8 @@ void _paper(Canvas c, Size size, BlueprintInk ink) {
 }
 
 void _grid(Canvas c, Size size, BlueprintInk ink, double draw) {
-  final double ox = _origin(size.width), oy = _origin(size.height);
+  final double ox = _origin(size.width);
+  const double oy = _originDown;
   const int every = blueprintGridMajorEvery;
   const double minor = blueprintGridMinor;
   // Majors draw over the first 55%, minors from 30% on; each line starts a

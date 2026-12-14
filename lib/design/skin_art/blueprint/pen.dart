@@ -418,44 +418,85 @@ TextPainter annotation(
   return tp;
 }
 
-/// Lettering for a reading that changes every frame (a plotter's
-/// coordinates): laid out fresh and never cached. The caller disposes it.
-TextPainter transientAnnotation(String text, Color color, {double size = 7}) =>
-    TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontFamily: DialFonts.mono,
-          fontSize: size,
-          fontWeight: FontWeight.w500,
-          letterSpacing: size * 0.12,
-          color: color,
-          height: 1,
-          fontFeatures: DialFonts.tabular,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+final Map<int, TextPainter> _figures = <int, TextPainter>{};
 
-/// One cached value per brightness, made again (and the old one disposed)
-/// when its key changes, so a window resized step by step holds one entry.
-class OnePerBrightness<T> {
-  OnePerBrightness(this._dispose);
+TextPainter _figure(int char, Color color, double size) => _figures.putIfAbsent(
+  Object.hash(char, color.toARGB32(), size, DialFonts.mono),
+  () => TextPainter(
+    text: TextSpan(
+      text: String.fromCharCode(char),
+      style: TextStyle(
+        fontFamily: DialFonts.mono,
+        fontSize: size,
+        fontWeight: FontWeight.w500,
+        letterSpacing: size * 0.12,
+        color: color,
+        height: 1,
+        fontFeatures: DialFonts.tabular,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout(),
+);
+
+/// The space [text] takes lettered by [reading].
+Size readingSize(String text, {double size = 7}) {
+  final TextPainter zero = _figure(0x30, const Color(0xFF000000), size);
+  return Size(zero.width * text.length, zero.height);
+}
+
+/// Lettering for a reading that changes every frame (a plotter's
+/// coordinates), centred on [centre]. The face is monospaced, so it is set
+/// one character at a time from characters laid out once each, and nothing
+/// is laid out as the figures change. Opacity is stepped in twelfths, as
+/// [label]'s is.
+void reading(
+  Canvas c,
+  String text,
+  Color color,
+  Offset centre, {
+  double size = 7,
+}) {
+  final double q = (clamp01(color.a) * 12).roundToDouble() / 12;
+  if (q <= 0) {
+    return;
+  }
+  final Color stepped = color.withValues(alpha: q);
+  final Size all = readingSize(text, size: size);
+  final double advance = all.width / text.length;
+  final Offset origin = centre - Offset(all.width / 2, all.height / 2);
+  for (int i = 0; i < text.length; i++) {
+    final int char = text.codeUnitAt(i);
+    if (char != 0x20) {
+      _figure(char, stepped, size).paint(c, origin + Offset(advance * i, 0));
+    }
+  }
+}
+
+/// A few cached values per brightness, each under its own key (a size, as a
+/// rule): a sheet is drawn at more than one size in the same frame (two
+/// routes in a push, the shell's places against the window), and room for
+/// one would make it again on every paint. The least recently used goes,
+/// disposed, when a key beyond [room] arrives.
+class PerBrightness<T> {
+  PerBrightness(this._dispose, {this.room = 3});
 
   final void Function(T) _dispose;
-  final Map<Brightness, (int, T)> _slots = <Brightness, (int, T)>{};
+  final int room;
+  final Map<Brightness, Map<int, T>> _slots = <Brightness, Map<int, T>>{};
 
   T get(Brightness b, int key, T Function() make) {
-    final (int, T)? hit = _slots[b];
-    if (hit != null && hit.$1 == key) {
-      return hit.$2;
-    }
+    // A map literal keeps insertion order, so its first key is the oldest.
+    final Map<int, T> kept = _slots.putIfAbsent(b, () => <int, T>{});
+    final T? hit = kept.remove(key);
     if (hit != null) {
-      _dispose(hit.$2);
+      kept[key] = hit;
+      return hit;
     }
-    final T made = make();
-    _slots[b] = (key, made);
-    return made;
+    while (kept.length >= room) {
+      _dispose(kept.remove(kept.keys.first) as T);
+    }
+    return kept[key] = make();
   }
 }
 
