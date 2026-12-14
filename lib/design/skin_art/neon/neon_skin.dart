@@ -799,12 +799,25 @@ class _Night extends SkinLayer {
   bool get animated => true;
 
   @override
+  int get fps => neonBackdropFps;
+
+  @override
+  bool get hasStatic => true;
+
+  @override
+  List<Rect> bakeAreas(Size size) => <Rect>[_scene.stillArea(size)];
+
+  @override
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) =>
+      _scene.paintStill(canvas, size);
+
+  @override
   void paint(Canvas canvas, Size size, SkinLayerState state) =>
-      _scene.paint(canvas, size, state.time, still: state.still);
+      _scene.paintMoving(canvas, size, state.time, still: state.still);
 }
 
-// Over everything: scanlines and a vignette, recorded once a size; it never
-// moves, so it keeps no clock running.
+// Over everything: scanlines and a vignette. It never moves, so it keeps no
+// clock running and the engine holds it as an image.
 class _Scanlines extends SkinLayer {
   const _Scanlines();
 
@@ -812,7 +825,7 @@ class _Scanlines extends SkinLayer {
 
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) =>
-      _veil.paint(canvas, size, 0, still: true);
+      _veil.paintStill(canvas, size);
 }
 
 // Pushed pages: the VHS swipe. Under reduce motion, in a back swipe and for
