@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
@@ -201,10 +203,11 @@ class _Dressed extends StatefulWidget {
   State<_Dressed> createState() => _DressedState();
 }
 
-class _DressedState extends State<_Dressed>
-    with SingleTickerProviderStateMixin {
+class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
   // It runs only while a press plays out; at rest it schedules nothing.
   late final AnimationController _press;
+  // Runs once, from when the control first appears, where the skin asks.
+  AnimationController? _appear;
   Offset? _touch;
   Size _size = Size.zero;
   SkinHostState? _host;
@@ -229,6 +232,12 @@ class _DressedState extends State<_Dressed>
     }
     _seed ??= host?.nextSeed();
     _syncAmbient();
+    if (_appear == null && !MediaQuery.disableAnimationsOf(context)) {
+      final Duration span = widget.skin.appearSpan(widget.part);
+      if (span > Duration.zero) {
+        _appear = AnimationController(vsync: this, duration: span)..forward();
+      }
+    }
   }
 
   @override
@@ -251,6 +260,7 @@ class _DressedState extends State<_Dressed>
   void dispose() {
     _host?.setAmbient(this, false);
     _press.dispose();
+    _appear?.dispose();
     super.dispose();
   }
 
@@ -282,6 +292,9 @@ class _DressedState extends State<_Dressed>
           0xFFFF,
       sincePress: _press.isAnimating
           ? _press.value * span.inMicroseconds / 1e6
+          : double.infinity,
+      sinceShown: _appear != null && _appear!.isAnimating && !still
+          ? _appear!.value * _appear!.duration!.inMicroseconds / 1e6
           : double.infinity,
       touch: _touch,
       clipped: widget.clipped,
@@ -323,16 +336,14 @@ class _DressedState extends State<_Dressed>
     final bool still = MediaQuery.disableAnimationsOf(context);
     final AnimationController press = _press;
     final Listenable? ambient = _animated ? _host?.ambientFrame : null;
+    final Listenable moving = Listenable.merge(<Listenable?>[
+      press,
+      ambient,
+      _appear,
+    ]);
     Widget result = CustomPaint(
-      painter: _SkinPainter(this, still, over: false, repaint: press),
-      foregroundPainter: _SkinPainter(
-        this,
-        still,
-        over: true,
-        repaint: ambient == null
-            ? press
-            : Listenable.merge(<Listenable?>[press, ambient]),
-      ),
+      painter: _SkinPainter(this, still, over: false, repaint: moving),
+      foregroundPainter: _SkinPainter(this, still, over: true, repaint: moving),
       // The decoration's frames leave the component's own picture alone.
       child: widget.skin.animates(widget.part)
           ? RepaintBoundary(child: widget.child)
@@ -414,34 +425,69 @@ class SkinPlaceTransition extends StatefulWidget {
 class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
     with SingleTickerProviderStateMixin {
   final GlobalKey _child = GlobalKey();
+  final GlobalKey _boundary = GlobalKey();
   AnimationController? _run;
+  ui.Image? _outgoing;
 
   @override
   void didUpdateWidget(SkinPlaceTransition old) {
     super.didUpdateWidget(old);
     if (old.place == widget.place) return;
     final Skin skin = Skin.of(context);
-    if (skin.placeSwitch == null || MediaQuery.disableAnimationsOf(context)) {
+    final bool reveal = skin.placeReveal != null;
+    if ((!reveal && skin.placeSwitch == null) ||
+        MediaQuery.disableAnimationsOf(context)) {
       return;
     }
-    (_run ??= AnimationController(vsync: this, value: 1))
+    if (reveal) {
+      // The place being left, as it was last painted.
+      final RenderObject? box = _boundary.currentContext?.findRenderObject();
+      _outgoing?.dispose();
+      _outgoing = null;
+      if (box is RenderRepaintBoundary && !box.debugNeedsPaint) {
+        _outgoing = box.toImageSync(
+          pixelRatio: MediaQuery.devicePixelRatioOf(context),
+        );
+      }
+    }
+    (_run ??= AnimationController(vsync: this, value: 1)
+        ..addStatusListener(_done))
       ..duration = skin.placeSwitchDuration
       ..forward(from: 0);
+  }
+
+  void _done(AnimationStatus status) {
+    if (status != AnimationStatus.completed || _outgoing == null) return;
+    final ui.Image image = _outgoing!;
+    setState(() => _outgoing = null);
+    image.dispose();
   }
 
   @override
   void dispose() {
     _run?.dispose();
+    _outgoing?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final Widget child = KeyedSubtree(key: _child, child: widget.child);
-    final SkinPlaceSwitch? builder = Skin.of(context).placeSwitch;
+    final Skin skin = Skin.of(context);
+    final SkinPlaceReveal? reveal = skin.placeReveal;
+    Widget child = KeyedSubtree(key: _child, child: widget.child);
+    if (reveal != null) {
+      child = RepaintBoundary(key: _boundary, child: child);
+    }
     final AnimationController? run = _run;
-    if (builder == null || run == null) return child;
-    return builder(context, run, child);
+    if (run == null) return child;
+    if (reveal != null) {
+      final ui.Image? outgoing = _outgoing;
+      return outgoing == null || !run.isAnimating
+          ? child
+          : reveal(context, run, child, outgoing);
+    }
+    final SkinPlaceSwitch? builder = skin.placeSwitch;
+    return builder == null ? child : builder(context, run, child);
   }
 }
 

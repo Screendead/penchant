@@ -37,10 +37,10 @@ class SnowCapShape {
 
   static const SnowCapShape button = SnowCapShape();
   static const SnowCapShape card = SnowCapShape(
-    lift: 6.5,
-    sag: 3.5,
-    reach: 0,
-    heaps: false,
+    lift: 10,
+    sag: 5,
+    reach: 3.5,
+    wrap: 12,
   );
   // On a short pill, a drift in keeping with it.
   static const SnowCapShape compact = SnowCapShape(
@@ -50,10 +50,10 @@ class SnowCapShape {
     wrap: 10,
   );
   static const SnowCapShape tile = SnowCapShape(
-    lift: 5,
-    sag: 3,
-    reach: 0,
-    heaps: false,
+    lift: 7,
+    sag: 4,
+    reach: 2.5,
+    wrap: 9,
   );
   static const SnowCapShape bar = SnowCapShape(
     lift: 12,
@@ -126,6 +126,18 @@ Path snowCapPath(
         9 + 10 * snowHash(seed, 80 + i),
       ),
   ];
+  // Now and then one great heap, and a drip or two sliding over the edge.
+  if (snowHash(seed, 90) > 0.4 && width > 90) {
+    mound.add((
+      x0 + width * (0.12 + 0.76 * snowHash(seed, 91)),
+      0.75 + 0.35 * snowHash(seed, 92),
+      15 + 12 * snowHash(seed, 93),
+    ));
+  }
+  final List<double> drips = <double>[
+    for (int i = 0; i < (width / 120).ceil().clamp(1, 4); i++)
+      x0 + width * (0.08 + 0.84 * snowHash(seed, 95 + i)),
+  ];
   final int n = math.max(8, (width / 2.5).ceil());
   final List<Offset> upper = <Offset>[];
   final List<Offset> lower = <Offset>[];
@@ -143,8 +155,13 @@ Path snowCapPath(
     for (final (double at, double height, double spread) in mound) {
       heap += height * math.exp(-math.pow(x - at, 2) / (spread * spread));
     }
-    final double lump = 0.22 + 0.28 * n1 + 0.16 * n2 + 0.1 * n3 + heap * 0.6;
-    final double m = math.sin(x * 0.07 + d) * 0.5 + 0.5;
+    final double lump = 0.2 + 0.26 * n1 + 0.16 * n2 + 0.1 * n3 + heap * 0.62;
+    double m = math.sin(x * 0.07 + d) * 0.5 + 0.5;
+    if (shape.lift >= 9) {
+      for (final double at in drips) {
+        m += 0.5 * math.exp(-math.pow(x - at, 2) / 46);
+      }
+    }
     final double y = edge(x);
     upper.add(Offset(x, y - (shape.lift * lump * amount + 0.6) * taper));
     lower.add(

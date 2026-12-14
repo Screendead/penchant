@@ -1,6 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 
 // What a theme is beyond its palette. Every hook has a default that does
@@ -23,6 +26,8 @@ enum SkinPart {
   tile,
   row,
   pill,
+  // A Train chip (the Food tabs, Plan and Progress, named answers).
+  chip,
   circleButton,
   placeBar,
   placeButton,
@@ -51,6 +56,7 @@ class SkinSurface {
     this.edgeWidth = 1,
     this.seed = 0,
     this.sincePress = double.infinity,
+    this.sinceShown = double.infinity,
     this.touch,
     this.clipped = false,
     this.still = false,
@@ -71,6 +77,10 @@ class SkinSurface {
   // Seconds since the last press began; infinity at rest. It runs for
   // Skin.pressSpan and never under reduce motion.
   final double sincePress;
+  // Seconds since the control first appeared; it runs from 0 for
+  // Skin.appearSpan(part), then is infinity, as it always is under reduce
+  // motion.
+  final double sinceShown;
   // Where that press landed, in the canvas's coordinates.
   final Offset? touch;
   // True where a clip ends at the shape, so nothing can overhang.
@@ -103,6 +113,24 @@ class SkinPress {
   final DialPalette palette;
   final int seed;
 }
+
+/// Where a moment happened, in global coordinates: the control that saved
+/// the entry, the theme's tile and the point tapped. Either may be unknown.
+@immutable
+class SkinOccasionContext {
+  const SkinOccasionContext({this.source, this.at});
+
+  static const SkinOccasionContext nowhere = SkinOccasionContext();
+
+  final Rect? source;
+  final Offset? at;
+
+  /// The point to start from: the tap, else the source's middle.
+  Offset? get origin => at ?? source?.center;
+}
+
+/// One habit's share of an hour's arc on the Day Dial.
+typedef SkinArcShare = ({HabitMark mark, int count});
 
 /// One live particle, as the engine hands it to Skin.paintParticle. The
 /// object is reused between particles: read it, never keep it.
@@ -142,6 +170,9 @@ abstract class SkinFx {
   DialPalette get palette;
   bool get still;
   math.Random get random;
+
+  /// Where the moment being marked happened; nowhere outside onOccasion.
+  SkinOccasionContext get where;
 
   void emit({
     required Offset at,
@@ -227,6 +258,17 @@ class SkinType {
 typedef SkinPlaceSwitch =
     Widget Function(BuildContext context, Animation<double> t, Widget child);
 
+/// As SkinPlaceSwitch, with a picture of the place being left, taken at the
+/// moment of the switch (the whole area the places fill, at the screen's
+/// pixel ratio). The engine disposes it when [t] completes.
+typedef SkinPlaceReveal =
+    Widget Function(
+      BuildContext context,
+      Animation<double> t,
+      Widget incoming,
+      ui.Image outgoing,
+    );
+
 abstract class Skin {
   const Skin();
 
@@ -246,6 +288,11 @@ abstract class Skin {
   /// At most 16 pt top and bottom together, and the same left as right.
   EdgeInsets get buttonRoom => EdgeInsets.zero;
 
+  /// Room the place bar adds inside itself, above its buttons (only `top`
+  /// is used; the rail ignores it): a band the skin paints in, so that what
+  /// it lays along the bar never lies over the place's content.
+  EdgeInsets get placeBarRoom => EdgeInsets.zero;
+
   /// Behind an app component's own body (a ground, a glow).
   void paintUnder(Canvas canvas, SkinSurface s) {}
 
@@ -261,6 +308,11 @@ abstract class Skin {
 
   /// How long a press plays out: SkinSurface.sincePress runs from 0 to this.
   Duration get pressSpan => Duration.zero;
+
+  /// How long a part plays in when it first appears (vines growing, frost
+  /// forming, a drawing drawing itself): SkinSurface.sinceShown runs from 0
+  /// to this and the part repaints only for that long.
+  Duration appearSpan(SkinPart part) => Duration.zero;
 
   /// Parts whose paintOver moves at rest (twinkling lights): they repaint
   /// with the ambient clock while on screen, SkinSurface.time running.
@@ -296,6 +348,10 @@ abstract class Skin {
   /// One place of the shell giving way to another; null switches at once.
   SkinPlaceSwitch? get placeSwitch => null;
 
+  /// The same with the outgoing place's picture, to reveal one place over
+  /// the other; where given it is used in place of placeSwitch.
+  SkinPlaceReveal? get placeReveal => null;
+
   Duration get placeSwitchDuration => const Duration(milliseconds: 260);
 
   SkinType get type => const SkinType();
@@ -306,11 +362,58 @@ abstract class Skin {
 
   SkinOverlay? overlay(SkinOccasion occasion) => null;
 
-  // The Day Dial.
+  /// The overlay for a moment that happened at [where] (the theme's tile,
+  /// the control that saved): override this to build one that starts there.
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      overlay(occasion);
+
+  // The Day Dial. Everything here is in the dial's own units, the centre at
+  // the origin. Habit colours are not the skin's to change: a bead or an arc
+  // the skin draws keeps its habit's hue (colors.habit(mark)).
+
+  /// True while the dial's skin paint moves at rest: paintDial, paintBead
+  /// and paintHourArc are then repainted on the ambient clock while the dial
+  /// is on screen and motion is allowed, [time] running.
+  bool get animatesDial => false;
 
   /// Over the dial's face and under its beads. [disc] is the rim's circle.
-  /// Habit colours are not the skin's to change.
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {}
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) {}
+
+  /// One entry's bead, [radius] across its half, at [angle] round the dial
+  /// (in canvas coordinates, not dial units). Return true if drawn; false
+  /// leaves the app's round bead.
+  bool paintBead(
+    Canvas canvas,
+    Offset centre,
+    double angle,
+    double radius,
+    HabitMark mark,
+    DialColors colors, {
+    double time = 0,
+    bool still = false,
+  }) => false;
+
+  /// An hour holding too many entries for beads: an arc from [start] over
+  /// [sweep] radians at [trackRadius], [halfWidth] to each side, shared out
+  /// among habits in [shares] (dial units, centre at the origin). Return
+  /// true if drawn; false leaves the app's bands.
+  bool paintHourArc(
+    Canvas canvas,
+    double start,
+    double sweep,
+    double trackRadius,
+    double halfWidth,
+    List<SkinArcShare> shares,
+    DialColors colors, {
+    double time = 0,
+    bool still = false,
+  }) => false;
 
   /// The app's own pill, for skins that only add to it.
   static void paintPlainBody(Canvas canvas, SkinSurface s) {
