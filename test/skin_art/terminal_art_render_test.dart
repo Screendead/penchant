@@ -15,7 +15,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/skins/themes/terminal.dart';
 
 import '../palette_names.dart';
 import '../render_fonts.dart';
@@ -578,6 +583,95 @@ double _ratio(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
+// The skin in a real MaterialApp: a press on a dressed button, a pushed
+// page typing itself in, and the launch and entry-saved overlays.
+class _Home extends StatelessWidget {
+  const _Home();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SkinGround(
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const SizedBox(height: 200),
+              FilledButton(
+                onPressed: () => Navigator.of(
+                  context,
+                ).push(DialPageRoute<void>(builder: (_) => const _Pushed())),
+                child: const Text('SAVE ENTRY'),
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton(onPressed: () {}, child: const Text('CANCEL')),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Pushed extends StatelessWidget {
+  const _Pushed();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SkinGround(
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: <Widget>[
+            Text('COFFEE', style: Theme.of(context).textTheme.headlineMedium),
+            for (int i = 0; i < 14; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('0${i % 10}:${10 + i}  coffee  1 drink'),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _app(WidgetTester tester, {bool launch = false}) async {
+  tester.view
+    ..physicalSize = _phone
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _frame,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: appTheme(Brightness.dark, terminalTheme),
+        themeMode: ThemeMode.dark,
+        darkTheme: appTheme(Brightness.dark, terminalTheme),
+        builder: (BuildContext context, Widget? child) =>
+            SkinHost(launch: launch, child: child!),
+        home: const _Home(),
+      ),
+    ),
+  );
+}
+
+Future<void> _snap(WidgetTester tester, String name) =>
+    tester.runAsync(() async {
+      final ui.Image image =
+          await (_frame.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary)
+              .toImage(pixelRatio: 2);
+      final ByteData? png = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      final File file = File('$_dir/$name.png');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(png!.buffer.asUint8List());
+    });
+
 void main() {
   setUpAll(loadRenderFonts);
 
@@ -826,6 +920,39 @@ void main() {
           );
           _veil.paint(c, s, f / 60);
         }, 'heading/f${f.toString().padLeft(3, '0')}');
+      }
+    });
+
+    testWidgets('real app: press and push', (WidgetTester tester) async {
+      await _app(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      final TestGesture g = await tester.startGesture(
+        tester.getCenter(find.text('SAVE ENTRY')) + const Offset(40, 0),
+      );
+      for (int f = 0; f < 40; f++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await _snap(tester, 'real-press/f${f.toString().padLeft(3, '0')}');
+      }
+      await g.up();
+      for (int f = 0; f < 24; f++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await _snap(tester, 'real-push/f${f.toString().padLeft(3, '0')}');
+      }
+      final BuildContext context = tester.element(find.byType(_Pushed));
+      SkinHost.mark(context, SkinOccasion.entrySaved);
+      for (int f = 0; f < 110; f += 1) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (f % 3 == 0) {
+          await _snap(tester, 'real-saved/f${f.toString().padLeft(3, '0')}');
+        }
+      }
+    });
+
+    testWidgets('real app: launch', (WidgetTester tester) async {
+      await _app(tester, launch: true);
+      for (int f = 0; f < 62; f++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await _snap(tester, 'real-launch/f${f.toString().padLeft(3, '0')}');
       }
     });
   }, skip: _dir.isEmpty ? 'no RENDER_DIR' : null);

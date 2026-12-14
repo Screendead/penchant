@@ -336,15 +336,18 @@ Rect _caption(
 void paintTermPane(
   Canvas canvas,
   Rect rect, {
-  required String title,
   required TermTextCache text,
+  String? title,
   String? coord,
   String? footer,
   TermInk ink = TermInk.standard,
   double focus = 0,
+  bool fill = true,
 }) {
   final Rect r = termSnap(rect);
-  canvas.drawRect(r, Paint()..color = ink.pane.withValues(alpha: 0.93));
+  if (fill) {
+    canvas.drawRect(r, Paint()..color = ink.pane.withValues(alpha: 0.93));
+  }
   canvas.drawRect(
     r.inflate(1.5),
     Paint()
@@ -363,15 +366,17 @@ void paintTermPane(
     bloom: 0,
   );
   final double top = r.top;
-  final Rect t = _caption(
-    canvas,
-    text,
-    title.toUpperCase(),
-    titleStyle,
-    r.left + 8,
-    top + 0.5,
-    corner,
-  );
+  final Rect t = title == null
+      ? Rect.fromLTRB(r.left + 6, top, r.left - 6, top)
+      : _caption(
+          canvas,
+          text,
+          title.toUpperCase(),
+          titleStyle,
+          r.left + 8,
+          top + 0.5,
+          corner,
+        );
   Rect? c;
   if (coord != null) {
     c = _caption(
@@ -599,9 +604,13 @@ void paintTermSheet(
   required TermTextCache text,
   String? title,
   TermInk ink = TermInk.standard,
+  bool fill = true,
+  bool grabber = true,
 }) {
   final Rect r = termSnap(rect);
-  canvas.drawRect(r, Paint()..color = ink.pane);
+  if (fill) {
+    canvas.drawRect(r, Paint()..color = ink.pane);
+  }
   canvas.drawRect(
     Rect.fromLTWH(r.left, r.top - 14, r.width, 14),
     Paint()
@@ -642,7 +651,7 @@ void paintTermSheet(
   termVLine(canvas, r.left + 3, r.top + 4, r.top + 12, 1, rule);
   termVLine(canvas, r.right - 4, r.top + 4, r.top + 12, 1, rule);
   // The grabber.
-  for (int i = -1; i <= 1; i++) {
+  for (int i = -1; grabber && i <= 1; i++) {
     canvas.drawRect(
       Rect.fromCenter(
         center: Offset(r.center.dx + i * 9, r.top + 15),

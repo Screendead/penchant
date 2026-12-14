@@ -1,32 +1,13 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_palette.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_skin.dart';
 import 'package:tracker/design/themes.dart';
-import 'package:tracker/design/tokens.dart';
 
-// Terminal (dark only): its palette and its skin, whole in this file. The
-// skin does nothing yet; README.md in lib/design/skins/ says what each hook
-// is given.
+// Terminal (dark only): green phosphor on a CRT. Its palette and its skin
+// are in lib/design/skin_art/terminal/.
 final PenchantTheme terminalTheme = PenchantTheme(
   id: 'terminal',
   name: 'Terminal',
   blurb: 'Green phosphor on black.',
-  dark: _dark,
+  dark: terminalDark,
   skin: const TerminalSkin(),
 );
-
-final DialPalette _dark = themePalette(
-  brightness: Brightness.dark,
-  bg: Color(0xFF050805),
-  surface: Color(0xFF0A100A),
-  surface2: Color(0xFF142014),
-  text: Color(0xFFB8FFC0),
-  muted: Color(0xFF7CC487),
-  accent: Color(0xFF39FF6A),
-  onAccent: Color(0xFF021004),
-  clear: Color(0xFF0C1F12),
-  clearInk: Color(0xFF7DF59A),
-);
-
-class TerminalSkin extends Skin {
-  const TerminalSkin();
-}
