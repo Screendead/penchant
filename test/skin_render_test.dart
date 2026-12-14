@@ -363,6 +363,11 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+// Text reading [label] in either case: a skin may set labels in capitals.
+Finder _labelled(String label) => find.textContaining(
+  RegExp('^${RegExp.escape(label)}\$', caseSensitive: false),
+);
+
 // Lets a press play out and the last particle fall, so no ticker outlives
 // the test.
 Future<void> _drain(WidgetTester tester) async {
@@ -406,7 +411,7 @@ void main() {
         final GlobalKey frame = GlobalKey();
         await withClock(Clock.fixed(_now), () async {
           await _pumpShell(tester, frame, TrainPlace.food, opened);
-          await tester.tap(find.text(FoodTab.values[1].label).first);
+          await tester.tap(_labelled(FoodTab.values[1].label).first);
           await _settle(tester);
           await _shoot(tester, frame, '${theme.id}/food-tab-$b');
           await _drain(tester);
@@ -627,7 +632,7 @@ void main() {
       final String dir = '${theme.id}/frames-switch-${shown.name}';
       for (int i = 0; i < 150; i++) {
         if (i == 10) {
-          await tester.tap(find.text(theme.name));
+          await tester.tap(_labelled(theme.name));
         }
         await tester.pump(tick);
         await _shoot(tester, frame, '$dir/${'$i'.padLeft(3, '0')}');
