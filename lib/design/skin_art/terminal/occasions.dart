@@ -438,3 +438,118 @@ abstract final class TermCommit {
     canvas.restore();
   }
 }
+
+/// Entry saved, as tmux shows a message: written into the status line
+/// itself, `> entry committed` left of the Log button and `31a3209 [ ok ]`
+/// right of it, over the bar's band. Nothing else on screen is covered.
+abstract final class TermStatusMessage {
+  static void paint(
+    Canvas canvas,
+    Rect bar,
+    double cy,
+    double progress,
+    TermTextCache text, {
+    double gap = 88,
+    double scale = 1,
+    int seed = 0,
+    TermInk ink = TermInk.standard,
+  }) {
+    final double p = progress.clamp(0.0, 1.0);
+    if (p <= 0 || p >= 1) {
+      return;
+    }
+    final double band = (24 * scale).roundToDouble();
+    final double h =
+        band * (1 - Curves.easeInCubic.transform(_seg(p, 0.82, 1)));
+    if (h < 1) {
+      return;
+    }
+    final Rect left = Rect.fromLTRB(
+      bar.left,
+      cy - h / 2,
+      bar.center.dx - gap / 2,
+      cy + h / 2,
+    );
+    final Rect right = Rect.fromLTRB(
+      bar.center.dx + gap / 2,
+      cy - h / 2,
+      bar.right,
+      cy + h / 2,
+    );
+    final String hash = <String>[
+      for (int i = 0; i < 7; i++)
+        '0123456789abcdef'[(termHash(seed, i) * 16).floor()],
+    ].join();
+    final TextStyle body = TermType.glow(11.5 * scale, color: ink.phosphor);
+    final TextStyle faded = TermType.glow(
+      11.5 * scale,
+      color: ink.dim,
+      bloom: 0.4,
+    );
+    const String said = '> entry committed';
+    final double typed = _seg(p, 0.02, 0.26);
+    final int chars = ((said.length + hash.length) * typed).ceil();
+    final Paint ground = Paint()..color = ink.tube;
+    final Paint lit = Paint()..color = ink.phosphor.withValues(alpha: 0.16);
+    for (final Rect r in <Rect>[left, right]) {
+      canvas.save();
+      canvas.clipRect(r);
+      canvas
+        ..drawRect(r, ground)
+        ..drawRect(r, lit);
+      canvas.restore();
+    }
+    canvas.save();
+    canvas.clipRect(left);
+    final Rect a = text.paintAt(
+      canvas,
+      said.substring(0, math.min(chars, said.length)),
+      body,
+      left.left + 8,
+      cy,
+    );
+    canvas.restore();
+    canvas.save();
+    canvas.clipRect(right);
+    Rect b = Rect.fromLTWH(right.left + 8, cy, 0, 0);
+    if (chars > said.length) {
+      b = text.paintAt(
+        canvas,
+        hash.substring(0, chars - said.length),
+        faded,
+        right.left + 8,
+        cy,
+      );
+    }
+    final double landed = p - 0.32;
+    if (landed >= 0) {
+      const String ok = '[ ok ]';
+      final bool flash = landed < 0.03;
+      final TextStyle s = TermType.glow(
+        11.5 * scale,
+        color: flash ? ink.tube : ink.hot,
+        weight: FontWeight.w700,
+        bloom: flash ? 0 : 1,
+      );
+      final TextPainter tp = text.painter(ok, s);
+      final double x = right.right - 8 - tp.width;
+      if (flash) {
+        canvas.drawRect(
+          Rect.fromLTWH(x - 3, cy - tp.height / 2, tp.width + 6, tp.height),
+          Paint()..color = ink.phosphor,
+        );
+      }
+      tp.paint(canvas, Offset(x, cy - tp.height / 2));
+    }
+    final bool typing = typed < 1;
+    if (typing || (p * 1.7) % 1.06 < 0.53) {
+      final Rect at = chars > said.length ? b : a;
+      final double ch = 11.5 * scale * 1.1;
+      canvas.drawRect(
+        Rect.fromLTWH(at.right + 2, cy - ch / 2, ch * 0.55, ch),
+        Paint()..color = typing ? ink.hot : ink.phosphor,
+      );
+    }
+    canvas.restore();
+  }
+}

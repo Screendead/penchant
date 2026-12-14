@@ -886,7 +886,16 @@ void main() {
       for (int f = 0; f <= frames; f++) {
         await _shoot(tester, _phone, (Canvas c, Size s) {
           _today(c, s, 2 + f / 60, veil: false);
-          TermCommit.paint(c, s, f / frames, _text, bottom: 88, seed: 9);
+          final Rect bar = Rect.fromLTWH(0, s.height - 88, s.width, 88);
+          TermStatusMessage.paint(
+            c,
+            bar,
+            bar.top + 26,
+            f / frames,
+            _text,
+            gap: 80,
+            seed: 9,
+          );
           _veil.paint(c, s, 2 + f / 60);
         }, 'saved/f${f.toString().padLeft(3, '0')}');
       }
