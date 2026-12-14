@@ -732,6 +732,8 @@ void main() {
             if (i == 20) await finger!.up();
           },
         );
+        // Past the Log button's press.
+        await _drain(tester, 8);
         await _measure(tester, frame, id, 'rest under the fan', seconds: 3);
         navigator.pop();
         await _drain(tester, 2);
@@ -753,6 +755,8 @@ void main() {
             if (i == 2) await tester.tapAt(training);
           },
         );
+        // Past the place button's press.
+        await _drain(tester, 8);
         await _measure(tester, frame, id, 'rest on Training', seconds: 5);
         await _drain(tester);
       });
