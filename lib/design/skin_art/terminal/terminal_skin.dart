@@ -49,6 +49,9 @@ class TerminalSkin extends Skin {
     SkinPart.chip,
     SkinPart.textButton,
     SkinPart.iconButton,
+    SkinPart.strip,
+    SkinPart.fanTile,
+    SkinPart.themeTile,
     SkinPart.dial,
   };
 
@@ -78,6 +81,15 @@ class TerminalSkin extends Skin {
 
   @override
   SkinHaptic haptic(SkinPart part) => SkinHaptic.selection;
+
+  // The undo bar is a message line: a square phosphor block, its words in
+  // the tube's black.
+  @override
+  SkinBar undoBar(DialPalette palette) => SkinBar(
+    fill: palette.accent,
+    ink: palette.onAccent,
+    shape: const RoundedRectangleBorder(),
+  );
 
   @override
   SkinPhysics get physics => const SkinPhysics(gravity: 90);
@@ -118,7 +130,11 @@ class TerminalSkin extends Skin {
   @override
   void paintUnder(Canvas canvas, SkinSurface s) {
     switch (s.part) {
-      case SkinPart.card || SkinPart.tile || SkinPart.sheet:
+      case SkinPart.card ||
+          SkinPart.tile ||
+          SkinPart.sheet ||
+          SkinPart.strip ||
+          SkinPart.themeTile:
         canvas.drawRect(s.rect, Paint()..color = _body(s));
       case SkinPart.trainFilled:
         canvas.drawRect(
@@ -159,7 +175,11 @@ class TerminalSkin extends Skin {
     }
     final Rect r = termSnap(s.rect);
     switch (s.part) {
-      case SkinPart.card || SkinPart.tile || SkinPart.sheet:
+      case SkinPart.card ||
+          SkinPart.tile ||
+          SkinPart.sheet ||
+          SkinPart.strip ||
+          SkinPart.themeTile:
         _squareOff(canvas, s, _body(s));
       case SkinPart.trainOutline:
         _squareOff(canvas, s, s.palette.bg);
@@ -206,8 +226,19 @@ class TerminalSkin extends Skin {
         );
       case SkinPart.tile:
         paintTermPane(canvas, r, text: _text, fill: false);
-      case SkinPart.sheet:
+      case SkinPart.sheet || SkinPart.strip:
         paintTermSheet(canvas, r, text: _text, fill: false, grabber: false);
+      case SkinPart.themeTile:
+        // A theme is a pane in its own ground; the one in use burns bright.
+        paintTermPane(
+          canvas,
+          r,
+          text: _text,
+          fill: false,
+          focus: s.selected ? 1 : 0,
+        );
+      case SkinPart.fanTile:
+        _fanEntry(canvas, s);
       case SkinPart.circleButton:
         paintPixelRing(
           canvas,
@@ -393,11 +424,41 @@ class TerminalSkin extends Skin {
   static Color _body(SkinSurface s) =>
       s.fill != null && s.fill!.a == 1 ? s.fill! : s.palette.surface;
 
+  // A wedge of the Log fan as a menu entry: its outline drawn in phosphor
+  // over the habit's own colour (left untouched inside), and on a press the
+  // outline flares hot and fades as the entry is chosen.
+  static void _fanEntry(Canvas canvas, SkinSurface s) {
+    final Path? shape = s.shape;
+    if (shape == null) {
+      return;
+    }
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = _ink.phosphor.withValues(alpha: 0.75),
+    );
+    final double t = s.sincePress;
+    if (t.isFinite && !s.still && t < 0.3) {
+      final double u = t / 0.3;
+      canvas.drawPath(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3 * (1 - u) + 1
+          ..color = _ink.hot.withValues(alpha: 1 - u),
+      );
+    }
+  }
+
   static bool _pane(SkinPart p) =>
       p == SkinPart.card ||
       p == SkinPart.tile ||
       p == SkinPart.row ||
-      p == SkinPart.sheet;
+      p == SkinPart.sheet ||
+      p == SkinPart.strip ||
+      p == SkinPart.themeTile;
 
   static Rect _windowRect(Rect r) => Rect.fromCenter(
     center: r.center,
@@ -463,7 +524,7 @@ class TerminalSkin extends Skin {
   // The press: two frames inverted, then the tear.
   static void _press(Canvas canvas, Rect r, SkinSurface s) {
     final double t = s.sincePress;
-    if (t.isInfinite || s.still) {
+    if (t.isInfinite || s.still || s.part == SkinPart.fanTile) {
       return;
     }
     if (_pane(s.part)) {
@@ -559,7 +620,8 @@ class TerminalSkin extends Skin {
     final bool small =
         press.part == SkinPart.placeButton ||
         press.part == SkinPart.pill ||
-        press.part == SkinPart.chip;
+        press.part == SkinPart.chip ||
+        press.part == SkinPart.fanTile;
     final double perimeter = 2 * (rect.width + rect.height);
     final int count = small
         ? 8
@@ -568,7 +630,7 @@ class TerminalSkin extends Skin {
         : (perimeter / 12).round().clamp(14, 36);
     for (int i = 0; i < count; i++) {
       Offset at;
-      if (i < count / 3) {
+      if (i < count / 3 || press.part == SkinPart.fanTile) {
         at =
             press.touch +
             Offset(rnd.nextDouble() * 10 - 5, rnd.nextDouble() * 6 - 3);
