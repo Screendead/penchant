@@ -15,6 +15,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/fan_layout.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
@@ -23,6 +24,7 @@ import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/skins/themes/terminal.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/widgets/undo_bar.dart';
 
 import '../palette_names.dart';
 import '../render_fonts.dart';
@@ -998,6 +1000,55 @@ void main() {
         );
       }
       tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+
+    testWidgets('real app: the undo bar', (WidgetTester tester) async {
+      await _app(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      final BuildContext context = tester.element(find.byType(_Home));
+      showUndoBar(
+        ScaffoldMessenger.of(context),
+        const TextSpan(text: 'Logged 1 drink of Water at 11:33'),
+        onUndo: () {},
+        detail: 'What was going on?',
+      );
+      for (int i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _snap(tester, 'real-undo');
+    });
+
+    testWidgets('the fan as a menu window', (WidgetTester tester) async {
+      const double scale = 1;
+      const double box = (FanGeometry.outer + 8) * scale;
+      await _shoot(tester, const Size(390, 390), (Canvas c, Size size) {
+        _backdrop.paint(c, size, 1);
+        final Offset centre = size.center(Offset.zero);
+        for (int k = 0; k < 6; k++) {
+          c.drawPath(
+            wedgePath(k, 6, scale).shift(centre),
+            Paint()..color = k < 3 ? _habits[k] : terminalDark.surface2,
+          );
+          c.drawPath(
+            wedgePath(k, 6, scale).shift(centre),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..color = _ink.phosphor,
+          );
+        }
+        const TerminalSkin().paintOver(
+          c,
+          SkinSurface(
+            part: SkinPart.fanTile,
+            rect: Rect.fromCircle(center: centre, radius: box),
+            radius: 0,
+            palette: terminalDark,
+            index: 0,
+            label: 'coffee',
+          ),
+        );
+        _veil.paint(c, size, 2);
+      }, 'fan-menu');
     });
   }, skip: _dir.isEmpty ? 'no RENDER_DIR' : null);
 }
