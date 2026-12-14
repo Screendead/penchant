@@ -15,7 +15,7 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 /// The band's width outside the dial's radius.
 const double blueprintProtractorBand = 20;
 
-final OnePerBrightness<Picture> _rings = OnePerBrightness<Picture>(
+final PerBrightness<Picture> _rings = PerBrightness<Picture>(
   (Picture p) => p.dispose(),
 );
 

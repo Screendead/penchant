@@ -14,10 +14,10 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 const double blueprintGridMinor = 10;
 const int blueprintGridMajorEvery = 5;
 
-final OnePerBrightness<Picture> _sheets = OnePerBrightness<Picture>(
+final PerBrightness<Picture> _sheets = PerBrightness<Picture>(
   (Picture p) => p.dispose(),
 );
-final OnePerBrightness<Picture> _papers = OnePerBrightness<Picture>(
+final PerBrightness<Picture> _papers = PerBrightness<Picture>(
   (Picture p) => p.dispose(),
 );
 
@@ -61,6 +61,16 @@ double _origin(double extent) {
   return (extent / 2) % major;
 }
 
+// Down the sheet the grid is measured from the top, not the middle: the
+// shell's places show the sheet at their own height (the window's less the
+// bar) and a pushed page and the eraser's paper at the window's, all from
+// the same top edge, and their rules have to meet.
+const double _originDown = 22;
+
+// The wash and the dust are laid out over this height, not the sheet's own,
+// for the same reason: a shorter sheet is then the top of a taller one.
+double _laidOver(Size size) => (size.height / 1000).ceil() * 1000;
+
 void _paper(Canvas c, Size size, BlueprintInk ink) {
   c.drawRect(Offset.zero & size, fillPaint(ink.paper));
   if (ink.brightness == Brightness.dark) {
@@ -71,7 +81,8 @@ void _paper(Canvas c, Size size, BlueprintInk ink) {
 }
 
 void _grid(Canvas c, Size size, BlueprintInk ink, double draw) {
-  final double ox = _origin(size.width), oy = _origin(size.height);
+  final double ox = _origin(size.width);
+  const double oy = _originDown;
   const int every = blueprintGridMajorEvery;
   const double minor = blueprintGridMinor;
   // Majors draw over the first 55%, minors from 30% on; each line starts a
@@ -153,11 +164,15 @@ void _mottle(Canvas c, Size size, BlueprintInk ink, double t) {
     return;
   }
   final Paint p = Paint()..isAntiAlias = true;
-  final int patches = (size.width * size.height / 26000).round().clamp(8, 90);
+  final double tall = _laidOver(size);
+  final int patches = (size.width * tall / 26000).round().clamp(8, 90);
   for (int i = 0; i < patches; i++) {
     final double x = hash01(7, i * 3) * size.width;
-    final double y = hash01(7, i * 3 + 1) * size.height;
+    final double y = hash01(7, i * 3 + 1) * tall;
     final double r = 60 + hash01(7, i * 3 + 2) * 170;
+    if (y - r > size.height) {
+      continue;
+    }
     final double a = (0.16 + 0.26 * hash01(9, i)) * t;
     p.shader = Gradient.radial(Offset(x, y), r, <Color>[
       ink.paperMottle.withValues(alpha: a),
@@ -175,16 +190,16 @@ void _mottle(Canvas c, Size size, BlueprintInk ink, double t) {
   );
   c.drawRect(Offset.zero & size, p);
   final Paint dot = fillPaint(ink.line.withValues(alpha: 0.05 * t));
-  final int specks = (size.width * size.height / 900).round();
+  final int specks = (size.width * tall / 900).round();
   for (int i = 0; i < specks; i++) {
-    c.drawCircle(
-      Offset(
-        hash01(13, i * 2) * size.width,
-        hash01(13, i * 2 + 1) * size.height,
-      ),
-      0.35 + hash01(17, i) * 0.55,
-      dot,
-    );
+    final double y = hash01(13, i * 2 + 1) * tall;
+    if (y <= size.height + 1) {
+      c.drawCircle(
+        Offset(hash01(13, i * 2) * size.width, y),
+        0.35 + hash01(17, i) * 0.55,
+        dot,
+      );
+    }
   }
 }
 
@@ -194,15 +209,16 @@ void _tooth(Canvas c, Size size, BlueprintInk ink, double t) {
     return;
   }
   final Paint dot = fillPaint(ink.line.withValues(alpha: 0.035 * t));
-  final int specks = (size.width * size.height / 700).round();
+  final double tall = _laidOver(size);
+  final int specks = (size.width * tall / 700).round();
   for (int i = 0; i < specks; i++) {
-    c.drawCircle(
-      Offset(
-        hash01(21, i * 2) * size.width,
-        hash01(21, i * 2 + 1) * size.height,
-      ),
-      0.3 + hash01(23, i) * 0.5,
-      dot,
-    );
+    final double y = hash01(21, i * 2 + 1) * tall;
+    if (y <= size.height + 1) {
+      c.drawCircle(
+        Offset(hash01(21, i * 2) * size.width, y),
+        0.3 + hash01(23, i) * 0.5,
+        dot,
+      );
+    }
   }
 }

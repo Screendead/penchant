@@ -43,11 +43,17 @@ BlueprintPageFrame blueprintPageFrame(double t) => BlueprintPageFrame(
   content: span(t, 0.5, 1),
 );
 
-final OnePerBrightness<(Image, ImageShader)> _papers =
-    OnePerBrightness<(Image, ImageShader)>(((Image, ImageShader) p) {
-      p.$2.dispose();
-      p.$1.dispose();
-    });
+final PerBrightness<(Image, ImageShader)> _papers =
+    PerBrightness<(Image, ImageShader)>(
+      ((Image, ImageShader) p) {
+        p.$2.dispose();
+        p.$1.dispose();
+      },
+      // A whole window of pixels each (12 MB on a phone), and only ever
+      // asked for at the window's size: the second is for a window that
+      // turns or is resized and back.
+      room: 2,
+    );
 
 /// The settled backdrop as a shader, rastered once at [pixelRatio], so an
 /// eraser stroke painted with it leaves clean gridded paper behind.
@@ -219,7 +225,7 @@ Rect blueprintPlaceSwitchReveal(Rect area, double t, {bool forward = true}) {
 
 const double blueprintTSquareWidth = 26;
 
-final OnePerBrightness<Picture> _rulers = OnePerBrightness<Picture>(
+final PerBrightness<Picture> _rulers = PerBrightness<Picture>(
   (Picture p) => p.dispose(),
 );
 

@@ -173,24 +173,20 @@ void paintBlueprintPlotter(Canvas c, Size size, double t, BlueprintInk ink) {
   final bool right = x < size.width - 110;
   final String text =
       'X ${x.toStringAsFixed(1).padLeft(5)}  Y ${gy.toStringAsFixed(1).padLeft(5)}';
-  final TextPainter tp = transientAnnotation(
-    text,
-    ink.line.withValues(alpha: a),
-  );
+  final Size lettered = readingSize(text);
   final Offset at = Offset(
-    right ? x + 18 + tp.width / 2 : x - 18 - tp.width / 2,
+    right ? x + 18 + lettered.width / 2 : x - 18 - lettered.width / 2,
     gy - 17,
   );
   // On its own plate, legible over the old theme as well as the new.
   final Rect plate = Rect.fromCenter(
     center: at,
-    width: tp.width + 8,
-    height: tp.height + 6,
+    width: lettered.width + 8,
+    height: lettered.height + 6,
   );
   c.drawRect(plate, fillPaint(ink.surface.withValues(alpha: 0.92 * a)));
   c.drawRect(plate, strokePaint(soft, Weight.hair));
-  paintText(c, tp, at);
-  tp.dispose();
+  reading(c, text, ink.line.withValues(alpha: a), at);
 }
 
 /// The moment in the entry-saved occasion (0 to 1, about 1.4 s) at which the
@@ -199,7 +195,7 @@ const double blueprintStampStrike = 0.16;
 
 Future<void> blueprintStampHaptic() => HapticFeedback.mediumImpact();
 
-final OnePerBrightness<Image> _stamps = OnePerBrightness<Image>(
+final PerBrightness<Image> _stamps = PerBrightness<Image>(
   (Image i) => i.dispose(),
 );
 
@@ -383,7 +379,7 @@ Image _inkStamp(String word, String date, BlueprintInk ink) {
   return img;
 }
 
-final OnePerBrightness<Picture> _covers = OnePerBrightness<Picture>(
+final PerBrightness<Picture> _covers = PerBrightness<Picture>(
   (Picture p) => p.dispose(),
 );
 
