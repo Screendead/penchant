@@ -70,18 +70,18 @@ class FrostGeometry {
     final Rect b = shape.outerRect;
     // Corners hold no content: frost may fan out further there.
     final bool round = shape.tlRadiusX >= b.shortestSide / 2 - 1;
+    // Words start at the left, so the right-hand corners have more room.
     final double zone = round ? 0 : band * 2.6;
+    final double wide = round ? 0 : math.min(band * 3.0, b.shortestSide * 0.4);
     bool inside(double x, double y) {
       final Offset o = Offset(x, y);
       if (!outer.contains(o)) return false;
       if (inner.isEmpty || !inner.contains(o)) return true;
-      for (final Offset c in <Offset>[
-        b.topLeft,
-        b.topRight,
-        b.bottomRight,
-        b.bottomLeft,
-      ]) {
-        if ((o - c).distanceSquared < zone * zone) return true;
+      if ((o - b.topLeft).distanceSquared < zone * zone ||
+          (o - b.bottomLeft).distanceSquared < zone * zone ||
+          (o - b.topRight).distanceSquared < wide * wide ||
+          (o - b.bottomRight).distanceSquared < wide * wide) {
+        return true;
       }
       return false;
     }
@@ -121,11 +121,14 @@ class FrostGeometry {
       ));
       // A feathered plume fanning into the corner.
       if (!round) {
-        o.add((
-          at: c,
-          angle: math.atan2(iy, ix) + r.signed() * 0.25,
-          length: zone * 1.3,
-        ));
+        final double z = ix < 0 ? wide : zone;
+        for (int k = 0; k < (ix < 0 ? 3 : 1); k++) {
+          o.add((
+            at: c,
+            angle: math.atan2(iy, ix) + r.signed() * 0.45,
+            length: z * 1.35,
+          ));
+        }
       }
     }
     // Along the long sides of a large surface.

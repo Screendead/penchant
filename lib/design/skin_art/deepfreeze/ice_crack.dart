@@ -437,7 +437,13 @@ class IcePress {
         shade: deep && t.dark ? const Color(0xCCFFFFFF) : null,
       );
     }
-    fracture.paintImpact(canvas, t, iceSpan(s, 0, 0.22));
+    // On a small control the flash would hide its glyph: keep it small.
+    fracture.paintImpact(
+      canvas,
+      t,
+      iceSpan(s, 0, 0.22),
+      size: math.min(1, fracture.bounds.outerRect.shortestSide / 90),
+    );
   }
 
   // The particle layer: shards and a puff of ice dust, free of the control.
