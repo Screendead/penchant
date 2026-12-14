@@ -32,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4, train5, train7, train8, withChildren } = require('./brief.js');
+const { PARTS, aboutFood, aboutPhotos, albumWords, lookUps, train3, train4, train5, train7, train8, train10, withChildren } = require('./brief.js');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8').trim();
 
@@ -139,16 +139,15 @@ const GUIDES = {
   },
 };
 for (const [name, g] of Object.entries(GUIDES)) g.rules = read('guides', `${name}.md`);
-// kitchen.md is in two parts: for every app with train7, and a household's
-// (train8).
-// kitchen.md is in three parts: for every app with train7, a household's
-// (train8), and children's (train9, only when the request names one).
-const [KITCHEN_RULES, HOUSEHOLD_RULES, CHILD_RULES] = read('guides', 'kitchen.md').split(/\n<!-- .* -->\n/);
+// kitchen.md is in four parts: for every app with train7, a household's
+// (train8), children's (train9, only when the request names one), and a
+// cooked batch's (train10).
+const [KITCHEN_RULES, HOUSEHOLD_RULES, CHILD_RULES, BATCH_KITCHEN] = read('guides', 'kitchen.md').split(/\n<!-- .* -->\n/);
 
-// food.md is in five parts: for every app, for one without train3, for one
-// with it, what one with train4 has besides, and what one with train5 has
-// besides that.
-const [eating, untracked, tracked, shared, supplements] = GUIDES.food.rules.split(/\n<!-- .* -->\n/);
+// food.md is in six parts: for every app, for one without train3, for one
+// with it, what one with train4 has besides, what one with train5 has
+// besides that, and what one with train10 has besides that.
+const [eating, untracked, tracked, shared, supplements, batches] = GUIDES.food.rules.split(/\n<!-- .* -->\n/);
 GUIDES.food.rules = `${eating}\n${untracked}`;
 const GUIDES3 = {
   ...GUIDES,
@@ -192,7 +191,21 @@ const GUIDES8 = {
 const withChildRules = (guides) => ({ ...guides, kitchen: { ...guides.kitchen, sections: [...guides.kitchen.sections, '6.6'], rules: `${guides.kitchen.rules}\n\n${CHILD_RULES.trim()}` } });
 const GUIDES9 = withChildRules(GUIDES7);
 const GUIDES9H = withChildRules(GUIDES8);
-const guidesFor = (input) => (train5(input) && withChildren(input) && input.household != null ? GUIDES9H
+// An app with train10: the food and kitchen guides bring a cooked batch's
+// rules, under the same `when`, so the system prompt stays as it was.
+const withBatches = (guides) => ({
+  ...guides,
+  food: { ...guides.food, rules: `${guides.food.rules}\n\n${batches.trim()}` },
+  ...(guides.kitchen ? { kitchen: { ...guides.kitchen, rules: `${guides.kitchen.rules}\n\n${BATCH_KITCHEN.trim()}` } } : {}),
+});
+const BATCH_GUIDES = new Map();
+const guidesFor = (input) => {
+  const guides = guidesBefore10(input);
+  if (!train10(input)) return guides;
+  if (!BATCH_GUIDES.has(guides)) BATCH_GUIDES.set(guides, withBatches(guides));
+  return BATCH_GUIDES.get(guides);
+};
+const guidesBefore10 = (input) => (train5(input) && withChildren(input) && input.household != null ? GUIDES9H
   : train5(input) && withChildren(input) ? GUIDES9
   : train5(input) && train7(input) && train8(input) && input.household != null ? GUIDES8
   : train5(input) && train7(input) ? GUIDES7

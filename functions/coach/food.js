@@ -63,6 +63,10 @@ const MEAL_ID = /^e\d{1,3}$/;
 const MAX_AMOUNT = 5000;
 const MAX_BASIS = 2000;
 const MAX_ITEMS = 12;
+// A cooked batch (save_batch, train10): what went into the pot, and how many
+// portions it made.
+const MAX_BATCH_ITEMS = 30;
+const MAX_SERVINGS = 40;
 
 const KJ_PER_KCAL = 4.184;
 const SALT_PER_SODIUM = 2.5;
@@ -213,7 +217,7 @@ function itemReads(i) {
   return i.food != null ? i.nutrients == null : isMap(i.nutrients);
 }
 
-const itemsRead = (items) => Array.isArray(items) && items.length >= 1 && items.length <= MAX_ITEMS && items.every(itemReads);
+const itemsRead = (items, max = MAX_ITEMS) => Array.isArray(items) && items.length >= 1 && items.length <= max && items.every(itemReads);
 
 const opt = (v, ok) => v == null || ok(v);
 
@@ -236,6 +240,10 @@ function foodReads(a, dayReads, timeReads) {
         opt(a.photo, (p) => typeof p === 'string' && PHOTO_ID.test(p));
     case 'note_photo':
       return typeof a.photo === 'string' && PHOTO_ID.test(a.photo) && PHOTO_KINDS.includes(a.kind) && textIn(a.note, 120) != null;
+    case 'save_batch':
+      return textIn(a.name, 60) != null && itemsRead(a.items, MAX_BATCH_ITEMS) && (a.madeG != null || a.servings != null) &&
+        opt(a.madeG, (v) => amountIn(v, MAX_AMOUNT)) &&
+        opt(a.servings, (v) => Number.isInteger(v) && v >= 1 && v <= MAX_SERVINGS);
     default:
       return false;
   }
@@ -260,14 +268,19 @@ function figuresRefusal(a) {
 
 // --------------------------------------------------------- what they have
 
+// A batch saved by its portions alone: its serving and pack stand for them,
+// and no weight of it is known.
+const weightless = (food) => food.batch != null && food.batch.madeG == null;
+
 // A saved food's size in its own unit for [amount] of [unit], or null.
 function amountOf(food, amount, unit) {
-  if (FOOD_UNITS.includes(unit)) return food.unit === unit ? amount : null;
+  if (FOOD_UNITS.includes(unit)) return food.unit === unit && !weightless(food) ? amount : null;
   return food[unit] == null ? null : amount * food[unit];
 }
 
-const sizes = (f) => [f.serving != null && `a serving is ${f.serving} ${f.unit}`, f.pack != null && `a pack ${f.pack} ${f.unit}`]
-  .filter(Boolean).join(', ');
+const sizes = (f) => (weightless(f) ? `it made ${f.batch.servings} servings and has no weight: log it by serving or pack`
+  : [f.serving != null && `a serving is ${f.serving} ${f.unit}`, f.pack != null && `a pack ${f.pack} ${f.unit}`]
+    .filter(Boolean).join(', '));
 
 // The foods, meals and photos a turn's actions are checked against, changed
 // by each as the device will change its own. [days] are the totals the
@@ -310,7 +323,11 @@ class FoodState {
       if (food == null) return { why: 'no_food', hint: `${i.food.trim()} is not among their saved foods${this.foods.length ? `: ${this.foods.map((f) => f.name).join(', ')}` : ''}` };
       const of = amountOf(food, i.amount, i.unit);
       if (of == null || of > MAX_AMOUNT) {
-        return { why: 'unit', hint: `${food.name} is measured in ${food.unit}${sizes(food) ? `; ${sizes(food)}` : ' and has no serving or pack size'}` };
+        return {
+          why: 'unit',
+          hint: weightless(food) ? `${food.name}: ${sizes(food)}; ask what the whole batch weighed to log grams`
+            : `${food.name} is measured in ${food.unit}${sizes(food) ? `; ${sizes(food)}` : ' and has no serving or pack size'}`,
+        };
       }
       out.push({
         name: food.name, food: true, amount: i.amount, unit: i.unit, est: food.source === 'estimate', nutrients: scaled(food.per100, of / 100),
@@ -337,6 +354,8 @@ class FoodState {
           words: `Saved per 100 ${food.unit}: ${nutrientWords(food.per100)}${sizes(food) ? `; ${sizes(food)}` : ''}.`,
         };
       }
+      case 'save_batch':
+        return this.batch(a);
       case 'log_meal': {
         const made = this.eaten(a);
         if (made.why) return made;
@@ -374,6 +393,45 @@ class FoodState {
       default:
         return {};
     }
+  }
+
+  // save_batch: the items added up and divided by what the pot made. With
+  // its cooked weight, figures per 100 g, the pack the whole batch and a
+  // serving its share; with portions alone, "per 100" holds one portion,
+  // serving 100 and pack 100 a portion (weightless).
+  batch(a) {
+    const made = this.items(a.items);
+    if (made.why) return made;
+    const { sum, known } = totalsOf(made.items.map((i) => i.nutrients));
+    const whole = Object.fromEntries(Object.entries(sum).filter(([k]) => known[k] === 1));
+    const name = a.name.trim();
+    const weighed = a.madeG != null;
+    const per100 = scaled(whole, weighed ? 100 / a.madeG : 1 / a.servings);
+    const found = !Object.keys(per100).length ? ['nutrients', 'no figure is known for every item']
+      : checkNutrients(per100, weighed ? { weight: 100, per: ' per 100 g' } : { per: ' a serving' });
+    if (found) {
+      return { why: found[0], hint: `${name}: ${found[1]}${weighed ? '; check what it weighed cooked' : ''}` };
+    }
+    const food = {
+      name,
+      unit: 'g',
+      per100,
+      ...(weighed ? (a.servings != null ? { serving: figure(a.madeG / a.servings) } : {}) : { serving: 100 }),
+      pack: weighed ? a.madeG : 100 * a.servings,
+      source: made.items.some((i) => i.est) ? 'estimate' : 'label',
+      batch: {
+        items: made.items.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+        ...(weighed ? { madeG: a.madeG } : {}),
+        ...(a.servings != null ? { servings: a.servings } : {}),
+      },
+    };
+    this.foods = [...this.foods.filter((f) => !same(f.name, name)), food];
+    this.saved.add(name.toLowerCase());
+    const serving = weighed && food.serving != null ? ` A serving: ${nutrientWords(scaled(per100, food.serving / 100), LABEL)}.` : '';
+    return {
+      food,
+      words: `Saved per ${weighed ? '100 g' : 'serving'}: ${nutrientWords(per100, LABEL)}; ${sizes(food)}.${serving}`,
+    };
   }
 
   eaten(a) {
@@ -460,6 +518,7 @@ function mealWords(head, entry) {
 }
 
 module.exports = {
-  AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, LABEL, LEAVES_OUT, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES,
+  AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, LABEL, LEAVES_OUT, MAX_BATCH_ITEMS, MAX_SERVINGS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES,
+  weightless,
   checkNutrients, figuresRefusal, foodReads, labelled, nutrientWords, readNutrients, totalsOf,
 };

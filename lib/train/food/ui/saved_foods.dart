@@ -154,7 +154,8 @@ class _FoodRow extends StatelessWidget {
     final String detail = <String>[
       ?food.brand,
       figures.isEmpty ? 'No energy or protein' : figures,
-      'per 100 ${food.unit.name}',
+      food.weightless ? 'a serving' : 'per 100 ${food.unit.name}',
+      if (food.batch != null) 'batch',
       if (est) 'estimate',
     ].join(' · ');
     return Semantics(
@@ -238,6 +239,7 @@ class FoodDetail extends ConsumerStatefulWidget {
   static const String delete = 'Delete this food';
   static const String pastMeals =
       'Meals you’ve already logged keep the figures they had.';
+  static const String wentIn = 'What went in';
 
   @override
   ConsumerState<FoodDetail> createState() => _FoodDetailState();
@@ -261,9 +263,15 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
   Widget build(BuildContext context) {
     final Food food = widget.food;
     final bool est = food.source == FoodSource.estimate;
-    final double? serving = food.serving;
-    final Nutrients? perServing = food.nutrientsFor(1, AmountUnit.serving);
-    final String hundred = '100 ${food.unit.name}';
+    final FoodBatch? batch = food.batch;
+    // A batch saved by its portions holds one serving's figures, and no
+    // weight to put beside them.
+    final bool weightless = food.weightless;
+    final double? serving = weightless ? null : food.serving;
+    final Nutrients? perServing = weightless
+        ? null
+        : food.nutrientsFor(1, AmountUnit.serving);
+    final String hundred = weightless ? 'Serving' : '100 ${food.unit.name}';
     final String? served = serving == null
         ? null
         : 'Serving, ${amountFigure(serving)} ${food.unit.name}';
@@ -275,10 +283,16 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
           child: Text(
             <String>[
               ?food.brand,
-              '${est ? 'Your coach’s estimate' : 'From the label'}, '
-                  '${formatDate(food.at)}',
-              if (food.pack case final double p)
-                'Pack ${amountFigure(p)} ${food.unit.name}',
+              if (batch != null) ...<String>[
+                'A batch you cooked, ${formatDate(food.at)}',
+                batchMade(batch),
+                if (est) 'partly estimated',
+              ] else ...<String>[
+                '${est ? 'Your coach’s estimate' : 'From the label'}, '
+                    '${formatDate(food.at)}',
+                if (food.pack case final double p)
+                  'Pack ${amountFigure(p)} ${food.unit.name}',
+              ],
             ].join(' · '),
             style: foodSmall(context),
           ),
@@ -299,27 +313,49 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
                       final double s => figureWords(n, s, est: est),
                       null => null,
                     },
-                    firstOf: 'per $hundred',
+                    firstOf: weightless ? 'a serving' : 'per $hundred',
                     secondOf: served?.toLowerCase(),
                   ),
             ],
           ),
         ),
-        const SizedBox(height: DialSpace.m),
-        _Counts(food: food),
-        const SizedBox(height: DialSpace.m),
-        TrainButton(
-          label: FoodDetail.correct,
-          kind: TrainButtonKind.outline,
-          onPressed: () => unawaited(
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                fullscreenDialog: true,
-                builder: (_) => FoodFiguresPage(food: food),
+        if (batch != null && batch.items.isNotEmpty) ...<Widget>[
+          const SizedBox(height: DialSpace.m),
+          const TrainSectionLabel(FoodDetail.wentIn),
+          TrainCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: TrainRows(
+              inset: DialSpace.m,
+              children: <Widget>[
+                for (final BatchItem i in batch.items)
+                  _Cells(
+                    name: i.name,
+                    first: amountWords(i.amount, i.unit),
+                    second: null,
+                  ),
+              ],
+            ),
+          ),
+        ],
+        // Counts and the figures page are in g, which such a batch has none of.
+        if (!weightless) ...<Widget>[
+          const SizedBox(height: DialSpace.m),
+          _Counts(food: food),
+          const SizedBox(height: DialSpace.m),
+          TrainButton(
+            label: FoodDetail.correct,
+            kind: TrainButtonKind.outline,
+            onPressed: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  fullscreenDialog: true,
+                  builder: (_) => FoodFiguresPage(food: food),
+                ),
               ),
             ),
           ),
-        ),
+        ] else
+          const SizedBox(height: DialSpace.m),
         TrainButton(
           label: FoodDetail.delete,
           kind: TrainButtonKind.quiet,
@@ -441,8 +477,10 @@ class _Cells extends StatelessWidget {
             children: <Widget>[
               Text(name, style: foodTitle(context)),
               Text(
-                '$first $firstOf',
-                semanticsLabel: spokenFigure('$first $firstOf'),
+                <String>[first, ?firstOf].join(' '),
+                semanticsLabel: spokenFigure(
+                  <String>[first, ?firstOf].join(' '),
+                ),
                 style: small,
               ),
               if (second != null)
@@ -493,3 +531,11 @@ class _Cells extends StatelessWidget {
     );
   }
 }
+
+/// What a batch made: "Made 1800 g in 6 servings", "Made 6 servings".
+String batchMade(FoodBatch b) => switch ((b.madeG, b.servings)) {
+  (final double g, final int n) => 'Made ${amountFigure(g)} g in $n servings',
+  (final double g, null) => 'Made ${amountFigure(g)} g',
+  (null, final int n) => 'Made $n serving${n == 1 ? '' : 's'}',
+  (null, null) => 'A batch',
+};

@@ -20,6 +20,10 @@ const int requestMealDays = 7;
 const int maxRequestMeals = 60;
 const int requestFoods = 80;
 
+/// The most recently used saved foods whose batch, if any, carries what went
+/// into it.
+const int requestFoodsWithItems = 20;
+
 /// The meals a turn shows the coach, oldest first, each with its handle: the
 /// last [requestMealDays] days, the newest [maxRequestMeals]. The reply's
 /// `fix_meal` names them by it, so the request and the reply must be given
@@ -153,7 +157,8 @@ Map<String, Object?> foodRequest(
         },
     ],
     'foods': <Object?>[
-      for (final Food f in state.foods.reversed.take(requestFoods))
+      for (final (int i, Food f)
+          in state.foods.reversed.take(requestFoods).indexed)
         <String, Object?>{
           'name': coachText(f.name, maxFoodName),
           'brand': ?coachText(f.brand, maxFoodBrand),
@@ -162,6 +167,22 @@ Map<String, Object?> foodRequest(
           if (f.serving case final double v) 'serving': numberOut(v),
           if (f.pack case final double v) 'pack': numberOut(v),
           'source': f.source.name,
+          if (f.batch case final FoodBatch b)
+            'batch': <String, Object?>{
+              if (b.madeG case final double g) 'madeG': numberOut(g),
+              'servings': ?b.servings,
+              // What went in, for a correction: of the batches used most
+              // recently only, since every turn carries the list.
+              if (i < requestFoodsWithItems)
+                'items': <Object?>[
+                  for (final BatchItem x in b.items)
+                    <String, Object?>{
+                      'name': coachText(x.name, maxFoodName),
+                      'amount': numberOut(x.amount),
+                      'unit': x.unit.name,
+                    },
+                ],
+            },
         },
     ],
     if (fresh.isNotEmpty)

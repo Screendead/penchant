@@ -47,6 +47,7 @@ const Map<String, String> actionWords = <String, String>{
   'set_meal_plan': 'Plan the week\'s meals',
   'fix_meal': 'Change a meal',
   'save_food': 'Save a food',
+  'save_batch': 'Save a batch',
   'note_photo': 'Note a photo',
   'remember': 'Make a note',
   'forget': 'Forget a note',

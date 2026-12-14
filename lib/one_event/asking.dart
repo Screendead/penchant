@@ -21,7 +21,8 @@ Food? unaskedFood(MealItem item, List<Food> foods) {
 }
 
 /// How much of [food] is one, before the person says.
-double usualSize(Food food) => food.serving ?? food.pack ?? 100;
+double usualSize(Food food) =>
+    food.serving ?? (food.batch == null ? food.pack : null) ?? 100;
 
 /// The habits of [habits] to offer ticked: caffeine's and alcohol's where a
 /// serving holds enough.

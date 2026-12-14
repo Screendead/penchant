@@ -78,6 +78,7 @@ sealed class CoachAction {
     'log_meal',
     'fix_meal',
     'save_food',
+    'save_batch',
     'note_photo',
     'remember',
     'forget',
@@ -120,6 +121,7 @@ sealed class CoachAction {
       'log_meal' => LogMeal._read(m),
       'fix_meal' => FixMeal._read(m),
       'save_food' => SaveFood._read(m),
+      'save_batch' => SaveBatch._read(m),
       'note_photo' => NotePhoto._read(m),
       'remember' => Remember._read(m),
       'forget' => Forget._read(m),
@@ -633,6 +635,64 @@ final class SaveFood extends CoachAction {
       pack: pack,
       source: source,
       photo: photo as String?,
+    );
+  }
+}
+
+/// Saves a batch the person cooked as a food: [items] are what went in, and
+/// the device adds them up and divides by what it made (`apply.dart`).
+final class SaveBatch extends CoachAction {
+  const SaveBatch({
+    required this.name,
+    required this.items,
+    this.madeG,
+    this.servings,
+  });
+
+  final String name;
+
+  /// 1 to [maxBatchItems], each as a `log_meal` item, never `another`.
+  final List<MealItemSpec> items;
+
+  /// The whole batch cooked, in g.
+  final double? madeG;
+
+  /// 1 to [maxBatchServings]; at least one of it and [madeG].
+  final int? servings;
+
+  @override
+  String get type => 'save_batch';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'name': name,
+    'items': <Object?>[for (final MealItemSpec i in items) i.toJson()],
+    if (madeG case final double g) 'madeG': numberOut(g),
+    'servings': ?servings,
+  };
+
+  static SaveBatch? _read(Map<String, Object?> m) {
+    final String? name = textIn(m['name'], maxFoodName);
+    final List<MealItemSpec>? items = MealItemSpec.listIn(
+      m['items'],
+      max: maxBatchItems,
+    );
+    final double? madeG = amountIn(m['madeG'], maxFoodAmount);
+    final int? servings = intIn(m['servings'], 1, maxBatchServings);
+    if (name == null ||
+        items == null ||
+        items.any((MealItemSpec i) => i.another) ||
+        (m['madeG'] != null && madeG == null) ||
+        (m['servings'] != null && servings == null) ||
+        (madeG == null && servings == null)) {
+      return null;
+    }
+    return SaveBatch(
+      name: name,
+      items: items,
+      madeG: madeG,
+      servings: servings,
     );
   }
 }
@@ -2244,6 +2304,11 @@ String? checkAction(
       }
     case SaveFood(:final Nutrients? per100):
       return per100 == null ? 'nutrients' : checkNutrients(per100, weight: 100);
+    case SaveBatch(:final List<MealItemSpec> items):
+      // What it made is checked once the items are added up.
+      for (final MealItemSpec i in items) {
+        if (i.refusal case final String why) return why;
+      }
     case NotePhoto():
       break;
     case WeeklyVerdict(:final DateTime week):

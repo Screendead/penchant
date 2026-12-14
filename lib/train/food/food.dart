@@ -36,6 +36,72 @@ enum AmountUnit {
   bool get measured => this == g || this == ml;
 }
 
+/// What a cooked batch may hold and make (`save_batch`).
+const int maxBatchItems = 30;
+const int maxBatchServings = 40;
+
+/// One thing that went into a batch, as the coach gave it.
+class BatchItem {
+  const BatchItem({
+    required this.name,
+    required this.amount,
+    required this.unit,
+  });
+
+  final String name;
+  final double amount;
+  final AmountUnit unit;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'name': name,
+    'amount': numberOut(amount),
+    'unit': unit.name,
+  };
+
+  static BatchItem? fromJson(Object? json) {
+    final Map<String, Object?> m = mapIn(json);
+    final String? name = textIn(m['name'], maxFoodName);
+    final double? amount = amountIn(m['amount'], maxFoodAmount);
+    final AmountUnit? unit = byName(AmountUnit.values, m['unit']);
+    return name == null || amount == null || unit == null
+        ? null
+        : BatchItem(name: name, amount: amount, unit: unit);
+  }
+}
+
+/// A food the person cooked as a batch: what went in and what it made, its
+/// cooked weight in g ([madeG]) or its portions ([servings]) or both.
+class FoodBatch {
+  const FoodBatch({required this.items, this.madeG, this.servings});
+
+  final List<BatchItem> items;
+  final double? madeG;
+  final int? servings;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'items': <Object?>[for (final BatchItem i in items) i.toJson()],
+    if (madeG case final double g) 'madeG': numberOut(g),
+    'servings': ?servings,
+  };
+
+  static FoodBatch? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final Map<String, Object?> m = mapIn(json);
+    final double? madeG = amountIn(m['madeG'], maxFoodAmount);
+    final int? servings = intIn(m['servings'], 1, maxBatchServings);
+    if (madeG == null && servings == null) return null;
+    return FoodBatch(
+      items: listOf<BatchItem>(
+        m['items'],
+        BatchItem.fromJson,
+        max: maxBatchItems,
+      ),
+      madeG: madeG,
+      servings: servings,
+    );
+  }
+}
+
 /// A number above 0 to [max].
 double? amountIn(Object? v, double max) =>
     v is num && v.isFinite && v > 0 && v <= max ? v.toDouble() : null;
@@ -52,6 +118,7 @@ class Food {
     this.pack,
     this.photo,
     this.counts,
+    this.batch,
   });
 
   /// Unique among the saved foods, whatever its case.
@@ -74,11 +141,20 @@ class Food {
   /// What it counts as; null until the person has been asked.
   final FoodCounts? counts;
 
+  /// Set on a batch the person cooked (`save_batch`). An older build reads
+  /// the food without it, as an estimate or a label.
+  final FoodBatch? batch;
+
+  /// A batch saved by its portions alone: [per100] holds one serving, its
+  /// [serving] is 100 and its [pack] 100 a serving, and no weight of it is
+  /// known, so it takes no g.
+  bool get weightless => batch != null && batch!.madeG == null;
+
   /// [amount] of [as] in [unit]; null when the food has no such size, or is
   /// measured the other way.
   double? amountOf(double amount, AmountUnit as) => switch (as) {
-    AmountUnit.g => unit == FoodUnit.g ? amount : null,
-    AmountUnit.ml => unit == FoodUnit.ml ? amount : null,
+    AmountUnit.g => unit == FoodUnit.g && !weightless ? amount : null,
+    AmountUnit.ml => unit == FoodUnit.ml && !weightless ? amount : null,
     AmountUnit.serving => serving == null ? null : amount * serving!,
     AmountUnit.pack => pack == null ? null : amount * pack!,
   };
@@ -108,6 +184,7 @@ class Food {
     at: at ?? this.at,
     photo: photo,
     counts: counts ?? this.counts,
+    batch: batch,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -121,6 +198,7 @@ class Food {
     'at': instantOut(at),
     'photo': ?photo,
     'counts': ?counts?.toJson(),
+    'batch': ?batch?.toJson(),
   };
 
   static Food? fromJson(Object? json) {
@@ -141,6 +219,7 @@ class Food {
       at: at,
       photo: photo is String && photoIdPattern.hasMatch(photo) ? photo : null,
       counts: FoodCounts.fromJson(m['counts']),
+      batch: FoodBatch.fromJson(m['batch']),
     );
   }
 }

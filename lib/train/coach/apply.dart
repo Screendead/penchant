@@ -1077,6 +1077,34 @@ MealEntry _bare(MealEntry m) => m.copyWith(
         null,
       );
 
+    case SaveBatch(
+      :final String name,
+      :final double? madeG,
+      :final int? servings,
+    ):
+      final (CoachState t, List<MealItem> went) = _items(s, a.items);
+      final Food food = batchFood(
+        name: name,
+        items: went,
+        madeG: madeG,
+        servings: servings,
+        at: now,
+        counts: foodNamed(t.foods, name)?.counts,
+      );
+      final String? wrong = food.per100.isEmpty
+          ? 'nutrients'
+          : checkNutrients(food.per100, weight: food.weightless ? null : 100);
+      if (wrong != null) throw _Refused(wrong, name);
+      final String said = energyWords(food.per100);
+      return (
+        t.copyWith(foods: withFood(t.foods, food)),
+        said.isEmpty
+            ? 'Saved $name'
+            : 'Saved $name: ${food.source == FoodSource.estimate ? 'about ' : ''}'
+                  '$said ${food.weightless ? 'a serving' : 'per 100 g'}',
+        null,
+      );
+
     case NotePhoto(
       :final String photo,
       :final PhotoKind kind,

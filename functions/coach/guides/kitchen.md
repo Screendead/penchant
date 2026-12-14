@@ -122,3 +122,8 @@ Children they cook for
   iodine, from their main milk and the same foods.
 - Aim each adult's protein and fat at the middle of their range, not its edge. Then call set_meal_plan without adding
   every day up first: its refusal lists every day and meal to fix at once, so one more call fixes them all.
+
+<!-- a cooked batch (train10) -->
+
+A batch they cooked
+- A batch they cooked and will eat over days is a save_batch too, as the food guide says, beside its kitchen_use or cooked.

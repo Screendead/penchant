@@ -1410,6 +1410,7 @@ TrainGlyph _glyphFor(ActionOutcome o) {
     'log_meal' ||
     'fix_meal' ||
     'save_food' ||
+    'save_batch' ||
     'kitchen_set' ||
     'kitchen_add' ||
     'kitchen_use' ||

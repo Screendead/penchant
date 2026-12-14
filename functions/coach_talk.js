@@ -9,9 +9,10 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, turn, withChildren } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, train10, turn, withChildren } = require('./coach/brief.js');
 const {
-  AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal, foodReads, labelled,
+  AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MAX_BATCH_ITEMS, MAX_SERVINGS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal,
+  foodReads, labelled,
 } = require('./coach/food.js');
 const { READS, Reading, SYSTEM, askedFor, preload, readTools, systemFor } = require('./coach/guides.js');
 const {
@@ -171,6 +172,9 @@ const TRAIN8 = 'train8';
 // `children` and `childOnly`, a member's `diet.dairyFree`
 // (coach-kitchen.md, "Children").
 const TRAIN9 = 'train9';
+// A batch they cooked saved as a food: save_batch, and a saved food's
+// `batch` in the request (coach-food-photos.md, "A cooked batch").
+const TRAIN10 = 'train10';
 const MAX_STALE = 12;
 const MAX_HABIT_AMOUNT = 1000;
 const OLD_MAX_MINUTES = 150;
@@ -449,6 +453,8 @@ const ACTIONS8H = [
 
 const ACTIONS9 = withChildMeals(ACTIONS8);
 const ACTIONS9H = withChildMeals(ACTIONS8H);
+// train10: never in FOOD_ACTIONS, whose tools every app with train3 has.
+const SAVE_BATCH = action('save_batch', { name: str, items: MEAL_ITEMS, madeG: num, servings: int }, ['name', 'items']);
 
 // What each tool is for, beside the prompt's rules.
 const TOOL_WORDS = {
@@ -506,6 +512,10 @@ const WORDS8H = {
 
 const WORDS9 = {
   set_meal_plan: ' children: each child who eats a meal, by handle, with their servings of the recipe ({c1: 0.25}, a quarter to 4 in quarters); childOnly: true on a meal or snack only the children eat (it takes no portions and is no meal of the adults\'). A child who eats from the plan has at least 3 meals a day, and exactly the snacks a day their line gives, in the snack slot. The kitchen guide says what the checks refuse on a child\'s plate.',
+};
+
+const WORDS10 = {
+  save_batch: `Save a batch they cooked as a food by name, the dish and the day ("Chilli, 14 Dec"), replacing one of that name. items 1 to ${MAX_BATCH_ITEMS}: what went into the pot, each as in log_meal (a saved food by name, else name, amount, unit and nutrients, your estimate for that whole amount). madeG: what the whole batch weighed cooked, servings: the portions it made (1 to ${MAX_SERVINGS}); one or both. The app adds the items up and divides by what it made; the result gives the figures. A portion later is a log_meal of it.`,
 };
 
 const FOOD_WORDS4 = {
@@ -582,9 +592,11 @@ const TOOLS9H = [
   ...actionTools(ACTIONS9H, words9({ ...TOOL_WORDS, ...FOOD_WORDS4, ...WORDS6, ...WORDS7, ...WORDS8, ...WORDS8H })),
   ...readTools([TRAIN3, TRAIN4, 'train5', TRAIN7, TRAIN8]), SEE_PHOTOS,
 ];
+const BATCH_TOOL = actionTools([SAVE_BATCH], WORDS10)[0];
 // A household's tools only in a household turn: train8 is in every new
 // build's caps, and a person in none is offered nothing of it.
-const toolsFor = (input) => (train4(input) && train6(input) && withChildren(input) && input.household != null ? TOOLS9H
+const toolsFor = (input) => (train10(input) ? [...toolsBefore10(input), BATCH_TOOL] : toolsBefore10(input));
+const toolsBefore10 = (input) => (train4(input) && train6(input) && withChildren(input) && input.household != null ? TOOLS9H
   : train4(input) && train6(input) && withChildren(input) ? TOOLS9
   : train4(input) && train6(input) && train8(input) && input.household != null ? TOOLS8H
   : train4(input) && train6(input) && train8(input) ? TOOLS8
@@ -765,6 +777,12 @@ const FOOD_IN = (more = {}) => S.obj(
           serving: AMOUNT_IN,
           pack: AMOUNT_IN,
           source: S.oneOf(SOURCES),
+          // train10.
+          batch: S.obj({
+            madeG: S.num(0, 5000),
+            servings: S.int(1, MAX_SERVINGS),
+            items: S.arr(S.obj({ name: S.str(60), amount: AMOUNT_IN, unit: S.oneOf(AMOUNT_UNITS) }, ['name', 'amount', 'unit']), MAX_BATCH_ITEMS),
+          }),
         },
         ['name', 'unit', 'per100', 'source'],
       ),
@@ -1452,6 +1470,7 @@ function validInput(data) {
   if (data.kitchen !== undefined && (!train7(data) || (data.kitchen.items || []).some((i) => (i.amount == null) !== (i.unit == null)))) return null;
   if (data.household !== undefined && !householdReads(data)) return null;
   if (!train9(data) && usesTrain9(data)) return null;
+  if ((data.food?.foods || []).some((f) => f.batch !== undefined && (!train10(data) || (f.batch.madeG == null && f.batch.servings == null)))) return null;
   if (new Set((data.dependents || []).map((c) => c.ref)).size !== (data.dependents || []).length) return null;
   if (data.triggers.includes('message') && typeof data.text !== 'string' && !hasPhotos(data)) return null;
   if (new Set((data.photos || []).map((p) => p.id)).size !== (data.photos || []).length) return null;
@@ -1779,6 +1798,7 @@ function readsAs(a) {
     case 'fix_meal':
     case 'save_food':
     case 'note_photo':
+    case 'save_batch':
       return foodReads(a, (d) => dayOf(d) != null, (t) => typeof t === 'string' && TIME.test(t));
     case 'log_weight':
       return Object.entries(WEIGH_BOUNDS).every(([k, [min, max]]) => (a[k] == null && k !== 'kg') ||
@@ -1887,7 +1907,7 @@ function usesTrain2(a) {
   });
 }
 
-const FOOD_TYPES = FOOD_ACTIONS.map(typeOf);
+const FOOD_TYPES = [...FOOD_ACTIONS.map(typeOf), 'save_batch'];
 
 // Whether [a] carries anything an app without train3 would drop.
 function usesTrain3(a) {
@@ -1929,12 +1949,12 @@ function stepAt(ref, index, context) {
 // plan's specs by ref (specs, a Map).
 function checkTurnAction(a, menu, now, context = {}) {
   if (!isObject(a) || typeof a.type !== 'string') return 'shape';
-  if (!ACTIONS8H.some((s) => typeOf(s) === a.type)) return 'unknown_type';
+  if (a.type !== 'save_batch' && !ACTIONS8H.some((s) => typeOf(s) === a.type)) return 'unknown_type';
   if ((!train2(context) && usesTrain2(a)) || (!train3(context) && usesTrain3(a)) ||
     (!train5(context) && usesTrain5(a)) || (!train6(context) && TRAIN6_TYPES.includes(a.type)) ||
     (!train7(context) && KITCHEN_TYPES.includes(a.type)) ||
     (!train8(context) && isObject(a) && (usesHousehold(a) || (a.type === 'set_meal_plan' && a.prices !== undefined))) ||
-    (!train9(context) && usesChildren(a))) return 'needs_update';
+    (!train9(context) && usesChildren(a)) || (!train10(context) && a.type === 'save_batch')) return 'needs_update';
   const live = context.live;
   if (live?.breach != null) {
     if (!BREACH_TYPES.includes(a.type)) return 'breach_turn';
@@ -2016,6 +2036,7 @@ function checkTurnAction(a, menu, now, context = {}) {
       return figuresRefusal(a)?.[0] ?? null;
     }
     case 'save_food':
+    case 'save_batch':
       return figuresRefusal(a)?.[0] ?? null;
     case 'log_weight': {
       if (a.at == null) return null;
@@ -2269,7 +2290,9 @@ function hintFor(why, a, menu, context) {
     const found = context.now ? kitchenRefusal(a, dayOf(context.now.date), context) : null;
     if (found?.[0] === why) return found[1];
   }
-  if (why === 'nutrients' || why === 'energy') return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
+  // A batch's own figures are refused when it is saved; its hint says why.
+  if ((why === 'nutrients' || why === 'energy') && figuresRefusal(a) != null) return `${figuresRefusal(a)[1]}; ${HINTS[why]}`;
+  if (why === 'needs_update' && a?.type === 'save_batch') return 'their app is older and cannot save a batch: tell them to update the app';
   if (why === 'needs_update' && a?.type === 'log_weight') {
     return 'their app is older and cannot keep a weigh-in: tell them to log it in the app once they update it';
   }
@@ -2283,7 +2306,7 @@ function hintFor(why, a, menu, context) {
   }
   if (train3(context) && FOOD_TYPES.includes(a?.type)) {
     if (why === 'too_old') return 'more than 6 days back';
-    if (why === 'shape') return (train4(context) ? FOOD_WORDS4 : FOOD_WORDS)[a.type];
+    if (why === 'shape') return (train4(context) ? FOOD_WORDS4 : FOOD_WORDS)[a.type] ?? WORDS10[a.type];
   }
   if (why === 'load' && isObject(a)) {
     const near = (variant, kg) => {

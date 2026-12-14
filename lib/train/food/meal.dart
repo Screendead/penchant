@@ -337,9 +337,9 @@ class MealItemSpec {
     );
   }
 
-  /// The 1 to [maxMealItems] items of [json]; null when one does not read.
-  static List<MealItemSpec>? listIn(Object? json) {
-    if (json is! List || json.isEmpty || json.length > maxMealItems) {
+  /// The 1 to [max] items of [json]; null when one does not read.
+  static List<MealItemSpec>? listIn(Object? json, {int max = maxMealItems}) {
+    if (json is! List || json.isEmpty || json.length > max) {
       return null;
     }
     final List<MealItemSpec> out = <MealItemSpec>[];
@@ -382,4 +382,51 @@ class MealItemSpec {
       null,
     );
   }
+}
+
+/// A cooked batch as a saved food: [items] added up and divided by what the
+/// pot made. With [madeG], figures per 100 g, the pack the whole batch and a
+/// serving its share of [servings]; with [servings] alone, "per 100" holds
+/// one serving (see [Food.weightless]). A nutrient not every item with
+/// energy gives is left out, never understated. functions/coach/food.js's
+/// `batch` does the same arithmetic.
+Food batchFood({
+  required String name,
+  required List<MealItem> items,
+  required double? madeG,
+  required int? servings,
+  required DateTime at,
+  FoodCounts? counts,
+}) {
+  final NutrientTotals totals = NutrientTotals.of(
+    items.map((MealItem i) => i.nutrients),
+  );
+  final Nutrients whole = Nutrients(<Nutrient, double>{
+    for (final MapEntry<Nutrient, double> e in totals.sum.values.entries)
+      if (totals.known[e.key] == 1) e.key: e.value,
+  });
+  return Food(
+    name: name,
+    unit: FoodUnit.g,
+    per100: whole.scaled(madeG != null ? 100 / madeG : 1 / servings!),
+    serving: madeG == null
+        ? 100
+        : servings == null
+        ? null
+        : figure(madeG / servings),
+    pack: madeG ?? 100.0 * servings!,
+    source: items.any((MealItem i) => i.est)
+        ? FoodSource.estimate
+        : FoodSource.label,
+    at: at,
+    counts: counts,
+    batch: FoodBatch(
+      items: <BatchItem>[
+        for (final MealItem i in items)
+          BatchItem(name: i.name, amount: i.amount, unit: i.unit),
+      ],
+      madeG: madeG,
+      servings: servings,
+    ),
+  );
 }

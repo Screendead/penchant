@@ -833,7 +833,8 @@ test('the food actions give the fixture\'s outcome for every case, as the device
     assert.deepEqual(meals, c.meals ?? [], c.name);
     for (const f of c.foods ?? []) {
       const saved = state.foods.filter((x) => x.name.toLowerCase() === f.name.toLowerCase());
-      assert.deepEqual(saved.map(({ name, per100 }) => ({ name, per100 })), [f], c.name);
+      // A batch's serving, pack and what went in too, where the case gives them.
+      assert.deepEqual(saved.map((x) => Object.fromEntries(Object.keys(f).map((k) => [k, x[k]]))), [f], c.name);
     }
     if (c.album) assert.deepEqual(done.map((d) => d.note), [c.album], c.name);
   }
