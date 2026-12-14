@@ -22,7 +22,13 @@ every create path checks it first, says the journal key has not loaded and keeps
 waits; widget logs stay queued; updates stay plaintext. `e2eeEnabled` in `lib/crypto/e2ee_enabled.dart` is true, and
 turning it off would strand every sealed journal and leave nothing creatable) and `SealedOpener`, run by each query
 provider over its snapshots (`asyncMap`) and by the export. It never throws: a document that will not open parses as
-`locked`, with a placeholder name and default content, reported once per listener. With a sealer, `TrackerWrites`
+`locked`, with a placeholder name and default content, reported once per listener. Listeners open a snapshot inside
+`SealedOpener.snapshot` (or `openSnapshot`, which opens every document at once): an `EnvelopeMemo` keeps what each
+envelope of the previous snapshot opened to, keyed on its seal context and every byte of the envelope, so only changed
+documents are opened again (one of a 50-item kitchen, none on a metadata-only acknowledgement), and drops what a
+snapshot no longer holds. A reseal draws a fresh nonce, so an edit from another device never matches. Opens outside
+`snapshot` (one-off reads, the export) are never remembered; a memo lives and dies with its listener's opener, one per
+key. Household listeners do the same through `HouseholdShelfOpener` (`household_service.dart`). With a sealer, `TrackerWrites`
 reseals all content on a vice update (`updateVice` takes the `Vice`, refuses a locked one), seals every new activity,
 even without triggers, and reseals an activity update only when its triggers, urge or note change, sealing the whole
 `ActivityContent` again (`ViceActivity.content` with the answers changed, or after a log `cachedContent`, the
