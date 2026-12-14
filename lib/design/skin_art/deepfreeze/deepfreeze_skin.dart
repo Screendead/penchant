@@ -48,6 +48,7 @@ class DeepFreezeSkin extends Skin {
     SkinPart.chip,
     SkinPart.textButton,
     SkinPart.iconButton,
+    SkinPart.trainQuiet,
     SkinPart.row,
     SkinPart.strip,
     SkinPart.fanTile,
@@ -57,6 +58,7 @@ class DeepFreezeSkin extends Skin {
 
   // Parts that crack when pressed: everything pressable but the places.
   static const Set<SkinPart> _cracks = <SkinPart>{
+    SkinPart.trainQuiet,
     SkinPart.strip,
     SkinPart.themeTile,
     SkinPart.textButton,
@@ -92,6 +94,7 @@ class DeepFreezeSkin extends Skin {
     SkinPart.chip ||
     SkinPart.textButton ||
     SkinPart.iconButton ||
+    SkinPart.trainQuiet ||
     SkinPart.row ||
     SkinPart.fanTile ||
     SkinPart.dial => Duration.zero,
@@ -110,7 +113,8 @@ class DeepFreezeSkin extends Skin {
     SkinPart.pill ||
     SkinPart.chip ||
     SkinPart.textButton ||
-    SkinPart.iconButton => SkinHaptic.selection,
+    SkinPart.iconButton ||
+    SkinPart.trainQuiet => SkinHaptic.selection,
     SkinPart.fanTile => SkinHaptic.medium,
     // The ice cracks: a sharp tap.
     _ => SkinHaptic.heavy,
@@ -129,10 +133,10 @@ class DeepFreezeSkin extends Skin {
   PageTransitionsBuilder get pageTransitions => const _FrostPages();
 
   @override
-  Duration get placeSwitchDuration => const Duration(milliseconds: 480);
+  Duration get placeSwitchDuration => const Duration(milliseconds: 520);
 
-  // A pane of frosted ice slides across: the place being left is seen ahead
-  // of it, the place arriving behind it.
+  // As a page: frost closes over the place being left, then the place
+  // arriving thaws in.
   @override
   SkinPlaceReveal get placeReveal =>
       (
@@ -170,8 +174,10 @@ class DeepFreezeSkin extends Skin {
   void paintUnder(Canvas canvas, SkinSurface s) {
     // Text and icon buttons carry nothing at rest; under the finger a patch
     // of frost forms behind the label, inside the button's own shape.
-    if (s.part == SkinPart.textButton || s.part == SkinPart.iconButton) {
-      if (s.pressed) {
+    if (s.part == SkinPart.textButton ||
+        s.part == SkinPart.iconButton ||
+        s.part == SkinPart.trainQuiet) {
+      if (s.pressed || (s.sincePress < 0.35 && !s.still)) {
         _Ice.control(
           s,
           IceSlabStyle.quiet,
@@ -284,6 +290,7 @@ class DeepFreezeSkin extends Skin {
           SkinPart.outlinedButton ||
           SkinPart.textButton ||
           SkinPart.iconButton ||
+          SkinPart.trainQuiet ||
           SkinPart.row:
         // Nothing at rest over the label; only the press.
         break;
@@ -855,7 +862,7 @@ class _FrostPainter extends CustomPainter {
   bool shouldRepaint(_FrostPainter old) => old.p != p || old.palette != palette;
 }
 
-// A place switch: a pane of frost sweeps across the place arriving.
+// A place switch: the place being left freezes over; the new one thaws.
 class _FrostPane extends StatelessWidget {
   const _FrostPane({
     required this.t,
@@ -892,30 +899,31 @@ class _PanePainter extends CustomPainter {
   final DialPalette palette;
   final ui.Image outgoing;
 
-  static final Map<Size, IcePlaceSwitch> _runs = <Size, IcePlaceSwitch>{};
+  static final Map<Size, IcePageTransition> _runs = <Size, IcePageTransition>{};
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     _Ice.prepare(size, palette);
-    final IcePlaceSwitch run = _runs[size] ??= IcePlaceSwitch(_Ice.sheet(size));
-    // The place being left, ahead of the pane (the pane travels right to
-    // left, so ahead is to its left).
-    final double split = run.split(p);
-    canvas.save();
-    canvas.clipRect(Rect.fromLTRB(0, 0, split, size.height));
-    canvas.drawImageRect(
-      outgoing,
-      Rect.fromLTWH(
-        0,
-        0,
-        outgoing.width.toDouble(),
-        outgoing.height.toDouble(),
-      ),
-      Offset.zero & size,
-      Paint()..filterQuality = FilterQuality.medium,
+    final IcePageTransition run = _runs[size] ??= IcePageTransition(
+      _Ice.sheet(size),
+      seed: 29,
     );
-    canvas.restore();
+    // Frost closes in from the edges over the place being left; the place
+    // arriving is uncovered only under full frost, then thaws clear.
+    if (!IcePageTransition.showsNew(p)) {
+      canvas.drawImageRect(
+        outgoing,
+        Rect.fromLTWH(
+          0,
+          0,
+          outgoing.width.toDouble(),
+          outgoing.height.toDouble(),
+        ),
+        Offset.zero & size,
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+    }
     run.paint(canvas, _Ice.tones(palette), p);
   }
 
