@@ -54,6 +54,11 @@ import 'one_event_fixtures.dart';
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
+
+// A skin may set button labels in capitals.
+final Finder _hadThisButton = find.textContaining(
+  RegExp('^${HadThisWords.label}\$', caseSensitive: false),
+);
 final PenchantTheme _theme = PenchantTheme.byId(
   const String.fromEnvironment('RENDER_THEME'),
 );
@@ -215,7 +220,7 @@ class _SheetGround extends StatelessWidget {
 }
 
 Future<void> _tapDinner(WidgetTester t) async {
-  final Finder button = find.text(HadThisWords.label).last;
+  final Finder button = _hadThisButton.last;
   await _bringUp(t, button);
   await t.tap(button);
   for (int i = 0; i < 12; i++) {
@@ -377,7 +382,7 @@ void main() {
           brightness: brightness,
         );
         final Future<void> Function(String) shoot = _shooter(tester, frame);
-        final Finder button = find.text(HadThisWords.label).last;
+        final Finder button = _hadThisButton.last;
         await _bringUp(tester, button);
         int n = 0;
         Future<void> still() =>
