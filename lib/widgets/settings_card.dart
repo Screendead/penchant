@@ -170,7 +170,7 @@ class DialCard extends StatelessWidget {
       child: SkinChrome(
         part: SkinPart.card,
         radius: DialRadius.card,
-        interactive: false,
+        onTap: true,
         fill: theme.colorScheme.surfaceContainerLow,
         child: DecoratedBox(
           decoration: BoxDecoration(

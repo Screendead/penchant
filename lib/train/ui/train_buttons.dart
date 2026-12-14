@@ -150,6 +150,12 @@ class _TrainButtonState extends State<TrainButton> {
           child: InkWell(
             onTap: widget.onPressed,
             onHighlightChanged: (bool down) => setState(() => _down = down),
+            // The press is the label's colour, light, to the pill's own
+            // shape: the theme's grey over a dark pill hid the label.
+            customBorder: const StadiumBorder(),
+            overlayColor: WidgetStatePropertyAll<Color>(
+              ink.withValues(alpha: 0.12),
+            ),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: height, minWidth: height),
               child: Padding(

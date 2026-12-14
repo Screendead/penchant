@@ -30,7 +30,7 @@ class TrainCard extends StatelessWidget {
     return SkinChrome(
       part: SkinPart.card,
       radius: DialRadius.card,
-      interactive: false,
+      onTap: true,
       fill: hue?.wash ?? theme.colorScheme.surfaceContainerLow,
       child: DecoratedBox(
         decoration: BoxDecoration(

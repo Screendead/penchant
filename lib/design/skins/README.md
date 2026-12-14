@@ -34,6 +34,8 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `backdrop`, `veil` | a `SkinLayer` | Behind the shell's places and card pages; over the whole app. |
 | `pageTransitions`, `placeSwitch`, `placeReveal` | | Pushed routes that take the theme's transition (`DialPageRoute`); one place of the shell giving way to another; the same with a picture of the place being left (`ui.Image`, disposed by the engine), to reveal one over the other. |
 | `type` | a `SkinType` | Font families and capitals for labels. |
+| `undoBar(palette)` | | The undo bar's fill, ink and shape (`SkinBar`). Particles and overlays are clipped off the bar. |
+| `keepsInk(part)` | | A dressed part has no Material ink of its own (highlight, splash): the press is the skin's. Return true to keep it. |
 | `onOccasion`, `overlay`, `overlayAt` | `SkinOccasion`, `SkinFx` | App launch, this theme picked, an entry saved: particles, and a full-window `SkinOverlay`. `fx.where` (and `overlayAt`'s `SkinOccasionContext`) says where it happened, in global coordinates: `source` (the theme's tile; the control or sheet that saved) and `at` (the tap, when known); `origin` is whichever there is. `dial`, `logButton` and `placeBar` (together, `anchors`) are where those are showing. |
 | `paintDial` | `Canvas`, the rim's circle, palette, `time`, `still` | Over the Day Dial's face, under its beads, in the dial's units. |
 | `paintBead`, `paintHourArc` | centre, angle, radius, `HabitMark`, `DialColors`; start, sweep, track radius, half width, shares | Draw an entry's bead or a crowded hour's arc; return false to leave the app's. Above `paintDial`. Keep the habit's hue (`colors.habit(mark)`). |
@@ -114,7 +116,7 @@ class LavaSkin extends Skin {
   style from `filledIn(context, fill:, ink:)`, since a `backgroundColor` at the call site would fill the whole box.
 
 - **The app's own components** wrap themselves in `SkinChrome(part: ..., child: ...)`, which sits outside the
-  component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard`, Today's tally tiles, `CardRow`,
+  component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard` (cards answer a tap, not a drag, and not a press a dressed control inside them answered), Today's tally tiles, `CardRow`,
   `PillToggle`, Train chips, `CircleButton`, `TrainRoundButton`, `TrainButton`, the place bar and its buttons, the Log
   button, `TrainSheet`. A new component joins by wrapping itself the same way.
 - **One effect layer.** `SkinHost` sits in `MaterialApp.builder`. It owns the only ticker, made on first use: it runs

@@ -114,6 +114,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
   final TextTheme textTheme = dialTextTheme(p);
   final DialType dialType = DialType.colored(p.text, p.muted);
   final TextStyle label = textTheme.labelLarge!;
+  final SkinBar? bar = skin.undoBar(p);
 
   // A skin's backdrop lies under every pushed page.
   PageTransitionsBuilder grounded(PageTransitionsBuilder builder) =>
@@ -124,6 +125,10 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
   ButtonStyle within(ButtonStyle style, SkinPart part) => !skin.skins(part)
       ? style
       : style.copyWith(
+          overlayColor: skin.keepsInk(part)
+              ? null
+              : const WidgetStatePropertyAll<Color>(Colors.transparent),
+          splashFactory: skin.keepsInk(part) ? null : NoSplash.splashFactory,
           backgroundBuilder:
               (BuildContext context, Set<WidgetState> states, Widget? child) =>
                   SkinButtonChrome(
@@ -423,14 +428,14 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: p.text,
+      backgroundColor: bar?.fill ?? p.text,
       contentTextStyle: textTheme.bodyMedium!.copyWith(
-        color: p.bg,
+        color: bar?.ink ?? p.bg,
         fontWeight: FontWeight.w500,
         fontSize: 14,
       ),
-      actionTextColor: p.bg,
-      closeIconColor: p.bg,
+      actionTextColor: bar?.ink ?? p.bg,
+      closeIconColor: bar?.ink ?? p.bg,
       elevation: 0,
       insetPadding: const EdgeInsets.fromLTRB(
         DialSpace.m,
@@ -440,9 +445,11 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       ),
       // Half the pill height: a one-line bar is a pill, a longer one stays
       // rounded without clipping its text.
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DialSize.pillHeight / 2),
-      ),
+      shape:
+          bar?.shape ??
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DialSize.pillHeight / 2),
+          ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,

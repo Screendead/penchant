@@ -128,7 +128,7 @@ class TodaySession extends ConsumerWidget {
     return SkinChrome(
       part: SkinPart.card,
       radius: DialRadius.tile,
-      interactive: false,
+      onTap: true,
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
