@@ -201,8 +201,8 @@ class LavaSkin extends Skin {
     paintLavaBead(
       canvas,
       Offset(x, r.bottom - 0.5),
-      3 + 0.9 * lavaHash1(s.seed, 5),
-      hang: 1 + 2 * lavaHash1(s.seed, 6),
+      2.8 + 0.7 * lavaHash1(s.seed, 5),
+      hang: 0.5 + lavaHash1(s.seed, 6),
       heat: s.part == SkinPart.filledButton ? 0.86 : 0.72,
     );
   }
