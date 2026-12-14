@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/abyss/abyss_backdrop.dart';
 import 'package:tracker/design/skin_art/abyss/abyss_chrome.dart';
 import 'package:tracker/design/skin_art/abyss/abyss_dial_rim.dart';
@@ -89,6 +90,8 @@ class AbyssSkin extends Skin {
     SkinPart.sheet,
     SkinPart.dial,
     SkinPart.chip,
+    SkinPart.textButton,
+    SkinPart.iconButton,
   };
 
   @override
@@ -291,6 +294,16 @@ class AbyssSkin extends Skin {
         );
       case SkinPart.chip:
         if (s.selected) AbyssChrome.glowEdge(canvas, s.rrect, 0.55 + 0.35 * p);
+      case SkinPart.textButton || SkinPart.iconButton:
+        // Nothing at rest; a press lights a pool inside the control's shape.
+        if (p > 0 && !s.disabled) {
+          AbyssChrome.glowOval(
+            canvas,
+            s.rect.inflate(s.rect.shortestSide * 0.1),
+            AbyssPalette.glow,
+            0.34 * p,
+          );
+        }
       case SkinPart.sheet:
         AbyssChrome.sheetEdge(canvas, s.rect, s.radius, s.time);
       case SkinPart.outlinedButton || SkinPart.trainOutline:
@@ -520,6 +533,7 @@ class AbyssSkin extends Skin {
 
   static Offset _logAt(Size screen, [SkinOccasionContext? where]) =>
       where?.origin ??
+      where?.logButton?.center ??
       AbyssLive.logAt ??
       Offset(screen.width / 2, screen.height - 64);
 
@@ -596,9 +610,11 @@ class AbyssSkin extends Skin {
   @override
   SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
       switch (occasion) {
-        SkinOccasion.launch => const _LightsOn(),
+        SkinOccasion.launch => _LightsOn(where),
         SkinOccasion.themeChosen => const _Flood(),
-        SkinOccasion.entrySaved => _BloomFlash(where.origin ?? AbyssLive.logAt),
+        SkinOccasion.entrySaved => _BloomFlash(
+          where.origin ?? where.logButton?.center ?? AbyssLive.logAt,
+        ),
       };
 
   // ---- The Day Dial -------------------------------------------------------
@@ -663,8 +679,18 @@ class _Veil extends SkinLayer {
 
 // ---- Transitions ------------------------------------------------------------
 
+// The back swipe on iOS is the app's own builder's; Abyss's sink and rise
+// play inside it, and stand aside while a swipe drags the page.
 class _SinkAndRise extends PageTransitionsBuilder {
   const _SinkAndRise();
+
+  static const DialPageTransitionsBuilder _plain = DialPageTransitionsBuilder();
+  static const DialPageTransitionsBuilder _swipe = DialPageTransitionsBuilder(
+    backGesture: true,
+  );
+
+  @override
+  Duration get transitionDuration => AbyssTransitions.pageDuration;
 
   @override
   Widget buildTransitions<T>(
@@ -673,16 +699,29 @@ class _SinkAndRise extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => _Posed(
-    t: secondaryAnimation,
-    pose: AbyssTransitions.pageOld,
-    child: _Posed(
-      t: animation,
-      pose: AbyssTransitions.pageNew,
-      ripple: true,
-      child: child,
-    ),
-  );
+  ) {
+    final bool play =
+        !MediaQuery.disableAnimationsOf(context) && !route.popGestureInProgress;
+    return (Theme.of(context).platform == TargetPlatform.iOS ? _swipe : _plain)
+        .buildTransitions<T>(
+          route,
+          context,
+          animation,
+          secondaryAnimation,
+          play
+              ? _Posed(
+                  t: secondaryAnimation,
+                  pose: AbyssTransitions.pageOld,
+                  child: _Posed(
+                    t: animation,
+                    pose: AbyssTransitions.pageNew,
+                    ripple: true,
+                    child: child,
+                  ),
+                )
+              : child,
+        );
+  }
 }
 
 class _Posed extends AnimatedWidget {
@@ -848,35 +887,48 @@ class _OutgoingPainter extends CustomPainter {
 // Launch: dark, then the lights come on one by one: the dial, the cards, the
 // Log button and the bar, each catching where Today keeps it.
 class _LightsOn extends SkinOverlay {
-  const _LightsOn();
+  const _LightsOn(this.where);
+
+  final SkinOccasionContext where;
 
   @override
   Duration get duration => AbyssLaunch.duration;
 
-  @override
-  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+  // The dial, then the cards between it and the bar, the Log button and the
+  // bar, where they are; a fixed guess at Today only where the engine has
+  // none.
+  List<Rect> _anchors(Size size) {
     final double w = size.width, h = size.height;
-    AbyssLaunch.paint(canvas, size, t, <Rect>[
-      Rect.fromCenter(
-        center: Offset(w / 2, h * 0.3),
-        width: w * 0.7,
-        height: w * 0.7,
-      ),
-      Rect.fromCenter(
-        center: Offset(w / 2, h * 0.6),
-        width: w * 0.9,
-        height: h * 0.12,
-      ),
-      Rect.fromCenter(
-        center: Offset(w / 2, h * 0.76),
-        width: w * 0.9,
-        height: h * 0.14,
-      ),
-      Rect.fromCenter(center: Offset(w * 0.1, h * 0.08), width: 44, height: 44),
-      Rect.fromCenter(center: Offset(w / 2, h - 64), width: 60, height: 60),
-      Rect.fromLTWH(0, h - 96, w, 96),
-    ]);
+    final Rect dial =
+        where.dial ??
+        Rect.fromCenter(
+          center: Offset(w / 2, h * 0.3),
+          width: w * 0.7,
+          height: w * 0.7,
+        );
+    final Rect bar = where.placeBar ?? Rect.fromLTWH(0, h - 96, w, 96);
+    final Rect log =
+        where.logButton ??
+        Rect.fromCenter(
+          center: Offset(w / 2, bar.top + 30),
+          width: 56,
+          height: 56,
+        );
+    final double top = dial.bottom + 8, bottom = bar.top - 8;
+    return <Rect>[
+      dial,
+      if (bottom - top > 60) ...<Rect>[
+        Rect.fromLTRB(16, top, w - 16, (top + bottom) / 2),
+        Rect.fromLTRB(16, (top + bottom) / 2, w - 16, bottom),
+      ],
+      log,
+      bar,
+    ];
   }
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
+      AbyssLaunch.paint(canvas, size, t, _anchors(size));
 }
 
 // Picking Abyss: a waterline sweeps down with a refracting edge, the deep
