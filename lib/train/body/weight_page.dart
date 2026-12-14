@@ -402,7 +402,7 @@ class WeightChart extends StatelessWidget {
     ];
     final double low = ys.reduce(math.min);
     final double high = ys.reduce(math.max);
-    final double step = _niceStep(math.max(high - low, 1) / 3);
+    final double step = chartStep(math.max(high - low, 1) / 3);
     final double minY = (low / step).floor() * step;
     final double maxY = math.max((high / step).ceil() * step, minY + step);
 
@@ -553,16 +553,6 @@ class WeightChart extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static double _niceStep(double raw) {
-    final double magnitude = math
-        .pow(10, (math.log(raw) / math.ln10).floor())
-        .toDouble();
-    for (final double m in <double>[1, 2, 5, 10]) {
-      if (m * magnitude >= raw) return m * magnitude;
-    }
-    return 10 * magnitude;
   }
 }
 

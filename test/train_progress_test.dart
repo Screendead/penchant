@@ -344,9 +344,41 @@ void main() {
       );
       expect(some[0].values, <double>[2, 1]);
       expect(some[1].values, <double>[80, 40]);
-      expect(some[2].values, <double>[10, 12.5]);
+      // Each session's estimate: 10 x 10 and 12.5 x 10 by Epley.
+      expect(some[2].values[0], closeTo(13.33, 0.01));
+      expect(some[2].values[1], closeTo(16.67, 0.01));
       expect(some[2].now, '12.5 kg');
       expect(some[2].change, 'up 2.5 kg in 1 week');
+    });
+
+    test('at a load that has not moved, the trend tells the reps', () {
+      List<Trend> trends(List<int> reps) => progressTrends(
+        <SessionLog>[
+          for (final (int i, int r) in reps.indexed)
+            _log(
+              id: 'r$i',
+              day: DateTime(2026, 11, 2 + 7 * i),
+              results: <SetLog>[
+                SetLog(step: 0, reps: r, kg: 16),
+                SetLog(step: 0, reps: r - 2, kg: 16),
+                // A lighter set with more reps is not the top load's reps.
+                SetLog(step: 0, reps: r + 4, kg: 12),
+              ],
+            ),
+        ],
+        _day,
+        pounds: false,
+        nameOf: (String id) => id,
+      );
+      final Trend up = trends(<int>[8, 9, 10, 12]).last;
+      expect(up.now, '16 kg');
+      expect(up.change, 'reps up from 8 to 12 in 3 weeks');
+      expect(up.values.first, lessThan(up.values.last));
+      expect(
+        trends(<int>[10, 9]).last.change,
+        'reps down from 10 to 9 in 1 week',
+      );
+      expect(trends(<int>[10, 10]).last.change, 'level over 1 week');
     });
 
     test('a skipped session adds nothing to the totals', () {
@@ -357,6 +389,98 @@ void main() {
         ]),
         (sessions: 1, minutes: 40),
       );
+    });
+  });
+
+  group('a lift over months', () {
+    test('Epley reads sets of 1 to 15 reps with a load, nothing else', () {
+      expect(estimatedMax(16, 12), closeTo(22.4, 1e-9));
+      expect(estimatedMax(100, 1), closeTo(103.33, 0.01));
+      expect(estimatedMax(16, 15), closeTo(24, 1e-9));
+      expect(estimatedMax(16, 16), isNull);
+      expect(estimatedMax(16, 0), isNull);
+      expect(estimatedMax(0, 10), isNull);
+    });
+
+    test('each session gives its best set; bodyweight, timed, skipped and '
+        'stray sets are left out', () {
+      final List<LiftSession> squat = liftHistory(<SessionLog>[
+        _log(
+          id: 'b',
+          day: DateTime(2026, 12, 2),
+          results: const <SetLog>[
+            SetLog(step: 0, reps: 12, kg: 16),
+            SetLog(step: 0, reps: 6, kg: 20),
+            // Past the estimate's reach: counted as a set, never the best.
+            SetLog(step: 0, reps: 25, kg: 16),
+            SetLog(step: 1, reps: 12),
+            SetLog(step: 0, seconds: 40),
+            SetLog(step: 9, reps: 10, kg: 30),
+          ],
+        ),
+        _log(
+          id: 's',
+          day: DateTime(2026, 11, 30),
+          outcome: SessionOutcome.skipped,
+          results: const <SetLog>[SetLog(step: 0, reps: 10, kg: 40)],
+        ),
+        _log(
+          id: 'a',
+          day: DateTime(2026, 11, 25),
+          results: const <SetLog>[SetLog(step: 0, reps: 8, kg: 16)],
+        ),
+        _log(id: 'p', day: DateTime(2026, 11, 26)),
+      ], 'goblet-squat-db');
+      expect(
+        <String>[for (final LiftSession s in squat) s.log.id],
+        <String>['a', 'b'],
+      );
+      final LiftSession b = squat.last;
+      // 20 x 6 (24) outranks 16 x 12 (22.4).
+      expect(b.best.kg, 20);
+      expect(b.best.reps, 6);
+      expect(b.estimate, closeTo(24, 1e-9));
+      expect(b.sets, 3);
+      expect(b.topKg, 20);
+      expect(b.topReps, 6);
+      expect(liftHistory(<SessionLog>[_log()], 'push-up'), isEmpty);
+    });
+
+    test('a session of only long sets has no estimate and plots its load', () {
+      final LiftSession s = liftHistory(<SessionLog>[
+        _log(results: const <SetLog>[SetLog(step: 0, reps: 20, kg: 8)]),
+      ], 'goblet-squat-db').single;
+      expect(s.estimate, isNull);
+      expect(s.strength, 8);
+      expect(liftSummary(<LiftSession>[s, s]), isNull);
+    });
+
+    test('the summary runs from the first estimate to the last', () {
+      final List<LiftSession> squat = liftHistory(<SessionLog>[
+        for (final (int i, int reps) in <int>[8, 10, 12].indexed)
+          _log(
+            id: 'w$i',
+            day: DateTime(2026, 8, 31 + 49 * i),
+            results: <SetLog>[SetLog(step: 0, reps: reps, kg: 16)],
+          ),
+      ], 'goblet-squat-db');
+      // 16 x 8 is 20.27, 16 x 12 is 22.4: up 11 % over 14 weeks.
+      expect(
+        liftSummary(squat),
+        'Up 11 % in 14 weeks: 16 kg × 8 to 16 kg × 12',
+      );
+      expect(
+        liftSummary(squat, pounds: true),
+        'Up 11 % in 14 weeks: 35.5 lb × 8 to 35.5 lb × 12',
+      );
+      expect(liftSummary(squat.take(1).toList()), isNull);
+    });
+
+    test('an estimate reads to the half kilogram or the whole pound', () {
+      expect(estimateNumber(22.4), '22.5');
+      expect(estimateNumber(20.27), '20.5');
+      expect(estimateNumber(20.2), '20');
+      expect(estimateNumber(22.4, pounds: true), '49');
     });
   });
 

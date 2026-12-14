@@ -17,6 +17,7 @@ import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/programme.dart';
 import 'package:tracker/train/photos/body_photos_page.dart';
+import 'package:tracker/train/progress/lift_page.dart';
 import 'package:tracker/train/progress/progress_data.dart';
 import 'package:tracker/train/progress/session_chart.dart';
 import 'package:tracker/train/progress/session_detail_page.dart';
@@ -77,6 +78,13 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
     MaterialPageRoute<void>(
       settings: const RouteSettings(name: RewardsPage.route),
       builder: (BuildContext context) => RewardsPage(today: today),
+    ),
+  );
+
+  void _openLift(String variant, String name) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: LiftPage.route),
+      builder: (BuildContext context) => LiftPage(variant: variant, name: name),
     ),
   );
 
@@ -244,7 +252,13 @@ class _ProgressPlaceState extends ConsumerState<ProgressPlace> {
                   child: TrainRows(
                     inset: 0,
                     children: <Widget>[
-                      for (final Trend t in trends) _TrendRow(t),
+                      for (final Trend t in trends)
+                        _TrendRow(
+                          t,
+                          onTap: t.variant == null
+                              ? null
+                              : () => _openLift(t.variant!, t.name),
+                        ),
                     ],
                   ),
                 ),
@@ -430,9 +444,12 @@ class _StandingState extends State<_Standing> {
 }
 
 class _TrendRow extends StatelessWidget {
-  const _TrendRow(this.trend);
+  const _TrendRow(this.trend, {this.onTap});
 
   final Trend trend;
+
+  /// Opens the exercise's page, for a load trend.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -455,39 +472,55 @@ class _TrendRow extends StatelessWidget {
       textAlign: TextAlign.right,
       style: _label(context).copyWith(fontWeight: FontWeight.w700),
     );
+    final List<Widget> chevron = onTap == null
+        ? const <Widget>[]
+        : <Widget>[
+            const SizedBox(width: 6),
+            StrokeIcon(
+              DialGlyph.right,
+              size: 18,
+              color: DialColors.of(context).muted,
+            ),
+          ];
+    final Widget row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: _largeText(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                words,
+                const SizedBox(height: 6),
+                Row(
+                  children: <Widget>[
+                    line,
+                    const SizedBox(width: 12),
+                    Expanded(child: now),
+                    ...chevron,
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: <Widget>[
+                Expanded(child: words),
+                const SizedBox(width: 10),
+                line,
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 66),
+                  child: now,
+                ),
+                ...chevron,
+              ],
+            ),
+    );
     return Semantics(
-      label: '${trend.name}: ${trend.now}, ${trend.change}',
+      button: onTap != null,
+      label:
+          '${trend.name}: ${trend.now}, ${trend.change}'
+          '${onTap == null ? '' : '. Opens its page'}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: _largeText(context)
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  words,
-                  const SizedBox(height: 6),
-                  Row(
-                    children: <Widget>[
-                      line,
-                      const SizedBox(width: 12),
-                      Expanded(child: now),
-                    ],
-                  ),
-                ],
-              )
-            : Row(
-                children: <Widget>[
-                  Expanded(child: words),
-                  const SizedBox(width: 10),
-                  line,
-                  const SizedBox(width: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 66),
-                    child: now,
-                  ),
-                ],
-              ),
-      ),
+      child: onTap == null ? row : InkWell(onTap: onTap, child: row),
     );
   }
 }

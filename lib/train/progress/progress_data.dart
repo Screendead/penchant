@@ -48,10 +48,14 @@ class Trend {
     required this.now,
     required this.change,
     required this.values,
+    this.variant,
   });
 
   final TrendKind kind;
   final String name;
+
+  /// The exercise's menu id, for a load trend; its page opens from the row.
+  final String? variant;
 
   /// The latest value, with its unit: "3", "118 min", "15 kg".
   final String now;
@@ -79,7 +83,8 @@ String _moved(num now, num before, String Function(num) words) => now == before
 /// week since the first log (the last [trendWeeks], this week left out as
 /// unfinished), once there are two such weeks; and the top load of each
 /// session for the [trendLifts] exercises logged in the most sessions, once
-/// an exercise has two. [nameOf] names a menu id.
+/// an exercise has two, drawn as each session's strength estimate and told
+/// in reps when the load has not moved. [nameOf] names a menu id.
 List<Trend> progressTrends(
   List<SessionLog> logs,
   DateTime today, {
@@ -135,65 +140,189 @@ List<Trend> progressTrends(
       );
   }
 
-  // Each exercise's heaviest set of each session, oldest first.
-  final Map<String, List<({DateTime day, double kg})>> tops =
-      <String, List<({DateTime day, double kg})>>{};
-  for (final SessionLog l in done) {
-    final List<StepSpec> steps = l.served?.spec.steps ?? const <StepSpec>[];
-    final Map<String, double> here = <String, double>{};
-    for (final SetLog r in l.results) {
-      final double? kg = r.kg;
-      if (r.step >= steps.length || kg == null || kg <= 0) continue;
-      if ((r.reps ?? 0) <= 0) continue;
-      final String variant = steps[r.step].variant;
-      here[variant] = math.max(here[variant] ?? 0, kg);
-    }
-    for (final MapEntry<String, double> e in here.entries) {
-      (tops[e.key] ??= <({DateTime day, double kg})>[]).add((
-        day: doneDay(l),
-        kg: e.value,
-      ));
-    }
-  }
-  final List<MapEntry<String, List<({DateTime day, double kg})>>> lifts =
-      <MapEntry<String, List<({DateTime day, double kg})>>>[
-        for (final MapEntry<String, List<({DateTime day, double kg})>> e
-            in tops.entries)
-          if (e.value.length >= 2) e,
+  final List<({String variant, List<LiftSession> sessions})> lifts =
+      <({String variant, List<LiftSession> sessions})>[
+        for (final MapEntry<String, List<LiftSession>> e in liftSessions(
+          done,
+        ).entries)
+          if (e.value.length >= 2) (variant: e.key, sessions: e.value),
       ]..sort((a, b) {
-        final int byCount = b.value.length.compareTo(a.value.length);
+        final int byCount = b.sessions.length.compareTo(a.sessions.length);
         return byCount != 0
             ? byCount
-            : b.value.last.day.compareTo(a.value.last.day);
+            : b.sessions.last.day.compareTo(a.sessions.last.day);
       });
   final String unit = loadUnit(pounds: pounds);
-  for (final MapEntry<String, List<({DateTime day, double kg})>> e
-      in lifts.take(trendLifts)) {
-    final List<({DateTime day, double kg})> all = e.value;
-    final List<({DateTime day, double kg})> shown = all.length > trendSessions
+  for (final ({String variant, List<LiftSession> sessions}) lift in lifts.take(
+    trendLifts,
+  )) {
+    final List<LiftSession> all = lift.sessions;
+    final List<LiftSession> shown = all.length > trendSessions
         ? all.sublist(all.length - trendSessions)
         : all;
-    final double first = shownLoad(shown.first.kg, pounds: pounds);
-    final double last = shownLoad(shown.last.kg, pounds: pounds);
+    final double first = shownLoad(shown.first.topKg, pounds: pounds);
+    final double last = shownLoad(shown.last.topKg, pounds: pounds);
     final int weeks = (daysBetween(shown.first.day, shown.last.day) / 7)
         .round();
     final String span = weeks < 1
         ? '${shown.length} sessions'
         : '$weeks ${pluralWord(weeks, one: 'week', other: 'weeks')}';
+    final int repsBefore = shown.first.topReps;
+    final int repsNow = shown.last.topReps;
     out.add(
       Trend(
         kind: TrendKind.load,
-        name: nameOf(e.key),
-        now: loadWords(shown.last.kg, pounds: pounds),
-        change: last == first
-            ? 'level over $span'
-            : '${last > first ? 'up' : 'down'} '
-                  '${weightNumber((last - first).abs())} $unit in $span',
-        values: <double>[for (final s in shown) s.kg],
+        name: nameOf(lift.variant),
+        variant: lift.variant,
+        now: loadWords(shown.last.topKg, pounds: pounds),
+        change: last != first
+            ? '${last > first ? 'up' : 'down'} '
+                  '${weightNumber((last - first).abs())} $unit in $span'
+            // At a fixed weight the reps are what move.
+            : repsNow != repsBefore
+            ? 'reps ${repsNow > repsBefore ? 'up' : 'down'} from '
+                  '$repsBefore to $repsNow in $span'
+            : 'level over $span',
+        values: <double>[for (final LiftSession s in shown) s.strength],
       ),
     );
   }
   return out;
+}
+
+/// Most reps in a set the strength estimate reads. Past about 15 a set is
+/// endurance more than strength, and the rule stops holding
+/// (docs/fitness/evidence.md, Strength: reps, reported RIR and load).
+const int estimateMaxReps = 15;
+
+/// The Epley estimate of the most that could be lifted once, from a set of
+/// [reps] at [kg]: kg x (1 + reps / 30). Around 8 to 12 reps that is about
+/// 2 % of the one-rep max a rep, as the evidence file has it. Null outside 1
+/// to [estimateMaxReps] reps or with no load.
+double? estimatedMax(double kg, int reps) =>
+    kg <= 0 || reps < 1 || reps > estimateMaxReps ? null : kg * (1 + reps / 30);
+
+/// One session of one exercise, as its page shows it.
+class LiftSession {
+  const LiftSession({
+    required this.log,
+    required this.day,
+    required this.best,
+    required this.estimate,
+    required this.sets,
+    required this.topKg,
+    required this.topReps,
+  });
+
+  final SessionLog log;
+  final DateTime day;
+
+  /// The set with the highest [estimate]; with none in reach of the
+  /// estimate, the heaviest set with the most reps.
+  final SetLog best;
+
+  /// [estimatedMax] of [best]; null when no set was of 1 to
+  /// [estimateMaxReps] reps.
+  final double? estimate;
+
+  /// Loaded sets of this exercise logged in the session.
+  final int sets;
+
+  /// The heaviest load, and the most reps done at it.
+  final double topKg;
+  final int topReps;
+
+  /// What a line of this exercise plots: the estimate, else the top load.
+  double get strength => estimate ?? topKg;
+}
+
+/// Each exercise's sessions, oldest first: every loaded set (a load and at
+/// least one rep) of every session not skipped, by the menu id of the step
+/// it was logged against. Bodyweight and timed sets have no load and are
+/// left out, as is a set whose step the served session does not have.
+Map<String, List<LiftSession>> liftSessions(List<SessionLog> logs) {
+  final List<SessionLog> done = <SessionLog>[
+    for (final SessionLog l in logs)
+      if (l.outcome != SessionOutcome.skipped) l,
+  ]..sort((SessionLog a, SessionLog b) => doneDay(a).compareTo(doneDay(b)));
+  final Map<String, List<LiftSession>> out = <String, List<LiftSession>>{};
+  for (final SessionLog l in done) {
+    final List<StepSpec> steps = l.served?.spec.steps ?? const <StepSpec>[];
+    final Map<String, List<SetLog>> here = <String, List<SetLog>>{};
+    for (final SetLog r in l.results) {
+      final double? kg = r.kg;
+      if (r.step >= steps.length || kg == null || kg <= 0) continue;
+      if ((r.reps ?? 0) <= 0) continue;
+      (here[steps[r.step].variant] ??= <SetLog>[]).add(r);
+    }
+    for (final MapEntry<String, List<SetLog>> e in here.entries) {
+      (out[e.key] ??= <LiftSession>[]).add(_liftSession(l, e.value));
+    }
+  }
+  return out;
+}
+
+/// [variant]'s sessions, oldest first ([liftSessions]).
+List<LiftSession> liftHistory(List<SessionLog> logs, String variant) =>
+    liftSessions(logs)[variant] ?? const <LiftSession>[];
+
+LiftSession _liftSession(SessionLog log, List<SetLog> sets) {
+  SetLog heaviest = sets.first;
+  SetLog? best;
+  double? estimate;
+  for (final SetLog s in sets) {
+    final double kg = s.kg!;
+    final int reps = s.reps!;
+    if (kg > heaviest.kg! || (kg == heaviest.kg! && reps > heaviest.reps!)) {
+      heaviest = s;
+    }
+    final double? e = estimatedMax(kg, reps);
+    if (e != null && (estimate == null || e > estimate)) {
+      estimate = e;
+      best = s;
+    }
+  }
+  return LiftSession(
+    log: log,
+    day: doneDay(log),
+    best: best ?? heaviest,
+    estimate: estimate,
+    sets: sets.length,
+    topKg: heaviest.kg!,
+    topReps: heaviest.reps!,
+  );
+}
+
+/// An estimate as the person reads it: to the half kilogram or the whole
+/// pound, without the unit. The estimate is not good to more.
+String estimateNumber(double kg, {bool pounds = false}) => weightNumber(
+  pounds ? (kg / kgPerPound).roundToDouble() : (kg * 2).round() / 2,
+);
+
+/// "16 kg × 12".
+String setWords(SetLog set, {bool pounds = false}) =>
+    '${loadWords(set.kg ?? 0, pounds: pounds)} × ${set.reps ?? 0}';
+
+/// How the estimate moved from the first to the last of [sessions] (oldest
+/// first, each with an estimate): "Up 9 % in 14 weeks: 16 kg × 8 to
+/// 16 kg × 12". Null with fewer than two.
+String? liftSummary(List<LiftSession> sessions, {bool pounds = false}) {
+  final List<LiftSession> read = <LiftSession>[
+    for (final LiftSession s in sessions)
+      if (s.estimate != null) s,
+  ];
+  if (read.length < 2) return null;
+  final LiftSession first = read.first;
+  final LiftSession last = read.last;
+  final int weeks = (daysBetween(first.day, last.day) / 7).round();
+  final String span = weeks < 1
+      ? '${read.length} sessions'
+      : '$weeks ${pluralWord(weeks, one: 'week', other: 'weeks')}';
+  final int pct = ((last.estimate! / first.estimate! - 1) * 100).round();
+  final String from = setWords(first.best, pounds: pounds);
+  final String to = setWords(last.best, pounds: pounds);
+  if (pct == 0) return 'Level over $span: $from to $to';
+  return '${pct > 0 ? 'Up' : 'Down'} ${pct.abs()} % in $span: $from to $to';
 }
 
 /// One row of the history: a logged session, or one the ledger holds that
