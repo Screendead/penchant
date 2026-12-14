@@ -22,7 +22,8 @@ final OnePerBrightness<Picture> _rings = OnePerBrightness<Picture>(
 /// [angle] is the pointer's, in radians clockwise from the top (midnight),
 /// with [reading] lettered beside it; null draws no pointer. The reading is
 /// kept inside [bounds] (the screen) where given, dropping under the pointer
-/// when it has to move in. [draw] sweeps the ring in from the top.
+/// when it has to move in. [draw] sweeps the ring in from the top. Without
+/// [quarters] no centre lines cross it (the dial letters its hours there).
 void paintBlueprintProtractor(
   Canvas c,
   Offset centre,
@@ -32,6 +33,7 @@ void paintBlueprintProtractor(
   double? angle,
   String? reading,
   Rect? bounds,
+  bool quarters = true,
 }) {
   if (draw <= 0) {
     return;
@@ -39,8 +41,8 @@ void paintBlueprintProtractor(
   if (draw >= 1) {
     final Picture ring = _rings.get(
       ink.brightness,
-      radius.round(),
-      () => _record(radius, ink),
+      Object.hash(radius.round(), quarters),
+      () => _record(radius, ink, quarters),
     );
     c.save();
     c.translate(centre.dx, centre.dy);
@@ -49,7 +51,7 @@ void paintBlueprintProtractor(
   } else {
     c.save();
     c.translate(centre.dx, centre.dy);
-    _ring(c, radius, ink, draw);
+    _ring(c, radius, ink, draw, quarters);
     c.restore();
   }
   if (angle != null) {
@@ -66,15 +68,21 @@ void paintBlueprintProtractor(
   }
 }
 
-Picture _record(double radius, BlueprintInk ink) {
+Picture _record(double radius, BlueprintInk ink, bool quarters) {
   final PictureRecorder rec = PictureRecorder();
-  _ring(Canvas(rec), radius, ink, 1);
+  _ring(Canvas(rec), radius, ink, 1, quarters);
   return rec.endRecording();
 }
 
 Offset _polar(double r, double a) => Offset(r * math.sin(a), -r * math.cos(a));
 
-void _ring(Canvas c, double radius, BlueprintInk ink, double draw) {
+void _ring(
+  Canvas c,
+  double radius,
+  BlueprintInk ink,
+  double draw,
+  bool quarters,
+) {
   final double outer = radius + blueprintProtractorBand;
   final double sweep = 2 * math.pi * easeOutCubic(draw);
   final Paint edge = strokePaint(ink.line, 1.0);
@@ -127,7 +135,7 @@ void _ring(Canvas c, double radius, BlueprintInk ink, double draw) {
     c.restore();
   }
   // Centre lines through the quarters, overrunning the band.
-  final double cl = span(draw, 0.6, 1);
+  final double cl = quarters ? span(draw, 0.6, 1) : 0;
   if (cl > 0) {
     final Paint p = strokePaint(
       ink.lineSoft.withValues(alpha: 0.8),

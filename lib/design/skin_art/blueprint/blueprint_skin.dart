@@ -81,9 +81,6 @@ class BlueprintSkin extends Skin {
   @override
   Duration get placeSwitchDuration => const Duration(milliseconds: 380);
 
-  @override
-  SkinType get type => const SkinType(upperCaseLabels: true);
-
   /// How far down a control is: in at once, out over a beat after a tap.
   static double depth(SkinSurface s) {
     final double t = s.sincePress;
@@ -312,12 +309,12 @@ class BlueprintSkin extends Skin {
     SkinOccasion.entrySaved => _StampOver(_stampDate()),
   };
 
-  // The rim as a protractor, and its diameter dimensioned over the crown.
+  // The rim as a protractor: a degree scale round the outside of the dial.
   @override
   void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
     final BlueprintInk ink = _ink(palette);
     final double r = disc.width / 2;
-    paintBlueprintProtractor(canvas, disc.center, r, ink);
+    paintBlueprintProtractor(canvas, disc.center, r, ink, quarters: false);
   }
 }
 
