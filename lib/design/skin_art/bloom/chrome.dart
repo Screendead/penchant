@@ -22,6 +22,10 @@ abstract final class BloomMetrics {
   static const double vineReach = 9;
   // How far the Log button's leaf rosette reaches past its disc.
   static const double logRosette = 10;
+  // A petal bead's extent against the round bead's radius r it stands for
+  // (same area): this many r long along its hour's spoke, and this wide.
+  static const double petalBeadLength = 2.59;
+  static const double petalBeadWidth = 1.62;
   // The wreath's stem, in Day Dial face units (DialFace.side 320): outside
   // the disc's rim (124), inside the hour numerals (152).
   static const double wreathRadius = 133;
@@ -464,8 +468,8 @@ void paintBloomGrabber(Canvas canvas, Offset centre, BloomInks ink) {
 
 // A habit's entry on the Day Dial as a petal in the habit's colour, lying on
 // its hour and pointing out from the hub. Its area matches the round bead of
-// [beadRadius] it stands for. [style] follows HabitMark: 0 filled, 1 ring,
-// 2 dotted ring.
+// [beadRadius] it stands for (BloomMetrics.petalBeadLength and Width give
+// its extent). [style] follows HabitMark: 0 filled, 1 ring, 2 dotted ring.
 void paintPetalBead(
   Canvas canvas,
   Offset at,
@@ -476,7 +480,7 @@ void paintPetalBead(
   Color ground, {
   int style = 0,
 }) {
-  final double len = beadRadius * 3.0;
+  final double len = beadRadius * BloomMetrics.petalBeadLength;
   final Paint f = BloomPaints.fill..style = PaintingStyle.fill;
   canvas
     ..save()
@@ -532,3 +536,82 @@ final Float32List _petalDots = () {
   }
   return out;
 }();
+
+// A busy hour's arc (HourArc) as one long petal lying along the dial: pointed
+// at both ends, fullest just past its middle, split across its length into
+// each habit's share in that habit's colour, a midrib down its centre.
+// [shares] are (count, fill, rim) in the arc's order.
+void paintPetalArc(
+  Canvas canvas,
+  Offset centre,
+  double radius,
+  double start,
+  double sweep,
+  double halfWidth,
+  List<(int, Color, Color)> shares,
+) {
+  if (shares.isEmpty || sweep <= 0) return;
+  const int n = 32;
+  double half(double u) =>
+      halfWidth *
+      math.pow(math.sin(math.pi * u), 0.55).toDouble() *
+      (0.85 + 0.3 * u * (1 - u) * 2);
+  final Path outline = Path();
+  for (int i = 0; i <= n; i++) {
+    final double u = i / n;
+    final Offset q = centre + polar(start + sweep * u, radius + half(u));
+    i == 0 ? outline.moveTo(q.dx, q.dy) : outline.lineTo(q.dx, q.dy);
+  }
+  for (int i = n; i >= 0; i--) {
+    final double u = i / n;
+    final Offset q = centre + polar(start + sweep * u, radius - half(u));
+    outline.lineTo(q.dx, q.dy);
+  }
+  outline.close();
+  final int total = shares.fold(0, (int a, (int, Color, Color) s) => a + s.$1);
+  final Paint f = BloomPaints.fill..style = PaintingStyle.fill;
+  canvas
+    ..save()
+    ..clipPath(outline);
+  final Rect wedge = Rect.fromCircle(
+    center: centre,
+    radius: radius + halfWidth * 2,
+  );
+  double at = start;
+  for (final (int count, Color fill, Color _) in shares) {
+    final double part = sweep * count / total;
+    f.color = fill;
+    canvas.drawArc(wedge, at, part + 0.002, true, f);
+    at += part;
+  }
+  canvas.restore();
+  final Color rim = shares.first.$3;
+  canvas.drawPath(
+    outline,
+    BloomPaints.stroke
+      ..strokeWidth = 1.1
+      ..color = rim,
+  );
+  at = start;
+  for (final (int count, Color _, Color seam) in shares.take(
+    shares.length - 1,
+  )) {
+    at += sweep * count / total;
+    canvas.drawLine(
+      centre + polar(at, radius - halfWidth),
+      centre + polar(at, radius + halfWidth),
+      BloomPaints.stroke
+        ..strokeWidth = 1
+        ..color = seam,
+    );
+  }
+  canvas.drawArc(
+    Rect.fromCircle(center: centre, radius: radius),
+    start + sweep * 0.08,
+    sweep * 0.84,
+    false,
+    BloomPaints.stroke
+      ..strokeWidth = 0.7
+      ..color = rim.withValues(alpha: 0.45),
+  );
+}

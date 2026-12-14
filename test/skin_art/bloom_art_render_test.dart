@@ -431,6 +431,31 @@ class _Mock {
           );
       }
     }
+    // A busy hour as one arc, with its count.
+    if (bloom) {
+      paintPetalArc(
+        c,
+        o,
+        DialFace.tracks[0],
+        dialAngle(1322),
+        dialAngle(1378) - dialAngle(1322),
+        6.5,
+        <(int, Color, Color)>[
+          (2, p.data[2], p.dataRim[2]),
+          (1, p.data[1], p.dataRim[1]),
+        ],
+      );
+      _text(
+        c,
+        '3',
+        o + dialPoint(dialAngle(1350), DialFace.tracks[0] - 15),
+        size: 11,
+        weight: FontWeight.w700,
+        color: p.text,
+        family: DialFonts.mono,
+        anchor: 0.5,
+      );
+    }
     // Hub and hand.
     final double hand = dialAngle(554);
     c.drawLine(
@@ -1029,6 +1054,14 @@ void main() {
       _screen,
       2,
       (Canvas c) => back.paint(c, _screen, 20, _bloom.bg),
+    );
+    // Unprepared: the backdrop makes its images synchronously.
+    final BloomBackdrop cold = BloomBackdrop();
+    await _png(
+      'backdrop-unprepared',
+      _screen,
+      1,
+      (Canvas c) => cold.paint(c, _screen, 20, _bloom.bg),
     );
   });
 }

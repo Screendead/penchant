@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:tracker/design/skin_art/bloom/bloom_palette.dart';
@@ -6,9 +7,10 @@ import 'package:tracker/design/skin_art/bloom/bloom_shapes.dart';
 
 // Behind every Bloom screen: cream paper in dappled light. A canopy no one
 // sees casts soft leaf shadows that drift and sway, with warm sun between
-// them; now and then a butterfly crosses. The paper and the canopy's shadow
-// are made once per size (the shadow blurred once, as an image); a frame
-// only moves them, and draws a few gradient circles for the sun.
+// them; now and then a butterfly crosses. The paper's mottling and fibres
+// and the canopy's shadow are images made once per size (the shadow blurred
+// once); a frame draws three images, moves two of them, and draws seven
+// gradient circles for the sun.
 class BloomBackdrop {
   BloomBackdrop({this.seed = 7, this.ink = BloomInks.garden});
 
@@ -16,33 +18,80 @@ class BloomBackdrop {
   final BloomInks ink;
 
   Size? _size;
-  Picture? _paper;
   Image? _canopy;
+  Image? _mottle;
+  Image? _fibres;
+  Paint? _fibrePaint;
   final List<_Sun> _suns = <_Sun>[];
 
-  // The canopy image's resolution against the screen's: its shadows are
-  // soft, so a quarter is plenty.
-  static const double _canopyScale = 0.25;
+  // Soft layers are made at a quarter of the screen's resolution; the fibres
+  // as one small tile, repeated.
+  static const double _softScale = 0.25;
+  static const double _tile = 192;
 
-  // Makes the paper and the canopy's shadow for [size] off the frame path.
-  // Optional: [paint] makes them itself (synchronously) when it has to.
-  Future<void> prepare(Size size, Color ground) async {
+  // Makes the backdrop's images for [size] off the frame path, at the
+  // screen's [pixelRatio]. Optional: [paint] makes them itself, synchronously,
+  // when it has to.
+  Future<void> prepare(Size size, Color ground, {double pixelRatio = 1}) async {
     if (_size == size && _canopy != null) return;
-    final Picture pic = _canopyPicture(size);
-    final Image img = await pic.toImage(
-      (size.width * _canopyScale).ceil(),
-      (size.height * _canopyScale).ceil(),
+    Future<Image> bake(Picture p, int w, int h) async {
+      final Image img = await p.toImage(w, h);
+      p.dispose();
+      return img;
+    }
+
+    final (int sw, int sh) = _softPixels(size);
+    final int tile = (_tile * pixelRatio).ceil();
+    _adopt(
+      size,
+      pixelRatio,
+      await bake(_canopyPicture(size), sw, sh),
+      await bake(_mottlePicture(size), sw, sh),
+      await bake(_fibrePicture(pixelRatio), tile, tile),
     );
-    pic.dispose();
-    _build(size, ground, canopy: img);
   }
 
-  void _build(Size size, Color ground, {Image? canopy}) {
-    if (_size == size && canopy == null) return;
+  (int, int) _softPixels(Size size) =>
+      ((size.width * _softScale).ceil(), (size.height * _softScale).ceil());
+
+  void _ensure(Size size) {
+    if (_size == size) return;
+    Image bake(Picture p, int w, int h) {
+      final Image img = p.toImageSync(w, h);
+      p.dispose();
+      return img;
+    }
+
+    final (int sw, int sh) = _softPixels(size);
+    final int tile = _tile.ceil();
+    _adopt(
+      size,
+      1,
+      bake(_canopyPicture(size), sw, sh),
+      bake(_mottlePicture(size), sw, sh),
+      bake(_fibrePicture(1), tile, tile),
+    );
+  }
+
+  void _adopt(
+    Size size,
+    double pixelRatio,
+    Image canopy,
+    Image mottle,
+    Image fibres,
+  ) {
     dispose();
     _size = size;
-    _paper = _paperPicture(size, ground);
-    _canopy = canopy ?? _canopyImage(size);
+    _canopy = canopy;
+    _mottle = mottle;
+    _fibres = fibres;
+    final Float64List m = Float64List(16)
+      ..[0] = 1 / pixelRatio
+      ..[5] = 1 / pixelRatio
+      ..[10] = 1
+      ..[15] = 1;
+    _fibrePaint = Paint()
+      ..shader = ImageShader(fibres, TileMode.repeated, TileMode.repeated, m);
     _suns.clear();
     for (int i = 0; i < 7; i++) {
       final double r = bloomRange(seed, 40 + i, 0.16, 0.30) * size.shortestSide;
@@ -60,8 +109,8 @@ class BloomBackdrop {
               Offset.zero,
               1,
               <Color>[
-                ink.sun.withValues(alpha: 0.85),
-                ink.sun.withValues(alpha: 0.35),
+                ink.sun,
+                ink.sun.withValues(alpha: 0.5),
                 ink.sun.withValues(alpha: 0),
               ],
               <double>[0, 0.45, 1],
@@ -74,8 +123,18 @@ class BloomBackdrop {
   // The backdrop at [seconds]. Pass a fixed time under reduce motion: it
   // then draws the same still every frame.
   void paint(Canvas canvas, Size size, double seconds, Color ground) {
-    _build(size, ground);
-    canvas.drawPicture(_paper!);
+    _ensure(size);
+    final Rect all = Offset.zero & size;
+    canvas.drawRect(all, _ground..color = ground);
+    final Image mottle = _mottle!;
+    canvas
+      ..drawImageRect(
+        mottle,
+        Rect.fromLTWH(0, 0, mottle.width.toDouble(), mottle.height.toDouble()),
+        all,
+        _soft..color = const Color(0xFF000000),
+      )
+      ..drawRect(all, _fibrePaint!);
     final double t = seconds;
     // Sun first, so the shadows fall across it.
     for (final _Sun s in _suns) {
@@ -100,7 +159,7 @@ class BloomBackdrop {
       canopy.width.toDouble(),
       canopy.height.toDouble(),
     );
-    final Paint p = Paint()..filterQuality = FilterQuality.low;
+    final Paint p = _soft;
     // Two layers of the same canopy, moving at different speeds, read as
     // leaves at different heights stirring in a breeze.
     for (int layer = 0; layer < 2; layer++) {
@@ -115,7 +174,9 @@ class BloomBackdrop {
         ..translate(size.width / 2 + dx, size.height / 2 + dy)
         ..rotate(turn + (layer == 0 ? 0 : math.pi))
         ..scale(layer == 0 ? 1.12 : 1.22);
-      p.color = Color.fromRGBO(0, 0, 0, layer == 0 ? 0.085 : 0.05);
+      // Held light enough that every text pair on the ground still passes
+      // where both layers and the mottling overlap (darkest #E6E2D2).
+      p.color = Color.fromRGBO(0, 0, 0, layer == 0 ? 0.036 : 0.021);
       canvas.drawImageRect(
         canopy,
         src,
@@ -130,11 +191,10 @@ class BloomBackdrop {
     }
   }
 
-  Picture _paperPicture(Size size, Color ground) {
+  // The paper's uneven take of the light: large soft blotches.
+  Picture _mottlePicture(Size size) {
     final PictureRecorder r = PictureRecorder();
-    final Canvas c = Canvas(r);
-    c.drawRect(Offset.zero & size, Paint()..color = ground);
-    // Mottling: the paper's uneven take of the light.
+    final Canvas c = Canvas(r)..scale(_softScale);
     for (int i = 0; i < 9; i++) {
       final Offset at = Offset(
         bloomRand(seed, 900 + i) * size.width,
@@ -142,31 +202,38 @@ class BloomBackdrop {
       );
       final double rad =
           bloomRange(seed, 920 + i, 0.25, 0.5) * size.longestSide;
+      final Color tone = i.isEven ? ink.paperFibre : ink.sun;
       c.drawCircle(
         at,
         rad,
         Paint()
           ..shader = Gradient.radial(at, rad, <Color>[
-            (i.isEven ? ink.paperFibre : ink.sun).withValues(alpha: 0.05),
-            (i.isEven ? ink.paperFibre : ink.sun).withValues(alpha: 0),
+            tone.withValues(alpha: 0.03),
+            tone.withValues(alpha: 0),
           ]),
       );
     }
-    // Fibres.
+    return r.endRecording();
+  }
+
+  // One tile of paper fibres, kept clear of its edges so the repeat has no
+  // seam.
+  Picture _fibrePicture(double pixelRatio) {
+    final PictureRecorder r = PictureRecorder();
+    final Canvas c = Canvas(r)..scale(pixelRatio);
     final Paint f = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 0.6;
-    final int count = (size.width * size.height / 260).round();
+    final int count = (_tile * _tile / 260).round();
     final Path fibres = Path();
     final Path light = Path();
     for (int i = 0; i < count; i++) {
-      final double x = bloomRand(seed, 2000 + i) * size.width;
-      final double y = bloomRand(seed, 3000 + i) * size.height;
+      final double x = bloomRange(seed, 2000 + i, 6, _tile - 6);
+      final double y = bloomRange(seed, 3000 + i, 6, _tile - 6);
       final double a = bloomRange(seed, 4000 + i, 0, math.pi);
       final double l = bloomRange(seed, 5000 + i, 1.5, 5);
-      final Path into = i % 3 == 0 ? light : fibres;
-      into
+      (i % 3 == 0 ? light : fibres)
         ..moveTo(x, y)
         ..quadraticBezierTo(
           x + math.cos(a) * l * 0.5 + math.sin(a) * 0.8,
@@ -180,18 +247,8 @@ class BloomBackdrop {
     return r.endRecording();
   }
 
-  Image _canopyImage(Size size) {
-    final Picture pic = _canopyPicture(size);
-    final Image img = pic.toImageSync(
-      (size.width * _canopyScale).ceil(),
-      (size.height * _canopyScale).ceil(),
-    );
-    pic.dispose();
-    return img;
-  }
-
   Picture _canopyPicture(Size size) {
-    final double s = _canopyScale;
+    const double s = _softScale;
     final PictureRecorder r = PictureRecorder();
     final Canvas c = Canvas(r)..scale(s);
     // The blur is in the leaf's own units, which are scaled to its length.
@@ -221,12 +278,16 @@ class BloomBackdrop {
   }
 
   void dispose() {
-    _paper?.dispose();
     _canopy?.dispose();
-    _paper = null;
-    _canopy = null;
+    _mottle?.dispose();
+    _fibres?.dispose();
+    _canopy = _mottle = _fibres = null;
+    _fibrePaint = null;
     _size = null;
   }
+
+  final Paint _ground = Paint();
+  final Paint _soft = Paint()..filterQuality = FilterQuality.low;
 }
 
 class _Sun {

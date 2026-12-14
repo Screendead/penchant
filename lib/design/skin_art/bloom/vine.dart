@@ -160,7 +160,7 @@ class BloomVine {
         leafSize: leafSize,
         innerScale: 0.8,
         curls: 0,
-        flowers: 4,
+        flowers: 0,
       ),
       VineStrand.build(
         ring(-math.pi / 2 + 0.02),
@@ -511,9 +511,10 @@ class VineStrand {
         ys[i] - ny[i] * f.side * (f.berry ? 2.2 : 3.5),
       );
       if (f.berry) {
-        final Paint p = BloomPaints.fill..color = ink.rose;
+        // Green berries: on the dial colour means habits only.
+        final Paint p = BloomPaints.fill..color = ink.leafDeep;
         canvas.drawCircle(at, f.radius * easeOutBack(k), p);
-        p.color = ink.blush.withValues(alpha: 0.8);
+        p.color = ink.leafLight.withValues(alpha: 0.8);
         canvas.drawCircle(
           at + Offset(-f.radius * 0.3, -f.radius * 0.3),
           f.radius * 0.35 * easeOutBack(k),

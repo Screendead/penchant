@@ -83,6 +83,9 @@ class BloomLeafWipe {
       final double drift = _leaves[i * 6 + 5];
       final double x = seamAt(t, y0) - dir * spread;
       if (x < -40 || x > size.width + 40) continue;
+      // Leaves grow in as the sweep starts and shrink away as it ends, so
+      // none appears or vanishes on screen.
+      final double ends = smooth(t / 0.1) * smooth((1 - t) / 0.1);
       // Leaves that have passed fall and tumble behind the sweep.
       final double behind = math.max(0, spread) / 62;
       final double y =
@@ -103,7 +106,7 @@ class BloomLeafWipe {
         canvas,
         Offset(x, y),
         turn,
-        tone >= 0.9 ? len * 0.6 : len,
+        (tone >= 0.9 ? len * 0.6 : len) * ends,
         flip,
         lit: lit,
         shaded: shaded,
