@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +25,7 @@ Widget _app(
   PenchantTheme theme, {
   bool still = false,
   bool shown = true,
+  SkinBudget budget = SkinBudget.normal,
 }) => MaterialApp(
   // One ThemeData a theme, or rebuilding the app would cross-fade to an
   // equal one and schedule frames of its own.
@@ -32,6 +35,7 @@ Widget _app(
     // The route off screen takes its backdrop with it.
     child: SkinHost(
       launch: true,
+      budget: budget,
       child: TickerMode(enabled: shown, child: child!),
     ),
   ),
@@ -130,6 +134,98 @@ void main() {
     expect(_host(tester).liveParticles, greaterThan(0));
     await _run(tester, 8);
     expect(_host(tester).liveParticles, 0);
+  });
+
+  testWidgets('ambient motion draws no frame the display asks for, slows '
+      'when nobody touches the app, then stops and holds its time', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app(PenchantTheme.midwinter));
+    await _run(tester, 8);
+    // The snow falls on a timer: no ticker, so nothing is drawn between
+    // its frames.
+    expect(_host(tester).ticking, isTrue);
+    expect(_scheduled(), 0);
+    int fired = 0;
+    void count() => fired++;
+    _host(tester).ambientFrame.addListener(count);
+    _host(tester).stir();
+    await _run(tester, 2);
+    final int awake = fired;
+    expect(awake, inInclusiveRange(40, 50), reason: '24 a second');
+    await _run(tester, 10);
+    fired = 0;
+    await _run(tester, 2);
+    expect(fired, inInclusiveRange(14, 18), reason: '8 a second from 10 s');
+    await _run(tester, 20);
+    expect(_host(tester).ticking, isFalse);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    final double held = _host(tester).time;
+    fired = 0;
+    await _run(tester, 5);
+    expect(fired, 0);
+    expect(_host(tester).time, held);
+
+    // A touch anywhere, taken by nothing, starts it again where it was.
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_host(tester).ticking, isTrue);
+    expect(_host(tester).time, lessThan(held + 0.2));
+    _host(tester).ambientFrame.removeListener(count);
+  });
+
+  testWidgets('ambient motion follows the device: slower and soon at rest '
+      'in Low Power Mode, none on a hot device, presses kept', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(PenchantTheme.midwinter, budget: SkinBudget.saving),
+    );
+    await _run(tester, 1);
+    expect(_host(tester).liveParticles, greaterThan(0));
+    int fired = 0;
+    void count() => fired++;
+    _host(tester).ambientFrame.addListener(count);
+    _host(tester).stir();
+    await _run(tester, 2);
+    expect(fired, inInclusiveRange(18, 22), reason: '10 a second');
+    await _run(tester, 8);
+    expect(_host(tester).ticking, isFalse);
+
+    await tester.pumpWidget(
+      _app(PenchantTheme.midwinter, budget: SkinBudget.none),
+    );
+    await tester.pump();
+    fired = 0;
+    _presses = 0;
+    await tester.tap(find.text('Save'));
+    await _run(tester, 1);
+    expect(_presses, 1);
+    expect(fired, 0);
+    expect(_host(tester).liveParticles, 0);
+    expect(_host(tester).ticking, isFalse);
+    _host(tester).ambientFrame.removeListener(count);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('nothing ambient moves behind a sheet', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app(PenchantTheme.midwinter));
+    await _run(tester, 8);
+    expect(_host(tester).ticking, isTrue);
+    unawaited(
+      showModalBottomSheet<void>(
+        context: tester.element(find.text('Save')),
+        builder: (BuildContext context) => const SizedBox(height: 120),
+      ),
+    );
+    await _run(tester, 2);
+    expect(_host(tester).ticking, isFalse);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await _run(tester, 1);
+    expect(_host(tester).ticking, isTrue);
   });
 
   testWidgets('a skin\'s faces reach styles read straight from the type '
@@ -304,7 +400,9 @@ void main() {
     await _run(tester, 2);
     expect(_host(tester).ticking, isFalse);
     expect(_scheduled(), 0);
-    await tester.pump(const Duration(seconds: 9));
+    // The clock is a timer now and runs on through a long pump, so stop
+    // just inside the next burst.
+    await tester.pump(const Duration(seconds: 8));
     await tester.pump(const Duration(milliseconds: 100));
     expect(_host(tester).ticking, isTrue);
     await tester.pumpWidget(const SizedBox());

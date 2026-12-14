@@ -18,8 +18,6 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:clock/clock.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,45 +25,21 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/appearance_settings.dart';
-import 'package:tracker/data/day.dart';
-import 'package:tracker/data/sealed.dart';
-import 'package:tracker/data/unit.dart';
-import 'package:tracker/data/vice.dart';
-import 'package:tracker/data/vice_activity.dart';
-import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
-import 'package:tracker/homepage.dart';
 import 'package:tracker/providers/appearance_provider.dart';
-import 'package:tracker/providers/offline_provider.dart';
-import 'package:tracker/providers/tracker_writes_provider.dart';
-import 'package:tracker/providers/train_provider.dart';
-import 'package:tracker/providers/user_provider.dart';
-import 'package:tracker/train/coach/coach_state.dart';
-import 'package:tracker/train/coach/store.dart';
-import 'package:tracker/train/coach/talk.dart';
-import 'package:tracker/train/food/meal.dart';
-import 'package:tracker/train/food/meal_store.dart';
-import 'package:tracker/train/live/live_workout.dart';
-import 'package:tracker/train/model.dart';
-import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/ui/train_ui.dart';
-import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/widgets/settings_card.dart';
 import 'package:tracker/widgets/tally_row.dart';
 
-import 'fake_sealer.dart';
-import 'fake_writes.dart';
-import 'fakes.dart';
 import 'render_fonts.dart';
-import 'shell_harness.dart';
+import 'skin_today.dart';
 
 const bool _on = bool.fromEnvironment('SKIN_PERF');
 const String _only = String.fromEnvironment('SKIN');
@@ -89,127 +63,6 @@ final List<PenchantTheme> _themes = <PenchantTheme>[
     for (final PenchantTheme t in PenchantTheme.all)
       if (t.id == id && (_only.isEmpty || id == _only)) t,
 ];
-
-const Size _logical = Size(390, 844);
-const double _ratio = 3;
-
-final DateTime _now = DateTime(2026, 12, 9, 15, 30);
-final DateTime _today = startOfDay(_now);
-
-final List<Vice> _habits = <Vice>[
-  fakeVice('coffee', name: 'Coffee', unit: Unit.drink),
-  fakeVice('takeaway', name: 'Takeaway'),
-  fakeVice('alcohol', name: 'Alcohol', unit: Unit.drink),
-  fakeVice('late', name: 'Late nights', unit: Unit.time),
-  fakeVice('scroll', name: 'Doomscrolling', unit: Unit.minute),
-];
-
-const List<(int, int, int)> _day = <(int, int, int)>[
-  (3, 40, 1),
-  (0, 425, 1),
-  (4, 440, 15),
-  (0, 580, 1),
-  (0, 595, 1),
-  (4, 750, 20),
-  (1, 770, 2),
-  (0, 795, 1),
-  (4, 870, 10),
-];
-
-List<ViceActivity> _entries(DateTime day) => day == _today
-    ? <ViceActivity>[
-        for (final (int h, int minute, int q) in _day)
-          fakeActivity(_habits[h].id, q, day.add(Duration(minutes: minute))),
-      ]
-    : const <ViceActivity>[];
-
-final TrainingProfile _profile = TrainingProfile(
-  weekSetAt: DateTime(2026, 12, 7, 8),
-  startedOn: DateTime(2026, 11, 2),
-  birthYear: 1990,
-  startWeek: 6,
-  weekdays: const <int>{1, 2, 3, 5, 6},
-  equipment: const <Equipment>{Equipment.dumbbells},
-);
-
-final List<LoggedMeal> _meals = <LoggedMeal>[
-  for (final (String text, int hour, int protein, int kcal)
-      in <(String, int, int, int)>[
-        ('Porridge with berries and yoghurt', 8, 18, 420),
-        ('Chicken and rice bowl', 13, 42, 640),
-      ])
-    LoggedMeal(
-      plainMeal(
-        day: _today,
-        text: text,
-        at: _today.add(Duration(hours: hour)),
-        proteinG: protein,
-        kcal: kcal,
-      ),
-      createdAt: _today.add(Duration(hours: hour)),
-      id: text,
-    ),
-];
-
-List<Override> _overrides() {
-  final User user = FakeUser('someone');
-  return <Override>[
-    userProvider.overrideWith((ref) => Stream<User?>.value(user)),
-    offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
-    trackerWritesProvider.overrideWithValue(FakeTrackerWrites()),
-    memoryJournal(),
-    ...shellOverrides(habits: _habits, days: _entries),
-    sealerProvider.overrideWithValue(FakeSealer()),
-    trainingProfileProvider.overrideWithValue(
-      AsyncData<TrainingProfile?>(_profile),
-    ),
-    sessionLogsProvider.overrideWithValue(
-      const AsyncData<List<SessionLog>>(<SessionLog>[]),
-    ),
-    everySessionLogProvider.overrideWithValue(
-      const AsyncData<List<SessionLog>>(<SessionLog>[]),
-    ),
-    coachStateProvider.overrideWithValue(const AsyncData<CoachState?>(null)),
-    mealsProvider.overrideWithValue(AsyncData<List<LoggedMeal>>(_meals)),
-    coachMessagesProvider.overrideWithValue(
-      const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
-    ),
-    coachCallProvider.overrideWithValue(null),
-    readinessProvider.overrideWithValue(const Readiness.unknown()),
-    claudeAllowedProvider.overrideWithValue(false),
-    watchWorkoutsProvider.overrideWithValue(null),
-    liveWorkoutProvider.overrideWithValue(null),
-  ];
-}
-
-void _frame(WidgetTester tester, Brightness brightness) {
-  tester.view.devicePixelRatio = _ratio;
-  tester.view.physicalSize = _logical * _ratio;
-  tester.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
-  tester.platformDispatcher.platformBrightnessTestValue = brightness;
-  addTearDown(tester.view.reset);
-  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-}
-
-// The app as main.dart builds it.
-Widget _app(GlobalKey frame, Widget home, {bool launch = false}) =>
-    RepaintBoundary(
-      key: frame,
-      child: Consumer(
-        builder: (BuildContext context, WidgetRef ref, _) {
-          final PenchantTheme theme = ref.watch(themeChoiceProvider);
-          return MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: appTheme(Brightness.light, theme),
-            darkTheme: appTheme(Brightness.dark, theme),
-            themeAnimationDuration: DialMotion.fadeThrough,
-            builder: (BuildContext context, Widget? child) =>
-                SkinHost(launch: launch, child: child!),
-            home: home,
-          );
-        },
-      ),
-    );
 
 Finder _labelled(String label) => find.textContaining(
   RegExp('^${RegExp.escape(label)}\$', caseSensitive: false),
@@ -339,12 +192,16 @@ Future<void> _measure(
   int hz = 60,
   int raster = 0,
   bool light = false,
+  bool untouched = false,
   Future<void> Function(int tick)? during,
 }) async {
   final SkinHostState host = _host(tester);
+  // Ambient motion slows 10 s after the last touch and stops at 30: every
+  // run but the idle ones starts from one.
+  if (!untouched) host.stir();
   final int ticks = (seconds * hz).round();
   final Duration tick = Duration(microseconds: 1000000 ~/ hz);
-  final double screen = _logical.width * _logical.height;
+  final double screen = todayLogical.width * todayLogical.height;
 
   int ambient = 0, effects = 0;
   void onAmbient() => ambient++;
@@ -401,7 +258,7 @@ Future<void> _measure(
           frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
         final Stopwatch w = Stopwatch()..start();
-        final ui.Image image = await box.toImage(pixelRatio: _ratio);
+        final ui.Image image = await box.toImage(pixelRatio: todayRatio);
         w.stop();
         rasterMs.add(w.elapsedMicroseconds / 1000);
         image.dispose();
@@ -414,7 +271,7 @@ Future<void> _measure(
     bool whole = false;
     for (final RenderObject b in boundaries) {
       final double area = b.paintBounds.width * b.paintBounds.height;
-      pixels += area * _ratio * _ratio;
+      pixels += area * todayRatio * todayRatio;
       repaints[b] = (repaints[b] ?? 0) + 1;
       if (area >= screen * 0.8) whole = true;
     }
@@ -509,37 +366,11 @@ Future<void> _measure(
   });
 }
 
-Future<void> _pumpShell(
-  WidgetTester tester,
-  GlobalKey frame,
-  Override opened, {
-  bool launch = false,
-}) async {
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: <Override>[..._overrides(), opened],
-      child: _app(frame, const Homepage(), launch: launch),
-    ),
-  );
-  if (launch) return;
-  await tester.pump();
-  for (int i = 0; i < 60; i++) {
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 // Lets presses, overlays, particles and the undo bar finish.
 Future<void> _drain(WidgetTester tester, [int seconds = 12]) async {
   for (int i = 0; i < seconds * 20; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
-}
-
-// The afternoon's clock, running with the test's time.
-Future<void> _afternoon(WidgetTester tester, Future<void> Function() body) {
-  final Clock fake = tester.binding.clock;
-  final DateTime start = fake.now();
-  return withClock(Clock(() => _now.add(fake.now().difference(start))), body);
 }
 
 void _table() {
@@ -597,7 +428,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{
         ThemeChoice.key: id,
       });
-      _frame(tester, shown);
+      todayFrame(tester, shown);
       if (!_counting) {
         _counting = true;
         SchedulerBinding.instance.addPersistentFrameCallback((_) => _drawn++);
@@ -610,8 +441,8 @@ void main() {
     ) async {
       begin(tester);
       final GlobalKey frame = GlobalKey();
-      await _afternoon(tester, () async {
-        await _pumpShell(tester, frame, opened);
+      await todayAfternoon(tester, () async {
+        await pumpToday(tester, frame, opened);
         await _measure(tester, frame, id, 'rest', seconds: 10, raster: 8);
         await _measure(
           tester,
@@ -630,8 +461,16 @@ void main() {
           seconds: 60,
           hz: 20,
           light: true,
+          untouched: true,
         );
-        await _measure(tester, frame, id, 'rest after 60 s', seconds: 5);
+        await _measure(
+          tester,
+          frame,
+          id,
+          'rest after 60 s',
+          seconds: 5,
+          untouched: true,
+        );
 
         TestGesture? finger;
         final Offset button = tester.getCenter(
@@ -680,8 +519,8 @@ void main() {
     ) async {
       begin(tester);
       final GlobalKey frame = GlobalKey();
-      await _afternoon(tester, () async {
-        await _pumpShell(tester, frame, opened);
+      await todayAfternoon(tester, () async {
+        await pumpToday(tester, frame, opened);
         final NavigatorState navigator = tester.state<NavigatorState>(
           find.byType(Navigator).first,
         );
@@ -765,8 +604,8 @@ void main() {
     testWidgets('$id: a pushed page', (WidgetTester tester) async {
       begin(tester);
       final GlobalKey frame = GlobalKey();
-      await _afternoon(tester, () async {
-        await _pumpShell(tester, frame, opened);
+      await todayAfternoon(tester, () async {
+        await pumpToday(tester, frame, opened);
         final NavigatorState navigator = tester.state<NavigatorState>(
           find.byType(Navigator).first,
         );
@@ -819,7 +658,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final GlobalKey frame = GlobalKey();
       await tester.pumpWidget(
-        ProviderScope(child: _app(frame, const AppearanceSettings())),
+        ProviderScope(child: todayApp(frame, const AppearanceSettings())),
       );
       await _drain(tester, 3);
       await _measure(
@@ -839,8 +678,8 @@ void main() {
     testWidgets('$id: launch', (WidgetTester tester) async {
       begin(tester);
       final GlobalKey frame = GlobalKey();
-      await _afternoon(tester, () async {
-        await _pumpShell(tester, frame, opened, launch: true);
+      await todayAfternoon(tester, () async {
+        await pumpToday(tester, frame, opened, launch: true);
         await _measure(tester, frame, id, 'launch', seconds: 5, raster: 8);
         await _drain(tester);
       });
@@ -869,11 +708,11 @@ void main() {
             still: false,
             padding: const EdgeInsets.only(top: 47, bottom: 34),
           );
-          layer.paint(ops, _logical, state);
+          layer.paint(ops, todayLogical, state);
           final ui.PictureRecorder recorder = ui.PictureRecorder();
-          final Canvas canvas = Canvas(recorder)..scale(_ratio);
+          final Canvas canvas = Canvas(recorder)..scale(todayRatio);
           final Stopwatch w = Stopwatch()..start();
-          layer.paint(canvas, _logical, state);
+          layer.paint(canvas, todayLogical, state);
           w.stop();
           record.add(w.elapsedMicroseconds / 1000);
           final ui.Picture picture = recorder.endRecording();
@@ -881,8 +720,8 @@ void main() {
             await tester.runAsync(() async {
               final Stopwatch r = Stopwatch()..start();
               final ui.Image image = await picture.toImage(
-                (_logical.width * _ratio).round(),
-                (_logical.height * _ratio).round(),
+                (todayLogical.width * todayRatio).round(),
+                (todayLogical.height * todayRatio).round(),
               );
               r.stop();
               draw.add(r.elapsedMicroseconds / 1000);
@@ -901,7 +740,9 @@ void main() {
           final Stopwatch w = Stopwatch()..start();
           layer.paint(
             canvas,
-            i.isEven ? _logical : Size(_logical.width, _logical.height - 101),
+            i.isEven
+                ? todayLogical
+                : Size(todayLogical.width, todayLogical.height - 101),
             SkinLayerState(
               time: 5 + i / 30,
               palette: palette,
