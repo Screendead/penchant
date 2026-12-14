@@ -220,12 +220,15 @@ class TerminalSkin extends Skin {
         _logDisc(canvas, r);
       case SkinPart.placeBar:
         _statusLine(canvas, r);
-      case SkinPart.placeButton when s.label != null:
-        _window(canvas, r, s);
-      case SkinPart.placeButton || SkinPart.pill:
+      case SkinPart.placeButton:
+        // Where the tmux window does not fit, the app's icon stays and the
+        // current place is inverted round it.
+        if ((s.label == null || !_window(canvas, r, s)) && s.selected) {
+          _invert(canvas, _windowRect(r));
+        }
+      case SkinPart.pill:
         if (s.selected) {
-          // The current window, inverted: a phosphor block, its label black.
-          _invert(canvas, s.part == SkinPart.pill ? r : _windowRect(r));
+          _invert(canvas, r);
         }
       case SkinPart.textButton:
         // A prompt: a dotted underline along the foot of the label.
@@ -300,24 +303,57 @@ class TerminalSkin extends Skin {
   // A place as a tmux window, `0:today*`: the place's index and name
   // written over the button, the current one inverted and starred, the
   // others plain.
-  static void _window(Canvas canvas, Rect r, SkinSurface s) {
-    canvas.drawRect(r, Paint()..color = s.palette.surface);
-    // tmux cuts a long name to its window: `1:train`.
-    const double size = 11.5;
-    final int room = math.max(3, ((r.width - 12) / (size * 0.6)).floor() - 4);
-    final String full = s.label!.toLowerCase();
-    final String name = full.length > room ? full.substring(0, room) : full;
-    final String label = '${s.index ?? 0}:$name${s.selected ? '*' : ' '}';
-    // The status line's band, continuous across the windows.
-    canvas.drawRect(
-      Rect.fromLTRB(r.left, r.center.dy - 12, r.right, r.center.dy + 12),
-      Paint()..color = _ink.phosphor.withValues(alpha: 0.13),
-    );
+  // The system's text size, as the bar's own labels take it: never below
+  // 1 and, as PlaceBar clamps them, never past 1.3.
+  static double _textScale() => WidgetsBinding
+      .instance
+      .platformDispatcher
+      .textScaleFactor
+      .clamp(1.0, 1.3);
+
+  // What a window says, longest first, until one fits: `1:training`,
+  // `1:train` (cut to four letters at least), then `1` alone. The current
+  // window keeps its name; it may spill into the space round its
+  // neighbours' digits.
+  static String? _windowText(SkinSurface s, double avail, TextStyle style) {
+    final String name = s.label!.toLowerCase();
+    final String i = '${s.index ?? 0}';
+    final String flag = s.selected ? '*' : '';
+    final List<String> forms = <String>[
+      for (int n = name.length; n >= math.min(4, name.length); n--)
+        '$i:${name.substring(0, n)}$flag',
+      if (!s.selected) i,
+    ];
+    for (final String f in forms) {
+      if (_text.painter(f, style).width <= avail) {
+        return f;
+      }
+    }
+    return null;
+  }
+
+  // A place as a tmux window, `0:today*`, written over the button at the
+  // system's text size; false where nothing fits, to leave the app's icon.
+  static bool _window(Canvas canvas, Rect r, SkinSurface s) {
+    final double scale = _textScale();
+    final double band = (24 * scale).roundToDouble();
     final TextStyle style = TermType.glow(
-      size,
+      11.5 * scale,
       weight: s.selected ? FontWeight.w700 : FontWeight.w500,
       color: s.selected ? _ink.tube : _ink.phosphor,
       bloom: s.selected ? 0 : 0.6,
+    );
+    final String? label = band > r.height
+        ? null
+        : _windowText(s, r.width - 12 + (s.selected ? 24 : 0), style);
+    if (label == null) {
+      return false;
+    }
+    canvas.drawRect(r, Paint()..color = s.palette.surface);
+    // The status line's band, continuous across the windows.
+    canvas.drawRect(
+      Rect.fromCenter(center: r.center, width: r.width, height: band),
+      Paint()..color = _ink.phosphor.withValues(alpha: 0.13),
     );
     final TextPainter tp = _text.painter(label, style);
     final Offset at = Offset(
@@ -326,11 +362,12 @@ class TerminalSkin extends Skin {
     );
     if (s.selected) {
       canvas.drawRect(
-        Rect.fromLTWH(at.dx - 6, r.center.dy - 12, tp.width + 12, 24),
+        Rect.fromLTWH(at.dx - 6, r.center.dy - band / 2, tp.width + 12, band),
         Paint()..color = _ink.phosphor,
       );
     }
     tp.paint(canvas, at);
+    return true;
   }
 
   // An icon button: square brackets round the glyph, `[?]`.
