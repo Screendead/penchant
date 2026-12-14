@@ -301,9 +301,11 @@ class IcePlaceSwitch {
 
 // Launch: the screen opens frosted over and clears from the centre outward.
 class IceLaunch {
-  IceLaunch(this.sheet, {int seed = 19}) : _front = IceFront(seed);
+  IceLaunch(this.sheet, {this.centre, int seed = 19}) : _front = IceFront(seed);
 
   final FrostSheet sheet;
+  // Where the clearing starts; null is the middle.
+  final Offset? centre;
   final IceFront _front;
   final Path _clip = Path();
   static const double duration = 1.2;
@@ -311,7 +313,7 @@ class IceLaunch {
   void paint(Canvas canvas, IceTones t, double p) {
     if (p >= 1) return;
     final Size s = sheet.size;
-    final Offset c = s.center(Offset.zero);
+    final Offset c = centre ?? s.center(Offset.zero);
     final double max = _maxRadius(s, c) * 1.25;
     final double q = iceSpan(p, 0.06, 0.95);
     // Opens at once, then takes its time reaching the corners.
