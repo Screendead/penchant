@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 
 // A pushed page in the card style: a back circle over the ground, then the
 // page's title as a large heading and its body.
@@ -119,7 +121,7 @@ class CardSectionLabel extends StatelessWidget {
       header: true,
       headingLevel: 1,
       child: Text(
-        text,
+        skinLabel(context, text),
         style: TextStyle(
           fontFamily: DialFonts.text,
           fontWeight: FontWeight.w600,
@@ -165,26 +167,32 @@ class DialCard extends StatelessWidget {
     final BorderRadius radius = BorderRadius.circular(DialRadius.card);
     return Padding(
       padding: EdgeInsets.only(top: top),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLow,
-          borderRadius: radius,
-          border: Border.all(color: colors.line),
-          boxShadow: DialShadows.card(theme.brightness),
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (int i = 0; i < children.length; i++) ...<Widget>[
-                  if (i > 0) Divider(height: 1, thickness: 1, indent: inset),
-                  children[i],
+      child: SkinChrome(
+        part: SkinPart.card,
+        radius: DialRadius.card,
+        onTap: true,
+        fill: theme.colorScheme.surfaceContainerLow,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: radius,
+            border: Border.all(color: colors.line),
+            boxShadow: DialShadows.card(theme.brightness),
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < children.length; i++) ...<Widget>[
+                    if (i > 0) Divider(height: 1, thickness: 1, indent: inset),
+                    children[i],
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -309,25 +317,31 @@ class _CardRowState extends State<CardRow> {
     return Semantics(
       button: widget.onTap != null,
       enabled: widget.onTap == null ? null : enabled,
-      child: InkWell(
-        onTap: enabled ? widget.onTap : null,
-        onFocusChange: (bool focused) => setState(() => _focused = focused),
-        child: Stack(
-          children: <Widget>[
-            Opacity(opacity: widget.enabled ? 1 : 0.5, child: row),
-            if (ring)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Container(
-                    margin: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(DialRadius.tile),
-                      border: Border.all(color: scheme.primary, width: 2),
+      child: SkinChrome(
+        part: SkinPart.row,
+        radius: 0,
+        onTap: true,
+        interactive: enabled,
+        child: InkWell(
+          onTap: enabled ? widget.onTap : null,
+          onFocusChange: (bool focused) => setState(() => _focused = focused),
+          child: Stack(
+            children: <Widget>[
+              Opacity(opacity: widget.enabled ? 1 : 0.5, child: row),
+              if (ring)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      margin: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(DialRadius.tile),
+                        border: Border.all(color: scheme.primary, width: 2),
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

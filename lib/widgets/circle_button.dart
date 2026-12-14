@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 
 // The 40 pt round button for day arrows, close and back, with a 44 pt target
 // and the card shadow in light. [flat] is the 36 pt `surface2` circle a sheet's
@@ -44,43 +46,48 @@ class CircleButton extends StatelessWidget {
 
     return Opacity(
       opacity: onPressed == null ? 0.35 : 1,
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          if (!flat)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: DialShadows.card(theme.brightness),
-              ),
-              child: const SizedBox.square(dimension: DialSize.circleButton),
-            ),
-          IconButton(
-            tooltip: tooltip,
-            focusNode: focusNode,
-            onPressed: onPressed,
-            icon: StrokeIcon(icon, size: 20),
-            style:
-                IconButton.styleFrom(
-                  fixedSize: Size.square(size),
-                  minimumSize: Size.square(size),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                  visualDensity: _density,
-                  backgroundColor: fill,
-                  disabledBackgroundColor: fill,
-                  foregroundColor: scheme.onSurface,
-                  disabledForegroundColor: scheme.onSurface,
-                ).copyWith(
-                  // A side set here replaces the theme's focus ring, so it is
-                  // drawn here too.
-                  side: WidgetStateProperty.resolveWith(
-                    (Set<WidgetState> s) => s.contains(WidgetState.focused)
-                        ? BorderSide(color: scheme.primary, width: 2)
-                        : edge,
-                  ),
+      child: SkinChrome(
+        part: SkinPart.circleButton,
+        inset: EdgeInsets.all((DialSize.minTapTarget - size) / 2),
+        states: <WidgetState>{if (onPressed == null) WidgetState.disabled},
+        child: Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            if (!flat)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: DialShadows.card(theme.brightness),
                 ),
-          ),
-        ],
+                child: const SizedBox.square(dimension: DialSize.circleButton),
+              ),
+            IconButton(
+              tooltip: tooltip,
+              focusNode: focusNode,
+              onPressed: onPressed,
+              icon: StrokeIcon(icon, size: 20),
+              style:
+                  IconButton.styleFrom(
+                    fixedSize: Size.square(size),
+                    minimumSize: Size.square(size),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    visualDensity: _density,
+                    backgroundColor: fill,
+                    disabledBackgroundColor: fill,
+                    foregroundColor: scheme.onSurface,
+                    disabledForegroundColor: scheme.onSurface,
+                  ).copyWith(
+                    // A side set here replaces the theme's focus ring, so it is
+                    // drawn here too.
+                    side: WidgetStateProperty.resolveWith(
+                      (Set<WidgetState> s) => s.contains(WidgetState.focused)
+                          ? BorderSide(color: scheme.primary, width: 2)
+                          : edge,
+                    ),
+                  ),
+            ),
+          ],
+        ),
       ),
     );
   }
