@@ -108,17 +108,20 @@ void paintNeonStreak(
     ..translate(at.dx, at.dy);
   for (final double dir in <double>[1, -1]) {
     final double h = origin + dir * head;
-    for (int c = 0; c < 3; c++) {
-      for (int seg = 0; seg < 4; seg++) {
-        final double a = h - dir * tail * seg / 4;
-        final double b = h - dir * tail * (seg + 1) / 4;
+    for (int seg = 0; seg < 4; seg++) {
+      final double a = h - dir * tail * seg / 4;
+      final double b = h - dir * tail * (seg + 1) / 4;
+      _spans(m, math.min(a, b), math.max(a, b));
+      for (int c = 0; c < 3; c++) {
         _streakPaint
           ..color = _rgb[c].withValues(alpha: fade * (1 - seg / 4) * 0.95)
           ..strokeWidth = width * (1.6 - seg * 0.25);
         canvas
           ..save()
           ..translate(_rgbShift[c].dx * dir, _rgbShift[c].dy);
-        _drawSpan(canvas, m, math.min(a, b), math.max(a, b));
+        for (final Path p in _spanPaths) {
+          canvas.drawPath(p, _streakPaint);
+        }
         canvas.restore();
       }
     }
@@ -130,17 +133,20 @@ void paintNeonStreak(
   canvas.restore();
 }
 
-// Extracts start..end along a closed contour, wrapping past its ends.
-void _drawSpan(Canvas canvas, ui.PathMetric m, double start, double end) {
+final List<Path> _spanPaths = <Path>[];
+
+// start..end along a closed contour into _spanPaths, wrapping past its end.
+void _spans(ui.PathMetric m, double start, double end) {
   final double l = m.length;
   final double s = start % l;
   final double len = end - start;
+  _spanPaths.clear();
   if (s + len <= l) {
-    canvas.drawPath(m.extractPath(s, s + len), _streakPaint);
+    _spanPaths.add(m.extractPath(s, s + len));
   } else {
-    canvas
-      ..drawPath(m.extractPath(s, l), _streakPaint)
-      ..drawPath(m.extractPath(0, s + len - l), _streakPaint);
+    _spanPaths
+      ..add(m.extractPath(s, l))
+      ..add(m.extractPath(0, s + len - l));
   }
 }
 

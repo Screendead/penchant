@@ -63,7 +63,7 @@ class NeonTubeInk {
 /// The path a tube follows, laid out from the origin so one shape serves a
 /// control wherever it sits. Its metrics and shaders are built once.
 class NeonShape {
-  NeonShape._(this.key, this.path, this.bounds);
+  NeonShape._(this.key, this.path, this.bounds, [this.rrectRadius]);
 
   factory NeonShape.rrect(Size size, double radius) {
     final double r = math.min(radius, size.shortestSide / 2);
@@ -71,6 +71,7 @@ class NeonShape {
       ('rrect', size, r),
       Path()..addRRect(RRect.fromRectXY(Offset.zero & size, r, r)),
       Offset.zero & size,
+      r,
     );
   }
 
@@ -89,6 +90,9 @@ class NeonShape {
   final Object key;
   final Path path;
   final Rect bounds;
+  // A rounded rect's corner radius: its glow is nine-sliced from one small
+  // image whatever its size.
+  final double? rrectRadius;
 
   late final List<ui.PathMetric> metrics = path.computeMetrics().toList(
     growable: false,
@@ -139,10 +143,18 @@ double _haloSigma(double width) => 5 + width * 2;
 double _bloomSigma(double width) => 1 + width * 0.8;
 
 class _Glow {
-  _Glow(this.image, this.rect);
+  _Glow(this.image, this.center);
   final ui.Image image;
-  final Rect rect;
+  // The stretchable middle, in image pixels, for a nine-slice; else null and
+  // the image is drawn whole over the shape's glow rect.
+  final Rect? center;
 }
+
+// A gradient card's glow cannot be nine-sliced (its colour changes along
+// it), so it is drawn for its size rounded up to this step and stretched:
+// a soft glow hides the difference and nearby sizes share one image.
+const double _snapStep = 24;
+double _snap(double v) => (v / _snapStep).ceil() * _snapStep;
 
 /// Bloom images by shape, ink and width. Holds at most capacity images and
 /// disposes those it drops. pixelRatio is the raster's density: the bloom is
@@ -155,18 +167,44 @@ class NeonGlowCache {
   final LinkedHashMap<Object, _Glow> _glows = LinkedHashMap<Object, _Glow>();
 
   _Glow _glow(NeonShape shape, NeonTubeInk ink, double width) {
-    final Object key = (shape.key, ink, width, pixelRatio);
+    final double? r = shape.rrectRadius;
+    final bool nine = r != null && ink.b == null;
+    final NeonShape source;
+    final Object key;
+    if (nine) {
+      // Stretched along an axis only where the shape is long enough that
+      // its far edge's inner glow never reaches the near corner; along a
+      // short axis (a pill's height) the image is the shape's own size.
+      final double long = 2 * r + 2 * neonGlowOutset(width) + 1;
+      final Size canon = Size(
+        math.min(shape.bounds.width, long),
+        math.min(shape.bounds.height, long),
+      );
+      source = NeonShape.rrect(canon, r);
+      key = ('nine', r, canon, ink, width, pixelRatio);
+    } else if (r != null) {
+      final Size snapped = Size(
+        _snap(shape.bounds.width),
+        _snap(shape.bounds.height),
+      );
+      source = NeonShape.rrect(snapped, r);
+      key = ('snap', snapped, r, ink, width, pixelRatio);
+    } else {
+      source = shape;
+      key = (shape.key, ink, width, pixelRatio);
+    }
     final _Glow? hit = _glows.remove(key);
     if (hit != null) {
       _glows[key] = hit;
       return hit;
     }
-    final Rect rect = shape.bounds.inflate(neonGlowOutset(width));
+    final double outset = neonGlowOutset(width);
+    final Rect rect = source.bounds.inflate(outset);
     final ui.PictureRecorder recorder = ui.PictureRecorder();
     final Canvas canvas = Canvas(recorder)
       ..scale(pixelRatio)
       ..translate(-rect.left, -rect.top);
-    final Shader? shader = shape.shaderFor(ink);
+    final Shader? shader = source.shaderFor(ink);
     final Paint paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -175,14 +213,14 @@ class NeonGlowCache {
       ..shader = shader;
     canvas
       ..drawPath(
-        shape.path,
+        source.path,
         paint
           ..strokeWidth = width * 3
           ..color = ink.a.withValues(alpha: 0.5)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, _haloSigma(width)),
       )
       ..drawPath(
-        shape.path,
+        source.path,
         paint
           ..strokeWidth = width * 1.8
           ..color = ink.a.withValues(alpha: 0.95)
@@ -194,7 +232,18 @@ class NeonGlowCache {
       (rect.height * pixelRatio).ceil(),
     );
     picture.dispose();
-    final _Glow glow = _Glow(image, rect);
+    final _Glow glow = _Glow(
+      image,
+      nine
+          ? Rect.fromLTWH(
+              ((outset + source.bounds.width / 2) * pixelRatio).floorToDouble(),
+              ((outset + source.bounds.height / 2) * pixelRatio)
+                  .floorToDouble(),
+              1,
+              1,
+            )
+          : null,
+    );
     _glows[key] = glow;
     while (_glows.length > capacity) {
       final Object oldest = _glows.keys.first;
@@ -257,21 +306,12 @@ void paintNeonTube(
   }
   if (lit > 0.01) {
     final _Glow glow = cache._glow(shape, ink, width);
+    final Rect base = shape.bounds.inflate(neonGlowOutset(width));
     final Rect dst = bloom == 1
-        ? glow.rect
-        : Rect.fromCenter(
-            center: glow.rect.center,
-            width: glow.rect.width + (bloom - 1) * glow.rect.shortestSide,
-            height: glow.rect.height + (bloom - 1) * glow.rect.shortestSide,
-          );
-    final Rect src = Rect.fromLTWH(
-      0,
-      0,
-      glow.image.width.toDouble(),
-      glow.image.height.toDouble(),
-    );
+        ? base
+        : base.inflate((bloom - 1) * base.shortestSide / 2);
     _imagePaint.color = Color.fromRGBO(255, 255, 255, lit * 0.85);
-    canvas.drawImageRect(glow.image, src, dst, _imagePaint);
+    _drawGlow(canvas, glow, dst, cache.pixelRatio);
     if (flash > 0) {
       _imagePaint.color = Color.fromRGBO(
         255,
@@ -279,24 +319,14 @@ void paintNeonTube(
         255,
         math.min(1, flash * 1.3),
       );
-      canvas.drawImageRect(
-        glow.image,
-        src,
-        dst.inflate(4 * flash),
-        _imagePaint,
-      );
+      _drawGlow(canvas, glow, dst.inflate(4 * flash), cache.pixelRatio);
       _imagePaint.color = Color.fromRGBO(
         255,
         255,
         255,
         math.min(1, flash * 0.7),
       );
-      canvas.drawImageRect(
-        glow.image,
-        src,
-        dst.inflate(14 * flash),
-        _imagePaint,
-      );
+      _drawGlow(canvas, glow, dst.inflate(14 * flash), cache.pixelRatio);
     }
     final Shader? shader = shape.shaderFor(ink);
     canvas.drawPath(
@@ -319,6 +349,42 @@ void paintNeonTube(
     }
   }
   canvas.restore();
+}
+
+void _drawGlow(Canvas canvas, _Glow glow, Rect dst, double pixelRatio) {
+  final Rect? center = glow.center;
+  if (center != null) {
+    // A nine-slice draws its corners at the image's own pixel size, so it is
+    // drawn in image pixels.
+    final double k = 1 / pixelRatio;
+    canvas
+      ..save()
+      ..scale(k)
+      ..drawImageNine(
+        glow.image,
+        center,
+        Rect.fromLTRB(
+          dst.left * pixelRatio,
+          dst.top * pixelRatio,
+          dst.right * pixelRatio,
+          dst.bottom * pixelRatio,
+        ),
+        _imagePaint,
+      )
+      ..restore();
+  } else {
+    canvas.drawImageRect(
+      glow.image,
+      Rect.fromLTWH(
+        0,
+        0,
+        glow.image.width.toDouble(),
+        glow.image.height.toDouble(),
+      ),
+      dst,
+      _imagePaint,
+    );
+  }
 }
 
 double _smooth(double a, double b, double x) {

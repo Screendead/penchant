@@ -12,7 +12,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/design/skin_art/neon/neon.dart';
 import 'package:tracker/design/tokens.dart';
@@ -210,6 +211,7 @@ class _Look {
     this.dialPower = 1,
     this.logPower = 1,
     this.chrome = true,
+    this.still = false,
   });
 
   final double t;
@@ -223,6 +225,8 @@ class _Look {
   final double dialPower;
   final double logPower;
   final bool chrome;
+  // Reduce motion.
+  final bool still;
 }
 
 const Rect _startRect = Rect.fromLTWH(32, 490, 120, 48);
@@ -294,7 +298,7 @@ void _placeBar(Canvas c, _Look look, {Rect bar = _barRect}) {
 }
 
 void _today(Canvas c, Size size, _Look look) {
-  _backdrop.paint(c, size, look.t, state: look.sky);
+  _backdrop.paint(c, size, look.t, state: look.sky, still: look.still);
   final double text = look.text;
   // Header.
   final double tp = look.power(_O.title).clamp(0.0, 1.0);
@@ -350,6 +354,7 @@ void _today(Canvas c, Size size, _Look look) {
     chrome: _chrome,
     power: dp,
     t: look.t,
+    reduceMotion: look.still,
   );
   const List<(int, int)> beads = <(int, int)>[
     (3, 40),
@@ -425,7 +430,9 @@ void _today(Canvas c, Size size, _Look look) {
     size: 14,
     color: _t(_p.muted, text),
   );
-  final double pressPower = look.pressT >= 0 ? neonPressPower(look.pressT) : 1;
+  final double pressPower = look.pressT >= 0
+      ? neonPressPower(look.pressT, reduceMotion: look.still)
+      : 1;
   final double pressScale = look.pressT >= 0 ? neonPressScale(look.pressT) : 1;
   final double startPower = look.power(_O.start) * pressPower;
   c
@@ -444,7 +451,7 @@ void _today(Canvas c, Size size, _Look look) {
   );
   _label(c, 'Start', _startRect, NeonButtonKind.filled, startPower);
   c.restore();
-  if (look.pressT >= 0) {
+  if (look.pressT >= 0 && !look.still) {
     final NeonShape shape = _chrome.rrect(
       _startRect.size,
       neonButtonRadius(_startRect.size),
@@ -522,7 +529,7 @@ void _today(Canvas c, Size size, _Look look) {
   if (look.chrome) {
     _placeBar(c, look);
   }
-  _veil.paint(c, size, look.t);
+  _veil.paint(c, size, look.t, still: look.still);
   if (look.blackout > 0) {
     c.drawRect(
       Offset.zero & size,
@@ -1005,4 +1012,117 @@ void main() {
       );
     });
   }, skip: skip);
+
+  testWidgets('widgets and reduce motion', (WidgetTester tester) async {
+    await _png(tester, 'today-reduced', _phone, (Canvas c) {
+      _today(c, _phone, const _Look(t: 1.1, still: true, pressT: 0.1));
+    });
+    await tester.binding.setSurfaceSize(_phone);
+    tester.view.devicePixelRatio = _scale;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final GlobalKey boundary = GlobalKey();
+    Future<void> capture(String name, Widget child) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: RepaintBoundary(key: boundary, child: child),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(() async {
+        final ui.Image img =
+            await (boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage(pixelRatio: _scale);
+        final ByteData? png = await img.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        await File('$_dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
+        img.dispose();
+      });
+    }
+
+    Widget page(void Function(Canvas, Size) draw) =>
+        CustomPaint(size: _phone, painter: _Page(draw));
+    const Animation<double> half = AlwaysStoppedAnimation<double>(0.45);
+    await capture(
+      'widget-vhs',
+      Stack(
+        children: <Widget>[
+          NeonVhsTransition(
+            progress: half,
+            incoming: false,
+            seed: 4,
+            child: page((Canvas c, Size s) => _today(c, s, const _Look(t: 1))),
+          ),
+          NeonVhsTransition(
+            progress: half,
+            incoming: true,
+            seed: 4,
+            child: page((Canvas c, Size s) => _detail(c, s, 1)),
+          ),
+        ],
+      ),
+    );
+    await capture(
+      'widget-scan',
+      Stack(
+        children: <Widget>[
+          page(
+            (Canvas c, Size s) =>
+                _today(c, s, const _Look(t: 1, chrome: false)),
+          ),
+          NeonScanTransition(
+            progress: half,
+            child: page((Canvas c, Size s) => _food(c, s, 1)),
+          ),
+        ],
+      ),
+    );
+    await capture(
+      'widget-chrome-text',
+      Stack(
+        children: <Widget>[
+          page((Canvas c, Size s) => _backdrop.paint(c, s, 1)),
+          const Positioned(
+            left: 20,
+            top: 60,
+            child: NeonChromeText(
+              'Training',
+              style: TextStyle(
+                fontFamily: DialFonts.display,
+                fontSize: 44,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const Positioned(
+            left: 20,
+            right: 20,
+            top: 130,
+            child: NeonChromeText(
+              'A heading that wraps over two lines',
+              style: TextStyle(
+                fontFamily: DialFonts.display,
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    await tester.binding.setSurfaceSize(null);
+  }, skip: skip);
+}
+
+class _Page extends CustomPainter {
+  _Page(this.draw);
+  final void Function(Canvas, Size) draw;
+
+  @override
+  void paint(Canvas canvas, Size size) => draw(canvas, size);
+
+  @override
+  bool shouldRepaint(_Page oldDelegate) => false;
 }

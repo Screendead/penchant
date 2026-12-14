@@ -42,6 +42,19 @@ class NeonChrome {
   NeonShape circle(double radius) =>
       shape(('circle', radius), () => NeonShape.circle(radius));
 
+  final LinkedHashMap<Object, Shader> _shaders =
+      LinkedHashMap<Object, Shader>();
+
+  // Gradients built at the origin: callers translate to place them.
+  Shader shader(Object key, Shader Function() build) {
+    final Shader s = _shaders.remove(key) ?? build();
+    _shaders[key] = s;
+    if (_shaders.length > 32) {
+      _shaders.remove(_shaders.keys.first);
+    }
+    return s;
+  }
+
   ui.Picture picture(Object key, void Function(Canvas) draw) {
     final ui.Picture? hit = _pictures.remove(key);
     if (hit != null) {
@@ -61,6 +74,7 @@ class NeonChrome {
   void clear() {
     glows.clear();
     _shapes.clear();
+    _shaders.clear();
     for (final ui.Picture p in _pictures.values) {
       p.dispose();
     }
@@ -118,18 +132,26 @@ void paintNeonButton(
       if (kind == NeonButtonKind.filled && lit > 0) {
         final double wash =
             (pressed && power >= 1 ? 0.34 : 0.2) * math.min(power, 1.6);
-        canvas.drawRRect(
-          rr,
-          _fill
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[
-                NeonInk.pink.withValues(alpha: wash * 0.35),
-                NeonInk.pink.withValues(alpha: wash),
-              ],
-            ).createShader(rect),
-        );
+        canvas
+          ..save()
+          ..translate(rect.left, rect.top)
+          ..drawRRect(
+            rr.shift(-rect.topLeft),
+            _fill
+              ..color = Color.fromRGBO(0, 0, 0, wash.clamp(0.0, 1.0))
+              ..shader = chrome.shader(
+                ('wash', rect.height),
+                () => LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    NeonInk.pink.withValues(alpha: 0.35),
+                    NeonInk.pink,
+                  ],
+                ).createShader(Rect.fromLTWH(0, 0, 1, rect.height)),
+              ),
+          )
+          ..restore();
         _fill.shader = null;
       }
       paintNeonTube(
@@ -289,18 +311,26 @@ void paintNeonPlaceBar(
   double power = 1,
   double t = 0,
 }) {
-  canvas.drawRect(
-    bar,
-    _fill
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[
-          NeonPalette.dark.bg.withValues(alpha: 0.62),
-          NeonInk.skyTop.withValues(alpha: 0.9),
-        ],
-      ).createShader(bar),
-  );
+  canvas
+    ..save()
+    ..translate(bar.left, bar.top)
+    ..drawRect(
+      Offset.zero & bar.size,
+      _fill
+        ..color = NeonInk.white
+        ..shader = chrome.shader(
+          ('bar', bar.height),
+          () => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              NeonPalette.dark.bg.withValues(alpha: 0.62),
+              NeonInk.skyTop.withValues(alpha: 0.9),
+            ],
+          ).createShader(Rect.fromLTWH(0, 0, 1, bar.height)),
+        ),
+    )
+    ..restore();
   _fill.shader = null;
   final double w = bar.width;
   final NeonShape edge = chrome.shape(
@@ -363,17 +393,25 @@ void paintNeonLogButton(
   double t = 0,
   double bloom = 1,
 }) {
-  canvas.drawCircle(
-    centre,
-    radius,
-    _fill
-      ..shader = RadialGradient(
-        colors: <Color>[
-          Color.lerp(NeonPalette.dark.surface2, NeonInk.pink, 0.22)!,
-          NeonPalette.dark.surface,
-        ],
-      ).createShader(Rect.fromCircle(center: centre, radius: radius)),
-  );
+  canvas
+    ..save()
+    ..translate(centre.dx, centre.dy)
+    ..drawCircle(
+      Offset.zero,
+      radius,
+      _fill
+        ..color = NeonInk.white
+        ..shader = chrome.shader(
+          ('logFill', radius),
+          () => RadialGradient(
+            colors: <Color>[
+              Color.lerp(NeonPalette.dark.surface2, NeonInk.pink, 0.22)!,
+              NeonPalette.dark.surface,
+            ],
+          ).createShader(Rect.fromCircle(center: Offset.zero, radius: radius)),
+        ),
+    )
+    ..restore();
   _fill.shader = null;
   paintNeonTube(
     canvas,
