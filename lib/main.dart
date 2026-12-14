@@ -54,6 +54,8 @@ import 'package:tracker/settings.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/font_licence.dart';
 import 'package:tracker/design/page_transitions.dart';
+import 'package:tracker/design/themes.dart';
+import 'package:tracker/design/tokens.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/vice_form.dart';
@@ -297,6 +299,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen<bool>(pendingTrainOpenProvider, (_, _) => _openPendingTrain());
     ref.listen(quitWhenSyncedProvider, (_, _) {});
 
+    final PenchantTheme theme = ref.watch(themeChoiceProvider);
     return GestureDetector(
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       excludeFromSemantics: true,
@@ -304,9 +307,11 @@ class _MyAppState extends ConsumerState<MyApp> {
         navigatorKey: navigatorKey,
         scaffoldMessengerKey: messengerKey,
         title: 'Penchant',
-        theme: appTheme(Brightness.light),
-        darkTheme: appTheme(Brightness.dark),
+        theme: appTheme(Brightness.light, theme),
+        darkTheme: appTheme(Brightness.dark, theme),
         themeMode: ref.watch(appearanceProvider),
+        // A new theme cross-fades in, the snow behind Today with it.
+        themeAnimationDuration: DialMotion.fadeThrough,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: appLocales,
         localeListResolutionCallback: resolveAppLocale,

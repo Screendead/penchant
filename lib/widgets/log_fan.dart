@@ -529,7 +529,7 @@ class _FanPageState extends State<_FanPage>
                       decoration: ShapeDecoration(
                         shape: const StadiumBorder(),
                         shadows: DialShadows.logButton(
-                          Theme.of(context).brightness,
+                          Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       child: Material(

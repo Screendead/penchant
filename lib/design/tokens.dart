@@ -264,11 +264,9 @@ class DialShadows {
   ];
 
   // The Log button's drop, in accent at 60%; its 6 pt halo is a border.
-  static List<BoxShadow> logButton(Brightness b) => <BoxShadow>[
+  static List<BoxShadow> logButton(Color accent) => <BoxShadow>[
     BoxShadow(
-      color: b == Brightness.dark
-          ? const Color(0x99F3F0EA)
-          : const Color(0x991D1C1A),
+      color: accent.withValues(alpha: 0.6),
       offset: const Offset(0, 8),
       blurRadius: _blur(20),
       spreadRadius: -6,

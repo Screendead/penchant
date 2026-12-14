@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 
 import 'palette_names.dart';
@@ -202,6 +203,67 @@ void main() {
     expect(DialMotion.landing.damping, 22);
   });
 
+  group('themes', () {
+    final Map<String, dynamic> themes = _json['themes'] as Map<String, dynamic>;
+
+    test('tokens.json lists every theme but Paper, the system\'s own', () {
+      expect(themes.keys.toSet().difference(<String>{'principle'}), <String>{
+        for (final PenchantTheme t in PenchantTheme.all)
+          if (t.id != PenchantTheme.paper.id) t.id,
+      });
+      expect(PenchantTheme.all.first, PenchantTheme.paper);
+      expect(
+        PenchantTheme.all.map((PenchantTheme t) => t.id).toSet().length,
+        PenchantTheme.all.length,
+      );
+    });
+
+    for (final PenchantTheme theme in PenchantTheme.all) {
+      if (theme.id == PenchantTheme.paper.id) continue;
+      for (final Brightness b in Brightness.values) {
+        test('${theme.name} ${b.name} matches tokens.json', () {
+          final Map<String, dynamic> json =
+              (themes[theme.id] as Map<String, dynamic>)[b.name]
+                  as Map<String, dynamic>;
+          final DialPalette p = theme.palette(b);
+          final DialPalette paper = PenchantTheme.paper.palette(b);
+          // Rims and glows follow the bead treatment, so tokens.json leaves
+          // them out, as it does Paper's.
+          final Map<String, Color> dart = <String, Color>{
+            for (final MapEntry<String, Color> e in paletteByName(p).entries)
+              if (!e.key.endsWith('Rim') && !e.key.endsWith('Glow'))
+                e.key: e.value,
+          };
+          expect(dart.keys.toSet(), json.keys.toSet());
+          for (int i = 0; i < 5; i++) {
+            expect(p.dataRim[i].a, paper.dataRim[i].a);
+            expect(p.dataGlow[i].a, paper.dataGlow[i].a);
+            if (p.dataRim[i].a > 0) {
+              expect(p.dataRim[i].withValues(alpha: 1), p.dataInk[i]);
+            }
+            if (p.dataGlow[i].a > 0) {
+              expect(p.dataGlow[i].withValues(alpha: 1), p.data[i]);
+            }
+          }
+          for (final MapEntry<String, Color> entry in dart.entries) {
+            expect(
+              entry.value,
+              hexColor(json[entry.key] as String),
+              reason: '${theme.id} ${b.name} ${entry.key}',
+            );
+          }
+          expect(theme.palette(b).brightness, b);
+        });
+      }
+    }
+
+    test('an unknown theme id is Paper', () {
+      expect(PenchantTheme.byId('aurora'), PenchantTheme.paper);
+      expect(PenchantTheme.byId(null), PenchantTheme.paper);
+      expect(PenchantTheme.byId('midwinter'), PenchantTheme.midwinter);
+    });
+  });
+
   group('Train', () {
     final Map<String, dynamic> train = _json['train'] as Map<String, dynamic>;
 
@@ -258,24 +320,34 @@ void main() {
           expect(habits, isNot(contains(entry.value)), reason: entry.key);
         }
       });
+    }
 
-      test('the $name hues hold their contrast floors', () {
-        for (final TrainHue hue in palette.hues) {
-          for (final Color ground in <Color>[base.bg, base.surface]) {
-            expect(contrast(hue.fill, ground), greaterThanOrEqualTo(3));
+    for (final PenchantTheme theme in PenchantTheme.all) {
+      for (final Brightness b in Brightness.values) {
+        final String name = '${theme.name} ${b.name}';
+        final TrainPalette palette = theme.train(b);
+        final DialPalette base = theme.palette(b);
+        test('the $name hues hold their contrast floors', () {
+          for (final TrainHue hue in palette.hues) {
+            for (final Color ground in <Color>[base.bg, base.surface]) {
+              expect(contrast(hue.fill, ground), greaterThanOrEqualTo(3));
+            }
+            expect(
+              contrast(palette.onFill, hue.fill),
+              greaterThanOrEqualTo(4.5),
+            );
+            for (final Color ground in <Color>[
+              base.bg,
+              base.surface,
+              base.surface2,
+              hue.wash,
+            ]) {
+              expect(contrast(hue.ink, ground), greaterThanOrEqualTo(4.5));
+            }
+            expect(contrast(base.text, hue.wash), greaterThanOrEqualTo(4.5));
           }
-          expect(contrast(palette.onFill, hue.fill), greaterThanOrEqualTo(4.5));
-          for (final Color ground in <Color>[
-            base.bg,
-            base.surface,
-            base.surface2,
-            hue.wash,
-          ]) {
-            expect(contrast(hue.ink, ground), greaterThanOrEqualTo(4.5));
-          }
-          expect(contrast(base.text, hue.wash), greaterThanOrEqualTo(4.5));
-        }
-      });
+        });
+      }
     }
 
     test('numerals, the eyebrow and durations match tokens.json', () {

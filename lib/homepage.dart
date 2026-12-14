@@ -41,6 +41,7 @@ import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/widgets/penchant_mark.dart';
+import 'package:tracker/widgets/snow_backdrop.dart';
 
 class Homepage extends ConsumerStatefulWidget {
   const Homepage({super.key});
@@ -103,9 +104,15 @@ class _HomepageState extends ConsumerState<Homepage> {
   void _go(TrainPlace place) => ref.read(trainPlaceProvider.notifier).go(place);
 
   Widget _place(TrainPlace place, TrainShell shell) => switch (place) {
-    TrainPlace.today => PageStorage(
-      bucket: tabState,
-      child: ViceTracker(focusNode: _focus[place]!),
+    TrainPlace.today => Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        const SnowBackdrop(),
+        PageStorage(
+          bucket: tabState,
+          child: ViceTracker(focusNode: _focus[place]!),
+        ),
+      ],
     ),
     TrainPlace.training => TrainingPlace(shell: shell),
     TrainPlace.food => FoodPage(shell: shell),

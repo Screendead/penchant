@@ -1,15 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/widgets/dial_segments.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
-/// Settings › Appearance: the design system's segmented control on a ground.
+/// Settings › Appearance: the theme, each shown as a small dial in its own
+/// colours, and light or dark in the design system's segmented control.
 class AppearanceSettings extends ConsumerWidget {
   const AppearanceSettings({super.key});
 
   static const String route = '/settings/appearance';
+  static const String themeLabel = 'Theme';
+  static const String modeLabel = 'Light or dark';
   static const List<ThemeMode> choices = <ThemeMode>[
     ThemeMode.system,
     ThemeMode.light,
@@ -19,10 +28,43 @@ class AppearanceSettings extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeMode mode = ref.watch(appearanceProvider);
+    final PenchantTheme chosen = ref.watch(themeChoiceProvider);
+    final Brightness brightness = Theme.of(context).brightness;
+    // At accessibility text sizes a name under a third of the width breaks
+    // mid-word, so each theme takes a row of its own.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.5;
+    final List<Widget> tiles = <Widget>[
+      for (final PenchantTheme theme in PenchantTheme.all)
+        ThemeTile(
+          theme: theme,
+          brightness: brightness,
+          selected: theme.id == chosen.id,
+          wide: stacked,
+          onTap: () => ref.read(themeChoiceProvider.notifier).choose(theme),
+        ),
+    ];
     return CardPage(
       title: 'Appearance',
       children: <Widget>[
-        const SizedBox(height: DialSpace.l),
+        const CardSectionLabel(themeLabel),
+        if (stacked)
+          for (final (int i, Widget tile) in tiles.indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : DialSpace.s),
+              child: tile,
+            )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (final (int i, Widget tile) in tiles.indexed) ...<Widget>[
+                if (i > 0) const SizedBox(width: DialSpace.s),
+                Expanded(child: tile),
+              ],
+            ],
+          ),
+        if (!stacked) CardFoot(chosen.blurb),
+        const CardSectionLabel(modeLabel),
         DialSegments<ThemeMode>(
           choices: choices,
           selected: mode,
@@ -31,9 +73,272 @@ class AppearanceSettings extends ConsumerWidget {
         ),
         const CardFoot(
           'Match system follows your phone’s light or dark setting. '
-          'Saved on this device only.',
+          'Both are saved on this device only.',
         ),
       ],
     );
   }
+}
+
+/// One theme in the picker: its ground, a small Day Dial and its name, all in
+/// that theme's own colours at the brightness now showing.
+class ThemeTile extends StatefulWidget {
+  const ThemeTile({
+    super.key,
+    required this.theme,
+    required this.brightness,
+    required this.selected,
+    required this.onTap,
+    this.wide = false,
+  });
+
+  final PenchantTheme theme;
+  final Brightness brightness;
+  final bool selected;
+  final VoidCallback onTap;
+  // A row with the dial beside the name and blurb, for large text.
+  final bool wide;
+
+  @override
+  State<ThemeTile> createState() => _ThemeTileState();
+}
+
+class _ThemeTileState extends State<ThemeTile> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme page = Theme.of(context).colorScheme;
+    final ThemeData own = appTheme(widget.brightness, widget.theme);
+    final DialPalette p = widget.theme.palette(widget.brightness);
+    final BorderRadius radius = BorderRadius.circular(DialRadius.tile);
+    final bool ring =
+        _focused &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
+    final Widget dial = ExcludeSemantics(
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: CustomPaint(
+          painter: MiniDialPainter(
+            colors: own.extension<DialColors>()!,
+            surface: p.surface,
+            accent: p.accent,
+          ),
+        ),
+      ),
+    );
+    final TextStyle name = own.textTheme.labelLarge!.copyWith(color: p.text);
+    final Widget body = widget.wide
+        ? Row(
+            children: <Widget>[
+              SizedBox(width: 64, child: dial),
+              const SizedBox(width: DialSpace.m),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(widget.theme.name, style: name),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.theme.blurb,
+                      style: own.textTheme.bodySmall!.copyWith(color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.selected) ...<Widget>[
+                const SizedBox(width: DialSpace.xs),
+                StrokeIcon(DialGlyph.check, size: 22, color: p.text),
+              ],
+            ],
+          )
+        : Column(
+            children: <Widget>[
+              dial,
+              const SizedBox(height: DialSpace.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      widget.theme.name,
+                      style: name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (widget.selected) ...<Widget>[
+                    const SizedBox(width: 4),
+                    StrokeIcon(DialGlyph.check, size: 16, color: p.text),
+                  ],
+                ],
+              ),
+            ],
+          );
+
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      inMutuallyExclusiveGroup: true,
+      label: '${widget.theme.name}. ${widget.theme.blurb}',
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: Stack(
+        children: <Widget>[
+          AnimatedContainer(
+            duration: DialMotion.fadeThrough,
+            curve: DialMotion.enter,
+            decoration: BoxDecoration(
+              color: p.bg,
+              borderRadius: radius,
+              // The page's accent marks the choice, so it reads on every
+              // tile's ground; an unchosen tile keeps a hairline.
+              border: Border.all(
+                color: widget.selected ? page.primary : page.outlineVariant,
+                width: widget.selected ? 2 : 1,
+              ),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: widget.onTap,
+                onFocusChange: (bool f) => setState(() => _focused = f),
+                child: Padding(
+                  padding: widget.wide
+                      ? const EdgeInsets.fromLTRB(14, 12, 16, 12)
+                      : const EdgeInsets.fromLTRB(10, 12, 10, 12),
+                  child: body,
+                ),
+              ),
+            ),
+          ),
+          if (ring)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(DialRadius.tile + 4),
+                    border: Border.all(
+                      color: page.primary,
+                      width: 2,
+                      strokeAlign: 3,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Day Dial in miniature for the theme picker: the disc, the hour
+/// spokes, a day's beads in the five habit colours and the now hand.
+class MiniDialPainter extends CustomPainter {
+  MiniDialPainter({
+    required this.colors,
+    required this.surface,
+    required this.accent,
+  });
+
+  final DialColors colors;
+  final Color surface;
+  final Color accent;
+
+  // A sample day: habit slot and the hour of its entry.
+  static const List<(int, double)> beads = <(int, double)>[
+    (3, 0.7),
+    (0, 7.2),
+    (4, 7.6),
+    (0, 9.8),
+    (1, 12.8),
+    (4, 13.4),
+    (2, 18.7),
+    (1, 19.4),
+    (2, 20.8),
+  ];
+
+  // The hand at half past three in the afternoon.
+  static const double nowHour = 15.5;
+
+  Offset _at(double hour, double r) {
+    // Midnight at the top, the day running clockwise.
+    final double a = hour / 24 * 2 * math.pi - math.pi / 2;
+    return Offset(math.cos(a) * r, math.sin(a) * r);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double s = size.shortestSide;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+
+    final double disc = s * 0.47;
+    canvas.drawCircle(Offset.zero, disc, Paint()..color = surface);
+    canvas.drawCircle(
+      Offset.zero,
+      disc,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = colors.line,
+    );
+
+    final Paint spoke = Paint()
+      ..strokeCap = StrokeCap.round
+      ..color = colors.spoke.withValues(alpha: colors.spoke.a * 0.5);
+    for (int h = 0; h < 24; h++) {
+      final bool major = h % 6 == 0;
+      spoke.strokeWidth = major ? 1.4 : 0.8;
+      canvas.drawLine(
+        _at(h.toDouble(), s * (major ? 0.17 : 0.22)),
+        _at(h.toDouble(), s * 0.40),
+        spoke,
+      );
+    }
+
+    final double bead = s * 0.045;
+    for (final (int slot, double hour) in beads) {
+      final Offset c = _at(hour, s * 0.33);
+      final Color fill = colors.data[slot];
+      if (colors.bead.glowAlpha > 0) {
+        canvas.drawCircle(
+          c,
+          bead,
+          Paint()
+            ..color = fill.withValues(alpha: colors.bead.glowAlpha)
+            ..maskFilter = MaskFilter.blur(BlurStyle.outer, bead * 0.9),
+        );
+      }
+      canvas.drawCircle(c, bead, Paint()..color = fill);
+      if (colors.bead.rimAlpha > 0) {
+        canvas.drawCircle(
+          c,
+          bead - 0.4,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = colors.dataInk[slot].withValues(
+              alpha: colors.bead.rimAlpha,
+            ),
+        );
+      }
+    }
+
+    final Paint hand = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(1.5, s * 0.016)
+      ..color = accent;
+    canvas.drawLine(Offset.zero, _at(nowHour, s * 0.42), hand);
+    canvas.drawCircle(Offset.zero, s * 0.035, Paint()..color = accent);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(MiniDialPainter old) =>
+      old.colors != colors || old.surface != surface || old.accent != accent;
 }

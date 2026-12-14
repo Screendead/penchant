@@ -437,7 +437,12 @@ class _SettingsState extends ConsumerState<Settings> {
             _lockRow(),
             CardRow(
               label: 'Appearance',
-              value: Text(appearanceLabel(ref.watch(appearanceProvider))),
+              value: Text(
+                appearanceSummary(
+                  ref.watch(themeChoiceProvider),
+                  ref.watch(appearanceProvider),
+                ),
+              ),
               glyph: DialGlyph.right,
               onTap: () => open(AppearanceSettings.route),
             ),

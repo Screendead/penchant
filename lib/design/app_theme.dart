@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 
@@ -81,8 +82,11 @@ TextTheme dialTextTheme(DialPalette p) {
   ).apply(bodyColor: p.text, displayColor: p.text);
 }
 
-ThemeData appTheme(Brightness brightness) {
-  final DialPalette p = DialPalette.of(brightness);
+ThemeData appTheme(
+  Brightness brightness, [
+  PenchantTheme penchant = PenchantTheme.paper,
+]) {
+  final DialPalette p = penchant.palette(brightness);
   final ColorScheme scheme = dialColorScheme(p);
   final TextTheme textTheme = dialTextTheme(p);
   final TextStyle label = textTheme.labelLarge!;
@@ -170,7 +174,8 @@ ThemeData appTheme(Brightness brightness) {
     extensions: <ThemeExtension<dynamic>>[
       DialColors.fromPalette(p),
       DialType.colored(p.text, p.muted),
-      TrainColors.fromPalette(TrainPalette.of(brightness)),
+      TrainColors.fromPalette(penchant.train(brightness)),
+      ThemeDecor.forTheme(penchant, brightness),
     ],
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: p.accent,
