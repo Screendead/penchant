@@ -23,6 +23,11 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/ink_art.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/skins/themes/lava.dart';
+import 'package:tracker/design/skins/themes/neon.dart';
+import 'package:tracker/design/skins/themes/terminal.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -168,14 +173,19 @@ Future<void> _pose(
   InkArtView.forgetDrawn();
 }
 
-Widget _app(GlobalKey frame, Widget home) => ProviderScope(
+Widget _app(
+  GlobalKey frame,
+  Widget home, [
+  PenchantTheme theme = PenchantTheme.paper,
+]) => ProviderScope(
   overrides: _overrides,
   child: RepaintBoundary(
     key: frame,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: appTheme(Brightness.light),
-      darkTheme: appTheme(Brightness.dark),
+      theme: appTheme(Brightness.light, theme),
+      darkTheme: appTheme(Brightness.dark, theme),
+      builder: (BuildContext context, Widget? child) => SkinHost(child: child!),
       home: home,
     ),
   ),
@@ -231,6 +241,34 @@ void main() {
             expect(tester.takeException(), isNull);
             await _shoot(tester, frame, '${tab.key}-$look-full');
           }
+          await tester.pumpWidget(const SizedBox.shrink());
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }, skip: _dir.isEmpty);
+    }
+  }
+
+  // The skinned themes offer only dark.
+  for (final PenchantTheme theme in <PenchantTheme>[
+    terminalTheme,
+    lavaTheme,
+    neonTheme,
+  ]) {
+    for (final MapEntry<String, FoodTab> tab in _tabs.entries) {
+      testWidgets('empty states, ${tab.key}, ${theme.id}', (
+        WidgetTester tester,
+      ) async {
+        await withClock(Clock.fixed(_now), () async {
+          await _pose(tester, const Size(390, 844), Brightness.dark, 1);
+          final GlobalKey frame = GlobalKey();
+          await tester.pumpWidget(_app(frame, FoodPage(tab: tab.value), theme));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.takeException(), isNull);
+          await _shoot(tester, frame, '${tab.key}-${theme.id}');
           await tester.pumpWidget(const SizedBox.shrink());
           debugDefaultTargetPlatformOverride = null;
         });

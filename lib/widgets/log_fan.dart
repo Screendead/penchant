@@ -14,6 +14,9 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/writes/log_one.dart';
@@ -189,24 +192,31 @@ class _LogButtonState extends State<LogButton> {
           onPointerUp: _onUp,
           onPointerCancel: (_) => _down = null,
           child: ExcludeSemantics(
-            child: widget.look == LogButtonLook.pill
-                ? _pill(scheme)
-                : SizedBox.square(
-                    dimension: DialSize.logButton,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: StrokeIcon(
-                          DialGlyph.plus,
-                          size: 25,
-                          color: scheme.onPrimary,
+            child: SkinAnchor(
+              kind: SkinAnchorKind.logButton,
+              child: SkinChrome(
+                part: SkinPart.logButton,
+                onDown: true,
+                child: widget.look == LogButtonLook.pill
+                    ? _pill(scheme)
+                    : SizedBox.square(
+                        dimension: DialSize.logButton,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: StrokeIcon(
+                              DialGlyph.plus,
+                              size: 25,
+                              color: scheme.onPrimary,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+              ),
+            ),
           ),
         ),
       ),
@@ -529,7 +539,7 @@ class _FanPageState extends State<_FanPage>
                       decoration: ShapeDecoration(
                         shape: const StadiumBorder(),
                         shadows: DialShadows.logButton(
-                          Theme.of(context).brightness,
+                          Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       child: Material(
@@ -577,6 +587,9 @@ class _FanPageState extends State<_FanPage>
         ? route.slots.shown[k]
         : null;
     final bool hot = route.hot.value == k;
+    // The wedge's own outline and bounds inside the fan's box, for a skin.
+    final Path outline = wedgePath(k, n, scale).shift(Offset(box, box));
+    final Rect bounds = outline.getBounds();
 
     return Positioned.fromRect(
       rect: Rect.fromCircle(center: centre, radius: box),
@@ -593,29 +606,50 @@ class _FanPageState extends State<_FanPage>
               1,
               1,
             ),
-          child: _Wedge(
-            key: ValueKey<String>(
-              'fan-wedge-${route.isFood(k)
-                  ? 'food'
-                  : route.isWeight(k)
-                  ? 'weight'
-                  : route.isWorkout(k)
-                  ? 'workout'
-                  : habit?.vice.id ?? 'more'}',
+          child: SkinChrome(
+            part: SkinPart.fanTile,
+            shaped: true,
+            radius: 0,
+            inset: EdgeInsets.fromLTRB(
+              bounds.left,
+              bounds.top,
+              box * 2 - bounds.right,
+              box * 2 - bounds.bottom,
             ),
-            food: route.isFood(k),
-            weight: route.isWeight(k),
-            workout: route.isWorkout(k),
+            shape: outline,
             index: k,
             count: n,
-            scale: scale,
-            habit: habit,
-            labels: labels,
-            onTap: () => route.choose(k, hold: false),
-            onHold: () {
-              HapticFeedback.mediumImpact();
-              route.choose(k, hold: true);
-            },
+            label: route.isFood(k)
+                ? 'food'
+                : route.isWeight(k)
+                ? 'weight'
+                : route.isWorkout(k)
+                ? 'workout'
+                : habit?.vice.name ?? 'more',
+            child: _Wedge(
+              key: ValueKey<String>(
+                'fan-wedge-${route.isFood(k)
+                    ? 'food'
+                    : route.isWeight(k)
+                    ? 'weight'
+                    : route.isWorkout(k)
+                    ? 'workout'
+                    : habit?.vice.id ?? 'more'}',
+              ),
+              food: route.isFood(k),
+              weight: route.isWeight(k),
+              workout: route.isWorkout(k),
+              index: k,
+              count: n,
+              scale: scale,
+              habit: habit,
+              labels: labels,
+              onTap: () => route.choose(k, hold: false),
+              onHold: () {
+                HapticFeedback.mediumImpact();
+                route.choose(k, hold: true);
+              },
+            ),
           ),
         ),
       ),

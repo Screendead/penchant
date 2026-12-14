@@ -319,7 +319,7 @@ class _GuestStartState extends ConsumerState<_GuestStart> {
             minimumSize: const Size.fromHeight(DialSize.minTapTarget),
             foregroundColor: scheme.onSurface,
             side: BorderSide(color: scheme.outline),
-            textStyle: const TextStyle(
+            textStyle: TextStyle(
               fontFamily: DialFonts.text,
               fontWeight: FontWeight.w600,
               fontSize: 15,

@@ -3,6 +3,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_buttons.dart';
 
 // Train's one card: surface with a line rim (and the card shadow in light),
@@ -27,23 +29,29 @@ class TrainCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
     final BorderRadius radius = BorderRadius.circular(DialRadius.card);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: hue == null
-            ? DialShadows.card(theme.brightness)
-            : const <BoxShadow>[],
-      ),
-      child: Material(
-        color: hue?.wash ?? theme.colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
+    return SkinChrome(
+      part: SkinPart.card,
+      radius: DialRadius.card,
+      onTap: true,
+      fill: hue?.wash ?? theme.colorScheme.surfaceContainerLow,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: radius,
-          side: hue == null ? BorderSide(color: dial.line) : BorderSide.none,
+          boxShadow: hue == null
+              ? DialShadows.card(theme.brightness)
+              : const <BoxShadow>[],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
+        child: Material(
+          color: hue?.wash ?? theme.colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: hue == null ? BorderSide(color: dial.line) : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
@@ -304,64 +312,69 @@ class TrainInboxRow extends StatelessWidget {
         fontWeight: FontWeight.w700,
       ),
     );
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: DialSpace.m,
-          vertical: 12,
-        ),
-        child: Row(
-          children: <Widget>[
-            if (!bare) ...<Widget>[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: hue?.wash ?? dial.surface2,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: 40,
-                  child: Center(
-                    child: IconTheme.merge(
-                      data: IconThemeData(
-                        color: hue?.ink ?? scheme.onSurface,
-                        size: 20,
+    return SkinChrome(
+      part: SkinPart.row,
+      radius: 0,
+      onTap: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: DialSpace.m,
+            vertical: 12,
+          ),
+          child: Row(
+            children: <Widget>[
+              if (!bare) ...<Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: hue?.wash ?? dial.surface2,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox.square(
+                    dimension: 40,
+                    child: Center(
+                      child: IconTheme.merge(
+                        data: IconThemeData(
+                          color: hue?.ink ?? scheme.onSurface,
+                          size: 20,
+                        ),
+                        child: icon,
                       ),
-                      child: icon,
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: DialTypeScale.label.copyWith(
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  if (detail != null)
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
                     Text(
-                      detail!,
-                      style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+                      title,
+                      style: DialTypeScale.label.copyWith(
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  if (stacked && action != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: word,
-                    ),
-                ],
+                    if (detail != null)
+                      Text(
+                        detail!,
+                        style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+                      ),
+                    if (stacked && action != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: word,
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            if (!stacked && action != null) word,
-            const SizedBox(width: 2),
-            StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
-          ],
+              const SizedBox(width: 10),
+              if (!stacked && action != null) word,
+              const SizedBox(width: 2),
+              StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
+            ],
+          ),
         ),
       ),
     );
