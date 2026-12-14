@@ -474,8 +474,13 @@ class _DayDialState extends ConsumerState<DayDial>
     }
     final DateTime now = clock.now();
     _clock.value = _minuteOf(now);
+    // A timer that fires a hair before the turn re-arms for what is left of
+    // the minute, never less than a millisecond.
+    final Duration toNext = const Duration(minutes: 1) - _intoMinute(now);
     _clockTimer = Timer(
-      const Duration(minutes: 1) - _intoMinute(now),
+      toNext < const Duration(milliseconds: 1)
+          ? const Duration(milliseconds: 1)
+          : toNext,
       _armClock,
     );
   }

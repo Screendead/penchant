@@ -435,7 +435,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
   void _tick() {
     if (_left) return;
     _engine.tick();
-    _changed();
+    _changed(tick: true);
   }
 
   void _showCue() {
@@ -449,8 +449,9 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
 
   // Something may have changed in the engine: by a tap, the clock, the
   // Watch or the coach. Marks what the eye is not on, opens what the engine
-  // asks for, ends the session when it is over, and repaints.
-  void _changed() {
+  // asks for, ends the session when it is over, and repaints. A [tick] that
+  // changed nothing drawn repaints nothing.
+  void _changed({bool tick = false}) {
     if (_left) return;
     _engine.watchTaps = ref.read(sessionCuesProvider).taps;
     _showCue();
@@ -495,7 +496,7 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
     final bool moving =
         now.breach ||
         (!now.paused && (now.phase == PlayerPhase.running || _pulse() != null));
-    if (mounted && (moving || now != before)) setState(() {});
+    if (mounted && (!tick || moving || now != before)) setState(() {});
   }
 
   // Each step's sound and words as it begins, and what comes next a few

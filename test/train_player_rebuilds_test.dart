@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/train/live/live_workout.dart';
+import 'package:tracker/train/player/player_frame.dart';
 import 'package:tracker/train/player/player_views.dart';
 import 'package:tracker/train/player/session_player.dart';
 
@@ -47,5 +48,27 @@ void main() {
     );
     expect(timed.page, 50);
     expect(waiting.page, 10);
+  });
+
+  testWidgets('with a Watch following, the live heart chart moves, so every '
+      'tick rebuilds', (WidgetTester tester) async {
+    final PlayerRig rig = PlayerRig();
+    await rig.open(tester);
+    await rig.tap(tester, PlayerViews.startLabel);
+    await rig.after(tester, 5);
+    final ({int page, int elements}) timed = await _count(tester, rig, 10);
+    await rig.after(tester, 60);
+    final ({int page, int elements}) waiting = await _count(tester, rig, 10);
+    debugPrint(
+      'Watch, over 10 s: timed step ${timed.page} page rebuilds, '
+      '${timed.elements} elements; waiting set ${waiting.page} page '
+      'rebuilds, ${waiting.elements} elements',
+    );
+    expect((timed.page, waiting.page), (50, 50));
+    await tester.tap(find.byTooltip(PlayerFrame.closeTooltip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await rig.tap(tester, SessionPlayerPage.leaveDiscard);
+    await tester.pump(const Duration(seconds: 1));
   });
 }
