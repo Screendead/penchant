@@ -46,6 +46,7 @@ const List<Nutrient> batchKeys = <Nutrient>[
   Nutrient.proteinG,
   Nutrient.carbG,
   Nutrient.fatG,
+  Nutrient.fibreG,
 ];
 
 /// One thing that went into a batch, as the coach gave it.

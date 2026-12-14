@@ -67,7 +67,7 @@ const MAX_ITEMS = 12;
 // portions it made.
 const MAX_BATCH_ITEMS = 30;
 const MAX_SERVINGS = 40;
-const BATCH_KEYS = ['kcal', 'proteinG', 'carbG', 'fatG'];
+const BATCH_KEYS = ['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'];
 
 const KJ_PER_KCAL = 4.184;
 const SALT_PER_SODIUM = 2.5;

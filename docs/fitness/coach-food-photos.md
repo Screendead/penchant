@@ -153,7 +153,7 @@ the figures up and saves the dish as a food, so a portion later is an ordinary `
 Fields: `name` (the dish and the day, "Chilli, 14 Dec"); `items`, 1 to 30, each exactly a `log_meal` item (a saved food
 by name, or an estimate for its whole amount), never `another`; `madeG`, the whole batch cooked, above 0 to 5000 g;
 `servings`, the portions it made, an integer 1 to 40. One of `madeG` and `servings` is required; any of this out of
-range is `shape`. Estimates are checked as in a meal, and each must give kcal, protein, carbohydrate and fat (0 where
+range is `shape`. Estimates are checked as in a meal, and each must give kcal, protein, carbohydrate, fat and fibre (0 where
 it has none; else `nutrients`), since one short of them would take them from the whole pot; then the items resolve as `log_meal`'s do (`no_food`, `unit`).
 
 Arithmetic, the same on both sides (`batchFood` in `lib/train/food/meal.dart`, `FoodState.batch` in

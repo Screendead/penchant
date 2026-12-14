@@ -146,6 +146,7 @@ void main() {
               'proteinG': 105,
               'carbG': 0,
               'fatG': 25,
+              'fibreG': 0,
             },
           },
         ],
