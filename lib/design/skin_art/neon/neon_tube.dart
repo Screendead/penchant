@@ -273,11 +273,28 @@ void paintNeonTube(
     _imagePaint.color = Color.fromRGBO(255, 255, 255, lit * 0.85);
     canvas.drawImageRect(glow.image, src, dst, _imagePaint);
     if (flash > 0) {
-      _imagePaint.color = Color.fromRGBO(255, 255, 255, math.min(1, flash));
+      _imagePaint.color = Color.fromRGBO(
+        255,
+        255,
+        255,
+        math.min(1, flash * 1.3),
+      );
       canvas.drawImageRect(
         glow.image,
         src,
-        dst.inflate(6 * flash),
+        dst.inflate(4 * flash),
+        _imagePaint,
+      );
+      _imagePaint.color = Color.fromRGBO(
+        255,
+        255,
+        255,
+        math.min(1, flash * 0.7),
+      );
+      canvas.drawImageRect(
+        glow.image,
+        src,
+        dst.inflate(14 * flash),
         _imagePaint,
       );
     }

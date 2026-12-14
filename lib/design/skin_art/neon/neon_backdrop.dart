@@ -67,7 +67,7 @@ class _Scene {
 /// screen's: low, so the sun sits behind the place bar's region and the grid
 /// shows beneath it. One instance per size class; dispose when done.
 class NeonBackdrop {
-  NeonBackdrop({this.horizon = 0.8, this.seed = 7});
+  NeonBackdrop({this.horizon = 0.86, this.seed = 7});
 
   final double horizon;
   final int seed;
@@ -192,12 +192,16 @@ class NeonBackdrop {
       );
       // Bands cut from the lower half, thickening toward the bottom.
       final Path gaps = Path();
-      double y = sc.dy - r * 0.08;
-      double gap = r * 0.022;
+      // Bands from just above the middle down, each gap wider and each
+      // stripe narrower than the last.
+      double y = sc.dy - r * 0.42;
+      double gap = r * 0.012;
+      double stripe = r * 0.13;
       while (y < sc.dy + r) {
         gaps.addRect(Rect.fromLTRB(sc.dx - r - 2, y, sc.dx + r + 2, y + gap));
-        y += gap + r * 0.11;
-        gap *= 1.38;
+        y += gap + stripe;
+        gap *= 1.45;
+        stripe *= 0.86;
       }
       final Path disc = Path.combine(
         PathOperation.difference,
@@ -217,13 +221,25 @@ class NeonBackdrop {
     });
 
     final ui.Picture mountains = _record((Canvas c) {
-      _range(c, size, hy, h * 0.13, 11, NeonInk.mountain, NeonInk.violet, 0.5);
+      // Peaks spaced by width, not counted, so a phone gets a few broad
+      // ones rather than a row of teeth.
+      final double tall = math.min(h * 0.13, w * 0.13);
       _range(
         c,
         size,
         hy,
-        h * 0.07,
-        7,
+        tall,
+        math.max(3, (w / 120).round()),
+        NeonInk.mountain,
+        NeonInk.violet,
+        0.5,
+      );
+      _range(
+        c,
+        size,
+        hy,
+        tall * 0.55,
+        math.max(2, (w / 190).round()),
         NeonInk.mountainNear,
         NeonInk.cyan,
         0.75,
@@ -423,11 +439,14 @@ class NeonBackdrop {
       if (y > size.height + 4 || y > hy + fh * grid + 1) {
         continue;
       }
-      final double near = ((y - hy) / fh).clamp(0.0, 1.0);
-      final double fade = neonSmooth(0.0, 0.28, near);
+      // Rows closer than a few points to the next merge into a band and
+      // shimmer as they roll, so they fade out by their spacing.
+      final double gap = y - (hy + fh * 0.62 / (d + step));
+      final double fade = neonSmooth(2.5, 9, gap);
       if (fade <= 0.01) {
         break;
       }
+      final double near = ((y - hy) / fh).clamp(0.0, 1.0);
       _rowGlow
         ..strokeWidth = 2 + near * 5
         ..color = NeonInk.grid.withValues(alpha: 0.2 * fade);
@@ -551,6 +570,7 @@ class NeonVeil {
                 const Color(0x0AFFFFFF),
                 const Color(0x00FFFFFF),
               ],
+              <double>[0, 0.5, 1],
             ),
         );
       });

@@ -131,7 +131,7 @@ void paintNeonButton(
         chrome.rrect(rect.size, r),
         rect.topLeft,
         ink,
-        pressed ? math.max(power, 1.3) : power,
+        pressed ? math.max(power, 1.45) : power,
         cache: chrome.glows,
         bloom: bloom,
       );
@@ -189,7 +189,7 @@ void paintNeonButton(
         chrome.circle(radius),
         rect.center - Offset(radius, radius),
         ink,
-        pressed ? math.max(power, 1.3) : power,
+        pressed ? math.max(power, 1.45) : power,
         cache: chrome.glows,
         bloom: bloom,
       );
@@ -255,7 +255,7 @@ double neonSignPower(int slot, bool selected, double t, {int seed = 0}) {
   if (selected) {
     return 1;
   }
-  const double dim = 0.28;
+  const double dim = 0.4;
   const double window = 7;
   final int w = (t / window).floor();
   final int key = seed * 977 + slot * 131 + w * 7919;
@@ -267,7 +267,7 @@ double neonSignPower(int slot, bool selected, double t, {int seed = 0}) {
   if (k < 0 || k >= 0.48) {
     return dim;
   }
-  const List<double> stutter = <double>[0.04, 0.55, 0.0, 0.42, 0.08, 0.7];
+  const List<double> stutter = <double>[0.06, 0.7, 0.0, 0.55, 0.1, 0.85];
   return stutter[(k / 0.08).floor()];
 }
 
@@ -290,8 +290,8 @@ void paintNeonPlaceBar(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: <Color>[
-          NeonPalette.dark.bg.withValues(alpha: 0.86),
-          NeonInk.skyTop.withValues(alpha: 0.97),
+          NeonPalette.dark.bg.withValues(alpha: 0.62),
+          NeonInk.skyTop.withValues(alpha: 0.9),
         ],
       ).createShader(bar),
   );
@@ -329,14 +329,16 @@ void paintNeonPlaceBar(
   }
 }
 
-/// The colour of a place's label and icon at its sign power.
+/// The colour of a place's label and icon at its sign power: lit is near
+/// white with a pink cast, dim (0.4) a muted pink still easily read, off the
+/// glass.
 Color neonSignLabel(double power) {
-  final Color lit = Color.lerp(NeonInk.pink, NeonInk.white, 0.6)!;
-  final Color dim = Color.lerp(NeonInk.glass, NeonInk.pink, 0.55)!;
-  if (power <= 0.28) {
-    return Color.lerp(NeonInk.glass, dim, (power / 0.28).clamp(0.0, 1.0))!;
+  final Color lit = Color.lerp(NeonInk.pink, NeonInk.white, 0.62)!;
+  final Color dim = Color.lerp(NeonPalette.dark.muted, NeonInk.pink, 0.35)!;
+  if (power <= 0.4) {
+    return Color.lerp(NeonInk.glass, dim, (power / 0.4).clamp(0.0, 1.0))!;
   }
-  return Color.lerp(dim, lit, ((power - 0.28) / 0.72).clamp(0.0, 1.0))!;
+  return Color.lerp(dim, lit, ((power - 0.4) / 0.6).clamp(0.0, 1.0))!;
 }
 
 final Paint _glint = Paint()
