@@ -25,15 +25,19 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `pressTransform` | `SkinSurface` | Moves the whole control while a press plays out. |
 | `pressSpan` | | How long a press plays out. `SkinSurface.sincePress` runs 0 to this, then is infinity. |
 | `animates(part)` | | Parts whose `paintOver` moves at rest; `SkinSurface.time` runs for them. |
+| `appearSpan(part)` | | A part plays in once when it first appears: `SkinSurface.sinceShown` runs 0 to this, then is infinity (always, under reduce motion). It repaints only for that long. |
+| `placeBarRoom` | | A band the place bar adds inside itself above its buttons (`top` only; the rail ignores it), for the skin to paint in. |
 | `buttonRoom` | | Room a skinned Material button leaves round its pill for paint to overhang. |
 | `onPress` | `SkinPress`, `SkinFx` | Throw particles when a skinned control is pressed. |
 | `haptic(part)` | | The tap that goes with a press. |
 | `physics`, `paintParticle` | `Canvas`, `SkinParticle`, palette | Gravity and wind; how each particle kind looks. |
 | `backdrop`, `veil` | a `SkinLayer` | Behind the shell's places and card pages; over the whole app. |
-| `pageTransitions`, `placeSwitch` | | Pushed routes that take the theme's transition (`DialPageRoute`); one place of the shell giving way to another. |
+| `pageTransitions`, `placeSwitch`, `placeReveal` | | Pushed routes that take the theme's transition (`DialPageRoute`); one place of the shell giving way to another; the same with a picture of the place being left (`ui.Image`, disposed by the engine), to reveal one over the other. |
 | `type` | a `SkinType` | Font families and capitals for labels. |
-| `onOccasion`, `overlay` | `SkinOccasion`, `SkinFx` | App launch, this theme picked, an entry saved: particles, and a full-window `SkinOverlay`. |
-| `paintDial` | `Canvas`, the rim's circle, palette | Over the Day Dial's face, under its beads. |
+| `onOccasion`, `overlay`, `overlayAt` | `SkinOccasion`, `SkinFx` | App launch, this theme picked, an entry saved: particles, and a full-window `SkinOverlay`. `fx.where` (and `overlayAt`'s `SkinOccasionContext`) says where it happened, in global coordinates: `source` (the theme's tile; the control or sheet that saved) and `at` (the tap, when known); `origin` is whichever there is. |
+| `paintDial` | `Canvas`, the rim's circle, palette, `time`, `still` | Over the Day Dial's face, under its beads, in the dial's units. |
+| `paintBead`, `paintHourArc` | centre, angle, radius, `HabitMark`, `DialColors`; start, sweep, track radius, half width, shares | Draw an entry's bead or a crowded hour's arc; return false to leave the app's. Above `paintDial`. Keep the habit's hue (`colors.habit(mark)`). |
+| `animatesDial` | | The three dial hooks repaint on the ambient clock (`time`) while the dial is on screen and motion is allowed. |
 
 **`SkinSurface`** is one control as a painter sees it: `part`, `rect` and `radius` (the drawn shape, in the canvas's
 own coordinates), `states` (`pressed`, `disabled`, `selected`), `palette`, `fill` and `edge` (a Material button's
