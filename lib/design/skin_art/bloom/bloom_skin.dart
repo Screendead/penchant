@@ -34,7 +34,7 @@ const BloomInks _ink = BloomInks.garden;
 
 // The petals' fall: gentle gravity against heavy drag, so they float.
 const double _gravity = 260;
-const double _petalGravity = 74 / _gravity;
+const double _petalGravity = 130 / _gravity;
 
 class BloomSkin extends Skin {
   const BloomSkin();
@@ -47,6 +47,21 @@ class BloomSkin extends Skin {
     SkinPart.circleButton,
     SkinPart.logButton,
   };
+
+  // Parts with no bud and no vine that still answer a press: a blush of
+  // light opens from the finger and a few petals fall from it.
+  static const Set<SkinPart> _pressedOnly = <SkinPart>{
+    SkinPart.row,
+    SkinPart.chip,
+    SkinPart.pill,
+  };
+
+  // Every part pressed this way, the vined ones included.
+  static bool _blushes(SkinPart part) =>
+      _pressedOnly.contains(part) ||
+      part == SkinPart.card ||
+      part == SkinPart.tile ||
+      part == SkinPart.sheet;
 
   static const Set<SkinPart> _vined = <SkinPart>{
     SkinPart.card,
@@ -62,6 +77,7 @@ class BloomSkin extends Skin {
       part == SkinPart.placeButton ||
       part == SkinPart.textButton ||
       part == SkinPart.iconButton ||
+      _pressedOnly.contains(part) ||
       part == SkinPart.dial;
 
   // The bud perches on a button's trailing shoulder and blooms to about
@@ -141,6 +157,7 @@ class BloomSkin extends Skin {
 
   @override
   void paintOver(Canvas canvas, SkinSurface s) {
+    if (_blushes(s.part)) _paintBlush(canvas, s);
     if (_vined.contains(s.part)) {
       canvas
         ..save()
@@ -173,6 +190,7 @@ class BloomSkin extends Skin {
     }
     if (!_budded.contains(s.part)) return;
     if (s.clipped && s.part != SkinPart.circleButton) return;
+
     final _Bud b = _budOf(s.part, s.rect);
     final double t = s.sincePress.isInfinite
         ? 0
@@ -236,6 +254,26 @@ class BloomSkin extends Skin {
       }
       return;
     }
+    if (_blushes(press.part)) {
+      for (int i = 0; i < 5; i++) {
+        fx.emit(
+          kind: i == 4 ? _leaf : _petal,
+          at: press.touch + Offset(r.nextDouble() * 16 - 8, -4),
+          velocity: Offset(
+            r.nextDouble() * 140 - 70,
+            -60 - r.nextDouble() * 50,
+          ),
+          size: 8 + r.nextDouble() * 4,
+          life: 2.2,
+          rotation: r.nextDouble() * 6.28,
+          spin: r.nextDouble() * 4 - 2,
+          gravity: _petalGravity,
+          drag: 3,
+          delay: 0.05,
+        );
+      }
+      return;
+    }
     if (press.part == SkinPart.placeButton ||
         press.part == SkinPart.iconButton) {
       // A couple of leaves jump from under the finger.
@@ -266,12 +304,17 @@ class BloomSkin extends Skin {
       axis: axis,
       touch: press.touch,
       seed: press.seed + r.nextInt(1 << 20),
-      extra: press.part == SkinPart.circleButton ? 6 : 10,
+      extra: press.part == SkinPart.circleButton ? 10 : 12,
     )) {
+      // Near the top of the window petals are thrown down, not up into the
+      // status bar.
+      final Offset v = press.rect.top < 140
+          ? Offset(p.velocity.dx, p.velocity.dy.abs() * 0.6 + 30)
+          : p.velocity + const Offset(0, 25);
       fx.emit(
         kind: _petal,
         at: p.origin,
-        velocity: p.velocity,
+        velocity: v,
         size: p.size,
         life: p.life,
         rotation: p.angle,
@@ -390,9 +433,12 @@ class BloomSkin extends Skin {
   // Where an entry-saved flower opens: on the Log button's bud when the Log
   // button saved it, else on the saving control's trailing shoulder.
   static Offset? _savedBud(SkinOccasionContext where) {
-    final Rect? source = where.source ?? where.logButton;
+    // The brief's moment is on the Log button: there whenever it shows.
+    final Rect? source = where.logButton ?? where.source;
     if (source == null) return where.at;
-    final bool round = (source.width - source.height).abs() < 4;
+    final bool round =
+        identical(source, where.logButton) ||
+        (source.width - source.height).abs() < 4;
     return _budOf(
       round ? SkinPart.logButton : SkinPart.filledButton,
       source,
@@ -571,6 +617,44 @@ void _paintTextSprig(Canvas canvas, SkinSurface s) {
     petals: BloomPress.petals(t),
     centre: BloomPress.centre(t),
   );
+}
+
+// A press on a card, row, chip or tile: a blush of rose light opens from the
+// finger inside the shape and fades after release.
+void _paintBlush(Canvas canvas, SkinSurface s) {
+  if (s.still) return;
+  final double since = s.sincePress;
+  final double held = s.pressed ? 1 : 0;
+  final double after = since.isInfinite
+      ? 0
+      : 1 -
+            smooth(
+              interval(since, 0.15, BloomPress.duration.inMilliseconds / 1000),
+            );
+  final double k = math.max(held, after);
+  if (k <= 0) return;
+  final Offset at = s.touch ?? s.rect.center;
+  final double grow = since.isInfinite ? 1 : easeOutCubic(since / 0.35);
+  final double rad = s.rect.longestSide * (0.25 + 0.6 * grow);
+  canvas
+    ..save()
+    ..clipRRect(s.rrect)
+    ..drawCircle(
+      at,
+      rad,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          at,
+          rad,
+          <Color>[
+            _ink.blush.withValues(alpha: 0.55 * k),
+            _ink.blush.withValues(alpha: 0.25 * k),
+            _ink.blush.withValues(alpha: 0),
+          ],
+          <double>[0, 0.6, 1],
+        ),
+    )
+    ..restore();
 }
 
 // How far a control's vine has grown. A shape grows in once a day: the
@@ -945,7 +1029,7 @@ class _PlaceBloomState extends State<_PlaceBloom> {
           final double t = widget.t.value;
           if (t >= 1) return child!;
           return CustomPaint(
-            painter: _Outgoing(widget.outgoing),
+            painter: _Outgoing(widget.outgoing, bloom, t),
             foregroundPainter: _BloomEdge(bloom, t),
             child: ClipPath(clipper: _BloomClip(bloom, t), child: child),
           );
@@ -982,19 +1066,36 @@ class _BloomEdge extends CustomPainter {
 }
 
 // The place being left, as it was, under the opening blossom.
+// Only outside the opening: the incoming place is see-through where it has
+// no content, and the old one must not show through it.
 class _Outgoing extends CustomPainter {
-  _Outgoing(this.image);
+  _Outgoing(this.image, this.bloom, this.t);
 
   final ui.Image image;
+  final BloomPlaceBloom bloom;
+  final double t;
 
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawImageRect(
-    image,
-    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-    Offset.zero & size,
-    Paint()..filterQuality = FilterQuality.medium,
-  );
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..clipPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRect(Offset.zero & size),
+          bloom.revealed(t),
+        ),
+      )
+      ..drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Offset.zero & size,
+        Paint()..filterQuality = FilterQuality.medium,
+      )
+      ..restore();
+  }
 
   @override
-  bool shouldRepaint(_Outgoing old) => !identical(old.image, image);
+  bool shouldRepaint(_Outgoing old) =>
+      !identical(old.image, image) || old.t != t;
 }

@@ -83,7 +83,7 @@ class BloomVine {
         leafEvery: 21,
         leafSize: 9,
         innerScale: 0.55,
-        curls: 1,
+        curls: 0,
         tipBud: true,
       ),
       VineStrand.build(
@@ -94,7 +94,7 @@ class BloomVine {
         leafEvery: 22,
         leafSize: 8.5,
         innerScale: 0.55,
-        curls: 1,
+        curls: 0,
         start: 0.08,
         rootFlower: 5.2,
       ),
@@ -220,8 +220,9 @@ class BloomVine {
       topLeft: Radius.circular(radius),
       topRight: Radius.circular(radius),
     );
-    final BloomVine l = BloomVine.card(top, seed: seed);
-    final BloomVine r = BloomVine.card(top, seed: seed + 11, corner: 1);
+    // Only along the top: a sheet's sides hold its content.
+    final BloomVine l = BloomVine.tile(top, seed: seed * 2);
+    final BloomVine r = BloomVine.tile(top, seed: seed * 2 + 1);
     return BloomVine(<VineStrand>[...l.strands, ...r.strands]);
   }
 }

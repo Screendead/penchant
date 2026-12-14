@@ -256,18 +256,15 @@ class BloomThemeSwitch {
   late final BloomVine _left, _right;
   late final Float32List _fringe;
 
-  double _canopy(double t) =>
-      _reach * 1.25 * easeInOutCubic(clamp01(t / grown));
-
   double _parted(double t) => easeInCubic(interval(t, parting, 1));
 
   // How far each half has drawn back, in points: each clears its own edge.
   double part(double t, int side) =>
       ((side < 0 ? origin.dx : size.width - origin.dx) + 70) * _parted(t);
 
-  // Where the old app still shows while the hedge grows.
-  Path covered(double t) =>
-      Path()..addOval(Rect.fromCircle(center: origin, radius: _canopy(t)));
+  // How much of the old app the hedge hides while it grows, 0..1.
+  double covered(double t) =>
+      _parted(t) > 0 ? 1 : smooth(interval(t, 0.26, grown));
 
   // The opening between the curtains, where the new app shows.
   Rect gap(double t) => Rect.fromLTRB(
@@ -304,25 +301,19 @@ class BloomThemeSwitch {
     }
   }
 
-  // The hedge's body: shade behind the leaves, its edge soft so the growing
-  // vines, not a disc, read as its front.
+  // The hedge's body: deep leaf shade closing in over the whole window as
+  // the vines fill it (no disc: the vines are its front), lit a little
+  // where they began.
   void _paintCanopy(Canvas canvas, double t, BloomInks ink) {
-    final double r = math.max(1, _canopy(t));
-    final double solid = _parted(t) > 0 || t >= grown ? 1 : 0.82;
-    canvas.drawCircle(
-      origin,
-      r,
+    final double k = _parted(t) > 0 ? 1 : smooth(interval(t, 0.26, grown));
+    if (k <= 0) return;
+    canvas.drawRect(
+      Rect.fromLTWH(-200, -50, size.width + 400, size.height + 100),
       Paint()
-        ..shader = Gradient.radial(
-          origin,
-          r,
-          <Color>[
-            Color.lerp(ink.sage, ink.leafLight, 0.25)!,
-            ink.sageDeep,
-            ink.sageDeep.withValues(alpha: solid >= 1 ? 1 : 0),
-          ],
-          <double>[0, solid, 1],
-        ),
+        ..shader = Gradient.radial(origin, _reach, <Color>[
+          ink.leaf.withValues(alpha: k),
+          ink.leafDeep.withValues(alpha: k),
+        ]),
     );
   }
 

@@ -94,7 +94,7 @@ class BloomBackdrop {
       ..shader = ImageShader(fibres, TileMode.repeated, TileMode.repeated, m);
     _suns.clear();
     for (int i = 0; i < 7; i++) {
-      final double r = bloomRange(seed, 40 + i, 0.16, 0.30) * size.shortestSide;
+      final double r = bloomRange(seed, 40 + i, 0.22, 0.38) * size.shortestSide;
       _suns.add(
         _Sun(
           Offset(
@@ -319,16 +319,17 @@ class ButterflyPose {
 }
 
 abstract final class BloomButterfly {
-  // One crossing in each [slot] at most, at a time within it the seed picks,
-  // and only in about half the slots: a rare visitor.
-  static const double slot = 75;
+  // One crossing in each [slot] at most, at a time within it the seed picks:
+  // soon after the garden first shows, then in most later slots.
+  static const double slot = 40;
   static const double crossing = 7;
 
   // When the crossing in [seconds]' slot starts, or null if it has none.
   static double? startIn(double seconds, int seed) {
     final int n = (seconds / slot).floor();
-    if (bloomRand(seed, 9000 + n) > 0.55) return null;
-    return n * slot + bloomRange(seed, 9100 + n, 4, slot - crossing - 4);
+    if (n > 0 && bloomRand(seed, 9000 + n) > 0.7) return null;
+    return n * slot +
+        (n == 0 ? 3 : bloomRange(seed, 9100 + n, 3, slot - crossing - 3));
   }
 
   // The butterfly at [seconds], or null when none is crossing. [start]
