@@ -380,7 +380,8 @@ TextPainter annotation(
   double size = 8,
   FontWeight weight = FontWeight.w500,
   double tracking = 0.12,
-  String family = DialFonts.mono,
+  // Drafting lettering is Red Hat Mono whatever faces a skin sets.
+  String family = 'Red Hat Mono',
 }) {
   final int key = Object.hash(
     text,
