@@ -172,7 +172,12 @@ class PlaceBar extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.only(bottom: 4),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+        padding: EdgeInsets.fromLTRB(
+          6,
+          4 + Skin.of(context).placeBarRoom.top,
+          6,
+          0,
+        ),
         child: Row(
           children: <Widget>[
             for (final TrainPlace p in TrainPlace.values) ...<Widget>[

@@ -36,12 +36,24 @@ class SkinHost extends StatefulWidget {
 
   /// Marks [occasion] if a host is mounted. [skin] and [palette] name a
   /// theme other than the one showing, as when one has just been picked.
+  /// [at] is where it happened (a tap); the widget at [context] is taken as
+  /// its source unless [source] names another rectangle.
   static void mark(
     BuildContext context,
     SkinOccasion occasion, {
-    Skin? skin,
-    DialPalette? palette,
-  }) => maybeOf(context)?.occasion(occasion, skin: skin, palette: palette);
+    Rect? source,
+    Offset? at,
+  }) => maybeOf(context)?.occasion(
+    occasion,
+    where: SkinOccasionContext(source: source ?? rectOf(context), at: at),
+  );
+
+  /// The global rectangle of the widget at [context], if it is laid out.
+  static Rect? rectOf(BuildContext context) {
+    final RenderObject? box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
 
   static const int capacity = 480;
 
@@ -95,6 +107,10 @@ class SkinHostState extends State<SkinHost>
 
   @override
   final math.Random random = math.Random(7);
+
+  SkinOccasionContext _where = SkinOccasionContext.nowhere;
+  @override
+  SkinOccasionContext get where => _where;
 
   @override
   Size get screen => _screen;
@@ -313,7 +329,12 @@ class SkinHostState extends State<SkinHost>
     skin.onPress(press, this);
   }
 
-  void occasion(SkinOccasion occasion, {Skin? skin, DialPalette? palette}) {
+  void occasion(
+    SkinOccasion occasion, {
+    Skin? skin,
+    DialPalette? palette,
+    SkinOccasionContext where = SkinOccasionContext.nowhere,
+  }) {
     final Skin s = skin ?? _skin;
     if (skin != null && !identical(skin, _skin)) {
       // Its particles are painted by the skin arriving.
@@ -325,8 +346,10 @@ class SkinHostState extends State<SkinHost>
     }
     if (palette != null) _palette = palette;
     if (_still) return;
+    _where = where;
     s.onOccasion(occasion, this);
-    final SkinOverlay? overlay = s.overlay(occasion);
+    _where = SkinOccasionContext.nowhere;
+    final SkinOverlay? overlay = s.overlayAt(occasion, where);
     if (overlay != null) {
       setState(() {
         _overlay = overlay;
@@ -339,11 +362,21 @@ class SkinHostState extends State<SkinHost>
 
   /// Marks SkinOccasion.themeChosen for the theme arriving and runs [apply]
   /// once its overlay has covered the window; at once where nothing covers.
-  void switchTheme(Skin skin, DialPalette palette, VoidCallback apply) {
+  void switchTheme(
+    Skin skin,
+    DialPalette palette,
+    VoidCallback apply, {
+    SkinOccasionContext where = SkinOccasionContext.nowhere,
+  }) {
     final SkinOverlay? cover = _still
         ? null
-        : skin.overlay(SkinOccasion.themeChosen);
-    occasion(SkinOccasion.themeChosen, skin: skin, palette: palette);
+        : skin.overlayAt(SkinOccasion.themeChosen, where);
+    occasion(
+      SkinOccasion.themeChosen,
+      skin: skin,
+      palette: palette,
+      where: where,
+    );
     if (cover == null || cover.swapAfter == Duration.zero) {
       apply();
     } else {
@@ -470,6 +503,77 @@ class SkinLayerPainter extends CustomPainter {
       old.palette != palette ||
       old.still != still ||
       old.padding != padding;
+}
+
+/// The ambient clock as a widget's painters see it: [time] runs and [frame]
+/// fires (at most thirty times a second) only while the widget is on screen,
+/// motion is allowed and the app is in front.
+@immutable
+class SkinClock {
+  const SkinClock._(this._host, this.running, this.still);
+
+  final SkinHostState? _host;
+  final bool running;
+  final bool still;
+
+  double get time => running ? _host?.time ?? 0 : 0;
+  Listenable? get frame => running ? _host?.ambientFrame : null;
+}
+
+/// Builds [builder] with the ambient clock, running while [animated] and
+/// the rules above hold. For skin paint that moves at rest outside
+/// SkinChrome (the Day Dial).
+class SkinAmbient extends StatefulWidget {
+  const SkinAmbient({super.key, required this.animated, required this.builder});
+
+  final bool animated;
+  final Widget Function(BuildContext context, SkinClock clock) builder;
+
+  @override
+  State<SkinAmbient> createState() => _SkinAmbientState();
+}
+
+class _SkinAmbientState extends State<SkinAmbient> {
+  SkinHostState? _host;
+  bool _running = false;
+
+  void _sync() {
+    final SkinHostState? host = SkinHost.maybeOf(context);
+    if (!identical(host, _host)) {
+      _host?.setAmbient(this, false);
+      _host = host;
+    }
+    _running =
+        widget.animated &&
+        host != null &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    host?.setAmbient(this, _running);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(SkinAmbient old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _host?.setAmbient(this, false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    SkinClock._(_host, _running, MediaQuery.disableAnimationsOf(context)),
+  );
 }
 
 /// The skin's backdrop, for the bottom of a Stack: behind the shell's places
