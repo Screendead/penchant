@@ -11,8 +11,8 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 
 // A press, drafted. Construction lines snap out from the control's edges to
 // the edges of the screen, dashed, and fade; its corners are marked; a
-// crosshair closes on the touch with its coordinates; the control's width is
-// dimensioned; and the outline is traced again from under the finger, two pen
+// crosshair closes on the touch, its coordinates lettered in the margin on
+// the top guide; and the outline is traced again from under the finger, two pen
 // tips running round to meet on the far side. Every particle is a pure
 // function of its age, so a frame allocates nothing.
 
@@ -22,7 +22,7 @@ Future<void> blueprintPressHaptic() => HapticFeedback.selectionClick();
 /// How long a press's particles live, in seconds, the longest included.
 const double blueprintPressLife = 0.8;
 
-enum BlueprintParticleKind { guide, corner, crosshair, dimension }
+enum BlueprintParticleKind { guide, corner, crosshair }
 
 @immutable
 class BlueprintParticle {
@@ -32,19 +32,16 @@ class BlueprintParticle {
     required this.to,
     required this.delay,
     this.text,
-    this.normal = const Offset(0, -1),
   });
 
   final BlueprintParticleKind kind;
-  // A guide runs from [from] to [to]; a corner and a crosshair sit at [from];
-  // a dimension spans [from] to [to].
+  // A guide runs from [from] to [to]; a corner sits at [from]; a crosshair
+  // sits at [from] with its reading ending at [to].
   final Offset from;
   final Offset to;
   // Seconds after the press that it starts.
   final double delay;
   final String? text;
-  // The side a dimension stands off to.
-  final Offset normal;
 }
 
 /// The particles a press on [control] at [touch] throws, within [screen].
@@ -56,7 +53,7 @@ List<BlueprintParticle> spawnBlueprintPress(
   int seed = 0,
 }) {
   double d(int i) => 0.035 * hash01(seed, i);
-  final List<BlueprintParticle> out = <BlueprintParticle>[
+  return <BlueprintParticle>[
     // Each edge's line carried on both ways to the screen's edge.
     for (final (int i, Offset a, Offset b) in <(int, Offset, Offset)>[
       (0, control.topLeft, Offset(screen.left, control.top)),
@@ -81,30 +78,17 @@ List<BlueprintParticle> spawnBlueprintPress(
         to: corner(control, i),
         delay: 0.02 * i,
       ),
+    // The reading goes in the margin, on the top guide, clear of content.
     BlueprintParticle(
       kind: BlueprintParticleKind.crosshair,
       from: touch,
-      to: touch,
+      to: Offset(screen.right - 10, control.top - 7),
       delay: 0,
       text:
           'X ${(touch.dx - screen.left).round()}  '
           'Y ${(touch.dy - screen.top).round()}',
     ),
   ];
-  // The width, above the control where there is room, else below it.
-  final bool above = control.top - screen.top > 34;
-  final double y = above ? control.top : control.bottom;
-  out.add(
-    BlueprintParticle(
-      kind: BlueprintParticleKind.dimension,
-      from: Offset(control.left, y),
-      to: Offset(control.right, y),
-      delay: 0.05,
-      text: 'W ${control.width.round()}',
-      normal: Offset(0, above ? -1 : 1),
-    ),
-  );
-  return out;
 }
 
 /// Paints [p] at [age] seconds after the press. Draws nothing once dead.
@@ -161,27 +145,14 @@ void paintBlueprintParticle(
         };
         c.drawLine(p.from + u * gap, p.from + u * (gap + arm * close), paint);
       }
-      final TextPainter tp = annotation(p.text!, ink.line, size: 7);
+      final TextPainter tp = annotation(p.text!, ink.construction, size: 7);
       label(
         c,
         p.text!,
-        ink.line,
-        p.from + Offset(12 + tp.width / 2, -14),
+        ink.construction,
+        p.to - Offset(tp.width / 2, 0),
         opacity: span(t, 0.06, 0.16) * fade,
         size: 7,
-      );
-    case BlueprintParticleKind.dimension:
-      final double fade = 1 - span(t, 0.5, 0.8);
-      dimension(
-        c,
-        p.from,
-        p.to,
-        p.normal,
-        12,
-        p.text!,
-        ink.construction.withValues(alpha: ink.construction.a * fade),
-        draw: easeOutCubic(clamp01(t / 0.25)),
-        size: 7.5,
       );
   }
 }

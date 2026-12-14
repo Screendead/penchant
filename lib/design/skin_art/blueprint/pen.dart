@@ -159,8 +159,8 @@ void arrowhead(
 }
 
 /// A rectangle drafted as four lines that each run past both corners. With
-/// [draw] under 1, every line is drawn from its start at once, as a pen
-/// would trace it; [dashes] draws them as hidden lines.
+/// [draw] under 1, a pen runs round it from the top left and flicks the
+/// overruns out last; [dashes] draws them as hidden lines.
 void draftRect(
   Canvas c,
   Rect r,
@@ -175,16 +175,28 @@ void draftRect(
     return;
   }
   final Paint p = strokePaint(color, width);
+  if (dashes) {
+    for (int i = 0; i < 4; i++) {
+      dashed(c, corner(r, i), corner(r, i + 1), p, reveal: draw);
+    }
+    return;
+  }
+  // One pen run round from the top left, then the overruns flicked out.
+  final double run = span(draw, 0, 0.85);
+  if (run < 1) {
+    perimeterRun(c, r, 0, 2 * (r.width + r.height) * run, p);
+  } else {
+    c.drawRect(r, p);
+  }
+  final double ext = span(draw, 0.85, 1) * overshootScale;
+  if (ext <= 0) {
+    return;
+  }
   for (int i = 0; i < 4; i++) {
     final Offset a = corner(r, i), b = corner(r, i + 1);
     final Offset u = (b - a) / (b - a).distance;
-    final Offset from = a - u * overshoot(seed, i * 2) * overshootScale;
-    final Offset to = b + u * overshoot(seed, i * 2 + 1) * overshootScale;
-    if (dashes) {
-      dashed(c, a, b, p, dash: 4, gap: 3, reveal: draw);
-    } else {
-      line(c, from, to, p, draw);
-    }
+    c.drawLine(a, a - u * overshoot(seed, i * 2) * ext, p);
+    c.drawLine(b, b + u * overshoot(seed, i * 2 + 1) * ext, p);
   }
 }
 

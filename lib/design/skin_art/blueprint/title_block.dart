@@ -143,7 +143,7 @@ void paintBlueprintTitleBlock(
       c,
       (i + 1).toString().padLeft(2, '0'),
       ink.lineSoft,
-      Offset(r.left + 9, yInfo + 7),
+      Offset(r.left + 11, yInfo + 9),
       opacity: a * 0.85,
       size: 5.5,
     );
@@ -172,19 +172,22 @@ void paintBlueprintTitleBlock(
     final int hi = math.min(lo + 1, n - 1);
     final Rect a = cells.places[lo], b = cells.places[hi];
     final Rect f = Rect.lerp(a, b, selected - lo)!.deflate(4);
-    final Rect frame = Rect.fromLTRB(f.left, yInfo + 4, f.right, f.bottom - 4);
-    final Paint fp = strokePaint(ink.line.withValues(alpha: sel), Weight.thin);
+    final Rect frame = Rect.fromLTRB(f.left, yInfo + 3, f.right, f.bottom - 2);
     draftRect(
       c,
       frame,
-      fp.color,
+      ink.line.withValues(alpha: sel),
       width: Weight.thin,
       overshootScale: 0.6,
       draw: sel,
     );
-    c.drawRect(
-      frame.deflate(2.5),
-      strokePaint(ink.line.withValues(alpha: 0.5 * sel), Weight.hair),
+    // The sheet's own rule, heavy along the frame's head.
+    line(
+      c,
+      Offset(frame.left + 16, frame.top),
+      Offset(frame.right - 8, frame.top),
+      strokePaint(ink.line.withValues(alpha: sel), Weight.heavy),
+      sel,
     );
   }
 }

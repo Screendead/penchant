@@ -103,7 +103,7 @@ void _ring(Canvas c, double radius, BlueprintInk ink, double draw) {
     final TextPainter tp = annotation('$d', ink.lineSoft, size: 6.5);
     final Offset at = _polar(radius + 6.5, a);
     // Lettered along the arc, turned to read upright round the lower half.
-    final bool lower = d > 90 && d < 270;
+    final bool lower = d >= 90 && d < 270;
     c.save();
     c.translate(at.dx, at.dy);
     c.rotate(lower ? a + math.pi : a);

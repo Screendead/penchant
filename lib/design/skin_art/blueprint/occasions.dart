@@ -160,6 +160,9 @@ Future<void> blueprintStampHaptic() => HapticFeedback.mediumImpact();
 
 final Map<int, Image> _stamps = <int, Image>{};
 
+// Rastered at five times its size: it lands from 2.6 times, on a 2x screen.
+const double _stampRatio = 5;
+
 /// The stamp at [t] over the Log button at [logButton]: it drops from above
 /// the glass, strikes, settles, holds and lifts. [date] is lettered as given
 /// (`14 DEC 2026`).
@@ -175,7 +178,7 @@ void paintBlueprintStamp(
     return;
   }
   final Image img = _stamp(word, date, ink);
-  const double ratio = 3;
+  const double ratio = _stampRatio;
   final double w = img.width / ratio, h = img.height / ratio;
   const double strike = blueprintStampStrike;
   double scale;
@@ -197,10 +200,10 @@ void paintBlueprintStamp(
   // The impact: a ring thrown off the strike, and flecks of ink.
   if (t >= strike && t < 0.45) {
     final double f = span(t, strike, 0.45);
-    c.drawCircle(
-      o,
-      lerpDouble(w * 0.45, w * 0.9, easeOutCubic(f))!,
-      strokePaint(ink.stamp.withValues(alpha: 0.5 * (1 - f)), Weight.thin),
+    final double rr = lerpDouble(w * 0.42, w * 0.7, easeOutCubic(f))!;
+    c.drawOval(
+      Rect.fromCenter(center: o, width: rr * 2, height: rr * 1.1),
+      strokePaint(ink.stamp.withValues(alpha: 0.45 * (1 - f)), Weight.thin),
     );
     final Paint fleck = fillPaint(ink.stamp.withValues(alpha: 0.85 * (1 - f)));
     for (int i = 0; i < 10; i++) {
@@ -231,7 +234,7 @@ void paintBlueprintStamp(
   c.restore();
 }
 
-// The stamp's face, inked, rastered once at three times its size: a doubled
+// The stamp's face, inked, rastered once: a doubled
 // border, the word, the date in a box, and the gaps a rubber stamp leaves.
 Image _stamp(String word, String date, BlueprintInk ink) {
   final int key = Object.hash(word, date, ink.stamp.toARGB32());
@@ -239,7 +242,7 @@ Image _stamp(String word, String date, BlueprintInk ink) {
   if (hit != null) {
     return hit;
   }
-  const double ratio = 3;
+  const double ratio = _stampRatio;
   final TextPainter big = TextPainter(
     text: TextSpan(
       text: word,

@@ -152,7 +152,7 @@ void _mottle(Canvas c, Size size, BlueprintInk ink, double t) {
     final double x = hash01(7, i * 3) * size.width;
     final double y = hash01(7, i * 3 + 1) * size.height;
     final double r = 60 + hash01(7, i * 3 + 2) * 170;
-    final double a = (0.10 + 0.18 * hash01(9, i)) * t;
+    final double a = (0.16 + 0.26 * hash01(9, i)) * t;
     p.shader = Gradient.radial(Offset(x, y), r, <Color>[
       ink.paperMottle.withValues(alpha: a),
       ink.paperMottle.withValues(alpha: 0),

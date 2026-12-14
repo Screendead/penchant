@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ClipOp, lerpDouble;
 
 import 'package:flutter/painting.dart';
 
@@ -28,7 +28,7 @@ Color blueprintButtonForeground(
 }
 
 /// How far a filled button's face sits above its hatched side, at rest.
-const double blueprintFilledDepth = 4.5;
+const double blueprintFilledDepth = 5;
 
 /// Where a filled button's face is drawn (its label belongs there): the rect
 /// less the oblique depth, pushed down and right as it is pressed.
@@ -182,7 +182,7 @@ void _text(
     final Rect band = Rect.fromLTRB(a.dx, r.top + 6, b.dx, y);
     c.save();
     c.clipRect(band);
-    hatch(c, band, ink.hatch.withValues(alpha: 0.5 * press), spacing: 4);
+    hatch(c, band, ink.hatch.withValues(alpha: 0.32 * press), spacing: 4.5);
     c.restore();
   }
   final Paint p = strokePaint(
@@ -324,30 +324,26 @@ void paintBlueprintCard(
   if (filled && fill > 0) {
     c.drawRect(r, fillPaint(ink.surface.withValues(alpha: fill)));
   }
-  final Paint p = strokePaint(ink.line.withValues(alpha: 0.9), 1.0);
-  double gapFrom = 0, gapTo = 0;
+  double gapFrom = 0;
+  c.save();
   if (caption != null) {
-    final double w = annotation(caption, ink.lineSoft).width;
+    // The top edge breaks for the caption.
     gapFrom = r.left + 12;
-    gapTo = gapFrom + w + 10;
+    final double w = annotation(caption, ink.lineSoft).width;
+    c.clipRect(
+      Rect.fromLTRB(gapFrom, r.top - 3, gapFrom + w + 10, r.top + 3),
+      clipOp: ClipOp.difference,
+    );
   }
-  for (int i = 0; i < 4; i++) {
-    final Offset a = corner(r, i), b = corner(r, i + 1);
-    final Offset u = (b - a) / (b - a).distance;
-    final Offset from = a - u * overshoot(seed, i * 2);
-    final Offset to = b + u * overshoot(seed, i * 2 + 1);
-    if (i == 0 && caption != null) {
-      // The top edge runs to the caption and on from it.
-      final double total = to.dx - from.dx;
-      final double drawn = from.dx + total * draw;
-      c.drawLine(from, Offset(math.min(drawn, gapFrom), from.dy), p);
-      if (drawn > gapTo) {
-        c.drawLine(Offset(gapTo, from.dy), Offset(drawn, from.dy), p);
-      }
-    } else {
-      line(c, from, to, p, draw);
-    }
-  }
+  draftRect(
+    c,
+    r,
+    ink.line.withValues(alpha: 0.9),
+    width: 1.0,
+    seed: seed,
+    draw: draw,
+  );
+  c.restore();
   if (caption != null) {
     final TextPainter tp = annotation(caption, ink.lineSoft);
     letter(

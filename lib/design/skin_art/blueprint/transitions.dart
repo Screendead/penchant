@@ -87,12 +87,13 @@ final Paint _eraser = Paint()
   ..strokeCap = StrokeCap.round
   ..strokeJoin = StrokeJoin.round;
 
-/// The eraser over the old page at [erase] (0 to 1): broad strokes back and
-/// forth down the screen, painted with [paper] (see [blueprintPaperShader]),
-/// or the plain paper colour without one. Graphite crumbs gather at its tip.
+/// The eraser over the old page in [area] at [erase] (0 to 1): a few broad
+/// strokes back and forth down it, painted with [paper] (see
+/// [blueprintPaperShader]), or the plain paper colour without one, each
+/// feathered at its edge. Graphite crumbs gather at its tip.
 void paintBlueprintEraser(
   Canvas c,
-  Size size,
+  Rect area,
   double erase,
   BlueprintInk ink, {
   Shader? paper,
@@ -100,34 +101,44 @@ void paintBlueprintEraser(
   if (erase <= 0) {
     return;
   }
-  final int rows = math.max(3, (size.height / 70).ceil());
-  final double pitch = size.height / rows;
-  final double width = pitch * 1.5;
-  _eraser
-    ..strokeWidth = width
-    ..shader = paper
-    ..color = paper == null ? ink.paper : const Color(0xFF000000);
-  // Each stroke runs slanted across the screen and turns off its edge.
-  final double over = width;
+  final int rows = math.max(3, (area.height / 150).ceil());
+  final double pitch = area.height / rows;
+  final double width = pitch * 1.45;
+  final double over = width * 0.5;
   final double run = math.sqrt(
-    math.pow(size.width + 2 * over, 2) + math.pow(pitch * 0.8, 2),
+    math.pow(area.width + 2 * over, 2) + math.pow(pitch * 0.6, 2),
   );
-  final double total = rows * run + (rows - 1) * pitch * 0.2;
-  double left = total * erase;
-  Offset tip = Offset.zero;
-  for (int i = 0; i < rows && left > 0; i++) {
-    final bool ltr = i.isEven;
-    final double y0 = pitch * (i + 0.1), y1 = pitch * (i + 0.9);
-    final Offset a = Offset(ltr ? -over : size.width + over, y0);
-    final Offset b = Offset(ltr ? size.width + over : -over, y1);
-    final double f = math.min(1, left / run);
-    tip = Offset.lerp(a, b, f)!;
-    c.drawLine(a, tip, _eraser);
-    left -= run;
-    if (left > 0 && i < rows - 1) {
-      final Offset n = Offset(b.dx, pitch * (i + 1.1));
-      c.drawLine(b, n, _eraser);
-      left -= pitch * 0.2;
+  final double turn = pitch * 0.4;
+  final double total = rows * run + (rows - 1) * turn;
+  c.save();
+  c.clipRect(area);
+  Offset tip = area.topLeft;
+  // The feather first, wider and fainter, then the stroke itself.
+  for (final (double w, double a) in <(double, double)>[(1.14, 0.45), (1, 1)]) {
+    _eraser
+      ..strokeWidth = width * w
+      ..shader = paper
+      ..color = (paper == null ? ink.paper : const Color(0xFF000000))
+          .withValues(alpha: a);
+    double left = total * erase;
+    for (int i = 0; i < rows && left > 0; i++) {
+      final bool ltr = i.isEven;
+      final double y0 = area.top + pitch * (i + 0.2);
+      final double y1 = area.top + pitch * (i + 0.8);
+      final Offset from = Offset(
+        ltr ? area.left - over : area.right + over,
+        y0,
+      );
+      final Offset to = Offset(ltr ? area.right + over : area.left - over, y1);
+      tip = Offset.lerp(from, to, math.min(1, left / run))!;
+      c.drawLine(from, tip, _eraser);
+      left -= run;
+      if (left > 0 && i < rows - 1) {
+        final Offset next = Offset(to.dx, area.top + pitch * (i + 1.2));
+        tip = Offset.lerp(to, next, math.min(1, left / turn))!;
+        c.drawLine(to, tip, _eraser);
+        left -= turn;
+      }
     }
   }
   _eraser.shader = null;
@@ -135,9 +146,9 @@ void paintBlueprintEraser(
     // Crumbs: small rolled flecks trailing the tip.
     final Paint crumb = fillPaint(ink.line.withValues(alpha: 0.32));
     final int phase = (erase * 40).floor();
-    for (int k = 0; k < 9; k++) {
+    for (int k = 0; k < 12; k++) {
       final double ang = hash01(phase, k) * 2 * math.pi;
-      final double d = width * 0.25 + hash01(phase, k + 20) * width * 0.45;
+      final double d = width * 0.3 + hash01(phase, k + 20) * width * 0.35;
       c.drawCircle(
         tip + Offset(math.cos(ang), math.sin(ang)) * d,
         0.6 + hash01(phase, k + 40) * 1.1,
@@ -145,6 +156,7 @@ void paintBlueprintEraser(
       );
     }
   }
+  c.restore();
 }
 
 /// The x of the T-square's leading edge at [t] (0 to 1, about 380 ms). The
