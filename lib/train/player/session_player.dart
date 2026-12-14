@@ -490,8 +490,12 @@ class _SessionPlayerPageState extends ConsumerState<SessionPlayerPage>
       _finish();
       return;
     }
-    final bool counting = !now.paused || now.breach;
-    if (mounted && (counting || now != before)) setState(() {});
+    // A running step's ring and strip, and the live heart chart, move between
+    // the whole seconds [_Seen] holds; anything else drawn changes with it.
+    final bool moving =
+        now.breach ||
+        (!now.paused && (now.phase == PlayerPhase.running || _pulse() != null));
+    if (mounted && (moving || now != before)) setState(() {});
   }
 
   // Each step's sound and words as it begins, and what comes next a few
