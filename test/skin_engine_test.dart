@@ -13,36 +13,34 @@ import 'package:tracker/train/ui/train_ui.dart';
 
 int _presses = 0;
 
-Widget _app(PenchantTheme theme, {bool still = false, bool shown = true}) =>
-    MaterialApp(
-      // One ThemeData a theme, or rebuilding the app would cross-fade to an
-      // equal one and schedule frames of its own.
-      theme: _data.putIfAbsent(
-        theme.id,
-        () => appTheme(Brightness.dark, theme),
+Widget _app(
+  PenchantTheme theme, {
+  bool still = false,
+  bool shown = true,
+}) => MaterialApp(
+  // One ThemeData a theme, or rebuilding the app would cross-fade to an
+  // equal one and schedule frames of its own.
+  theme: _data.putIfAbsent(theme.id, () => appTheme(Brightness.dark, theme)),
+  builder: (BuildContext context, Widget? child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: still),
+    // The route off screen takes its backdrop with it.
+    child: SkinHost(
+      launch: true,
+      child: TickerMode(enabled: shown, child: child!),
+    ),
+  ),
+  home: Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          FilledButton(onPressed: () => _presses++, child: const Text('Save')),
+          TrainButton(label: 'Start', onPressed: () => _presses++),
+        ],
       ),
-      builder: (BuildContext context, Widget? child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: still),
-        child: SkinHost(launch: true, child: child!),
-      ),
-      home: Scaffold(
-        body: TickerMode(
-          enabled: shown,
-          child: SkinGround(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                FilledButton(
-                  onPressed: () => _presses++,
-                  child: const Text('Save'),
-                ),
-                TrainButton(label: 'Start', onPressed: () => _presses++),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    ),
+  ),
+);
 
 final Map<String, ThemeData> _data = <String, ThemeData>{};
 

@@ -31,6 +31,7 @@ class TrainCard extends StatelessWidget {
       part: SkinPart.card,
       radius: DialRadius.card,
       interactive: false,
+      fill: hue?.wash ?? theme.colorScheme.surfaceContainerLow,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: radius,

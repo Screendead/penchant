@@ -16,6 +16,7 @@ import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/writes/log_one.dart';
@@ -191,26 +192,29 @@ class _LogButtonState extends State<LogButton> {
           onPointerUp: _onUp,
           onPointerCancel: (_) => _down = null,
           child: ExcludeSemantics(
-            child: SkinChrome(
-              part: SkinPart.logButton,
-              child: widget.look == LogButtonLook.pill
-                  ? _pill(scheme)
-                  : SizedBox.square(
-                      dimension: DialSize.logButton,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: StrokeIcon(
-                            DialGlyph.plus,
-                            size: 25,
-                            color: scheme.onPrimary,
+            child: SkinAnchor(
+              kind: SkinAnchorKind.logButton,
+              child: SkinChrome(
+                part: SkinPart.logButton,
+                child: widget.look == LogButtonLook.pill
+                    ? _pill(scheme)
+                    : SizedBox.square(
+                        dimension: DialSize.logButton,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: StrokeIcon(
+                              DialGlyph.plus,
+                              size: 25,
+                              color: scheme.onPrimary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),
