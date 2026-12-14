@@ -35,6 +35,9 @@ class MealSheetWords {
   static const String logFoot =
       'Opens your coach with it written out, to change or send. Your coach '
       'logs it and takes what it used out of your kitchen.';
+  static const String logFootHad =
+      'Opens your coach with it written out, saying it is logged, so your '
+      'coach only takes what it used out of your kitchen.';
   static String forServings(int n) =>
       'Ingredients for ${formatCount(n)} '
       '${pluralWord(n, one: 'serving', other: 'servings')}';
@@ -181,6 +184,27 @@ class MealSheet extends ConsumerWidget {
                 ].join(' · ')
                 case final String line when line.isNotEmpty)
               FoodFoot(line[0].toUpperCase() + line.substring(1)),
+          ],
+          if (had != null) ...<Widget>[
+            const SizedBox(height: DialSpace.l),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: HadThisLine(meal: had),
+            ),
+            const FoodFoot(HadThisWords.kitchen),
+          ] else if (entry != null) ...<Widget>[
+            const SizedBox(height: DialSpace.l),
+            TrainButton(
+              label: HadThisWords.label,
+              large: true,
+              hue: train.sun,
+              icon: const StrokeIcon(DialGlyph.check),
+              onPressed: () =>
+                  unawaited(logHadThis(context, ref, entry, closing: true)),
+            ),
+            FoodFoot('${HadThisWords.logs(entry)} ${HadThisWords.kitchen}'),
+          ],
+          if (cooked != null) ...<Widget>[
             const SizedBox(height: DialSpace.l),
             TrainSectionLabel(
               cooked.servings == null || cooked.servings == 1
@@ -239,25 +263,6 @@ class MealSheet extends ConsumerWidget {
               ),
           ],
           const SizedBox(height: DialSpace.l),
-          if (had != null) ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: HadThisLine(meal: had),
-            ),
-            const FoodFoot(HadThisWords.kitchen),
-            const SizedBox(height: DialSpace.m),
-          ] else if (entry != null) ...<Widget>[
-            TrainButton(
-              label: HadThisWords.label,
-              large: true,
-              hue: train.sun,
-              icon: const StrokeIcon(DialGlyph.check),
-              onPressed: () =>
-                  unawaited(logHadThis(context, ref, entry, closing: true)),
-            ),
-            FoodFoot('${HadThisWords.logs(entry)} ${HadThisWords.kitchen}'),
-            const SizedBox(height: DialSpace.m),
-          ],
           TrainButton(
             label: MealSheetWords.log,
             large: had == null && entry == null,
@@ -270,7 +275,9 @@ class MealSheet extends ConsumerWidget {
               draft: logDraft(plan, meal, logged: had != null),
             ),
           ),
-          const FoodFoot(MealSheetWords.logFoot),
+          FoodFoot(
+            had == null ? MealSheetWords.logFoot : MealSheetWords.logFootHad,
+          ),
         ],
       ),
     );

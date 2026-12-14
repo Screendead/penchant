@@ -144,7 +144,11 @@ class HadThisLine extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        StrokeIcon(DialGlyph.check, size: 16, color: ink),
+        StrokeIcon(
+          DialGlyph.check,
+          size: MediaQuery.textScalerOf(context).scale(16),
+          color: ink,
+        ),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
