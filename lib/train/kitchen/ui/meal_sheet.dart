@@ -183,7 +183,7 @@ class MealSheet extends ConsumerWidget {
                 inset: DialSpace.m,
                 children: <Widget>[
                   for (final Ingredient i in cooked.ingredients)
-                    _IngredientRow(
+                    IngredientRow(
                       ingredient: i,
                       held: held.contains(sameName(i.name)),
                       price: switch (plan.priceOf(i.name)) {
@@ -200,33 +200,7 @@ class MealSheet extends ConsumerWidget {
             ),
             const SizedBox(height: DialSpace.l),
             const TrainSectionLabel(MealSheetWords.steps),
-            for (final (int n, String step) in cooked.steps.indexed)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, DialSpace.s),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    SizedBox(
-                      width: 28,
-                      child: Text(
-                        '${n + 1}',
-                        style: DialTypeScale.label.copyWith(
-                          color: train.sun.ink,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        step,
-                        style: DialTypeScale.body.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            RecipeSteps(cooked.steps),
           ],
           const SizedBox(height: DialSpace.l),
           TrainButton(
@@ -243,8 +217,11 @@ class MealSheet extends ConsumerWidget {
   }
 }
 
-class _IngredientRow extends StatelessWidget {
-  const _IngredientRow({
+/// One of a recipe's ingredients: its name, whether the kitchen holds it, its
+/// price when the plan has one, and its amount.
+class IngredientRow extends StatelessWidget {
+  const IngredientRow({
+    super.key,
     required this.ingredient,
     required this.held,
     this.price,
@@ -309,6 +286,49 @@ class _IngredientRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A recipe's steps, numbered.
+class RecipeSteps extends StatelessWidget {
+  const RecipeSteps(this.steps, {super.key});
+
+  final List<String> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color ink = Theme.of(context).colorScheme.onSurface;
+    final TrainHue sun = TrainColors.of(context).sun;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final (int n, String step) in steps.indexed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, DialSpace.s),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '${n + 1}',
+                    style: DialTypeScale.label.copyWith(
+                      color: sun.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    step,
+                    style: DialTypeScale.body.copyWith(color: ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
