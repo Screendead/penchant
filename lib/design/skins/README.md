@@ -42,7 +42,9 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 **`SkinSurface`** is one control as a painter sees it: `part`, `rect` and `radius` (the drawn shape, in the canvas's
 own coordinates), `states` (`pressed`, `disabled`, `selected`), `palette`, `fill` and `edge` (a Material button's
 body colours), `seed` (each control's own, the same on every frame), `sincePress`, `touch` (where the
-press landed), `time`, `still` (reduce motion) and `clipped` (true where nothing can overhang).
+press landed), `time`, `still` (reduce motion), `clipped` (true where nothing can overhang), and where the component says, its
+`index` and `label` (a place button) and the `fill` it drew itself (a card's surface or tint). A launch overlay ends at
+the first touch.
 
 **`SkinPress`** is a press in global coordinates: `part`, `rect`, `touch`, `palette`, `seed`.
 
