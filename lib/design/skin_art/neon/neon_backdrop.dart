@@ -12,10 +12,10 @@ import 'package:tracker/design/skin_art/neon/neon_tube.dart';
 // perspective grid floor rolling slowly toward the viewer.
 //
 // Only the grid's crosswise lines, the stars' twinkle and a rare shooting
-// star change from frame to frame; the sky, sun, mountains and the grid's
-// converging lines are pictures recorded once per size. A frame is five
-// picture replays, about 30 lines and three point batches: no blur, no
-// layer, no allocation beyond the Rects of the lines.
+// star change from frame to frame (paintMoving); the sky, sun, mountains and
+// the grid's converging lines never do (paintStill), and the app keeps those
+// as an image. A moving frame is one gradient, about 30 lines and three
+// point batches: no blur, no layer.
 
 /// What the occasions vary in the sky; the rest state is all ones.
 @immutable
@@ -42,18 +42,33 @@ class NeonSkyState {
 /// The grid rolls one row every this many seconds; the scene loops on it.
 const double neonGridRowSeconds = 1.6;
 
-/// A frame rate that keeps the roll smooth: the lines move under a point a
-/// frame at 30 fps on an iPhone.
-const int neonBackdropFps = 30;
+/// A frame rate that keeps the roll smooth: the nearest line moves about
+/// 2.5 points a frame on an iPhone, the rest far less.
+const int neonBackdropFps = 20;
 
 class _Scene {
-  _Scene(this.size, this.sky, this.sun, this.mountains, this.floor, this.stars);
+  _Scene(
+    this.size,
+    this.sky,
+    this.sun,
+    this.mountains,
+    this.floor,
+    this.stars,
+    this.openStars,
+    this.skyShader,
+    this.artTop,
+  );
   final Size size;
   final ui.Picture sky;
   final ui.Picture sun;
   final ui.Picture mountains;
   final ui.Picture floor;
   final List<Float32List> stars;
+  // The stars the risen sun's disc does not hide.
+  final List<Float32List> openStars;
+  final ui.Shader skyShader;
+  // Above this there is only the sky's gradient and stars.
+  final double artTop;
 
   void dispose() {
     sky.dispose();
@@ -65,7 +80,8 @@ class _Scene {
 
 /// The backdrop. horizon is the horizon's height as a fraction of the
 /// screen's: low, so the sun sits behind the place bar's region and the grid
-/// shows beneath it. One instance per size class; dispose when done.
+/// shows beneath it. It keeps what it prepared for the last three sizes;
+/// dispose when done.
 class NeonBackdrop {
   NeonBackdrop({
     this.horizon = 0.86,
@@ -81,28 +97,97 @@ class NeonBackdrop {
   // The sun's radius as a share of the width.
   final double sunSize;
   final int seed;
-  _Scene? _scene;
+  // One window shows the scene at several sizes in turn (two routes in a
+  // push, the places above the bar).
+  static const int _room = 3;
+  final List<_Scene> _scenes = <_Scene>[];
 
   void dispose() {
-    _scene?.dispose();
-    _scene = null;
+    for (final _Scene s in _scenes) {
+      s.dispose();
+    }
+    _scenes.clear();
   }
 
   _Scene _sceneFor(Size size) {
-    final _Scene? s = _scene;
-    if (s != null && s.size == size) {
-      return s;
+    for (int i = _scenes.length - 1; i >= 0; i--) {
+      final _Scene s = _scenes[i];
+      if (s.size == size) {
+        if (i != _scenes.length - 1) {
+          _scenes
+            ..removeAt(i)
+            ..add(s);
+        }
+        return s;
+      }
     }
-    s?.dispose();
-    return _scene = _build(size);
+    if (_scenes.length == _room) {
+      _scenes.removeAt(0).dispose();
+    }
+    final _Scene s = _build(size);
+    _scenes.add(s);
+    return s;
   }
 
   double _hy(Size size) => (size.height * horizon).roundToDouble();
   double _sunRadius(Size size) =>
       math.min(size.width * sunSize, size.height * 0.2).clamp(60.0, 230.0);
 
-  /// Paints the scene at t seconds. still holds the grid and the stars (reduce
-  /// motion).
+  /// Where paintStill draws more than the sky's plain gradient: from the top
+  /// of the sun's glow and the horizon's haze down.
+  Rect stillArea(Size size) {
+    final double top = _sceneFor(size).artTop;
+    return Rect.fromLTRB(0, top, size.width, size.height);
+  }
+
+  /// What never changes, in the rest state: the sky, the sun, the mountains
+  /// and the floor with its converging lines.
+  void paintStill(Canvas canvas, Size size) {
+    final _Scene scene = _sceneFor(size);
+    final double hy = _hy(size);
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size)
+      ..drawPicture(scene.sky)
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, 0, size.width, hy))
+      ..drawPicture(scene.sun)
+      ..restore()
+      ..drawPicture(scene.mountains)
+      ..clipRect(Rect.fromLTRB(0, hy, size.width, size.height))
+      ..drawPicture(scene.floor)
+      ..restore();
+  }
+
+  /// What moves, over paintStill, in the rest state: the stars, the grid's
+  /// rows and a shooting star. It paints the sky above stillArea itself, so
+  /// only stillArea of paintStill need be kept. still holds it at its start
+  /// (reduce motion).
+  void paintMoving(Canvas canvas, Size size, double t, {bool still = false}) {
+    final _Scene scene = _sceneFor(size);
+    final double hy = _hy(size);
+    final double time = still ? 0 : t;
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size)
+      ..drawRect(
+        Rect.fromLTRB(0, 0, size.width, scene.artTop),
+        _sky..shader = scene.skyShader,
+      );
+    _paintStars(canvas, scene.openStars, time, 1);
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, hy, size.width, size.height));
+    _paintRows(canvas, size, hy, time, 1);
+    canvas.restore();
+    if (!still) {
+      _paintShootingStar(canvas, size, hy, time, 1);
+    }
+    canvas.restore();
+  }
+
+  /// Paints the whole scene at t seconds. still holds the grid and the stars
+  /// (reduce motion).
   void paint(
     Canvas canvas,
     Size size,
@@ -117,7 +202,7 @@ class NeonBackdrop {
       ..save()
       ..clipRect(Offset.zero & size)
       ..drawPicture(scene.sky);
-    _paintStars(canvas, scene, time, state.stars, size);
+    _paintStars(canvas, scene.stars, time, state.stars);
     // The sun, risen by sunRise, cut at the horizon.
     final double travel = _sunRadius(size) * 1.25;
     final double lift = (1 - state.sunRise) * travel;
@@ -154,17 +239,14 @@ class NeonBackdrop {
 
   _Scene _build(Size size) {
     final double w = size.width, h = size.height, hy = _hy(size);
+    final ui.Shader skyShader = ui.Gradient.linear(
+      Offset.zero,
+      Offset(0, hy),
+      <Color>[NeonInk.skyTop, NeonInk.skyMid, NeonInk.skyLow],
+      <double>[0, 0.55, 1],
+    );
     final ui.Picture sky = _record((Canvas c) {
-      c.drawRect(
-        Offset.zero & size,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset.zero,
-            Offset(0, hy),
-            <Color>[NeonInk.skyTop, NeonInk.skyMid, NeonInk.skyLow],
-            <double>[0, 0.55, 1],
-          ),
-      );
+      c.drawRect(Offset.zero & size, Paint()..shader = skyShader);
       // Haze rising off the horizon.
       c.drawRect(
         Rect.fromLTRB(0, hy - h * 0.22, w, hy),
@@ -333,7 +415,36 @@ class NeonBackdrop {
     final List<Float32List> stars = <Float32List>[
       for (int g = 0; g < 3; g++) _starGroup(size, hy, g),
     ];
-    return _Scene(size, sky, sun, mountains, floor, stars);
+    final List<Float32List> openStars = <Float32List>[
+      for (final Float32List group in stars) _outside(group, sc, r + 2),
+    ];
+    final double artTop = math
+        .max(0, math.min(sc.dy - r * 2.1, hy - h * 0.22))
+        .floorToDouble();
+    return _Scene(
+      size,
+      sky,
+      sun,
+      mountains,
+      floor,
+      stars,
+      openStars,
+      skyShader,
+      artTop,
+    );
+  }
+
+  static Float32List _outside(Float32List points, Offset centre, double r) {
+    final List<double> kept = <double>[];
+    for (int i = 0; i < points.length; i += 2) {
+      final double dx = points[i] - centre.dx, dy = points[i + 1] - centre.dy;
+      if (dx * dx + dy * dy > r * r) {
+        kept
+          ..add(points[i])
+          ..add(points[i + 1]);
+      }
+    }
+    return Float32List.fromList(kept);
   }
 
   // A ridge of wireframe mountains: a filled silhouette, its ridge as a
@@ -420,10 +531,9 @@ class NeonBackdrop {
 
   void _paintStars(
     Canvas canvas,
-    _Scene scene,
+    List<Float32List> stars,
     double t,
     double amount,
-    Size size,
   ) {
     if (amount <= 0) {
       return;
@@ -435,7 +545,7 @@ class NeonBackdrop {
         ..color = NeonInk.star.withValues(
           alpha: amount * tw * (0.9 - g * 0.15),
         );
-      canvas.drawRawPoints(ui.PointMode.points, scene.stars[g], _star);
+      canvas.drawRawPoints(ui.PointMode.points, stars[g], _star);
     }
   }
 
@@ -544,6 +654,7 @@ ui.Picture _record(void Function(Canvas) draw) {
 }
 
 final Paint _flat = Paint();
+final Paint _sky = Paint();
 final Paint _star = Paint()..strokeCap = StrokeCap.round;
 final Paint _rowGlow = Paint()..blendMode = BlendMode.plus;
 final Paint _rowCore = Paint()..blendMode = BlendMode.plus;
@@ -551,70 +662,51 @@ final Paint _streak = Paint()
   ..strokeCap = StrokeCap.round
   ..blendMode = BlendMode.plus;
 
-// The veil over everything: faint scanlines and a vignette, recorded once a
-// size, with a soft bright band that rolls down the screen every 8 s like a
-// CRT's refresh.
+// The veil over everything: faint scanlines and a vignette, with a soft
+// bright band that rolls down the screen every 8 s like a CRT's refresh. The
+// scanlines and vignette never move: the app keeps them as an image.
 class NeonVeil {
-  ui.Picture? _picture;
-  ui.Picture? _bandPicture;
-  Size? _size;
+  void dispose() {}
 
-  void dispose() {
-    _picture?.dispose();
-    _bandPicture?.dispose();
-    _picture = null;
-    _bandPicture = null;
+  /// The scanlines and the vignette.
+  void paintStill(Canvas canvas, Size size) {
+    _flat.color = const Color(0x12000000);
+    for (double y = 0; y < size.height; y += 3) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), _flat);
+    }
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          size.center(Offset.zero),
+          size.longestSide * 0.75,
+          <Color>[const Color(0x00000000), const Color(0x59000000)],
+          <double>[0.55, 1],
+        ),
+    );
   }
 
   void paint(Canvas canvas, Size size, double t, {bool still = false}) {
-    if (_size != size) {
-      _picture?.dispose();
-      _bandPicture?.dispose();
-      _size = size;
-      _bandPicture = _record((Canvas c) {
-        c.drawRect(
-          Rect.fromLTWH(0, -70, size.width, 140),
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..shader = ui.Gradient.linear(
-              const Offset(0, -70),
-              const Offset(0, 70),
-              <Color>[
-                const Color(0x00FFFFFF),
-                const Color(0x0AFFFFFF),
-                const Color(0x00FFFFFF),
-              ],
-              <double>[0, 0.5, 1],
-            ),
-        );
-      });
-      _picture = _record((Canvas c) {
-        final Paint line = Paint()..color = const Color(0x12000000);
-        for (double y = 0; y < size.height; y += 3) {
-          c.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
-        }
-        c.drawRect(
-          Offset.zero & size,
-          Paint()
-            ..shader = ui.Gradient.radial(
-              size.center(Offset.zero),
-              size.longestSide * 0.75,
-              <Color>[const Color(0x00000000), const Color(0x59000000)],
-              <double>[0.55, 1],
-            ),
-        );
-      });
-    }
-    canvas.drawPicture(_picture!);
+    paintStill(canvas, size);
     if (still) {
       return;
     }
     const double every = 8;
     final double p = (t % every) / every;
-    canvas
-      ..save()
-      ..translate(0, -80 + p * (size.height + 160))
-      ..drawPicture(_bandPicture!)
-      ..restore();
+    canvas.drawRect(
+      Rect.fromLTWH(0, p * (size.height + 160) - 150, size.width, 140),
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.linear(
+          Offset(0, p * (size.height + 160) - 150),
+          Offset(0, p * (size.height + 160) - 10),
+          <Color>[
+            const Color(0x00FFFFFF),
+            const Color(0x0AFFFFFF),
+            const Color(0x00FFFFFF),
+          ],
+          <double>[0, 0.5, 1],
+        ),
+    );
   }
 }
