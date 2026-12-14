@@ -1,12 +1,17 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_ui.dart';
+import 'package:tracker/widgets/log_fan.dart';
+
+import 'fakes.dart';
 
 // What the eye cannot see: that a theme's motion costs nothing when it
 // should not run. Paper owns no ticker at all, and a skin's stop under
@@ -203,6 +208,61 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a dressed wedge of the fan takes taps exactly as a plain one', (
+    WidgetTester tester,
+  ) async {
+    final List<Vice> vices = <Vice>[
+      fakeVice('coffee', name: 'Coffee'),
+      fakeVice('tea', name: 'Tea'),
+      fakeVice('water', name: 'Water'),
+    ];
+    final Map<String, HabitMark> marks = habitMarks(vices);
+    final List<String> logged = <String>[];
+    int food = 0;
+    final PenchantTheme theme = PenchantTheme(
+      id: 'fan',
+      name: 'Fan',
+      blurb: '',
+      dark: PenchantTheme.paper.dark,
+      skin: const _FanDressed(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.dark, theme),
+        builder: (BuildContext context, Widget? child) =>
+            SkinHost(child: child!),
+        home: Scaffold(
+          body: Align(
+            alignment: const Alignment(0, 0.8),
+            child: LogButton(
+              habits: <FanHabit>[
+                for (final Vice v in vices) (vice: v, mark: marks[v.id]!),
+              ],
+              onLog: (Vice v, _) => logged.add(v.name),
+              onRecord: (_) {},
+              onFood: () => food++,
+              onSay: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final String name in <String>['Coffee', 'Tea', 'Water']) {
+      await tester.tap(find.byType(LogButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(logged.last, name);
+      expect(find.text(name), findsNothing, reason: 'the fan closes');
+    }
+    expect(logged, <String>['Coffee', 'Tea', 'Water']);
+    await tester.tap(find.byType(LogButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Food'));
+    await tester.pumpAndSettle();
+    expect(food, 1);
+  });
+
   testWidgets('a part plays in once when it appears, then is still', (
     WidgetTester tester,
   ) async {
@@ -235,6 +295,13 @@ class _Counting extends Skin {
 
   @override
   void onPress(SkinPress press, SkinFx fx) => pressed.add(press.part);
+}
+
+class _FanDressed extends Skin {
+  const _FanDressed();
+
+  @override
+  bool skins(SkinPart part) => part == SkinPart.fanTile;
 }
 
 class _Probe extends StatelessWidget {
