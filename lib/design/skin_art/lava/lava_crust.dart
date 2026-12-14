@@ -208,7 +208,7 @@ class LavaCracks {
       if (!isBold && !isFine) continue;
       final Path path = (isBold ? bold : fine)[group(e.midX, e.midY)];
       // Content sits inside the band: a crack stops where it would reach it.
-      final double limit = round ? r : band * (isBold ? 1.6 : 2.5);
+      final double limit = round ? r : band * (isBold ? 1.3 : 1.9);
       final List<double> p = e.points;
       bool penDown = false;
       for (int k = 0; k < p.length; k += 2) {

@@ -485,7 +485,7 @@ void paintLavaPlaceBar(
     rect.left + slot * (selected + 0.5),
     rect.top + rect.height * 0.5,
   );
-  final double rx = math.min(slot * 0.4, 38), ry = rect.height * 0.36;
+  final double rx = math.min(slot * 0.45, 40), ry = rect.height * 0.45;
   final double breath = 0.5 + 0.5 * math.sin(6.2832 * time / 2.8);
   for (int i = 0; i < 3; i++) {
     _fill.color = LavaHeat.color(0.36 + 0.06 * i, 0.12 + 0.03 * breath);

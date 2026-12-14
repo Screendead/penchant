@@ -794,7 +794,7 @@ void main() {
       // The grain at the iPhone's 3x.
       await _png(
         _record(
-          const Size(390, 300),
+          const Size(390, 284),
           3,
           (Canvas c) => _today(c, t0),
           origin: const Offset(0, 560),
