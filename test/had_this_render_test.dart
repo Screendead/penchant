@@ -4,6 +4,8 @@
 // the text size; and the tap as frames at 30 fps. Skipped unless a directory
 // is given:
 //   flutter test test/had_this_render_test.dart --dart-define=RENDER_DIR=<dir>
+// Add --dart-define=RENDER_THEME=<id> (terminal, lava, neon...) to render
+// under that theme and its skin.
 @Tags(<String>['render'])
 library;
 
@@ -21,6 +23,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -50,6 +54,9 @@ import 'one_event_fixtures.dart';
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
+final PenchantTheme _theme = PenchantTheme.byId(
+  const String.fromEnvironment('RENDER_THEME'),
+);
 
 /// The log as the scene has it; a tap on "I had this" adds to it.
 class _Log extends Notifier<List<LoggedMeal>> {
@@ -295,8 +302,10 @@ Future<GlobalKey> _pump(
         key: frame,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: appTheme(Brightness.light),
-          darkTheme: appTheme(Brightness.dark),
+          theme: appTheme(Brightness.light, _theme),
+          darkTheme: appTheme(Brightness.dark, _theme),
+          builder: (BuildContext context, Widget? child) =>
+              SkinHost(child: child!),
           home: scene.build(),
         ),
       ),
