@@ -8,6 +8,7 @@ export 'ice_crack.dart';
 export 'ice_dial_rim.dart';
 export 'ice_kit.dart';
 export 'ice_slab.dart';
+export 'ice_still.dart';
 export 'ice_transitions.dart';
 export 'icicles.dart';
 export 'palette.dart';

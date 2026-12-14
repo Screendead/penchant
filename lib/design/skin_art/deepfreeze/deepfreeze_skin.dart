@@ -107,6 +107,11 @@ class DeepFreezeSkin extends Skin {
   bool animates(SkinPart part) =>
       part == SkinPart.placeBar || part == SkinPart.logButton;
 
+  // The backdrop's rate, so the bar's shimmer and the gem's drip add no
+  // frame of their own.
+  @override
+  int ambientFps(SkinPart part) => _IceGround.rate;
+
   @override
   SkinHaptic haptic(SkinPart part) => switch (part) {
     SkinPart.placeButton ||
@@ -673,8 +678,15 @@ abstract final class _Ice {
 class _IceGround extends SkinLayer {
   const _IceGround();
 
+  // The aurora's folds turn at under a radian a second and the dust drifts
+  // a few points a second.
+  static const int rate = 15;
+
   @override
   bool get animated => true;
+
+  @override
+  int get fps => rate;
 
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) => _Ice.ground(
@@ -684,6 +696,24 @@ class _IceGround extends SkinLayer {
 
 class _IceBreath extends SkinLayer {
   const _IceBreath();
+
+  // Frost and its pale edge keep to the window's rim (IceVeil): 7 pt down
+  // each side with 6 more of fading, the status bar's strip and the home
+  // indicator's. The safe area is not known here, so the strips are as deep
+  // as any device's.
+  @override
+  List<Rect>? bakeAreas(Size size) {
+    const double top = 72, bottom = 46, side = 15;
+    if (size.height < top + bottom + 40 || size.width < side * 2 + 40) {
+      return null;
+    }
+    return <Rect>[
+      Rect.fromLTRB(0, 0, size.width, top),
+      Rect.fromLTRB(0, size.height - bottom, size.width, size.height),
+      Rect.fromLTRB(0, top, side, size.height - bottom),
+      Rect.fromLTRB(size.width - side, top, size.width, size.height - bottom),
+    ];
+  }
 
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) =>

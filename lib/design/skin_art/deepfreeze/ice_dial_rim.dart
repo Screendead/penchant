@@ -3,11 +3,12 @@ import 'dart:ui';
 
 import 'frost.dart';
 import 'ice_kit.dart';
+import 'ice_still.dart';
 
 // The Day Dial's rim as a ring of ice: a translucent band lit from the top
 // left, frost in its grain, a caustic on the inner edge opposite the light,
 // and twenty-four crystalline ticks: six-armed stars at 0, 6, 12 and 18 h,
-// cut prisms between. Cached as a Picture per brightness.
+// cut prisms between. Kept as images per brightness (IceStill).
 class IceDialRim {
   IceDialRim({
     required this.center,
@@ -43,7 +44,7 @@ class IceDialRim {
   final int seed;
   final FrostGrain _grain;
   final FrostGeometry _ferns;
-  final Map<bool, Picture> _cache = <bool, Picture>{};
+  final Map<bool, IceStill> _cache = <bool, IceStill>{};
 
   void paint(
     Canvas canvas,
@@ -52,13 +53,15 @@ class IceDialRim {
     double? shimmer,
   }) {
     if (frost >= 1) {
-      canvas.drawPicture(
-        _cache[tones.dark] ??= () {
-          final PictureRecorder rec = PictureRecorder();
-          _paint(Canvas(rec), tones, 1);
-          return rec.endRecording();
-        }(),
+      // The shadow's widest stroke, dropped 4 pt by day, bounds the ring on
+      // both sides; the face inside it holds no paint.
+      final double ro = radius + width / 2 + 12;
+      final double ri = radius - width / 2 - 12;
+      final IceStill still = _cache[tones.dark] ??= IceStill(
+        Rect.fromCircle(center: center, radius: ro),
+        hollow: Rect.fromCircle(center: center, radius: ri * math.sqrt1_2 - 1),
       );
+      still.paint(canvas, (Canvas c) => _paint(c, tones, 1));
     } else {
       _paint(canvas, tones, frost);
     }
@@ -66,8 +69,8 @@ class IceDialRim {
   }
 
   void dispose() {
-    for (final Picture p in _cache.values) {
-      p.dispose();
+    for (final IceStill s in _cache.values) {
+      s.dispose();
     }
     _cache.clear();
   }

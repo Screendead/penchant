@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'ice_kit.dart';
+import 'ice_still.dart';
 
 // Icicles hanging from a straight bottom edge, of varied length, with a ridge
 // of refrozen meltwater along the edge they hang from. Now and then one drips
@@ -71,27 +72,26 @@ class IcicleRow {
   final double y;
   final int seed;
   final double maxLength;
-  final Map<bool, Picture> _cache = <bool, Picture>{};
+  final Map<bool, IceStill> _cache = <bool, IceStill>{};
 
   // How far below [y] the row can draw, droplets included.
   double get reach => maxLength + 2;
 
   void paint(Canvas canvas, IceTones tones, {double growth = 1}) {
     if (growth >= 1) {
-      final Picture pic = _cache[tones.dark] ??= () {
-        final PictureRecorder rec = PictureRecorder();
-        _paint(Canvas(rec), tones, 1);
-        return rec.endRecording();
-      }();
-      canvas.drawPicture(pic);
+      // An icicle is at most 1.15 of maxLength long and 6.5 pt wide.
+      final IceStill still = _cache[tones.dark] ??= IceStill(
+        Rect.fromLTRB(left - 6, y - 2, right + 6, y + maxLength * 1.15 + 3),
+      );
+      still.paint(canvas, (Canvas c) => _paint(c, tones, 1));
       return;
     }
     _paint(canvas, tones, growth);
   }
 
   void dispose() {
-    for (final Picture p in _cache.values) {
-      p.dispose();
+    for (final IceStill s in _cache.values) {
+      s.dispose();
     }
     _cache.clear();
   }

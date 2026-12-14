@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'frost.dart';
 import 'ice_kit.dart';
+import 'ice_still.dart';
 
 // What a slab of ice dresses: a card, the kinds of button, the place bar and a
 // sheet. Each is the same ice, cut differently.
@@ -27,11 +28,12 @@ enum IceSlabStyle {
 }
 
 // One control's ice. Geometry (frost, grain, bubbles) is built once for the
-// rect and seed; the resting chrome is cached as a Picture per brightness and
-// state, so a slab at rest costs one drawPicture.
+// rect and seed; the resting chrome is kept per brightness and state as
+// images (IceStill), a picture while pressed.
 class IceSlab {
   IceSlab(this.rrect, {required this.style, required this.seed, double? band})
-    : _ferns = FrostGeometry.band(
+    : _bandWidth = band ?? bandFor(rrect, style),
+      _ferns = FrostGeometry.band(
         rrect,
         seed: seed,
         band: band ?? bandFor(rrect, style),
@@ -61,7 +63,33 @@ class IceSlab {
   final Path _band;
   final FrostGrain _grain;
   final Float32List _bubbles;
-  final Map<int, Picture> _cache = <int, Picture>{};
+  final double _bandWidth;
+  final Map<int, IceStill> _cache = <int, IceStill>{};
+
+  // Dress alone on a card, a sheet or the bar lies in the band inside the
+  // edge and in the corners, where frost fans out (FrostGeometry.band):
+  // the middle holds no paint.
+  Rect? get _dressHollow {
+    if (style != IceSlabStyle.card &&
+        style != IceSlabStyle.sheet &&
+        style != IceSlabStyle.bar) {
+      return null;
+    }
+    final Rect b = rrect.outerRect;
+    final double corner = <double>[
+      _bandWidth * 3,
+      rrect.tlRadiusY,
+      rrect.trRadiusY,
+      rrect.blRadiusY,
+      rrect.brRadiusY,
+    ].reduce(math.max);
+    return Rect.fromLTRB(
+      b.left + _bandWidth + 2,
+      b.top + corner + 2,
+      b.right - _bandWidth - 2,
+      b.bottom - corner - 2,
+    );
+  }
 
   // How far in from the edge frost may grow: inside the padding a control
   // keeps round its content.
@@ -143,20 +171,24 @@ class IceSlab {
           (pressed ? 2 : 0) |
           (disabled ? 4 : 0) |
           (dress ? 8 : 0);
-      final Picture pic = _cache[key] ??= () {
-        final PictureRecorder rec = PictureRecorder();
-        _paint(Canvas(rec), tones, pressed, disabled, 1, dress);
-        return rec.endRecording();
-      }();
-      canvas.drawPicture(pic);
+      // The shadow and the night glow reach past the slab; dress does not.
+      final IceStill still = _cache[key] ??= IceStill(
+        rrect.outerRect.inflate(dress ? 2 : 12),
+        hollow: dress ? _dressHollow : null,
+        images: !pressed,
+      );
+      still.paint(
+        canvas,
+        (Canvas c) => _paint(c, tones, pressed, disabled, 1, dress),
+      );
       return;
     }
     _paint(canvas, tones, pressed, disabled, frost, dress);
   }
 
   void dispose() {
-    for (final Picture p in _cache.values) {
-      p.dispose();
+    for (final IceStill s in _cache.values) {
+      s.dispose();
     }
     _cache.clear();
   }
