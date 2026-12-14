@@ -7,9 +7,9 @@ import 'package:tracker/design/tokens.dart';
 void registerFontLicence() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const <String>[
-      DialFonts.display,
-      DialFonts.text,
-      DialFonts.mono,
+      DialFonts.paperDisplay,
+      DialFonts.paperText,
+      DialFonts.paperMono,
     ], await rootBundle.loadString(fontLicenceAsset));
   });
 }

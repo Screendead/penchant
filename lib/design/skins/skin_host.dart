@@ -148,6 +148,33 @@ class SkinHostState extends State<SkinHost>
         placeBar: where.placeBar ?? _anchor(SkinAnchorKind.placeBar),
       );
 
+  bool _faced = false;
+
+  // The theme's faces become the ones in use, and everything under the host
+  // is rebuilt in them: most styles are read from the type scale as a widget
+  // builds, with nothing to tell it they have changed.
+  void _face(SkinType type) {
+    _faced = true;
+    if (!DialFonts.use(
+      text: type.text,
+      display: type.display,
+      mono: type.mono,
+    )) {
+      return;
+    }
+    void rebuild(Element element) {
+      element
+        ..markNeedsBuild()
+        ..visitChildren(rebuild);
+    }
+
+    // After this frame: children cannot be walked while the tree builds.
+    // What is first built under the host already has the faces.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.visitChildElements(rebuild);
+    });
+  }
+
   int _seeds = 0;
 
   /// A seed for the next dressed control, so no two drifts are alike.
@@ -187,6 +214,7 @@ class SkinHostState extends State<SkinHost>
     }
     // The veil is the theme's, so it changes when the theme does: at the
     // swap, under the arriving skin's overlay.
+    if (!identical(skin, _skin) || !_faced) _face(skin.type);
     _skin = skin;
     _themePalette = theme?.palette ?? DialPalette.light;
     if (_arriving == null) _palette = _themePalette;
@@ -200,6 +228,8 @@ class SkinHostState extends State<SkinHost>
   @override
   void dispose() {
     _swap?.cancel();
+    // The next app (a test's) starts in the design system's own faces.
+    DialFonts.use();
     _lifecycle.dispose();
     _ticker?.dispose();
     _frame.dispose();
