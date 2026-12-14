@@ -178,7 +178,9 @@ class BloomSkin extends Skin {
 
   @override
   void paintOver(Canvas canvas, SkinSurface s) {
-    if (_blushes(s.part)) _paintBlush(canvas, s);
+    if (_blushes(s.part) || s.part == SkinPart.fanTile) {
+      _paintBlush(canvas, s);
+    }
     if (s.part == SkinPart.themeTile) {
       _paintThemeTile(canvas, s);
       return;
@@ -644,7 +646,7 @@ void _paintTextSprig(Canvas canvas, SkinSurface s) {
   );
 }
 
-// A press on a card, row, chip or tile: a blush of rose light opens from the
+// A press on a card, row, chip, tile or fan wedge: a blush of rose light opens from the
 // finger inside the shape and fades after release.
 void _paintBlush(Canvas canvas, SkinSurface s) {
   if (s.still) return;
@@ -661,25 +663,29 @@ void _paintBlush(Canvas canvas, SkinSurface s) {
   final Offset at = s.touch ?? s.rect.center;
   final double grow = since.isInfinite ? 1 : easeOutCubic(since / 0.35);
   final double rad = s.rect.longestSide * (0.25 + 0.6 * grow);
-  canvas
-    ..save()
-    ..clipRRect(s.rrect)
-    ..drawCircle(
-      at,
-      rad,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          at,
-          rad,
-          <Color>[
-            _ink.blush.withValues(alpha: 0.55 * k),
-            _ink.blush.withValues(alpha: 0.25 * k),
-            _ink.blush.withValues(alpha: 0),
-          ],
-          <double>[0, 0.6, 1],
-        ),
-    )
-    ..restore();
+  canvas.save();
+  // A Log fan wedge brings its own outline.
+  if (s.shape case final Path shape) {
+    canvas.clipPath(shape);
+  } else {
+    canvas.clipRRect(s.rrect);
+  }
+  canvas.drawCircle(
+    at,
+    rad,
+    Paint()
+      ..shader = ui.Gradient.radial(
+        at,
+        rad,
+        <Color>[
+          _ink.blush.withValues(alpha: 0.55 * k),
+          _ink.blush.withValues(alpha: 0.25 * k),
+          _ink.blush.withValues(alpha: 0),
+        ],
+        <double>[0, 0.6, 1],
+      ),
+  );
+  canvas.restore();
 }
 
 // A theme tile in Appearance: the chosen one wears a vine along its top
