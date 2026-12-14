@@ -46,6 +46,7 @@ import 'package:tracker/manage_data.dart';
 import 'package:tracker/providers/log_zone_provider.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/places_provider.dart';
+import 'package:tracker/providers/power_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart';
@@ -67,6 +68,7 @@ import 'package:tracker/night_out/night_out.dart';
 import 'package:tracker/widget_bridge/widget_bridge.dart';
 import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/design/motion_binding.dart';
+import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
@@ -341,6 +343,8 @@ class _MyAppState extends ConsumerState<MyApp> {
               child: AppLockGate(
                 child: SkinHost(
                   launch: true,
+                  budget:
+                      ref.watch(skinBudgetProvider).value ?? SkinBudget.normal,
                   child: AppMenuBar(
                     onFind: user == null ? null : _openNoteSearch,
                     onPlace: user == null ? null : _showPlace,
