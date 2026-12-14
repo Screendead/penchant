@@ -9,6 +9,7 @@ import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/widgets/dial_segments.dart';
 import 'package:tracker/widgets/settings_card.dart';
@@ -67,12 +68,19 @@ class AppearanceSettings extends ConsumerWidget {
     }
 
     Widget tile(PenchantTheme theme, {required bool wide}) => Builder(
-      builder: (BuildContext tile) => ThemeTile(
-        theme: theme,
-        brightness: brightness,
-        selected: theme.id == chosen.id,
-        wide: wide,
-        onTap: () => pick(theme, tile),
+      builder: (BuildContext tile) => SkinChrome(
+        part: SkinPart.themeTile,
+        radius: DialRadius.tile,
+        label: theme.id,
+        fill: theme.palette(brightness).bg,
+        states: <WidgetState>{if (theme.id == chosen.id) WidgetState.selected},
+        child: ThemeTile(
+          theme: theme,
+          brightness: brightness,
+          selected: theme.id == chosen.id,
+          wide: wide,
+          onTap: () => pick(theme, tile),
+        ),
       ),
     );
 

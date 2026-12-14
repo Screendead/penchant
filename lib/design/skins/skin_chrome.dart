@@ -19,6 +19,7 @@ class SkinChrome extends StatelessWidget {
     this.radius,
     this.interactive = true,
     this.onTap = false,
+    this.shaped = false,
     this.states = const <WidgetState>{},
     this.inset = EdgeInsets.zero,
     this.fill,
@@ -44,6 +45,9 @@ class SkinChrome extends StatelessWidget {
   // finger lifts where it landed, and not a touch that turns into a drag or
   // that a dressed control inside it has already answered.
   final bool onTap;
+  // For a component hit only inside a shape of its own that is not its box
+  // (a wedge of the fan): a touch counts only where the component takes it.
+  final bool shaped;
   final Set<WidgetState> states;
 
   @override
@@ -60,6 +64,7 @@ class SkinChrome extends StatelessWidget {
       radius: radius,
       interactive: interactive && !states.contains(WidgetState.disabled),
       onTap: onTap,
+      shaped: shaped,
       states: states,
       room: inset,
       look: null,
@@ -242,12 +247,14 @@ class _Dressed extends StatefulWidget {
     required this.clipped,
     required this.child,
     this.onTap = false,
+    this.shaped = false,
     this.fill,
     this.index,
     this.label,
   });
 
   final bool onTap;
+  final bool shaped;
   final Color? fill;
   final int? index;
   final String? label;
@@ -465,7 +472,9 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
       onPointerDown: _down,
       onPointerUp: widget.onTap ? _up : null,
       onPointerCancel: widget.onTap ? (_) => _held = null : null,
-      behavior: HitTestBehavior.translucent,
+      behavior: widget.shaped
+          ? HitTestBehavior.deferToChild
+          : HitTestBehavior.translucent,
       child: result,
     );
   }

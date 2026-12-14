@@ -36,6 +36,12 @@ enum SkinPart {
   placeBar,
   placeButton,
   logButton,
+  // One wedge of the Log fan. Its rect is the wedge's box, not its shape;
+  // index says which wedge, label what it logs.
+  fanTile,
+  // A theme's tile in Settings › Appearance (label: the theme's id); it is
+  // dressed in the skin now on, not its own.
+  themeTile,
   sheet,
   // The Trends strip at the foot of Today: a card that opens into a sheet.
   strip,
