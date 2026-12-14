@@ -156,7 +156,25 @@ class SkinOccasionContext {
 }
 
 /// The fixed things an occasion can aim at.
-enum SkinAnchorKind { dial, logButton, placeBar }
+enum SkinAnchorKind {
+  dial,
+  logButton,
+  placeBar,
+  // The undo bar: not aimed at, but kept clear of particles and overlays.
+  undoBar,
+}
+
+/// The undo bar (the app's one message bar) as a skin wants it; a null
+/// shape keeps the app's rounded bar.
+@immutable
+class SkinBar {
+  const SkinBar({required this.fill, required this.ink, this.shape});
+
+  final Color fill;
+  // Its words, its steps and Undo.
+  final Color ink;
+  final ShapeBorder? shape;
+}
 
 /// One habit's share of an hour's arc on the Day Dial.
 typedef SkinArcShare = ({HabitMark mark, int count});
@@ -343,6 +361,11 @@ abstract class Skin {
   /// to this and the part repaints only for that long.
   Duration appearSpan(SkinPart part) => Duration.zero;
 
+  /// Whether Material's own ink (the grey highlight and splash of whatever
+  /// is pressed inside the part) stays on a part this skin dresses. By
+  /// default a dressed part has none: the press is the skin's to show.
+  bool keepsInk(SkinPart part) => false;
+
   /// Parts whose paintOver moves at rest (twinkling lights): they repaint
   /// with the ambient clock while on screen, SkinSurface.time running.
   bool animates(SkinPart part) => false;
@@ -384,6 +407,10 @@ abstract class Skin {
   Duration get placeSwitchDuration => const Duration(milliseconds: 260);
 
   SkinType get type => const SkinType();
+
+  /// The undo bar's colours and shape; null keeps the app's (text colour
+  /// under ground colour). Particles and overlays are kept off it.
+  SkinBar? undoBar(DialPalette palette) => null;
 
   // Moments.
 

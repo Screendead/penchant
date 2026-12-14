@@ -40,7 +40,14 @@ class AppearanceSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeMode mode = ref.watch(appearanceProvider);
     final PenchantTheme chosen = ref.watch(themeChoiceProvider);
-    final Brightness brightness = Theme.of(context).brightness;
+    // The brightness asked for, by the choice below or the phone: a theme
+    // made for one brightness forces its own on the page, and a tile or a
+    // switch-over drawn in that would be wrong for the theme it is for.
+    final Brightness brightness = switch (mode) {
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context),
+    };
     final List<PenchantTheme> themes = PenchantTheme.all;
     // A theme with a switch-over changes under it, once it has covered the
     // window.
@@ -147,7 +154,7 @@ class AppearanceSettings extends ConsumerWidget {
 }
 
 /// One theme in the picker: its ground, a small Day Dial and its name, all in
-/// that theme's own colours at the brightness now showing.
+/// that theme's own colours at the brightness it would show in.
 class ThemeTile extends StatefulWidget {
   const ThemeTile({
     super.key,

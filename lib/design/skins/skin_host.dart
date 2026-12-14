@@ -207,8 +207,11 @@ class SkinHostState extends State<SkinHost>
     super.didChangeDependencies();
     final SkinTheme? theme = SkinTheme.maybeOf(context);
     final Skin skin = theme?.skin ?? Skin.none;
-    if (identical(skin, _arriving)) _arriving = null;
-    if (!identical(skin, _skin) && _arriving == null) {
+    // The theme reaching the skin whose overlay is playing is the swap: the
+    // overlay and its particles go on over the new theme to their own end.
+    final bool arrived = identical(skin, _arriving);
+    if (arrived) _arriving = null;
+    if (!identical(skin, _skin) && !arrived && _arriving == null) {
       // The last theme's particles are not this one's to paint.
       _clear();
     }
@@ -520,6 +523,25 @@ class _EffectsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The undo bar is read, and tapped, through whatever is playing: nothing
+    // is drawn over it (its content's box, out to the bar's own padding).
+    if (host._anchor(SkinAnchorKind.undoBar) case final Rect words) {
+      final Rect bar = Rect.fromLTRB(
+        words.left - 20,
+        words.top - 8,
+        words.right + 20,
+        words.bottom + 8,
+      );
+      canvas.clipPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRect(Offset.zero & size),
+          Path()..addRRect(
+            RRect.fromRectAndRadius(bar, Radius.circular(bar.height / 2)),
+          ),
+        ),
+      );
+    }
     host._paintParticles(canvas, _view);
     if (host._overlay case final SkinOverlay overlay) {
       final double t =
