@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +39,7 @@ class NeonSkin extends Skin {
     SkinPart.tile,
     SkinPart.row,
     SkinPart.pill,
+    SkinPart.chip,
     SkinPart.circleButton,
     SkinPart.placeBar,
     SkinPart.placeButton,
@@ -57,6 +59,30 @@ class NeonSkin extends Skin {
 
   @override
   Duration get pressSpan => const Duration(milliseconds: 900);
+
+  // The sign's own tubes strike when they first appear: the bar and the Log
+  // button at launch, a sheet as it opens. Cards and buttons scroll into
+  // view too often to flicker every time.
+  @override
+  Duration appearSpan(SkinPart part) => switch (part) {
+    SkinPart.placeBar ||
+    SkinPart.placeButton ||
+    SkinPart.logButton ||
+    SkinPart.sheet => const Duration(milliseconds: 520),
+    _ => Duration.zero,
+  };
+
+  // A tube striking: on, off, on, off, then on, each control a beat apart.
+  static double _appear(SkinSurface s) {
+    final double t = s.sinceShown;
+    if (t.isInfinite) return 1;
+    final double start = (s.seed % 5) * 0.04;
+    final double k = (t - start) / 0.3;
+    if (k <= 0) return 0;
+    if (k >= 1) return 1;
+    const List<double> steps = <double>[0.7, 0.05, 0.9, 0.15, 1];
+    return steps[(k * steps.length).floor().clamp(0, steps.length - 1)];
+  }
 
   // The unlit places stutter, and the Log button's glint runs round it.
   @override
@@ -99,7 +125,7 @@ class NeonSkin extends Skin {
     SkinPart.trainOutline ||
     SkinPart.circleButton => NeonTubeInk.cyan,
     SkinPart.card || SkinPart.tile || SkinPart.sheet => NeonTubeInk.dusk,
-    SkinPart.pill => s.selected ? NeonTubeInk.pink : null,
+    SkinPart.pill || SkinPart.chip => s.selected ? NeonTubeInk.pink : null,
     SkinPart.placeButton => s.selected ? NeonTubeInk.pink : null,
     _ => null,
   };
@@ -118,7 +144,7 @@ class NeonSkin extends Skin {
   static double _power(SkinSurface s) {
     if (s.disabled) return 0;
     final double p = neonPressPower(s.sincePress, reduceMotion: s.still);
-    return s.pressed && p >= 1 ? math.max(p, 1.4) : p;
+    return (s.pressed && p >= 1 ? math.max(p, 1.4) : p) * _appear(s);
   }
 
   static NeonShape _shape(SkinSurface s) =>
@@ -206,7 +232,7 @@ class NeonSkin extends Skin {
     final NeonTubeInk? ink = _ink(s);
     if (ink == null) return;
     final bool pressable = _pressable(s.part);
-    final double power = pressable ? _power(s) : 1;
+    final double power = pressable ? _power(s) : _appear(s);
     final double rest = switch (s.part) {
       SkinPart.card || SkinPart.tile => 0.62,
       SkinPart.sheet => 0.9,
@@ -311,7 +337,7 @@ class NeonSkin extends Skin {
       edge,
       s.rect.topLeft,
       NeonTubeInk.pink,
-      0.6,
+      0.6 * _appear(s),
       cache: _chrome.glows,
       width: 1.2,
     );
@@ -434,6 +460,7 @@ class NeonSkin extends Skin {
     }
     if (press.part == SkinPart.placeButton ||
         press.part == SkinPart.pill ||
+        press.part == SkinPart.chip ||
         press.part == SkinPart.row) {
       return;
     }
@@ -480,23 +507,52 @@ class NeonSkin extends Skin {
   @override
   void onOccasion(SkinOccasion occasion, SkinFx fx) {
     if (occasion != SkinOccasion.entrySaved) return;
-    final (Offset from, Offset dial, double r) = _savedAnchors(fx.screen);
+    final (Offset from, Offset dial, double r) = _savedAnchors(
+      fx.screen,
+      fx.where.origin,
+    );
     for (final NeonSpark spark in neonSavedSparks(from, dial, r)) {
       _emitSpark(fx, spark);
     }
   }
 
   @override
-  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
-    SkinOccasion.launch => const _Launch(),
-    SkinOccasion.themeChosen => const _Ignite(),
-    SkinOccasion.entrySaved => const _Laser(),
-  };
+  SkinOverlay? overlay(SkinOccasion occasion) =>
+      overlayAt(occasion, SkinOccasionContext.nowhere);
 
-  // A neon ring outside the face, hour ticks inside it and a white glint
-  // at the top; under the beads, as every skin's dial paint is.
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      switch (occasion) {
+        SkinOccasion.launch => const _Launch(),
+        SkinOccasion.themeChosen => const _Ignite(),
+        SkinOccasion.entrySaved => _Laser(where.origin),
+      };
+
+  // A place switch with the place being left in hand: the scan line writes
+  // the new place over the old.
+  @override
+  SkinPlaceReveal get placeReveal =>
+      (
+        BuildContext context,
+        Animation<double> t,
+        Widget incoming,
+        ui.Image outgoing,
+      ) => NeonScanReveal(progress: t, outgoing: outgoing, child: incoming);
+
+  // A neon ring outside the face, hour ticks inside it, and a comet of
+  // white light running round it every 6 s; under the beads, as every
+  // skin's dial paint is. Held at the top under reduce motion.
+  @override
+  bool get animatesDial => true;
+
+  @override
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) {
     final double r = disc.width / 2 + 10;
     paintNeonDialRim(
       canvas,
@@ -504,7 +560,8 @@ class NeonSkin extends Skin {
       r,
       chrome: _chrome,
       width: 2.4,
-      reduceMotion: true,
+      t: time,
+      reduceMotion: still,
     );
   }
 }
@@ -512,11 +569,12 @@ class NeonSkin extends Skin {
 // Where the Log button was last pressed: an entry saved is aimed from there.
 Rect? _lastLog;
 
-// The laser's ends: from the Log button (where it was last pressed, else the
-// bar's middle) to the Day Dial's rim, which sits in the top half of Today.
-(Offset, Offset, double) _savedAnchors(Size screen) {
+// The laser's ends: from where the entry was logged (the engine's point,
+// else where the Log button was last pressed, else the bar's middle) to the
+// Day Dial's rim, which sits in the top half of Today.
+(Offset, Offset, double) _savedAnchors(Size screen, Offset? at) {
   final Offset from =
-      _lastLog?.center ?? Offset(screen.width / 2, screen.height - 64);
+      at ?? _lastLog?.center ?? Offset(screen.width / 2, screen.height - 64);
   final bool wide = screen.width >= 840;
   final double r = wide ? 150 : math.min(screen.width * 0.36, 150);
   final Offset dial = wide
@@ -709,7 +767,9 @@ class _Ignite extends SkinOverlay {
 
 // An entry saved: the Log button's laser to the dial's rim, which flares.
 class _Laser extends SkinOverlay {
-  const _Laser();
+  const _Laser(this.at);
+
+  final Offset? at;
 
   @override
   Duration get duration =>
@@ -717,7 +777,7 @@ class _Laser extends SkinOverlay {
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
-    final (Offset from, Offset dial, double r) = _savedAnchors(size);
+    final (Offset from, Offset dial, double r) = _savedAnchors(size, at);
     paintNeonEntrySaved(canvas, size, t, from: from, dial: dial, dialRadius: r);
   }
 }

@@ -571,3 +571,59 @@ class _ScanPainter extends SnapshotPainter {
 }
 
 final Paint _image = Paint()..filterQuality = FilterQuality.medium;
+
+/// The place switch with the place being left as a picture: it stays below
+/// the scan line while the new place is written in above it.
+class NeonScanReveal extends StatelessWidget {
+  const NeonScanReveal({
+    super.key,
+    required this.progress,
+    required this.outgoing,
+    required this.child,
+  });
+
+  final Animation<double> progress;
+  final ui.Image outgoing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: <Widget>[
+      Positioned.fill(
+        child: IgnorePointer(
+          child: CustomPaint(painter: _OutgoingPainter(progress, outgoing)),
+        ),
+      ),
+      NeonScanTransition(progress: progress, child: child),
+    ],
+  );
+}
+
+class _OutgoingPainter extends CustomPainter {
+  _OutgoingPainter(this.progress, this.image) : super(repaint: progress);
+
+  final Animation<double> progress;
+  final ui.Image image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double p = progress.value;
+    if (p >= 1) return;
+    final double y = neonScanLine(p, size);
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, y, size.width, size.height))
+      ..drawImageRect(
+        image,
+        Offset.zero & Size(image.width + 0.0, image.height + 0.0),
+        Offset.zero & size,
+        _image,
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_OutgoingPainter old) =>
+      !identical(old.image, image) || old.progress != progress;
+}
