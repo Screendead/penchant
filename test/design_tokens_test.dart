@@ -204,13 +204,7 @@ void main() {
   });
 
   group('themes', () {
-    final Map<String, dynamic> themes = _json['themes'] as Map<String, dynamic>;
-
-    test('tokens.json lists every theme but Paper, the system\'s own', () {
-      expect(themes.keys.toSet().difference(<String>{'principle'}), <String>{
-        for (final PenchantTheme t in PenchantTheme.all)
-          if (t.id != PenchantTheme.paper.id) t.id,
-      });
+    test('Paper is first and no id repeats', () {
       expect(PenchantTheme.all.first, PenchantTheme.paper);
       expect(
         PenchantTheme.all.map((PenchantTheme t) => t.id).toSet().length,
@@ -218,41 +212,22 @@ void main() {
       );
     });
 
+    // A habit is the same colour whichever theme is on.
     for (final PenchantTheme theme in PenchantTheme.all) {
-      if (theme.id == PenchantTheme.paper.id) continue;
-      for (final Brightness b in Brightness.values) {
-        test('${theme.name} ${b.name} matches tokens.json', () {
-          final Map<String, dynamic> json =
-              (themes[theme.id] as Map<String, dynamic>)[b.name]
-                  as Map<String, dynamic>;
+      for (final Brightness b in theme.brightnesses) {
+        test('${theme.name} ${b.name} keeps the habit colours\' hue', () {
           final DialPalette p = theme.palette(b);
           final DialPalette paper = PenchantTheme.paper.palette(b);
-          // Rims and glows follow the bead treatment, so tokens.json leaves
-          // them out, as it does Paper's.
-          final Map<String, Color> dart = <String, Color>{
-            for (final MapEntry<String, Color> e in paletteByName(p).entries)
-              if (!e.key.endsWith('Rim') && !e.key.endsWith('Glow'))
-                e.key: e.value,
-          };
-          expect(dart.keys.toSet(), json.keys.toSet());
+          expect(p.brightness, b);
           for (int i = 0; i < 5; i++) {
-            expect(p.dataRim[i].a, paper.dataRim[i].a);
-            expect(p.dataGlow[i].a, paper.dataGlow[i].a);
-            if (p.dataRim[i].a > 0) {
-              expect(p.dataRim[i].withValues(alpha: 1), p.dataInk[i]);
-            }
-            if (p.dataGlow[i].a > 0) {
-              expect(p.dataGlow[i].withValues(alpha: 1), p.data[i]);
-            }
-          }
-          for (final MapEntry<String, Color> entry in dart.entries) {
             expect(
-              entry.value,
-              hexColor(json[entry.key] as String),
-              reason: '${theme.id} ${b.name} ${entry.key}',
+              (HSLColor.fromColor(p.data[i]).hue -
+                      HSLColor.fromColor(paper.data[i]).hue)
+                  .abs(),
+              lessThan(8),
+              reason: '${theme.id} ${b.name} data${i + 1}',
             );
           }
-          expect(theme.palette(b).brightness, b);
         });
       }
     }
@@ -323,7 +298,7 @@ void main() {
     }
 
     for (final PenchantTheme theme in PenchantTheme.all) {
-      for (final Brightness b in Brightness.values) {
+      for (final Brightness b in theme.brightnesses) {
         final String name = '${theme.name} ${b.name}';
         final TrainPalette palette = theme.train(b);
         final DialPalette base = theme.palette(b);

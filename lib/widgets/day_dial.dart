@@ -16,6 +16,7 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/widgets/bead_arrivals.dart';
 import 'package:tracker/widgets/bead_painter.dart';
@@ -1149,6 +1150,16 @@ class _DayDialState extends ConsumerState<DayDial>
                   clipBehavior: Clip.none,
                   children: <Widget>[
                     ExcludeSemantics(child: face),
+                    if (SkinTheme.maybeOf(context) case final SkinTheme skin
+                        when skin.skin.skins(SkinPart.dial))
+                      ExcludeSemantics(
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            size: size,
+                            painter: _SkinDialPainter(skin),
+                          ),
+                        ),
+                      ),
                     ExcludeSemantics(child: hand),
                     ExcludeSemantics(child: rim),
                     ExcludeSemantics(child: beadLayer),
@@ -1545,6 +1556,30 @@ typedef _PlacedMark = ({
   double scale,
   double opacity,
 });
+
+// The skin's paint over the face, in the dial's own units.
+class _SkinDialPainter extends CustomPainter {
+  const _SkinDialPainter(this.theme);
+
+  final SkinTheme theme;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(size.shortestSide / DialFace.side);
+    theme.skin.paintDial(
+      canvas,
+      Rect.fromCircle(center: Offset.zero, radius: DialFace.disc),
+      theme.palette,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SkinDialPainter old) =>
+      !identical(old.theme.skin, theme.skin) ||
+      old.theme.palette != theme.palette;
+}
 
 class _RimPainter extends CustomPainter {
   const _RimPainter({
