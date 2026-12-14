@@ -289,9 +289,52 @@ void main() {
         await closeTrends(tester);
         await pumpFor(tester, const Duration(milliseconds: 800));
       });
+      // A wedge pressed and let go of without a tap, then the fan closed
+      // from its scrim, so nothing is logged.
+      await _step(tester, id, 'fan', () async {
+        await tester.pump();
+        await tap(tester, find.byType(LogButton));
+        final Finder wedge = fanWedge('Coffee');
+        await pumpUntil(tester, wedge.hitTestable());
+        await pumpFor(tester, const Duration(milliseconds: 800));
+        // Shorter than the hold that opens the amount sheet.
+        final TestGesture g = await tester.startGesture(
+          tester.getCenter(wedge.hitTestable().first),
+        );
+        await pumpFor(tester, const Duration(milliseconds: 250));
+        await g.cancel();
+        await pumpFor(tester, const Duration(milliseconds: 700));
+        final Size screen =
+            tester.view.physicalSize / tester.view.devicePixelRatio;
+        await tester.tapAt(Offset(screen.width / 2, 140));
+        await pumpUntil(tester, wedge, present: false);
+        await pumpFor(tester, const Duration(milliseconds: 600));
+      });
       await _step(tester, id, 'entry', () async {
         await logOne(tester, 'Water');
-        await pumpFor(tester, const Duration(milliseconds: 2500));
+        await pumpUntil(
+          tester,
+          find.textContaining('Logged ', findRichText: true),
+        );
+        await pumpFor(tester, const Duration(milliseconds: 2200));
+      });
+      await _step(tester, id, 'press', () async {
+        final Finder cards = _skinned(SkinPart.card).hitTestable();
+        if (cards.evaluate().isEmpty) throw StateError('no card on Today');
+        await tester.tap(cards.first);
+        await pumpFor(tester, const Duration(milliseconds: 1500));
+        await _backToToday(tester);
+        await _go(tester, TrainPlace.food);
+        final Finder chips = _skinned(SkinPart.chip).hitTestable();
+        if (chips.evaluate().isEmpty) throw StateError('no chip on Food');
+        final int i = chips.evaluate().length > 1 ? 1 : 0;
+        await tester.tap(chips.at(i));
+        await pumpFor(tester, const Duration(milliseconds: 1200));
+        if (i == 1) {
+          await tester.tap(_skinned(SkinPart.chip).hitTestable().first);
+          await pumpFor(tester, const Duration(milliseconds: 800));
+        }
+        await _go(tester, TrainPlace.today);
       });
       debugPrint('TOUR $id $start ${_now()}');
     }
