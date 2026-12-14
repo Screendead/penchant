@@ -312,9 +312,9 @@ class TerminalSkin extends Skin {
       .clamp(1.0, 1.3);
 
   // What a window says, longest first, until one fits: `1:training`,
-  // `1:train` (cut to five letters), then `1` alone. The current
-  // window keeps its name; it may spill into the space round its
-  // neighbours' digits.
+  // `1:train` (cut to five letters), then `1` alone, each measured as it is
+  // drawn with 6 pt either side, so none is ever clipped or overlaps its
+  // neighbour.
   static String? _windowText(SkinSurface s, double avail, TextStyle style) {
     final String name = s.label!.toLowerCase();
     final String i = '${s.index ?? 0}';
@@ -322,7 +322,7 @@ class TerminalSkin extends Skin {
     final List<String> forms = <String>[
       '$i:$name$flag',
       if (name.length > 5) '$i:${name.substring(0, 5)}$flag',
-      if (!s.selected) i,
+      '$i$flag',
     ];
     for (final String f in forms) {
       if (_text.painter(f, style).width <= avail) {
@@ -345,7 +345,7 @@ class TerminalSkin extends Skin {
     );
     final String? label = band > r.height
         ? null
-        : _windowText(s, r.width - 12 + (s.selected ? 24 : 0), style);
+        : _windowText(s, r.width - 12, style);
     if (label == null) {
       return false;
     }
