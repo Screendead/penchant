@@ -37,9 +37,9 @@ class BlueprintPageFrame {
 // The phases overlap: the new page's first band is plotted while the eraser
 // is still working down the old one, so the sheet is never bare.
 BlueprintPageFrame blueprintPageFrame(double t) => BlueprintPageFrame(
-  erase: easeInOutCubic(span(t, 0, 0.5)),
-  incoming: t >= 0.1,
-  draw: span(t, 0.1, 0.9),
+  erase: easeInOutCubic(span(t, 0, 0.55)),
+  incoming: t >= 0.04,
+  draw: span(t, 0.04, 0.86),
   content: span(t, 0.5, 1),
 );
 
@@ -75,6 +75,42 @@ Shader blueprintPaperShader(Size size, BlueprintInk ink, double pixelRatio) {
       ..[15] = 1;
     return (img, ImageShader(img, TileMode.clamp, TileMode.clamp, m));
   }).$2;
+}
+
+/// Adds to [path] the part of [row] a pen has traced at [reach] (0 to 1 along
+/// it, from the left, or from the right unless [ltr]): the row as [lines] scan
+/// lines, each a little behind the one above, so the edge is a hatched front
+/// of lines being drawn rather than a straight wipe. The rects never overlap,
+/// so an even-odd path can take their complement.
+void addScanRow(
+  Path path,
+  Rect row,
+  double reach, {
+  bool ltr = true,
+  int lines = 7,
+}) {
+  if (reach <= 0) {
+    return;
+  }
+  if (reach >= 1) {
+    path.addRect(row);
+    return;
+  }
+  const double lag = 0.35;
+  final double pitch = row.height / lines;
+  for (int j = 0; j < lines; j++) {
+    final double r = clamp01(reach * (1 + lag) - lag * j / (lines - 1));
+    if (r <= 0) {
+      continue;
+    }
+    final double w = row.width * r;
+    final double top = row.top + j * pitch;
+    path.addRect(
+      ltr
+          ? Rect.fromLTWH(row.left, top, w, pitch)
+          : Rect.fromLTWH(row.right - w, top, w, pitch),
+    );
+  }
 }
 
 final Paint _eraser = Paint()

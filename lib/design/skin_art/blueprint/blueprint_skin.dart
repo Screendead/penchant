@@ -242,6 +242,9 @@ class BlueprintSkin extends Skin {
         );
       case SkinPart.trainFilled || SkinPart.trainOutline:
         _fillet(canvas, s, ink, weight: Weight.outline);
+        if (s.part == SkinPart.trainFilled && !s.disabled) {
+          _innerRule(canvas, s);
+        }
         _retraceRound(canvas, s, ink);
       case SkinPart.card:
         // Today's session card (tile-round) is the hero: its top edge is a
@@ -265,6 +268,7 @@ class BlueprintSkin extends Skin {
         _retraceRound(canvas, s, ink);
       case SkinPart.chip || SkinPart.pill:
         _fillet(canvas, s, ink, weight: s.selected ? 1 : Weight.thin);
+        if (s.selected) _innerRule(canvas, s);
         _retraceRound(canvas, s, ink);
       case SkinPart.textButton:
         paintBlueprintRetrace(
@@ -513,8 +517,10 @@ void _fillet(
   canvas.save();
   Rect? gap;
   if (tp != null) {
+    // A dimension is lettered right of middle, clear of the construction
+    // lines that tiles above carry down past their corners.
     final double x = dimension != null
-        ? r.center.dx - tp.width / 2
+        ? r.left + r.width * 0.72 - tp.width / 2
         : r.left + k + 6;
     gap = Rect.fromLTRB(x - 4, r.top - 4, x + tp.width + 4, r.top + 4);
     canvas.clipRect(gap, clipOp: ui.ClipOp.difference);
@@ -611,6 +617,16 @@ void _gridOver(Canvas canvas, SkinSurface s, BlueprintInk ink) {
     );
   }
   canvas.restore();
+}
+
+// A filled shape drawn as a double line: a fine rule inside its edge in the
+// colour that reads on its fill.
+void _innerRule(Canvas canvas, SkinSurface s) {
+  if (s.clipped) return;
+  canvas.drawRRect(
+    s.rrect.deflate(3.5),
+    strokePaint(s.palette.onAccent.withValues(alpha: 0.6), Weight.hair),
+  );
 }
 
 // A filled pill's oblique side, hatched, under it.
@@ -773,26 +789,36 @@ void _hole(Canvas canvas, SkinSurface s, BlueprintInk ink) {
 void _sheetHead(Canvas canvas, SkinSurface s, BlueprintInk ink) {
   final Rect r = s.rect;
   final double k = s.radius;
+  // The middle is left to the sheet's own grab handle.
+  final double gapL = r.center.dx - 34, gapR = r.center.dx + 34;
   final Paint heavy = strokePaint(ink.line, Weight.heavy);
-  canvas.drawLine(Offset(r.left + k, r.top), Offset(r.right - k, r.top), heavy);
+  canvas.drawLine(Offset(r.left + k, r.top), Offset(gapL, r.top), heavy);
+  canvas.drawLine(Offset(gapR, r.top), Offset(r.right - k, r.top), heavy);
   final Paint thin = strokePaint(ink.lineSoft, Weight.hair);
   canvas.drawLine(
     Offset(r.left + k * 0.6, r.top + 4),
+    Offset(gapL, r.top + 4),
+    thin,
+  );
+  canvas.drawLine(
+    Offset(gapR, r.top + 4),
     Offset(r.right - k * 0.6, r.top + 4),
     thin,
   );
   final int zones = math.max(4, (r.width / 64).round());
   for (int i = 1; i < zones; i++) {
     final double x = r.left + r.width * i / zones;
+    if (x > gapL && x < gapR) continue;
     canvas.drawLine(Offset(x, r.top), Offset(x, r.top + 4), thin);
   }
   for (int i = 0; i < zones; i++) {
-    if (i == zones ~/ 2 || i == zones ~/ 2 - 1) continue;
+    final double x = r.left + r.width * (i + 0.5) / zones;
+    if (x > gapL - 8 && x < gapR + 8) continue;
     label(
       canvas,
       String.fromCharCode(65 + i),
       ink.lineSoft,
-      Offset(r.left + r.width * (i + 0.5) / zones, r.top + 10),
+      Offset(x, r.top + 10),
       size: 6.5,
     );
   }
@@ -967,8 +993,9 @@ class _Eraser extends CustomPainter {
       old.erase != erase || old.palette != palette;
 }
 
-// The new page plotted in: bands down the page, each drawn left to right
-// as the pen passes, the next starting as the last is half done.
+// The new page plotted in: bands down the page, each traced left to right as
+// scan lines a little behind one another, the next band starting as the
+// last is half done.
 class _BandsClipper extends CustomClipper<Path> {
   _BandsClipper(this.t);
 
@@ -981,9 +1008,14 @@ class _BandsClipper extends CustomClipper<Path> {
     final Path path = Path();
     for (int i = 0; i < bands; i++) {
       final double from = i / (bands + 1);
-      final double f = easeInOutCubic(span(t, from, from + 2 / (bands + 1)));
+      final double f = span(t, from, from + 2 / (bands + 1));
       if (f <= 0) break;
-      path.addRect(Rect.fromLTWH(0, i * pitch, size.width * f, pitch + 0.5));
+      addScanRow(
+        path,
+        Rect.fromLTWH(0, i * pitch, size.width, pitch),
+        easeInOutCubic(f),
+        lines: 9,
+      );
     }
     return path;
   }
@@ -1086,15 +1118,15 @@ class _PlotterOver extends SkinOverlay {
   @override
   Duration get duration => const Duration(milliseconds: 1600);
 
-  // The sheet is down and the theme changes under it at 0.45.
+  // The sheet is down and the theme changes under it at 0.3.
   @override
-  Duration get swapAfter => const Duration(milliseconds: 720);
+  Duration get swapAfter => const Duration(milliseconds: 480);
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
     final BlueprintInk ink = _ink(palette);
-    final bool laying = t < 0.45;
-    final double run = laying ? t / 0.45 : (t - 0.45) / 0.55;
+    final bool laying = t < 0.3;
+    final double run = laying ? t / 0.3 : (t - 0.3) / 0.7;
     canvas.save();
     if (laying) {
       clipBlueprintPlotted(canvas, size, run);

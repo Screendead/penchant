@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:tracker/design/skin_art/blueprint/blueprint_ink.dart';
 import 'package:tracker/design/skin_art/blueprint/pen.dart';
 import 'package:tracker/design/skin_art/blueprint/title_block.dart';
+import 'package:tracker/design/skin_art/blueprint/transitions.dart';
 import 'package:tracker/design/skin_art/blueprint/backdrop.dart';
 import 'package:tracker/design/tokens.dart';
 
@@ -56,23 +57,33 @@ int _plotRows(Size size) => math.max(6, (size.height / 56).ceil());
 
 final Path _plotted = Path();
 
+// What the plotter has traced by [t] into [_plotted]: every row above its
+// pen, and its own row as scan lines trailing the pen.
+void _trace(Size size, double t) {
+  final int rows = _plotRows(size);
+  final double pitch = size.height / rows;
+  final (int row, double x, double _) = _plotAt(size, t);
+  if (row > 0) {
+    _plotted.addRect(Rect.fromLTWH(0, 0, size.width, row * pitch));
+  }
+  addScanRow(
+    _plotted,
+    Rect.fromLTWH(0, row * pitch, size.width, pitch),
+    row.isEven ? x / size.width : 1 - x / size.width,
+    ltr: row.isEven,
+  );
+}
+
 /// Clips [c] to what the plotter has traced by [t]; paint the new theme's
 /// screen after it, over the old.
 void clipBlueprintPlotted(Canvas c, Size size, double t) {
   if (t >= 1) {
     return;
   }
-  final int rows = _plotRows(size);
-  final double pitch = size.height / rows;
-  final (int row, double x, double _) = _plotAt(size, t);
   _plotted
     ..reset()
-    ..addRect(Rect.fromLTWH(0, 0, size.width, row * pitch));
-  _plotted.addRect(
-    row.isEven
-        ? Rect.fromLTRB(0, row * pitch, x, (row + 1) * pitch)
-        : Rect.fromLTRB(x, row * pitch, size.width, (row + 1) * pitch),
-  );
+    ..fillType = PathFillType.nonZero;
+  _trace(size, t);
   c.clipPath(_plotted);
 }
 
@@ -82,17 +93,11 @@ void clipBlueprintUnplotted(Canvas c, Size size, double t) {
   if (t <= 0) {
     return;
   }
-  final int rows = _plotRows(size);
-  final double pitch = size.height / rows;
-  final (int row, double x, double _) = _plotAt(size, t);
   _plotted
     ..reset()
-    ..addRect(Rect.fromLTRB(0, (row + 1) * pitch, size.width, size.height))
-    ..addRect(
-      row.isEven
-          ? Rect.fromLTRB(x, row * pitch, size.width, (row + 1) * pitch)
-          : Rect.fromLTRB(0, row * pitch, x, (row + 1) * pitch),
-    );
+    ..fillType = PathFillType.evenOdd
+    ..addRect(Offset.zero & size);
+  _trace(size, t);
   c.clipPath(_plotted);
 }
 
