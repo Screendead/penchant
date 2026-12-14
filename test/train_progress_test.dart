@@ -467,11 +467,11 @@ void main() {
       // 16 x 8 is 20.27, 16 x 12 is 22.4: up 11 % over 14 weeks.
       expect(
         liftSummary(squat),
-        'Up 11 % in 14 weeks: 16 kg × 8 to 16 kg × 12',
+        'Up 11 % in 14 weeks: 16\u00A0kg\u00A0×\u00A08 to 16\u00A0kg\u00A0×\u00A012',
       );
       expect(
         liftSummary(squat, pounds: true),
-        'Up 11 % in 14 weeks: 35.5 lb × 8 to 35.5 lb × 12',
+        'Up 11 % in 14 weeks: 35.5\u00A0lb\u00A0×\u00A08 to 35.5\u00A0lb\u00A0×\u00A012',
       );
       expect(liftSummary(squat.take(1).toList()), isNull);
     });

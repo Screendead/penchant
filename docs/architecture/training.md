@@ -433,14 +433,26 @@ with long keys. It cannot record "nothing hurt" as an answer, nor be cleared onc
 `test/train_progress_test.dart`). Standing (`rewardsViewProvider`'s stats, read only), totals (sessions, hours, and
 distance once Health gives a kilometre), trends, medals and history. `totals` counts a session done or partly done,
 with its minutes as it went (Health's, else the planned). `progressTrends` gives sessions and minutes per whole week
-since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and the top load per session, up
-to 12 sessions, for the 3 exercises logged in most sessions, each needing two. `historyWeeks` lists every log, plus
+since the first log, this week left out, up to 8 weeks, once two whole weeks exist, and for the 3 exercises logged in
+most sessions (`liftSessions`, each needing two) up to 12 sessions: the line is each session's strength estimate, the
+figure its top load, the words the change in top load or, when it has not moved (fixed dumbbells), in the reps done at
+it. `historyWeeks` lists every log, plus
 the ledger's sessions owed, excused or written off and never logged, newest first under their Monday's week; history
 reads `everySessionLogProvider` once and lays out 4 more weeks (`ProgressPlace.weeksAtATime`) as the scroll nears its
 end. The standing and medals cards open the record, `RewardsPage` (`/train/record`): the standing chart and its rule
 (`standingRuleWords`, worded from the ledger's constants), streaks, the block, the medal cabinet, commendations,
 verdicts and settled commitments. Owed sessions and making one up belong to Today. The Weight card opens the weight
 page (Weigh-ins).
+
+*A lift's page* (`LiftPage`, `/train/progress/lift`, `lift_page.dart`, opened from a load trend; renders in
+`test/train_lift_render_test.dart`). 3 months, 6 months, 1 year or all: each session's estimate as a dot against real
+time, a line through them, the best set ringed (the first session that reached the range's highest estimate), the
+latest estimate as the figure, `liftSummary`'s change in words, and every session of the exercise newest first (12, then
+all), each opening its detail. The estimate is Epley's (`estimatedMax`: kg × (1 + reps ÷ 30)) on the session's best
+set, read only for sets of 1 to 15 reps (`estimateMaxReps`); around 8 to 12 reps it is about 2 % of the one-rep max a
+rep, as `docs/fitness/evidence.md` has it. A session whose sets are all past 15 reps has no estimate and no dot, and
+plots its top load on the Progress trend. Shown to the half kilogram or the whole pound (`estimateNumber`). A range
+change crossfades the chart, since another range has other points. Nothing is stored: it is all worked out from the logs.
 
 **A session's detail** (`SessionDetailPage(logId)`). It watches `sessionLogByIdProvider` and, on iOS,
 `sessionWorkoutHeartProvider`, which matches the log to a Health workout (`matchWorkout`, taking the one Penchant's

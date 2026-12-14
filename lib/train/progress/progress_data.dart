@@ -299,9 +299,10 @@ String estimateNumber(double kg, {bool pounds = false}) => weightNumber(
   pounds ? (kg / kgPerPound).roundToDouble() : (kg * 2).round() / 2,
 );
 
-/// "16 kg × 12".
+/// "16 kg × 12", held on one line.
 String setWords(SetLog set, {bool pounds = false}) =>
-    '${loadWords(set.kg ?? 0, pounds: pounds)} × ${set.reps ?? 0}';
+    '${loadNumber(set.kg ?? 0, pounds: pounds)}\u00A0${loadUnit(pounds: pounds)}'
+    '\u00A0×\u00A0${set.reps ?? 0}';
 
 /// How the estimate moved from the first to the last of [sessions] (oldest
 /// first, each with an estimate): "Up 9 % in 14 weeks: 16 kg × 8 to

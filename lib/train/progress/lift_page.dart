@@ -146,7 +146,8 @@ class _LiftPageState extends ConsumerState<LiftPage> {
           ? null
           : read.reduce(
               (LiftSession a, LiftSession b) =>
-                  b.estimate! >= a.estimate! ? b : a,
+                  // The first time the best was reached.
+                  b.estimate! > a.estimate! ? b : a,
             );
       final String? summary = liftSummary(shown, pounds: pounds);
       final List<LiftSession> listed = history.reversed
@@ -206,12 +207,20 @@ class _LiftPageState extends ConsumerState<LiftPage> {
               ],
               const SizedBox(height: DialSpace.l),
               if (read.length >= 2) ...<Widget>[
-                LiftChart(
-                  sessions: read,
-                  best: best,
-                  pounds: pounds,
-                  range: _range,
-                  name: widget.name,
+                // A new range has other sessions, so the line fades across
+                // rather than moving its points.
+                AnimatedSwitcher(
+                  duration: trainDuration(context, DialMotion.chartMorph),
+                  switchInCurve: DialMotion.enter,
+                  switchOutCurve: DialMotion.enter,
+                  child: LiftChart(
+                    key: ValueKey<LiftRange>(_range),
+                    sessions: read,
+                    best: best,
+                    pounds: pounds,
+                    range: _range,
+                    name: widget.name,
+                  ),
                 ),
                 const SizedBox(height: DialSpace.s),
                 _Key(best: best, pounds: pounds, today: today),
@@ -292,8 +301,16 @@ class _Key extends StatelessWidget {
     );
     Widget item(Widget mark, String words) => Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        mark,
+        // On the first line's middle, however the words wrap.
+        SizedBox(
+          height:
+              style.fontSize! *
+              (style.height ?? 1.2) *
+              MediaQuery.textScalerOf(context).scale(1),
+          child: Center(child: mark),
+        ),
         const SizedBox(width: 6),
         Flexible(child: Text(words, style: style)),
       ],
@@ -320,7 +337,7 @@ class _Key extends StatelessWidget {
                 ),
               ),
             ),
-            'Best ${setWords(b.best, pounds: pounds)}, '
+            'Best ${setWords(b.best, pounds: pounds)}, first on '
             '${_dayWords(b.day, today)}',
           ),
       ],
@@ -350,11 +367,11 @@ class _SessionRow extends StatelessWidget {
     final String detail = <String>[
       _dayWords(session.day, today),
       title,
-      '${session.sets} ${pluralWord(session.sets, one: 'set', other: 'sets')}',
-    ].join(' · ');
+      '${session.sets}\u00A0${pluralWord(session.sets, one: 'set', other: 'sets')}',
+    ].join('\u00A0· ');
     final String? estimate = session.estimate == null
         ? null
-        : '~${estimateNumber(session.estimate!, pounds: pounds)} '
+        : '~${estimateNumber(session.estimate!, pounds: pounds)}\u00A0'
               '${loadUnit(pounds: pounds)}';
     final TextStyle muted = DialTypeScale.bodyS.copyWith(color: dial.muted);
     final Widget words = Column(
@@ -385,10 +402,7 @@ class _SessionRow extends StatelessWidget {
               Expanded(child: words),
               if (!large && estimate != null) ...<Widget>[
                 const SizedBox(width: 8),
-                Text(
-                  estimate,
-                  style: DialType.of(context).monoS.copyWith(color: dial.muted),
-                ),
+                Text(estimate, style: muted),
               ],
               const SizedBox(width: 8),
               StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
@@ -474,7 +488,10 @@ class LiftChart extends StatelessWidget {
           '${best == null ? '' : ' Best set ${setWords(best!.best, pounds: pounds)} on ${formatShortDay(best!.day)}.'}',
       excludeSemantics: true,
       child: SizedBox(
-        height: plotHeight,
+        // Taller at large text, where the axis labels take more of it.
+        height:
+            plotHeight *
+            MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) {
             final double width = math.max(1, box.maxWidth - left);
@@ -490,10 +507,7 @@ class LiftChart extends StatelessWidget {
             final double every = lastX / (labels - 1);
             final bool many = sessions.length > 60;
             return LineChart(
-              duration: trainStill(context)
-                  ? Duration.zero
-                  : DialMotion.chartMorph,
-              curve: DialMotion.travel,
+              duration: Duration.zero,
               LineChartData(
                 minX: 0,
                 maxX: lastX,
