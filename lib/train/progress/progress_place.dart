@@ -393,9 +393,13 @@ class _StandingState extends State<_Standing> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: DialSpace.s,
+              runSpacing: DialSpace.xs,
               children: <Widget>[
-                Expanded(child: eyebrow),
+                eyebrow,
                 if (s.streak > 0)
                   TrainTag(
                     '${s.streak} '
