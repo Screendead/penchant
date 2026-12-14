@@ -231,6 +231,59 @@ final sealerProvider = Provider<FieldSealer?>((ref) => null);
 
 String sealContext(String collection, String id) => '$collection/$id';
 
+/// What each envelope of a listener's last snapshot opened to, so the next
+/// snapshot opens only the envelopes that changed. A hit needs the same key
+/// (a seal context, naming collection and id) and every byte of the envelope
+/// equal: each seal draws a fresh nonce, so an edit from another device never
+/// matches. Only opens made inside [snapshot] are remembered, and what a
+/// snapshot did not hold is dropped when it ends, so opened content lives no
+/// longer than the listener's parsed copy of it. One memo per listener and
+/// key: never shared between keys.
+class EnvelopeMemo<V extends Object> {
+  Map<String, (Uint8List, V)> _last = <String, (Uint8List, V)>{};
+  Map<String, (Uint8List, V)>? _kept;
+
+  Future<T> snapshot<T>(Future<T> Function() openAll) async {
+    if (_kept != null) return openAll();
+    final Map<String, (Uint8List, V)> kept = _kept = <String, (Uint8List, V)>{};
+    try {
+      return await openAll();
+    } finally {
+      _last = kept;
+      _kept = null;
+    }
+  }
+
+  /// [open]'s result, or the one remembered for [key] with this [envelope].
+  /// A null result (it would not open) is never remembered.
+  Future<V?> open(
+    String key,
+    List<int> envelope,
+    Future<V?> Function() open,
+  ) async {
+    final Map<String, (Uint8List, V)>? kept = _kept;
+    if (kept == null) return open();
+    final (Uint8List, V)? hit = kept[key] ?? _last[key];
+    if (hit != null && _sameBytes(hit.$1, envelope)) {
+      kept[key] = hit;
+      return hit.$2;
+    }
+    final V? opened = await open();
+    if (opened != null && identical(_kept, kept)) {
+      kept[key] = (Uint8List.fromList(envelope), opened);
+    }
+    return opened;
+  }
+}
+
+bool _sameBytes(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (int i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 /// Opens the sealed fields of the documents one listener receives. It never
 /// throws, and reports each document it cannot open once.
 class SealedOpener {
@@ -238,6 +291,46 @@ class SealedOpener {
 
   final FieldSealer? sealer;
   final Set<String> _reported = <String>{};
+  final EnvelopeMemo<Object> _memo = EnvelopeMemo<Object>();
+
+  /// Runs [openAll], one snapshot's opens: within it a document whose
+  /// envelope is unchanged since the previous snapshot is not opened again
+  /// ([EnvelopeMemo]). Opens outside it are never remembered.
+  Future<T> snapshot<T>(Future<T> Function() openAll) =>
+      _memo.snapshot(openAll);
+
+  /// Every document of one snapshot opened at once by [open], in order,
+  /// leaving out those it gives null for; inside [snapshot].
+  Future<List<T>> openSnapshot<T extends Object>(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    Future<T?> Function(String id, Map<String, dynamic> data) open,
+  ) => snapshot(
+    () async => <T>[
+      for (final T? item in await Future.wait(<Future<T?>>[
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in docs)
+          open(doc.id, doc.data()),
+      ]))
+        ?item,
+    ],
+  );
+
+  /// The JSON in a file envelope kept beside a document's own (a plan's
+  /// ticks), remembered as [open] remembers; throws when it will not open.
+  Future<Object?> openBesideFile(
+    List<int> envelope, {
+    required String context,
+  }) async {
+    final FieldSealer? sealer = this.sealer;
+    if (sealer is! FileSealer) {
+      throw StateError('this key cannot open a file envelope');
+    }
+    return _memo.open(
+      context,
+      envelope,
+      () async =>
+          openStateFile(sealer as FileSealer, envelope, context: context),
+    );
+  }
 
   /// Null for a plaintext document, and for a sealed one that will not open;
   /// [isSealed] tells them apart. A `coachState` document's state comes back
@@ -261,37 +354,51 @@ class SealedOpener {
       if (sealer == null) {
         throw StateError('no key on this device');
       }
-      if (fileEnvelopeCollections.contains(collection)) {
-        if (sealer is! FileSealer) {
-          throw StateError('this key cannot open a file envelope');
-        }
-        final FileSealer files = sealer as FileSealer;
-        if (collection == coachPhotosCollection) {
-          return <String, Object?>{
-            openedPhotoField: Blob(
-              await files.openFile(envelope.bytes, context: context),
-            ),
-          };
-        }
-        final Object? json = await openStateFile(
-          files,
-          envelope.bytes,
-          context: context,
-        );
-        if (collection == coachStateFileCollection) {
-          return <String, Object?>{'state': json};
-        }
-        return json is Map<String, dynamic>
-            ? json
-            : throw const FormatException('the file is not a JSON map');
-      }
-      return await sealer.open(envelope.bytes, context: context);
+      return await _memo.open(
+            context,
+            envelope.bytes,
+            () => _open(sealer, collection, context, envelope.bytes),
+          )
+          as Map<String, Object?>?;
     } catch (e, stack) {
       if (_reported.add(context)) {
         reportError(e, stack, context: 'while opening $context');
       }
       return null;
     }
+  }
+
+  Future<Map<String, Object?>> _open(
+    FieldSealer sealer,
+    String collection,
+    String context,
+    Uint8List envelope,
+  ) async {
+    if (fileEnvelopeCollections.contains(collection)) {
+      if (sealer is! FileSealer) {
+        throw StateError('this key cannot open a file envelope');
+      }
+      final FileSealer files = sealer as FileSealer;
+      if (collection == coachPhotosCollection) {
+        return <String, Object?>{
+          openedPhotoField: Blob(
+            await files.openFile(envelope, context: context),
+          ),
+        };
+      }
+      final Object? json = await openStateFile(
+        files,
+        envelope,
+        context: context,
+      );
+      if (collection == coachStateFileCollection) {
+        return <String, Object?>{'state': json};
+      }
+      return json is Map<String, dynamic>
+          ? json
+          : throw const FormatException('the file is not a JSON map');
+    }
+    return sealer.open(envelope, context: context);
   }
 }
 
