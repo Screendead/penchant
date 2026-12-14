@@ -22,6 +22,9 @@ import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
 import 'package:tracker/providers/user_provider.dart';
+import 'package:tracker/train/coach/read.dart' show instantOut;
+import 'package:tracker/train/coach/store.dart' show FirestoreCoachStore;
+import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
@@ -68,6 +71,10 @@ abstract interface class PersonalShelves {
 
   /// Throws [HouseholdRefused] `no_key` when this device has no journal key.
   Future<List<LoggedKitchenItem>> kitchen(String uid);
+
+  /// Their own saved batches (a food with `batch`), never their labels.
+  /// Throws [HouseholdRefused] `no_key` when this device has no journal key.
+  Future<List<Food>> batches(String uid);
 }
 
 class FirestorePersonalShelves implements PersonalShelves {
@@ -85,6 +92,17 @@ class FirestorePersonalShelves implements PersonalShelves {
   @override
   Future<List<LoggedKitchenItem>> kitchen(String uid) =>
       FirestoreKitchenStore(_firestore, _key).readFromServer(uid);
+
+  @override
+  Future<List<Food>> batches(String uid) async => <Food>[
+    for (final Food f
+        in (await FirestoreCoachStore(
+              _firestore,
+              _key,
+            ).readFromServer(uid))?.foods ??
+            const <Food>[])
+      if (f.batch != null) f,
+  ];
 }
 
 final Provider<PersonalShelves> personalShelvesProvider =
@@ -208,6 +226,7 @@ Future<int> bringInOwnShelves(
   if (await isBroughtIn(service, household, uid: uid)) return 0;
   final List<LoggedDependent> children = await personal.children(uid);
   final List<LoggedKitchenItem> items = await personal.kitchen(uid);
+  final List<Food> batches = await personal.batches(uid);
   final HouseholdRemote remote = service.remote;
   int created = 0;
   Future<void> create(
@@ -281,6 +300,35 @@ Future<int> bringInOwnShelves(
         broughtInDocId(uid, HouseholdShelf.kitchenItems.name, i.id),
         i.entry.toJson(),
         i.createdAt,
+      );
+    }
+  }
+  // Their own batches, never their labels; one the household holds by name
+  // keeps the household's. Its id comes from when it was saved, not its name.
+  if (batches.isNotEmpty) {
+    final Set<String> mine = <String>{
+      for (final Food f in batches)
+        broughtInDocId(uid, HouseholdShelf.batches.name, "${instantOut(f.at)}"),
+    };
+    final Set<String> held = <String>{
+      for (final SealedRecord r in await remote.list(
+        household.hid,
+        HouseholdShelf.batches,
+      ))
+        if (!mine.contains(r.id))
+          if (Food.fromJson(
+                await openHouseholdJson(household, HouseholdShelf.batches, r),
+              )
+              case final Food f)
+            f.name.trim().toLowerCase(),
+    };
+    for (final Food f in batches) {
+      if (held.contains(f.name.trim().toLowerCase())) continue;
+      await create(
+        HouseholdShelf.batches,
+        broughtInDocId(uid, HouseholdShelf.batches.name, "${instantOut(f.at)}"),
+        f.toJson(),
+        f.at,
       );
     }
   }

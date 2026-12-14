@@ -140,6 +140,15 @@ class FirestoreCoachStore implements CoachStore {
     }
   }
 
+  /// The state as the server holds it now, never a cache's; null when
+  /// there is none. A sealed state that will not open is refused.
+  Future<CoachState?> readFromServer(String uid) async {
+    final DocumentSnapshot<Map<String, dynamic>> snap = await _stateDoc(
+      uid,
+    ).get(const GetOptions(source: Source.server));
+    return _open(uid, snap.data(), strict: true);
+  }
+
   @override
   Stream<CoachState?> watchState(String uid) =>
       _stateDoc(uid).snapshots().asyncMap(

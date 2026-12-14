@@ -13,6 +13,7 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
+import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/kitchen/dependent.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -81,6 +82,7 @@ class HouseholdExport {
     required this.plans,
     this.summary,
     this.children = const <Map<String, Object?>>[],
+    this.batches = const <Map<String, Object?>>[],
   });
 
   final List<LoggedKitchenItem> kitchen;
@@ -90,8 +92,15 @@ class HouseholdExport {
   /// The children the household cooks for, each as stored.
   final List<Map<String, Object?>> children;
 
+  /// The batches it cooked, each saved food as stored.
+  final List<Map<String, Object?>> batches;
+
   bool get isEmpty =>
-      kitchen.isEmpty && plans.isEmpty && summary == null && children.isEmpty;
+      kitchen.isEmpty &&
+      plans.isEmpty &&
+      summary == null &&
+      children.isEmpty &&
+      batches.isEmpty;
 }
 
 /// The household work [Account] does on deletion, backup and export.
@@ -171,7 +180,19 @@ class ServiceAccountHouseholds implements AccountHouseholds {
     final Map<String, LoggedMealPlan> plans = <String, LoggedMealPlan>{};
     final Map<String, Map<String, Object?>> children =
         <String, Map<String, Object?>>{};
+    final Map<String, Map<String, Object?>> batches =
+        <String, Map<String, Object?>>{};
     for (final HouseholdOpen h in open) {
+      for (final SealedRecord r in await remote.list(
+        h.hid,
+        HouseholdShelf.batches,
+      )) {
+        if (batches.containsKey(r.id)) continue;
+        if (Food.fromJson(await openHouseholdJson(h, HouseholdShelf.batches, r))
+            case final Food f) {
+          batches[r.id] = f.toJson();
+        }
+      }
       for (final SealedRecord r in await remote.list(
         h.hid,
         HouseholdShelf.dependents,
@@ -222,6 +243,7 @@ class ServiceAccountHouseholds implements AccountHouseholds {
       plans: planByWeek(plans.values),
       summary: await _summary(open.first, uid),
       children: children.values.toList(),
+      batches: batches.values.toList(),
     );
   }
 

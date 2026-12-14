@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/train/coach/coach_state.dart';
+import 'package:tracker/train/coach/store.dart' show coachStoreProvider;
+import 'package:tracker/train/food/food.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/crypto/journal_key.dart';
 import 'package:tracker/design/dial_icons.dart';
@@ -157,6 +160,17 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                 plans: ref.read(personalMealPlanStoreProvider),
                 children: ref.read(personalDependentStoreProvider),
                 personal: ref.read(personalShelvesProvider),
+                keepBatches: (List<Food> batches) => ref
+                    .read(coachStoreProvider)
+                    .update(
+                      uid,
+                      (CoachState s) => s.copyWith(
+                        foods: batches.fold<List<Food>>(
+                          s.foods,
+                          (List<Food> all, Food f) => withFood(all, f),
+                        ),
+                      ),
+                    ),
               )
               .timeout(leaveCopyTimeout);
         } on Object catch (e, stack) {

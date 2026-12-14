@@ -260,6 +260,7 @@ class FoodDetail extends ConsumerStatefulWidget {
 
   static const String correct = 'Correct the figures';
   static const String delete = 'Delete this food';
+  static const String deleteShared = 'Delete it for both of you';
   static const String pastMeals =
       'Meals you’ve already logged keep the figures they had.';
   static const String wentIn = 'What went in';
@@ -386,7 +387,7 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
         ] else
           const SizedBox(height: DialSpace.m),
         TrainButton(
-          label: FoodDetail.delete,
+          label: shared ? FoodDetail.deleteShared : FoodDetail.delete,
           kind: TrainButtonKind.quiet,
           danger: true,
           onPressed: _deleting ? null : () => unawaited(_delete()),

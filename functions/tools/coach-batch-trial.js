@@ -117,6 +117,10 @@ async function main() {
     // What the device saves: the same arithmetic, applied to the foods sent.
     const state = new FoodState({ foods });
     for (const a of actions) if (a.type === 'save_batch' || a.type === 'save_food') state.apply(a);
+    // The kitchen as the device keeps it: what was added stays for the next turn.
+    for (const a of actions.filter((x) => x.type === 'kitchen_add')) {
+      for (const i of a.items) KITCHEN.push({ id: `i${KITCHEN.length + 1}`, ...i });
+    }
     foods = state.foods.map(sent);
     for (const f of foods.filter((x) => x.batch)) console.log(`  saved ${f.name}: per 100 g ${JSON.stringify(f.per100)}, serving ${f.serving ?? '-'}, pack ${f.pack}`);
     chat.push({ role: 'person', at: `${DATE} ${turn.time}`, text: turn.text }, { role: 'coach', at: `${DATE} ${turn.time}`, text: message });

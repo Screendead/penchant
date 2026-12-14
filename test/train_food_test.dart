@@ -200,6 +200,73 @@ void main() {
     }
   });
 
+  test('in a household a batch goes to its shelf, not the state, and a '
+      'portion of it logs from there', () {
+    final Applied done = applyActions(
+      state: _fixtureState(),
+      actions: <CoachAction>[
+        CoachAction.read(<String, Object?>{
+          'type': 'save_batch',
+          'name': 'Soup, 9 Dec',
+          'items': <Object?>[
+            <String, Object?>{'food': 'Skyr', 'amount': 450, 'unit': 'g'},
+          ],
+          'madeG': 900,
+        }),
+        CoachAction.read(<String, Object?>{
+          'type': 'log_meal',
+          'day': '2026-12-09',
+          'text': 'Soup',
+          'items': <Object?>[
+            <String, Object?>{
+              'food': 'Soup, 9 Dec',
+              'amount': 300,
+              'unit': 'g',
+            },
+            <String, Object?>{'food': 'Chilli', 'amount': 1, 'unit': 'pack'},
+          ],
+        }),
+      ],
+      menu: coachMenu(Equipment.values.toSet()),
+      now: _now,
+      table: const <ScheduledSession>[],
+      logs: const <SessionLog>[],
+      newMessageId: () => 'message',
+      meals: _fixtureMeals(),
+      newMealId: () => 'meal',
+      householdFoods: <Food>[
+        batchFood(
+          name: 'Chilli',
+          items: const <MealItem>[
+            MealItem(
+              name: 'Beans',
+              amount: 400,
+              unit: AmountUnit.g,
+              est: true,
+              nutrients: Nutrients(<Nutrient, double>{
+                Nutrient.kcal: 400,
+                Nutrient.proteinG: 28,
+              }),
+            ),
+          ],
+          madeG: 800,
+          servings: null,
+          at: _now,
+        ),
+      ],
+    );
+    expect(
+      <String?>[for (final ActionOutcome o in done.outcomes) o.reason],
+      <String?>[null, null],
+    );
+    expect(done.batches.single.name, 'Soup, 9 Dec');
+    expect(
+      done.state.foods.map((Food f) => f.name),
+      isNot(contains('Soup, 9 Dec')),
+    );
+    expect(done.meals.single.entry!.totals.sum.kcal, closeTo(93 + 400, 1e-6));
+  });
+
   group('undo', () {
     const Map<String, Object?> log = <String, Object?>{
       'type': 'log_meal',

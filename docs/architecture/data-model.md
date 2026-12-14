@@ -179,20 +179,23 @@ firebase.google.com/docs/firestore/query-data/index-overview). The rules let onl
 kitchen and a meal plan. `households/{hid}` holds plaintext `members` (the uids), `createdBy`, `createdAt`, `keyID` and,
 once someone has joined, `joinedWith` (the last invite used); found by `members array-contains uid` (single-field
 index). Under it: `keys/{uid}` (that member's wrap of the household key, read and written by that member only),
-`summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}`, `dependents/{id}` and `mealPlans/{yyyy-MM-dd}` (the
-single-account bodies in the file envelope under the household key, plaintext `rev`, `createdAt`, `updatedAt`, no
-`ownerID`), and `settings/food` (the household's buying level and weekly budget), `settings/ticksApplied` (the
+`summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}`, `dependents/{id}`, `batches/{id}` (a saved
+food with `batch`, at most 16 KiB; Jack, 2026-12-14: "the saved batches should belong to the household") and
+`mealPlans/{yyyy-MM-dd}` (the single-account bodies in the file envelope under the household key, plaintext `rev`,
+`createdAt`, `updatedAt`, no `ownerID`), and `settings/food` (the household's buying level and weekly budget), `settings/ticksApplied` (the
 ledger of offline shopping ticks already in the kitchen) and `settings/broughtIn` (the members whose own children and
 kitchen are in), held and checked as the shelves are and nothing else under `settings`; a member lists the whole
 `settings` shelf, since a list cannot be checked by id (`docs/fitness/coach-kitchen.md`). **Bring-in**
 (`lib/household/household_bring_in.dart`): once a household opens on a member's phone (`householdBringInProvider`,
-kept listened to in `MyApp`, retried on resume, never while a move is due), their own `dependents` and `kitchenItems`,
+kept listened to in `MyApp`, retried on resume, never while a move is due), their own `dependents` and `kitchenItems`, and the batches among their saved foods (never their labels; id from the
+food's saved time, one the household holds by name keeping the household's),
 read from the server, never a cache, are re-sealed into the shelves at `broughtInDocId(uid, shelf, ownId)`, created only
 where absent, then the member joins `settings/broughtIn` and nothing is brought again (leaving takes them off it, and a
 move keeps only those still members, so a rejoin brings in what was added since; a child the household holds word for
 word is not brought twice); a kitchen item matching one the
 household holds (name, case and plural folded, unit) keeps the household's. Own documents are never changed by it;
-`copyToOwnAccount` writes the rest at `copiedHouseholdDocId(shelf, householdDocId)`, free of the household id, so a
+`copyToOwnAccount` writes the rest at `copiedHouseholdDocId(shelf, householdDocId)` (the batches into the coach state's
+saved foods, over an own food of the same name), free of the household id, so a
 second leave after a rejoin and a move overwrites the first copy; with `personal` it and restore land each brought-in document back over its source and drop an own
 kitchen item the household no longer holds once the member is listed; own children are never dropped. No sharing switch
 governs it (the switches cover the summary). `householdInvites/{inviteId}` holds a household id, the key sealed under a one-time code, its creator and

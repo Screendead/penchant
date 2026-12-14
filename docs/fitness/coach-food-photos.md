@@ -181,6 +181,16 @@ bring the kitchen guide, so the ingredients leave the kitchen (`kitchen_use`) in
 Food page mark a batch, say what it made and list what went in; a weightless one shows its serving's figures and has
 no figures page or counts, both being in g.
 
+**In a household** (Jack, 2026-12-14), `save_batch` saves to the household's `batches` shelf (`data-model.md`,
+Households), sealed under the household key, never the coach state: both members see it in Saved foods (marked
+"household batch"; deleting it deletes it for both; it has no figures page or counts there, its coach saving it again to
+correct it), and both coaches get it among the request's `foods` and log portions of it by name. One saved under the name
+of one already there replaces it at its id. A member's labels stay their own. The coach also keeps the batch as kitchen
+stock (food guide): `kitchen_add` under its name with its cooked weight, and `kitchen_use` of each portion logged; the results of `save_batch`
+and of a portion's `log_meal` say so while the turn has a kitchen, and a message naming a saved batch brings the kitchen
+guide with the kitchen list. No
+new capability: it ships under `train10`, which no released build sends yet.
+
 ## The food log
 
 `meals/{id}`: plaintext `ownerID` and `createdAt` (when it was logged); `sealed` is `MealEntry {v: 1, day, time?, text,

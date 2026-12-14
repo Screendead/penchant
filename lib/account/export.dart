@@ -438,6 +438,12 @@ List<ExportFile> householdExportFiles(HouseholdExport? h, String stamp) =>
           mimeType: 'application/json',
           contents: const JsonEncoder.withIndent('  ').convert(h.children),
         ),
+      if (h != null && h.batches.isNotEmpty)
+        ExportFile(
+          name: 'penchant-household-batches-$stamp.json',
+          mimeType: 'application/json',
+          contents: const JsonEncoder.withIndent('  ').convert(h.batches),
+        ),
       if (h?.summary case final Map<String, Object?> summary)
         ExportFile(
           name: 'penchant-household-summary-$stamp.json',
