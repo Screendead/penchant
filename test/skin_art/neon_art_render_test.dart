@@ -1062,8 +1062,6 @@ void main() {
       _backdrop.paint(c, _phone, 1);
       // A fan of five wedges at full size, the second pressed.
       const Offset centre = Offset(195, 420);
-      const double box = 160;
-      final Rect rect = Rect.fromCircle(center: centre, radius: box);
       const int n = 5;
       for (int k = 0; k < n; k++) {
         // As the app lays them out: round the whole ring from the top,
@@ -1098,10 +1096,12 @@ void main() {
           c,
           SkinSurface(
             part: SkinPart.fanTile,
-            rect: rect,
+            rect: wedge.getBounds(),
             radius: 0,
             palette: _p,
             index: k,
+            count: n,
+            shape: wedge,
             states: k == 1
                 ? const <WidgetState>{WidgetState.pressed}
                 : const <WidgetState>{},

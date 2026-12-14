@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/dial_layout.dart';
-import 'package:tracker/data/fan_layout.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/neon/neon_backdrop.dart';
 import 'package:tracker/design/skin_art/neon/neon_controls.dart';
@@ -338,59 +337,40 @@ class NeonSkin extends Skin {
     }
   }
 
-  // The Log fan: the first wedge carries the fan's two rings, a pink tube
-  // just outside the wedges and a cyan one just inside, so they light once
-  // and grow with the fan. A pressed wedge flashes the outer ring over
-  // itself and throws sparks. The wedges' fills are the habits' own.
+  // The Log fan: each wedge's own outline is a pale pink tube, so the fan
+  // reads as a neon sign of segments; a pressed wedge buzzes like a button,
+  // its streak running round that wedge. The wedges' fills are the habits'.
   void _fanTile(Canvas canvas, SkinSurface s) {
-    final Offset c = s.rect.center;
-    // The wedge's box is the whole fan, outer radius plus 8, at its scale.
-    final double scale = s.rect.width / 2 / (FanGeometry.outer + 8);
-    if (s.index == 0) {
-      for (final (double r, NeonTubeInk ink, double w, double power)
-          in <(double, NeonTubeInk, double, double)>[
-            ((FanGeometry.outer + 4) * scale, NeonTubeInk.pink, 2, 1),
-            ((FanGeometry.inner - 4) * scale, NeonTubeInk.cyan, 1.4, 0.8),
-          ]) {
-        if (r <= 2) continue;
-        paintNeonTube(
-          canvas,
-          _chrome.circle(r),
-          c - Offset(r, r),
-          ink,
-          power * _appear(s),
-          cache: _chrome.glows,
-          width: w,
-          glass: false,
-        );
-      }
-    }
-    final Offset? touch = s.touch;
-    if (touch == null || (!s.pressed && !s.sincePress.isFinite)) return;
-    final double p = _power(s);
-    final double lit = s.pressed
-        ? (p >= 1 ? math.max(p, 1.3) : p)
-        : math.max(0, (p - 1) * 2.2);
-    if (lit <= 0) return;
-    final double a = (touch - c).direction;
-    final double r = (FanGeometry.outer + 4) * scale;
-    final Rect ring = Rect.fromCircle(center: c, radius: r);
-    final Paint arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..blendMode = BlendMode.plus;
-    for (final (double w, Color color, double alpha)
-        in <(double, Color, double)>[
-          (12, NeonInk.pink, 0.22),
-          (5, NeonInk.pink, 0.6),
-          (1.6, NeonInk.white, 0.95),
-        ]) {
-      arc
-        ..strokeWidth = w
-        ..color = color.withValues(alpha: math.min(1, alpha * lit));
-      canvas.drawArc(ring, a - 0.38, 0.76, false, arc);
+    final Path? outline = s.shape;
+    if (outline == null) return;
+    final NeonShape shape = _chrome.shape((
+      'wedge',
+      s.index,
+      s.count,
+      s.rect,
+    ), () => NeonShape.path(('wedge', s.index, s.count, s.rect), outline));
+    paintNeonTube(
+      canvas,
+      shape,
+      Offset.zero,
+      _wedgeInk,
+      _power(s) * 0.9,
+      cache: _chrome.glows,
+      width: 1.6,
+      glass: false,
+    );
+    if (s.sincePress.isFinite && !s.still) {
+      paintNeonStreak(
+        canvas,
+        shape,
+        Offset.zero,
+        s.sincePress,
+        shape.nearest(s.touch ?? s.rect.center),
+      );
     }
   }
+
+  static const NeonTubeInk _wedgeInk = NeonTubeInk(Color(0xFFFFB3EE));
 
   // A theme in the picker: a tube round its tile, lit pink for the theme
   // on and dim glass for the rest, which strikes when pressed.
@@ -641,25 +621,6 @@ class NeonSkin extends Skin {
         press.part == SkinPart.pill ||
         press.part == SkinPart.chip ||
         press.part == SkinPart.row) {
-      return;
-    }
-    if (press.part == SkinPart.fanTile) {
-      // From the outer ring over the touch, thrown outward.
-      final Offset c = press.rect.center;
-      final double r =
-          (FanGeometry.outer + 4) *
-          press.rect.width /
-          2 /
-          (FanGeometry.outer + 8);
-      final Offset dir = Offset.fromDirection((press.touch - c).direction);
-      final Offset at = c + dir * r;
-      for (final NeonSpark spark in neonPressSparks(
-        Rect.fromCenter(center: at - dir * 20, width: 40, height: 40),
-        at,
-        press.seed,
-      )) {
-        _emitSpark(fx, spark);
-      }
       return;
     }
     for (final NeonSpark spark in neonPressSparks(
