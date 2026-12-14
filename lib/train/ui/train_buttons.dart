@@ -154,7 +154,11 @@ class _TrainButtonState extends State<TrainButton> {
             // shape: the theme's grey over a dark pill hid the label.
             customBorder: const StadiumBorder(),
             overlayColor: WidgetStatePropertyAll<Color>(
-              ink.withValues(alpha: 0.12),
+              skinInk(context, switch (widget.kind) {
+                TrainButtonKind.filled => SkinPart.trainFilled,
+                TrainButtonKind.outline => SkinPart.trainOutline,
+                TrainButtonKind.quiet => SkinPart.trainQuiet,
+              }, ink.withValues(alpha: 0.12)),
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: height, minWidth: height),
