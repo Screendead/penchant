@@ -127,6 +127,9 @@ class BloomSkin extends Skin {
   SkinLayer get backdrop => const _Garden();
 
   @override
+  SkinLayer get veil => const _Visitor();
+
+  @override
   PageTransitionsBuilder get pageTransitions => const _LeafSweep();
 
   @override
@@ -282,21 +285,27 @@ class BloomSkin extends Skin {
       return;
     }
     if (_blushes(press.part) || press.part == SkinPart.fanTile) {
-      for (int i = 0; i < 5; i++) {
+      for (final BloomPetal p in BloomPetals.burst(
+        bud: press.touch,
+        budRadius: _pressFlower * BloomPress.swell(BloomPress.detach),
+        axis: -math.pi / 2,
+        touch: press.touch + const Offset(0, 12),
+        seed: press.seed + r.nextInt(1 << 20),
+        extra: 4,
+      )) {
         fx.emit(
-          kind: i == 4 ? _leaf : _petal,
-          at: press.touch + Offset(r.nextDouble() * 16 - 8, -4),
-          velocity: Offset(
-            r.nextDouble() * 140 - 70,
-            -60 - r.nextDouble() * 50,
-          ),
-          size: 8 + r.nextDouble() * 4,
-          life: 2.2,
-          rotation: r.nextDouble() * 6.28,
-          spin: r.nextDouble() * 4 - 2,
+          kind: _petal,
+          at: p.origin,
+          velocity: p.velocity * 0.8 + const Offset(0, 20),
+          size: p.size,
+          life: p.life,
+          rotation: p.angle,
+          spin: p.spin * 0.35,
           gravity: _petalGravity,
-          drag: 3,
-          delay: 0.05,
+          drag: p.drag,
+          delay:
+              BloomPress.detach * BloomPress.duration.inMilliseconds / 1000 +
+              p.delay,
         );
       }
       return;
@@ -557,20 +566,17 @@ final BloomVine _wreath = BloomVine.wreath(
 );
 
 // A text button's sprig: a short wavy stem under its label with two leaves
-// and a bud at the trailing end, all inside the button. Pressed, a sage wash
-// fills the button and the bud opens.
+// and a bud at the trailing end, all inside the button. Pressed, a blush of
+// light opens from the finger behind nothing it hides, and the bud opens.
+// A large tap area that only looks like a text button (a whole panel)
+// gets the blush and no sprig.
 void _paintTextSprig(Canvas canvas, SkinSurface s) {
   final Rect r = s.rect;
-  if (r.height < 30) return;
+  _paintBlush(canvas, s, flower: false);
+  if (r.height < 30 || r.height > 60 || r.width > 260) return;
   final double t = s.sincePress.isInfinite || s.still
       ? 0
       : s.sincePress / (BloomPress.duration.inMilliseconds / 1000);
-  if (s.pressed && !s.still) {
-    canvas.drawRRect(
-      s.rrect,
-      BloomPaints.fill..color = s.palette.clear.withValues(alpha: 0.9),
-    );
-  }
   final double half = math.min(26, r.width * 0.22);
   final double y = r.bottom - math.min(8, r.height * 0.18);
   final Offset from = Offset(r.center.dx - half, y + 1);
@@ -648,7 +654,7 @@ void _paintTextSprig(Canvas canvas, SkinSurface s) {
 
 // A press on a card, row, chip, tile or fan wedge: a blush of rose light opens from the
 // finger inside the shape and fades after release.
-void _paintBlush(Canvas canvas, SkinSurface s) {
+void _paintBlush(Canvas canvas, SkinSurface s, {bool flower = true}) {
   if (s.still) return;
   final double since = s.sincePress;
   final double held = s.pressed ? 1 : 0;
@@ -685,6 +691,22 @@ void _paintBlush(Canvas canvas, SkinSurface s) {
         <double>[0, 0.6, 1],
       ),
   );
+  // The signature press: a flower opens where the finger landed and lets
+  // its petals go (thrown by onPress).
+  if (flower && !since.isInfinite && since < 0.5 && s.touch != null) {
+    final double t = since / (BloomPress.duration.inMilliseconds / 1000);
+    paintBlossom(
+      canvas,
+      s.touch!,
+      _pressFlower * BloomPress.swell(t),
+      BloomPress.open(t),
+      -math.pi / 2,
+      _ink,
+      petals: BloomPress.petals(t),
+      centre: BloomPress.centre(t),
+      sepals: 1 - smooth(interval(t, 0.3, 0.5)),
+    );
+  }
   canvas.restore();
 }
 
@@ -715,6 +737,9 @@ void _paintThemeTile(Canvas canvas, SkinSurface s) {
     );
   }
 }
+
+// The flower a press opens on a card, row or chip: its petal length.
+const double _pressFlower = 7;
 
 // How far a control's vine has grown. A shape grows in once a day: the
 // first time it shows, it and anything of the same shape shown with it grow
@@ -866,8 +891,21 @@ class _Garden extends SkinLayer {
   void paint(Canvas canvas, Size size, SkinLayerState state) {
     final double t = state.still ? 0 : state.time;
     _backdrop.paint(canvas, size, t, state.palette.bg);
+  }
+}
+
+// Over the whole app, now and then: a butterfly crossing the window, over
+// the cards it would otherwise be hidden behind. Nothing else.
+class _Visitor extends SkinLayer {
+  const _Visitor();
+
+  @override
+  bool get animated => true;
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) {
     if (state.still) return;
-    final ButterflyPose? b = BloomButterfly.at(t, size, 3);
+    final ButterflyPose? b = BloomButterfly.at(state.time, size, 3);
     if (b != null) BloomButterfly.paint(canvas, b, _ink);
   }
 }

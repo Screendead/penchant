@@ -201,7 +201,7 @@ class BloomThemeSwitch {
       _reach = math.max(_reach, (c - origin).distance);
     }
     final List<VineStrand> left = <VineStrand>[], right = <VineStrand>[];
-    const int arms = 22;
+    const int arms = 30;
     for (int i = 0; i < arms; i++) {
       final double a =
           i / arms * 2 * math.pi + bloomRange(seed, i, -0.08, 0.08);
@@ -219,8 +219,8 @@ class BloomThemeSwitch {
         widthEnd: 2,
         wobble: 6,
         wavelength: 90,
-        leafEvery: 15,
-        leafSize: 30,
+        leafEvery: 13,
+        leafSize: 36,
         innerScale: 1,
         curls: 2,
         flowers: 3,
@@ -247,7 +247,7 @@ class BloomThemeSwitch {
 
   // The hedge grows over 0..grown, holds, then parts over parting..1.
   static const double grown = 0.52;
-  static const double parting = 0.6;
+  static const double parting = 0.55;
 
   final Size size;
   final Offset origin;
@@ -264,7 +264,7 @@ class BloomThemeSwitch {
 
   // How much of the old app the hedge hides while it grows, 0..1.
   double covered(double t) =>
-      _parted(t) > 0 ? 1 : smooth(interval(t, 0.26, grown));
+      _parted(t) > 0 ? 1 : smooth(interval(t, 0.38, grown));
 
   // The opening between the curtains, where the new app shows.
   Rect gap(double t) => Rect.fromLTRB(
@@ -305,7 +305,7 @@ class BloomThemeSwitch {
   // the vines fill it (no disc: the vines are its front), lit a little
   // where they began.
   void _paintCanopy(Canvas canvas, double t, BloomInks ink) {
-    final double k = _parted(t) > 0 ? 1 : smooth(interval(t, 0.26, grown));
+    final double k = _parted(t) > 0 ? 1 : smooth(interval(t, 0.38, grown));
     if (k <= 0) return;
     canvas.drawRect(
       Rect.fromLTWH(-200, -50, size.width + 400, size.height + 100),
