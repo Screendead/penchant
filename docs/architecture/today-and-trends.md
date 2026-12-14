@@ -42,7 +42,14 @@ The place shown is ink on `surface2`, since Train's pink belongs
 to training. `trainPlaceProvider` holds the place and resets with the person. A place is built when first shown and then
 stays mounted offstage with its state and scroll, its tickers off and its focus excluded, so anything in one that must
 wait for the screen checks `TickerMode` as well as `ModalRoute.isCurrent` (the coach's voice and photo drops do). Today
-is mounted from the start, since it answers notices. `/train`, `/train/plan`, `/train/progress`, `/train/food` and `/train/coach` are
+is mounted from the start, since it answers notices. A switch (`PlaceMotion`, `lib/widgets/place_switch.dart`) lasts
+`DialMotion.placeSwitch` (240 ms): the place left stays painted under the new one, with its tickers, focus, pointer
+and semantics already off, then goes offstage; the new one has all four from the first frame. It fades through (out by
+35%, then in rising 8 pt), or slides 30 pt along the bar's order with `--dart-define=PLACE_SWITCH_SLIDE=true`
+(`placeSwitchFeel`). Under reduce motion the new place fades in over the old in 150 ms and nothing moves. The bar's and
+the rail's pill is one shape that slides between the two slots (`_PillTrack`, measured from the slots at the switch),
+under reduce motion two pills that fade. `test/place_switch_test.dart` holds the inert old place;
+`test/place_switch_render_test.dart` writes stills and frame sequences. `/train`, `/train/plan`, `/train/progress`, `/train/food` and `/train/coach` are
 `TrainPage`, which draws nothing, hands its place to the shell and takes itself off the stack; code that goes to a place
 calls `showPlace` (`lib/train/home/train_place.dart`), which closes the pages over the shell but never a session under
 way. `TrainPage.isHome` is true of the shell's own route alone. `TrainHost` (`lib/train/home/train_host.dart`) answers
