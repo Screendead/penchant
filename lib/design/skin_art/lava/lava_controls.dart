@@ -67,10 +67,11 @@ final LinkedHashMap<(double, double, double, int), _Fissure> _fissures =
 // The molten opening of a filled button: its jagged edge and the cracks
 // that run from it out through the crust to the rim.
 class _Fissure {
-  _Fissure(this.opening, this.cracks, this.core);
+  _Fissure(this.opening, this.cracks, this.core, this.drips);
   final Path opening;
   final Path cracks;
   final ui.Shader core;
+  final List<double> drips;
 
   static _Fissure of(double w, double h, double r, int seed) {
     final (double, double, double, int) key = (w, h, r, seed);
@@ -163,7 +164,14 @@ class _Fissure {
       ],
       const <double>[0, 0.42, 0.62, 1],
     );
-    return _Fissure(opening, cracks, core);
+    // A drip or two forms under the pool, away from the rounded ends.
+    final List<double> drips = <double>[
+      if (w - 2 * r > 16)
+        r + (w - 2 * r) * (0.15 + 0.3 * lavaHash1(1, seed + 9)),
+      if (w - 2 * r > 60)
+        r + (w - 2 * r) * (0.6 + 0.3 * lavaHash1(2, seed + 9)),
+    ];
+    return _Fissure(opening, cracks, core, drips);
   }
 }
 
@@ -179,6 +187,7 @@ void paintLavaFilledButton(
   bool disabled = false,
   int seed = 0,
   double? radius,
+  bool drips = true,
 }) {
   final double r = radius ?? rect.height / 2;
   if (disabled) {
@@ -237,10 +246,13 @@ void paintLavaFilledButton(
   canvas.drawPath(f.opening, _stroke);
   lavaStrokeGlow(canvas, f.cracks, 0.45 + 0.35 * breath + press, 0.6);
   canvas.restore();
+  if (drips) {
+    paintLavaDrips(canvas, rect, f.drips, time, seed: seed, rate: 0.8);
+  }
 }
 
 /// The secondary, outlined button: a basalt slab whose outline is one
-/// unbroken crack of glowing magma.
+/// unbroken crack of glowing magma, now and then dripping.
 void paintLavaOutlinedButton(
   Canvas canvas,
   Rect rect, {
@@ -249,11 +261,13 @@ void paintLavaOutlinedButton(
   bool disabled = false,
   int seed = 0,
   double? radius,
+  bool drips = true,
 }) {
+  final double r = radius ?? rect.height / 2;
   paintLavaCrust(
     canvas,
     rect,
-    radius: radius ?? rect.height / 2,
+    radius: r,
     time: time,
     seed: seed,
     heat: 0.8,
@@ -261,6 +275,18 @@ void paintLavaOutlinedButton(
     disabled: disabled,
     style: LavaCrackStyle.rim,
   );
+  if (drips && !disabled) {
+    paintLavaDrips(
+      canvas,
+      rect,
+      LavaCracks.of(rect.size, r, seed, LavaCrackStyle.rim).drips,
+      time,
+      seed: seed,
+      rate: 0.6,
+      fall: 44,
+      heat: 0.85,
+    );
+  }
 }
 
 final Path _underline = Path();

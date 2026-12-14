@@ -14,7 +14,9 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/design/skin_art/lava/lava_backdrop.dart';
 import 'package:tracker/design/skin_art/lava/lava_controls.dart';
+import 'package:tracker/design/skin_art/lava/lava_crust.dart';
 import 'package:tracker/design/skin_art/lava/lava_dial.dart';
+import 'package:tracker/design/skin_art/lava/lava_drips.dart';
 import 'package:tracker/design/skin_art/lava/lava_occasions.dart';
 import 'package:tracker/design/skin_art/lava/lava_palette.dart';
 import 'package:tracker/design/skin_art/lava/lava_particles.dart';
@@ -789,6 +791,34 @@ void main() {
         _backdrop.paint(c, _screen, time);
         _veil.paint(c, _screen, time);
       }, still: 15);
+      // The grain at the iPhone's 3x.
+      await _png(
+        _record(
+          const Size(390, 300),
+          3,
+          (Canvas c) => _today(c, t0),
+          origin: const Offset(0, 560),
+        ),
+        '$_dir/today_crop_3x.png',
+      );
+      // A drip's whole life under the first card: find one starting.
+      final List<double> anchors = LavaCracks.of(_card1.size, 20, 21).drips;
+      double start = t0;
+      while (lavaDripsActive(anchors, start, 21)) {
+        start += 0.05;
+      }
+      while (!lavaDripsActive(anchors, start, 21)) {
+        start += 0.05;
+      }
+      await _sequence(
+        'drips',
+        105,
+        30,
+        const Size(390, 330),
+        (Canvas c, int f) => _today(c, start - 0.2 + f / 30),
+        origin: const Offset(0, 440),
+        still: 8,
+      );
       // And the whole screen alive for 3 s: pulses, drips, the dial.
       await _sequence('today_alive', 90, 30, _screen, (Canvas c, int f) {
         _today(c, t0 + f / 30);

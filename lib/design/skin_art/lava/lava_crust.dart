@@ -207,7 +207,10 @@ class LavaCracks {
           !isBold && d < band * (round ? 4 : 2.4) && keep < (round ? 0.6 : 0.3);
       if (!isBold && !isFine) continue;
       final Path path = (isBold ? bold : fine)[group(e.midX, e.midY)];
+      // Content sits inside the band: a crack stops where it would reach it.
+      final double limit = round ? r : band * (isBold ? 1.6 : 2.5);
       final List<double> p = e.points;
+      bool penDown = false;
       for (int k = 0; k < p.length; k += 2) {
         double x = p[k], y = p[k + 1];
         if (round) {
@@ -218,18 +221,17 @@ class LavaCracks {
             x = w / 2 + dx / dist * (r + 0.6);
             y = h / 2 + dy / dist * (r + 0.6);
           }
+        } else if (toEdge(x, y) > limit) {
+          penDown = false;
+          continue;
         }
-        if (k == 0) {
+        if (!penDown) {
           path.moveTo(x, y);
+          if (isBold) lips.moveTo(x, y);
+          penDown = true;
         } else {
           path.lineTo(x, y);
-        }
-        if (isBold) {
-          if (k == 0) {
-            lips.moveTo(x, y);
-          } else {
-            lips.lineTo(x, y);
-          }
+          if (isBold) lips.lineTo(x, y);
         }
       }
       if (isBold && !round && !top) {

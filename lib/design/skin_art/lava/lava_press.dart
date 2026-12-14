@@ -147,8 +147,11 @@ class LavaShimmer {
         final double dirY = qy > 0 ? (y - c.dy).sign * qy / len : 0;
         final double k = fade * edge;
         // The control itself is left alone: it is animating on its own.
+        // Faded out with the ripple, so what lies behind is never left
+        // frozen when the shimmer ends.
         _col[j * _nx + i] =
-            ((lavaSmoothstep(0, 7, d) * 255).round() << 24) | 0x00FFFFFF;
+            ((lavaSmoothstep(0, 7, d) * fade * edge * 255).round() << 24) |
+            0x00FFFFFF;
         _tex[o] = (x + (dirX * ripple + wobble) * k) * backdropScale;
         _tex[o + 1] =
             (y +
