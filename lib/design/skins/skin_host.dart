@@ -159,6 +159,7 @@ class SkinHostState extends State<SkinHost>
       text: type.text,
       display: type.display,
       mono: type.mono,
+      heaviest: type.ceiling,
     )) {
       return;
     }

@@ -977,7 +977,7 @@ class TrendsStrip extends ConsumerWidget {
         ),
       },
       child: SkinChrome(
-        part: SkinPart.sheet,
+        part: SkinPart.strip,
         radius: DialRadius.sheet,
         onTap: true,
         child: Material(

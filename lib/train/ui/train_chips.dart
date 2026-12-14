@@ -249,7 +249,7 @@ class TrainScale extends StatelessWidget {
                         child: Text(
                           '$i',
                           style: DialTypeScale.displayM.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: DialFonts.weight(FontWeight.w900),
                             color: value != null && i == value
                                 ? train.onFill
                                 : value != null && i < value!

@@ -53,7 +53,7 @@ ColorScheme dialColorScheme(DialPalette p) => ColorScheme(
 TextTheme dialTextTheme(DialPalette p) {
   TextStyle display(FontWeight weight, double size, double line) => TextStyle(
     fontFamily: DialFonts.display,
-    fontWeight: weight,
+    fontWeight: DialFonts.weight(weight),
     fontSize: size,
     height: line / size,
     fontFeatures: DialFonts.tabular,
@@ -103,6 +103,7 @@ ThemeData appTheme(
     text: type.text,
     display: type.display,
     mono: type.mono,
+    heaviest: type.ceiling,
     build: () => _appTheme(brightness, penchant),
   );
 }

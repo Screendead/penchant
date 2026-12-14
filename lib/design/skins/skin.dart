@@ -37,6 +37,8 @@ enum SkinPart {
   placeButton,
   logButton,
   sheet,
+  // The Trends strip at the foot of Today: a card that opens into a sheet.
+  strip,
   dial,
 }
 
@@ -292,12 +294,22 @@ class SkinType {
     this.text,
     this.display,
     this.mono,
+    this.heaviest = FontWeight.w700,
     this.upperCaseLabels = false,
   });
 
   final String? text;
   final String? display;
   final String? mono;
+  // The heaviest cut the faces named here have; heavier styles are set in
+  // it. Red Hat Text and Mono stop at 700, Display at 900. It applies only
+  // when a face is named.
+  final FontWeight heaviest;
+
+  bool get _swaps => text != null || display != null || mono != null;
+
+  /// The heaviest weight to ask for under this type.
+  FontWeight get ceiling => _swaps ? heaviest : FontWeight.w900;
   // Button labels and section labels in capitals.
   final bool upperCaseLabels;
 }
