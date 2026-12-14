@@ -91,45 +91,69 @@ class BloomPetal {
     final double alpha = opacityAt(age);
     if (alpha <= 0) return;
     final double a = math.max(0, age - delay);
-    final Offset p = positionAt(age);
-    final double turn = angleAt(age);
-    final double flip = math.cos(tumblePhase + tumble * a);
-    final double grow = 0.55 + 0.45 * easeOutCubic(a / 0.18);
-    if (kind == BloomFlake.leaf) {
-      final (Color lit, Color shaded) = tone < 0.34
-          ? (ink.leafLight, ink.leaf)
-          : tone < 0.67
-          ? (ink.sage, ink.sageDeep)
-          : (ink.leaf, ink.leafDeep);
-      paintLooseLeaf(
-        canvas,
-        p,
-        turn,
-        size * grow,
-        flip,
-        lit: lit.withValues(alpha: alpha),
-        shaded: shaded.withValues(alpha: alpha),
-      );
-      return;
-    }
-    final double fx = flip.abs() < 0.12 ? 0.12 * (flip < 0 ? -1 : 1) : flip;
-    final Paint fill = BloomPaints.fill..style = PaintingStyle.fill;
-    final Color face = tone < 0.55
-        ? ink.blush
-        : (tone < 0.85 ? ink.apricot : ink.blushShade);
-    canvas
-      ..save()
-      ..translate(p.dx, p.dy)
-      ..rotate(turn)
-      ..scale(size * grow, size * grow * fx);
-    // The underside, seen mid-tumble, is a shade deeper.
-    fill.color = (fx < 0 ? Color.lerp(face, ink.blushShade, 0.6)! : face)
-        .withValues(alpha: alpha);
-    canvas.drawPath(BloomShapes.petalCentred, fill);
-    fill.color = ink.rose.withValues(alpha: alpha * (fx < 0 ? 0.35 : 0.6));
-    canvas.drawPath(BloomShapes.petalBaseCentred, fill);
-    canvas.restore();
+    paintFlake(
+      canvas,
+      kind,
+      positionAt(age),
+      angleAt(age),
+      size * (0.55 + 0.45 * easeOutCubic(a / 0.18)),
+      math.cos(tumblePhase + tumble * a),
+      tone,
+      alpha,
+      ink,
+    );
   }
+}
+
+// One loose petal or leaf at [at], turned [angle]; [flip] is cos of its turn
+// about its midrib (the underside shows below 0), [tone] 0..1 picks its
+// colours.
+void paintFlake(
+  Canvas canvas,
+  BloomFlake kind,
+  Offset at,
+  double angle,
+  double size,
+  double flip,
+  double tone,
+  double alpha,
+  BloomInks ink,
+) {
+  if (alpha <= 0 || size <= 0.2) return;
+  if (kind == BloomFlake.leaf) {
+    final (Color lit, Color shaded) = tone < 0.34
+        ? (ink.leafLight, ink.leaf)
+        : tone < 0.67
+        ? (ink.sage, ink.sageDeep)
+        : (ink.leaf, ink.leafDeep);
+    paintLooseLeaf(
+      canvas,
+      at,
+      angle,
+      size,
+      flip,
+      lit: lit.withValues(alpha: alpha),
+      shaded: shaded.withValues(alpha: alpha),
+    );
+    return;
+  }
+  final double fx = flip.abs() < 0.12 ? 0.12 * (flip < 0 ? -1 : 1) : flip;
+  final Paint fill = BloomPaints.fill..style = PaintingStyle.fill;
+  final Color face = tone < 0.55
+      ? ink.blush
+      : (tone < 0.85 ? ink.apricot : ink.blushShade);
+  canvas
+    ..save()
+    ..translate(at.dx, at.dy)
+    ..rotate(angle)
+    ..scale(size, size * fx);
+  // The underside, seen mid-tumble, is a shade deeper.
+  fill.color = (fx < 0 ? Color.lerp(face, ink.blushShade, 0.6)! : face)
+      .withValues(alpha: alpha);
+  canvas.drawPath(BloomShapes.petalCentred, fill);
+  fill.color = ink.rose.withValues(alpha: alpha * (fx < 0 ? 0.35 : 0.6));
+  canvas.drawPath(BloomShapes.petalBaseCentred, fill);
+  canvas.restore();
 }
 
 abstract final class BloomPetals {

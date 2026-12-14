@@ -1,0 +1,675 @@
+import 'dart:collection';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/dial_layout.dart';
+import 'package:tracker/design/page_transitions.dart';
+import 'package:tracker/design/skin_art/bloom/backdrop.dart';
+import 'package:tracker/design/skin_art/bloom/bloom_palette.dart';
+import 'package:tracker/design/skin_art/bloom/bloom_shapes.dart';
+import 'package:tracker/design/skin_art/bloom/chrome.dart';
+import 'package:tracker/design/skin_art/bloom/flower.dart';
+import 'package:tracker/design/skin_art/bloom/occasions.dart';
+import 'package:tracker/design/skin_art/bloom/petals.dart';
+import 'package:tracker/design/skin_art/bloom/transitions.dart';
+import 'package:tracker/design/skin_art/bloom/vine.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/tokens.dart';
+
+// Bloom: a garden that grows. Vines with small leaves run along cards,
+// tiles, sheets and the place bar; every button carries a bud that blooms
+// when pressed and scatters petals that flutter down; the dial wears a
+// wreath; behind it all, dappled light and now and then a butterfly. Pages
+// are swept in by leaves, places open like a blossom, launch sprouts a
+// seedling, picking the theme grows a hedge that parts.
+
+// Particle kinds.
+const int _petal = 0;
+const int _leaf = 1;
+
+const BloomInks _ink = BloomInks.garden;
+
+// The petals' fall: gentle gravity against heavy drag, so they float.
+const double _gravity = 260;
+const double _petalGravity = 74 / _gravity;
+
+class BloomSkin extends Skin {
+  const BloomSkin();
+
+  static const Set<SkinPart> _budded = <SkinPart>{
+    SkinPart.filledButton,
+    SkinPart.outlinedButton,
+    SkinPart.trainFilled,
+    SkinPart.trainOutline,
+    SkinPart.circleButton,
+    SkinPart.logButton,
+  };
+
+  static const Set<SkinPart> _vined = <SkinPart>{
+    SkinPart.card,
+    SkinPart.tile,
+    SkinPart.sheet,
+    SkinPart.placeBar,
+  };
+
+  @override
+  bool skins(SkinPart part) =>
+      _budded.contains(part) ||
+      _vined.contains(part) ||
+      part == SkinPart.placeButton ||
+      part == SkinPart.dial;
+
+  // The bud perches on a button's trailing shoulder and blooms to about
+  // twice its size.
+  @override
+  EdgeInsets get buttonRoom => const EdgeInsets.fromLTRB(10, 13, 10, 2);
+
+  @override
+  Duration get pressSpan => BloomPress.duration;
+
+  @override
+  SkinHaptic haptic(SkinPart part) =>
+      part == SkinPart.placeButton ? SkinHaptic.selection : SkinHaptic.light;
+
+  @override
+  SkinPhysics get physics => const SkinPhysics(gravity: _gravity, wind: 5);
+
+  @override
+  SkinLayer get backdrop => const _Garden();
+
+  @override
+  PageTransitionsBuilder get pageTransitions => const _LeafSweep();
+
+  @override
+  SkinPlaceSwitch get placeSwitch =>
+      (BuildContext context, Animation<double> t, Widget child) =>
+          _PlaceBloom(t: t, child: child);
+
+  @override
+  Duration get placeSwitchDuration => BloomPlaceBloom.duration;
+
+  // Chrome.
+
+  @override
+  void paintUnder(Canvas canvas, SkinSurface s) {
+    if (s.part == SkinPart.logButton && !s.clipped) {
+      _rest(canvas, s, 'rosette', (Canvas c, Rect r) {
+        paintLogRosette(c, r.center, r.shortestSide / 2, s.palette, _ink);
+      });
+    }
+  }
+
+  @override
+  void paintBody(Canvas canvas, SkinSurface s) {
+    final BloomButtonKind kind = s.part == SkinPart.filledButton
+        ? BloomButtonKind.filled
+        : BloomButtonKind.outlined;
+    final bool resting = !s.pressed && s.sincePress.isInfinite;
+    void body(Canvas c, Rect r) => paintBloomButton(
+      c,
+      r,
+      kind,
+      s.palette,
+      _ink,
+      press: s.pressed ? 1 : 0,
+      disabled: s.disabled,
+      touch: s.touch,
+      bud: false,
+    );
+    if (resting && s.fill == null || resting && s.fill == s.palette.accent) {
+      _rest(canvas, s, 'body${kind.index}${s.disabled}', body);
+    } else {
+      body(canvas, s.rect);
+    }
+  }
+
+  @override
+  void paintOver(Canvas canvas, SkinSurface s) {
+    if (_vined.contains(s.part)) {
+      canvas
+        ..save()
+        ..translate(s.rect.left, s.rect.top);
+      _vineFor(s).paint(canvas, 1, _ink);
+      canvas.restore();
+      return;
+    }
+    if (!_budded.contains(s.part)) return;
+    if (s.clipped && s.part != SkinPart.circleButton) return;
+    final _Bud b = _budOf(s.part, s.rect);
+    final double t = s.sincePress.isInfinite
+        ? 0
+        : (s.sincePress / (BloomPress.duration.inMilliseconds / 1000));
+    if (t <= 0 || t >= 1 || s.still) {
+      _rest(canvas, s, 'bud${s.disabled}', (Canvas c, Rect r) {
+        final _Bud rb = _budOf(s.part, r);
+        paintButtonBud(c, rb.from, rb.at, rb.radius, _ink, 0, s.disabled);
+      });
+    } else {
+      paintButtonBud(canvas, b.from, b.at, b.radius, _ink, t, s.disabled);
+    }
+  }
+
+  // A soft dip and spring back as the bud opens.
+  @override
+  Matrix4? pressTransform(SkinSurface s) {
+    final double t = s.sincePress;
+    if (t > 0.36 ||
+        s.part == SkinPart.filledButton ||
+        s.part == SkinPart.outlinedButton) {
+      return null;
+    }
+    final double k = math.sin(math.pi * (t / 0.36)) * math.exp(-t * 4);
+    final double scale = 1 - 0.04 * k;
+    final Offset c = s.rect.center;
+    return Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+  }
+
+  // Presses and particles.
+
+  @override
+  void onPress(SkinPress press, SkinFx fx) {
+    final math.Random r = fx.random;
+    if (press.part == SkinPart.placeButton) {
+      // A couple of leaves jump from under the finger.
+      for (int i = 0; i < 3; i++) {
+        fx.emit(
+          kind: _leaf,
+          at: press.touch + Offset(r.nextDouble() * 12 - 6, -8),
+          velocity: Offset(
+            r.nextDouble() * 120 - 60,
+            -110 - r.nextDouble() * 60,
+          ),
+          size: 9 + r.nextDouble() * 4,
+          life: 1.5,
+          rotation: r.nextDouble() * 6.28,
+          spin: r.nextDouble() * 4 - 2,
+          gravity: _petalGravity * 1.6,
+          drag: 2.6,
+        );
+      }
+      return;
+    }
+    if (!_budded.contains(press.part)) return;
+    final _Bud b = _budOf(press.part, press.rect);
+    final double axis = math.atan2(b.at.dy - b.from.dy, b.at.dx - b.from.dx);
+    for (final BloomPetal p in BloomPetals.burst(
+      bud: b.at,
+      budRadius: b.radius * BloomPress.swell(BloomPress.detach),
+      axis: axis,
+      touch: press.touch,
+      seed: press.seed + r.nextInt(1 << 20),
+      extra: press.part == SkinPart.circleButton ? 6 : 10,
+    )) {
+      fx.emit(
+        kind: _petal,
+        at: p.origin,
+        velocity: p.velocity,
+        size: p.size,
+        life: p.life,
+        rotation: p.angle,
+        spin: p.spin * 0.35,
+        gravity: _petalGravity,
+        drag: p.drag,
+        delay:
+            BloomPress.detach * BloomPress.duration.inMilliseconds / 1000 +
+            p.delay,
+      );
+    }
+  }
+
+  @override
+  void paintParticle(Canvas canvas, SkinParticle p, DialPalette palette) {
+    if (p.age < 0) return;
+    final int seed = p.seed;
+    final double a = p.age;
+    // Sway, rock and tumble come in as drag takes the throw out of it.
+    final double settle = 1 - math.exp(-2.6 * a);
+    final double swayRate = bloomRange(seed, 1, 2.6, 4.2);
+    final double phase = bloomRange(seed, 2, 0, 6.28);
+    final double sway =
+        bloomRange(seed, 3, 7, 16) * settle * math.sin(swayRate * a + phase);
+    final double rock = 0.45 * settle * math.cos(swayRate * a + phase);
+    final double flip = math.cos(
+      bloomRange(seed, 4, 0, 6.28) + bloomRange(seed, 5, 3.5, 7.5) * a,
+    );
+    final double grow = 0.55 + 0.45 * easeOutCubic(a / 0.18);
+    paintFlake(
+      canvas,
+      p.kind == _leaf ? BloomFlake.leaf : BloomFlake.petal,
+      Offset(p.x + sway, p.y),
+      p.rotation + rock,
+      p.size * grow,
+      flip,
+      bloomRand(seed, 6),
+      p.alpha * clamp01(a / 0.05),
+      _ink,
+    );
+  }
+
+  // Moments.
+
+  @override
+  void onOccasion(SkinOccasion occasion, SkinFx fx) {
+    switch (occasion) {
+      case SkinOccasion.themeChosen:
+        // As the hedge parts, petals shaken from it drift down.
+        _shower(fx, 26, from: 1.1, over: 0.6);
+      case SkinOccasion.entrySaved:
+        _shower(fx, 9, from: 0, over: 0.5);
+      case SkinOccasion.launch:
+        break;
+    }
+  }
+
+  static void _shower(
+    SkinFx fx,
+    int count, {
+    double from = 0,
+    double over = 1,
+  }) {
+    final math.Random r = fx.random;
+    final Size screen = fx.screen;
+    for (int i = 0; i < count; i++) {
+      fx.emit(
+        kind: r.nextDouble() < 0.3 ? _leaf : _petal,
+        at: Offset(screen.width * r.nextDouble(), -16 - r.nextDouble() * 40),
+        velocity: Offset(r.nextDouble() * 40 - 20, 20 + r.nextDouble() * 30),
+        size: 10 + r.nextDouble() * 6,
+        life: 6,
+        rotation: r.nextDouble() * 6.28,
+        spin: r.nextDouble() * 2 - 1,
+        gravity: _petalGravity * 1.4,
+        drag: 1.4,
+        delay: from + r.nextDouble() * over,
+      );
+    }
+  }
+
+  @override
+  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
+    SkinOccasion.launch => const _Seedling(),
+    SkinOccasion.themeChosen => const _Hedge(),
+    SkinOccasion.entrySaved => null,
+  };
+
+  // The Day Dial: a wreath of leaves round the rim, outside it, under the
+  // hour numerals.
+  @override
+  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
+    final double scale = disc.width / 2 / DialFace.disc;
+    canvas
+      ..save()
+      ..translate(disc.center.dx, disc.center.dy)
+      ..scale(scale);
+    _wreath.paint(canvas, 1, _ink);
+    canvas.restore();
+  }
+}
+
+final BloomVine _wreath = BloomVine.wreath(
+  Offset.zero,
+  BloomMetrics.wreathRadius,
+  seed: 6,
+  leafSize: 10,
+);
+
+// Where a control's bud sits, in the same coordinates as [r].
+typedef _Bud = ({Offset from, Offset at, double radius});
+
+_Bud _budOf(SkinPart part, Rect r) {
+  switch (part) {
+    case SkinPart.logButton:
+      final Offset c = r.center;
+      final double rad = r.shortestSide / 2;
+      return (
+        from: c + polar(-math.pi / 3.1, rad - 1),
+        at: c + polar(-math.pi / 4.2, rad + 9),
+        radius: BloomMetrics.logBud,
+      );
+    case SkinPart.circleButton:
+      final ({Offset from, Offset bud, double radius}) b = bloomButtonBud(
+        r,
+        BloomButtonKind.circle,
+      );
+      return (from: b.from, at: b.bud, radius: b.radius);
+    default:
+      // Low on the trailing shoulder, so the open flower stays inside the
+      // room a Material button leaves.
+      final double h = r.height;
+      return (
+        from: Offset(r.right - h * 0.42, r.top + 2),
+        at: Offset(r.right - h * 0.14, r.top - 1),
+        radius: 6.5,
+      );
+  }
+}
+
+// Resting chrome is recorded once and replayed. Keyed by what shapes it, so
+// a control drawn again at the same size reuses its picture.
+final LinkedHashMap<String, ui.Picture> _pictures =
+    LinkedHashMap<String, ui.Picture>();
+
+void _rest(
+  Canvas canvas,
+  SkinSurface s,
+  String what,
+  void Function(Canvas c, Rect r) paint,
+) {
+  final Rect r = s.rect;
+  final String key =
+      '${s.part.index}|$what|${r.width.toStringAsFixed(1)}|'
+      '${r.height.toStringAsFixed(1)}|${s.radius.toStringAsFixed(1)}|'
+      '${s.palette.accent.toARGB32()}';
+  ui.Picture? pic = _pictures.remove(key);
+  if (pic == null) {
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    paint(Canvas(rec), Offset.zero & r.size);
+    pic = rec.endRecording();
+    if (_pictures.length >= 96) {
+      _pictures.remove(_pictures.keys.first)?.dispose();
+    }
+  }
+  _pictures[key] = pic;
+  canvas
+    ..save()
+    ..translate(r.left, r.top)
+    ..drawPicture(pic)
+    ..restore();
+}
+
+// Vines are laid out once per shape and seed, in the control's own
+// coordinates, and kept as pictures.
+final LinkedHashMap<String, BloomVine> _vines =
+    LinkedHashMap<String, BloomVine>();
+
+BloomVine _vineFor(SkinSurface s) {
+  final Rect r = s.rect;
+  final int seed = s.seed % 997;
+  final String key =
+      '${s.part.index}|${r.width.round()}|${r.height.round()}|'
+      '${s.radius.round()}|$seed';
+  BloomVine? v = _vines.remove(key);
+  if (v == null) {
+    final Rect local = Offset.zero & r.size;
+    v = switch (s.part) {
+      SkinPart.placeBar when r.width >= r.height => BloomVine.bar(
+        local,
+        seed: seed,
+        logCentre: Offset(local.center.dx, local.top + 30),
+        logHalo: DialSize.logButton / 2 + BloomMetrics.logRosette,
+      ),
+      SkinPart.placeBar => BloomVine.card(
+        RRect.fromRectAndRadius(local, Radius.zero),
+        seed: seed,
+        corner: 1,
+      ),
+      SkinPart.sheet => BloomVine.sheet(local, s.radius, seed: seed),
+      SkinPart.tile => BloomVine.tile(
+        RRect.fromRectAndRadius(local, Radius.circular(s.radius)),
+        seed: seed,
+      ),
+      _ => BloomVine.card(
+        RRect.fromRectAndRadius(local, Radius.circular(s.radius)),
+        seed: seed,
+        // Mostly from a top corner; now and then from the foot.
+        corner: seed % 5 == 4 ? 2 : seed % 2,
+      ),
+    };
+    if (_vines.length >= 64) {
+      _vines.remove(_vines.keys.first)?.dispose();
+    }
+  }
+  _vines[key] = v;
+  return v;
+}
+
+// The ground: cream paper in dappled light, a butterfly now and then.
+class _Garden extends SkinLayer {
+  const _Garden();
+
+  static final BloomBackdrop _backdrop = BloomBackdrop();
+
+  @override
+  bool get animated => true;
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) {
+    final double t = state.still ? 0 : state.time;
+    _backdrop.paint(canvas, size, t, state.palette.bg);
+    if (state.still) return;
+    final ButterflyPose? b = BloomButterfly.at(t, size, 3);
+    if (b != null) BloomButterfly.paint(canvas, b, _ink);
+  }
+}
+
+// Launch: a seedling sprouts and blooms on the paper, then the app comes up
+// through it.
+class _Seedling extends SkinOverlay {
+  const _Seedling();
+
+  static final BloomBackdrop _backdrop = BloomBackdrop();
+
+  @override
+  Duration get duration => BloomLaunch.duration;
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final double out = 1 - BloomLaunch.reveal(t);
+    if (out <= 0) return;
+    final Rect all = Offset.zero & size;
+    canvas.saveLayer(all, Paint()..color = Color.fromRGBO(0, 0, 0, out));
+    _backdrop.paint(canvas, size, t * 2, palette.bg);
+    canvas.restore();
+    BloomLaunch.paint(canvas, size, t, palette, _ink);
+  }
+}
+
+// The theme picked: vines grow over the window into a hedge, the theme
+// changes behind it, and it parts like curtains.
+class _Hedge extends SkinOverlay {
+  const _Hedge();
+
+  static BloomThemeSwitch? _switch;
+
+  @override
+  Duration get duration => BloomThemeSwitch.duration;
+
+  @override
+  Duration get swapAfter => Duration(
+    milliseconds:
+        (BloomThemeSwitch.duration.inMilliseconds *
+                (BloomThemeSwitch.grown + 0.02))
+            .round(),
+  );
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    BloomThemeSwitch? sw = _switch;
+    if (sw == null || sw.size != size) {
+      sw?.dispose();
+      sw = _switch = BloomThemeSwitch(
+        size,
+        Offset(size.width / 2, size.height * 0.45),
+      );
+    }
+    sw.paint(canvas, t, _ink);
+  }
+}
+
+// Pushed pages: a drift of leaves sweeps across and the new page is behind
+// it. The app's own builder still runs round it, for iOS's swipe back.
+class _LeafSweep extends PageTransitionsBuilder {
+  const _LeafSweep();
+
+  @override
+  Duration get transitionDuration => BloomLeafWipe.duration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final bool plain =
+        MediaQuery.disableAnimationsOf(context) ||
+        route.popGestureInProgress ||
+        route.fullscreenDialog;
+    final DialPageTransitionsBuilder app = DialPageTransitionsBuilder(
+      backGesture: Theme.of(context).platform == TargetPlatform.iOS,
+    );
+    if (plain) {
+      return app.buildTransitions(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
+    return app.buildTransitions(
+      route,
+      context,
+      kAlwaysCompleteAnimation,
+      kAlwaysDismissedAnimation,
+      _Sweep(t: animation, child: child),
+    );
+  }
+}
+
+class _Sweep extends StatefulWidget {
+  const _Sweep({required this.t, required this.child});
+
+  final Animation<double> t;
+  final Widget child;
+
+  @override
+  State<_Sweep> createState() => _SweepState();
+}
+
+class _SweepState extends State<_Sweep> {
+  BloomLeafWipe? _wipe;
+
+  BloomLeafWipe _for(Size size) {
+    final BloomLeafWipe? w = _wipe;
+    if (w != null && w.size == size) return w;
+    return _wipe = BloomLeafWipe(size);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) {
+      final BloomLeafWipe wipe = _for(box.biggest);
+      return AnimatedBuilder(
+        animation: widget.t,
+        child: widget.child,
+        builder: (BuildContext context, Widget? child) {
+          final double t = widget.t.value;
+          if (t >= 1) return child!;
+          return CustomPaint(
+            foregroundPainter: _WipeLeaves(wipe, t),
+            child: ClipPath(clipper: _WipeClip(wipe, t), child: child),
+          );
+        },
+      );
+    },
+  );
+}
+
+class _WipeClip extends CustomClipper<Path> {
+  _WipeClip(this.wipe, this.t);
+
+  final BloomLeafWipe wipe;
+  final double t;
+
+  @override
+  Path getClip(Size size) => wipe.revealed(t);
+
+  @override
+  bool shouldReclip(_WipeClip old) => old.t != t || old.wipe != wipe;
+}
+
+class _WipeLeaves extends CustomPainter {
+  _WipeLeaves(this.wipe, this.t);
+
+  final BloomLeafWipe wipe;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) => wipe.paint(canvas, t, _ink);
+
+  @override
+  bool shouldRepaint(_WipeLeaves old) => old.t != t || old.wipe != wipe;
+}
+
+// A place opening like a blossom from the foot of the screen, where the
+// place bar is.
+class _PlaceBloom extends StatefulWidget {
+  const _PlaceBloom({required this.t, required this.child});
+
+  final Animation<double> t;
+  final Widget child;
+
+  @override
+  State<_PlaceBloom> createState() => _PlaceBloomState();
+}
+
+class _PlaceBloomState extends State<_PlaceBloom> {
+  BloomPlaceBloom? _bloom;
+
+  BloomPlaceBloom _for(Size size) {
+    final BloomPlaceBloom? b = _bloom;
+    if (b != null && b.size == size) return b;
+    return _bloom = BloomPlaceBloom(size, Offset(size.width / 2, size.height));
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) {
+      final BloomPlaceBloom bloom = _for(box.biggest);
+      return AnimatedBuilder(
+        animation: widget.t,
+        child: widget.child,
+        builder: (BuildContext context, Widget? child) {
+          final double t = widget.t.value;
+          if (t >= 1) return child!;
+          return CustomPaint(
+            foregroundPainter: _BloomEdge(bloom, t),
+            child: ClipPath(clipper: _BloomClip(bloom, t), child: child),
+          );
+        },
+      );
+    },
+  );
+}
+
+class _BloomClip extends CustomClipper<Path> {
+  _BloomClip(this.bloom, this.t);
+
+  final BloomPlaceBloom bloom;
+  final double t;
+
+  @override
+  Path getClip(Size size) => bloom.revealed(t);
+
+  @override
+  bool shouldReclip(_BloomClip old) => old.t != t || old.bloom != bloom;
+}
+
+class _BloomEdge extends CustomPainter {
+  _BloomEdge(this.bloom, this.t);
+
+  final BloomPlaceBloom bloom;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) => bloom.paint(canvas, t, _ink);
+
+  @override
+  bool shouldRepaint(_BloomEdge old) => old.t != t || old.bloom != bloom;
+}

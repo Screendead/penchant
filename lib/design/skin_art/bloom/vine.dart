@@ -182,6 +182,37 @@ class BloomVine {
     ]);
   }
 
+  // Along the top of a small tile, from one top corner: its leaves keep to
+  // the outside, clear of the tile's words.
+  factory BloomVine.tile(RRect tile, {required int seed}) {
+    final Rect o = tile.outerRect;
+    final double r = math.min(tile.tlRadiusX, o.height / 2);
+    final Path a = Path()
+      ..moveTo(r - r * math.cos(math.pi / 4), r - r * math.sin(math.pi / 4))
+      ..arcTo(
+        Rect.fromLTWH(0, 0, 2 * r, 2 * r),
+        -3 * math.pi / 4,
+        math.pi / 4,
+        false,
+      )
+      ..lineTo(math.max(r + 8, o.width * bloomRange(seed, 1, 0.34, 0.5)), 0);
+    return BloomVine(<VineStrand>[
+      VineStrand.build(
+        a.transform(_cornerMatrix(seed.isEven ? 0 : 1, o)),
+        seed: seed * 7 + 3,
+        inside: o.center,
+        width: 1.7,
+        wobble: 1.6,
+        leafEvery: 17,
+        leafSize: 8,
+        innerScale: 0.3,
+        curls: 0,
+        tipBud: true,
+        rootFlower: 4.2,
+      ),
+    ]);
+  }
+
   // Round the two top corners of a sheet, a short way along its top.
   factory BloomVine.sheet(Rect sheet, double radius, {required int seed}) {
     final RRect top = RRect.fromRectAndCorners(
@@ -360,7 +391,10 @@ class VineStrand {
     for (int c = 0; c < curls; c++) {
       final double s = len * bloomRange(seed, 500 + c, 0.3, 0.8);
       final int i = (s / len * (n - 1)).round().clamp(1, n - 2);
-      final int cs = bloomRand(seed, 510 + c) < 0.5 ? 1 : -1;
+      // Curls spring outward where the vine has an inside to keep clear.
+      final int cs = inside != null
+          ? -sideInward(i)
+          : (bloomRand(seed, 510 + c) < 0.5 ? 1 : -1);
       final double tAng = math.atan2(ny[i], nx[i]) - math.pi / 2;
       double ang = tAng + cs * 0.8;
       double x = xs[i], y = ys[i];

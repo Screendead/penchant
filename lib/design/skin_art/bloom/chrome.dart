@@ -77,13 +77,15 @@ void paintBloomButton(
   double bloom = 0,
   bool disabled = false,
   Offset? touch,
+  bool shrink = true,
+  bool bud = true,
 }) {
   final bool round =
       kind == BloomButtonKind.icon || kind == BloomButtonKind.circle;
   final double k = clamp01(press);
   final Offset c = r.center;
   canvas.save();
-  if (k > 0 && !disabled) {
+  if (shrink && k > 0 && !disabled) {
     final double s = 1 - 0.035 * k;
     canvas
       ..translate(c.dx, c.dy)
@@ -166,14 +168,33 @@ void paintBloomButton(
         canvas.drawRRect(shape, fill);
       }
   }
-  final ({Offset from, Offset bud, double radius}) b = bloomButtonBud(r, kind);
+  if (bud) {
+    final ({Offset from, Offset bud, double radius}) b = bloomButtonBud(
+      r,
+      kind,
+    );
+    paintButtonBud(canvas, b.from, b.bud, b.radius, ink, bloom, disabled);
+  }
+  canvas.restore();
+}
+
+// A button's bud: at rest, through a press's bloom, or, disabled, a green
+// bud not yet coloured, drooping.
+void paintButtonBud(
+  Canvas canvas,
+  Offset from,
+  Offset at,
+  double radius,
+  BloomInks ink,
+  double bloom,
+  bool disabled,
+) {
   if (disabled) {
-    // A green bud not yet coloured, drooping.
     paintSprig(
       canvas,
-      b.from,
-      b.bud,
-      b.radius * 0.9,
+      from,
+      at,
+      radius * 0.9,
       ink,
       droop: 0.5,
       stemColor: ink.sageDeep,
@@ -183,10 +204,12 @@ void paintBloomButton(
       leafShaded: ink.sageDeep,
     );
   } else {
-    BloomPress.paint(canvas, b.from, b.bud, b.radius, bloom, ink);
+    BloomPress.paint(canvas, from, at, radius, bloom, ink);
   }
-  canvas.restore();
 }
+
+// One blur Paint per blur radius, made once.
+final Map<double, Paint> _shadowPaints = <double, Paint>{};
 
 void _softShadow(
   Canvas canvas,
@@ -196,11 +219,12 @@ void _softShadow(
   double y,
 ) {
   if (alpha <= 0) return;
+  final double sigma = (y.abs() * 1.6 * 4).roundToDouble() / 4;
+  final Paint p = _shadowPaints[sigma] ??= Paint()
+    ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma);
   canvas.drawRRect(
     shape.shift(Offset(0, y)),
-    Paint()
-      ..color = ink.withValues(alpha: alpha)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, y * 1.6),
+    p..color = ink.withValues(alpha: alpha),
   );
 }
 
@@ -391,6 +415,35 @@ void paintBloomLogButton(
     BloomPress.paint(canvas, from, bud, BloomMetrics.logBud, bloom, ink);
   }
   canvas.restore();
+}
+
+// What lies under the Log button's own disc: a ring of the ground and a
+// rosette of leaves.
+void paintLogRosette(
+  Canvas canvas,
+  Offset centre,
+  double radius,
+  DialPalette p,
+  BloomInks ink,
+) {
+  canvas.drawCircle(
+    centre,
+    radius + BloomMetrics.logRosette + 2,
+    BloomPaints.fill..color = p.surface,
+  );
+  for (int i = 0; i < 10; i++) {
+    final double a = -math.pi / 2 + i * (2 * math.pi / 10) + 0.31;
+    final bool even = i.isEven;
+    paintLeaf(
+      canvas,
+      centre + polar(a, radius * 0.45),
+      a + (even ? 0.12 : -0.12),
+      radius * 0.55 + BloomMetrics.logRosette * (even ? 1 : 0.78),
+      lit: even ? ink.leafLight : ink.sage,
+      shaded: even ? ink.leaf : ink.sageDeep,
+      flip: even,
+    );
+  }
 }
 
 // Where the Log button's bud sits, for particles spawned from it, and the
