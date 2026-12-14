@@ -167,11 +167,10 @@ ask what the batch weighed, and the app shows it per serving. No figure known fo
 g, `source` is `estimate` when any item is one, else `label`; the same name replaces the food, keeping its `counts`.
 
 Stored: the food as any other, with `batch {items: [{name, amount, unit}], madeG?, servings?}` (`FoodBatch`), inside the
-sealed coach state, so no rules change. An older build reads it as a plain food (an unknown key is ignored) and drops
-`batch` on its next write of the state; `coachStateVersion` stays 5. The server answers with the figures per 100 g (or
+sealed coach state, so no rules change. `coachStateVersion` is 6, so an older build shows the state but never writes
+it, and cannot drop `batch`. The server answers with the figures per 100 g (or
 per serving), with a weight and servings one serving's, and names any label nutrient left out, so the coach quotes
-them. A saved food's `batch` lost to an older build's write leaves a servings-only batch reading as "per 100 g" of one
-serving, so grams of it would log wrongly there.
+them.
 
 Request (`train10`): each of `food.foods` may carry `batch {madeG?, servings?, items?}`, `items` only for the 20 foods
 used most recently, at most 30; the brief calls it a batch they cooked, says what it made or that its weight is not

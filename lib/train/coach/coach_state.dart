@@ -25,7 +25,8 @@ import 'package:tracker/train/food/meal_store.dart' show MealWrite;
 /// of version 1 would drop on its next write. 3: the saved foods and the
 /// photo album. 4: what a food counts as, the usuals and the unshared habits.
 /// 5: the survey answers the coach marked out of date (`intake.stale`).
-const int coachStateVersion = 5;
+/// 6: a saved food's batch (`save_batch`).
+const int coachStateVersion = 6;
 
 const int maxAuthoredWeeks = 3;
 const int maxMemory = 80;
