@@ -30,7 +30,6 @@ class ExperimentButton extends StatelessWidget {
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(44),
-            shape: const StadiumBorder(),
             side: BorderSide(color: scheme.outline),
             foregroundColor: scheme.onSurface,
             textStyle: DialTypeScale.body.copyWith(fontWeight: FontWeight.w600),

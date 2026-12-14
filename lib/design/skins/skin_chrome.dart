@@ -1,0 +1,477 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/tokens.dart';
+
+/// Dresses one of the app's own components in the theme's skin: the skin's
+/// paint under and over it (free to overhang, since this sits outside the
+/// component's own clip), and its answer to a press. Where the skin does not
+/// dress [part] this is [child] itself, so Paper's tree is untouched.
+class SkinChrome extends StatelessWidget {
+  const SkinChrome({
+    super.key,
+    required this.part,
+    required this.child,
+    this.radius,
+    this.interactive = true,
+    this.states = const <WidgetState>{},
+    this.inset = EdgeInsets.zero,
+  });
+
+  final SkinPart part;
+  final Widget child;
+  // Where the component's drawn shape sits inside its box (a tap target
+  // larger than the disc it shows).
+  final EdgeInsets inset;
+  // The component's corner radius; null is a pill or a circle.
+  final double? radius;
+  // False for a surface that is not pressed (a card, the bar, a sheet).
+  final bool interactive;
+  final Set<WidgetState> states;
+
+  @override
+  Widget build(BuildContext context) {
+    final SkinTheme? theme = SkinTheme.maybeOf(context);
+    if (theme == null || !theme.skin.skins(part)) return child;
+    return _Dressed(
+      skin: theme.skin,
+      palette: theme.palette,
+      part: part,
+      radius: radius,
+      interactive: interactive && !states.contains(WidgetState.disabled),
+      states: states,
+      room: inset,
+      look: null,
+      clipped: false,
+      child: child,
+    );
+  }
+}
+
+/// The shape a skinned Material button's Material takes: its whole box, with
+/// no edge of its own, so the skin's pill and what overhangs it are drawn
+/// inside the box's clip.
+class SkinButtonBox extends OutlinedBorder {
+  const SkinButtonBox();
+
+  @override
+  OutlinedBorder copyWith({BorderSide? side}) => this;
+
+  @override
+  ShapeBorder scale(double t) => this;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+}
+
+/// What a skinned Material button's `backgroundBuilder` returns: the pill
+/// (inset by the skin's buttonRoom), the skin's paint over it and the press.
+/// A call site that sets its own shape keeps its Material, and the skin
+/// paints inside that clip.
+class SkinButtonChrome extends StatelessWidget {
+  const SkinButtonChrome({
+    super.key,
+    required this.part,
+    required this.states,
+    required this.child,
+    this.fill,
+  });
+
+  final SkinPart part;
+  final Set<WidgetState> states;
+  final Widget child;
+  // A filled button in a colour of its own (see filledIn).
+  final Color? fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final SkinTheme? theme = SkinTheme.maybeOf(context);
+    if (theme == null) return child;
+    final DialPalette p = theme.palette;
+    // The button whose backgroundBuilder returned this.
+    ButtonStyleButton? button;
+    context.visitAncestorElements((Element e) {
+      if (e.widget case final ButtonStyleButton b) button = b;
+      return button == null && e.widget is! SkinButtonChrome;
+    });
+    ButtonStyle? own, themed;
+    if (button != null) {
+      own = button!.style;
+      themed = switch (button!) {
+        FilledButton() => FilledButtonTheme.of(context).style,
+        OutlinedButton() => OutlinedButtonTheme.of(context).style,
+        ElevatedButton() => ElevatedButtonTheme.of(context).style,
+        TextButton() => TextButtonTheme.of(context).style,
+        _ => null,
+      };
+    }
+    final bool ownShape = own?.shape != null;
+    final EdgeInsets room = theme.skin.buttonRoom;
+    final BorderSide? side = (own?.side ?? themed?.side)?.resolve(states);
+    final bool disabled = states.contains(WidgetState.disabled);
+    final bool filled = part == SkinPart.filledButton;
+    final Color ink =
+        (own?.foregroundColor ?? themed?.foregroundColor)?.resolve(states) ??
+        p.text;
+    final double tint = states.contains(WidgetState.pressed)
+        ? 0.14
+        : states.contains(WidgetState.hovered)
+        ? 0.06
+        : 0;
+    final Color? base = filled
+        ? (disabled ? p.surface2 : this.fill ?? p.accent)
+        : null;
+    final Color? fill = tint == 0
+        ? base
+        : Color.alphaBlend(
+            ink.withValues(alpha: tint),
+            base ?? p.bg.withValues(alpha: 0),
+          );
+    return _Dressed(
+      skin: theme.skin,
+      palette: p,
+      part: part,
+      radius: null,
+      interactive: !disabled,
+      states: states,
+      room: ownShape ? EdgeInsets.zero : room,
+      look: ownShape
+          ? null
+          : (
+              fill: fill,
+              edge: side == null || side.style == BorderStyle.none
+                  ? null
+                  : side.color,
+              edgeWidth: side?.width ?? 1,
+            ),
+      clipped: ownShape,
+      // The label sits in the middle of the pill, not of the box.
+      child: ownShape
+          ? child
+          : Padding(
+              padding: EdgeInsets.only(
+                top: math.max(0, room.top - room.bottom),
+                bottom: math.max(0, room.bottom - room.top),
+              ),
+              child: child,
+            ),
+    );
+  }
+}
+
+typedef _Look = ({Color? fill, Color? edge, double edgeWidth});
+
+class _Dressed extends StatefulWidget {
+  const _Dressed({
+    required this.skin,
+    required this.palette,
+    required this.part,
+    required this.radius,
+    required this.interactive,
+    required this.states,
+    required this.room,
+    required this.look,
+    required this.clipped,
+    required this.child,
+  });
+
+  final Skin skin;
+  final DialPalette palette;
+  final SkinPart part;
+  final double? radius;
+  final bool interactive;
+  final Set<WidgetState> states;
+  final EdgeInsets room;
+  // Non-null where the engine draws the body.
+  final _Look? look;
+  final bool clipped;
+  final Widget child;
+
+  @override
+  State<_Dressed> createState() => _DressedState();
+}
+
+class _DressedState extends State<_Dressed>
+    with SingleTickerProviderStateMixin {
+  // It runs only while a press plays out; at rest it schedules nothing.
+  late final AnimationController _press;
+  Offset? _touch;
+  Size _size = Size.zero;
+  SkinHostState? _host;
+  bool _animated = false;
+  // One drift is not the next: each control draws from its own seed, the
+  // same on every run that builds the same screen.
+  int? _seed;
+
+  @override
+  void initState() {
+    super.initState();
+    _press = AnimationController(vsync: this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final SkinHostState? host = SkinHost.maybeOf(context);
+    if (!identical(host, _host)) {
+      _host?.setAmbient(this, false);
+      _host = host;
+    }
+    _seed ??= host?.nextSeed();
+    _syncAmbient();
+  }
+
+  @override
+  void didUpdateWidget(_Dressed old) {
+    super.didUpdateWidget(old);
+    _syncAmbient();
+  }
+
+  // A part with moving decoration runs the ambient clock only while it is on
+  // screen and motion is allowed.
+  void _syncAmbient() {
+    _animated =
+        widget.skin.animates(widget.part) &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    _host?.setAmbient(this, _animated);
+  }
+
+  @override
+  void dispose() {
+    _host?.setAmbient(this, false);
+    _press.dispose();
+    super.dispose();
+  }
+
+  // Room is given up where a call site's own size leaves too little box.
+  EdgeInsets _room(Size size) =>
+      widget.look == null ||
+          (size.height - widget.room.vertical >= 36 &&
+              size.width - widget.room.horizontal >= 44)
+      ? widget.room
+      : EdgeInsets.zero;
+
+  SkinSurface _surface(Size size, bool still) {
+    final Rect rect = _room(size).deflateRect(Offset.zero & size);
+    final Duration span = widget.skin.pressSpan;
+    return SkinSurface(
+      part: widget.part,
+      rect: rect,
+      radius: widget.radius ?? rect.shortestSide / 2,
+      palette: widget.palette,
+      states: widget.states,
+      fill: widget.look?.fill,
+      edge: widget.look?.edge,
+      edgeWidth: widget.look?.edgeWidth ?? 1,
+      seed:
+          Object.hash(
+            widget.part,
+            _seed ?? Object.hash(rect.width.round(), rect.height.round()),
+          ) &
+          0xFFFF,
+      sincePress: _press.isAnimating
+          ? _press.value * span.inMicroseconds / 1e6
+          : double.infinity,
+      touch: _touch,
+      clipped: widget.clipped,
+      still: still,
+      time: _animated ? _host?.time ?? 0 : 0,
+    );
+  }
+
+  void _down(PointerDownEvent event) {
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    _size = box.size;
+    _touch = box.globalToLocal(event.position);
+    final bool still = MediaQuery.disableAnimationsOf(context);
+    final Duration span = widget.skin.pressSpan;
+    if (!still && span > Duration.zero) {
+      _press
+        ..duration = span
+        ..forward(from: 0);
+    }
+    final Rect local = _room(_size).deflateRect(Offset.zero & _size);
+    final SkinHostState? host = SkinHost.maybeOf(context);
+    host?.press(
+      widget.skin,
+      SkinPress(
+        part: widget.part,
+        rect: box.localToGlobal(local.topLeft) & local.size,
+        touch: event.position,
+        palette: widget.palette,
+        seed: _surface(_size, still).seed,
+      ),
+    );
+  }
+
+  // The tree here has one shape whatever happens: a press must not remount
+  // the control under the finger, or its own tap would be lost.
+  @override
+  Widget build(BuildContext context) {
+    final bool still = MediaQuery.disableAnimationsOf(context);
+    final AnimationController press = _press;
+    final Listenable? ambient = _animated ? _host?.ambientFrame : null;
+    Widget result = CustomPaint(
+      painter: _SkinPainter(this, still, over: false, repaint: press),
+      foregroundPainter: _SkinPainter(
+        this,
+        still,
+        over: true,
+        repaint: ambient == null
+            ? press
+            : Listenable.merge(<Listenable?>[press, ambient]),
+      ),
+      // The decoration's frames leave the component's own picture alone.
+      child: widget.skin.animates(widget.part)
+          ? RepaintBoundary(child: widget.child)
+          : widget.child,
+    );
+    if (!widget.interactive) return result;
+    result = AnimatedBuilder(
+      animation: press,
+      child: result,
+      builder: (BuildContext context, Widget? child) => Transform(
+        transform:
+            (press.isAnimating
+                ? widget.skin.pressTransform(_surface(_size, still))
+                : null) ??
+            Matrix4.identity(),
+        transformHitTests: false,
+        child: child,
+      ),
+    );
+    return Listener(
+      onPointerDown: _down,
+      behavior: HitTestBehavior.translucent,
+      child: result,
+    );
+  }
+}
+
+class _SkinPainter extends CustomPainter {
+  _SkinPainter(this.state, this.still, {required this.over, super.repaint})
+    : widget = state.widget;
+
+  final _DressedState state;
+  final _Dressed widget;
+  final bool still;
+  final bool over;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final SkinSurface s = state._surface(size, still);
+    if (over) {
+      widget.skin.paintOver(canvas, s);
+    } else {
+      widget.skin.paintUnder(canvas, s);
+      if (widget.look != null) widget.skin.paintBody(canvas, s);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SkinPainter old) =>
+      !identical(old.widget.skin, widget.skin) ||
+      old.widget.palette != widget.palette ||
+      old.widget.look != widget.look ||
+      old.widget.part != widget.part ||
+      old.widget.radius != widget.radius ||
+      old.widget.room != widget.room ||
+      old.still != still ||
+      !_same(old.widget.states, widget.states);
+
+  static bool _same(Set<WidgetState> a, Set<WidgetState> b) =>
+      a.length == b.length && a.containsAll(b);
+}
+
+/// Runs the skin's place-switch transition over the shell's places when
+/// [place] changes. [child] keeps its state whatever the skin.
+class SkinPlaceTransition extends StatefulWidget {
+  const SkinPlaceTransition({
+    super.key,
+    required this.place,
+    required this.child,
+  });
+
+  final Object place;
+  final Widget child;
+
+  @override
+  State<SkinPlaceTransition> createState() => _SkinPlaceTransitionState();
+}
+
+class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
+    with SingleTickerProviderStateMixin {
+  final GlobalKey _child = GlobalKey();
+  AnimationController? _run;
+
+  @override
+  void didUpdateWidget(SkinPlaceTransition old) {
+    super.didUpdateWidget(old);
+    if (old.place == widget.place) return;
+    final Skin skin = Skin.of(context);
+    if (skin.placeSwitch == null || MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
+    (_run ??= AnimationController(vsync: this, value: 1))
+      ..duration = skin.placeSwitchDuration
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _run?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget child = KeyedSubtree(key: _child, child: widget.child);
+    final SkinPlaceSwitch? builder = Skin.of(context).placeSwitch;
+    final AnimationController? run = _run;
+    if (builder == null || run == null) return child;
+    return builder(context, run, child);
+  }
+}
+
+/// The style of a filled button in a colour of its own (a destructive one).
+/// A dressed button's Material is a clear box, so a `backgroundColor` set at
+/// the call site would fill the box: this hands the colour to the skin's
+/// pill instead, and is plain `FilledButton.styleFrom` under any other theme.
+ButtonStyle filledIn(
+  BuildContext context, {
+  required Color fill,
+  required Color ink,
+}) {
+  if (!Skin.of(context).skins(SkinPart.filledButton)) {
+    return FilledButton.styleFrom(backgroundColor: fill, foregroundColor: ink);
+  }
+  return ButtonStyle(
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (Set<WidgetState> s) => s.contains(WidgetState.disabled) ? null : ink,
+    ),
+    backgroundBuilder:
+        (BuildContext context, Set<WidgetState> states, Widget? child) =>
+            SkinButtonChrome(
+              part: SkinPart.filledButton,
+              states: states,
+              fill: fill,
+              child: child ?? const SizedBox.shrink(),
+            ),
+  );
+}
+
+/// A label in the skin's letter-case.
+String skinLabel(BuildContext context, String text) =>
+    Skin.of(context).type.upperCaseLabels ? text.toUpperCase() : text;

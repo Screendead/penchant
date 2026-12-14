@@ -128,7 +128,10 @@ class ThemeChoice extends Notifier<PenchantTheme> {
 }
 
 /// Settings' line for both choices; Paper, the default, goes unnamed.
+/// A theme made for one brightness has no light or dark choice to name.
 String appearanceSummary(PenchantTheme theme, ThemeMode mode) =>
     theme.id == PenchantTheme.paper.id
     ? appearanceLabel(mode)
+    : theme.brightnesses.length == 1
+    ? theme.name
     : '${theme.name} · ${appearanceLabel(mode)}';
