@@ -62,14 +62,14 @@ MealEntry? plannedEntry(
 }
 
 /// The meal in [log] on [day] that is [m], by name: one "I had this" made,
-/// or one the coach logged under the meal's name. The first logged when
-/// there are several.
+/// or one the coach logged with the meal's name in its words or as an item.
+/// The first logged when there are several.
 LoggedMeal? hadOn(List<LoggedMeal> log, PlannedMeal m, DateTime day) {
   final String name = sameName(m.name);
   LoggedMeal? first;
   for (final LoggedMeal l in log) {
     if (l.entry.day != day || l.entry.settled) continue;
-    if (sameName(l.entry.text) != name &&
+    if (!sameName(l.entry.text).contains(name) &&
         !l.entry.items.any((MealItem i) => sameName(i.name) == name)) {
       continue;
     }

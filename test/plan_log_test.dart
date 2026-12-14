@@ -123,6 +123,14 @@ void main() {
       expect(hadOn(<LoggedMeal>[l], chilli, kitchenToday), l);
     });
 
+    test('by the coach’s words naming it', () {
+      final LoggedMeal l = _logged(
+        'I had Beef chilli with rice for dinner from my plan (leftovers).',
+        at: kitchenToday.add(const Duration(hours: 19)),
+      );
+      expect(hadOn(<LoggedMeal>[l], chilli, kitchenToday), l);
+    });
+
     test('by an item the coach logged under the meal’s name', () {
       final LoggedMeal l = _logged(
         'Dinner from my plan',
