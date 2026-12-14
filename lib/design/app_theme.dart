@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -83,6 +84,13 @@ TextTheme dialTextTheme(DialPalette p) {
     labelSmall: text(FontWeight.w500, 11, 14),
   ).apply(bodyColor: p.text, displayColor: p.text);
 }
+
+/// The status bar's clock and icons over a ground of [brightness]: dark on a
+/// light theme, light on a dark one, whatever the phone itself is set to.
+SystemUiOverlayStyle statusBarStyle(Brightness brightness) =>
+    brightness == Brightness.dark
+    ? SystemUiOverlayStyle.light
+    : SystemUiOverlayStyle.dark;
 
 ThemeData appTheme(
   Brightness brightness, [
@@ -263,6 +271,9 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
+      // Said outright: left to the app bar it is guessed from the bar's
+      // colour, which is clear over a skin's backdrop.
+      systemOverlayStyle: statusBarStyle(p.brightness),
       titleTextStyle: DialTypeScale.displayL.copyWith(
         fontSize: 21,
         height: 26 / 21,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -334,15 +335,19 @@ class _MyAppState extends ConsumerState<MyApp> {
         onGenerateRoute: generateRoute,
         builder: (BuildContext context, Widget? child) => KeyboardInsetClamp(
           child: ReduceMotionScope(
-            child: AppLockGate(
-              child: SkinHost(
-                launch: true,
-                child: AppMenuBar(
-                  onFind: user == null ? null : _openNoteSearch,
-                  onPlace: user == null ? null : _showPlace,
-                  child: rejectedWritesBuilder(
-                    context,
-                    RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              // For every screen with no app bar to say it (the shell).
+              value: statusBarStyle(Theme.of(context).brightness),
+              child: AppLockGate(
+                child: SkinHost(
+                  launch: true,
+                  child: AppMenuBar(
+                    onFind: user == null ? null : _openNoteSearch,
+                    onPlace: user == null ? null : _showPlace,
+                    child: rejectedWritesBuilder(
+                      context,
+                      RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
+                    ),
                   ),
                 ),
               ),
