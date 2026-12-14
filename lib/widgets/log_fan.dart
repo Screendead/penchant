@@ -196,6 +196,7 @@ class _LogButtonState extends State<LogButton> {
               kind: SkinAnchorKind.logButton,
               child: SkinChrome(
                 part: SkinPart.logButton,
+                onDown: true,
                 child: widget.look == LogButtonLook.pill
                     ? _pill(scheme)
                     : SizedBox.square(
