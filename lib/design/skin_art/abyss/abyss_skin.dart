@@ -117,6 +117,11 @@ class AbyssSkin extends Skin {
       part == SkinPart.placeBar ||
       part == SkinPart.logButton;
 
+  // The backdrop's rate, so these add no frame of their own; the bar's
+  // shimmer takes half a minute to cross.
+  @override
+  int ambientFps(SkinPart part) => part == SkinPart.placeBar ? 6 : 12;
+
   @override
   SkinHaptic haptic(SkinPart part) => switch (part) {
     SkinPart.pill || SkinPart.placeButton => SkinHaptic.selection,
@@ -745,6 +750,9 @@ class AbyssSkin extends Skin {
   bool get animatesDial => true;
 
   @override
+  int get dialFps => 12;
+
+  @override
   void paintDial(
     Canvas canvas,
     Rect disc,
@@ -770,6 +778,21 @@ class _Deep extends SkinLayer {
   @override
   bool get animated => true;
 
+  // The near snow falls 20 points a second.
+  @override
+  int get fps => 12;
+
+  @override
+  bool get hasStatic => true;
+
+  // Two smooth gradients.
+  @override
+  double get bakeScale => 0.5;
+
+  @override
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) =>
+      AbyssBackdropArt.paintWater(canvas, size);
+
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) => _art.paint(
     canvas,
@@ -779,6 +802,7 @@ class _Deep extends SkinLayer {
         ? const <AbyssPulse>[]
         : AbyssLive.pulsesAt(state.time, _pulses),
     creatures: !state.still,
+    water: false,
   );
 }
 
@@ -790,9 +814,23 @@ class _Veil extends SkinLayer {
   @override
   bool get animated => true;
 
+  // Five wide glows drifting at most 5 points a second.
+  @override
+  int get fps => 6;
+
+  @override
+  bool get hasStatic => true;
+
+  @override
+  double get bakeScale => 0.5;
+
+  @override
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) =>
+      AbyssVeilArt.paintVignette(canvas, size, floor: false);
+
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) =>
-      _art.paint(canvas, size, state.time);
+      _art.paint(canvas, size, state.time, vignette: false);
 }
 
 // ---- Transitions ------------------------------------------------------------
@@ -947,14 +985,27 @@ class _DeepFill extends CustomPainter {
       width: size.width * q.scale,
       height: size.height * q.scale,
     );
-    canvas.save();
-    canvas.clipRect(page, clipOp: ui.ClipOp.difference);
     _layer.color = Color.fromRGBO(0, 0, 0, a);
-    canvas.saveLayer(all, _layer);
-    _art.paint(canvas, size, AbyssLive.now, creatures: false);
-    AbyssTransitions.depth(canvas, all, q.dim);
-    canvas.restore();
-    canvas.restore();
+    final double t = AbyssLive.now;
+    // A layer for each strip of water round the page, not one the size of
+    // the window that the page then covers.
+    final double top = page.top.clamp(0, size.height);
+    final double bottom = page.bottom.clamp(top, size.height);
+    for (final Rect strip in <Rect>[
+      Rect.fromLTRB(0, 0, size.width, top),
+      Rect.fromLTRB(0, bottom, size.width, size.height),
+      Rect.fromLTRB(0, top, page.left.clamp(0, size.width), bottom),
+      Rect.fromLTRB(page.right.clamp(0, size.width), top, size.width, bottom),
+    ]) {
+      if (strip.isEmpty) continue;
+      canvas.save();
+      canvas.clipRect(strip);
+      canvas.saveLayer(strip, _layer);
+      _art.paint(canvas, size, t, creatures: false);
+      AbyssTransitions.depth(canvas, strip, q.dim);
+      canvas.restore();
+      canvas.restore();
+    }
   }
 
   @override
@@ -1175,8 +1226,14 @@ class _Flood extends SkinOverlay {
     if (t < _fall) {
       final double p = t / _fall;
       AbyssFlood.paintShadow(canvas, size, p);
+      // The layer is only as tall as the water has come.
+      final Rect above = AbyssFlood.above(
+        p,
+        size,
+        _clip,
+      ).getBounds().intersect(all);
       canvas.save();
-      canvas.clipPath(AbyssFlood.above(p, size, _clip));
+      canvas.clipPath(_clip);
       // Deeper the longer the water has stood: the page sinks under it.
       final double y = AbyssFlood.level(p, size);
       _layer.color = Color.fromRGBO(
@@ -1185,7 +1242,7 @@ class _Flood extends SkinOverlay {
         0,
         _depth * (0.75 + 0.25 * clamp01(y / size.height)),
       );
-      canvas.saveLayer(all, _layer);
+      canvas.saveLayer(above, _layer);
       _art.paint(canvas, size, secs, creatures: false);
       canvas.restore();
       canvas.restore();

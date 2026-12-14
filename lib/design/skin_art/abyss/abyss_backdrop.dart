@@ -60,15 +60,29 @@ class AbyssBackdropArt {
     );
   final AbyssCreatures _creatures = AbyssCreatures();
 
-  Size _cachedFor = Size.zero;
-  ui.Picture? _column;
+  // The surface light (shafts and caustics) as one small image for each size
+  // it is asked at: soft light that six full-window blended passes would
+  // otherwise lay down on every frame.
+  final List<_Light> _lights = <_Light>[];
+  static const int _lightRoom = 3;
+  // The light image's pixels to the point: a quarter of a 3x screen's. The
+  // beam and the caustic net are themselves about one texel to the point.
+  static const double _lightScale = 1.5;
+  // The light is redrawn only once it is this many seconds stale, whatever
+  // rate paint is called at.
+  static const double _lightStep = 0.07;
+  final Paint _lightPaint = Paint()
+    ..blendMode = BlendMode.plus
+    ..filterQuality = FilterQuality.low;
 
   static ui.Image? _band;
   static const double _bandH = 320;
 
   // [light] dims everything, each light coming on at its own moment as it
   // rises (launch). [parallax] is how far the content has scrolled; nearer
-  // layers move further. [creatures] off keeps the far deep empty.
+  // layers move further. [creatures] off keeps the far deep empty. [water]
+  // off leaves out the water column, for a caller that has drawn
+  // [paintWater] already.
   void paint(
     Canvas canvas,
     Size size,
@@ -77,9 +91,10 @@ class AbyssBackdropArt {
     double light = 1,
     Offset parallax = Offset.zero,
     bool creatures = true,
+    bool water = true,
   }) {
     if (size.isEmpty) return;
-    _water(canvas, size);
+    if (water) paintWater(canvas, size);
     if (light < 1) {
       // Before the lights come on the water itself is dark.
       _paint.color = Color.fromRGBO(1, 4, 9, 1 - smoothstep(0.2, 1, light));
@@ -88,51 +103,88 @@ class AbyssBackdropArt {
     if (light <= 0) return;
     // The light from the surface comes last.
     final double surface = smoothstep(0.5, 1, light);
-    if (surface > 0) {
-      _shafts(canvas, size, t, surface);
-      _caustics(canvas, size, t, surface);
-    }
+    if (surface > 0) _light(canvas, size, t, surface);
     if (creatures) _creatures.paint(canvas, size, t, light: light);
     _snow(canvas, size, t, light, parallax);
     _plankton(canvas, size, t, pulses, light, parallax);
   }
 
-  void _water(Canvas canvas, Size size) {
-    if (_column == null || _cachedFor != size) {
-      _cachedFor = size;
-      _column?.dispose();
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      final Canvas c = Canvas(rec);
-      final Rect all = Offset.zero & size;
-      c.drawRect(
-        all,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset.zero,
-            Offset(0, size.height),
-            const <Color>[
-              AbyssPalette.deepTop,
-              AbyssPalette.deepUpper,
-              AbyssPalette.deepMid,
-              AbyssPalette.deepFloor,
-            ],
-            const <double>[0, 0.28, 0.62, 1],
-          ),
-      );
-      // A broad glow where the light comes down, a little off centre.
-      c.drawRect(
-        all,
-        Paint()
-          ..shader = ui.Gradient.radial(
-            Offset(size.width * 0.38, -size.height * 0.08),
-            size.height * 0.62,
-            const <Color>[Color(0x2E2FD4C8), Color(0x00000000)],
-          ),
-      );
-      _column = rec.endRecording();
-    }
-    canvas.drawPicture(_column!);
+  // The water column: everything of the deep that never moves.
+  static void paintWater(Canvas canvas, Size size) {
+    final Rect all = Offset.zero & size;
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, size.height),
+          const <Color>[
+            AbyssPalette.deepTop,
+            AbyssPalette.deepUpper,
+            AbyssPalette.deepMid,
+            AbyssPalette.deepFloor,
+          ],
+          const <double>[0, 0.28, 0.62, 1],
+        ),
+    );
+    // A broad glow where the light comes down, a little off centre.
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(size.width * 0.38, -size.height * 0.08),
+          size.height * 0.62,
+          const <Color>[Color(0x2E2FD4C8), Color(0x00000000)],
+        ),
+    );
   }
+
+  void _light(Canvas canvas, Size size, double t, double surface) {
+    _Light? light;
+    for (final _Light l in _lights) {
+      if (l.size == size) {
+        light = l;
+        break;
+      }
+    }
+    if (light == null) {
+      if (_lights.length == _lightRoom) _lights.removeAt(0).image?.dispose();
+      _lights.add(light = _Light(size));
+    }
+    if (light.image == null ||
+        light.surface != surface ||
+        (t - light.t).abs() >= _lightStep) {
+      final ui.PictureRecorder rec = ui.PictureRecorder();
+      final Canvas c = Canvas(rec)..scale(_lightScale);
+      _shafts(c, size, t, surface);
+      _caustics(c, size, t, surface);
+      final ui.Picture picture = rec.endRecording();
+      light.image?.dispose();
+      light
+        ..image = picture.toImageSync(
+          (size.width * _lightScale).ceil(),
+          (size.height * _lightReach * _lightScale).ceil(),
+        )
+        ..t = t
+        ..surface = surface;
+      picture.dispose();
+    }
+    final ui.Image image = light.image!;
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(
+        0,
+        0,
+        image.width / _lightScale,
+        image.height / _lightScale,
+      ),
+      _lightPaint,
+    );
+  }
+
+  // How far down the window the surface light reaches: the shafts' length.
+  static const double _lightReach = 0.8;
 
   static const List<(double, double, double, double)> _beams =
       <(double, double, double, double)>[
@@ -151,7 +203,7 @@ class AbyssBackdropArt {
       beam.width.toDouble(),
       beam.height.toDouble(),
     );
-    final double length = size.height * 0.8;
+    final double length = size.height * _lightReach;
     for (final (double x, double w, double tilt, double ph) in _beams) {
       final double breathe = 0.55 + 0.45 * math.sin(t * 0.21 + ph);
       final double a = (0.05 + 0.035 * breathe) * light;
@@ -384,7 +436,21 @@ class AbyssBackdropArt {
     _batch.flush(canvas);
   }
 
-  void dispose() => _column?.dispose();
+  void dispose() {
+    for (final _Light l in _lights) {
+      l.image?.dispose();
+    }
+    _lights.clear();
+  }
+}
+
+class _Light {
+  _Light(this.size);
+
+  final Size size;
+  ui.Image? image;
+  double t = 0;
+  double surface = 0;
 }
 
 // The foreground veil: a vignette closing in at the edges and the floor, and a
@@ -397,45 +463,48 @@ class AbyssVeilArt {
 
   final bool floor;
   final AbyssSpriteBatch _batch = AbyssSpriteBatch(8);
-  Size _cachedFor = Size.zero;
-  ui.Picture? _vignette;
 
-  void paint(Canvas canvas, Size size, double t, {double light = 1}) {
-    if (size.isEmpty) return;
-    if (_vignette == null || _cachedFor != size) {
-      _cachedFor = size;
-      _vignette?.dispose();
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      final Canvas c = Canvas(rec);
-      final Rect all = Offset.zero & size;
-      c.drawRect(
-        all,
+  // The vignette: all of the veil that never moves.
+  static void paintVignette(Canvas canvas, Size size, {bool floor = true}) {
+    final Rect all = Offset.zero & size;
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(size.width / 2, size.height * 0.42),
+          size.longestSide * 0.72,
+          const <Color>[
+            Color(0x00000000),
+            Color(0x00000000),
+            Color(0x8C00040A),
+          ],
+          const <double>[0, 0.55, 1],
+        ),
+    );
+    if (floor) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, size.height * 0.78, size.width, size.height * 0.22),
         Paint()
-          ..shader = ui.Gradient.radial(
-            Offset(size.width / 2, size.height * 0.42),
-            size.longestSide * 0.72,
-            const <Color>[
-              Color(0x00000000),
-              Color(0x00000000),
-              Color(0x8C00040A),
-            ],
-            const <double>[0, 0.55, 1],
+          ..shader = ui.Gradient.linear(
+            Offset(0, size.height * 0.78),
+            Offset(0, size.height),
+            const <Color>[Color(0x0000040A), Color(0x6600040A)],
           ),
       );
-      if (floor) {
-        c.drawRect(
-          Rect.fromLTWH(0, size.height * 0.78, size.width, size.height * 0.22),
-          Paint()
-            ..shader = ui.Gradient.linear(
-              Offset(0, size.height * 0.78),
-              Offset(0, size.height),
-              const <Color>[Color(0x0000040A), Color(0x6600040A)],
-            ),
-        );
-      }
-      _vignette = rec.endRecording();
     }
-    canvas.drawPicture(_vignette!);
+  }
+
+  // [vignette] off leaves it out, for a caller that has drawn
+  // [paintVignette] already.
+  void paint(
+    Canvas canvas,
+    Size size,
+    double t, {
+    double light = 1,
+    bool vignette = true,
+  }) {
+    if (size.isEmpty) return;
+    if (vignette) paintVignette(canvas, size, floor: floor);
     for (int i = 0; i < 5; i++) {
       final double ph = abyssHash(i, 41) * math.pi * 2;
       final double x =
@@ -459,8 +528,6 @@ class AbyssVeilArt {
     }
     _batch.flush(canvas);
   }
-
-  void dispose() => _vignette?.dispose();
 }
 
 // The backdrop as a CustomPainter, repainting on [time] (seconds).
