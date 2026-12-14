@@ -51,6 +51,9 @@ class LavaSkin extends Skin {
     SkinPart.chip,
     SkinPart.textButton,
     SkinPart.iconButton,
+    SkinPart.strip,
+    SkinPart.fanTile,
+    SkinPart.themeTile,
     SkinPart.circleButton,
     SkinPart.placeBar,
     SkinPart.placeButton,
@@ -221,6 +224,16 @@ class LavaSkin extends Skin {
   // Behind the Log button: its cone of crust and the heat round it.
   @override
   void paintUnder(Canvas canvas, SkinSurface s) {
+    if (s.part == SkinPart.fanTile) {
+      // Heat behind each wedge, never on it.
+      _under.shader =
+          ui.Gradient.radial(s.rect.center, s.rect.shortestSide * 0.75, <Color>[
+            LavaHeat.exact(0.45).withValues(alpha: 0.35),
+            LavaHeat.exact(0.35).withValues(alpha: 0),
+          ]);
+      canvas.drawCircle(s.rect.center, s.rect.shortestSide * 0.75, _under);
+      return;
+    }
     if (s.part != SkinPart.logButton) return;
     final Offset c = s.rect.center;
     final double r = s.rect.shortestSide / 2;
@@ -309,9 +322,8 @@ class LavaSkin extends Skin {
           press: surge,
           seed: s.seed,
         );
-      // A short strip (Today's Trends peeking up) is dressed as a card; a
-      // sheet that rises over the page keeps the flow front along its top.
-      case SkinPart.sheet when s.rect.height < 180:
+      // Today's Trends strip: a slab like the cards.
+      case SkinPart.strip:
         paintLavaCrust(
           canvas,
           s.rect,
@@ -323,6 +335,35 @@ class LavaSkin extends Skin {
           style: LavaCrackStyle.plates,
           hairlines: false,
         );
+      // The theme picker: every tile has a glowing rim; the one chosen is
+      // ringed in crust plates and runs hot.
+      case SkinPart.themeTile when s.selected:
+        paintLavaCrust(
+          canvas,
+          s.rect,
+          radius: s.radius,
+          time: time,
+          seed: s.seed,
+          heat: 0.9,
+          surge: surge,
+          style: LavaCrackStyle.plates,
+          hairlines: false,
+        );
+      case SkinPart.themeTile:
+        paintLavaCrust(
+          canvas,
+          s.rect,
+          radius: s.radius,
+          time: time,
+          seed: s.seed,
+          heat: 0.35,
+          surge: surge,
+          style: LavaCrackStyle.rim,
+          body: false,
+        );
+      // A Log fan wedge keeps its habit's colour; a press wells up as heat.
+      case SkinPart.fanTile:
+        if (surge > 0.01) paintLavaHeatPool(canvas, s.rect, surge * 0.8);
       case SkinPart.sheet:
         paintLavaSheet(
           canvas,
@@ -363,6 +404,7 @@ class LavaSkin extends Skin {
         press.part == SkinPart.placeButton ||
         press.part == SkinPart.pill ||
         press.part == SkinPart.chip ||
+        press.part == SkinPart.themeTile ||
         press.part == SkinPart.trainQuiet ||
         press.part == SkinPart.textButton ||
         press.part == SkinPart.iconButton;
@@ -434,6 +476,7 @@ class LavaSkin extends Skin {
       (r.nextDouble() + r.nextDouble() + r.nextDouble() - 1.5) * 2;
 
   static final LavaParticle _view = LavaParticle();
+  static final Paint _under = Paint();
   static final Paint _haze1 = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round
@@ -569,6 +612,14 @@ class LavaSkin extends Skin {
       );
     }
   }
+
+  // The undo bar: a slab of basalt with a glowing crack round its rim.
+  @override
+  SkinBar undoBar(DialPalette palette) => SkinBar(
+    fill: palette.surface2,
+    ink: palette.text,
+    shape: const _CrackedBar(),
+  );
 
   @override
   SkinOverlay? overlay(SkinOccasion occasion) =>
@@ -714,7 +765,6 @@ class _SeamPainter extends CustomPainter {
   final Animation<double> t;
   final ui.Image? outgoing;
   static final Paint _old = Paint()..filterQuality = FilterQuality.medium;
-  static final Paint _ground = Paint()..color = LavaPalette.dark.bg;
   static final Path _seam = Path();
   static final Path _ahead = Path();
   static final Paint _crust = Paint();
@@ -753,9 +803,6 @@ class _SeamPainter extends CustomPainter {
     if (old != null) {
       canvas.save();
       canvas.clipPath(_ahead);
-      // The places' picture has no ground of its own: lay one under it, or
-      // the new place shows through the old.
-      canvas.drawPaint(_ground);
       canvas.drawImageRect(
         old,
         Offset.zero & Size(old.width.toDouble(), old.height.toDouble()),
@@ -981,4 +1028,38 @@ class _RoutePainter extends SnapshotPainter {
 
   @override
   bool shouldRepaint(_RoutePainter old) => true;
+}
+
+// The undo bar's shape: a rounded slab whose edge is a glowing crack.
+class _CrackedBar extends ShapeBorder {
+  const _CrackedBar();
+
+  static const double _radius = 16;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()
+    ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(_radius)));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) =>
+      paintLavaCrust(
+        canvas,
+        rect,
+        radius: _radius,
+        time: 3,
+        seed: 17,
+        heat: 0.7,
+        style: LavaCrackStyle.rim,
+        body: false,
+      );
+
+  @override
+  ShapeBorder scale(double t) => this;
 }
