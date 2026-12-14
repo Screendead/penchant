@@ -1020,7 +1020,6 @@ void main() {
 
     testWidgets('the fan as a menu window', (WidgetTester tester) async {
       const double scale = 1;
-      const double box = (FanGeometry.outer + 8) * scale;
       await _shoot(tester, const Size(390, 390), (Canvas c, Size size) {
         _backdrop.paint(c, size, 1);
         final Offset centre = size.center(Offset.zero);
@@ -1036,17 +1035,23 @@ void main() {
               ..color = _ink.phosphor,
           );
         }
-        const TerminalSkin().paintOver(
-          c,
-          SkinSurface(
-            part: SkinPart.fanTile,
-            rect: Rect.fromCircle(center: centre, radius: box),
-            radius: 0,
-            palette: terminalDark,
-            index: 0,
-            label: 'coffee',
-          ),
-        );
+        for (int k = 0; k < 6; k++) {
+          final Path wedge = wedgePath(k, 6, scale).shift(centre);
+          const TerminalSkin().paintOver(
+            c,
+            SkinSurface(
+              part: SkinPart.fanTile,
+              rect: wedge.getBounds(),
+              radius: 0,
+              palette: terminalDark,
+              index: k,
+              count: 6,
+              shape: wedge,
+              label: 'coffee',
+              sincePress: k == 1 ? 0.06 : double.infinity,
+            ),
+          );
+        }
         _veil.paint(c, size, 2);
       }, 'fan-menu');
     });

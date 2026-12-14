@@ -237,18 +237,8 @@ class TerminalSkin extends Skin {
           fill: false,
           focus: s.selected ? 1 : 0,
         );
-      case SkinPart.fanTile when s.index == 0:
-        // The fan opens as a menu window: a pane round the whole fan, its
-        // entries the wedges inside. Every wedge shares the one box, so the
-        // first draws it.
-        paintTermPane(
-          canvas,
-          r.deflate(r.width * 0.02),
-          text: _text,
-          title: 'log',
-          coord: 'esc',
-          fill: false,
-        );
+      case SkinPart.fanTile:
+        _fanEntry(canvas, s);
       case SkinPart.circleButton:
         paintPixelRing(
           canvas,
@@ -433,6 +423,34 @@ class TerminalSkin extends Skin {
   // A pane's own fill: a Train card's tint where it has one.
   static Color _body(SkinSurface s) =>
       s.fill != null && s.fill!.a == 1 ? s.fill! : s.palette.surface;
+
+  // A wedge of the Log fan as a menu entry: its outline drawn in phosphor
+  // over the habit's own colour (left untouched inside), and on a press the
+  // outline flares hot and fades as the entry is chosen.
+  static void _fanEntry(Canvas canvas, SkinSurface s) {
+    final Path? shape = s.shape;
+    if (shape == null) {
+      return;
+    }
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = _ink.phosphor.withValues(alpha: 0.75),
+    );
+    final double t = s.sincePress;
+    if (t.isFinite && !s.still && t < 0.3) {
+      final double u = t / 0.3;
+      canvas.drawPath(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3 * (1 - u) + 1
+          ..color = _ink.hot.withValues(alpha: 1 - u),
+      );
+    }
+  }
 
   static bool _pane(SkinPart p) =>
       p == SkinPart.card ||
