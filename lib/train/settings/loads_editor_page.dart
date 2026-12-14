@@ -159,6 +159,8 @@ class _LoadsEditorPageState extends ConsumerState<LoadsEditorPage> {
     final double? picked = await showModalBottomSheet<double>(
       context: context,
       backgroundColor: Colors.transparent,
+      // The sheet inside draws its own frame; this clear host has none.
+      shape: const RoundedRectangleBorder(),
       builder: (BuildContext context) => TrainSheet(
         title: LoadsEditorPage.addPlateTitle,
         children: <Widget>[

@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -244,6 +246,9 @@ class _WeighInSheetState extends ConsumerState<WeighInSheet> {
     final SentWrite sent;
     try {
       sent = await store.write(uid, change);
+      if (change.entry != null && mounted) {
+        SkinHost.mark(context, SkinOccasion.entrySaved);
+      }
     } on CoachStateRefused {
       if (mounted) setState(() => _busy = false);
       showUndoBar(messenger, const TextSpan(text: WeighInWords.noKey));

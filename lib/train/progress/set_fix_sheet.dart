@@ -112,6 +112,8 @@ class SetFixSheet extends StatefulWidget {
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    // The sheet inside draws its own frame; this clear host has none.
+    shape: const RoundedRectangleBorder(),
     elevation: 0,
     builder: (BuildContext context) => SingleChildScrollView(
       child: SetFixSheet(

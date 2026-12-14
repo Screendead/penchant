@@ -59,6 +59,8 @@ Future<double?> askForWeight(
   context: context,
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
+  // The sheet inside draws its own frame; this clear host has none.
+  shape: const RoundedRectangleBorder(),
   builder: (BuildContext context) =>
       _WeightEntry(title: title, label: label, pounds: pounds, refuse: refuse),
 );
