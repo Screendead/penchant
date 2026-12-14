@@ -1122,9 +1122,10 @@ class _DayDialState extends ConsumerState<DayDial>
             ),
           ),
         );
-        final Widget beadLayer = dialSkin != null && dialSkin.animatesDial
+        final Widget beadLayer = dialSkin != null && dialSkin.animatesBeads
             ? SkinAmbient(
                 animated: true,
+                fps: dialSkin.dialFps,
                 builder: (BuildContext context, SkinClock clock) =>
                     beadsWith(clock),
               )
@@ -1176,6 +1177,7 @@ class _DayDialState extends ConsumerState<DayDial>
                       ExcludeSemantics(
                         child: SkinAmbient(
                           animated: dialSkin.animatesDial,
+                          fps: dialSkin.dialFps,
                           builder: (BuildContext context, SkinClock clock) =>
                               RepaintBoundary(
                                 child: CustomPaint(

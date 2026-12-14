@@ -234,64 +234,69 @@ class TrainInboxRow extends StatelessWidget {
         fontWeight: FontWeight.w700,
       ),
     );
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: DialSpace.m,
-          vertical: 12,
-        ),
-        child: Row(
-          children: <Widget>[
-            if (!bare) ...<Widget>[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: hue?.wash ?? dial.surface2,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: 40,
-                  child: Center(
-                    child: IconTheme.merge(
-                      data: IconThemeData(
-                        color: hue?.ink ?? scheme.onSurface,
-                        size: 20,
+    return SkinChrome(
+      part: SkinPart.row,
+      radius: 0,
+      onTap: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: DialSpace.m,
+            vertical: 12,
+          ),
+          child: Row(
+            children: <Widget>[
+              if (!bare) ...<Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: hue?.wash ?? dial.surface2,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox.square(
+                    dimension: 40,
+                    child: Center(
+                      child: IconTheme.merge(
+                        data: IconThemeData(
+                          color: hue?.ink ?? scheme.onSurface,
+                          size: 20,
+                        ),
+                        child: icon,
                       ),
-                      child: icon,
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: DialTypeScale.label.copyWith(
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  if (detail != null)
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
                     Text(
-                      detail!,
-                      style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+                      title,
+                      style: DialTypeScale.label.copyWith(
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  if (stacked && action != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: word,
-                    ),
-                ],
+                    if (detail != null)
+                      Text(
+                        detail!,
+                        style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+                      ),
+                    if (stacked && action != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: word,
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            if (!stacked && action != null) word,
-            const SizedBox(width: 2),
-            StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
-          ],
+              const SizedBox(width: 10),
+              if (!stacked && action != null) word,
+              const SizedBox(width: 2),
+              StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
+            ],
+          ),
         ),
       ),
     );
