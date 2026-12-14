@@ -43,18 +43,20 @@ class Snowfall extends SkinLayer {
     _pines(canvas, size, state);
     // Snow on a dark ground; on a light one a white flake needs a frost
     // halo to show at all.
-    final Color core = dark ? state.palette.text : state.palette.surface;
-    // In the light every flake has a blue edge.
-    final Color halo = state.palette.clearInk.withValues(alpha: 0.42);
+    final SnowColors snow = SnowColors.of(state.palette.brightness);
     final int count = (size.width * size.height / _area).round().clamp(12, 220);
     final double span = size.height + 40;
-    final Paint corePaint = Paint();
-    final Paint haloPaint = Paint();
+    final Paint fill = Paint();
+    final Paint arm = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
     int i = 0;
     for (final (int layer, _Depth depth) in _depths.indexed) {
       final int n = (count * depth.share).round();
-      corePaint.color = core.withValues(alpha: depth.alpha);
-      haloPaint.color = halo.withValues(alpha: halo.a * depth.alpha);
+      // On a pale ground a far flake needs more of itself to show.
+      final double alpha = dark ? depth.alpha : 0.45 + 0.5 * depth.alpha;
+      fill.color = snow.flake.withValues(alpha: alpha);
+      arm.color = fill.color;
       for (int k = 0; k < n; k++, i++) {
         final double u = snowHash(i, 51);
         final double v = snowHash(i, 52);
@@ -68,8 +70,23 @@ class Snowfall extends SkinLayer {
             math.sin(state.time * 0.11 + layer) * depth.sway;
         final double r = depth.size * (0.75 + 0.5 * snowHash(i, 54));
         final Offset at = Offset(x, y);
-        if (!dark) canvas.drawCircle(at, r + 0.9, haloPaint);
-        canvas.drawCircle(at, r, corePaint);
+        if (layer < 2) {
+          canvas.drawCircle(at, r, fill);
+          continue;
+        }
+        // A near flake has its six arms, turning slowly as it falls.
+        final double turn = state.time * (0.3 + 0.5 * w) + u * 6;
+        arm.strokeWidth = r * 0.42;
+        for (int a = 0; a < 3; a++) {
+          final Offset d =
+              Offset(
+                math.cos(turn + a * math.pi / 3),
+                math.sin(turn + a * math.pi / 3),
+              ) *
+              (r * 1.55);
+          canvas.drawLine(at - d, at + d, arm);
+        }
+        canvas.drawCircle(at, r * 0.5, fill);
       }
     }
   }
@@ -238,7 +255,7 @@ void paintFairyLights(
   Rect rect,
   double time, {
   required bool dark,
-  double drop = 9,
+  double drop = 4,
   double swag = 78,
 }) {
   const List<Color> bulbs = <Color>[
@@ -247,6 +264,18 @@ void paintFairyLights(
     Color(0xFF4FB97F), // pine
     Color(0xFFF4F7FF), // frost
   ];
+  // The string runs either side of the middle, where the Log button's cap
+  // stands in its way.
+  if (rect.width > 220) {
+    const double gap = 46;
+    for (final Rect half in <Rect>[
+      Rect.fromLTRB(rect.left, rect.top, rect.center.dx - gap, rect.bottom),
+      Rect.fromLTRB(rect.center.dx + gap, rect.top, rect.right, rect.bottom),
+    ]) {
+      paintFairyLights(canvas, half, time, dark: dark, drop: drop, swag: swag);
+    }
+    return;
+  }
   final int swags = math.max(1, (rect.width / swag).round());
   final double w = rect.width / swags;
   final Paint wire = Paint()

@@ -82,6 +82,35 @@ class MidwinterSkin extends Skin {
   @override
   PageTransitionsBuilder get pageTransitions => const _SettleIn();
 
+  @override
+  Duration get placeSwitchDuration => const Duration(milliseconds: 420);
+
+  // The place being left is swept off downward under a falling bank of snow.
+  @override
+  SkinPlaceReveal get placeReveal =>
+      (
+        BuildContext context,
+        Animation<double> t,
+        Widget incoming,
+        ui.Image outgoing,
+      ) => Stack(
+        fit: StackFit.passthrough,
+        children: <Widget>[
+          incoming,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _SnowSweep(
+                  t,
+                  outgoing,
+                  SnowColors.of(Theme.of(context).brightness),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+
   // A place settles in: it fades up as it sinks the last few points.
   @override
   SkinPlaceSwitch get placeSwitch =>
@@ -258,9 +287,11 @@ class MidwinterSkin extends Skin {
       fx.emit(
         kind: _clump,
         at: Offset(x, rect.top - shape.lift * 0.3 * r.nextDouble()),
+        // A small hop off the edge and outward, then down past the label
+        // and away: shaken snow falls.
         velocity: Offset(
-          away * 90 + r.nextDouble() * 70 - 35,
-          -70 - r.nextDouble() * 130,
+          away * 120 + r.nextDouble() * 90 - 45,
+          -55 + r.nextDouble() * 70,
         ),
         size: 4.5 + r.nextDouble() * 6.5,
         life: 3.2,
@@ -276,7 +307,7 @@ class MidwinterSkin extends Skin {
       fx.emit(
         kind: _flake,
         at: Offset(x, rect.top - r.nextDouble() * shape.lift),
-        velocity: Offset(r.nextDouble() * 150 - 75, -30 - r.nextDouble() * 150),
+        velocity: Offset(r.nextDouble() * 170 - 85, -60 + r.nextDouble() * 90),
         size: 1.4 + r.nextDouble() * 2.4,
         life: 2.6 + r.nextDouble() * 1.6,
         gravity: 0.22 + r.nextDouble() * 0.2,
@@ -322,20 +353,10 @@ class MidwinterSkin extends Skin {
           ..style = PaintingStyle.fill;
         final Paint body = Paint()..color = snow.top.withValues(alpha: a);
         for (final (Offset o, double radius) in mounds) {
-          canvas.drawCircle(o + const Offset(0.8, 1.1), radius, shade);
+          canvas.drawCircle(o + const Offset(1, 1.5), radius * 1.06, shade);
         }
         for (final (Offset o, double radius) in mounds) {
           canvas.drawCircle(o, radius, body);
-        }
-        if (snow.rim.a > 0) {
-          canvas.drawCircle(
-            Offset.zero,
-            s * 0.5,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.7
-              ..color = snow.rim.withValues(alpha: snow.rim.a * a),
-          );
         }
         canvas.restore();
       case _glint:
@@ -357,17 +378,10 @@ class MidwinterSkin extends Skin {
         final double sway = math.sin(p.age * 5 + p.seed) * p.size * 0.9;
         final Offset c = at + Offset(sway, 0);
         final double a = p.alpha;
-        if (palette.brightness == Brightness.light) {
-          canvas.drawCircle(
-            c,
-            p.size * 1.05,
-            Paint()..color = snow.rim.withValues(alpha: snow.rim.a * a),
-          );
-        }
         canvas.drawCircle(
           c,
-          p.size * 0.72,
-          Paint()..color = snow.top.withValues(alpha: 0.95 * a),
+          p.size * 0.8,
+          Paint()..color = snow.flake.withValues(alpha: 0.95 * a),
         );
     }
   }
@@ -377,12 +391,12 @@ class MidwinterSkin extends Skin {
     final math.Random r = fx.random;
     final Size screen = fx.screen;
     for (int i = 0; i < count; i++) {
-      final bool big = r.nextDouble() < 0.18;
+      final bool big = r.nextDouble() < 0.3;
       fx.emit(
         kind: big ? _clump : _flake,
         at: Offset(screen.width * r.nextDouble(), -12 - r.nextDouble() * 60),
         velocity: Offset(r.nextDouble() * 60 - 30, 120 + r.nextDouble() * 200),
-        size: big ? 4 + r.nextDouble() * 4 : 1.6 + r.nextDouble() * 2.8,
+        size: big ? 5 + r.nextDouble() * 5 : 2.4 + r.nextDouble() * 3,
         life: 5,
         rotation: r.nextDouble() * 6.283,
         spin: r.nextDouble() * 6 - 3,
@@ -397,7 +411,7 @@ class MidwinterSkin extends Skin {
   void onOccasion(SkinOccasion occasion, SkinFx fx) {
     switch (occasion) {
       case SkinOccasion.entrySaved:
-        _flurry(fx, 70, over: 0.9);
+        _flurry(fx, 120, over: 0.9);
         final math.Random r = fx.random;
         for (int i = 0; i < 9; i++) {
           fx.emit(
@@ -589,4 +603,80 @@ class _SettleIn extends PageTransitionsBuilder {
           ),
         );
   }
+}
+
+// One place swept away: what is below the falling bank is still the old
+// place, and the bank itself is a band of snow with a lumpy leading edge.
+class _SnowSweep extends CustomPainter {
+  _SnowSweep(this.t, this.outgoing, this.snow) : super(repaint: t);
+
+  final Animation<double> t;
+  final ui.Image outgoing;
+  final SnowColors snow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double k = Curves.easeInOutCubic.transform(t.value);
+    const double band = 26;
+    final double y = -band + (size.height + band * 2) * k;
+    Path edge(double at, double depth, int seed) {
+      final Path p = Path()..moveTo(0, at);
+      const int n = 9;
+      for (int i = 0; i < n; i++) {
+        final double x0 = size.width * i / n;
+        final double x1 = size.width * (i + 1) / n;
+        p.quadraticBezierTo(
+          (x0 + x1) / 2,
+          at + depth * (0.4 + 1.2 * snowHash(seed, i)),
+          x1,
+          at,
+        );
+      }
+      return p;
+    }
+
+    final Path below = edge(y, 9, 5)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas
+      ..save()
+      ..clipPath(below)
+      ..drawImageRect(
+        outgoing,
+        Offset.zero &
+            Size(outgoing.width.toDouble(), outgoing.height.toDouble()),
+        Offset.zero & size,
+        Paint()..filterQuality = FilterQuality.low,
+      )
+      ..restore();
+    final Path bank = edge(y - band, -8, 9)
+      ..lineTo(size.width, y)
+      ..lineTo(0, y)
+      ..close();
+    final Path lower = edge(y, 9, 5)
+      ..lineTo(size.width, y - band)
+      ..lineTo(0, y - band)
+      ..close();
+    final Path snowBank = Path.combine(PathOperation.union, bank, lower);
+    canvas
+      ..drawPath(
+        snowBank.shift(const Offset(0, 4)),
+        Paint()..color = snow.shadow,
+      )
+      ..drawPath(
+        snowBank,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(0, y - band - 8),
+            Offset(0, y + 14),
+            <Color>[snow.top, snow.top, snow.foot],
+            <double>[0, 0.45, 1],
+          ),
+      );
+  }
+
+  @override
+  bool shouldRepaint(_SnowSweep old) =>
+      !identical(old.outgoing, outgoing) || old.snow != snow;
 }
