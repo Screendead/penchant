@@ -176,7 +176,8 @@ so set and step indexes keep their meaning). A `SessionPlan` may carry `hrStop`.
 holds `hr` (whole percent of the maximum heart rate, 40 to 110), `kg` and `reps` ranges; `hrStop` is 60 to 115 percent.
 `checkStep` and `checkSession` refuse in the server's order, with `load` (a `kg` the kit cannot make, the outcome
 naming the two nearest), `moves` or `bounds`. Sessions run to 240 minutes, a cardio step to 14400 s, any other to
-7200 s. A swap drops the step's cue, load and load range and keeps its heart and rep ranges; a new length rescales a
+7200 s. A dose change's `bounds` replaces only the ranges it names (`StepBounds.over`), so a load range alone keeps the
+rep and heart-rate ranges. A swap drops the step's cue, load and load range and keeps its heart and rep ranges; a new length rescales a
 sequence's moves, and if any would leave 10 to 600 s the step becomes one move.
 
 **Bounds** (`lib/train/bounds.dart`, `bounds_watch.dart`, `test/train_bounds_test.dart`). Every step of a session
@@ -614,6 +615,17 @@ the words marked "Not sent", with Try again except at the daily limit. Offline, 
 callable (`coachCallProvider` null: no verified email, or an emulator build) the thread ends in a card saying what
 talking to the coach sends. Quick replies: "Skipping today", "Too easy", "Too hard" send; "Log a meal" fills the
 composer. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s transcript.
+
+**Copy coach data** (Jack, 2026-12-14; `lib/train/coach/coach_data_copy.dart`, the switch and row in
+`coach_data_copy_setting.dart`, `test/coach_data_copy_test.dart`). Settings > Privacy and data has a switch, off by
+default and kept on this device only (shared_preferences `coachDataCopy`); while on, a row puts on the clipboard, as
+plain text, what the developer needs to see what the coach did with food: the app version, the caps sent, the last 40
+chat messages with each action's outcome, the food its undo record changed and the meal it wrote (the coach's tool
+inputs themselves are not stored on the device), photos as album id, kind and note only, every saved food, the last
+3 days' meals (what a food or item counts as, which links habits and entries, reads "left out"), the kitchen (the household's while in one) and this and next week's meal plans with members as `you` and
+`partner`. It holds no journal entry, habit or habit entry, Health or body answer, training log, other member's
+summary, uid or key; the outcome words of habit, weight, memory, intake and retest actions are dropped. It reads only through the providers the screens watch, and nothing leaves the device except by
+the person's own paste.
 
 **Photos in the chat** (`lib/train/photos/`, `docs/fitness/coach-food-photos.md`,
 `test/train_coach_photos_render_test.dart`, `test/train_coach_photos_test.dart`). `PhotoSource` is the platform's

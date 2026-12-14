@@ -33,6 +33,7 @@ import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart';
 import 'package:tracker/report/report_page.dart';
 import 'package:tracker/settings_food_rows.dart';
+import 'package:tracker/train/coach/coach_data_copy_setting.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/train/settings/coach_settings_page.dart';
 import 'package:tracker/train/settings/settings_widgets.dart';
@@ -425,6 +426,7 @@ class _SettingsState extends ConsumerState<Settings> {
               ),
             if (sealing != null)
               CardRow(label: 'Encryption', value: Text(sealing)),
+            ...coachDataCopyRows(ref),
           ],
         ),
         const CardFoot(Settings.dataFoot),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/apply.dart';
 import 'package:tracker/train/coach/coach_state.dart';
@@ -315,7 +316,7 @@ void main() {
     });
 
     test('a load is one the kit makes, refused with its two nearest; a '
-        'range replaces the step’s; a swap leaves the old load behind', () {
+        'range is set on the step; a swap leaves the old load behind', () {
       final CoachLoads loads = CoachLoads(<LoadKind, List<double>>{
         LoadKind.db: <double>[5, 7.5, 10],
       });
@@ -387,6 +388,73 @@ void main() {
       expect(split.bounds!.kg, isNull);
       expect(split.bounds!.reps!.low, 6);
       expect(split.sets, 3);
+    });
+
+    test('bounds in a dose change replace only the ranges they name', () {
+      Map<String, Object?> dose(Map<String, Object?> bounds) =>
+          <String, Object?>{
+            'type': 'adjust_dose',
+            'session': '2026-12-11/1',
+            'step': 1,
+            'bounds': bounds,
+          };
+      Map<String, Object?> range(num low, num high) => <String, Object?>{
+        'low': low,
+        'high': high,
+      };
+      StepBounds bounds(CoachState s) => s.weeks.single.sessions
+          .firstWhere((PlannedSession p) => '${p.ref}' == '2026-12-11/1')
+          .snapshot
+          .spec
+          .steps[1]
+          .bounds!;
+      final Applied set = _apply(<Map<String, Object?>>[
+        dose(<String, Object?>{
+          'hr': range(50, 85),
+          'kg': range(6, 9),
+          'reps': range(5, 15),
+        }),
+      ]);
+      expect(_reasons(set), <String?>[null]);
+
+      final Applied kg = _apply(<Map<String, Object?>>[
+        dose(<String, Object?>{'kg': range(7.5, 10)}),
+      ], state: set.state);
+      expect(_reasons(kg), <String?>[null]);
+      expect(
+        bounds(kg.state),
+        const StepBounds(
+          hr: Range(low: 50, high: 85),
+          kg: Range(low: 7.5, high: 10),
+          reps: Range(low: 5, high: 15),
+        ),
+      );
+
+      final Applied reps = _apply(<Map<String, Object?>>[
+        dose(<String, Object?>{
+          'reps': <String, Object?>{'high': 12},
+        }),
+      ], state: set.state);
+      expect(
+        bounds(reps.state),
+        const StepBounds(
+          hr: Range(low: 50, high: 85),
+          kg: Range(low: 6, high: 9),
+          reps: Range(high: 12),
+        ),
+      );
+
+      final Applied both = _apply(<Map<String, Object?>>[
+        dose(<String, Object?>{'kg': range(7.5, 10), 'reps': range(6, 12)}),
+      ], state: set.state);
+      expect(
+        bounds(both.state),
+        const StepBounds(
+          hr: Range(low: 50, high: 85),
+          kg: Range(low: 7.5, high: 10),
+          reps: Range(low: 6, high: 12),
+        ),
+      );
     });
 
     test('a load already in the plan that the kit cannot make refuses '
