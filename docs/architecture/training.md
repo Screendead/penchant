@@ -449,9 +449,10 @@ page (Weigh-ins).
 time, a line through them, the best set ringed (the first session that reached the range's highest estimate), the
 latest estimate as the figure, `liftSummary`'s change in words, and every session of the exercise newest first (12, then
 all), each opening its detail. The estimate is Epley's (`estimatedMax`: kg × (1 + reps ÷ 30)) on the session's best
-set, read only for sets of 1 to 15 reps (`estimateMaxReps`); around 8 to 12 reps it is about 2 % of the one-rep max a
-rep, as `docs/fitness/evidence.md` has it. A session whose sets are all past 15 reps has no estimate and no dot, and
-plots its top load on the Progress trend. Shown to the half kilogram or the whole pound (`estimateNumber`). A range
+set, read at every rep count; around 8 to 12 reps it is about 2 % of the one-rep max a rep, as
+`docs/fitness/evidence.md` has it. Past about 15 reps it overstates a true one-rep max, and the page says so, but it
+stays read: the programme's light-dumbbell ranges run to 20, and at a fixed load the line must keep rising with the reps,
+so every session with a loaded set has a dot and the Progress trend plots the same figure. Shown to the half kilogram or the whole pound (`estimateNumber`). A range
 change crossfades the chart, since another range has other points. Nothing is stored: it is all worked out from the logs.
 
 **A session's detail** (`SessionDetailPage(logId)`). It watches `sessionLogByIdProvider` and, on iOS,

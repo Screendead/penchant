@@ -393,13 +393,41 @@ void main() {
   });
 
   group('a lift over months', () {
-    test('Epley reads sets of 1 to 15 reps with a load, nothing else', () {
+    test('Epley reads any set with a load and reps, nothing else', () {
       expect(estimatedMax(16, 12), closeTo(22.4, 1e-9));
       expect(estimatedMax(100, 1), closeTo(103.33, 0.01));
       expect(estimatedMax(16, 15), closeTo(24, 1e-9));
-      expect(estimatedMax(16, 16), isNull);
+      expect(estimatedMax(16, 20), closeTo(26.67, 0.01));
       expect(estimatedMax(16, 0), isNull);
       expect(estimatedMax(0, 10), isNull);
+    });
+
+    test('at a fixed weight the line keeps rising as reps pass 15', () {
+      const List<int> reps = <int>[12, 14, 15, 17, 20];
+      final List<SessionLog> logs = <SessionLog>[
+        for (final (int i, int r) in reps.indexed)
+          _log(
+            id: 'r$i',
+            day: DateTime(2026, 11, 2 + 7 * i),
+            results: <SetLog>[SetLog(step: 0, reps: r, kg: 16)],
+          ),
+      ];
+      final List<LiftSession> squat = liftHistory(logs, 'goblet-squat-db');
+      expect(squat, hasLength(reps.length));
+      final List<double> line = <double>[
+        for (final LiftSession s in squat) s.estimate,
+      ];
+      for (int i = 1; i < line.length; i++) {
+        expect(line[i], greaterThan(line[i - 1]), reason: '${reps[i]} reps');
+      }
+      final Trend trend = progressTrends(
+        logs,
+        _day,
+        pounds: false,
+        nameOf: (String id) => id,
+      ).last;
+      expect(trend.values, line);
+      expect(liftSummary(squat), startsWith('Up 19 %'));
     });
 
     test('each session gives its best set; bodyweight, timed, skipped and '
@@ -411,8 +439,8 @@ void main() {
           results: const <SetLog>[
             SetLog(step: 0, reps: 12, kg: 16),
             SetLog(step: 0, reps: 6, kg: 20),
-            // Past the estimate's reach: counted as a set, never the best.
-            SetLog(step: 0, reps: 25, kg: 16),
+            // A long light set reads too: 8 x 25 is 14.67, under the best.
+            SetLog(step: 0, reps: 25, kg: 8),
             SetLog(step: 1, reps: 12),
             SetLog(step: 0, seconds: 40),
             SetLog(step: 9, reps: 10, kg: 30),
@@ -446,13 +474,11 @@ void main() {
       expect(liftHistory(<SessionLog>[_log()], 'push-up'), isEmpty);
     });
 
-    test('a session of only long sets has no estimate and plots its load', () {
+    test('a session of only long sets still has an estimate', () {
       final LiftSession s = liftHistory(<SessionLog>[
         _log(results: const <SetLog>[SetLog(step: 0, reps: 20, kg: 8)]),
       ], 'goblet-squat-db').single;
-      expect(s.estimate, isNull);
-      expect(s.strength, 8);
-      expect(liftSummary(<LiftSession>[s, s]), isNull);
+      expect(s.estimate, closeTo(13.33, 0.01));
     });
 
     test('the summary runs from the first estimate to the last', () {

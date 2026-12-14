@@ -87,7 +87,7 @@ SessionSpec _strength(String title, List<StepSpec> steps) => SessionSpec(
 );
 
 final SessionSpec _a = _strength('Strength A', <StepSpec>[
-  _lift('goblet-squat-db', 16, '8-15'),
+  _lift('goblet-squat-db', 16, '10-20'),
   _lift('one-arm-row', 12.5, '8-15'),
   _lift('push-up', null, '6-12'),
 ]);
@@ -131,7 +131,8 @@ List<SetLog> _sets(int step, double? kg, int first) => <SetLog>[
 ];
 
 // Nine months from 2 March 2026: two strength sessions and a walk a week,
-// two weeks off in July, the dumbbells never changed, the reps rising.
+// two weeks off in July, the dumbbells never changed, the reps rising (the
+// squat's past 15, as the programme's light-dumbbell range allows).
 List<SessionLog> _logs() {
   final List<SessionLog> logs = <SessionLog>[];
   const int weeks = 41;
@@ -148,7 +149,7 @@ List<SessionLog> _logs() {
       if (w % 9 == 4 && day == 2) continue;
       final List<SetLog> results = switch (spec.title) {
         'Strength A' => <SetLog>[
-          ..._sets(1, 16, _reps(w, weeks, 8, 13)),
+          ..._sets(1, 16, _reps(w, weeks, 10, 20)),
           ..._sets(2, 12.5, _reps(w, weeks, 9, 14)),
           ..._sets(3, null, _reps(w, weeks, 6, 12)),
         ],
@@ -276,8 +277,8 @@ void main() {
         if (l.served!.spec.title == 'Strength A') l.results.first,
     ];
     expect(<double?>{for (final SetLog s in squats) s.kg}, <double>{16});
-    expect(squats.first.reps, 8);
-    expect(squats.last.reps, 12);
+    expect(squats.first.reps, 10);
+    expect(squats.last.reps, 19);
   });
 
   for (final MapEntry<String, _Scene> scene in _scenes.entries) {

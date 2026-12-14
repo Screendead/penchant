@@ -183,24 +183,22 @@ List<Trend> progressTrends(
             ? 'reps ${repsNow > repsBefore ? 'up' : 'down'} from '
                   '$repsBefore to $repsNow in $span'
             : 'level over $span',
-        values: <double>[for (final LiftSession s in shown) s.strength],
+        values: <double>[for (final LiftSession s in shown) s.estimate],
       ),
     );
   }
   return out;
 }
 
-/// Most reps in a set the strength estimate reads. Past about 15 a set is
-/// endurance more than strength, and the rule stops holding
-/// (docs/fitness/evidence.md, Strength: reps, reported RIR and load).
-const int estimateMaxReps = 15;
-
 /// The Epley estimate of the most that could be lifted once, from a set of
 /// [reps] at [kg]: kg x (1 + reps / 30). Around 8 to 12 reps that is about
-/// 2 % of the one-rep max a rep, as the evidence file has it. Null outside 1
-/// to [estimateMaxReps] reps or with no load.
+/// 2 % of the one-rep max a rep, as the evidence file has it. Past about 15
+/// reps it reads high as a true one-rep max, but it is read at every rep
+/// count: the programme's light-dumbbell ranges run to 20, and at a fixed
+/// load the figure must keep rising with the reps. Null with no load or no
+/// reps.
 double? estimatedMax(double kg, int reps) =>
-    kg <= 0 || reps < 1 || reps > estimateMaxReps ? null : kg * (1 + reps / 30);
+    kg <= 0 || reps < 1 ? null : kg * (1 + reps / 30);
 
 /// One session of one exercise, as its page shows it.
 class LiftSession {
@@ -217,13 +215,11 @@ class LiftSession {
   final SessionLog log;
   final DateTime day;
 
-  /// The set with the highest [estimate]; with none in reach of the
-  /// estimate, the heaviest set with the most reps.
+  /// The set with the highest [estimate].
   final SetLog best;
 
-  /// [estimatedMax] of [best]; null when no set was of 1 to
-  /// [estimateMaxReps] reps.
-  final double? estimate;
+  /// [estimatedMax] of [best].
+  final double estimate;
 
   /// Loaded sets of this exercise logged in the session.
   final int sets;
@@ -231,9 +227,6 @@ class LiftSession {
   /// The heaviest load, and the most reps done at it.
   final double topKg;
   final int topReps;
-
-  /// What a line of this exercise plots: the estimate, else the top load.
-  double get strength => estimate ?? topKg;
 }
 
 /// Each exercise's sessions, oldest first: every loaded set (a load and at
@@ -267,17 +260,19 @@ List<LiftSession> liftHistory(List<SessionLog> logs, String variant) =>
     liftSessions(logs)[variant] ?? const <LiftSession>[];
 
 LiftSession _liftSession(SessionLog log, List<SetLog> sets) {
+  // [liftSessions] passes only sets with a load and at least one rep, so
+  // every set has an estimate.
   SetLog heaviest = sets.first;
-  SetLog? best;
-  double? estimate;
+  SetLog best = sets.first;
+  double estimate = estimatedMax(best.kg!, best.reps!)!;
   for (final SetLog s in sets) {
     final double kg = s.kg!;
     final int reps = s.reps!;
     if (kg > heaviest.kg! || (kg == heaviest.kg! && reps > heaviest.reps!)) {
       heaviest = s;
     }
-    final double? e = estimatedMax(kg, reps);
-    if (e != null && (estimate == null || e > estimate)) {
+    final double e = estimatedMax(kg, reps)!;
+    if (e > estimate) {
       estimate = e;
       best = s;
     }
@@ -285,7 +280,7 @@ LiftSession _liftSession(SessionLog log, List<SetLog> sets) {
   return LiftSession(
     log: log,
     day: doneDay(log),
-    best: best ?? heaviest,
+    best: best,
     estimate: estimate,
     sets: sets.length,
     topKg: heaviest.kg!,
@@ -308,18 +303,14 @@ String setWords(SetLog set, {bool pounds = false}) =>
 /// first, each with an estimate): "Up 9 % in 14 weeks: 16 kg × 8 to
 /// 16 kg × 12". Null with fewer than two.
 String? liftSummary(List<LiftSession> sessions, {bool pounds = false}) {
-  final List<LiftSession> read = <LiftSession>[
-    for (final LiftSession s in sessions)
-      if (s.estimate != null) s,
-  ];
-  if (read.length < 2) return null;
-  final LiftSession first = read.first;
-  final LiftSession last = read.last;
+  if (sessions.length < 2) return null;
+  final LiftSession first = sessions.first;
+  final LiftSession last = sessions.last;
   final int weeks = (daysBetween(first.day, last.day) / 7).round();
   final String span = weeks < 1
-      ? '${read.length} sessions'
+      ? '${sessions.length} sessions'
       : '$weeks ${pluralWord(weeks, one: 'week', other: 'weeks')}';
-  final int pct = ((last.estimate! / first.estimate! - 1) * 100).round();
+  final int pct = ((last.estimate / first.estimate - 1) * 100).round();
   final String from = setWords(first.best, pounds: pounds);
   final String to = setWords(last.best, pounds: pounds);
   if (pct == 0) return 'Level over $span: $from to $to';

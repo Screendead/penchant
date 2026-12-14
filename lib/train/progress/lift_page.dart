@@ -49,8 +49,9 @@ class LiftWords {
   static const String how =
       'How it’s worked out: each session’s best set goes through the Epley '
       'formula, load × (1 + reps ÷ 30), for roughly the most you could lift '
-      'once. With the same dumbbells it rises as your reps do. Sets of more '
-      'than 15 reps are left out, since past that the formula stops holding.';
+      'once. With the same dumbbells it rises as your reps do, through 20 and '
+      'beyond. Past about 15 reps it overstates a true one-rep max, so read '
+      'it as a yardstick for your own progress, not a weight to try.';
   static const String noneTitle = 'Nothing logged yet';
   static const String noneBody =
       'Sessions where you log a weight and reps for this exercise show here.';
@@ -60,9 +61,6 @@ class LiftWords {
   static String fewIn(LiftRange range) =>
       'Fewer than two sessions in the last ${range.label}. Choose a longer '
       'range for the line.';
-  static const String overReach =
-      'Every set was over 15 reps, past what the estimate reads: the line '
-      'shows the load instead. Time for the next weight up?';
 }
 
 class LiftPage extends ConsumerStatefulWidget {
@@ -138,16 +136,12 @@ class _LiftPageState extends ConsumerState<LiftPage> {
       ];
     } else {
       final LiftSession latest = history.last;
-      final List<LiftSession> read = <LiftSession>[
-        for (final LiftSession s in shown)
-          if (s.estimate != null) s,
-      ];
-      final LiftSession? best = read.isEmpty
+      final LiftSession? best = shown.isEmpty
           ? null
-          : read.reduce(
+          : shown.reduce(
               (LiftSession a, LiftSession b) =>
                   // The first time the best was reached.
-                  b.estimate! > a.estimate! ? b : a,
+                  b.estimate > a.estimate ? b : a,
             );
       final String? summary = liftSummary(shown, pounds: pounds);
       final List<LiftSession> listed = history.reversed
@@ -175,21 +169,14 @@ class _LiftPageState extends ConsumerState<LiftPage> {
               const SizedBox(height: DialSpace.xxs),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: latest.estimate == null
-                    ? TrainNumeral(
-                        setWords(latest.best, pounds: pounds),
-                        semanticsLabel:
-                            'Latest best set '
-                            '${setWords(latest.best, pounds: pounds)}',
-                      )
-                    : TrainNumeral(
-                        estimateNumber(latest.estimate!, pounds: pounds),
-                        unit: loadUnit(pounds: pounds),
-                        semanticsLabel:
-                            'About '
-                            '${estimateNumber(latest.estimate!, pounds: pounds)} '
-                            '${pounds ? 'pounds' : 'kilograms'}, an estimate',
-                      ),
+                child: TrainNumeral(
+                  estimateNumber(latest.estimate, pounds: pounds),
+                  unit: loadUnit(pounds: pounds),
+                  semanticsLabel:
+                      'About '
+                      '${estimateNumber(latest.estimate, pounds: pounds)} '
+                      '${pounds ? 'pounds' : 'kilograms'}, an estimate',
+                ),
               ),
               Text(
                 'Latest ${setWords(latest.best, pounds: pounds)}, '
@@ -206,7 +193,7 @@ class _LiftPageState extends ConsumerState<LiftPage> {
                 ),
               ],
               const SizedBox(height: DialSpace.l),
-              if (read.length >= 2) ...<Widget>[
+              if (shown.length >= 2) ...<Widget>[
                 // A new range has other sessions, so the line fades across
                 // rather than moving its points.
                 AnimatedSwitcher(
@@ -215,7 +202,7 @@ class _LiftPageState extends ConsumerState<LiftPage> {
                   switchOutCurve: DialMotion.enter,
                   child: LiftChart(
                     key: ValueKey<LiftRange>(_range),
-                    sessions: read,
+                    sessions: shown,
                     best: best,
                     pounds: pounds,
                     range: _range,
@@ -225,12 +212,7 @@ class _LiftPageState extends ConsumerState<LiftPage> {
                 const SizedBox(height: DialSpace.s),
                 _Key(best: best, pounds: pounds, today: today),
               ] else
-                Text(
-                  shown.isNotEmpty && read.isEmpty
-                      ? LiftWords.overReach
-                      : LiftWords.fewIn(_range),
-                  style: small,
-                ),
+                Text(LiftWords.fewIn(_range), style: small),
               const SizedBox(height: DialSpace.m),
               Text(LiftWords.how, style: small),
             ],
@@ -369,10 +351,9 @@ class _SessionRow extends StatelessWidget {
       title,
       '${session.sets}\u00A0${pluralWord(session.sets, one: 'set', other: 'sets')}',
     ].join('\u00A0· ');
-    final String? estimate = session.estimate == null
-        ? null
-        : '~${estimateNumber(session.estimate!, pounds: pounds)}\u00A0'
-              '${loadUnit(pounds: pounds)}';
+    final String estimate =
+        '~${estimateNumber(session.estimate, pounds: pounds)}\u00A0'
+        '${loadUnit(pounds: pounds)}';
     final TextStyle muted = DialTypeScale.bodyS.copyWith(color: dial.muted);
     final Widget words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,14 +365,14 @@ class _SessionRow extends StatelessWidget {
           ),
         ),
         Text(detail, style: muted),
-        if (large && estimate != null) Text('Estimate $estimate', style: muted),
+        if (large) Text('Estimate $estimate', style: muted),
       ],
     );
     return Semantics(
       button: true,
       label:
           'Best set ${setWords(session.best, pounds: pounds)}, $detail'
-          '${estimate == null ? '' : ', estimate $estimate'}. Opens the session',
+          ', estimate $estimate. Opens the session',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -400,7 +381,7 @@ class _SessionRow extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Expanded(child: words),
-              if (!large && estimate != null) ...<Widget>[
+              if (!large) ...<Widget>[
                 const SizedBox(width: 8),
                 Text(estimate, style: muted),
               ],
@@ -452,7 +433,7 @@ class LiftChart extends StatelessWidget {
     ).monoS.copyWith(color: dial.muted);
 
     final List<double> ys = <double>[
-      for (final LiftSession s in sessions) _y(s.estimate!),
+      for (final LiftSession s in sessions) _y(s.estimate),
     ];
     final double low = ys.reduce(math.min);
     final double high = ys.reduce(math.max);
@@ -481,9 +462,9 @@ class LiftChart extends StatelessWidget {
       label:
           '$name, estimated strength over '
           '${range == LiftRange.all ? 'every session' : 'the last ${range.label}'}: '
-          'from about ${estimateNumber(first.estimate!, pounds: pounds)} $unit '
+          'from about ${estimateNumber(first.estimate, pounds: pounds)} $unit '
           'on ${formatShortDay(first.day)} to about '
-          '${estimateNumber(last.estimate!, pounds: pounds)} $unit on '
+          '${estimateNumber(last.estimate, pounds: pounds)} $unit on '
           '${formatShortDay(last.day)}.'
           '${best == null ? '' : ' Best set ${setWords(best!.best, pounds: pounds)} on ${formatShortDay(best!.day)}.'}',
       excludeSemantics: true,
@@ -575,7 +556,7 @@ class LiftChart extends StatelessWidget {
                   LineChartBarData(
                     spots: <FlSpot>[
                       for (final LiftSession s in sessions)
-                        FlSpot(_x(s.day), _y(s.estimate!)),
+                        FlSpot(_x(s.day), _y(s.estimate)),
                     ],
                     barWidth: 2.5,
                     isStrokeCapRound: true,
@@ -592,7 +573,7 @@ class LiftChart extends StatelessWidget {
                   ),
                   if (best case final LiftSession b)
                     LineChartBarData(
-                      spots: <FlSpot>[FlSpot(_x(b.day), _y(b.estimate!))],
+                      spots: <FlSpot>[FlSpot(_x(b.day), _y(b.estimate))],
                       barWidth: 0,
                       color: Colors.transparent,
                       dotData: FlDotData(
