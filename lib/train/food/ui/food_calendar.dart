@@ -37,6 +37,8 @@ class FoodDayPicker extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
+      // The sheet inside draws its own frame; this clear host has none.
+      shape: const RoundedRectangleBorder(),
       builder: (BuildContext context) => SingleChildScrollView(
         child: _Calendar(day: day, today: today, first: first, logged: logged),
       ),

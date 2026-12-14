@@ -7,6 +7,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/ask/ask_journal_setting.dart';
@@ -94,6 +96,9 @@ class _HomepageState extends ConsumerState<Homepage>
   TrainPlace? _leaving;
   bool _forward = true;
   bool _reduced = false;
+  // A theme with its own place transition (SkinPlaceTransition) moves the
+  // places itself; running this one inside it would play both at once.
+  bool _skinMoves = false;
 
   @override
   void initState() {
@@ -103,7 +108,7 @@ class _HomepageState extends ConsumerState<Homepage>
       TrainPlace? was,
       TrainPlace place,
     ) {
-      if (was != null && was != place) {
+      if (was != null && was != place && !(_skinMoves && !_reduced)) {
         setState(() {
           _leaving = was;
           _forward = place.index > was.index;
@@ -222,6 +227,8 @@ class _HomepageState extends ConsumerState<Homepage>
 
     final TrainPlace place = ref.watch(trainPlaceProvider);
     _reduced = MediaQuery.disableAnimationsOf(context);
+    final Skin skin = Skin.of(context);
+    _skinMoves = skin.placeReveal != null || skin.placeSwitch != null;
     final int waiting = ref.watch(
       trainHomeProvider.select(
         (AsyncValue<TrainHome?> home) => home.value?.waiting.length ?? 0,
@@ -259,13 +266,18 @@ class _HomepageState extends ConsumerState<Homepage>
                     child: MediaQuery.removePadding(
                       context: context,
                       removeLeft: true,
-                      child: Scaffold(body: _places(place)),
+                      child: Scaffold(
+                        body: SkinPlaceTransition(
+                          place: place,
+                          child: _places(place),
+                        ),
+                      ),
                     ),
                   ),
                 ],
               )
             : Scaffold(
-                body: _places(place),
+                body: SkinPlaceTransition(place: place, child: _places(place)),
                 bottomNavigationBar: PlaceBar(
                   place: place,
                   onPlace: _go,

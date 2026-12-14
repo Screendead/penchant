@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show Brightness;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 
 import 'palette_names.dart';
@@ -125,53 +127,58 @@ void main() {
     );
   });
 
-  for (final (String theme, DialPalette p) in [
-    ('light', DialPalette.light),
-    ('dark', DialPalette.dark),
-  ]) {
-    test('$theme: every listed pair meets its minimum', () {
-      final Map<String, Color> palette = paletteByName(p);
-      final List<String> failures = <String>[];
-      for (final dynamic raw in _pairs) {
-        final Map<String, dynamic> pair = raw as Map<String, dynamic>;
-        final List<dynamic>? themes = pair['themes'] as List<dynamic>?;
-        if (themes != null && !themes.contains(theme)) {
+  for (final PenchantTheme penchant in PenchantTheme.all) {
+    for (final Brightness b in penchant.brightnesses) {
+      _checkPairs(penchant, b);
+    }
+  }
+}
+
+void _checkPairs(PenchantTheme penchant, Brightness b) {
+  final String theme = b.name;
+  final DialPalette p = penchant.palette(b);
+  test('${penchant.name} $theme: every listed pair meets its minimum', () {
+    final Map<String, Color> palette = paletteByName(p);
+    final List<String> failures = <String>[];
+    for (final dynamic raw in _pairs) {
+      final Map<String, dynamic> pair = raw as Map<String, dynamic>;
+      final List<dynamic>? themes = pair['themes'] as List<dynamic>?;
+      if (themes != null && !themes.contains(theme)) {
+        continue;
+      }
+      final bool perHabit = pair['per_habit'] == true;
+      for (final int? n in perHabit ? <int>[1, 2, 3, 4, 5] : <int?>[null]) {
+        List<String> sub(dynamic side) => <String>[
+          for (final String l in _layers(side))
+            n == null ? l : l.replaceAll('{n}', '$n'),
+        ];
+        final List<String> fg = sub(pair['fg']), bg = sub(pair['bg']);
+        final String name =
+            '${fg.join(' over ')} on ${bg.join(' over ')} '
+            '(${pair['purpose']})';
+        if (pair['kind'] == 'decoration') {
+          if (pair.containsKey('min')) {
+            failures.add('$name: a decoration has no minimum');
+          }
+          _flatten(<String>[...fg, ...bg], palette, rounded: true);
           continue;
         }
-        final bool perHabit = pair['per_habit'] == true;
-        for (final int? n in perHabit ? <int>[1, 2, 3, 4, 5] : <int?>[null]) {
-          List<String> sub(dynamic side) => <String>[
-            for (final String l in _layers(side))
-              n == null ? l : l.replaceAll('{n}', '$n'),
-          ];
-          final List<String> fg = sub(pair['fg']), bg = sub(pair['bg']);
-          final String name =
-              '${fg.join(' over ')} on ${bg.join(' over ')} '
-              '(${pair['purpose']})';
-          if (pair['kind'] == 'decoration') {
-            if (pair.containsKey('min')) {
-              failures.add('$name: a decoration has no minimum');
-            }
-            _flatten(<String>[...fg, ...bg], palette, rounded: true);
-            continue;
-          }
-          final double min = (pair['min'] as num).toDouble();
-          double worst = double.infinity;
-          for (final bool rounded in <bool>[false, true]) {
-            worst = math.min(
-              worst,
-              _ratio(
-                _flatten(<String>[...fg, ...bg], palette, rounded: rounded),
-                _flatten(bg, palette, rounded: rounded),
-              ),
-            );
-          }
-          if (worst < min) {
-            failures.add('$name: ${worst.toStringAsFixed(2)} < $min');
-          }
+        final double min = (pair['min'] as num).toDouble();
+        double worst = double.infinity;
+        for (final bool rounded in <bool>[false, true]) {
+          worst = math.min(
+            worst,
+            _ratio(
+              _flatten(<String>[...fg, ...bg], palette, rounded: rounded),
+              _flatten(bg, palette, rounded: rounded),
+            ),
+          );
+        }
+        if (worst < min) {
+          failures.add('$name: ${worst.toStringAsFixed(2)} < $min');
         }
       }
-      expect(failures, isEmpty);
-    });
-  }
+    }
+    expect(failures, isEmpty);
+  });
 }

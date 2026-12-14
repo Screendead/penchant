@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/sync_status.dart';
 
@@ -122,15 +124,21 @@ class DialCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(DialRadius.card),
-        boxShadow: DialShadows.card(theme.brightness),
-      ),
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: children),
+    return SkinChrome(
+      part: SkinPart.card,
+      radius: DialRadius.card,
+      onTap: true,
+      fill: theme.colorScheme.surfaceContainerLow,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(DialRadius.card),
+          boxShadow: DialShadows.card(theme.brightness),
+        ),
+        child: Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: children),
+        ),
       ),
     );
   }
@@ -166,7 +174,7 @@ class SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
       child: Row(
         children: <Widget>[
-          Expanded(child: Text(text, style: style)),
+          Expanded(child: Text(skinLabel(context, text), style: style)),
           if (trailing != null)
             Text(trailing!, style: style.copyWith(fontWeight: FontWeight.w500)),
         ],

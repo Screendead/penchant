@@ -91,6 +91,8 @@ Future<Nutrient?> askNutrient(
   isScrollControlled: true,
   useSafeArea: true,
   backgroundColor: Colors.transparent,
+  // The sheet inside draws its own frame; this clear host has none.
+  shape: const RoundedRectangleBorder(),
   builder: (BuildContext context) => TrainSheet(
     title: title,
     children: <Widget>[

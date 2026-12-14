@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +46,7 @@ import 'package:tracker/manage_data.dart';
 import 'package:tracker/providers/log_zone_provider.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/places_provider.dart';
+import 'package:tracker/providers/power_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder_settings.dart';
@@ -54,6 +56,8 @@ import 'package:tracker/settings.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/font_licence.dart';
 import 'package:tracker/design/page_transitions.dart';
+import 'package:tracker/design/themes.dart';
+import 'package:tracker/design/tokens.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/vice_activity_history_page.dart';
 import 'package:tracker/vice_form.dart';
@@ -64,6 +68,8 @@ import 'package:tracker/night_out/night_out.dart';
 import 'package:tracker/widget_bridge/widget_bridge.dart';
 import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/design/motion_binding.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
 import 'package:tracker/train/session_heart.dart';
@@ -136,23 +142,28 @@ Future<void> _flushInBackground({required bool diskCache}) async {
 void startApp() {
   unawaited(DeviceFiles().deleteLegacy());
   unawaited(
-    readAppLockChoice().then(
-      (bool locked) => runApp(
+    Future.wait(<Future<Object>>[readAppLockChoice(), readThemeChoice()]).then((
+      List<Object> saved,
+    ) {
+      final PenchantTheme theme = saved[1] as PenchantTheme;
+      runApp(
         ProviderScope(
           observers: const [ReportProviderErrors()],
           overrides: [
             ...keyServiceOverrides,
-            appLockSavedProvider.overrideWithValue(locked),
+            appLockSavedProvider.overrideWithValue(saved[0] as bool),
+            savedThemeProvider.overrideWithValue(theme),
           ],
-          // Every provider reaches Firebase when first read, and nothing reads
-          // one until MyApp builds, after Firebase has started.
-          child: const Bootstrap(
+          // Every provider reaches Firebase when first read, and nothing
+          // reads one until MyApp builds, after Firebase has started.
+          child: Bootstrap(
             initialize: initializeFirebase,
-            child: MyApp(),
+            theme: theme,
+            child: const MyApp(),
           ),
         ),
-      ),
-    ),
+      );
+    }),
   );
 }
 
@@ -297,6 +308,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen<bool>(pendingTrainOpenProvider, (_, _) => _openPendingTrain());
     ref.listen(quitWhenSyncedProvider, (_, _) {});
 
+    final PenchantTheme theme = ref.watch(themeChoiceProvider);
     return GestureDetector(
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       excludeFromSemantics: true,
@@ -304,9 +316,12 @@ class _MyAppState extends ConsumerState<MyApp> {
         navigatorKey: navigatorKey,
         scaffoldMessengerKey: messengerKey,
         title: 'Penchant',
-        theme: appTheme(Brightness.light),
-        darkTheme: appTheme(Brightness.dark),
+        theme: appTheme(Brightness.light, theme),
+        darkTheme: appTheme(Brightness.dark, theme),
         themeMode: ref.watch(appearanceProvider),
+        // A new theme cross-fades in, under its skin's switch-over if it
+        // has one.
+        themeAnimationDuration: DialMotion.fadeThrough,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: appLocales,
         localeListResolutionCallback: resolveAppLocale,
@@ -322,13 +337,22 @@ class _MyAppState extends ConsumerState<MyApp> {
         onGenerateRoute: generateRoute,
         builder: (BuildContext context, Widget? child) => KeyboardInsetClamp(
           child: ReduceMotionScope(
-            child: AppLockGate(
-              child: AppMenuBar(
-                onFind: user == null ? null : _openNoteSearch,
-                onPlace: user == null ? null : _showPlace,
-                child: rejectedWritesBuilder(
-                  context,
-                  RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              // For every screen with no app bar to say it (the shell).
+              value: statusBarStyle(Theme.of(context).brightness),
+              child: AppLockGate(
+                child: SkinHost(
+                  launch: true,
+                  budget:
+                      ref.watch(skinBudgetProvider).value ?? SkinBudget.normal,
+                  child: AppMenuBar(
+                    onFind: user == null ? null : _openNoteSearch,
+                    onPlace: user == null ? null : _showPlace,
+                    child: rejectedWritesBuilder(
+                      context,
+                      RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
+                    ),
+                  ),
                 ),
               ),
             ),

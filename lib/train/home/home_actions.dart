@@ -10,6 +10,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -263,6 +265,9 @@ class TrainActions {
       return;
     }
     if (!context.mounted) return;
+    if (outcome != SessionOutcome.skipped) {
+      SkinHost.mark(context, SkinOccasion.entrySaved);
+    }
     _sayIfEased(messenger, log);
     if (outcome == SessionOutcome.skipped) return;
     await openDebrief(log.id);

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 
 import 'palette_names.dart';
@@ -203,6 +204,42 @@ void main() {
     expect(DialMotion.landing.damping, 22);
   });
 
+  group('themes', () {
+    test('Paper is first and no id repeats', () {
+      expect(PenchantTheme.all.first, PenchantTheme.paper);
+      expect(
+        PenchantTheme.all.map((PenchantTheme t) => t.id).toSet().length,
+        PenchantTheme.all.length,
+      );
+    });
+
+    // A habit is the same colour whichever theme is on.
+    for (final PenchantTheme theme in PenchantTheme.all) {
+      for (final Brightness b in theme.brightnesses) {
+        test('${theme.name} ${b.name} keeps the habit colours\' hue', () {
+          final DialPalette p = theme.palette(b);
+          final DialPalette paper = PenchantTheme.paper.palette(b);
+          expect(p.brightness, b);
+          for (int i = 0; i < 5; i++) {
+            expect(
+              (HSLColor.fromColor(p.data[i]).hue -
+                      HSLColor.fromColor(paper.data[i]).hue)
+                  .abs(),
+              lessThan(8),
+              reason: '${theme.id} ${b.name} data${i + 1}',
+            );
+          }
+        });
+      }
+    }
+
+    test('an unknown theme id is Paper', () {
+      expect(PenchantTheme.byId('aurora'), PenchantTheme.paper);
+      expect(PenchantTheme.byId(null), PenchantTheme.paper);
+      expect(PenchantTheme.byId('midwinter'), PenchantTheme.midwinter);
+    });
+  });
+
   group('Train', () {
     final Map<String, dynamic> train = _json['train'] as Map<String, dynamic>;
 
@@ -259,24 +296,34 @@ void main() {
           expect(habits, isNot(contains(entry.value)), reason: entry.key);
         }
       });
+    }
 
-      test('the $name hues hold their contrast floors', () {
-        for (final TrainHue hue in palette.hues) {
-          for (final Color ground in <Color>[base.bg, base.surface]) {
-            expect(contrast(hue.fill, ground), greaterThanOrEqualTo(3));
+    for (final PenchantTheme theme in PenchantTheme.all) {
+      for (final Brightness b in theme.brightnesses) {
+        final String name = '${theme.name} ${b.name}';
+        final TrainPalette palette = theme.train(b);
+        final DialPalette base = theme.palette(b);
+        test('the $name hues hold their contrast floors', () {
+          for (final TrainHue hue in palette.hues) {
+            for (final Color ground in <Color>[base.bg, base.surface]) {
+              expect(contrast(hue.fill, ground), greaterThanOrEqualTo(3));
+            }
+            expect(
+              contrast(palette.onFill, hue.fill),
+              greaterThanOrEqualTo(4.5),
+            );
+            for (final Color ground in <Color>[
+              base.bg,
+              base.surface,
+              base.surface2,
+              hue.wash,
+            ]) {
+              expect(contrast(hue.ink, ground), greaterThanOrEqualTo(4.5));
+            }
+            expect(contrast(base.text, hue.wash), greaterThanOrEqualTo(4.5));
           }
-          expect(contrast(palette.onFill, hue.fill), greaterThanOrEqualTo(4.5));
-          for (final Color ground in <Color>[
-            base.bg,
-            base.surface,
-            base.surface2,
-            hue.wash,
-          ]) {
-            expect(contrast(hue.ink, ground), greaterThanOrEqualTo(4.5));
-          }
-          expect(contrast(base.text, hue.wash), greaterThanOrEqualTo(4.5));
-        }
-      });
+        });
+      }
     }
 
     test('numerals, the eyebrow and durations match tokens.json', () {
