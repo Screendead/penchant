@@ -211,14 +211,17 @@ class IcicleRow {
   // [fall] px, fading. Returns null while nothing drips.
   ({int index, double age})? dripAt(
     double seconds, {
-    double period = 6,
-    double chance = 0.45,
+    double period = 11,
+    double chance = 0.3,
   }) {
     if (count == 0) return null;
-    final int slot = (seconds / period).floor();
+    // Each row keeps its own clock, so neighbours never drip together.
+    final double local = seconds + (seed % 97) * 1.37;
+    final int slot = (local / period).floor();
     if (iceHash(seed, slot * 3 + 1) > chance) return null;
-    final double start = slot * period + iceHash(seed, slot * 3 + 2) * 2.5;
-    final double age = seconds - start;
+    final double start =
+        slot * period + iceHash(seed, slot * 3 + 2) * (period - dripLife);
+    final double age = local - start;
     if (age < 0 || age > dripLife) return null;
     // Pick among the longest icicles, without allocating.
     final double pick = iceHash(seed, slot * 3 + 3);

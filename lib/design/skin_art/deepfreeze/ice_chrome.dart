@@ -131,7 +131,7 @@ class IceLogGem {
         sh,
       );
     }
-    final drip = icicles.dripAt(seconds, period: 8);
+    final drip = icicles.dripAt(seconds, period: 13);
     if (drip != null) icicles.paintDrip(canvas, tones, drip);
   }
 

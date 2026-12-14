@@ -50,22 +50,32 @@ void main() {
 
     if (_wants('press')) {
       for (final _Mock m in mocks) {
-        // Light: the filled button; dark: a card, where the fracture has
-        // room to show.
-        final IceControl k = m.t.dark ? m.card2 : m.filled;
-        final Offset touch = m.t.dark
-            ? const Offset(122, 548)
-            : const Offset(146, 628);
-        final IcePress press = IcePress(bounds: k.rrect, touch: touch, seed: 5);
-        const Rect crop = Rect.fromLTWH(0, 470, 390, 330);
-        for (int i = 0; i < 60; i++) {
-          final double s = i / 60;
-          await _frame(tester, 'press_${m.name}/f${_n(i)}', crop.size, (
-            Canvas c,
-          ) {
-            c.translate(-crop.left, -crop.top);
-            m.today(c, seconds: 3.5, press: (k, press, s));
-          });
+        // Both grounds in each brightness: the filled button, and a card,
+        // where the fracture has room to show.
+        for (final (String kind, IceControl k, Offset touch)
+            in <(String, IceControl, Offset)>[
+              ('filled', m.filled, const Offset(146, 628)),
+              ('card', m.card2, const Offset(122, 548)),
+            ]) {
+          final IcePress press = IcePress(
+            bounds: k.rrect,
+            touch: touch,
+            seed: 5,
+            deep: k.style == IceSlabStyle.filled,
+          );
+          const Rect crop = Rect.fromLTWH(0, 470, 390, 330);
+          for (int i = 0; i < 60; i++) {
+            final double s = i / 60;
+            await _frame(
+              tester,
+              'press_${kind}_${m.name}/f${_n(i)}',
+              crop.size,
+              (Canvas c) {
+                c.translate(-crop.left, -crop.top);
+                m.today(c, seconds: 3.5, press: (k, press, s));
+              },
+            );
+          }
         }
       }
     }
@@ -479,14 +489,7 @@ class _Mock {
     });
     _placeBar(c, seconds, frost);
     if (press != null) {
-      press.$2.paintParticles(
-        c,
-        t,
-        press.$3,
-        fill: press.$1.style == IceSlabStyle.filled
-            ? iceAlpha(Color.lerp(t.deepBottom, t.deepTop, 0.4)!, 0.62)
-            : null,
-      );
+      press.$2.paintParticles(c, t, press.$3);
     }
     veil.paint(c, t);
   }

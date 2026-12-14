@@ -161,8 +161,11 @@ class IceFracture {
     double t, {
     double opacity = 1,
     double widthScale = 1,
+    Color? core,
+    Color? shade,
   }) {
     if (t <= 0 || opacity <= 0) return;
+    final bool glow = shade == null ? tones.dark : false;
     final double front = reach * 1.05 * iceEaseOut(iceClamp01(t));
     final Paint p = Paint()
       ..style = PaintingStyle.stroke
@@ -172,8 +175,8 @@ class IceFracture {
     canvas.clipRRect(bounds);
     for (int pass = 0; pass < 2; pass++) {
       p.color = pass == 0
-          ? iceAlpha(tones.crackShade, opacity)
-          : iceAlpha(tones.crack, opacity);
+          ? iceAlpha(shade ?? tones.crackShade, opacity)
+          : iceAlpha(core ?? tones.crack, opacity);
       for (int i = 0; i < _lines.length; i += 7) {
         final double d0 = _lines[i + 4];
         if (d0 >= front) continue;
@@ -186,8 +189,8 @@ class IceFracture {
         if (pass == 0) {
           // Light mode: the dark face beside the bright crack; dark mode: a
           // glow round it.
-          p.strokeWidth = tones.dark ? w * 3.2 : w + 0.9;
-          final double off = tones.dark ? 0 : 0.7;
+          p.strokeWidth = glow ? w * 3.2 : w + 0.9;
+          final double off = glow ? 0 : 0.7;
           canvas.drawLine(
             Offset(x0 + off, y0 + off),
             Offset(x1 + off, y1 + off),
@@ -345,17 +348,24 @@ class IceShard {
 // shatters into shards that fall and spin with glints, and frost creeps back
 // over the bare ice. All of it is a function of seconds since the press.
 class IcePress {
-  IcePress({required RRect bounds, required Offset touch, int seed = 1})
-    : fracture = IceFracture(
-        bounds: bounds,
-        touch: touch,
-        seed: seed,
-        rays: (7 + bounds.width / 60).round().clamp(8, 13),
-        rings: (bounds.outerRect.longestSide / 45).round().clamp(4, 7),
-      ),
-      _dust = _makeDust(touch, seed);
+  IcePress({
+    required RRect bounds,
+    required Offset touch,
+    int seed = 1,
+    this.deep = false,
+  }) : fracture = IceFracture(
+         bounds: bounds,
+         touch: touch,
+         seed: seed,
+         rays: (7 + bounds.width / 60).round().clamp(8, 13),
+         rings: (bounds.outerRect.longestSide / 45).round().clamp(4, 7),
+       ),
+       _dust = _makeDust(touch, seed);
 
   final IceFracture fracture;
+  // Glacier ice (the filled button, the Log gem): its cracks and shards take
+  // the slab's own colour, which is dark by day and pale by night.
+  final bool deep;
   final Float32List _dust;
   final Float32List _dustPts = Float32List(_dustCount * 2);
 
@@ -405,18 +415,22 @@ class IcePress {
         canvas,
         t,
         crack,
-        opacity: 1,
         widthScale: 1 + 0.25 * hold,
+        // Pale glacier ice by night cracks dark, with a bright face beside.
+        core: deep && t.dark ? const Color(0xFF0E3A57) : null,
+        shade: deep && t.dark ? const Color(0xCCFFFFFF) : null,
       );
     }
     fracture.paintImpact(canvas, t, iceSpan(s, 0, 0.22));
   }
 
   // The particle layer: shards and a puff of ice dust, free of the control.
-  void paintParticles(Canvas canvas, IceTones t, double s, {Color? fill}) {
+  void paintParticles(Canvas canvas, IceTones t, double s) {
     if (s >= shatterAt) {
       final double age = s - shatterAt;
-      final Color f = fill ?? t.shard;
+      final Color f = deep
+          ? iceAlpha(Color.lerp(t.deepBottom, t.deepTop, 0.4)!, 0.62)
+          : t.shard;
       for (final IceShard shard in fracture.shards) {
         shard.paint(canvas, t, age, fill: f);
       }
