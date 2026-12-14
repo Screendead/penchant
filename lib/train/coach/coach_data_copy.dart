@@ -19,8 +19,23 @@ const int copiedMessages = 40;
 const int copiedMealDays = 3;
 
 /// The undo record's fields that hold food; any other is about training,
-/// memory or habits.
-const Set<String> _foodChanges = <String>{'foods', 'meals', 'album'};
+/// memory or habits, and the album's names photo documents.
+const Set<String> _foodChanges = <String>{'foods', 'meals'};
+
+/// Actions whose words name a habit and its amount, a weight, the coach's
+/// memory, a body answer or a retest.
+const Set<String> _wordless = <String>{
+  'log_habit',
+  'log_weight',
+  'remember',
+  'forget',
+  'ask_intake',
+  'mark_stale',
+  'record_retest',
+};
+
+/// What a food or meal item counts as names habits and their entries.
+const String _countsLeftOut = 'left out (habit links)';
 
 /// Everything the copy holds, read on the device. A null list is a section
 /// that would not load, which the text says rather than show it empty.
@@ -75,7 +90,7 @@ String _when(DateTime t) {
 
 String _day(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
 
-String _json(Object? v) => jsonEncode(v);
+String _json(Object? v) => jsonEncode(_uncounted(v));
 
 String _photo(String doc, Map<String, AlbumPhoto> byDoc) {
   final AlbumPhoto? p = byDoc[doc];
@@ -87,8 +102,7 @@ String _photo(String doc, Map<String, AlbumPhoto> byDoc) {
 
 Map<String, Object?> _outcome(ActionOutcome o) {
   final Map<String, Object?> m = o.toJson()..remove('matched');
-  // A habit's outcome words name the habit and its amount.
-  if (o.type.contains('habit')) {
+  if (_wordless.contains(o.type)) {
     m
       ..remove('summary')
       ..remove('what')
@@ -115,6 +129,17 @@ Map<String, Object?>? _stored(UndoRecord u) {
       },
   };
 }
+
+Object? _uncounted(Object? v) => switch (v) {
+  final Map<String, Object?> m => <String, Object?>{
+    for (final MapEntry<String, Object?> e in m.entries)
+      e.key: e.key == 'counts' && e.value != null
+          ? _countsLeftOut
+          : _uncounted(e.value),
+  },
+  final List<Object?> l => <Object?>[for (final Object? x in l) _uncounted(x)],
+  _ => v,
+};
 
 Map<String, Object?> _meal(LoggedMeal m) => <String, Object?>{
   'id': ?m.id,
@@ -144,7 +169,7 @@ void _section(StringBuffer out, String heading) {
     ..writeln('## $heading');
 }
 
-const String _unavailable = '(would not load on this device)';
+const String _unavailable = '(not loaded on this device)';
 
 /// The copy, as plain text with one JSON object per line where structure
 /// matters.

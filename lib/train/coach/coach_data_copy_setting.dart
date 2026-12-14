@@ -123,12 +123,12 @@ class _CopyRow extends ConsumerWidget {
     );
     final AsyncValue<List<LoggedMealPlan>> plans = ref.watch(mealPlansProvider);
     final AsyncValue<PackageInfo> info = ref.watch(packageInfoProvider);
+    // The kitchen and plans never load while the household's key will not
+    // open here, so they do not hold the row: the copy says they did not.
     final bool loading = <AsyncValue<Object?>>[
       state,
       messages,
       meals,
-      kitchen,
-      plans,
     ].any((AsyncValue<Object?> v) => v.isLoading && !v.hasValue);
 
     Future<void> copy() async {

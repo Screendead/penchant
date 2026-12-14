@@ -6,6 +6,7 @@ import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/coach_data_copy.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/messages.dart';
+import 'package:tracker/train/food/counts.dart';
 import 'package:tracker/train/food/food.dart';
 import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/nutrients.dart';
@@ -27,6 +28,10 @@ void main() {
       }),
       source: FoodSource.estimate,
       at: at,
+      counts: const FoodCounts(
+        size: 100,
+        habits: <HabitAmount>[HabitAmount('habitDocSecret', 1)],
+      ),
     );
     final LoggedMeal lunch = LoggedMeal(
       MealEntry(
@@ -67,6 +72,11 @@ void main() {
                 undo: 'u1',
                 meal: 'meal1',
               ),
+              const ActionOutcome(
+                type: 'log_weight',
+                applied: true,
+                summary: 'Logged 81.4 kg',
+              ),
               ActionOutcome(
                 type: 'log_habit',
                 applied: true,
@@ -103,6 +113,11 @@ void main() {
             changes: <String, Object?>{
               'foods': <String, Object?>{
                 'add': <Object?>[chilli.toJson()],
+              },
+              'album': <String, Object?>{
+                'add': <Object?>[
+                  <String, Object?>{'id': 'f3', 'doc': 'photoDocSecret'},
+                ],
               },
               'memory': <String, Object?>{
                 'add': <Object?>['Journal secret about sleep'],
@@ -178,6 +193,8 @@ void main() {
       'photoDocSecret',
       'Lager',
       'Journal secret',
+      'habitDocSecret',
+      '81.4',
     ]) {
       expect(text, isNot(contains(kept)));
     }

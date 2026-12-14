@@ -620,10 +620,10 @@ composer. The prompt's voice is checked by reading `functions/tools/coach-talk-t
 default and kept on this device only (shared_preferences `coachDataCopy`); while on, a row puts on the clipboard, as
 plain text, what the developer needs to see what the coach did with food: the app version, the caps sent, the last 40
 chat messages with each action's outcome, the food its undo record changed and the meal it wrote (the coach's tool
-inputs themselves are not stored anywhere), photos as album id, kind and note only, every saved food, the last 3 days'
-meals, the kitchen (the household's while in one) and this and next week's meal plans with members as `you` and
+inputs themselves are not stored on the device), photos as album id, kind and note only, every saved food, the last
+3 days' meals (what a food or item counts as, which links habits and entries, reads "left out"), the kitchen (the household's while in one) and this and next week's meal plans with members as `you` and
 `partner`. It holds no journal entry, habit or habit entry, Health or body answer, training log, other member's
-summary, uid or key. It reads only through the providers the screens watch, and nothing leaves the device except by
+summary, uid or key; the outcome words of habit, weight, memory, intake and retest actions are dropped. It reads only through the providers the screens watch, and nothing leaves the device except by
 the person's own paste.
 
 **Photos in the chat** (`lib/train/photos/`, `docs/fitness/coach-food-photos.md`,
