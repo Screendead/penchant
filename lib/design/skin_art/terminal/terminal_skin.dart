@@ -13,6 +13,8 @@ import 'package:tracker/design/skin_art/terminal/press.dart';
 import 'package:tracker/design/skin_art/terminal/term_text.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_palette.dart';
 import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 
 // Terminal: a CRT. Controls are bracketed commands that invert and tear when
@@ -44,6 +46,7 @@ class TerminalSkin extends Skin {
     SkinPart.logButton,
     SkinPart.sheet,
     SkinPart.pill,
+    SkinPart.chip,
     SkinPart.dial,
   };
 
@@ -63,6 +66,13 @@ class TerminalSkin extends Skin {
   // The primary command's cursor blinks.
   @override
   bool animates(SkinPart part) => _filled(part);
+
+  // A pane draws its frame in when it first appears, a cursor at the head.
+  @override
+  Duration appearSpan(SkinPart part) =>
+      part == SkinPart.card || part == SkinPart.tile
+      ? const Duration(milliseconds: 240)
+      : Duration.zero;
 
   @override
   SkinHaptic haptic(SkinPart part) => SkinHaptic.selection;
@@ -88,13 +98,18 @@ class TerminalSkin extends Skin {
   PageTransitionsBuilder get pageTransitions => const _TypeIn();
 
   @override
-  Duration get placeSwitchDuration => const Duration(milliseconds: 50);
+  Duration get placeSwitchDuration => const Duration(milliseconds: 60);
 
-  // A hard cut with one torn frame between.
+  // A hard cut with one torn frame between: the old place, a frame of it
+  // torn over the new, then the new.
   @override
-  SkinPlaceSwitch get placeSwitch =>
-      (BuildContext context, Animation<double> t, Widget child) =>
-          _Tear(t: t, child: child);
+  SkinPlaceReveal get placeReveal =>
+      (
+        BuildContext context,
+        Animation<double> t,
+        Widget incoming,
+        ui.Image outgoing,
+      ) => _Reveal(t: t, incoming: incoming, outgoing: outgoing);
 
   // Cards and sheets are square panes: the corners the app rounds are
   // filled back in behind it.
@@ -138,6 +153,16 @@ class TerminalSkin extends Skin {
         _squareOff(canvas, s, s.palette.surface);
       case SkinPart.trainOutline:
         _squareOff(canvas, s, s.palette.bg);
+      case SkinPart.chip:
+        // A chip is a command too: square, bracketed, a block when chosen.
+        _squareOff(
+          canvas,
+          s,
+          s.selected ? s.palette.accent : s.palette.surface,
+        );
+        if (!s.selected) {
+          _brackets(canvas, termSnap(s.rect).deflate(3), s, filled: false);
+        }
       default:
     }
     switch (s.part) {
@@ -158,6 +183,8 @@ class TerminalSkin extends Skin {
         }
       case SkinPart.outlinedButton || SkinPart.trainOutline:
         _brackets(canvas, r, s, filled: false);
+      case SkinPart.card || SkinPart.tile when s.sinceShown < 0.24:
+        _traceFrame(canvas, r, s.sinceShown / 0.24);
       case SkinPart.card:
         paintTermPane(
           canvas,
@@ -213,6 +240,34 @@ class TerminalSkin extends Skin {
       ),
     );
     canvas.drawPath(band, Paint()..color = color);
+  }
+
+  // The frame written round the pane, [p] of the way.
+  static void _traceFrame(Canvas canvas, Rect r, double p) {
+    final double w = r.width, h = r.height;
+    double left = 2 * (w + h) * Curves.easeOut.transform(p);
+    final Paint line = Paint()..color = _ink.phosphor.withValues(alpha: 0.7);
+    Offset head = r.topLeft;
+    for (final (Offset from, Offset dir, double len)
+        in <(Offset, Offset, double)>[
+          (r.topLeft, const Offset(1, 0), w),
+          (r.topRight - const Offset(1, 0), const Offset(0, 1), h),
+          (r.bottomRight - const Offset(0, 1), const Offset(-1, 0), w),
+          (r.bottomLeft, const Offset(0, -1), h),
+        ]) {
+      final double run = math.min(left, len);
+      if (run <= 0) {
+        break;
+      }
+      final Offset to = from + dir * run;
+      canvas.drawRect(Rect.fromPoints(from, to + const Offset(1, 1)), line);
+      head = to;
+      left -= run;
+    }
+    canvas.drawRect(
+      Rect.fromCenter(center: head, width: 6, height: 10),
+      Paint()..color = _ink.hot,
+    );
   }
 
   static Rect _windowRect(Rect r) => Rect.fromCenter(
@@ -347,7 +402,9 @@ class TerminalSkin extends Skin {
     final math.Random rnd = fx.random;
     final Rect rect = press.rect;
     final bool small =
-        press.part == SkinPart.placeButton || press.part == SkinPart.pill;
+        press.part == SkinPart.placeButton ||
+        press.part == SkinPart.pill ||
+        press.part == SkinPart.chip;
     final double perimeter = 2 * (rect.width + rect.height);
     final int count = small ? 8 : (perimeter / 12).round().clamp(14, 36);
     for (int i = 0; i < count; i++) {
@@ -430,7 +487,8 @@ class TerminalSkin extends Skin {
     }
     // A spray of bits off the committed line's [ ok ].
     final math.Random rnd = fx.random;
-    final Offset ok = Offset(fx.screen.width - 40, fx.screen.height - 118);
+    final Offset ok =
+        fx.where.origin ?? Offset(fx.screen.width - 40, fx.screen.height - 118);
     for (int i = 0; i < 14; i++) {
       final double a = -math.pi / 2 + (rnd.nextDouble() - 0.5) * 2.2;
       fx.emit(
@@ -441,7 +499,7 @@ class TerminalSkin extends Skin {
         size: 8 + rnd.nextDouble() * 4,
         life: 0.5 + rnd.nextDouble() * 0.5,
         drag: 3,
-        delay: 0.55,
+        delay: fx.where.origin == null ? 0.55 : 0,
       );
     }
   }
@@ -454,9 +512,59 @@ class TerminalSkin extends Skin {
   };
 
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) =>
-      _scope(canvas, disc);
+  bool get animatesDial => true;
+
+  @override
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) => _scope(canvas, disc, still ? null : time);
+
+  // The beam crossing a bead lights a square ring round it that opens and
+  // fades: under the bead, which stays the app's own.
+  @override
+  bool paintBead(
+    Canvas canvas,
+    Offset centre,
+    double angle,
+    double radius,
+    HabitMark mark,
+    DialColors colors, {
+    double time = 0,
+    bool still = false,
+  }) {
+    if (still) {
+      return false;
+    }
+    final double since =
+        ((_beamAngle(time) - angle) % (2 * math.pi)) /
+        (2 * math.pi) *
+        _sweepPeriod;
+    if (since < 1.4) {
+      final double u = since / 1.4;
+      final double side = radius * 2 + 4 + 16 * u;
+      canvas.drawRect(
+        Rect.fromCenter(center: centre, width: side, height: side),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = colors.habit(mark).withValues(alpha: 0.8 * (1 - u)),
+      );
+    }
+    return false;
+  }
 }
+
+const double _sweepPeriod = 60;
+
+// The beam in canvas radians (0 along +x, clockwise), turning once a minute
+// from the top; held at two o'clock when still.
+double _beamAngle(double? time) => time == null
+    ? -math.pi / 2 + math.pi / 3
+    : (time % _sweepPeriod) / _sweepPeriod * 2 * math.pi - math.pi / 2;
 
 // The Log button: the disc in phosphor cells, recorded once per size.
 final Map<int, ui.Picture> _discs = <int, ui.Picture>{};
@@ -493,90 +601,89 @@ void _statusLine(Canvas canvas, Rect r) {
 
 // The dial as a scope: range rings and a crosshair in dots, the afterglow
 // of a sweep, and the beam, recorded once per size.
-final Map<int, ui.Picture> _scopes = <int, ui.Picture>{};
+final Map<int, _Scope> _scopes = <int, _Scope>{};
 
-void _scope(Canvas canvas, Rect disc) {
+void _scope(Canvas canvas, Rect disc, double? time) {
   final double radius = disc.width / 2;
+  final _Scope scope = _scopes.putIfAbsent(
+    radius.round(),
+    () => _Scope(radius),
+  );
   canvas.save();
   canvas.translate(disc.center.dx, disc.center.dy);
-  canvas.drawPicture(
-    _scopes.putIfAbsent(radius.round(), () {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      _recordScope(Canvas(rec), radius);
-      return rec.endRecording();
-    }),
-  );
+  canvas.drawPicture(scope.rings);
+  canvas.rotate(_beamAngle(time));
+  canvas.drawPath(scope.wedge, scope.glow);
+  canvas.drawLine(Offset.zero, Offset(radius, 0), scope.beamGlow);
+  canvas.drawLine(Offset.zero, Offset(radius, 0), scope.beam);
   canvas.restore();
 }
 
-void _recordScope(Canvas c, double radius) {
-  final Paint dot = Paint()..color = _ink.phosphor.withValues(alpha: 0.22);
-  for (final double f in <double>[0.36, 0.68]) {
-    final double rr = radius * f;
-    final int steps = (2 * math.pi * rr / 5).floor();
-    for (int i = 0; i < steps; i++) {
-      final double a = i / steps * 2 * math.pi;
-      c.drawRect(
-        Rect.fromCenter(
-          center: Offset(math.cos(a), math.sin(a)) * rr,
-          width: 1.2,
-          height: 1.2,
-        ),
-        dot,
-      );
+// Range rings and a crosshair in dots, recorded once; the sweep's
+// afterglow trails anticlockwise behind a beam along +x.
+class _Scope {
+  _Scope(double radius)
+    : rings = _rings(radius),
+      wedge = Path()
+        ..moveTo(0, 0)
+        ..lineTo(radius, 0)
+        ..arcTo(
+          Rect.fromCircle(center: Offset.zero, radius: radius),
+          0,
+          -_trail,
+          false,
+        )
+        ..close();
+
+  static const double _trail = math.pi * 0.42;
+
+  final ui.Picture rings;
+  final Path wedge;
+  final Paint glow = Paint()
+    ..shader = ui.Gradient.sweep(
+      Offset.zero,
+      <Color>[
+        _ink.phosphor.withValues(alpha: 0),
+        _ink.phosphor.withValues(alpha: 0.05),
+        _ink.phosphor.withValues(alpha: 0.3),
+      ],
+      const <double>[0, 0.6, 1],
+      TileMode.clamp,
+      2 * math.pi - _trail,
+      2 * math.pi,
+    );
+  final Paint beamGlow = Paint()
+    ..strokeWidth = 5
+    ..color = _ink.phosphor.withValues(alpha: 0.18);
+  final Paint beam = Paint()
+    ..strokeWidth = 1.4
+    ..color = _ink.hot.withValues(alpha: 0.9);
+
+  static ui.Picture _rings(double radius) {
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    final Canvas c = Canvas(rec);
+    final Paint dot = Paint()..color = _ink.phosphor.withValues(alpha: 0.22);
+    for (final double f in <double>[0.36, 0.68]) {
+      final double rr = radius * f;
+      final int steps = (2 * math.pi * rr / 5).floor();
+      for (int i = 0; i < steps; i++) {
+        final double a = i / steps * 2 * math.pi;
+        c.drawRect(
+          Rect.fromCenter(
+            center: Offset(math.cos(a), math.sin(a)) * rr,
+            width: 1.2,
+            height: 1.2,
+          ),
+          dot,
+        );
+      }
     }
+    for (double d = -radius; d <= radius; d += 5) {
+      c.drawRect(Rect.fromLTWH(d, -0.6, 1.2, 1.2), dot);
+      c.drawRect(Rect.fromLTWH(-0.6, d, 1.2, 1.2), dot);
+    }
+    return rec.endRecording();
   }
-  for (double d = -radius; d <= radius; d += 5) {
-    c.drawRect(Rect.fromLTWH(d, -0.6, 1.2, 1.2), dot);
-    c.drawRect(Rect.fromLTWH(-0.6, d, 1.2, 1.2), dot);
-  }
-  // The sweep's afterglow, trailing anticlockwise from a beam held at two
-  // o'clock on the scope.
-  const double trail = math.pi * 0.42;
-  const double beam = -math.pi / 2 + math.pi / 3;
-  c.save();
-  c.rotate(beam);
-  final Path wedge = Path()
-    ..moveTo(0, 0)
-    ..lineTo(radius, 0)
-    ..arcTo(
-      Rect.fromCircle(center: Offset.zero, radius: radius),
-      0,
-      -trail,
-      false,
-    )
-    ..close();
-  c.drawPath(
-    wedge,
-    Paint()
-      ..shader = ui.Gradient.sweep(
-        Offset.zero,
-        <Color>[
-          _ink.phosphor.withValues(alpha: 0),
-          _ink.phosphor.withValues(alpha: 0.05),
-          _ink.phosphor.withValues(alpha: 0.3),
-        ],
-        const <double>[0, 0.6, 1],
-        TileMode.clamp,
-        2 * math.pi - trail,
-        2 * math.pi,
-      ),
-  );
-  c.drawLine(
-    Offset.zero,
-    Offset(radius, 0),
-    Paint()
-      ..strokeWidth = 5
-      ..color = _ink.phosphor.withValues(alpha: 0.18),
-  );
-  c.drawLine(
-    Offset.zero,
-    Offset(radius, 0),
-    Paint()
-      ..strokeWidth = 1.4
-      ..color = _ink.hot.withValues(alpha: 0.9),
-  );
-  c.restore();
 }
 
 // The ground: the tube, its bloom and the glyph rain.
@@ -734,48 +841,94 @@ class _CursorPainter extends CustomPainter {
   bool shouldRepaint(_CursorPainter old) => old.p != p;
 }
 
-// The place switch's torn frame: the new place jolted sideways, with bands
-// of it inverted.
-class _Tear extends AnimatedWidget {
-  const _Tear({required this.t, required this.child}) : super(listenable: t);
+// The place switch: the old place's picture, then one torn frame, then
+// the new place alone. The new place is always in the tree, under it.
+class _Reveal extends AnimatedWidget {
+  const _Reveal({
+    required this.t,
+    required this.incoming,
+    required this.outgoing,
+  }) : super(listenable: t);
 
   final Animation<double> t;
-  final Widget child;
+  final Widget incoming;
+  final ui.Image outgoing;
 
   @override
-  Widget build(BuildContext context) {
-    final double v = t.value;
-    final bool torn = v > 0 && v < 0.67;
-    return CustomPaint(
-      foregroundPainter: torn ? _TearPainter((v * 3).floor()) : null,
-      child: Transform.translate(offset: Offset(torn ? 6 : 0, 0), child: child),
-    );
-  }
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: <Widget>[
+      incoming,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: CustomPaint(painter: _RevealPainter(t.value, outgoing)),
+        ),
+      ),
+    ],
+  );
 }
 
-class _TearPainter extends CustomPainter {
-  _TearPainter(this.frame);
-  final int frame;
+class _RevealPainter extends CustomPainter {
+  _RevealPainter(this.v, this.outgoing);
+  final double v;
+  final ui.Image outgoing;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final math.Random rnd = math.Random(frame + 3);
+    if (v >= 0.67) {
+      return;
+    }
+    final Rect src = Rect.fromLTWH(
+      0,
+      0,
+      outgoing.width.toDouble(),
+      outgoing.height.toDouble(),
+    );
+    final Paint image = Paint()..filterQuality = FilterQuality.low;
+    if (v < 0.34) {
+      canvas.drawImageRect(outgoing, src, Offset.zero & size, image);
+      return;
+    }
+    // Bands of the old place left behind, thrown sideways.
+    final math.Random rnd = math.Random(5);
+    final double k = outgoing.height / size.height;
+    for (int i = 0; i < 5; i++) {
+      final double y = rnd.nextDouble() * size.height;
+      final double h = 6 + rnd.nextDouble() * 50;
+      final double dx = (rnd.nextDouble() - 0.5) * 70;
+      canvas.drawImageRect(
+        outgoing,
+        Rect.fromLTWH(0, y * k, src.width, h * k),
+        Rect.fromLTWH(dx, y, size.width, h),
+        image,
+      );
+    }
     final Paint invert = Paint()
       ..blendMode = BlendMode.difference
       ..color = _ink.phosphor;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 4; i++) {
       final double y = rnd.nextDouble() * size.height;
-      final double h = 2 + rnd.nextDouble() * 22;
-      final double dx = (rnd.nextDouble() - 0.5) * 80;
-      canvas.drawRect(Rect.fromLTWH(dx, y, size.width, h), invert);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          (rnd.nextDouble() - 0.5) * 60,
+          y,
+          size.width,
+          2 + rnd.nextDouble() * 14,
+        ),
+        invert,
+      );
     }
-    final Paint gun = Paint()..blendMode = BlendMode.plus;
-    gun.color = _ink.red.withValues(alpha: 0.12);
-    canvas.drawRect(Offset.zero & size, gun);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..color = _ink.red.withValues(alpha: 0.1),
+    );
   }
 
   @override
-  bool shouldRepaint(_TearPainter old) => old.frame != frame;
+  bool shouldRepaint(_RevealPainter old) =>
+      old.v != v || !identical(old.outgoing, outgoing);
 }
 
 // Launch: the boot log, then the beam wipes down onto the app.
