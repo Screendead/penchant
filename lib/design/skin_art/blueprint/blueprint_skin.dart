@@ -83,6 +83,10 @@ class BlueprintSkin extends Skin {
   @override
   EdgeInsets get placeBarRoom => const EdgeInsets.only(top: 15);
 
+  // Button and section labels lettered in capitals, as on a drawing.
+  @override
+  SkinType get type => const SkinType(upperCaseLabels: true);
+
   @override
   SkinHaptic haptic(SkinPart part) => SkinHaptic.selection;
 
