@@ -458,7 +458,7 @@ class _SettingsState extends ConsumerState<Settings> {
                   ? null
                   : Text(
                       version,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: DialFonts.mono,
                         fontFeatures: DialFonts.tabular,
                       ),
