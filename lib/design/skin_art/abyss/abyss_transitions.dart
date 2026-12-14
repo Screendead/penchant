@@ -122,7 +122,7 @@ abstract final class AbyssTransitions {
   // incoming one glides in from the side it lies on, as a curtain of
   // plankton lights up across the screen in the same direction. -----------
 
-  static const Duration placeDuration = Duration(milliseconds: 520);
+  static const Duration placeDuration = Duration(milliseconds: 640);
 
   // [dir] is +1 when the new place lies to the right, -1 to the left.
   static AbyssScreenPose placeOld(double p, Size size, int dir) {
@@ -136,16 +136,26 @@ abstract final class AbyssTransitions {
     );
   }
 
+  // The place arriving rises from below as it clears the murk; a crest of
+  // light (placeRipple) crosses it on the way.
   static AbyssScreenPose placeNew(double p, Size size, int dir) {
-    final double q = phaseIn(p, 0.34, 1);
+    final double q = phaseIn(p, 0.2, 1);
     final double e = easeOutCubic(q);
     return (
-      dx: dir * 32 * (1 - e),
-      dy: 10 * (1 - e),
+      dx: 0,
+      dy: math.min(64, size.height * 0.07) * (1 - e),
       scale: 1,
-      opacity: smoothstep(0, 0.5, q),
-      dim: 0,
+      opacity: smoothstep(0, 0.4, q),
+      dim: 0.5 * (1 - smoothstep(0, 0.6, q)),
     );
+  }
+
+  // The crest crossing a rising place, bottom to top.
+  static void placeRipple(Canvas canvas, Size size, double p) {
+    final double q = phaseIn(p, 0.2, 1);
+    if (q <= 0 || q >= 1) return;
+    final double y = size.height * (1.04 - 1.14 * easeInOutSine(q));
+    _crestLine(canvas, size.width, y, q * 9, math.sin(math.pi * q), 1);
   }
 
   static void placeSweep(Canvas canvas, Size size, double p, int dir) {
