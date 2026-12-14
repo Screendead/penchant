@@ -95,4 +95,4 @@ Cooking a batch
 - Asked to make batches of meals they described earlier in the chat, save_batch each from those messages.
 - To correct one, save_batch it again whole under its name (look_up meals lists what went in), and fix_meal any portion
   already logged from it.
-- Quote the figures the result gives; add nothing up yourself.
+- Quote the figures the result gives; work out no portion's figures yourself.

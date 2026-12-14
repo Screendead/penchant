@@ -617,7 +617,7 @@ test('validInput takes a Train 2 request and holds its new keys to the contract'
   const bad = [
     (r) => { delete r.live.breach; },
     (r) => { r.caps = ['Train 2']; },
-    (r) => { r.caps = Array(9).fill('x'); },
+    (r) => { r.caps = Array(13).fill('x'); },
     (r) => { r.profile.loads.db = [10, 5]; },
     (r) => { r.profile.loads.bar = [20]; },
     (r) => { r.menu[0].load = 'cable'; },
@@ -1545,4 +1545,48 @@ test('a week of meals with a child runs at effort low; the refusal lists every f
   milky.avoid = ['milk'];
   milky.days[0].meals.find((m) => m.leftover == null).ingredients.push({ name: 'Coconut milk', amount: 200, unit: 'ml' });
   assert.match(kitchenRefusal(milky, new Date(Date.UTC(2026, 11, 13)), asked)[1], /Coconut milk on .* holds "milk": .* the one avoid term "cow's milk"/);
+});
+
+// ------------------------------------------------- a cooked batch (train10)
+
+const T10 = [...T9, 'train10'];
+const chilli = {
+  name: 'Chilli, 8 Dec', unit: 'g', per100: { kcal: 95, proteinG: 8 }, serving: 350, pack: 2100, source: 'estimate',
+  batch: { madeG: 2100, servings: 6, items: [{ name: 'Beef mince', amount: 500, unit: 'g' }, { name: 'Kidney beans', amount: 240, unit: 'g' }] },
+};
+const ten = (more = {}) => {
+  const r = JSON.parse(JSON.stringify({ ...fixture.request, ...f3.request, ...fixture.train9.request, caps: T10, text: 'What did I have this week?' }));
+  delete r.dependents;
+  r.food.foods.push(JSON.parse(JSON.stringify(chilli)));
+  return { ...r, ...more };
+};
+
+test('a batch reaches the server, and save_batch is offered and kept, only from an app with train10', async () => {
+  assert.ok(talk.validInput(ten()));
+  assert.equal(talk.validInput(ten({ caps: T9 })), null);
+  const neither = ten();
+  delete neither.food.foods[1].batch.madeG;
+  delete neither.food.foods[1].batch.servings;
+  assert.equal(talk.validInput(neither), null);
+  const plain = ten({ caps: T9 });
+  delete plain.food.foods[1].batch;
+  const old = talk.messageRequest(plain);
+  const now = talk.messageRequest(ten());
+  assert.ok(!old.tools.some((t) => t.name === 'save_batch'));
+  assert.ok(now.tools.some((t) => t.name === 'save_batch'));
+  assert.deepEqual(now.system, old.system);
+  const brief = JSON.stringify(now);
+  assert.match(brief, /Chilli, 8 Dec, a batch they cooked, per 100 g: 95 kcal, 8 g protein, made 2100 g in 6 servings of 350 g/);
+  const pot = { name: 'Soup, 9 Dec', items: [{ name: 'Lentils', amount: 200, unit: 'g', nutrients: { kcal: 700, proteinG: 48, carbG: 100, fatG: 3, fibreG: 22 } }], servings: 4 };
+  const refused = talk.checkTurnReply({ message: 'Saved.', actions: [{ type: 'save_batch', ...pot }] }, fixture.menu, fixture.now, { caps: T9, food: FoodState.of(plain) });
+  assert.deepEqual(refused.actions, ['needs_update']);
+  const { turn, results } = await turnOf(ten(), [
+    use('a', 'save_batch', pot),
+    use('b', 'log_meal', { day: ten().now.date, text: 'Soup', items: [{ food: 'Soup, 9 Dec', amount: 300, unit: 'g' }] }),
+    use('c', 'log_meal', { day: ten().now.date, text: 'Soup', items: [{ food: 'Soup, 9 Dec', amount: 1, unit: 'serving' }] }),
+  ]);
+  assert.deepEqual(turn.types, ['save_batch', 'log_meal']);
+  assert.match(results(1)[0], /^Accepted\. Saved per serving: 175 kcal, 12 g protein/);
+  assert.match(results(1)[1], /^Refused: unit \(Soup, 9 Dec: it made 4 servings and has no weight: log it by serving or pack; ask what the whole batch weighed/);
+  assert.match(results(1)[2], /^Accepted\. This meal, part or all an estimate: 175 kcal, 12 g protein/);
 });

@@ -196,7 +196,14 @@ const GUIDES9H = withChildRules(GUIDES8);
 const withBatches = (guides) => ({
   ...guides,
   food: { ...guides.food, rules: `${guides.food.rules}\n\n${batches.trim()}` },
-  ...(guides.kitchen ? { kitchen: { ...guides.kitchen, rules: `${guides.kitchen.rules}\n\n${BATCH_KITCHEN.trim()}` } } : {}),
+  ...(guides.kitchen ? {
+    kitchen: {
+      ...guides.kitchen,
+      rules: `${guides.kitchen.rules}\n\n${BATCH_KITCHEN.trim()}`,
+      // "It made about 2 kg": a pot they cooked, whose ingredients leave the kitchen.
+      asked: new RegExp(`${guides.kitchen.asked.source}|\\b(it|that|this) made\\b|\\bmade (about |around )?\\d`, 'i'),
+    },
+  } : {}),
 });
 const BATCH_GUIDES = new Map();
 const guidesFor = (input) => {
