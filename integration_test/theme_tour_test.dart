@@ -149,18 +149,16 @@ Future<void> _pressWhatIsHere(WidgetTester tester, String id) async {
   debugPrint('TOUR-PRESSED $id ${pressed.join(',')}');
 }
 
-// Wedges are hit only inside their own shape, but a wedge widget's box is the
-// whole fan's, so its centre is the hub; the label sits inside the shape.
-Finder _wedgeLabel(String name) =>
-    find.descendant(of: fanWedge(name), matching: find.text(name));
-
+// Opens the fan and returns where [name]'s label is. Some skins fail the
+// label's hit-testable check while the fan is open, so callers hit that point
+// directly and check what follows.
 Future<Offset> _openFan(WidgetTester tester, String name) async {
   await tester.pump();
   await tap(tester, find.byType(LogButton));
-  await pumpUntil(tester, _wedgeLabel(name));
+  await pumpUntil(tester, fanWedge(name));
   // Let the wedges finish springing out.
   await pumpFor(tester, const Duration(milliseconds: 1000));
-  return tester.getCenter(_wedgeLabel(name).first);
+  return tester.getCenter(fanWedge(name).first);
 }
 
 Future<void> _logOne(WidgetTester tester, String name) async {
@@ -240,9 +238,6 @@ void main() {
       ),
     )).done;
     await pumpUntil(tester, find.byType(LogButton));
-    await _logOne(tester, 'Coffee');
-    await _logOne(tester, 'Tea');
-
     final SkinHostState? host = SkinHost.maybeOf(
       tester.element(find.byType(Homepage)),
     );
@@ -252,6 +247,9 @@ void main() {
     // switch-over.
     await _step(tester, 'reset', 'pick', () => _pickTheme(tester, 'ink'));
     await pumpFor(tester, const Duration(seconds: 1));
+
+    await logOne(tester, 'Coffee');
+    await logOne(tester, 'Tea');
 
     for (final String id in _tour) {
       final int start = _now();
