@@ -20,10 +20,18 @@ class SkinChrome extends StatelessWidget {
     this.interactive = true,
     this.states = const <WidgetState>{},
     this.inset = EdgeInsets.zero,
+    this.fill,
+    this.index,
+    this.label,
   });
 
   final SkinPart part;
   final Widget child;
+  // What the component fills itself with, for the skin to know (a card's
+  // tint); and which of a set it is.
+  final Color? fill;
+  final int? index;
+  final String? label;
   // Where the component's drawn shape sits inside its box (a tap target
   // larger than the disc it shows).
   final EdgeInsets inset;
@@ -47,6 +55,9 @@ class SkinChrome extends StatelessWidget {
       room: inset,
       look: null,
       clipped: false,
+      fill: fill,
+      index: index,
+      label: label,
       child: child,
     );
   }
@@ -190,8 +201,14 @@ class _Dressed extends StatefulWidget {
     required this.look,
     required this.clipped,
     required this.child,
+    this.fill,
+    this.index,
+    this.label,
   });
 
+  final Color? fill;
+  final int? index;
+  final String? label;
   final Skin skin;
   final DialPalette palette;
   final SkinPart part;
@@ -286,7 +303,9 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
       radius: widget.radius ?? rect.shortestSide / 2,
       palette: widget.palette,
       states: widget.states,
-      fill: widget.look?.fill,
+      fill: widget.look?.fill ?? widget.fill,
+      index: widget.index,
+      label: widget.label,
       edge: widget.look?.edge,
       edgeWidth: widget.look?.edgeWidth ?? 1,
       seed:
@@ -401,6 +420,8 @@ class _SkinPainter extends CustomPainter {
       !identical(old.widget.skin, widget.skin) ||
       old.widget.palette != widget.palette ||
       old.widget.look != widget.look ||
+      old.widget.fill != widget.fill ||
+      old.widget.label != widget.label ||
       old.widget.part != widget.part ||
       old.widget.radius != widget.radius ||
       old.widget.room != widget.room ||

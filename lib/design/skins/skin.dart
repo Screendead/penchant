@@ -65,6 +65,8 @@ class SkinSurface {
     this.clipped = false,
     this.still = false,
     this.time = 0,
+    this.index,
+    this.label,
   });
 
   final SkinPart part;
@@ -72,7 +74,9 @@ class SkinSurface {
   final double radius;
   final DialPalette palette;
   final Set<WidgetState> states;
-  // The body's colours where the engine draws it (Material buttons).
+  // The body's colours: what the engine draws for a Material button, and
+  // for an app component the fill it has drawn itself where it says (a
+  // card's surface or its tint).
   final Color? fill;
   final Color? edge;
   final double edgeWidth;
@@ -93,6 +97,10 @@ class SkinSurface {
   final bool still;
   // Seconds of ambient time, for a part the skin animates; 0 held still.
   final double time;
+  // Which of a set this is and what it is called, where the component says
+  // (a place button: its place's index and name).
+  final int? index;
+  final String? label;
 
   RRect get rrect => RRect.fromRectAndRadius(rect, Radius.circular(radius));
   bool get pressed => states.contains(WidgetState.pressed);

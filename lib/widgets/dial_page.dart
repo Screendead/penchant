@@ -128,6 +128,7 @@ class DialCard extends StatelessWidget {
       part: SkinPart.card,
       radius: DialRadius.card,
       interactive: false,
+      fill: theme.colorScheme.surfaceContainerLow,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(DialRadius.card),

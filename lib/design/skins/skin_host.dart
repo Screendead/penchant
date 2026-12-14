@@ -97,6 +97,8 @@ class SkinHostState extends State<SkinHost>
   bool _resumed = true;
 
   SkinOverlay? _overlay;
+  // A launch overlay ends at the first touch, which still reaches the app.
+  bool _skippable = false;
   DialPalette? _overlayPalette;
   double _overlayAge = 0;
 
@@ -104,6 +106,11 @@ class SkinHostState extends State<SkinHost>
   // A theme just picked, until the theme's cross-fade reaches it.
   Skin? _arriving;
   DialPalette _palette = DialPalette.light;
+  DialPalette _themePalette = DialPalette.light;
+
+  // The skin whose particles and overlay are playing: the one arriving
+  // while a theme is being switched, else the theme's.
+  Skin get _effects => _arriving ?? _skin;
   bool _still = false;
   Size _screen = Size.zero;
   EdgeInsets _padding = EdgeInsets.zero;
@@ -174,14 +181,15 @@ class SkinHostState extends State<SkinHost>
     final SkinTheme? theme = SkinTheme.maybeOf(context);
     final Skin skin = theme?.skin ?? Skin.none;
     if (identical(skin, _arriving)) _arriving = null;
-    if (_arriving == null) {
-      if (!identical(skin, _skin)) {
-        // The last theme's particles are not this one's to paint.
-        _clear();
-      }
-      _skin = skin;
-      _palette = theme?.palette ?? DialPalette.light;
+    if (!identical(skin, _skin) && _arriving == null) {
+      // The last theme's particles are not this one's to paint.
+      _clear();
     }
+    // The veil is the theme's, so it changes when the theme does: at the
+    // swap, under the arriving skin's overlay.
+    _skin = skin;
+    _themePalette = theme?.palette ?? DialPalette.light;
+    if (_arriving == null) _palette = _themePalette;
     _still = MediaQuery.disableAnimationsOf(context);
     _screen = MediaQuery.sizeOf(context);
     _padding = MediaQuery.paddingOf(context);
@@ -238,7 +246,7 @@ class SkinHostState extends State<SkinHost>
 
     _hadEffects = _hadEffects || _live > 0 || _overlay != null;
     if (_live > 0) {
-      final SkinPhysics physics = _skin.physics;
+      final SkinPhysics physics = _effects.physics;
       final double floor = _screen.height + 60;
       for (final _Particle p in _pool) {
         if (!p.live) continue;
@@ -361,10 +369,7 @@ class SkinHostState extends State<SkinHost>
     if (skin != null && !identical(skin, _skin)) {
       // Its particles are painted by the skin arriving.
       _clear();
-      setState(() {
-        _skin = skin;
-        _arriving = skin;
-      });
+      setState(() => _arriving = skin);
     }
     if (palette != null) _palette = palette;
     if (_still) return;
@@ -375,6 +380,7 @@ class SkinHostState extends State<SkinHost>
     final SkinOverlay? overlay = s.overlayAt(occasion, where);
     if (overlay != null) {
       setState(() {
+        _skippable = occasion == SkinOccasion.launch;
         _overlay = overlay;
         _overlayPalette = palette ?? _palette;
         _overlayAge = 0;
@@ -423,7 +429,7 @@ class SkinHostState extends State<SkinHost>
         ..age = p.age
         ..life = p.life
         ..color = p.color;
-      _skin.paintParticle(canvas, view, _palette);
+      _effects.paintParticle(canvas, view, _palette);
     }
   }
 
@@ -444,7 +450,7 @@ class SkinHostState extends State<SkinHost>
                   painter: SkinLayerPainter(
                     layer: veil,
                     host: this,
-                    palette: _palette,
+                    palette: _themePalette,
                     still: _still,
                     padding: _padding,
                   ),
@@ -452,7 +458,14 @@ class SkinHostState extends State<SkinHost>
               ),
             ),
           ),
-        if (!identical(_skin, Skin.none) || _overlay != null)
+        if (_overlay != null && _skippable)
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => setState(() => _overlay = null),
+            ),
+          ),
+        if (!identical(_effects, Skin.none) || _overlay != null)
           Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(

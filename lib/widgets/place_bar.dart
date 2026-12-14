@@ -85,6 +85,8 @@ class _PlaceButton extends StatelessWidget {
       child: SkinChrome(
         part: SkinPart.placeButton,
         radius: DialRadius.tile,
+        index: place.index,
+        label: place.label,
         states: <WidgetState>{if (selected) WidgetState.selected},
         child: InkWell(
           onTap: onTap,
