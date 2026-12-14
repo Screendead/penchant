@@ -28,7 +28,7 @@ abstract final class BloomLaunch {
     BloomInks ink,
   ) {
     final Offset ground = Offset(size.width / 2, size.height * 0.62);
-    final double s = size.shortestSide / 390;
+    final double s = size.shortestSide / 390 * 1.3;
     canvas
       ..save()
       ..translate(ground.dx, ground.dy)
@@ -49,7 +49,8 @@ abstract final class BloomLaunch {
     for (int i = 0; i < 6; i++) {
       final double crack = easeOutCubic(interval(t, 0.1, 0.3));
       final double a = -math.pi / 2 + bloomRange(1, i, -1.2, 1.2);
-      final Offset c = polar(a, 4 + 18 * crack) +
+      final Offset c =
+          polar(a, 4 + 18 * crack) +
           Offset(0, 12 * crack * crack * (i.isEven ? 1 : 0.6));
       canvas.drawCircle(c, bloomRange(1, i + 10, 1.2, 2.2), f);
     }
@@ -57,8 +58,11 @@ abstract final class BloomLaunch {
     final double split = easeOutCubic(interval(t, 0.04, 0.18));
     final double seedOut = 1 - smooth(interval(t, 0.3, 0.45));
     if (seedOut > 0) {
-      f.color = Color.lerp(ink.paperFibre, ink.shadow, 0.3)!
-          .withValues(alpha: seedOut * out);
+      f.color = Color.lerp(
+        ink.paperFibre,
+        ink.shadow,
+        0.3,
+      )!.withValues(alpha: seedOut * out);
       for (final int side in <int>[-1, 1]) {
         canvas
           ..save()
@@ -83,7 +87,8 @@ abstract final class BloomLaunch {
       xs[i] = x;
       ys[i] = y;
       final double u = i / n;
-      final double heading = -math.pi / 2 +
+      final double heading =
+          -math.pi / 2 +
           0.10 * math.sin(u * 3) +
           hook * 2.7 * smooth((u - 0.62) / 0.38);
       x += math.cos(heading) * len / n;
@@ -198,7 +203,8 @@ class BloomThemeSwitch {
     final List<VineStrand> left = <VineStrand>[], right = <VineStrand>[];
     const int arms = 22;
     for (int i = 0; i < arms; i++) {
-      final double a = i / arms * 2 * math.pi + bloomRange(seed, i, -0.08, 0.08);
+      final double a =
+          i / arms * 2 * math.pi + bloomRange(seed, i, -0.08, 0.08);
       final double bend = bloomRange(seed, 50 + i, -0.5, 0.5);
       final double len = _reach * bloomRange(seed, 100 + i, 1.0, 1.15);
       final Offset end = origin + polar(a, len);
@@ -228,8 +234,9 @@ class BloomThemeSwitch {
     _fringe = Float32List(_fringeCount * 3);
     for (int i = 0; i < _fringeCount; i++) {
       _fringe
-        ..[i * 3] = (i + bloomRand(seed, 300 + i)) / _fringeCount *
-            (size.height + 60) - 30
+        ..[i * 3] =
+            (i + bloomRand(seed, 300 + i)) / _fringeCount * (size.height + 60) -
+            30
         ..[i * 3 + 1] = bloomRange(seed, 400 + i, 18, 34)
         ..[i * 3 + 2] = bloomRand(seed, 500 + i);
     }
@@ -245,66 +252,78 @@ class BloomThemeSwitch {
   final Size size;
   final Offset origin;
   final int seed;
-  late final double _reach;
+  double _reach = 0;
   late final BloomVine _left, _right;
   late final Float32List _fringe;
 
-  double _canopy(double t) => _reach * 1.08 * easeInOutCubic(t / grown);
+  double _canopy(double t) =>
+      _reach * 1.25 * easeInOutCubic(clamp01(t / grown));
 
-  // How far each half has drawn back, in points.
-  double part(double t) =>
-      (size.width / 2 + 60) * easeInCubic(interval(t, parting, 1));
+  double _parted(double t) => easeInCubic(interval(t, parting, 1));
+
+  // How far each half has drawn back, in points: each clears its own edge.
+  double part(double t, int side) =>
+      ((side < 0 ? origin.dx : size.width - origin.dx) + 70) * _parted(t);
 
   // Where the old app still shows while the hedge grows.
-  Path covered(double t) => Path()
-    ..addOval(Rect.fromCircle(center: origin, radius: _canopy(t)));
+  Path covered(double t) =>
+      Path()..addOval(Rect.fromCircle(center: origin, radius: _canopy(t)));
 
   // The opening between the curtains, where the new app shows.
-  Rect gap(double t) {
-    final double d = part(t);
-    return Rect.fromLTRB(origin.dx - d, 0, origin.dx + d, size.height);
-  }
+  Rect gap(double t) => Rect.fromLTRB(
+    origin.dx - part(t, -1),
+    0,
+    origin.dx + part(t, 1),
+    size.height,
+  );
 
   void paint(Canvas canvas, double t, BloomInks ink) {
     if (t <= 0 || t >= 1) return;
     final double growth = clamp01(t / grown);
-    final double d = part(t);
+    if (_parted(t) <= 0) {
+      _paintCanopy(canvas, t, ink);
+      _left.paint(canvas, growth, ink);
+      _right.paint(canvas, growth, ink);
+      return;
+    }
     for (final int side in <int>[-1, 1]) {
-      canvas.save();
       final Rect half = side < 0
           ? Rect.fromLTRB(-200, -50, origin.dx, size.height + 50)
           : Rect.fromLTRB(origin.dx, -50, size.width + 200, size.height + 50);
-      if (d > 0) {
-        canvas.translate(side * d, 0);
-        canvas.clipRect(half.inflate(40));
-      }
-      // The hedge's body: deep shade behind the leaves.
-      final double r = _canopy(t);
-      canvas.save();
-      if (d > 0) canvas.clipRect(half);
-      canvas.drawCircle(
-        origin,
-        r,
-        Paint()
-          ..shader = Gradient.radial(origin, math.max(1, r), <Color>[
-            Color.lerp(ink.sage, ink.leafLight, 0.3)!,
-            ink.sageDeep,
-          ]),
-      );
+      canvas
+        ..save()
+        ..translate(side * part(t, side), 0)
+        ..save()
+        ..clipRect(half);
+      _paintCanopy(canvas, t, ink);
+      _left.paint(canvas, 1, ink);
+      _right.paint(canvas, 1, ink);
       canvas.restore();
-      if (d <= 0) {
-        // Both halves of the vine grow over the whole canopy until it parts.
-        (side < 0 ? _left : _right).paint(canvas, growth, ink);
-      } else {
-        canvas.save();
-        canvas.clipRect(half);
-        _left.paint(canvas, 1, ink);
-        _right.paint(canvas, 1, ink);
-        canvas.restore();
-        _paintFringe(canvas, side, ink);
-      }
+      _paintFringe(canvas, side, ink);
       canvas.restore();
     }
+  }
+
+  // The hedge's body: shade behind the leaves, its edge soft so the growing
+  // vines, not a disc, read as its front.
+  void _paintCanopy(Canvas canvas, double t, BloomInks ink) {
+    final double r = math.max(1, _canopy(t));
+    final double solid = _parted(t) > 0 || t >= grown ? 1 : 0.82;
+    canvas.drawCircle(
+      origin,
+      r,
+      Paint()
+        ..shader = Gradient.radial(
+          origin,
+          r,
+          <Color>[
+            Color.lerp(ink.sage, ink.leafLight, 0.25)!,
+            ink.sageDeep,
+            ink.sageDeep.withValues(alpha: solid >= 1 ? 1 : 0),
+          ],
+          <double>[0, solid, 1],
+        ),
+    );
   }
 
   // Leaves hanging off each curtain's cut edge, so it parts as foliage.
@@ -313,7 +332,8 @@ class BloomThemeSwitch {
       final double y = _fringe[i * 3];
       final double len = _fringe[i * 3 + 1];
       final double tone = _fringe[i * 3 + 2];
-      final double a = (side < 0 ? 0 : math.pi) +
+      final double a =
+          (side < 0 ? 0 : math.pi) +
           side * (tone - 0.5) * 1.1 +
           (side < 0 ? 0.25 : -0.25);
       paintLeaf(
@@ -355,7 +375,7 @@ abstract final class BloomSaved {
   static BloomPetal petal(Offset logCentre, double radius) {
     final Offset bud = bloomLogBud(logCentre, radius);
     final double axis = bloomLogBudAxis(radius);
-    final double r = BloomMetrics.logBud * 1.9;
+    final double r = BloomMetrics.logBud * 2.7;
     return BloomPetals.drift(
       from: bud + polar(axis + fallen * 2 * math.pi / 5, r * 0.55),
       size: r * 1.05,
@@ -389,18 +409,16 @@ abstract final class BloomSaved {
       final Paint f = BloomPaints.fill;
       for (int i = 0; i < 9; i++) {
         final double a = bloomRange(2, i, 0, 2 * math.pi);
-        final double d = 8 + 26 * easeOutCubic(puff) * bloomRange(2, i + 20, 0.5, 1);
-        f.color = (i.isEven ? ink.pollen : ink.pollenDeep)
-            .withValues(alpha: 1 - puff);
+        final double d =
+            8 + 26 * easeOutCubic(puff) * bloomRange(2, i + 20, 0.5, 1);
+        f.color = (i.isEven ? ink.pollen : ink.pollenDeep).withValues(
+          alpha: 1 - puff,
+        );
         canvas.drawCircle(bud + polar(a, d), 1.6 * (1 - puff * 0.5), f);
       }
     }
     if (falling != null && t >= letGo) {
-      falling.paint(
-        canvas,
-        (t - letGo) * duration.inMilliseconds / 1000,
-        ink,
-      );
+      falling.paint(canvas, (t - letGo) * duration.inMilliseconds / 1000, ink);
     }
   }
 }

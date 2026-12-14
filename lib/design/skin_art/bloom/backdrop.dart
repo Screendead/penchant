@@ -56,11 +56,16 @@ class BloomBackdrop {
           bloomRange(seed, 70 + i, 0, 6.28),
           bloomRange(seed, 80 + i, 0.25, 0.55),
           Paint()
-            ..shader = Gradient.radial(Offset.zero, 1, <Color>[
-              ink.sun.withValues(alpha: 0.85),
-              ink.sun.withValues(alpha: 0.35),
-              ink.sun.withValues(alpha: 0),
-            ], <double>[0, 0.45, 1]),
+            ..shader = Gradient.radial(
+              Offset.zero,
+              1,
+              <Color>[
+                ink.sun.withValues(alpha: 0.85),
+                ink.sun.withValues(alpha: 0.35),
+                ink.sun.withValues(alpha: 0),
+              ],
+              <double>[0, 0.45, 1],
+            ),
         ),
       );
     }
@@ -74,9 +79,9 @@ class BloomBackdrop {
     final double t = seconds;
     // Sun first, so the shadows fall across it.
     for (final _Sun s in _suns) {
-      final double breathe =
-          1 + 0.12 * math.sin(t * s.rate + s.phase);
-      final Offset at = s.at +
+      final double breathe = 1 + 0.12 * math.sin(t * s.rate + s.phase);
+      final Offset at =
+          s.at +
           Offset(
             18 * math.sin(t * 0.13 + s.phase),
             12 * math.sin(t * 0.11 + s.phase * 1.7),
@@ -135,7 +140,8 @@ class BloomBackdrop {
         bloomRand(seed, 900 + i) * size.width,
         bloomRand(seed, 910 + i) * size.height,
       );
-      final double rad = bloomRange(seed, 920 + i, 0.25, 0.5) * size.longestSide;
+      final double rad =
+          bloomRange(seed, 920 + i, 0.25, 0.5) * size.longestSide;
       c.drawCircle(
         at,
         rad,
@@ -304,7 +310,7 @@ abstract final class BloomButterfly {
       at: p,
       heading: heading,
       open: beat > 0 ? 0.15 + 0.85 * flap : 0.92,
-      size: 15,
+      size: 19,
       fade: smooth(u / 0.06) * smooth((1 - u) / 0.06),
     );
   }

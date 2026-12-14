@@ -56,13 +56,21 @@ class BloomVine {
     final double along = o.width, down = o.height;
     final Path a = Path()
       ..moveTo(r - r * math.cos(math.pi / 4), r - r * math.sin(math.pi / 4))
-      ..arcTo(Rect.fromLTWH(0, 0, 2 * r, 2 * r), -3 * math.pi / 4, math.pi / 4,
-          false)
+      ..arcTo(
+        Rect.fromLTWH(0, 0, 2 * r, 2 * r),
+        -3 * math.pi / 4,
+        math.pi / 4,
+        false,
+      )
       ..lineTo(math.max(r + 8, along * bloomRange(seed, 1, 0.42, 0.6)), 0);
     final Path b = Path()
       ..moveTo(r - r * math.cos(math.pi / 4), r - r * math.sin(math.pi / 4))
-      ..arcTo(Rect.fromLTWH(0, 0, 2 * r, 2 * r), -3 * math.pi / 4,
-          -math.pi / 4, false)
+      ..arcTo(
+        Rect.fromLTWH(0, 0, 2 * r, 2 * r),
+        -3 * math.pi / 4,
+        -math.pi / 4,
+        false,
+      )
       ..lineTo(0, math.max(r + 8, down * bloomRange(seed, 2, 0.35, 0.55)));
     final Float64List m = _cornerMatrix(corner, o);
     final Offset inside = o.center;
@@ -152,7 +160,7 @@ class BloomVine {
         leafSize: leafSize,
         innerScale: 0.8,
         curls: 0,
-        flowers: 0,
+        flowers: 4,
       ),
       VineStrand.build(
         ring(-math.pi / 2 + 0.02),
@@ -189,13 +197,19 @@ class BloomVine {
 
 Float64List _cornerMatrix(int corner, Rect o) {
   // Maps the top-left-corner build onto the asked corner of [o].
-  final (double xx, double xy, double yx, double yy, double tx, double ty) =
-      switch (corner % 4) {
-        1 => (-1.0, 0.0, 0.0, 1.0, o.right, o.top),
-        2 => (-1.0, 0.0, 0.0, -1.0, o.right, o.bottom),
-        3 => (1.0, 0.0, 0.0, -1.0, o.left, o.bottom),
-        _ => (1.0, 0.0, 0.0, 1.0, o.left, o.top),
-      };
+  final (
+    double xx,
+    double xy,
+    double yx,
+    double yy,
+    double tx,
+    double ty,
+  ) = switch (corner % 4) {
+    1 => (-1.0, 0.0, 0.0, 1.0, o.right, o.top),
+    2 => (-1.0, 0.0, 0.0, -1.0, o.right, o.bottom),
+    3 => (1.0, 0.0, 0.0, -1.0, o.left, o.bottom),
+    _ => (1.0, 0.0, 0.0, 1.0, o.left, o.top),
+  };
   return Float64List.fromList(<double>[
     xx, yx, 0, 0, //
     xy, yy, 0, 0, //
@@ -320,7 +334,7 @@ class VineStrand {
 
     final List<_Leaf> leaves = <_Leaf>[];
     int side = bloomRand(seed, 1) < 0.5 ? 1 : -1;
-    for (double s = leafEvery * 0.55; s < len - 4; ) {
+    for (double s = leafEvery * 0.55; s < len - 4;) {
       final int i = (s / len * (n - 1)).round().clamp(0, n - 1);
       final bool inner = sideInward(i) == side;
       final double k = leaves.length.toDouble();
@@ -369,16 +383,27 @@ class VineStrand {
       final double s = len * (f + 0.55) / (flowers + 0.3);
       final int i = (s / len * (n - 1)).round().clamp(0, n - 1);
       flowerList.add(
-        _Flower(s, i, -sideInward(i), bloomRange(seed, 600 + f, 4.2, 5.4), false),
+        _Flower(
+          s,
+          i,
+          -sideInward(i),
+          bloomRange(seed, 600 + f, 4.2, 5.4),
+          false,
+        ),
       );
     }
     for (int f = 0; f < berries; f++) {
-      final double s = len * (f + bloomRange(seed, 700 + f, 0.2, 0.8)) /
-          berries;
+      final double s =
+          len * (f + bloomRange(seed, 700 + f, 0.2, 0.8)) / berries;
       final int i = (s / len * (n - 1)).round().clamp(0, n - 1);
       flowerList.add(
-        _Flower(s, i, f.isEven ? 1 : -1, bloomRange(seed, 710 + f, 1.6, 2.3),
-            true),
+        _Flower(
+          s,
+          i,
+          f.isEven ? 1 : -1,
+          bloomRange(seed, 710 + f, 1.6, 2.3),
+          true,
+        ),
       );
     }
 

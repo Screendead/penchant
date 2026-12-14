@@ -184,7 +184,13 @@ void paintBloomButton(
   canvas.restore();
 }
 
-void _softShadow(Canvas canvas, RRect shape, Color ink, double alpha, double y) {
+void _softShadow(
+  Canvas canvas,
+  RRect shape,
+  Color ink,
+  double alpha,
+  double y,
+) {
   if (alpha <= 0) return;
   canvas.drawRRect(
     shape.shift(Offset(0, y)),
@@ -231,7 +237,10 @@ void paintBloomBar(Canvas canvas, Rect bar, DialPalette p, BloomInks ink) {
       ..shader = Gradient.linear(
         Offset(0, bar.top - 10),
         Offset(0, bar.top),
-        <Color>[ink.shadow.withValues(alpha: 0), ink.shadow.withValues(alpha: 0.05)],
+        <Color>[
+          ink.shadow.withValues(alpha: 0),
+          ink.shadow.withValues(alpha: 0.05),
+        ],
       ),
   );
   canvas.drawRect(bar, BloomPaints.fill..color = p.surface);
@@ -260,21 +269,32 @@ void paintBloomBarSelection(
   final Path lens = Path()
     ..moveTo(c.dx - w / 2, c.dy + h * 0.08)
     ..cubicTo(
-      c.dx - w * 0.30, c.dy - h * 0.62, //
-      c.dx + w * 0.30, c.dy - h * 0.55,
-      c.dx + w / 2, c.dy - h * 0.08,
+      c.dx - w * 0.30,
+      c.dy - h * 0.62, //
+      c.dx + w * 0.30,
+      c.dy - h * 0.55,
+      c.dx + w / 2,
+      c.dy - h * 0.08,
     )
     ..cubicTo(
-      c.dx + w * 0.30, c.dy + h * 0.62, //
-      c.dx - w * 0.30, c.dy + h * 0.55,
-      c.dx - w / 2, c.dy + h * 0.08,
+      c.dx + w * 0.30,
+      c.dy + h * 0.62, //
+      c.dx - w * 0.30,
+      c.dy + h * 0.55,
+      c.dx - w / 2,
+      c.dy + h * 0.08,
     )
     ..close();
   canvas.drawPath(lens, BloomPaints.fill..color = p.clear.withValues(alpha: t));
   canvas.drawPath(
     Path()
       ..moveTo(c.dx - w * 0.42, c.dy + h * 0.07)
-      ..quadraticBezierTo(c.dx, c.dy - h * 0.02, c.dx + w * 0.42, c.dy - h * 0.07),
+      ..quadraticBezierTo(
+        c.dx,
+        c.dy - h * 0.02,
+        c.dx + w * 0.42,
+        c.dy - h * 0.07,
+      ),
     BloomPaints.stroke
       ..strokeWidth = 1
       ..color = ink.sage.withValues(alpha: 0.55 * t),
@@ -358,7 +378,7 @@ void paintBloomLogButton(
       canvas,
       from,
       bud,
-      BloomMetrics.logBud * (1 + 0.9 * savedOpen),
+      BloomMetrics.logBud * (1 + 1.7 * savedOpen),
       ink,
       open: savedOpen,
       without: savedWithout,
@@ -375,8 +395,8 @@ Offset bloomLogBud(Offset centre, double radius) =>
     centre + polar(-math.pi / 4.2, radius + 9);
 
 double bloomLogBudAxis(double radius) {
-  final Offset d = polar(-math.pi / 4.2, radius + 9) -
-      polar(-math.pi / 3.1, radius - 1);
+  final Offset d =
+      polar(-math.pi / 4.2, radius + 9) - polar(-math.pi / 3.1, radius - 1);
   return math.atan2(d.dy, d.dx);
 }
 
@@ -413,7 +433,12 @@ void paintBloomGrabber(Canvas canvas, Offset centre, BloomInks ink) {
   canvas.drawPath(
     Path()
       ..moveTo(centre.dx - half, centre.dy + 1)
-      ..quadraticBezierTo(centre.dx, centre.dy - 2.5, centre.dx + half, centre.dy + 1),
+      ..quadraticBezierTo(
+        centre.dx,
+        centre.dy - 2.5,
+        centre.dx + half,
+        centre.dy + 1,
+      ),
     BloomPaints.stroke
       ..strokeWidth = 3
       ..color = ink.sageDeep,

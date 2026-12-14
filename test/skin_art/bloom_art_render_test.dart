@@ -6,6 +6,7 @@
 //   flutter test test/skin_art/bloom_art_render_test.dart \
 //     --dart-define=RENDER_DIR=<dir> [--dart-define=ONLY=press,screen]
 @Tags(<String>['render'])
+@Timeout(Duration(minutes: 10))
 library;
 
 import 'dart:io';
@@ -280,8 +281,14 @@ class _Mock {
     }
     for (final Rect r in <Rect>[_back, _forward, _gear]) {
       if (bloom) {
-        paintBloomButton(c, r, BloomButtonKind.circle, p, _ink,
-            disabled: r == _forward);
+        paintBloomButton(
+          c,
+          r,
+          BloomButtonKind.circle,
+          p,
+          _ink,
+          disabled: r == _forward,
+        );
       } else {
         _plainCircle(c, r);
       }
@@ -289,15 +296,27 @@ class _Mock {
     _glyph(c, _svg(DialGlyph.left), _back.center, 20, p.text);
     _glyph(c, _svg(DialGlyph.right), _forward.center, 20, p.muted);
     _glyph(c, _svg(DialGlyph.gear), _gear.center, 22, p.text);
-    final RRect pill = RRect.fromLTRBR(120, 62, 270, 106, const Radius.circular(22));
+    final RRect pill = RRect.fromLTRBR(
+      120,
+      62,
+      270,
+      106,
+      const Radius.circular(22),
+    );
     if (bloom) {
       paintBloomCard(c, pill, p, _ink);
     } else {
       c.drawRRect(pill, Paint()..color = p.surface);
     }
-    _text(c, 'Today', const Offset(138, 84),
-        size: 16, weight: FontWeight.w700, color: p.text,
-        family: DialFonts.display);
+    _text(
+      c,
+      'Today',
+      const Offset(138, 84),
+      size: 16,
+      weight: FontWeight.w700,
+      color: p.text,
+      family: DialFonts.display,
+    );
     _text(c, 'Mon, Dec 14', const Offset(190, 84), size: 13, color: p.muted);
   }
 
@@ -307,8 +326,9 @@ class _Mock {
       o + const Offset(0, 2),
       DialFace.disc,
       Paint()
-        ..color = (bloom ? _ink.shadow : const Color(0xFF1D1C1A))
-            .withValues(alpha: 0.08)
+        ..color = (bloom ? _ink.shadow : const Color(0xFF1D1C1A)).withValues(
+          alpha: 0.08,
+        )
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
     c.drawCircle(o, DialFace.disc, Paint()..color = p.surface);
@@ -316,8 +336,16 @@ class _Mock {
       final double a = dialAngle(h * 60.0);
       final bool major = h % 6 == 0;
       c.drawLine(
-        o + dialPoint(a, major ? DialFace.majorSpokeInner : DialFace.minorSpokeInner),
-        o + dialPoint(a, major ? DialFace.majorSpokeOuter : DialFace.minorSpokeOuter),
+        o +
+            dialPoint(
+              a,
+              major ? DialFace.majorSpokeInner : DialFace.minorSpokeInner,
+            ),
+        o +
+            dialPoint(
+              a,
+              major ? DialFace.majorSpokeOuter : DialFace.minorSpokeOuter,
+            ),
         Paint()
           ..strokeWidth = major ? 1.3 : 0.8
           ..color = p.spoke.withValues(alpha: major ? 0.9 : 0.35),
@@ -350,18 +378,28 @@ class _Mock {
       ..drawCircle(meal, RimDot.radius, ink);
     final Rect rim = Rect.fromCircle(center: o, radius: DialFace.disc);
     c
-      ..drawArc(rim, dialAngle(1020), dialAngle(1065) - dialAngle(1020), false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 8
-            ..strokeCap = StrokeCap.round
-            ..color = p.surface)
-      ..drawArc(rim, dialAngle(1020), dialAngle(1065) - dialAngle(1020), false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..strokeCap = StrokeCap.round
-            ..color = p.text);
+      ..drawArc(
+        rim,
+        dialAngle(1020),
+        dialAngle(1065) - dialAngle(1020),
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 8
+          ..strokeCap = StrokeCap.round
+          ..color = p.surface,
+      )
+      ..drawArc(
+        rim,
+        dialAngle(1020),
+        dialAngle(1065) - dialAngle(1020),
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..strokeCap = StrokeCap.round
+          ..color = p.text,
+      );
     // Entries.
     final Map<int, int> perHour = <int, int>{};
     for (final (int h, int minute, double r) in _entries) {
@@ -371,8 +409,16 @@ class _Mock {
       final Offset at =
           o + dialPoint(a, DialFace.tracks[k % DialFace.tracks.length]);
       if (bloom) {
-        paintPetalBead(c, at, a, r, p.data[h], p.dataRim[h], p.surface,
-            style: h == 3 ? 1 : 0);
+        paintPetalBead(
+          c,
+          at,
+          a,
+          r,
+          p.data[h],
+          p.dataRim[h],
+          p.surface,
+          style: h == 3 ? 1 : 0,
+        );
       } else {
         c
           ..drawCircle(at, r, Paint()..color = p.data[h])
@@ -406,11 +452,24 @@ class _Mock {
           ..color = p.text,
       );
     c.drawCircle(o, DialFace.hub, Paint()..color = p.bg);
-    _text(c, '09:14', o + const Offset(0, -7),
-        size: 26, weight: FontWeight.w600, color: p.text,
-        family: DialFonts.mono, anchor: 0.5);
-    _text(c, '14 entries', o + const Offset(0, 17),
-        size: 12, color: p.muted, anchor: 0.5);
+    _text(
+      c,
+      '09:14',
+      o + const Offset(0, -7),
+      size: 26,
+      weight: FontWeight.w600,
+      color: p.text,
+      family: DialFonts.mono,
+      anchor: 0.5,
+    );
+    _text(
+      c,
+      '14 entries',
+      o + const Offset(0, 17),
+      size: 12,
+      color: p.muted,
+      anchor: 0.5,
+    );
   }
 
   void _cards(Canvas c, double growth) {
@@ -432,12 +491,24 @@ class _Mock {
       }
       final Offset o = r.outerRect.topLeft;
       c.drawCircle(o + const Offset(22, 22), 5, Paint()..color = p.data[h]);
-      _text(c, name, o + const Offset(34, 22),
-          size: 15, weight: FontWeight.w600, color: p.text,
-          family: DialFonts.display);
-      _text(c, n, o + const Offset(16, 46),
-          size: 24, weight: FontWeight.w500, color: p.dataInk[h],
-          family: DialFonts.mono);
+      _text(
+        c,
+        name,
+        o + const Offset(34, 22),
+        size: 15,
+        weight: FontWeight.w600,
+        color: p.text,
+        family: DialFonts.display,
+      );
+      _text(
+        c,
+        n,
+        o + const Offset(16, 46),
+        size: 24,
+        weight: FontWeight.w500,
+        color: p.dataInk[h],
+        family: DialFonts.mono,
+      );
       _text(c, unit, o + const Offset(36, 48), size: 13, color: p.muted);
       if (bloom) v.paint(c, growth, _ink);
     }
@@ -450,15 +521,28 @@ class _Mock {
     Offset? touch,
   }) {
     if (bloom) {
-      paintBloomButton(c, _filled, BloomButtonKind.filled, p, _ink,
-          bloom: pressBloom, press: press, touch: touch);
+      paintBloomButton(
+        c,
+        _filled,
+        BloomButtonKind.filled,
+        p,
+        _ink,
+        bloom: pressBloom,
+        press: press,
+        touch: touch,
+      );
       paintBloomButton(c, _outlined, BloomButtonKind.outlined, p, _ink);
       paintBloomButton(c, _textButton, BloomButtonKind.text, p, _ink);
     } else {
-      c.drawRRect(RRect.fromRectAndRadius(_filled, const Radius.circular(24)),
-          Paint()..color = p.accent);
       c.drawRRect(
-        RRect.fromRectAndRadius(_outlined.deflate(0.7), const Radius.circular(24)),
+        RRect.fromRectAndRadius(_filled, const Radius.circular(24)),
+        Paint()..color = p.accent,
+      );
+      c.drawRRect(
+        RRect.fromRectAndRadius(
+          _outlined.deflate(0.7),
+          const Radius.circular(24),
+        ),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.4
@@ -466,12 +550,33 @@ class _Mock {
       );
     }
     final double trail = bloom ? BloomMetrics.budTrailing / 2 : 0;
-    _text(c, 'Add a note', _filled.center - Offset(trail, 0),
-        size: 15, weight: FontWeight.w600, color: p.onAccent, anchor: 0.5);
-    _text(c, 'History', _outlined.center - Offset(trail, 0),
-        size: 15, weight: FontWeight.w600, color: p.text, anchor: 0.5);
-    _text(c, 'See all habits', _textButton.center - Offset(trail, 0),
-        size: 14, weight: FontWeight.w600, color: p.accent, anchor: 0.5);
+    _text(
+      c,
+      'Add a note',
+      _filled.center - Offset(trail, 0),
+      size: 15,
+      weight: FontWeight.w600,
+      color: p.onAccent,
+      anchor: 0.5,
+    );
+    _text(
+      c,
+      'History',
+      _outlined.center - Offset(trail, 0),
+      size: 15,
+      weight: FontWeight.w600,
+      color: p.text,
+      anchor: 0.5,
+    );
+    _text(
+      c,
+      'See all habits',
+      _textButton.center - Offset(trail, 0),
+      size: 14,
+      weight: FontWeight.w600,
+      color: p.accent,
+      anchor: 0.5,
+    );
   }
 
   void _sheetPeek(Canvas c, double growth) {
@@ -480,24 +585,49 @@ class _Mock {
       sheet.paint(c, growth, _ink);
     } else {
       c.drawRRect(
-        RRect.fromRectAndCorners(_sheet,
-            topLeft: const Radius.circular(32),
-            topRight: const Radius.circular(32)),
+        RRect.fromRectAndCorners(
+          _sheet,
+          topLeft: const Radius.circular(32),
+          topRight: const Radius.circular(32),
+        ),
         Paint()..color = p.surface,
       );
       c.drawRRect(
-        RRect.fromLTRBR(_sheet.center.dx - 18, _sheet.top + 8,
-            _sheet.center.dx + 18, _sheet.top + 12, const Radius.circular(2)),
+        RRect.fromLTRBR(
+          _sheet.center.dx - 18,
+          _sheet.top + 8,
+          _sheet.center.dx + 18,
+          _sheet.top + 12,
+          const Radius.circular(2),
+        ),
         Paint()..color = p.muted.withValues(alpha: 0.5),
       );
     }
-    _text(c, 'Trends', Offset(_sheet.left + 24, _sheet.top + 38),
-        size: 18, weight: FontWeight.w700, color: p.text,
-        family: DialFonts.display);
-    _text(c, 'Coffee · last 30 days', Offset(_sheet.left + 24, _sheet.top + 60),
-        size: 13, color: p.muted);
-    _text(c, '2.5', Offset(_sheet.right - 24, _sheet.top + 40),
-        size: 22, color: p.dataInk[0], family: DialFonts.mono, anchor: 1);
+    _text(
+      c,
+      'Trends',
+      Offset(_sheet.left + 24, _sheet.top + 38),
+      size: 18,
+      weight: FontWeight.w700,
+      color: p.text,
+      family: DialFonts.display,
+    );
+    _text(
+      c,
+      'Coffee · last 30 days',
+      Offset(_sheet.left + 24, _sheet.top + 60),
+      size: 13,
+      color: p.muted,
+    );
+    _text(
+      c,
+      '2.5',
+      Offset(_sheet.right - 24, _sheet.top + 40),
+      size: 22,
+      color: p.dataInk[0],
+      family: DialFonts.mono,
+      anchor: 1,
+    );
   }
 
   void _placeBar(Canvas c, double growth, {double? saved}) {
@@ -534,9 +664,15 @@ class _Mock {
         }
       }
       _glyph(c, g, Offset(x, 777), 22, on ? p.text : p.muted);
-      _text(c, label, Offset(x, 806),
-          size: 12, weight: on ? FontWeight.w700 : FontWeight.w600,
-          color: on ? p.text : p.muted, anchor: 0.5);
+      _text(
+        c,
+        label,
+        Offset(x, 806),
+        size: 12,
+        weight: on ? FontWeight.w700 : FontWeight.w600,
+        color: on ? p.text : p.muted,
+        anchor: 0.5,
+      );
     }
     if (bloom) {
       bar.paint(c, growth, _ink);
@@ -553,13 +689,29 @@ class _Mock {
 }
 
 // A second page for the page and place transitions: a title and a list.
-void _listPage(Canvas c, String title, BloomBackdrop backdrop, List<BloomVine> vines) {
+void _listPage(
+  Canvas c,
+  String title,
+  BloomBackdrop backdrop,
+  List<BloomVine> vines,
+) {
   backdrop.paint(c, _screen, 1.4, _bloom.bg);
-  _text(c, title, const Offset(24, 96),
-      size: 34, weight: FontWeight.w700, color: _bloom.text,
-      family: DialFonts.display);
-  _text(c, '5 active · 1 archived', const Offset(24, 132),
-      size: 14, color: _bloom.muted);
+  _text(
+    c,
+    title,
+    const Offset(24, 96),
+    size: 34,
+    weight: FontWeight.w700,
+    color: _bloom.text,
+    family: DialFonts.display,
+  );
+  _text(
+    c,
+    '5 active · 1 archived',
+    const Offset(24, 132),
+    size: 14,
+    color: _bloom.muted,
+  );
   const List<String> names = <String>[
     'Coffee',
     'Takeaway',
@@ -577,11 +729,22 @@ void _listPage(Canvas c, String title, BloomBackdrop backdrop, List<BloomVine> v
     );
     paintBloomCard(c, r, _bloom, _ink);
     c.drawCircle(Offset(46, r.top + 38), 7, Paint()..color = _bloom.data[i]);
-    _text(c, names[i], Offset(66, r.top + 30),
-        size: 17, weight: FontWeight.w600, color: _bloom.text,
-        family: DialFonts.display);
-    _text(c, '${(i + 2) * 131} entries', Offset(66, r.top + 52),
-        size: 13, color: _bloom.muted);
+    _text(
+      c,
+      names[i],
+      Offset(66, r.top + 30),
+      size: 17,
+      weight: FontWeight.w600,
+      color: _bloom.text,
+      family: DialFonts.display,
+    );
+    _text(
+      c,
+      '${(i + 2) * 131} entries',
+      Offset(66, r.top + 52),
+      size: 13,
+      color: _bloom.muted,
+    );
     if (i < vines.length) vines[i].paint(c, 1, _ink);
   }
 }
@@ -605,8 +768,14 @@ void main() {
     await _png('parts', size, 3, (Canvas c) {
       c.drawColor(_bloom.bg, BlendMode.src);
       for (int i = 0; i < 8; i++) {
-        paintBlossom(c, Offset(28.0 + i * 47, 34), 15, i / 7, -math.pi / 2,
-            _ink);
+        paintBlossom(
+          c,
+          Offset(28.0 + i * 47, 34),
+          15,
+          i / 7,
+          -math.pi / 2,
+          _ink,
+        );
       }
       for (int i = 0; i < 5; i++) {
         final Rect r = Rect.fromLTWH(20, 80.0 + i * 64, 160, 46);
@@ -632,9 +801,16 @@ void main() {
       }
       for (int i = 0; i < 5; i++) {
         final double a = -math.pi / 2 + i * 0.5;
-        paintPetalBead(c, Offset(310, 110.0 + i * 50), a, 6.0 + i, _bloom.data[i],
-            _bloom.dataRim[i], _bloom.surface,
-            style: i % 3);
+        paintPetalBead(
+          c,
+          Offset(310, 110.0 + i * 50),
+          a,
+          6.0 + i,
+          _bloom.data[i],
+          _bloom.dataRim[i],
+          _bloom.surface,
+          style: i % 3,
+        );
       }
       paintBloomGrabber(c, const Offset(330, 400), _ink);
     });
@@ -643,14 +819,24 @@ void main() {
   test('screen', () async {
     if (!_want('screen')) return;
     await _png('screen-light', _screen, 2, (Canvas c) => mock.paint(c));
-    await _png('screen-paper', _screen, 2,
-        (Canvas c) => _Mock(bloom: false).paint(c));
+    await _png(
+      'screen-paper',
+      _screen,
+      2,
+      (Canvas c) => _Mock(bloom: false).paint(c),
+    );
   });
 
   test('vines grow in', () async {
     if (!_want('grow')) return;
-    await _sequence('grow', _screen, 2, 66, 60,
-        (Canvas c, double s, int f) => mock.paint(c, growth: s / 1.0));
+    await _sequence(
+      'grow',
+      _screen,
+      2,
+      66,
+      60,
+      (Canvas c, double s, int f) => mock.paint(c, growth: s / 1.0),
+    );
   });
 
   test('press', () async {
@@ -673,33 +859,27 @@ void main() {
     );
     const double hold = 0.12;
     const double dur = 1.0;
-    Future<void> run(String name, int frames) => _sequence(
-      name,
-      crop.size,
-      3,
-      frames,
-      60,
-      (Canvas c, double s, int f) {
-        c.translate(-crop.left, -crop.top);
-        final double press = s < hold
-            ? easeOutCubic(s / 0.06)
-            : 1 - easeOutCubic((s - hold) / 0.18);
-        final double t = (s / dur).clamp(0, 1);
-        mock.paint(
-          c,
-          seconds: 1.4 + s,
-          press: press,
-          pressBloom: t >= 1 ? 0 : t,
-          touch: touch,
-        );
-        final double age = s - BloomPress.detach * dur;
-        if (age >= 0) {
-          for (final BloomPetal p in burst) {
-            p.paint(c, age, _ink);
+    Future<void> run(String name, int frames) =>
+        _sequence(name, crop.size, 3, frames, 60, (Canvas c, double s, int f) {
+          c.translate(-crop.left, -crop.top);
+          final double press = s < hold
+              ? easeOutCubic(s / 0.06)
+              : 1 - easeOutCubic((s - hold) / 0.18);
+          final double t = (s / dur).clamp(0, 1);
+          mock.paint(
+            c,
+            seconds: 1.4 + s,
+            press: press,
+            pressBloom: t >= 1 ? 0 : t,
+            touch: touch,
+          );
+          final double age = s - BloomPress.detach * dur;
+          if (age >= 0) {
+            for (final BloomPetal p in burst) {
+              p.paint(c, age, _ink);
+            }
           }
-        }
-      },
-    );
+        });
     await run('press', 60);
     await run('press-long', 180);
   });
@@ -712,8 +892,13 @@ void main() {
     final List<BloomVine> vines = <BloomVine>[
       for (int i = 0; i < 5; i++)
         BloomVine.card(
-          RRect.fromLTRBR(20, 164.0 + i * 92, 370, 240.0 + i * 92,
-              const Radius.circular(DialRadius.card)),
+          RRect.fromLTRBR(
+            20,
+            164.0 + i * 92,
+            370,
+            240.0 + i * 92,
+            const Radius.circular(DialRadius.card),
+          ),
           seed: 40 + i,
           corner: i.isEven ? 0 : 1,
         ),
@@ -737,7 +922,10 @@ void main() {
 
   test('place switch', () async {
     if (!_want('place')) return;
-    final BloomPlaceBloom bloom = BloomPlaceBloom(_screen, const Offset(271, 777));
+    final BloomPlaceBloom bloom = BloomPlaceBloom(
+      _screen,
+      const Offset(271, 777),
+    );
     final BloomBackdrop back = BloomBackdrop(seed: 12);
     await back.prepare(_screen, _bloom.bg);
     const int frames = 38;
@@ -836,7 +1024,11 @@ void main() {
       final ButterflyPose? b = BloomButterfly.at(s, _screen, 3, start: -2.2);
       if (b != null) BloomButterfly.paint(c, b, _ink);
     });
-    await _png('backdrop-still', _screen, 2,
-        (Canvas c) => back.paint(c, _screen, 20, _bloom.bg));
+    await _png(
+      'backdrop-still',
+      _screen,
+      2,
+      (Canvas c) => back.paint(c, _screen, 20, _bloom.bg),
+    );
   });
 }

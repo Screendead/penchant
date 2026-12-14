@@ -140,7 +140,8 @@ void paintSprig(
   final Offset d = at - stemFrom;
   final double axis = math.atan2(d.dy, d.dx) + droop;
   final Offset tip = stemFrom + polar(axis, d.distance * g);
-  final Offset bend = Offset.lerp(stemFrom, tip, 0.5)! +
+  final Offset bend =
+      Offset.lerp(stemFrom, tip, 0.5)! +
       polar(axis - math.pi / 2, d.distance * 0.16 * g);
   final Path stem = Path()
     ..moveTo(stemFrom.dx, stemFrom.dy)
@@ -186,14 +187,16 @@ abstract final class BloomPress {
   static const double detach = 0.24;
 
   static double open(double t) => easeOutBack(interval(t, 0, 0.17), 1.2);
-  static double petals(double t) => 1 - interval(t, detach - 0.01, detach + 0.04);
+  static double petals(double t) =>
+      1 - interval(t, detach - 0.01, detach + 0.04);
   static double centre(double t) => 1 - easeInCubic(interval(t, 0.3, 0.5));
   // The new bud, from nothing to full size.
   static double newGrow(double t) => interval(t, 0.52, 0.96);
   // The flower opens to nearly twice the bud's size; once its petals have
   // gone the bare heart shrinks back.
   static double swell(double t) =>
-      1 + 0.9 * easeOutCubic(interval(t, 0, 0.2)) -
+      1 +
+      0.9 * easeOutCubic(interval(t, 0, 0.2)) -
       0.5 * smooth(interval(t, detach, 0.45));
 
   static void paint(

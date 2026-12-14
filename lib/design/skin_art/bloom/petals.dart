@@ -166,8 +166,7 @@ abstract final class BloomPetals {
           ? bloomRange(seed, i * 13 + 2, 90, 150)
           : bloomRange(seed, i * 13 + 2, 50, 170);
       final double size =
-          budRadius *
-          (own ? 1.0 : bloomRange(seed, i * 13 + 3, 0.55, 0.9));
+          budRadius * (own ? 1.0 : bloomRange(seed, i * 13 + 3, 0.55, 0.9));
       out.add(
         BloomPetal(
           origin: bud + polar(petalAngle, own ? budRadius * 0.55 : 1.5),
