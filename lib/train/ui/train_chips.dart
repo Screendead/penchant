@@ -136,6 +136,11 @@ class _Chip extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
+              // The press is the label's colour, light, to the pill's shape.
+              customBorder: const StadiumBorder(),
+              overlayColor: WidgetStatePropertyAll<Color>(
+                ink.withValues(alpha: 0.12),
+              ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: dense ? 36 : 44),
                 child: Padding(
@@ -244,7 +249,7 @@ class TrainScale extends StatelessWidget {
                         child: Text(
                           '$i',
                           style: DialTypeScale.displayM.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: DialFonts.weight(FontWeight.w900),
                             color: value != null && i == value
                                 ? train.onFill
                                 : value != null && i < value!

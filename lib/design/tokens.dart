@@ -292,15 +292,33 @@ class DialFonts {
   static String? _display;
   static String? _text;
   static String? _mono;
+  // The heaviest cut a face put in place has. Asked for a weight past a
+  // variable font's range, iOS draws boxes for the letters.
+  static FontWeight _heaviest = FontWeight.w900;
+
+  /// [weight], or the heaviest the faces in use have if that is lighter.
+  static FontWeight weight(FontWeight weight) =>
+      weight.value > _heaviest.value ? _heaviest : weight;
   static final Map<TextStyle, TextStyle> _faced = <TextStyle, TextStyle>{};
 
   /// Puts these faces in place of the design system's; null keeps its own.
   /// True if anything changed, when whatever is on screen needs rebuilding.
-  static bool use({String? text, String? display, String? mono}) {
-    if (text == _text && display == _display && mono == _mono) return false;
+  static bool use({
+    String? text,
+    String? display,
+    String? mono,
+    FontWeight heaviest = FontWeight.w900,
+  }) {
+    if (text == _text &&
+        display == _display &&
+        mono == _mono &&
+        heaviest == _heaviest) {
+      return false;
+    }
     _text = text;
     _display = display;
     _mono = mono;
+    _heaviest = heaviest;
     _faced.clear();
     return true;
   }
@@ -310,14 +328,16 @@ class DialFonts {
     String? text,
     String? display,
     String? mono,
+    FontWeight heaviest = FontWeight.w900,
     required T Function() build,
   }) {
     final (String? t, String? d, String? m) = (_text, _display, _mono);
-    use(text: text, display: display, mono: mono);
+    final FontWeight h = _heaviest;
+    use(text: text, display: display, mono: mono, heaviest: heaviest);
     try {
       return build();
     } finally {
-      use(text: t, display: d, mono: m);
+      use(text: t, display: d, mono: m, heaviest: h);
     }
   }
 
@@ -330,7 +350,10 @@ class DialFonts {
       _ => null,
     };
     if (family == null) return style;
-    return _faced[style] ??= style.copyWith(fontFamily: family);
+    return _faced[style] ??= style.copyWith(
+      fontFamily: family,
+      fontWeight: style.fontWeight == null ? null : weight(style.fontWeight!),
+    );
   }
 
   static const List<FontFeature> tabular = <FontFeature>[
