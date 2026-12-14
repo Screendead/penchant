@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/themes.dart';
+import 'package:tracker/train/ui/train_ui.dart';
 
 // What the eye cannot see: that a theme's motion costs nothing when it
 // should not run. Paper owns no ticker at all, and a skin's stop under
 // reduce motion, off screen and in the background.
+
+int _presses = 0;
 
 Widget _app(PenchantTheme theme, {bool still = false, bool shown = true}) =>
     MaterialApp(
@@ -25,8 +28,15 @@ Widget _app(PenchantTheme theme, {bool still = false, bool shown = true}) =>
         body: TickerMode(
           enabled: shown,
           child: SkinGround(
-            child: Center(
-              child: FilledButton(onPressed: () {}, child: const Text('Save')),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                FilledButton(
+                  onPressed: () => _presses++,
+                  child: const Text('Save'),
+                ),
+                TrainButton(label: 'Start', onPressed: () => _presses++),
+              ],
             ),
           ),
         ),
@@ -98,9 +108,20 @@ void main() {
     await tester.pump();
     expect(_host(tester).ticking, isTrue);
 
-    // A press throws particles; they fall away and the pool empties.
-    await tester.tap(find.text('Save'));
+    // A press throws particles and still reaches the button, the first
+    // time as every time; they fall away and the pool empties.
+    _presses = 0;
+    // A frame passes between finger down and up, as on a device: a press
+    // that rebuilt the control into a new shape would lose the tap.
+    for (final String label in <String>['Start', 'Save']) {
+      final TestGesture finger = await tester.startGesture(
+        tester.getCenter(find.text(label)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await finger.up();
+    }
     await tester.pump(const Duration(milliseconds: 300));
+    expect(_presses, 2);
     expect(_host(tester).liveParticles, greaterThan(0));
     await _run(tester, 8);
     expect(_host(tester).liveParticles, 0);

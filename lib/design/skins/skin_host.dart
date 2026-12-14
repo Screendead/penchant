@@ -102,6 +102,11 @@ class SkinHostState extends State<SkinHost>
   @override
   bool get still => _still;
 
+  int _seeds = 0;
+
+  /// A seed for the next dressed control, so no two drifts are alike.
+  int nextSeed() => _seeds++;
+
   /// Whether the ticker is running, for tests of what moves.
   bool get ticking => _ticker?.isActive ?? false;
   int get liveParticles => _live;

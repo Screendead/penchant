@@ -28,6 +28,7 @@ class MidwinterSkin extends Skin {
     SkinPart.trainFilled,
     SkinPart.trainOutline,
     SkinPart.card,
+    SkinPart.tile,
     SkinPart.circleButton,
     SkinPart.placeBar,
     SkinPart.logButton,
@@ -87,6 +88,7 @@ class MidwinterSkin extends Skin {
 
   static SnowCapShape _shape(SkinPart part) => switch (part) {
     SkinPart.card || SkinPart.sheet => SnowCapShape.card,
+    SkinPart.tile => SnowCapShape.tile,
     SkinPart.placeBar => SnowCapShape.bar,
     SkinPart.circleButton || SkinPart.pill => SnowCapShape.small,
     _ => SnowCapShape.button,

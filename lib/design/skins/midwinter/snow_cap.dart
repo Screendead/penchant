@@ -19,7 +19,7 @@ class SnowCapShape {
   const SnowCapShape({
     this.lift = 9.5,
     this.sag = 5.5,
-    this.reach = 5,
+    this.reach = 9,
     this.wrap = 14,
     this.heaps = true,
   });
@@ -42,6 +42,12 @@ class SnowCapShape {
     reach: 0,
     heaps: false,
   );
+  static const SnowCapShape tile = SnowCapShape(
+    lift: 5,
+    sag: 3,
+    reach: 0,
+    heaps: false,
+  );
   static const SnowCapShape bar = SnowCapShape(
     lift: 12,
     sag: 2,
@@ -51,16 +57,16 @@ class SnowCapShape {
   static const SnowCapShape small = SnowCapShape(
     lift: 4.5,
     sag: 2.5,
-    reach: 1.5,
+    reach: 3,
     wrap: 7,
     heaps: false,
   );
   // On a disc: a cap that sits on the crown.
   static const SnowCapShape crown = SnowCapShape(
-    lift: 6,
+    lift: 6.5,
     sag: 3,
-    reach: 0,
-    wrap: 9,
+    reach: 2,
+    wrap: 11,
     heaps: false,
   );
 }
@@ -76,13 +82,18 @@ Path snowCapPath(
 }) {
   final double r = math.min(radius, rect.shortestSide / 2);
   final double wrap = math.min(shape.wrap, r * 0.5);
-  final double x0 = rect.left - (r > 0 ? shape.reach : 0);
-  final double x1 = rect.right + (r > 0 ? shape.reach : 0);
+  // It lies from where each shoulder has fallen away by [wrap], and hangs
+  // [reach] past that.
+  final double shoulder = r > 0
+      ? r - math.sqrt(r * r - (r - wrap) * (r - wrap)) - shape.reach
+      : 0;
+  final double x0 = rect.left + shoulder;
+  final double x1 = rect.right - shoulder;
   final double a = snowHash(seed, 1) * 6.283;
   final double b = snowHash(seed, 2) * 6.283;
   final double c = snowHash(seed, 3) * 6.283;
   final double d = snowHash(seed, 4) * 6.283;
-  final double ends = shape.reach > 0 ? 6 : math.max(8, r * 0.6);
+  final double ends = shape.reach > 0 ? 6 : math.max(6, r * 0.35);
 
   // The control's top edge under x: flat, then down the shoulder as far as
   // the snow clings.

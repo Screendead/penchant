@@ -203,12 +203,21 @@ class _Dressed extends StatefulWidget {
 
 class _DressedState extends State<_Dressed>
     with SingleTickerProviderStateMixin {
-  // Made on the first press, so a control at rest owns no ticker.
-  AnimationController? _press;
+  // It runs only while a press plays out; at rest it schedules nothing.
+  late final AnimationController _press;
   Offset? _touch;
   Size _size = Size.zero;
   SkinHostState? _host;
   bool _animated = false;
+  // One drift is not the next: each control draws from its own seed, the
+  // same on every run that builds the same screen.
+  int? _seed;
+
+  @override
+  void initState() {
+    super.initState();
+    _press = AnimationController(vsync: this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -218,6 +227,7 @@ class _DressedState extends State<_Dressed>
       _host?.setAmbient(this, false);
       _host = host;
     }
+    _seed ??= host?.nextSeed();
     _syncAmbient();
   }
 
@@ -240,7 +250,7 @@ class _DressedState extends State<_Dressed>
   @override
   void dispose() {
     _host?.setAmbient(this, false);
-    _press?.dispose();
+    _press.dispose();
     super.dispose();
   }
 
@@ -254,7 +264,6 @@ class _DressedState extends State<_Dressed>
 
   SkinSurface _surface(Size size, bool still) {
     final Rect rect = _room(size).deflateRect(Offset.zero & size);
-    final AnimationController? press = _press;
     final Duration span = widget.skin.pressSpan;
     return SkinSurface(
       part: widget.part,
@@ -266,10 +275,13 @@ class _DressedState extends State<_Dressed>
       edge: widget.look?.edge,
       edgeWidth: widget.look?.edgeWidth ?? 1,
       seed:
-          Object.hash(widget.part, rect.width.round(), rect.height.round()) &
+          Object.hash(
+            widget.part,
+            _seed ?? Object.hash(rect.width.round(), rect.height.round()),
+          ) &
           0xFFFF,
-      sincePress: press != null && press.isAnimating
-          ? press.value * span.inMicroseconds / 1e6
+      sincePress: _press.isAnimating
+          ? _press.value * span.inMicroseconds / 1e6
           : double.infinity,
       touch: _touch,
       clipped: widget.clipped,
@@ -286,7 +298,7 @@ class _DressedState extends State<_Dressed>
     final bool still = MediaQuery.disableAnimationsOf(context);
     final Duration span = widget.skin.pressSpan;
     if (!still && span > Duration.zero) {
-      (_press ??= AnimationController(vsync: this, duration: span))
+      _press
         ..duration = span
         ..forward(from: 0);
     }
@@ -302,13 +314,14 @@ class _DressedState extends State<_Dressed>
         seed: _surface(_size, still).seed,
       ),
     );
-    setState(() {});
   }
 
+  // The tree here has one shape whatever happens: a press must not remount
+  // the control under the finger, or its own tap would be lost.
   @override
   Widget build(BuildContext context) {
     final bool still = MediaQuery.disableAnimationsOf(context);
-    final AnimationController? press = _press;
+    final AnimationController press = _press;
     final Listenable? ambient = _animated ? _host?.ambientFrame : null;
     Widget result = CustomPaint(
       painter: _SkinPainter(this, still, over: false, repaint: press),
@@ -325,21 +338,20 @@ class _DressedState extends State<_Dressed>
           ? RepaintBoundary(child: widget.child)
           : widget.child,
     );
-    if (press != null) {
-      result = AnimatedBuilder(
-        animation: press,
-        child: result,
-        builder: (BuildContext context, Widget? child) {
-          final Matrix4? m = press.isAnimating
-              ? widget.skin.pressTransform(_surface(_size, still))
-              : null;
-          return m == null
-              ? child!
-              : Transform(transform: m, transformHitTests: false, child: child);
-        },
-      );
-    }
     if (!widget.interactive) return result;
+    result = AnimatedBuilder(
+      animation: press,
+      child: result,
+      builder: (BuildContext context, Widget? child) => Transform(
+        transform:
+            (press.isAnimating
+                ? widget.skin.pressTransform(_surface(_size, still))
+                : null) ??
+            Matrix4.identity(),
+        transformHitTests: false,
+        child: child,
+      ),
+    );
     return Listener(
       onPointerDown: _down,
       behavior: HitTestBehavior.translucent,

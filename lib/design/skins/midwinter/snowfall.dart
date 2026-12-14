@@ -44,11 +44,8 @@ class Snowfall extends SkinLayer {
     // Snow on a dark ground; on a light one a white flake needs a frost
     // halo to show at all.
     final Color core = dark ? state.palette.text : state.palette.surface;
-    // In the dark a near flake has a faint glow; in the light every flake
-    // has a blue edge.
-    final Color halo = dark
-        ? state.palette.text.withValues(alpha: 0.1)
-        : state.palette.clearInk.withValues(alpha: 0.42);
+    // In the light every flake has a blue edge.
+    final Color halo = state.palette.clearInk.withValues(alpha: 0.42);
     final int count = (size.width * size.height / _area).round().clamp(12, 220);
     final double span = size.height + 40;
     final Paint corePaint = Paint();
@@ -71,11 +68,7 @@ class Snowfall extends SkinLayer {
             math.sin(state.time * 0.11 + layer) * depth.sway;
         final double r = depth.size * (0.75 + 0.5 * snowHash(i, 54));
         final Offset at = Offset(x, y);
-        if (!dark) {
-          canvas.drawCircle(at, r + 0.9, haloPaint);
-        } else if (layer == 2) {
-          canvas.drawCircle(at, r * 1.9, haloPaint);
-        }
+        if (!dark) canvas.drawCircle(at, r + 0.9, haloPaint);
         canvas.drawCircle(at, r, corePaint);
       }
     }

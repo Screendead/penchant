@@ -19,6 +19,8 @@ enum SkinPart {
   trainOutline,
   trainQuiet,
   card,
+  // A tally tile on Today.
+  tile,
   row,
   pill,
   circleButton,
