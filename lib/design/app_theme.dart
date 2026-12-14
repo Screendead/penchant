@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
@@ -87,9 +89,83 @@ ThemeData appTheme(
   PenchantTheme penchant = PenchantTheme.paper,
 ]) {
   final DialPalette p = penchant.palette(brightness);
+  final Skin skin = penchant.skin;
   final ColorScheme scheme = dialColorScheme(p);
-  final TextTheme textTheme = dialTextTheme(p);
+  // The skin's faces, for every style that comes from the theme.
+  final SkinType type = skin.type;
+  TextStyle faced(TextStyle s) => switch (s.fontFamily) {
+    DialFonts.text when type.text != null => s.copyWith(fontFamily: type.text),
+    DialFonts.display when type.display != null => s.copyWith(
+      fontFamily: type.display,
+    ),
+    DialFonts.mono when type.mono != null => s.copyWith(fontFamily: type.mono),
+    _ => s,
+  };
+  final TextTheme plain = dialTextTheme(p);
+  final bool refaced =
+      type.text != null || type.display != null || type.mono != null;
+  final TextTheme textTheme = !refaced
+      ? plain
+      : TextTheme(
+          displayLarge: faced(plain.displayLarge!),
+          displayMedium: faced(plain.displayMedium!),
+          displaySmall: faced(plain.displaySmall!),
+          headlineLarge: faced(plain.headlineLarge!),
+          headlineMedium: faced(plain.headlineMedium!),
+          headlineSmall: faced(plain.headlineSmall!),
+          titleLarge: faced(plain.titleLarge!),
+          titleMedium: faced(plain.titleMedium!),
+          titleSmall: faced(plain.titleSmall!),
+          bodyLarge: faced(plain.bodyLarge!),
+          bodyMedium: faced(plain.bodyMedium!),
+          bodySmall: faced(plain.bodySmall!),
+          labelLarge: faced(plain.labelLarge!),
+          labelMedium: faced(plain.labelMedium!),
+          labelSmall: faced(plain.labelSmall!),
+        );
+  final DialType plainType = DialType.colored(p.text, p.muted);
+  final DialType dialType = !refaced
+      ? plainType
+      : DialType(
+          displayXL: faced(plainType.displayXL),
+          displayL: faced(plainType.displayL),
+          displayM: faced(plainType.displayM),
+          dialNumeral: faced(plainType.dialNumeral),
+          monoXL: faced(plainType.monoXL),
+          monoL: faced(plainType.monoL),
+          monoM: faced(plainType.monoM),
+          monoS: faced(plainType.monoS),
+          dialTime: faced(plainType.dialTime),
+        );
   final TextStyle label = textTheme.labelLarge!;
+
+  // A Material button the skin dresses: its Material becomes a clear box
+  // with room round the pill, and the skin draws the pill and what lies on
+  // it. Material clips a button with a layer builder to its shape, which is
+  // why the shape is the box and not the pill. The room comes from the
+  // visual density, which grows the box whatever size a call site asks for
+  // (a call site's minimumSize would replace the theme's).
+  ButtonStyle dressed(ButtonStyle style, SkinPart part) {
+    if (!skin.skins(part)) return style;
+    final EdgeInsets room = skin.buttonRoom;
+    return style.copyWith(
+      backgroundColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
+      shape: const WidgetStatePropertyAll<OutlinedBorder>(SkinButtonBox()),
+      visualDensity: VisualDensity(
+        horizontal: (room.horizontal / 8).clamp(0, 4),
+        vertical: (room.vertical / 4).clamp(0, 4),
+      ),
+      backgroundBuilder:
+          (BuildContext context, Set<WidgetState> states, Widget? child) =>
+              SkinButtonChrome(
+                part: part,
+                states: states,
+                child: child ?? const SizedBox.shrink(),
+              ),
+    );
+  }
 
   const StadiumBorder pill = StadiumBorder();
   final RoundedRectangleBorder card = RoundedRectangleBorder(
@@ -141,6 +217,10 @@ ThemeData appTheme(
     shape: const WidgetStatePropertyAll<OutlinedBorder>(pill),
     side: sideWhenFocused(focusRing),
   );
+  final ButtonStyle skinnedPrimary = dressed(
+    primaryButton,
+    SkinPart.filledButton,
+  );
 
   // Selection is ink: Material's time picker marks the selected hour or
   // minute with primaryContainer, which here is the same surface2 as an
@@ -156,7 +236,7 @@ ThemeData appTheme(
 
   return ThemeData(
     useMaterial3: true,
-    brightness: brightness,
+    brightness: p.brightness,
     colorScheme: scheme,
     textTheme: textTheme,
     fontFamily: DialFonts.text,
@@ -166,16 +246,18 @@ ThemeData appTheme(
     pageTransitionsTheme: PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
         for (final TargetPlatform platform in TargetPlatform.values)
-          platform: DialPageTransitionsBuilder(
-            backGesture: platform == TargetPlatform.iOS,
-          ),
+          platform:
+              skin.pageTransitions ??
+              DialPageTransitionsBuilder(
+                backGesture: platform == TargetPlatform.iOS,
+              ),
       },
     ),
     extensions: <ThemeExtension<dynamic>>[
       DialColors.fromPalette(p),
-      DialType.colored(p.text, p.muted),
+      dialType,
       TrainColors.fromPalette(penchant.train(brightness)),
-      ThemeDecor.forTheme(penchant, brightness),
+      SkinTheme(skin: skin, palette: p),
     ],
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: p.accent,
@@ -225,18 +307,20 @@ ThemeData appTheme(
       disabledBorder: inputBorder(p.line),
       errorStyle: textTheme.bodySmall!.copyWith(color: p.danger),
     ),
-    filledButtonTheme: FilledButtonThemeData(style: primaryButton),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButton),
+    filledButtonTheme: FilledButtonThemeData(style: skinnedPrimary),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: skinnedPrimary),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style:
-          OutlinedButton.styleFrom(
-            foregroundColor: p.text,
-            textStyle: label,
-            minimumSize: const Size(64, DialSize.pillHeight),
-            shape: pill,
-          ).copyWith(
-            side: sideWhenFocused(focusEdge, BorderSide(color: p.outline)),
-          ),
+      style: dressed(
+        OutlinedButton.styleFrom(
+          foregroundColor: p.text,
+          textStyle: label,
+          minimumSize: const Size(64, DialSize.pillHeight),
+          shape: pill,
+        ).copyWith(
+          side: sideWhenFocused(focusEdge, BorderSide(color: p.outline)),
+        ),
+        SkinPart.outlinedButton,
+      ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 
 // A pill that is one of a set: a habit chip, or a segment of [PillSegments].
 // It is announced as selected or not, and focus draws the accent edge.
@@ -45,31 +47,38 @@ class PillToggle extends StatelessWidget {
         selected: selected,
         inMutuallyExclusiveGroup: exclusive,
         label: semanticsLabel,
-        child: TextButton(
-          onPressed: onPressed,
-          style:
-              TextButton.styleFrom(
-                backgroundColor: selected ? selectedColor : color,
-                foregroundColor: selected
-                    ? scheme.onSurface
-                    : restForeground ?? colors.muted,
-                minimumSize: Size(DialSize.minTapTarget, minHeight),
-                padding: padding,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: const StadiumBorder(),
-                textStyle: Theme.of(context).textTheme.labelMedium,
-              ).copyWith(
-                side: WidgetStateProperty.resolveWith(
-                  (Set<WidgetState> s) => s.contains(WidgetState.focused)
-                      ? BorderSide(color: scheme.primary, width: 2)
-                      : selected
-                      ? selectedSide
-                      : BorderSide.none,
+        child: SkinChrome(
+          part: SkinPart.pill,
+          states: <WidgetState>{
+            if (selected) WidgetState.selected,
+            if (onPressed == null) WidgetState.disabled,
+          },
+          child: TextButton(
+            onPressed: onPressed,
+            style:
+                TextButton.styleFrom(
+                  backgroundColor: selected ? selectedColor : color,
+                  foregroundColor: selected
+                      ? scheme.onSurface
+                      : restForeground ?? colors.muted,
+                  minimumSize: Size(DialSize.minTapTarget, minHeight),
+                  padding: padding,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: const StadiumBorder(),
+                  textStyle: Theme.of(context).textTheme.labelMedium,
+                ).copyWith(
+                  side: WidgetStateProperty.resolveWith(
+                    (Set<WidgetState> s) => s.contains(WidgetState.focused)
+                        ? BorderSide(color: scheme.primary, width: 2)
+                        : selected
+                        ? selectedSide
+                        : BorderSide.none,
+                  ),
                 ),
-              ),
-          child: semanticsLabel == null
-              ? child
-              : ExcludeSemantics(child: child),
+            child: semanticsLabel == null
+                ? child
+                : ExcludeSemantics(child: child),
+          ),
         ),
       ),
     );

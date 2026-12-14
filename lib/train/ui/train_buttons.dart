@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_motion.dart';
 
 enum TrainButtonKind { filled, outline, quiet }
@@ -120,7 +122,7 @@ class _TrainButtonState extends State<TrainButton> {
         ],
         Flexible(
           child: Text(
-            widget.label,
+            skinLabel(context, widget.label),
             style: style,
             textAlign: TextAlign.center,
             maxLines: 2,
@@ -134,21 +136,29 @@ class _TrainButtonState extends State<TrainButton> {
       scale: _down && !trainStill(context) ? 0.97 : 1,
       duration: TrainMotion.press,
       curve: DialMotion.enter,
-      child: Material(
-        color: ground,
-        shape: StadiumBorder(side: edge),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onPressed,
-          onHighlightChanged: (bool down) => setState(() => _down = down),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: height, minWidth: height),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: widget.kind == TrainButtonKind.quiet ? 12 : 22,
-                vertical: 10,
+      child: SkinChrome(
+        part: switch (widget.kind) {
+          TrainButtonKind.filled => SkinPart.trainFilled,
+          TrainButtonKind.outline => SkinPart.trainOutline,
+          TrainButtonKind.quiet => SkinPart.trainQuiet,
+        },
+        states: <WidgetState>{if (!enabled) WidgetState.disabled},
+        child: Material(
+          color: ground,
+          shape: StadiumBorder(side: edge),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onPressed,
+            onHighlightChanged: (bool down) => setState(() => _down = down),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: height, minWidth: height),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.kind == TrainButtonKind.quiet ? 12 : 22,
+                  vertical: 10,
+                ),
+                child: content,
               ),
-              child: content,
             ),
           ),
         ),

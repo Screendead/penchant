@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/sync_status.dart';
 
@@ -29,84 +32,86 @@ class DialPage extends StatelessWidget {
     final bool canPop = Navigator.of(context).canPop();
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 7, 16, 0),
-              child: SizedBox(
-                height: DialSize.minTapTarget,
-                child: Row(
-                  children: <Widget>[
-                    if (canPop)
-                      CircleButton(
-                        icon: DialGlyph.left,
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
-                    const Spacer(),
-                    ?action,
-                  ],
+      body: SkinGround(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 7, 16, 0),
+                child: SizedBox(
+                  height: DialSize.minTapTarget,
+                  child: Row(
+                    children: <Widget>[
+                      if (canPop)
+                        CircleButton(
+                          icon: DialGlyph.left,
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      const Spacer(),
+                      ?action,
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const OfflineBanner(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  DialSpace.gutter,
-                  2,
-                  DialSpace.gutter,
-                  50,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                      child: Semantics(
-                        header: true,
-                        headingLevel: 1,
-                        child: Row(
-                          children: <Widget>[
-                            if (leading != null) ...<Widget>[
-                              leading!,
-                              const SizedBox(width: 12),
-                            ],
-                            Expanded(
-                              child: Text(
-                                title,
-                                style: DialTypeScale.displayXL.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurface,
-                                  height: 1.05,
+              const OfflineBanner(),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    DialSpace.gutter,
+                    2,
+                    DialSpace.gutter,
+                    50,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                        child: Semantics(
+                          header: true,
+                          headingLevel: 1,
+                          child: Row(
+                            children: <Widget>[
+                              if (leading != null) ...<Widget>[
+                                leading!,
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  style: DialTypeScale.displayXL.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
+                                    height: 1.05,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-                        child: Text(
-                          subtitle!,
-                          style: DialTypeScale.bodyS.copyWith(
-                            color: colors.muted,
-                            fontSize: 14,
-                            height: 1.4,
+                            ],
                           ),
                         ),
                       ),
-                    ...children,
-                  ],
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                          child: Text(
+                            subtitle!,
+                            style: DialTypeScale.bodyS.copyWith(
+                              color: colors.muted,
+                              fontSize: 14,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ...children,
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -122,15 +127,20 @@ class DialCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(DialRadius.card),
-        boxShadow: DialShadows.card(theme.brightness),
-      ),
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: children),
+    return SkinChrome(
+      part: SkinPart.card,
+      radius: DialRadius.card,
+      interactive: false,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(DialRadius.card),
+          boxShadow: DialShadows.card(theme.brightness),
+        ),
+        child: Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: children),
+        ),
       ),
     );
   }
@@ -166,7 +176,7 @@ class SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
       child: Row(
         children: <Widget>[
-          Expanded(child: Text(text, style: style)),
+          Expanded(child: Text(skinLabel(context, text), style: style)),
           if (trailing != null)
             Text(trailing!, style: style.copyWith(fontWeight: FontWeight.w500)),
         ],
