@@ -51,6 +51,7 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/design/dial_icons.dart';
+import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/skins/skin_host.dart';
@@ -418,6 +419,76 @@ void main() {
           await _shoot(tester, frame, '${theme.id}/sheet-$b');
           await _drain(tester);
         });
+      }, skip: _dir.isEmpty);
+
+      // A page pushed over the controls with a Material sheet open on it:
+      // the backdrop under a pushed route, and the theme's sheet.
+      testWidgets('${theme.name}, a pushed page and a sheet, $b', (
+        WidgetTester tester,
+      ) async {
+        use();
+        _frame(tester, brightness, 1);
+        final GlobalKey frame = GlobalKey();
+        await tester.pumpWidget(
+          ProviderScope(child: _app(frame, const _Controls())),
+        );
+        await tester.pump();
+        final NavigatorState navigator = tester.state<NavigatorState>(
+          find.byType(Navigator),
+        );
+        unawaited(
+          navigator.push(
+            DialPageRoute<void>(
+              builder: (_) => const CardPage(
+                title: 'A pushed page',
+                children: <Widget>[
+                  CardSectionLabel('Pushed'),
+                  DialCard(
+                    top: 0,
+                    children: <Widget>[CardRow(label: 'A row on it')],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        const Duration tick = Duration(microseconds: 1000000 ~/ 60);
+        for (int i = 0; i < 24; i++) {
+          await tester.pump(tick);
+          await _shoot(
+            tester,
+            frame,
+            '${theme.id}/frames-push-$b/${'$i'.padLeft(3, '0')}',
+          );
+        }
+        await tester.pump(const Duration(seconds: 1));
+        await _shoot(tester, frame, '${theme.id}/pushed-$b');
+        unawaited(
+          showModalBottomSheet<void>(
+            context: navigator.context,
+            builder: (BuildContext context) => Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    'A Material sheet',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(onPressed: () {}, child: const Text('Done')),
+                  TextButton(onPressed: () {}, child: const Text('Not now')),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await _shoot(tester, frame, '${theme.id}/material-sheet-$b');
+        await _drain(tester);
       }, skip: _dir.isEmpty);
 
       testWidgets('${theme.name}, sign in, $b', (WidgetTester tester) async {

@@ -11,12 +11,16 @@ import 'package:tracker/design/tokens.dart';
 // adds a widget, a painter or a ticker. README.md beside this file is the
 // guide for writing one.
 
-/// The surfaces a skin can dress. The first two are Material's buttons
-/// (Filled and Elevated, Outlined), reached through the theme; the rest are
-/// the app's own components.
+/// The surfaces a skin can dress. The first four are Material's buttons,
+/// reached through the theme (Filled and Elevated, Outlined, Text, Icon);
+/// the rest are the app's own components. A text or icon button keeps its
+/// own Material, so the skin paints inside its shape (SkinSurface.clipped)
+/// and nothing overhangs it.
 enum SkinPart {
   filledButton,
   outlinedButton,
+  textButton,
+  iconButton,
   // TrainButton, by kind.
   trainFilled,
   trainOutline,
@@ -61,6 +65,8 @@ class SkinSurface {
     this.clipped = false,
     this.still = false,
     this.time = 0,
+    this.index,
+    this.label,
   });
 
   final SkinPart part;
@@ -68,7 +74,9 @@ class SkinSurface {
   final double radius;
   final DialPalette palette;
   final Set<WidgetState> states;
-  // The body's colours where the engine draws it (Material buttons).
+  // The body's colours: what the engine draws for a Material button, and
+  // for an app component the fill it has drawn itself where it says (a
+  // card's surface or its tint).
   final Color? fill;
   final Color? edge;
   final double edgeWidth;
@@ -89,6 +97,10 @@ class SkinSurface {
   final bool still;
   // Seconds of ambient time, for a part the skin animates; 0 held still.
   final double time;
+  // Which of a set this is and what it is called, where the component says
+  // (a place button: its place's index and name).
+  final int? index;
+  final String? label;
 
   RRect get rrect => RRect.fromRectAndRadius(rect, Radius.circular(radius));
   bool get pressed => states.contains(WidgetState.pressed);
@@ -118,16 +130,33 @@ class SkinPress {
 /// the entry, the theme's tile and the point tapped. Either may be unknown.
 @immutable
 class SkinOccasionContext {
-  const SkinOccasionContext({this.source, this.at});
+  const SkinOccasionContext({
+    this.source,
+    this.at,
+    this.dial,
+    this.logButton,
+    this.placeBar,
+  });
 
   static const SkinOccasionContext nowhere = SkinOccasionContext();
 
   final Rect? source;
   final Offset? at;
+  // Where these are on screen at that moment; null when not mounted or in
+  // a hidden place. The engine fills them in for every occasion.
+  final Rect? dial;
+  final Rect? logButton;
+  final Rect? placeBar;
+
+  /// Those of the dial, the Log button and the place bar that are showing.
+  List<Rect> get anchors => <Rect>[?dial, ?logButton, ?placeBar];
 
   /// The point to start from: the tap, else the source's middle.
   Offset? get origin => at ?? source?.center;
 }
+
+/// The fixed things an occasion can aim at.
+enum SkinAnchorKind { dial, logButton, placeBar }
 
 /// One habit's share of an hour's arc on the Day Dial.
 typedef SkinArcShare = ({HabitMark mark, int count});
