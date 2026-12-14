@@ -152,7 +152,7 @@ Future<void> _pressWhatIsHere(WidgetTester tester, String id) async {
 // Wedges are hit only inside their own shape, but a wedge widget's box is the
 // whole fan's, so its centre is the hub; the label sits inside the shape.
 Finder _wedgeLabel(String name) =>
-    find.descendant(of: fanWedge(name), matching: find.text(name)).first;
+    find.descendant(of: fanWedge(name), matching: find.text(name));
 
 Future<Offset> _openFan(WidgetTester tester, String name) async {
   await tester.pump();
@@ -160,7 +160,7 @@ Future<Offset> _openFan(WidgetTester tester, String name) async {
   await pumpUntil(tester, _wedgeLabel(name));
   // Let the wedges finish springing out.
   await pumpFor(tester, const Duration(milliseconds: 1000));
-  return tester.getCenter(_wedgeLabel(name));
+  return tester.getCenter(_wedgeLabel(name).first);
 }
 
 Future<void> _logOne(WidgetTester tester, String name) async {
