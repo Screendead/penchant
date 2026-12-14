@@ -514,6 +514,13 @@ class _SkinPainter extends CustomPainter {
     }
   }
 
+  // The skin's paint is never what a touch lands on. Left unsaid, a painter
+  // under a child counts its whole box as hit, and a control hit only inside
+  // a shape of its own (a wedge of the fan) would take its neighbours'
+  // touches.
+  @override
+  bool? hitTest(Offset position) => false;
+
   @override
   bool shouldRepaint(_SkinPainter old) =>
       !identical(old.widget.skin, widget.skin) ||
