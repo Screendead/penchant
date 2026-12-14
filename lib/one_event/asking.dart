@@ -17,7 +17,8 @@ const double askAlcoholG = 1;
 Food? unaskedFood(MealItem item, List<Food> foods) {
   if (!item.saved) return null;
   final Food? f = foodNamed(foods, item.name);
-  return f == null || f.counts != null ? null : f;
+  // A batch without a weight has no size in g to count by.
+  return f == null || f.counts != null || f.weightless ? null : f;
 }
 
 /// How much of [food] is one, before the person says.

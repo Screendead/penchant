@@ -153,7 +153,8 @@ the figures up and saves the dish as a food, so a portion later is an ordinary `
 Fields: `name` (the dish and the day, "Chilli, 14 Dec"); `items`, 1 to 30, each exactly a `log_meal` item (a saved food
 by name, or an estimate for its whole amount), never `another`; `madeG`, the whole batch cooked, above 0 to 5000 g;
 `servings`, the portions it made, an integer 1 to 40. One of `madeG` and `servings` is required; any of this out of
-range is `shape`. Estimates are checked as in a meal, then the items resolve as `log_meal`'s do (`no_food`, `unit`).
+range is `shape`. Estimates are checked as in a meal, and each must give kcal, protein, carbohydrate and fat (0 where
+it has none; else `nutrients`), since one short of them would take them from the whole pot; then the items resolve as `log_meal`'s do (`no_food`, `unit`).
 
 Arithmetic, the same on both sides (`batchFood` in `lib/train/food/meal.dart`, `FoodState.batch` in
 `functions/coach/food.js`): the items' total as a meal's (`NutrientTotals.of`, `totalsOf`), keeping only the nutrients
@@ -168,7 +169,9 @@ g, `source` is `estimate` when any item is one, else `label`; the same name repl
 Stored: the food as any other, with `batch {items: [{name, amount, unit}], madeG?, servings?}` (`FoodBatch`), inside the
 sealed coach state, so no rules change. An older build reads it as a plain food (an unknown key is ignored) and drops
 `batch` on its next write of the state; `coachStateVersion` stays 5. The server answers with the figures per 100 g (or
-per serving) and, with a weight and servings, one serving's, so the coach quotes them.
+per serving), with a weight and servings one serving's, and names any label nutrient left out, so the coach quotes
+them. A saved food's `batch` lost to an older build's write leaves a servings-only batch reading as "per 100 g" of one
+serving, so grams of it would log wrongly there.
 
 Request (`train10`): each of `food.foods` may carry `batch {madeG?, servings?, items?}`, `items` only for the 20 foods
 used most recently, at most 30; the brief calls it a batch they cooked, says what it made or that its weight is not

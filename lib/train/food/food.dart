@@ -40,6 +40,14 @@ enum AmountUnit {
 const int maxBatchItems = 30;
 const int maxBatchServings = 40;
 
+/// What every estimate in a batch gives, 0 where it has none.
+const List<Nutrient> batchKeys = <Nutrient>[
+  Nutrient.kcal,
+  Nutrient.proteinG,
+  Nutrient.carbG,
+  Nutrient.fatG,
+];
+
 /// One thing that went into a batch, as the coach gave it.
 class BatchItem {
   const BatchItem({

@@ -141,7 +141,12 @@ void main() {
             'name': 'Beef mince',
             'amount': 500,
             'unit': 'g',
-            'nutrients': <String, Object?>{'kcal': 685, 'proteinG': 105},
+            'nutrients': <String, Object?>{
+              'kcal': 685,
+              'proteinG': 105,
+              'carbG': 0,
+              'fatG': 25,
+            },
           },
         ],
         'madeG': 2100,

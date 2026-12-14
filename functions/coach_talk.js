@@ -515,7 +515,7 @@ const WORDS9 = {
 };
 
 const WORDS10 = {
-  save_batch: `Save a batch they cooked as a food by name, the dish and the day ("Chilli, 14 Dec"), replacing one of that name. items 1 to ${MAX_BATCH_ITEMS}: what went into the pot, each as in log_meal (a saved food by name, else name, amount, unit and nutrients, your estimate for that whole amount). madeG: what the whole batch weighed cooked, servings: the portions it made (1 to ${MAX_SERVINGS}); one or both. The app adds the items up and divides by what it made; the result gives the figures, so work out none yourself. Then kitchen_use what went in, by the kitchen list's ids. A portion later is a log_meal of it.`,
+  save_batch: `Save a batch they cooked as a food by name, the dish and the day ("Chilli, 14 Dec"), replacing one of that name. items 1 to ${MAX_BATCH_ITEMS}: what went into the pot, each as in log_meal: food (a saved food's name) with amount and unit, or, when it is not saved, name, amount, unit and nutrients, your estimate for that whole amount, with kcal, proteinG, carbG and fatG at least, 0 where it has none. madeG: what the whole batch weighed cooked, servings: the portions it made (1 to ${MAX_SERVINGS}); one or both. The app adds the items up and divides by what it made; the result gives the figures, so work out none yourself. Then kitchen_use what went in, by the kitchen list's ids. A portion later is a log_meal of it.`,
 };
 
 const FOOD_WORDS4 = {

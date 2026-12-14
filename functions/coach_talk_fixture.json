@@ -26829,6 +26829,57 @@
         ]
       },
       {
+        "name": "a batch with an estimate that leaves out carbohydrate (train10)",
+        "actions": [
+          {
+            "type": "save_batch",
+            "name": "Chilli",
+            "items": [
+              {
+                "name": "Beef mince",
+                "amount": 500,
+                "unit": "g",
+                "nutrients": {
+                  "kcal": 685,
+                  "proteinG": 105,
+                  "carbG": 0,
+                  "sugarG": 0,
+                  "fatG": 25,
+                  "satFatG": 11,
+                  "fibreG": 0,
+                  "saltG": 0.4
+                }
+              },
+              {
+                "name": "Olive oil",
+                "amount": 15,
+                "unit": "ml",
+                "nutrients": {
+                  "kcal": 120,
+                  "proteinG": 0,
+                  "fatG": 14
+                }
+              }
+            ],
+            "servings": 4
+          }
+        ],
+        "caps": [
+          "train2",
+          "train3",
+          "train4",
+          "train5",
+          "train6",
+          "train7",
+          "train8",
+          "train9",
+          "train10"
+        ],
+        "expect": [
+          "nutrients"
+        ]
+      },
+      {
         "name": "a batch item that is another (train10)",
         "actions": [
           {

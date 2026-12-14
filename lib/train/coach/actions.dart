@@ -2305,9 +2305,15 @@ String? checkAction(
     case SaveFood(:final Nutrients? per100):
       return per100 == null ? 'nutrients' : checkNutrients(per100, weight: 100);
     case SaveBatch(:final List<MealItemSpec> items):
-      // What it made is checked once the items are added up.
+      // What it made is checked once the items are added up. A batch keeps
+      // only what every item gives, so an estimate short of these would take
+      // them from the whole pot.
       for (final MealItemSpec i in items) {
         if (i.refusal case final String why) return why;
+        if (!i.saved &&
+            batchKeys.any((Nutrient k) => i.nutrients?[k] == null)) {
+          return 'nutrients';
+        }
       }
     case NotePhoto():
       break;

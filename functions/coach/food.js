@@ -67,6 +67,7 @@ const MAX_ITEMS = 12;
 // portions it made.
 const MAX_BATCH_ITEMS = 30;
 const MAX_SERVINGS = 40;
+const BATCH_KEYS = ['kcal', 'proteinG', 'carbG', 'fatG'];
 
 const KJ_PER_KCAL = 4.184;
 const SALT_PER_SODIUM = 2.5;
@@ -260,6 +261,9 @@ function figuresRefusal(a) {
   for (const i of Array.isArray(a.items) ? a.items : []) {
     if (i.food != null) continue;
     const [n, wrong] = readNutrients(i.nutrients);
+    // A batch keeps only what every item gives, so one estimate short of these would take them from the whole pot.
+    const short = a.type === 'save_batch' && n ? BATCH_KEYS.filter((k) => n[k] == null) : [];
+    if (short.length) return ['nutrients', `${i.name.trim()}: give ${short.join(', ')}, 0 where it has none`];
     const found = n ? checkNutrients(n, { weight: FOOD_UNITS.includes(i.unit) ? i.amount : null, rounded: true }) : ['nutrients', wrong];
     if (found) return [found[0], `${i.name.trim()}: ${found[1]}`];
   }
@@ -427,10 +431,12 @@ class FoodState {
     };
     this.foods = [...this.foods.filter((f) => !same(f.name, name)), food];
     this.saved.add(name.toLowerCase());
+    const lost = LABEL.filter((k) => sum[k] != null && whole[k] == null).map((k) => NUTRIENTS[k][1]);
+    const left = lost.length ? ` Left out, as not every item gives it: ${lost.join(', ')}.` : '';
     const serving = weighed && food.serving != null ? ` A serving: ${nutrientWords(scaled(per100, food.serving / 100), LABEL)}.` : '';
     return {
       food,
-      words: `Saved per ${weighed ? '100 g' : 'serving'}: ${nutrientWords(per100, LABEL)}; ${sizes(food)}.${serving}`,
+      words: `Saved per ${weighed ? '100 g' : 'serving'}: ${nutrientWords(per100, LABEL)}; ${sizes(food)}.${serving}${left} Quote only these; a portion's figures come from its log_meal.`,
     };
   }
 
