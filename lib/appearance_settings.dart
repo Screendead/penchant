@@ -8,6 +8,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/widgets/dial_segments.dart';
 import 'package:tracker/widgets/settings_card.dart';
@@ -43,7 +44,7 @@ class AppearanceSettings extends ConsumerWidget {
     final List<PenchantTheme> themes = PenchantTheme.all;
     // A theme with a switch-over changes under it, once it has covered the
     // window.
-    void pick(PenchantTheme theme) {
+    void pick(PenchantTheme theme, BuildContext tile) {
       final ThemeChoice choice = ref.read(themeChoiceProvider.notifier);
       final SkinHostState? host = SkinHost.maybeOf(context);
       if (host == null || theme.id == chosen.id) {
@@ -53,16 +54,19 @@ class AppearanceSettings extends ConsumerWidget {
           theme.skin,
           theme.palette(brightness),
           () => choice.choose(theme),
+          where: SkinOccasionContext(source: SkinHost.rectOf(tile)),
         );
       }
     }
 
-    Widget tile(PenchantTheme theme, {required bool wide}) => ThemeTile(
-      theme: theme,
-      brightness: brightness,
-      selected: theme.id == chosen.id,
-      wide: wide,
-      onTap: () => pick(theme),
+    Widget tile(PenchantTheme theme, {required bool wide}) => Builder(
+      builder: (BuildContext tile) => ThemeTile(
+        theme: theme,
+        brightness: brightness,
+        selected: theme.id == chosen.id,
+        wide: wide,
+        onTap: () => pick(theme, tile),
+      ),
     );
 
     final Widget picker = LayoutBuilder(
