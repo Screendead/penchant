@@ -93,6 +93,7 @@ class AbyssSkin extends Skin {
     SkinPart.chip,
     SkinPart.textButton,
     SkinPart.iconButton,
+    SkinPart.row,
   };
 
   @override
@@ -156,6 +157,16 @@ class AbyssSkin extends Skin {
       p == SkinPart.outlinedButton ||
       p == SkinPart.trainFilled ||
       p == SkinPart.trainOutline ||
+      p == SkinPart.trainQuiet;
+
+  static bool _poolsOnPress(SkinPart p) =>
+      p == SkinPart.card ||
+      p == SkinPart.tile ||
+      p == SkinPart.row ||
+      p == SkinPart.chip ||
+      p == SkinPart.pill ||
+      p == SkinPart.placeButton ||
+      p == SkinPart.sheet ||
       p == SkinPart.trainQuiet;
 
   static bool _glass(SkinPart p) =>
@@ -339,6 +350,19 @@ class AbyssSkin extends Skin {
         AbyssChrome.waterline(canvas, s.rect, s.time);
       default:
         break;
+    }
+    // Surfaces with no glow of their own light from within where pressed.
+    if (p > 0 && !s.disabled && touch != null && _poolsOnPress(s.part)) {
+      canvas.save();
+      canvas.clipRRect(s.rrect);
+      final double r = math.min(140, math.max(s.rect.shortestSide, 60));
+      AbyssChrome.glowOval(
+        canvas,
+        Rect.fromCircle(center: touch, radius: r),
+        AbyssPalette.glow,
+        0.3 * p,
+      );
+      canvas.restore();
     }
     // The ripple from the touch, over every pressed control.
     if (touch != null && s.sincePress.isFinite && !s.disabled) {
@@ -873,25 +897,35 @@ class _PlaceRise extends AnimatedWidget {
   Widget build(BuildContext context) {
     final double p = (listenable as Animation<double>).value;
     if (p >= 1) return child;
-    final double e = easeOutCubic(p);
+    final AbyssScreenPose q = AbyssTransitions.placeNew(
+      p,
+      MediaQuery.sizeOf(context),
+      1,
+    );
     return Transform.translate(
-      offset: Offset(0, 14 * (1 - e)),
+      offset: Offset(0, q.dy),
       child: Opacity(
-        opacity: smoothstep(0, 0.45, p),
-        child: CustomPaint(foregroundPainter: _SweepPainter(p), child: child),
+        opacity: q.opacity.clamp(0, 1),
+        child: CustomPaint(
+          foregroundPainter: _SweepPainter(p, ripple: true),
+          child: child,
+        ),
       ),
     );
   }
 }
 
 class _SweepPainter extends CustomPainter {
-  const _SweepPainter(this.p);
+  const _SweepPainter(this.p, {this.ripple = false});
 
   final double p;
+  final bool ripple;
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      AbyssTransitions.placeSweep(canvas, size, p, 1);
+  void paint(Canvas canvas, Size size) {
+    AbyssTransitions.placeSweep(canvas, size, p, 1);
+    if (ripple) AbyssTransitions.placeRipple(canvas, size, p);
+  }
 
   @override
   bool shouldRepaint(_SweepPainter old) => old.p != p;
@@ -923,7 +957,9 @@ class _PlaceReveal extends AnimatedWidget {
           offset: Offset(q.dx, q.dy),
           child: Opacity(opacity: q.opacity.clamp(0, 1), child: child),
         ),
-        IgnorePointer(child: CustomPaint(painter: _SweepPainter(p))),
+        IgnorePointer(
+          child: CustomPaint(painter: _SweepPainter(p, ripple: true)),
+        ),
       ],
     );
   }
@@ -1035,25 +1071,40 @@ class _Flood extends SkinOverlay {
   @override
   Duration get swapAfter => Duration(milliseconds: (2000 * _fall).round() + 20);
 
+  // How much of the page the deep hides: it sinks out of sight but never
+  // vanishes, so nothing is wiped away and nothing pops back.
+  static const double _depth = 0.74;
+
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
     final double secs = t * 2;
+    final Rect all = Offset.zero & size;
     if (t < _fall) {
       final double p = t / _fall;
       AbyssFlood.paintShadow(canvas, size, p);
       canvas.save();
       canvas.clipPath(AbyssFlood.above(p, size, _clip));
+      // Deeper the longer the water has stood: the page sinks under it.
+      final double y = AbyssFlood.level(p, size);
+      _layer.color = Color.fromRGBO(
+        0,
+        0,
+        0,
+        _depth * (0.75 + 0.25 * clamp01(y / size.height)),
+      );
+      canvas.saveLayer(all, _layer);
       _art.paint(canvas, size, secs, creatures: false);
+      canvas.restore();
       canvas.restore();
       AbyssFlood.paintEdge(canvas, size, p);
       return;
     }
-    // The theme has changed under the water; it clears from the top down.
+    // The theme has changed under the water, which clears from it.
     final double c = (t - _fall) / (1 - _fall);
-    final double fade = 1 - easeInOutCubic(c);
+    final double fade = _depth * (1 - easeInOutCubic(c));
     if (fade <= 0.01) return;
     _layer.color = Color.fromRGBO(0, 0, 0, fade);
-    canvas.saveLayer(Offset.zero & size, _layer);
+    canvas.saveLayer(all, _layer);
     _art.paint(canvas, size, secs, creatures: false);
     canvas.restore();
   }

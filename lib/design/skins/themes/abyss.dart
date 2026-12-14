@@ -9,5 +9,6 @@ const PenchantTheme abyssTheme = PenchantTheme(
   name: 'Abyss',
   blurb: 'The deep sea, lit from within.',
   dark: AbyssPalette.dark,
+  trainDark: AbyssPalette.train,
   skin: AbyssSkin(),
 );

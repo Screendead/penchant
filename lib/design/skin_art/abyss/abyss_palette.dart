@@ -6,6 +6,37 @@ import 'package:tracker/design/tokens.dart';
 // palette's hues (design.md); their glow is stronger, as a bead here is a
 // living light.
 abstract final class AbyssPalette {
+  // Train's hues, with its hot pink (work, start, the coach) turned to a
+  // softer orchid: magenta is the deep's occasional light, not its main one.
+  static const TrainPalette train = TrainPalette(
+    dusk: TrainHue(
+      fill: Color(0xFF9D97FF),
+      ink: Color(0xFFABA6FF),
+      wash: Color(0xFF242245),
+    ),
+    tide: TrainHue(
+      fill: Color(0xFF2CCFC0),
+      ink: Color(0xFF2CCFC0),
+      wash: Color(0xFF10302D),
+    ),
+    leaf: TrainHue(
+      fill: Color(0xFF4FD675),
+      ink: Color(0xFF4FD675),
+      wash: Color(0xFF15301D),
+    ),
+    sun: TrainHue(
+      fill: Color(0xFFFFD23F),
+      ink: Color(0xFFFFD23F),
+      wash: Color(0xFF33290A),
+    ),
+    flare: TrainHue(
+      fill: Color(0xFFD9619F),
+      ink: Color(0xFFF08CC4),
+      wash: Color(0xFF2E1426),
+    ),
+    onFill: Color(0xFF151412),
+  );
+
   static const DialPalette dark = DialPalette(
     brightness: Brightness.dark,
     bg: Color(0xFF030B16),
