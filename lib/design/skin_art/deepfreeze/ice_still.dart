@@ -128,7 +128,9 @@ class IceStill {
     double dy,
     int now,
   ) {
-    // Out to whole pixels of the screen, so no image is resampled.
+    // Out to whole pixels of this canvas's layer. A layer that itself sits
+    // on whole pixels (the usual case) shows the image unresampled; one
+    // part-way between them, as in mid-scroll, shows it filtered.
     double down(double v, double d) => ((v * scale + d).floor() - d) / scale;
     double up(double v, double d) => ((v * scale + d).ceil() - d) / scale;
     final Rect all = Rect.fromLTRB(
