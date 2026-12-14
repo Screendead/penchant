@@ -225,13 +225,21 @@ class LavaSkin extends Skin {
   @override
   void paintUnder(Canvas canvas, SkinSurface s) {
     if (s.part == SkinPart.fanTile) {
-      // Heat behind each wedge, never on it.
-      _under.shader =
-          ui.Gradient.radial(s.rect.center, s.rect.shortestSide * 0.75, <Color>[
-            LavaHeat.exact(0.45).withValues(alpha: 0.35),
-            LavaHeat.exact(0.35).withValues(alpha: 0),
-          ]);
-      canvas.drawCircle(s.rect.center, s.rect.shortestSide * 0.75, _under);
+      // Heat glowing out from behind each wedge's edge, never on it.
+      final Path? shape = s.shape;
+      if (shape == null) return;
+      _under
+        ..shader = null
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 9
+        ..color = LavaHeat.color(0.42, 0.28);
+      canvas.drawPath(shape, _under);
+      _under
+        ..strokeWidth = 4.5
+        ..color = LavaHeat.color(0.5, 0.35);
+      canvas.drawPath(shape, _under);
+      _under.style = PaintingStyle.fill;
       return;
     }
     if (s.part != SkinPart.logButton) return;
@@ -363,7 +371,17 @@ class LavaSkin extends Skin {
         );
       // A Log fan wedge keeps its habit's colour; a press wells up as heat.
       case SkinPart.fanTile:
-        if (surge > 0.01) paintLavaHeatPool(canvas, s.rect, surge * 0.8);
+        final Path? shape = s.shape;
+        if (shape == null) break;
+        // A press wells up as heat inside the wedge, over its colour only
+        // for the moment it plays; the edge is a seam of magma.
+        if (surge > 0.01) {
+          canvas.save();
+          canvas.clipPath(shape);
+          paintLavaHeatPool(canvas, s.rect, surge * 0.7);
+          canvas.restore();
+        }
+        lavaStrokeGlow(canvas, shape, 0.35 + 0.6 * surge, 0.55);
       case SkinPart.sheet:
         paintLavaSheet(
           canvas,
