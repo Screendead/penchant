@@ -1,0 +1,717 @@
+import 'dart:math' as math;
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/page_transitions.dart';
+import 'package:tracker/design/skin_art/neon/neon_backdrop.dart';
+import 'package:tracker/design/skin_art/neon/neon_controls.dart';
+import 'package:tracker/design/skin_art/neon/neon_occasions.dart';
+import 'package:tracker/design/skin_art/neon/neon_palette.dart';
+import 'package:tracker/design/skin_art/neon/neon_press.dart';
+import 'package:tracker/design/skin_art/neon/neon_transitions.dart';
+import 'package:tracker/design/skin_art/neon/neon_tube.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/tokens.dart';
+
+// Neon wired into the engine. Every control is a tube: filled buttons are lit
+// sign boxes (their label is the app's dark ink on the lit panel), the rest
+// are pink or cyan outlines over dark glass. A press buzzes the tube (off, on,
+// off, a flash), runs a chromatic streak round it and throws sparks; places
+// are a sign whose unlit letters stutter now and then; the outrun night sits
+// behind the places, scanlines over everything.
+
+// Shared by every control: glows rasterised once, shapes and gradients kept.
+final NeonChrome _chrome = NeonChrome();
+
+const int _spark = 0;
+
+class NeonSkin extends Skin {
+  const NeonSkin();
+
+  static const Set<SkinPart> _parts = <SkinPart>{
+    SkinPart.filledButton,
+    SkinPart.outlinedButton,
+    SkinPart.trainFilled,
+    SkinPart.trainOutline,
+    SkinPart.trainQuiet,
+    SkinPart.card,
+    SkinPart.tile,
+    SkinPart.row,
+    SkinPart.pill,
+    SkinPart.circleButton,
+    SkinPart.placeBar,
+    SkinPart.placeButton,
+    SkinPart.logButton,
+    SkinPart.sheet,
+    SkinPart.dial,
+  };
+
+  @override
+  bool skins(SkinPart part) => _parts.contains(part);
+
+  // The bloom overhangs a Material button's pill; the rest of it is clipped
+  // softly by the room's edge.
+  @override
+  EdgeInsets get buttonRoom =>
+      const EdgeInsets.symmetric(horizontal: 6, vertical: 6);
+
+  @override
+  Duration get pressSpan => const Duration(milliseconds: 900);
+
+  // The unlit places stutter, and the Log button's glint runs round it.
+  @override
+  bool animates(SkinPart part) =>
+      part == SkinPart.placeButton || part == SkinPart.logButton;
+
+  @override
+  SkinHaptic haptic(SkinPart part) => switch (part) {
+    SkinPart.pill ||
+    SkinPart.placeButton ||
+    SkinPart.row => SkinHaptic.selection,
+    _ => SkinHaptic.light,
+  };
+
+  @override
+  SkinPhysics get physics => const SkinPhysics(gravity: NeonSpark.gravity);
+
+  @override
+  SkinLayer get backdrop => const _Night();
+
+  @override
+  SkinLayer get veil => const _Scanlines();
+
+  @override
+  PageTransitionsBuilder get pageTransitions => const _VhsPages();
+
+  @override
+  SkinPlaceSwitch get placeSwitch =>
+      (BuildContext context, Animation<double> t, Widget child) =>
+          NeonScanTransition(progress: t, child: child);
+
+  @override
+  Duration get placeSwitchDuration =>
+      Duration(milliseconds: (neonScanSeconds * 1000).round());
+
+  // The tube each part is lit in, or null for none at rest.
+  static NeonTubeInk? _ink(SkinSurface s) => switch (s.part) {
+    SkinPart.filledButton || SkinPart.trainFilled => NeonTubeInk.pink,
+    SkinPart.outlinedButton ||
+    SkinPart.trainOutline ||
+    SkinPart.circleButton => NeonTubeInk.cyan,
+    SkinPart.card || SkinPart.tile || SkinPart.sheet => NeonTubeInk.dusk,
+    SkinPart.pill => s.selected ? NeonTubeInk.pink : null,
+    SkinPart.placeButton => s.selected ? NeonTubeInk.pink : null,
+    _ => null,
+  };
+
+  static bool _pressable(SkinPart part) =>
+      part != SkinPart.card &&
+      part != SkinPart.tile &&
+      part != SkinPart.sheet &&
+      part != SkinPart.placeBar;
+
+  // The tube's power: the press's buzz, held bright while the finger is
+  // down, dark when disabled.
+  static double _power(SkinSurface s) {
+    if (s.disabled) return 0;
+    final double p = neonPressPower(s.sincePress, reduceMotion: s.still);
+    return s.pressed && p >= 1 ? math.max(p, 1.4) : p;
+  }
+
+  static NeonShape _shape(SkinSurface s) =>
+      _chrome.rrect(s.rect.size, math.min(s.radius, s.rect.shortestSide / 2));
+
+  // A Material button: a filled one is a lit sign box, an outlined one dark
+  // glass.
+  @override
+  void paintBody(Canvas canvas, SkinSurface s) {
+    final RRect rr = s.rrect;
+    if (s.part == SkinPart.filledButton) {
+      final Color base = s.disabled
+          ? s.palette.surface2
+          : (s.fill ?? s.palette.accent);
+      canvas.drawRRect(rr, Paint()..color = base);
+      if (!s.disabled) {
+        _panelSheen(canvas, rr);
+      }
+    } else {
+      canvas.drawRRect(
+        rr,
+        Paint()..color = s.palette.bg.withValues(alpha: 0.85),
+      );
+      if (s.fill case final Color tint when tint.a > 0) {
+        canvas.drawRRect(rr, Paint()..color = tint);
+      }
+    }
+  }
+
+  // The lit panel is brighter at its middle, as a box lit from inside is.
+  static void _panelSheen(Canvas canvas, RRect rr) {
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const <Color>[
+            Color(0x33FFFFFF),
+            Color(0x00FFFFFF),
+            Color(0x26120020),
+          ],
+        ).createShader(rr.outerRect),
+    );
+  }
+
+  @override
+  void paintUnder(Canvas canvas, SkinSurface s) {
+    switch (s.part) {
+      case SkinPart.trainFilled:
+        // Train's filled button draws its own fill; this is the box's light
+        // spilling round it.
+        break;
+      case SkinPart.trainOutline:
+      case SkinPart.trainQuiet:
+        canvas.drawRRect(
+          s.rrect,
+          Paint()..color = s.palette.bg.withValues(alpha: 0.85),
+        );
+      default:
+        break;
+    }
+  }
+
+  @override
+  void paintOver(Canvas canvas, SkinSurface s) {
+    switch (s.part) {
+      case SkinPart.placeBar:
+        _placeBar(canvas, s);
+        return;
+      case SkinPart.placeButton:
+        _placeButton(canvas, s);
+        return;
+      case SkinPart.logButton:
+        _logButton(canvas, s);
+        return;
+      case SkinPart.row:
+        return;
+      case SkinPart.trainQuiet:
+        _quiet(canvas, s);
+        return;
+      default:
+        break;
+    }
+    final NeonTubeInk? ink = _ink(s);
+    if (ink == null) return;
+    final bool pressable = _pressable(s.part);
+    final double power = pressable ? _power(s) : 1;
+    final double rest = switch (s.part) {
+      SkinPart.card || SkinPart.tile => 0.62,
+      SkinPart.sheet => 0.9,
+      _ => 1,
+    };
+    final NeonShape shape = s.part == SkinPart.sheet
+        ? _sheetEdge(s)
+        : _shape(s);
+    // A flicker's dark beat dims the whole control, its label included: the
+    // sign goes out.
+    if (pressable && power < 0.5 && !s.disabled) {
+      canvas.drawRRect(
+        s.rrect,
+        Paint()..color = s.palette.bg.withValues(alpha: 0.55 * (1 - power * 2)),
+      );
+    }
+    paintNeonTube(
+      canvas,
+      shape,
+      s.rect.topLeft,
+      ink,
+      power * rest,
+      cache: _chrome.glows,
+      width: s.part == SkinPart.card || s.part == SkinPart.tile ? 1.5 : 2,
+      bloom: pressable
+          ? neonPressBloom(s.sincePress, reduceMotion: s.still)
+          : 1,
+      glass: !s.clipped,
+    );
+    if (pressable && s.sincePress.isFinite && !s.still) {
+      final Offset touch = (s.touch ?? s.rect.center) - s.rect.topLeft;
+      paintNeonStreak(
+        canvas,
+        shape,
+        s.rect.topLeft,
+        s.sincePress,
+        shape.nearest(touch),
+      );
+    }
+  }
+
+  // A quiet button has no tube; its underline lights while pressed.
+  void _quiet(Canvas canvas, SkinSurface s) {
+    final double p = s.pressed ? 1.2 : _power(s) - 1;
+    if (p <= 0) return;
+    final double w = math.min(s.rect.width - 16, 160);
+    final NeonShape line = _chrome.shape(
+      ('underline', w),
+      () => NeonShape.path(
+        ('underline', w),
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(w, 0),
+      ),
+    );
+    paintNeonTube(
+      canvas,
+      line,
+      Offset(s.rect.center.dx - w / 2, s.rect.bottom - 6),
+      NeonTubeInk.pink,
+      p,
+      cache: _chrome.glows,
+      width: 1.6,
+      glass: false,
+    );
+  }
+
+  NeonShape _sheetEdge(SkinSurface s) {
+    final double w = s.rect.width;
+    final double r = math.min(s.radius, 28);
+    final double drop = r + 18;
+    return _chrome.shape(
+      ('sheetEdge', w, r),
+      () => NeonShape.path(
+        ('sheetEdge', w, r),
+        Path()
+          ..moveTo(0, drop)
+          ..lineTo(0, r)
+          ..arcToPoint(Offset(r, 0), radius: Radius.circular(r))
+          ..lineTo(w - r, 0)
+          ..arcToPoint(Offset(w, r), radius: Radius.circular(r))
+          ..lineTo(w, drop),
+      ),
+    );
+  }
+
+  // The bar: a long pink tube along its top.
+  void _placeBar(Canvas canvas, SkinSurface s) {
+    final double w = s.rect.width;
+    final NeonShape edge = _chrome.shape(
+      ('barEdge', w),
+      () => NeonShape.path(
+        ('barEdge', w),
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(w, 0),
+      ),
+    );
+    paintNeonTube(
+      canvas,
+      edge,
+      s.rect.topLeft,
+      NeonTubeInk.pink,
+      0.6,
+      cache: _chrome.glows,
+      width: 1.2,
+    );
+  }
+
+  // A place: lit in a pink pill when shown; otherwise a dim sign that now and
+  // then stutters, dimmed by a veil of the bar's own dark over it.
+  void _placeButton(Canvas canvas, SkinSurface s) {
+    if (s.selected) {
+      final Rect pill = s.rect.deflate(2);
+      paintNeonTube(
+        canvas,
+        _chrome.rrect(pill.size, math.min(s.radius, pill.shortestSide / 2)),
+        pill.topLeft,
+        NeonTubeInk.pink,
+        _power(s),
+        cache: _chrome.glows,
+        width: 1.6,
+      );
+      return;
+    }
+    final double sign = s.still
+        ? 0.4
+        : neonSignPower(s.seed % 7, false, s.time, seed: s.seed);
+    // 0.4 is the resting dim; lower is the stutter's dark beat.
+    final double dark = ((0.4 - sign) / 0.4).clamp(0.0, 1.0);
+    final double bright = ((sign - 0.4) / 0.6).clamp(0.0, 1.0);
+    if (dark > 0) {
+      canvas.drawRRect(
+        s.rrect,
+        Paint()..color = s.palette.bg.withValues(alpha: 0.7 * dark),
+      );
+    }
+    if (bright > 0) {
+      canvas.drawRRect(
+        s.rrect,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..color = NeonInk.pink.withValues(alpha: 0.12 * bright),
+      );
+    }
+  }
+
+  void _logButton(Canvas canvas, SkinSurface s) {
+    final double r = s.rect.shortestSide / 2;
+    final Offset c = s.rect.center;
+    final double power = _power(s);
+    // The app's lit disc stays; round it a pink tube and a cyan halo ring.
+    paintNeonTube(
+      canvas,
+      _chrome.circle(r + 1),
+      c - Offset(r + 1, r + 1),
+      NeonTubeInk.pink,
+      power,
+      cache: _chrome.glows,
+      width: 2.2,
+      bloom: neonPressBloom(s.sincePress, reduceMotion: s.still),
+    );
+    final double outer = r + 7;
+    paintNeonTube(
+      canvas,
+      _chrome.circle(outer),
+      c - Offset(outer, outer),
+      NeonTubeInk.cyan,
+      power * 0.8,
+      cache: _chrome.glows,
+      width: 1.2,
+    );
+    if (power < 0.5) {
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()..color = s.palette.bg.withValues(alpha: 0.6 * (1 - power * 2)),
+      );
+    }
+    if (!s.still) {
+      final double a = (s.time % 4) / 4 * 2 * math.pi - math.pi / 2;
+      final Rect ring = Rect.fromCircle(center: c, radius: outer);
+      final Paint glint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..blendMode = BlendMode.plus;
+      for (int i = 0; i < 6; i++) {
+        glint
+          ..color = NeonInk.white.withValues(
+            alpha: power.clamp(0.0, 1.0) * 0.7 * (1 - i / 6),
+          )
+          ..strokeWidth = 2 - i * 0.2;
+        canvas.drawArc(ring, a - (i + 1) * 0.1, 0.1, false, glint);
+      }
+    }
+    if (s.sincePress.isFinite && !s.still) {
+      final NeonShape ring = _chrome.circle(r + 1);
+      final Offset touch = (s.touch ?? c) - (c - Offset(r + 1, r + 1));
+      paintNeonStreak(
+        canvas,
+        ring,
+        c - Offset(r + 1, r + 1),
+        s.sincePress,
+        ring.nearest(touch),
+      );
+    }
+  }
+
+  @override
+  Matrix4? pressTransform(SkinSurface s) {
+    final double k = neonPressScale(s.sincePress, reduceMotion: s.still);
+    if (k == 1) return null;
+    final Offset c = s.rect.center;
+    return Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(k, k, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+  }
+
+  @override
+  void onPress(SkinPress press, SkinFx fx) {
+    if (press.part == SkinPart.logButton) {
+      _lastLog = press.rect;
+    }
+    if (press.part == SkinPart.placeButton ||
+        press.part == SkinPart.pill ||
+        press.part == SkinPart.row) {
+      return;
+    }
+    for (final NeonSpark spark in neonPressSparks(
+      press.rect,
+      press.touch,
+      press.seed,
+    )) {
+      _emitSpark(fx, spark);
+    }
+  }
+
+  static void _emitSpark(SkinFx fx, NeonSpark spark) => fx.emit(
+    kind: _spark,
+    at: spark.origin,
+    velocity: spark.velocity,
+    rotation: spark.velocity.direction,
+    size: 4.5,
+    life: spark.life,
+    drag: NeonSpark.drag,
+    color: spark.color,
+    delay: spark.delay,
+  );
+
+  @override
+  void paintParticle(Canvas canvas, SkinParticle p, DialPalette palette) {
+    final double k = p.t;
+    final double a = (1 - k) * (1 - k);
+    final Offset at = Offset(p.x, p.y);
+    // The trail shortens as drag slows the spark.
+    final Offset back = Offset.fromDirection(p.rotation, -14 * (1 - k));
+    canvas.drawLine(
+      at + back,
+      at,
+      Paint()
+        ..strokeCap = StrokeCap.round
+        ..blendMode = BlendMode.plus
+        ..strokeWidth = 1.6 * (1 - 0.5 * k)
+        ..color = p.color.withValues(alpha: a),
+    );
+    paintNeonSprite(canvas, at, p.size * (1 - 0.4 * k), p.color, a);
+  }
+
+  @override
+  void onOccasion(SkinOccasion occasion, SkinFx fx) {
+    if (occasion != SkinOccasion.entrySaved) return;
+    final (Offset from, Offset dial, double r) = _savedAnchors(fx.screen);
+    for (final NeonSpark spark in neonSavedSparks(from, dial, r)) {
+      _emitSpark(fx, spark);
+    }
+  }
+
+  @override
+  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
+    SkinOccasion.launch => const _Launch(),
+    SkinOccasion.themeChosen => const _Ignite(),
+    SkinOccasion.entrySaved => const _Laser(),
+  };
+
+  // A neon ring outside the face, hour ticks inside it and a white glint
+  // at the top; under the beads, as every skin's dial paint is.
+  @override
+  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
+    final double r = disc.width / 2 + 10;
+    paintNeonDialRim(
+      canvas,
+      disc.center,
+      r,
+      chrome: _chrome,
+      width: 2.4,
+      reduceMotion: true,
+    );
+  }
+}
+
+// Where the Log button was last pressed: an entry saved is aimed from there.
+Rect? _lastLog;
+
+// The laser's ends: from the Log button (where it was last pressed, else the
+// bar's middle) to the Day Dial's rim, which sits in the top half of Today.
+(Offset, Offset, double) _savedAnchors(Size screen) {
+  final Offset from =
+      _lastLog?.center ?? Offset(screen.width / 2, screen.height - 64);
+  final bool wide = screen.width >= 840;
+  final double r = wide ? 150 : math.min(screen.width * 0.36, 150);
+  final Offset dial = wide
+      ? Offset(screen.width * 0.36, screen.height * 0.42)
+      : Offset(screen.width / 2, screen.height * 0.32);
+  return (from, dial, r);
+}
+
+// Behind the places: the outrun night.
+class _Night extends SkinLayer {
+  const _Night();
+
+  static final NeonBackdrop _scene = NeonBackdrop();
+
+  @override
+  bool get animated => true;
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) =>
+      _scene.paint(canvas, size, state.time, still: state.still);
+}
+
+// Over everything: scanlines and a vignette, recorded once a size; it never
+// moves, so it keeps no clock running.
+class _Scanlines extends SkinLayer {
+  const _Scanlines();
+
+  static final NeonVeil _veil = NeonVeil();
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) =>
+      _veil.paint(canvas, size, 0, still: true);
+}
+
+// Pushed pages: the VHS swipe. Under reduce motion, in a back swipe and for
+// a full-screen dialog, the app's own transition.
+class _VhsPages extends PageTransitionsBuilder {
+  const _VhsPages();
+
+  @override
+  Duration get transitionDuration =>
+      Duration(milliseconds: (neonVhsSeconds * 1000).round());
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T>? route,
+    BuildContext? context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final bool reduced =
+        context != null && MediaQuery.disableAnimationsOf(context);
+    final bool ios =
+        context != null && Theme.of(context).platform == TargetPlatform.iOS;
+    if (reduced || route == null || route.fullscreenDialog) {
+      return DialPageTransitionsBuilder(
+        backGesture: ios,
+      ).buildTransitions(route, context, animation, secondaryAnimation, child);
+    }
+    final bool swiping = route.popGestureInProgress;
+    final int seed = route.hashCode & 0xFF;
+    final Widget tape = NeonVhsTransition(
+      progress: swiping ? kAlwaysDismissedAnimation : secondaryAnimation,
+      incoming: false,
+      seed: seed,
+      child: NeonVhsTransition(
+        progress: swiping ? kAlwaysCompleteAnimation : animation,
+        incoming: true,
+        seed: seed,
+        child: child,
+      ),
+    );
+    if (!ios) return tape;
+    // The back swipe follows the finger; the tree keeps one shape so the
+    // page keeps its state when a swipe starts.
+    return CupertinoRouteTransitionMixin.buildPageTransitions<T>(
+      route,
+      context,
+      swiping ? animation : kAlwaysCompleteAnimation,
+      swiping ? secondaryAnimation : kAlwaysDismissedAnimation,
+      tape,
+    );
+  }
+}
+
+// Launch: out of black the stars come up and the sun rises into place,
+// flaring along the horizon; then the app under it stutters on like a sign.
+class _Launch extends SkinOverlay {
+  const _Launch();
+
+  static final NeonBackdrop _scene = NeonBackdrop();
+
+  @override
+  Duration get duration =>
+      Duration(milliseconds: (neonLaunchSeconds * 1000).round());
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final double cover = 1 - _stutterOn(t, 0.68, 0.94);
+    if (cover <= 0) return;
+    canvas.saveLayer(
+      Offset.zero & size,
+      Paint()..color = Color.fromRGBO(0, 0, 0, cover),
+    );
+    _scene.paint(canvas, size, t * neonLaunchSeconds, state: neonLaunchSky(t));
+    canvas.restore();
+  }
+}
+
+// How far a sign has come on between from and to: on, off, on, off, then on
+// for good, as a tube strikes.
+double _stutterOn(double t, double from, double to) {
+  final double k = (t - from) / (to - from);
+  if (k <= 0) return 0;
+  if (k >= 1) return 1;
+  const List<double> steps = <double>[0.7, 0, 0.9, 0.1, 1, 1];
+  return steps[(k * steps.length).floor().clamp(0, steps.length - 1)];
+}
+
+// The theme picked: the window goes dark and the theme changes under the
+// dark; the screen comes back in bands from the top down, each striking
+// like a tube; last the floor, its grid rolling in from the horizon.
+class _Ignite extends SkinOverlay {
+  const _Ignite();
+
+  static const int _bands = 6;
+
+  @override
+  Duration get duration =>
+      Duration(milliseconds: (neonSwitchSeconds * 1000).round());
+
+  @override
+  Duration get swapAfter =>
+      Duration(milliseconds: (neonSwitchSeconds * 1000 * 0.12).round());
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final Paint dark = Paint()..color = NeonInk.skyTop;
+    if (t < 0.1) {
+      canvas.drawRect(
+        Offset.zero & size,
+        dark..color = NeonInk.skyTop.withValues(alpha: neonSmooth(0, 0.1, t)),
+      );
+      return;
+    }
+    // The floor's share of the window, under the horizon.
+    final double floorTop = size.height * 0.86;
+    final double bandH = floorTop / _bands;
+    for (int i = 0; i < _bands; i++) {
+      final double from = 0.14 + i * 0.075;
+      final double on = _stutterOn(t, from, from + 0.1);
+      if (on >= 1) continue;
+      canvas.drawRect(
+        Rect.fromLTWH(0, i * bandH, size.width, bandH + 0.5),
+        dark..color = NeonInk.skyTop.withValues(alpha: 1 - on),
+      );
+      if (on > 0) {
+        // The strike's flash along the band's foot.
+        canvas.drawRect(
+          Rect.fromLTWH(0, (i + 1) * bandH - 1, size.width, 2),
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..color = NeonInk.pink.withValues(alpha: on),
+        );
+      }
+    }
+    // The floor rolls out from the horizon toward the viewer.
+    final double roll = Curves.easeOutCubic.transform(
+      ((t - 0.62) / 0.36).clamp(0.0, 1.0),
+    );
+    final double top = floorTop + (size.height - floorTop) * roll;
+    if (top < size.height) {
+      canvas
+        ..drawRect(
+          Rect.fromLTRB(0, top, size.width, size.height),
+          dark..color = NeonInk.skyTop,
+        )
+        ..drawRect(
+          Rect.fromLTWH(0, top - 1, size.width, 2),
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..color = NeonInk.pink.withValues(alpha: t < 0.62 ? 0 : 0.9),
+        );
+    }
+  }
+}
+
+// An entry saved: the Log button's laser to the dial's rim, which flares.
+class _Laser extends SkinOverlay {
+  const _Laser();
+
+  @override
+  Duration get duration =>
+      Duration(milliseconds: (neonSavedSeconds * 1000).round());
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final (Offset from, Offset dial, double r) = _savedAnchors(size);
+    paintNeonEntrySaved(canvas, size, t, from: from, dial: dial, dialRadius: r);
+  }
+}

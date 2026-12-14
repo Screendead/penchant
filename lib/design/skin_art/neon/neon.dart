@@ -7,3 +7,4 @@ export 'neon_palette.dart';
 export 'neon_press.dart';
 export 'neon_transitions.dart';
 export 'neon_tube.dart';
+export 'neon_skin.dart';
