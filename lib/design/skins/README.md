@@ -25,7 +25,7 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `pressTransform` | `SkinSurface` | Moves the whole control while a press plays out. |
 | `pressSpan` | | How long a press plays out. `SkinSurface.sincePress` runs 0 to this, then is infinity. |
 | `animates(part)` | | Parts whose `paintOver` moves at rest; `SkinSurface.time` runs for them. Such a part's paint is on layers of its own, so its frames record nothing else. |
-| `ambientFps(part)` | | The most such a part repaints in a second (20), and any part after the first 400 ms of a press. `ambientFps(part) => part == SkinPart.placeBar ? 8 : 15;` |
+| `ambientFps(part)` | | The most such a part repaints in a second (20), and any part through a long press (1.5 s or more) after its first 400 ms. `ambientFps(part) => part == SkinPart.placeBar ? 8 : 15;` |
 | `appearSpan(part)` | | A part plays in once when it first appears: `SkinSurface.sinceShown` runs 0 to this, then is infinity (always, under reduce motion). It repaints only for that long. |
 | `placeBarRoom` | | A band the place bar adds inside itself above its buttons (`top` only; the rail ignores it), for the skin to paint in. |
 | `buttonRoom` | | Room a skinned Material button leaves round its pill for paint to overhang. |
@@ -168,8 +168,9 @@ class LavaSkin extends Skin {
   After a press it returns over `pressSpan`, then the control owns no running animation.
 - **Cheap paint.** An animated layer is repainted at most `fps` times a second (20 unless it says otherwise) inside
   its own repaint boundary, and every frame of it is drawn in full by the GPU: put what does not move in `paintStatic`.
-  Prefer a few shapes to blurs; cache a path that does not change. A press repaints at up to 60 a second for its first
-  400 ms and at `ambientFps(part)` after that, so a long `pressSpan` is a slow settle, not a fast one.
+  Prefer a few shapes to blurs; cache a path that does not change. A press repaints at up to 60 a second; one of
+  1.5 s or more does so for its first 400 ms and at `ambientFps(part)` after that, so a long `pressSpan` is a slow
+  settle, not a fast one.
 - **Budgets a test holds.** `test/skin_budget_test.dart` holds every theme on Today to its frame rates at rest, to no
   frame beyond Paper's once idle, behind a sheet and on a hot device, and to one mounted backdrop.
 - **Habit colours are not the skin's.** `data1` to `data5` keep their hue, and no skin paints over a bead.

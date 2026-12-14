@@ -284,11 +284,12 @@ class _Dressed extends StatefulWidget {
 }
 
 class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
-  // A press starts at the display's rate, for the knock; what is left of a
-  // long one (a drift settling back) is stepped by a timer at the part's
-  // ambient rate, so it does not draw a frame at every refresh for seconds.
-  // At rest neither runs.
+  // A press plays at the display's rate. A long one (a drift settling back
+  // over seconds) does so only for its knock; what is left is stepped by a
+  // timer at the part's ambient rate, so it does not draw a frame at every
+  // refresh for seconds. At rest neither runs.
   static const Duration _knock = Duration(milliseconds: 400);
+  static const Duration _long = Duration(milliseconds: 1500);
   late final AnimationController _press;
   Timer? _settling;
   // Seconds since the press began and how long it plays; infinity at rest.
@@ -392,7 +393,10 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
         _host?.cancel(_thrown!);
         _thrown = null;
       }
-      if (_settling != null) {
+      // Its press ends with it too: the knock's ticker, muted now, would
+      // otherwise finish on the way back and start the settle then.
+      if (_pressing) {
+        _press.stop();
         _endPress();
         _pressFrame.value++;
       }
@@ -529,7 +533,7 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
       _sincePress = 0;
       _pressShown = 0;
       _press
-        ..duration = span < _knock ? span : _knock
+        ..duration = span < _long ? span : _knock
         ..forward(from: 0);
     }
     final Rect local = _room(_size).deflateRect(Offset.zero & _size);

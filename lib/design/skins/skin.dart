@@ -437,7 +437,8 @@ abstract class Skin {
   bool animates(SkinPart part) => false;
 
   /// The most a part in [animates] is repainted in a second at rest, and
-  /// any part once the first 400 ms of a press are over; 1 to 60.
+  /// any part through a long press (a pressSpan of 1.5 s or more) once its
+  /// first 400 ms are over; 1 to 60.
   int ambientFps(SkinPart part) => 20;
 
   // Presses and particles.

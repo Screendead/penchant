@@ -408,6 +408,46 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a long press steps slowly after its knock, and ends with a '
+      'page coming over the control', (WidgetTester tester) async {
+    final List<double> seen = <double>[];
+    final PenchantTheme theme = PenchantTheme(
+      id: 'pressing',
+      name: 'Pressing',
+      blurb: '',
+      dark: PenchantTheme.paper.dark,
+      skin: _Pressing(seen),
+    );
+    await tester.pumpWidget(_app(theme));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Start'));
+    seen.clear();
+    for (int i = 0; i < 60; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+    // A second: 0.4 s at the display's rate, then 10 a second.
+    expect(seen.where((double t) => t <= 0.4).length, greaterThan(18));
+    expect(
+      seen.where((double t) => t > 0.4 && t.isFinite).length,
+      inInclusiveRange(4, 8),
+    );
+    await _run(tester, 3);
+    expect(seen.last, double.infinity);
+    expect(_scheduled(), 0);
+
+    // Cut off inside the knock, it does not pick up again on the way back.
+    await tester.tap(find.text('Start'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(_app(theme, shown: false));
+    await _run(tester, 4);
+    seen.clear();
+    await tester.pumpWidget(_app(theme));
+    await _run(tester, 1);
+    expect(seen.where((double t) => t.isFinite), isEmpty);
+    expect(_scheduled(), 0);
+  });
+
   testWidgets('a part plays in once when it appears, then is still', (
     WidgetTester tester,
   ) async {
@@ -490,6 +530,24 @@ class _MonoFaced extends Skin {
 
   @override
   SkinType get type => const SkinType(text: DialFonts.paperMono);
+}
+
+class _Pressing extends Skin {
+  const _Pressing(this.seen);
+
+  final List<double> seen;
+
+  @override
+  bool skins(SkinPart part) => part == SkinPart.trainFilled;
+
+  @override
+  Duration get pressSpan => const Duration(seconds: 3);
+
+  @override
+  int ambientFps(SkinPart part) => 10;
+
+  @override
+  void paintOver(Canvas canvas, SkinSurface s) => seen.add(s.sincePress);
 }
 
 class _Appearing extends Skin {
