@@ -13,10 +13,15 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/skin_art/deepfreeze/deepfreeze.dart';
+import 'package:tracker/design/skins/themes/deepfreeze.dart';
 import 'package:tracker/design/tokens.dart';
+
+import 'package:tracker/widgets/undo_bar.dart';
 
 import '../render_fonts.dart';
 
@@ -29,8 +34,9 @@ const double _ratio = 2;
 bool _wants(String piece) => _piece.isEmpty || _piece == piece;
 
 void main() {
+  setUpAll(loadRenderFonts);
+
   testWidgets('Deep Freeze art', (WidgetTester tester) async {
-    await loadRenderFonts();
     final List<_Mock> mocks = <_Mock>[
       _Mock(IceTones.of(DeepFreezePalette.light)),
       _Mock(IceTones.of(DeepFreezePalette.dark)),
@@ -201,6 +207,50 @@ void main() {
       }
     }
   }, skip: _dir.isEmpty);
+
+  // The undo bar in the theme's ice, as the app shows it.
+  testWidgets('Deep Freeze undo bar', (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(390 * 2, 240 * 2);
+    addTearDown(tester.view.reset);
+    for (final Brightness b in Brightness.values) {
+      final GlobalKey frame = GlobalKey();
+      final GlobalKey<ScaffoldMessengerState> messenger =
+          GlobalKey<ScaffoldMessengerState>();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: frame,
+          child: MaterialApp(
+            key: ValueKey<Brightness>(b),
+            debugShowCheckedModeBanner: false,
+            theme: appTheme(b, deepfreezeTheme),
+            scaffoldMessengerKey: messenger,
+            home: const Scaffold(),
+          ),
+        ),
+      );
+      showUndoBar(
+        messenger.currentState!,
+        const TextSpan(text: 'Logged 1 drink of Water at 11:34'),
+        detail: 'What was going on?',
+        onUndo: () {},
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.runAsync(() async {
+        final ui.Image img =
+            await (frame.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage(pixelRatio: 2);
+        final ByteData? png = await img.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        final File f = File('$_dir/undo_bar_${b.name}.png');
+        await f.parent.create(recursive: true);
+        await f.writeAsBytes(png!.buffer.asUint8List());
+      });
+    }
+  }, skip: _dir.isEmpty || !_wants('bar'));
 }
 
 String _n(int i) => i.toString().padLeft(4, '0');

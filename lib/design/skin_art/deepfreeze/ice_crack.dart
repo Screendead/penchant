@@ -233,29 +233,12 @@ class IceFracture {
   }
 
   // The flash where the ice was struck, 0..1 over its short life.
-  void paintImpact(Canvas canvas, IceTones tones, double t, {double size = 1}) {
-    if (t <= 0 || t >= 1) return;
-    final double a = 1 - t;
-    final double r = (4 + 14 * iceEaseOut(t)) * size;
-    final Paint p = Paint()
-      ..color = iceAlpha(tones.glint, a * 0.9)
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 1.2 * size
-      ..blendMode = tones.dark ? BlendMode.plus : BlendMode.srcOver;
-    for (int k = 0; k < 4; k++) {
-      final double ang = k * math.pi / 4 + 0.2;
-      final double l = k.isEven ? r : r * 0.55;
-      final Offset d = Offset(math.cos(ang), math.sin(ang)) * l;
-      canvas.drawLine(touch - d, touch + d, p);
-    }
-    p.style = PaintingStyle.fill;
-    canvas.drawCircle(touch, (2.6 + 2 * (1 - t)) * size, p);
-    p
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1 * size
-      ..color = iceAlpha(tones.glint, a * 0.5);
-    canvas.drawCircle(touch, r * 0.8, p);
-  }
+  void paintImpact(
+    Canvas canvas,
+    IceTones tones,
+    double t, {
+    double size = 1,
+  }) => paintIceImpact(canvas, tones, touch, t, size: size);
 }
 
 // A piece of shattered ice: a path round its own centre and the throw it
@@ -492,4 +475,35 @@ class IcePress {
       );
     canvas.drawRawPoints(PointMode.points, _dustPts, IceShard._edge);
   }
+}
+
+// The flash where ice is struck at [touch], 0..1 over its short life.
+void paintIceImpact(
+  Canvas canvas,
+  IceTones tones,
+  Offset touch,
+  double t, {
+  double size = 1,
+}) {
+  if (t <= 0 || t >= 1) return;
+  final double a = 1 - t;
+  final double r = (4 + 14 * iceEaseOut(t)) * size;
+  final Paint p = Paint()
+    ..color = iceAlpha(tones.glint, a * 0.9)
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = 1.2 * size
+    ..blendMode = tones.dark ? BlendMode.plus : BlendMode.srcOver;
+  for (int k = 0; k < 4; k++) {
+    final double ang = k * math.pi / 4 + 0.2;
+    final double l = k.isEven ? r : r * 0.55;
+    final Offset d = Offset(math.cos(ang), math.sin(ang)) * l;
+    canvas.drawLine(touch - d, touch + d, p);
+  }
+  p.style = PaintingStyle.fill;
+  canvas.drawCircle(touch, (2.6 + 2 * (1 - t)) * size, p);
+  p
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1 * size
+    ..color = iceAlpha(tones.glint, a * 0.5);
+  canvas.drawCircle(touch, r * 0.8, p);
 }
