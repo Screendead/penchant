@@ -705,6 +705,8 @@ abstract final class AbyssChrome {
   // A sheet risen from below: deep glass with a lit waterline along its top
   // edge, faint caustics just under it, and a grabber like a glowing
   // capsule.
+  static const int _sheetStrips = 7;
+
   static void sheet(
     Canvas canvas,
     Rect rect, {
@@ -746,19 +748,19 @@ abstract final class AbyssChrome {
       final double w = AbyssSprites.causticTile * s;
       final double off = ((t * (layer == 0 ? 6 : -4)) % w + w) % w;
       for (double x = rect.left - off; x < rect.right; x += w) {
-        for (int band = 0; band < 3; band++) {
-          // Three strips fading downward.
-          final double y0 = rect.top + band * 22.0;
+        for (int band = 0; band < _sheetStrips; band++) {
+          // Strips fading to nothing downward.
+          const double sh = 12;
           _sprite.color = Color.fromRGBO(
             255,
             255,
             255,
-            (0.10 - band * 0.032) * light,
+            0.11 * (1 - (band + 0.5) / _sheetStrips) * light,
           );
           canvas.drawImageRect(
             tile,
-            Rect.fromLTWH(0, band * 22 / s, AbyssSprites.causticTile, 22 / s),
-            Rect.fromLTWH(x, y0, w, 22),
+            Rect.fromLTWH(0, band * sh / s, AbyssSprites.causticTile, sh / s),
+            Rect.fromLTWH(x, rect.top + band * sh, w, sh),
             _sprite,
           );
         }
@@ -811,7 +813,7 @@ abstract final class AbyssChrome {
         ..shader = ui.Gradient.linear(
           rect.topCenter,
           Offset(0, math.min(s.height, 420)),
-          const <Color>[Color(0xF20C2434), Color(0xFA040E18)],
+          const <Color>[Color(0xFF0C2434), Color(0xFF040E18)],
         ),
     );
     final Path top = Path()
