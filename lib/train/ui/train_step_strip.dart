@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_motion.dart';
 
 // One step of a session as the strip draws it: its phase and its length.
@@ -47,20 +49,25 @@ class TrainStepStrip extends StatelessWidget {
         notch: notch,
       ),
     );
-    return Semantics(
-      label: semanticsLabel,
-      container: semanticsLabel != null,
-      child: progress == null
-          ? paint(null)
-          : TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: progress!.clamp(0, 1).toDouble()),
-              duration: trainStill(context)
-                  ? Duration.zero
-                  : TrainMotion.stepChange,
-              curve: DialMotion.travel,
-              builder: (BuildContext context, double value, Widget? _) =>
-                  paint(value),
-            ),
+    return SkinChrome(
+      part: SkinPart.sessionStrip,
+      radius: 0,
+      interactive: false,
+      child: Semantics(
+        label: semanticsLabel,
+        container: semanticsLabel != null,
+        child: progress == null
+            ? paint(null)
+            : TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: progress!.clamp(0, 1).toDouble()),
+                duration: trainStill(context)
+                    ? Duration.zero
+                    : TrainMotion.stepChange,
+                curve: DialMotion.travel,
+                builder: (BuildContext context, double value, Widget? _) =>
+                    paint(value),
+              ),
+      ),
     );
   }
 }
