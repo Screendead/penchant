@@ -20,8 +20,9 @@ see "Buying and the budget".
   rename, change the amount or unit, move it, remove it. Editing, not logging: nothing here counts toward any total.
 - **This week's meals** (`/train/meals`): today's planned meals first, then the week by day, each day's totals against
   its targets; next week once the coach has planned it. A meal opens its ingredients (each marked when the kitchen
-  holds it), steps, time and figures per serving. "Log this" opens the coach's composer prefilled ("I had ... from my
-  plan"), so the one way to log stays the one way; the coach logs the meal and takes what it used out of the kitchen.
+  holds it), steps, time and figures per serving. "Tell my coach" opens the coach's composer prefilled ("I had ... from my
+  plan"); the coach logs the meal and takes what it used out of the kitchen. Today's meals also carry "I had this",
+  which logs the meal on the device at the plan's figures and leaves the kitchen alone (`training.md`).
 - **Shopping list** (`/train/shopping`): what the plan's meals from today to the week's end need, less what the
   kitchen holds, with Share (the system share sheet, plain text, leaving out lines ticked as bought). A spoonful (tsp
   or tbsp) is never to buy: it is in when the kitchen holds that name at all, else under "Check there is enough".
