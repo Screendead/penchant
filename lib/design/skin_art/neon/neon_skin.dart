@@ -299,7 +299,9 @@ class NeonSkin extends Skin {
       shape,
       r.topLeft,
       NeonTubeInk.cyan,
-      s.pressed ? math.max(p, 1.2) : p,
+      // Held, it stays lit after the flicker; let go, it dies with the
+      // flash.
+      s.pressed ? (p >= 1 ? math.max(p, 1.2) : p) : math.max(0, (p - 1) * 2.2),
       cache: _chrome.glows,
       width: 1.5,
       glass: false,
@@ -318,7 +320,8 @@ class NeonSkin extends Skin {
   // An icon button has no tube at rest; pressed, a cyan ring lights inside
   // its own shape, which clips it.
   void _iconRing(Canvas canvas, SkinSurface s) {
-    final double p = s.pressed ? 1.2 : _power(s) - 1;
+    final double power = _power(s);
+    final double p = s.pressed && power >= 1 ? 1.2 : power - 1;
     if (p <= 0) return;
     final double r = s.rect.shortestSide / 2 - 4;
     if (r < 6) return;
@@ -338,7 +341,8 @@ class NeonSkin extends Skin {
   // A quiet button has no tube; its underline lights while pressed. A text
   // button is clipped to its own shape, so its glow is kept tight.
   void _quiet(Canvas canvas, SkinSurface s) {
-    final double p = s.pressed ? 1.2 : _power(s) - 1;
+    final double power = _power(s);
+    final double p = s.pressed && power >= 1 ? 1.2 : power - 1;
     if (p <= 0) return;
     final double w = math.min(s.rect.width - 16, 160);
     final NeonShape line = _chrome.shape(
