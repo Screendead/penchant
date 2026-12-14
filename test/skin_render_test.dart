@@ -493,12 +493,12 @@ void main() {
           down
             ..add(
               await tester.startGesture(
-                tester.getCenter(find.text('Move a session').first),
+                tester.getCenter(find.byType(OutlinedButton).first),
               ),
             )
             ..add(
               await tester.startGesture(
-                tester.getCenter(find.text('Start session')) +
+                tester.getCenter(find.byType(TrainButton).first) +
                     const Offset(-60, 0),
                 pointer: 9,
               ),

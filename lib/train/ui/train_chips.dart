@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_motion.dart';
 
 // Train's one way to choose among a few named answers: pills that wrap. One
@@ -113,44 +115,51 @@ class _Chip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: on,
-      child: AnimatedContainer(
-        duration: trainDuration(context, TrainMotion.chipSelect),
-        curve: DialMotion.enter,
-        decoration: ShapeDecoration(
-          color: ground,
-          shape: StadiumBorder(
-            side: BorderSide(color: on ? ground : scheme.outline, width: 1.5),
+      child: SkinChrome(
+        part: SkinPart.chip,
+        states: <WidgetState>{
+          if (on) WidgetState.selected,
+          if (onTap == null) WidgetState.disabled,
+        },
+        child: AnimatedContainer(
+          duration: trainDuration(context, TrainMotion.chipSelect),
+          curve: DialMotion.enter,
+          decoration: ShapeDecoration(
+            color: ground,
+            shape: StadiumBorder(
+              side: BorderSide(color: on ? ground : scheme.outline, width: 1.5),
+            ),
           ),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: dense ? 36 : 44),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: dense || fill ? 10 : 16,
-                  vertical: 6,
-                ),
-                child: Row(
-                  mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: DialTypeScale.label.copyWith(
-                          color: ink,
-                          fontSize: dense ? 13 : 15,
-                          height: 1.2,
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: dense ? 36 : 44),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: dense || fill ? 10 : 16,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: DialTypeScale.label.copyWith(
+                            color: ink,
+                            fontSize: dense ? 13 : 15,
+                            height: 1.2,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
