@@ -153,8 +153,18 @@ class BloomPlaceBloom {
     return r + 9 * smooth(r / 40) * (0.5 + 0.5 * lobe);
   }
 
-  // Where the new place shows at [t].
+  double? _revealedAt;
+  Path? _revealed;
+
+  // Where the new place shows at [t]. The clip, the place being left and
+  // the rim all ask for it in one frame.
   Path revealed(double t) {
+    if (_revealedAt == t) return _revealed!;
+    _revealedAt = t;
+    return _revealed = _open(t);
+  }
+
+  Path _open(double t) {
     final double r = radius(t);
     final Path p = Path();
     if (r <= 0) return p;

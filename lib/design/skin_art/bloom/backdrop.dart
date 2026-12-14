@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:tracker/design/skin_art/bloom/bloom_palette.dart';
@@ -7,152 +6,190 @@ import 'package:tracker/design/skin_art/bloom/bloom_shapes.dart';
 
 // Behind every Bloom screen: cream paper in dappled light. A canopy no one
 // sees casts soft leaf shadows that drift and sway, with warm sun between
-// them; now and then a butterfly crosses. The paper's mottling and fibres
-// and the canopy's shadow are images made once per size (the shadow blurred
-// once); a frame draws three images, moves two of them, and draws seven
-// gradient circles for the sun.
+// them. The paper (ground, mottling, fibres) never moves: [paintStill], which
+// the engine keeps as an image. The light does: [paintMoving] composes the
+// sun and both shadow layers at a quarter of the screen's resolution (they
+// are soft) and stretches that one image over the paper.
 class BloomBackdrop {
-  BloomBackdrop({this.seed = 7, this.ink = BloomInks.garden});
+  BloomBackdrop({this.seed = 7, this.ink = BloomInks.garden}) {
+    for (int i = 0; i < 7; i++) {
+      _suns.add(
+        _Sun(
+          Offset(
+            bloomRange(seed, 50 + i, 0.05, 0.95),
+            bloomRange(seed, 60 + i, 0.04, 0.96),
+          ),
+          bloomRange(seed, 40 + i, 0.22, 0.38),
+          bloomRange(seed, 70 + i, 0, 6.28),
+          bloomRange(seed, 80 + i, 0.25, 0.55),
+        ),
+      );
+    }
+  }
 
   final int seed;
   final BloomInks ink;
 
-  Size? _size;
-  Image? _canopy;
-  Image? _mottle;
-  Image? _fibres;
-  Paint? _fibrePaint;
   final List<_Sun> _suns = <_Sun>[];
 
-  // Soft layers are made at a quarter of the screen's resolution; the fibres
-  // as one small tile, repeated.
+  // A backdrop is shown at more than one size at a time (two routes in a
+  // push, the launch overlay over a place).
+  static const int _room = 4;
+  final List<_Lit> _kept = <_Lit>[];
+
   static const double _softScale = 0.25;
   static const double _tile = 192;
 
-  // Makes the backdrop's images for [size] off the frame path, at the
-  // screen's [pixelRatio]. Optional: [paint] makes them itself, synchronously,
-  // when it has to.
-  Future<void> prepare(Size size, Color ground, {double pixelRatio = 1}) async {
-    if (_size == size && _canopy != null) return;
-    Future<Image> bake(Picture p, int w, int h) async {
-      final Image img = await p.toImage(w, h);
+  // The whole backdrop at [seconds], for a painter with no engine under it
+  // (the launch overlay).
+  void paint(Canvas canvas, Size size, double seconds, Color ground) {
+    final _Lit lit = _for(size);
+    Image? paper = lit.paper;
+    if (paper == null || lit.ground != ground) {
+      paper?.dispose();
+      final PictureRecorder r = PictureRecorder();
+      paintStill(Canvas(r)..scale(_paperScale), size, ground);
+      final Picture p = r.endRecording();
+      paper = lit.paper = p.toImageSync(
+        (size.width * _paperScale).ceil(),
+        (size.height * _paperScale).ceil(),
+      );
+      lit.ground = ground;
       p.dispose();
-      return img;
     }
+    _sinceWhole = 0;
+    canvas.drawImageRect(
+      paper,
+      Offset.zero & size * _paperScale,
+      Offset.zero & size,
+      _soft..color = const Color(0xFF000000),
+    );
+    _paintLight(canvas, size, seconds, lit);
+  }
 
-    final (int sw, int sh) = _softPixels(size);
-    final int tile = (_tile * pixelRatio).ceil();
-    _adopt(
-      size,
-      pixelRatio,
-      await bake(_canopyPicture(size), sw, sh),
-      await bake(_mottlePicture(size), sw, sh),
-      await bake(_fibrePicture(pixelRatio), tile, tile),
+  // The paper kept for [paint] is as fine as an iPhone shows the engine's.
+  static const double _paperScale = 1.5;
+  int _sinceWhole = 0;
+
+  // What never moves: the ground, its mottling and its fibres.
+  void paintStill(Canvas canvas, Size size, Color ground) {
+    final Rect all = Offset.zero & size;
+    canvas.drawRect(all, _ground..color = ground);
+    // Each blotch is fainter than one step of the ground's colour: they add
+    // up in a layer of their own, or most of them would round away.
+    canvas.saveLayer(all, Paint());
+    for (int i = 0; i < 9; i++) {
+      final Offset at = Offset(
+        bloomRand(seed, 900 + i) * size.width,
+        bloomRand(seed, 910 + i) * size.height,
+      );
+      final double rad =
+          bloomRange(seed, 920 + i, 0.25, 0.5) * size.longestSide;
+      final Color tone = i.isEven ? ink.paperFibre : ink.sun;
+      canvas.drawCircle(
+        at,
+        rad,
+        Paint()
+          ..shader = Gradient.radial(at, rad, <Color>[
+            tone.withValues(alpha: 0.03),
+            tone.withValues(alpha: 0),
+          ]),
+      );
+    }
+    canvas.restore();
+    final Paint f = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 0.6;
+    final (Path fibres, Path light) = _fibres;
+    for (double y = 0; y < size.height; y += _tile) {
+      for (double x = 0; x < size.width; x += _tile) {
+        canvas
+          ..save()
+          ..translate(x, y)
+          ..drawPath(fibres, f..color = ink.paperFibre.withValues(alpha: 0.09))
+          ..drawPath(light, f..color = const Color(0x66FFFFFF))
+          ..restore();
+      }
+    }
+  }
+
+  // The light at [seconds], over the paper. Pass a fixed time under reduce
+  // motion: it then draws the same still every frame.
+  void paintMoving(Canvas canvas, Size size, double seconds) {
+    // The paper [paint] kept is a launch's; the engine has its own.
+    if (++_sinceWhole == 30) {
+      for (final _Lit lit in _kept) {
+        lit.paper?.dispose();
+        lit.paper = null;
+      }
+    }
+    _paintLight(canvas, size, seconds, _for(size));
+  }
+
+  void _paintLight(Canvas canvas, Size size, double seconds, _Lit lit) {
+    // Sun first, so the shadows fall across it.
+    _sunlight(canvas, size, seconds);
+    Image? light = lit.light;
+    if (light == null || lit.lightAt != seconds) {
+      light?.dispose();
+      final PictureRecorder r = PictureRecorder();
+      _shade(Canvas(r)..scale(_softScale), size, seconds, lit.canopy);
+      final Picture p = r.endRecording();
+      final (int w, int h) = _softPixels(size);
+      light = lit.light = p.toImageSync(w, h);
+      lit.lightAt = seconds;
+      p.dispose();
+    }
+    canvas.drawImageRect(
+      light,
+      Offset.zero & size * _softScale,
+      Offset.zero & size,
+      _soft..color = const Color(0xFF000000),
     );
   }
 
   (int, int) _softPixels(Size size) =>
       ((size.width * _softScale).ceil(), (size.height * _softScale).ceil());
 
-  void _ensure(Size size) {
-    if (_size == size) return;
-    Image bake(Picture p, int w, int h) {
-      final Image img = p.toImageSync(w, h);
-      p.dispose();
-      return img;
+  _Lit _for(Size size) {
+    for (int i = _kept.length - 1; i >= 0; i--) {
+      final _Lit lit = _kept[i];
+      if (lit.size == size) {
+        if (i != _kept.length - 1) {
+          _kept
+            ..removeAt(i)
+            ..add(lit);
+        }
+        return lit;
+      }
     }
-
-    final (int sw, int sh) = _softPixels(size);
-    final int tile = _tile.ceil();
-    _adopt(
-      size,
-      1,
-      bake(_canopyPicture(size), sw, sh),
-      bake(_mottlePicture(size), sw, sh),
-      bake(_fibrePicture(1), tile, tile),
-    );
+    if (_kept.length == _room) _kept.removeAt(0).dispose();
+    final Picture p = _canopyPicture(size);
+    final (int w, int h) = _softPixels(size);
+    final _Lit lit = _Lit(size, p.toImageSync(w, h));
+    p.dispose();
+    _kept.add(lit);
+    return lit;
   }
 
-  void _adopt(
-    Size size,
-    double pixelRatio,
-    Image canopy,
-    Image mottle,
-    Image fibres,
-  ) {
-    dispose();
-    _size = size;
-    _canopy = canopy;
-    _mottle = mottle;
-    _fibres = fibres;
-    final Float64List m = Float64List(16)
-      ..[0] = 1 / pixelRatio
-      ..[5] = 1 / pixelRatio
-      ..[10] = 1
-      ..[15] = 1;
-    _fibrePaint = Paint()
-      ..shader = ImageShader(fibres, TileMode.repeated, TileMode.repeated, m);
-    _suns.clear();
-    for (int i = 0; i < 7; i++) {
-      final double r = bloomRange(seed, 40 + i, 0.22, 0.38) * size.shortestSide;
-      _suns.add(
-        _Sun(
-          Offset(
-            bloomRange(seed, 50 + i, 0.05, 0.95) * size.width,
-            bloomRange(seed, 60 + i, 0.04, 0.96) * size.height,
-          ),
-          r,
-          bloomRange(seed, 70 + i, 0, 6.28),
-          bloomRange(seed, 80 + i, 0.25, 0.55),
-          Paint()
-            ..shader = Gradient.radial(
-              Offset.zero,
-              1,
-              <Color>[
-                ink.sun,
-                ink.sun.withValues(alpha: 0.5),
-                ink.sun.withValues(alpha: 0),
-              ],
-              <double>[0, 0.45, 1],
-            ),
-        ),
-      );
-    }
-  }
-
-  // The backdrop at [seconds]. Pass a fixed time under reduce motion: it
-  // then draws the same still every frame.
-  void paint(Canvas canvas, Size size, double seconds, Color ground) {
-    _ensure(size);
-    final Rect all = Offset.zero & size;
-    canvas.drawRect(all, _ground..color = ground);
-    final Image mottle = _mottle!;
-    canvas
-      ..drawImageRect(
-        mottle,
-        Rect.fromLTWH(0, 0, mottle.width.toDouble(), mottle.height.toDouble()),
-        all,
-        _soft..color = const Color(0xFF000000),
-      )
-      ..drawRect(all, _fibrePaint!);
-    final double t = seconds;
-    // Sun first, so the shadows fall across it.
+  void _sunlight(Canvas canvas, Size size, double t) {
     for (final _Sun s in _suns) {
+      final double radius = s.radius * size.shortestSide;
       final double breathe = 1 + 0.12 * math.sin(t * s.rate + s.phase);
-      final Offset at =
-          s.at +
-          Offset(
-            18 * math.sin(t * 0.13 + s.phase),
-            12 * math.sin(t * 0.11 + s.phase * 1.7),
-          );
       canvas
         ..save()
-        ..translate(at.dx, at.dy)
-        ..scale(s.radius * breathe * 1.25, s.radius * breathe);
-      canvas.drawCircle(Offset.zero, 1, s.paint);
-      canvas.restore();
+        ..translate(
+          s.at.dx * size.width + 18 * math.sin(t * 0.13 + s.phase),
+          s.at.dy * size.height + 12 * math.sin(t * 0.11 + s.phase * 1.7),
+        )
+        ..scale(radius * breathe * 1.25, radius * breathe)
+        ..drawCircle(Offset.zero, 1, _sun)
+        ..restore();
     }
-    final Image canopy = _canopy!;
+  }
+
+  void _shade(Canvas canvas, Size size, double t, Image canopy) {
     final Rect src = Rect.fromLTWH(
       0,
       0,
@@ -191,40 +228,9 @@ class BloomBackdrop {
     }
   }
 
-  // The paper's uneven take of the light: large soft blotches.
-  Picture _mottlePicture(Size size) {
-    final PictureRecorder r = PictureRecorder();
-    final Canvas c = Canvas(r)..scale(_softScale);
-    for (int i = 0; i < 9; i++) {
-      final Offset at = Offset(
-        bloomRand(seed, 900 + i) * size.width,
-        bloomRand(seed, 910 + i) * size.height,
-      );
-      final double rad =
-          bloomRange(seed, 920 + i, 0.25, 0.5) * size.longestSide;
-      final Color tone = i.isEven ? ink.paperFibre : ink.sun;
-      c.drawCircle(
-        at,
-        rad,
-        Paint()
-          ..shader = Gradient.radial(at, rad, <Color>[
-            tone.withValues(alpha: 0.03),
-            tone.withValues(alpha: 0),
-          ]),
-      );
-    }
-    return r.endRecording();
-  }
-
   // One tile of paper fibres, kept clear of its edges so the repeat has no
   // seam.
-  Picture _fibrePicture(double pixelRatio) {
-    final PictureRecorder r = PictureRecorder();
-    final Canvas c = Canvas(r)..scale(pixelRatio);
-    final Paint f = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 0.6;
+  late final (Path, Path) _fibres = () {
     final int count = (_tile * _tile / 260).round();
     final Path fibres = Path();
     final Path light = Path();
@@ -242,10 +248,8 @@ class BloomBackdrop {
           y + math.sin(a) * l,
         );
     }
-    c.drawPath(fibres, f..color = ink.paperFibre.withValues(alpha: 0.09));
-    c.drawPath(light, f..color = const Color(0x66FFFFFF));
-    return r.endRecording();
-  }
+    return (fibres, light);
+  }();
 
   Picture _canopyPicture(Size size) {
     const double s = _softScale;
@@ -278,25 +282,53 @@ class BloomBackdrop {
   }
 
   void dispose() {
-    _canopy?.dispose();
-    _mottle?.dispose();
-    _fibres?.dispose();
-    _canopy = _mottle = _fibres = null;
-    _fibrePaint = null;
-    _size = null;
+    for (final _Lit lit in _kept) {
+      lit.dispose();
+    }
+    _kept.clear();
   }
 
   final Paint _ground = Paint();
   final Paint _soft = Paint()..filterQuality = FilterQuality.low;
+  late final Paint _sun = Paint()
+    ..shader = Gradient.radial(
+      Offset.zero,
+      1,
+      <Color>[
+        ink.sun,
+        ink.sun.withValues(alpha: 0.5),
+        ink.sun.withValues(alpha: 0),
+      ],
+      <double>[0, 0.45, 1],
+    );
 }
 
+// What a backdrop keeps for one size: the canopy's blurred shadow, the light
+// last composed from it, and for [BloomBackdrop.paint] the paper.
+class _Lit {
+  _Lit(this.size, this.canopy);
+
+  final Size size;
+  final Image canopy;
+  Image? light;
+  double lightAt = 0;
+  Image? paper;
+  Color? ground;
+
+  void dispose() {
+    canopy.dispose();
+    light?.dispose();
+    paper?.dispose();
+  }
+}
+
+// A patch of sun: where it lies and how wide, as shares of the window.
 class _Sun {
-  _Sun(this.at, this.radius, this.phase, this.rate, this.paint);
+  _Sun(this.at, this.radius, this.phase, this.rate);
   final Offset at;
   final double radius;
   final double phase;
   final double rate;
-  final Paint paint;
 }
 
 // A butterfly's place and wingbeat at one moment of a crossing.
@@ -330,6 +362,18 @@ abstract final class BloomButterfly {
     if (n > 0 && bloomRand(seed, 9000 + n) > 0.7) return null;
     return n * slot +
         (n == 0 ? 3 : bloomRange(seed, 9100 + n, 3, slot - crossing - 3));
+  }
+
+  // How long from [seconds] until a butterfly is next crossing: zero while
+  // one is.
+  static Duration untilNext(double seconds, int seed) {
+    final int from = (seconds / slot).floor();
+    for (int n = from; n < from + 64; n++) {
+      final double? s = startIn(math.max(seconds, n * slot), seed);
+      if (s == null || seconds > s + crossing) continue;
+      return Duration(microseconds: (math.max(0, s - seconds) * 1e6).round());
+    }
+    return Duration(seconds: (64 * slot).round());
   }
 
   // The butterfly at [seconds], or null when none is crossing. [start]
