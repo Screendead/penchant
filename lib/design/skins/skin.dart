@@ -36,8 +36,8 @@ enum SkinPart {
   placeBar,
   placeButton,
   logButton,
-  // One wedge of the Log fan. Its rect is the wedge's box, not its shape;
-  // index says which wedge, label what it logs.
+  // One wedge of the Log fan: rect is that wedge's own bounds, shape its
+  // outline, index and count which of how many, label what it logs.
   fanTile,
   // A theme's tile in Settings › Appearance (label: the theme's id); it is
   // dressed in the skin now on, not its own.
@@ -74,7 +74,9 @@ class SkinSurface {
     this.still = false,
     this.time = 0,
     this.index,
+    this.count,
     this.label,
+    this.shape,
   });
 
   final SkinPart part;
@@ -108,7 +110,12 @@ class SkinSurface {
   // Which of a set this is and what it is called, where the component says
   // (a place button: its place's index and name).
   final int? index;
+  // How many are in the set [index] counts within (the fan's wedges).
+  final int? count;
   final String? label;
+  // The component's own outline where it is not a rounded rectangle (a
+  // wedge of the fan), in the canvas's coordinates; [rect] is its bounds.
+  final Path? shape;
 
   RRect get rrect => RRect.fromRectAndRadius(rect, Radius.circular(radius));
   bool get pressed => states.contains(WidgetState.pressed);
