@@ -4,6 +4,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/train/ui/train_scaffold.dart';
 
@@ -84,6 +85,8 @@ class _PlaceButton extends StatelessWidget {
       child: SkinChrome(
         part: SkinPart.placeButton,
         radius: DialRadius.tile,
+        index: place.index,
+        label: place.label,
         states: <WidgetState>{if (selected) WidgetState.selected},
         child: InkWell(
           onTap: onTap,
@@ -156,11 +159,14 @@ class PlaceBar extends StatelessWidget {
   final Widget log;
 
   @override
-  Widget build(BuildContext context) => SkinChrome(
-    part: SkinPart.placeBar,
-    radius: 0,
-    interactive: false,
-    child: _bar(context),
+  Widget build(BuildContext context) => SkinAnchor(
+    kind: SkinAnchorKind.placeBar,
+    child: SkinChrome(
+      part: SkinPart.placeBar,
+      radius: 0,
+      interactive: false,
+      child: _bar(context),
+    ),
   );
 
   Widget _bar(BuildContext context) => DecoratedBox(

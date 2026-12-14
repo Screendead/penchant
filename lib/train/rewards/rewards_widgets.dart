@@ -351,6 +351,8 @@ Future<void> showMedalSheet(
   context: context,
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
+  // The sheet inside draws its own frame; this clear host has none.
+  shape: const RoundedRectangleBorder(),
   elevation: 0,
   builder: (BuildContext context) {
     final ThemeData theme = Theme.of(context);
