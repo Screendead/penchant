@@ -759,6 +759,14 @@ void main() {
           'scenario': name,
           'two_sizes_ms_median': _round(_median(turns)),
           'animated': layer.animated,
+          // Its still paint is drawn once into an image (SkinBake): for a
+          // layer that is not animated the times here are paid once, not
+          // on every frame.
+          'baked': !layer.animated
+              ? 'all'
+              : layer.hasStatic
+              ? 'paintStatic'
+              : 'nothing',
           'rests': layer.nextActiveIn(3) != null,
           'frame_ms_median': _round(_median(record)),
           'frame_ms_p95': _round(_p95(record)),

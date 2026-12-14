@@ -67,6 +67,9 @@ Future<_Counts> _count(WidgetTester tester, PenchantTheme theme) async {
   );
   _host(tester).stir();
   final int used = await _frames(tester, _span);
+  if (identical(theme.skin, Skin.none)) {
+    expect(_host(tester).ticking, isFalse, reason: 'Paper runs no clock');
+  }
   await _wait(tester, 31);
   final int idle = await _frames(tester, _span);
   expect(_host(tester).ticking, isFalse, reason: 'idle');
