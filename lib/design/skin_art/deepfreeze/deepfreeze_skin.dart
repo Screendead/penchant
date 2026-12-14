@@ -192,14 +192,6 @@ class DeepFreezeSkin extends Skin {
           SkinPart.trainOutline ||
           SkinPart.circleButton:
         _Ice.control(s, _style(s)).icicles?.paint(canvas, t, growth: _frost(s));
-      case SkinPart.themeTile when s.selected:
-        // The chosen theme sits in a ring of ice light.
-        _Ice.control(s, IceSlabStyle.card).paint(canvas, t, dress: true);
-        final Paint ring = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = iceAlpha(t.dark ? t.glow : t.palette.accent, 0.9);
-        canvas.drawRRect(s.rrect.inflate(2.5), ring);
       case SkinPart.logButton when _round(s):
         _Ice.gem(s).icicles.paint(canvas, t, growth: _frost(s));
       default:
@@ -250,17 +242,25 @@ class DeepFreezeSkin extends Skin {
       case SkinPart.placeButton || SkinPart.dial:
         return;
       case SkinPart.fanTile:
-        // A wedge is not its box: no crack web, only the strike where the
-        // finger lands; its shards fly from there.
+        final Path? wedge = s.shape;
+        if (wedge == null) return;
+        // Each wedge a cut piece of ice: a bright edge on its outline, and
+        // under the finger the crack web, clipped to this wedge alone.
+        canvas.save();
+        canvas.clipPath(wedge);
+        canvas.drawPath(
+          wedge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = 1.2
+            ..color = iceAlpha(t.edgeLight, t.dark ? 0.55 : 0.9),
+        );
         if (!s.still && s.sincePress.isFinite && s.touch != null) {
-          paintIceImpact(canvas, t, s.touch!, iceSpan(s.sincePress, 0, 0.22));
+          _Ice.press(s).paintOnControl(canvas, t, s.sincePress);
         }
+        canvas.restore();
         return;
-      case SkinPart.pill || SkinPart.chip:
-        // A chosen segment frosts at its edge.
-        if (s.selected) {
-          _Ice.control(s, IceSlabStyle.bead).paint(canvas, t, dress: true);
-        }
       case SkinPart.themeTile when s.selected:
         // The chosen theme sits in a ring of ice light.
         _Ice.control(s, IceSlabStyle.card).paint(canvas, t, dress: true);

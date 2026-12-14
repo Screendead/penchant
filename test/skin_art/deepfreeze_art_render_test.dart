@@ -18,6 +18,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/skin_art/deepfreeze/deepfreeze.dart';
+import 'package:tracker/design/skin_art/deepfreeze/deepfreeze_skin.dart';
+import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/themes/deepfreeze.dart';
 import 'package:tracker/design/tokens.dart';
 
@@ -41,6 +43,59 @@ void main() {
       _Mock(IceTones.of(DeepFreezePalette.light)),
       _Mock(IceTones.of(DeepFreezePalette.dark)),
     ];
+
+    if (_wants('fan')) {
+      // The Log fan's wedges, each pressed in turn: at rest, cracking,
+      // holding, and refrozen.
+      const DeepFreezeSkin skin = DeepFreezeSkin();
+      for (final _Mock m in mocks) {
+        await _frame(tester, 'fan_${m.name}', const Size(390, 260), (Canvas c) {
+          c.drawRect(
+            const Rect.fromLTWH(0, 0, 390, 260),
+            Paint()..color = m.p.bg,
+          );
+          const Offset hub = Offset(195, 240);
+          for (int k = 0; k < 5; k++) {
+            final double a0 = math.pi + k * math.pi / 5 + 0.03;
+            final double a1 = a0 + math.pi / 5 - 0.06;
+            final Path wedge = Path()
+              ..addArc(Rect.fromCircle(center: hub, radius: 200), a0, a1 - a0)
+              ..arcTo(
+                Rect.fromCircle(center: hub, radius: 70),
+                a1,
+                a0 - a1,
+                false,
+              )
+              ..close();
+            c.drawPath(wedge, Paint()..color = m.p.data[k]);
+            final double mid = (a0 + a1) / 2;
+            final Offset touch =
+                hub + Offset(math.cos(mid), math.sin(mid)) * 140;
+            skin.paintOver(
+              c,
+              SkinSurface(
+                part: SkinPart.fanTile,
+                rect: wedge.getBounds(),
+                radius: 0,
+                palette: m.p,
+                seed: k,
+                index: k,
+                count: 5,
+                shape: wedge,
+                touch: touch,
+                sincePress: <double>[
+                  double.infinity,
+                  0.08,
+                  0.18,
+                  0.5,
+                  double.infinity,
+                ][k],
+              ),
+            );
+          }
+        });
+      }
+    }
 
     if (_wants('stills')) {
       for (final _Mock m in mocks) {
