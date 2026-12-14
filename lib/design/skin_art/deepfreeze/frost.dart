@@ -72,7 +72,7 @@ class FrostGeometry {
     final bool round = shape.tlRadiusX >= b.shortestSide / 2 - 1;
     // Words start at the left, so the right-hand corners have more room.
     final double zone = round ? 0 : band * 2.6;
-    final double wide = round ? 0 : math.min(band * 4.2, b.shortestSide * 0.45);
+    final double wide = round ? 0 : math.min(band * 3.0, b.shortestSide * 0.4);
     bool inside(double x, double y) {
       final Offset o = Offset(x, y);
       if (!outer.contains(o)) return false;
