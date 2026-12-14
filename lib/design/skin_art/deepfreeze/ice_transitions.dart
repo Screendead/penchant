@@ -208,7 +208,8 @@ class IcePageTransition {
     final double radius;
     final double opacity;
     if (p < 0.5) {
-      radius = max * (1 - iceEaseInOut(p / 0.5));
+      // From the corners on the first frame, closing steadily on the middle.
+      radius = max / 1.22 * 1.02 * (1 - p / 0.5);
       opacity = 1;
     } else {
       final double q = (p - 0.5) / 0.5;
