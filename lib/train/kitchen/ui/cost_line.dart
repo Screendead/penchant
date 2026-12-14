@@ -86,7 +86,7 @@ class CostLine extends StatelessWidget {
                 color: over
                     ? TrainColors.of(context).flare.ink
                     : scheme.onSurface,
-                fontWeight: FontWeight.w800,
+                fontWeight: DialFonts.weight(FontWeight.w800),
               ),
             ),
           ],

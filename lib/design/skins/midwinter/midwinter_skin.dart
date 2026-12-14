@@ -34,6 +34,7 @@ class MidwinterSkin extends Skin {
     SkinPart.placeBar,
     SkinPart.logButton,
     SkinPart.sheet,
+    SkinPart.strip,
   };
 
   @override
@@ -102,7 +103,7 @@ class MidwinterSkin extends Skin {
       };
 
   static SnowCapShape _shape(SkinPart part) => switch (part) {
-    SkinPart.card || SkinPart.sheet => SnowCapShape.card,
+    SkinPart.card || SkinPart.sheet || SkinPart.strip => SnowCapShape.card,
     SkinPart.tile => SnowCapShape.tile,
     SkinPart.placeBar => SnowCapShape.bar,
     SkinPart.circleButton || SkinPart.pill => SnowCapShape.small,
