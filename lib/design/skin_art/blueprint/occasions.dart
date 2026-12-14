@@ -421,7 +421,7 @@ Picture blueprintCoverSheet(
     paintBlueprintTitleBlock(
       c,
       block,
-      blueprintTitleCells(block, places: 2, logWidth: 0, infoHeight: 18),
+      blueprintTitleCells(block, places: 1, logWidth: 0, infoHeight: 18),
       ink,
       BlueprintTitleData(date: date),
       sheets: false,
