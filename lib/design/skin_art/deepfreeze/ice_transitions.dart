@@ -253,49 +253,92 @@ class IcePlaceSwitch {
     final Size s = sheet.size;
     final double cx = split(p, forward: forward);
     final double half = bandWidth / 2;
-    // Upright, so the engine's straight split stays under the pane.
-    const double slant = 0;
     final double h = s.height;
-    // Ragged edges: frost does not end in a straight line.
+    // A slab of ice, its two long sides broken into crystal teeth: each
+    // edge zigzags between needles that point out of the pane and notches
+    // cut into it.
+    const double tooth = 13;
+    final int n = (h / tooth).ceil();
+    double edgeX(int side, int i) {
+      final double base = cx + side * half;
+      final double k = iceHash(seed + side, i);
+      final double out = i.isEven ? 4 + 16 * k * k : -(2 + 6 * k);
+      return base + side * out;
+    }
+
     _band.reset();
-    const int n = 28;
     for (int i = 0; i <= n; i++) {
-      final double y = h * i / n;
-      final double x =
-          cx - half + (y - h / 2) * slant + (iceHash(seed, i) - 0.5) * 14;
+      final double y = math.min(h, i * tooth);
       if (i == 0) {
-        _band.moveTo(x, y);
+        _band.moveTo(edgeX(-1, i), y);
       } else {
-        _band.lineTo(x, y);
+        _band.lineTo(edgeX(-1, i), y);
       }
     }
     for (int i = n; i >= 0; i--) {
-      final double y = h * i / n;
-      final double x =
-          cx + half + (y - h / 2) * slant + (iceHash(seed + 1, i) - 0.5) * 14;
-      _band.lineTo(x, y);
+      _band.lineTo(edgeX(1, i), math.min(h, i * tooth));
     }
     _band.close();
     final double env = math.sin(math.pi * iceClamp01(p));
-    sheet.paintWhere(canvas, t, _band, opacity: math.pow(env, 0.3).toDouble());
-    // The pane's two cut edges catch the light.
+    sheet.paintWhere(canvas, t, _band, opacity: math.pow(env, 0.25).toDouble());
+
     final Paint e = Paint()
-      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.miter
       ..blendMode = t.dark ? BlendMode.plus : BlendMode.srcOver;
+    // The cut faces: a glow, then a bright line along the teeth.
+    e
+      ..strokeWidth = 5
+      ..color = iceAlpha(t.dark ? t.glow : const Color(0xFF8CB9D6), 0.25 * env);
+    canvas.drawPath(_band, e);
+    e
+      ..strokeWidth = 1.3
+      ..color = iceAlpha(t.glint, 0.9 * env);
+    canvas.drawPath(_band, e);
+    // The slab's thickness: bevel lines inside each face, fading inward.
     for (final double side in <double>[-1, 1]) {
-      final double x0 = cx + side * half - h / 2 * slant;
-      final double x1 = cx + side * half + h / 2 * slant;
+      for (int k = 0; k < 2; k++) {
+        final double x = cx + side * (half - 8 - k * 9);
+        e
+          ..strokeWidth = k == 0 ? 1.1 : 0.8
+          ..color = iceAlpha(
+            k == 0 ? t.glint : t.caustic,
+            (k == 0 ? 0.55 : 0.35) * env,
+          );
+        canvas.drawLine(Offset(x, 0), Offset(x, h), e);
+      }
+    }
+    // Light caught inside the slab: two long diagonal streaks.
+    canvas.save();
+    canvas.clipPath(_band);
+    for (int k = 0; k < 2; k++) {
+      final double y0 = h * (0.2 + 0.45 * k) + p * 120;
       e
-        ..strokeWidth = 6
-        ..color = iceAlpha(
-          t.dark ? t.glow : const Color(0xFF9CC6E0),
-          0.18 * env,
-        );
-      canvas.drawLine(Offset(x0, 0), Offset(x1, h), e);
-      e
-        ..strokeWidth = 1.4
-        ..color = iceAlpha(t.glint, 0.9 * env);
-      canvas.drawLine(Offset(x0, 0), Offset(x1, h), e);
+        ..strokeWidth = k == 0 ? 10 : 4
+        ..color = iceAlpha(t.glint, (k == 0 ? 0.12 : 0.22) * env);
+      canvas.drawLine(
+        Offset(cx - half, y0 + half * 0.9),
+        Offset(cx + half, y0 - half * 0.9),
+        e,
+      );
+    }
+    canvas.restore();
+    // Glints running along the leading teeth.
+    final Paint g = Paint()
+      ..blendMode = t.dark ? BlendMode.plus : BlendMode.srcOver
+      ..color = t.dark
+          ? iceAlpha(t.glint, env)
+          : iceAlpha(const Color(0xFF5E9BC4), env);
+    final double lead = forward ? -1 : 1;
+    for (int k = 0; k < 7; k++) {
+      final int i = (iceHash(seed + 7, k) * n).floor() & ~1;
+      final double tw = math.sin(math.pi * iceClamp01(p * 3 - k * 0.25));
+      paintIceStar(
+        canvas,
+        Offset(edgeX(lead.toInt(), i), math.min(h, i * tooth)),
+        3 + 5 * tw,
+        g,
+      );
     }
   }
 }

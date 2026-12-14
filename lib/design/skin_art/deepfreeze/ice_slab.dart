@@ -39,9 +39,8 @@ class IceSlab {
             ? 1.2
             : 1.0,
         corners: style == IceSlabStyle.sheet ? 0x3 : 0xF,
-        density: style == IceSlabStyle.card || style == IceSlabStyle.sheet
-            ? 1.4
-            : 0.6,
+        // No stray twigs along the sides: frost gathers at the corners.
+        density: style == IceSlabStyle.sheet ? 0.6 : 0,
       ),
       _band = Path()
         ..fillType = PathFillType.evenOdd
