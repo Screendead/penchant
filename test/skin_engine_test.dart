@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -126,4 +127,39 @@ void main() {
     await _run(tester, 8);
     expect(_host(tester).liveParticles, 0);
   });
+
+  testWidgets('a part plays in once when it appears, then is still', (
+    WidgetTester tester,
+  ) async {
+    final List<double> seen = <double>[];
+    final PenchantTheme theme = PenchantTheme(
+      id: 'appearing',
+      name: 'Appearing',
+      blurb: '',
+      dark: PenchantTheme.paper.dark,
+      skin: _Appearing(seen),
+    );
+    await tester.pumpWidget(_app(theme));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(seen.where((double t) => t.isFinite), isNotEmpty);
+    await tester.pumpAndSettle();
+    expect(seen.last, double.infinity);
+    expect(_scheduled(), 0);
+  });
+}
+
+class _Appearing extends Skin {
+  const _Appearing(this.seen);
+
+  final List<double> seen;
+
+  @override
+  bool skins(SkinPart part) => part == SkinPart.trainFilled;
+
+  @override
+  Duration appearSpan(SkinPart part) => const Duration(milliseconds: 300);
+
+  @override
+  void paintOver(Canvas canvas, SkinSurface s) => seen.add(s.sinceShown);
 }

@@ -217,22 +217,28 @@ class TrainRoundButton extends StatelessWidget {
             child: Center(
               child: Opacity(
                 opacity: onPressed == null ? 0.35 : 1,
-                child: Material(
-                  color: hue?.fill ?? theme.colorScheme.surfaceContainerLow,
-                  shape: CircleBorder(
-                    side: hue == null
-                        ? BorderSide(color: dial.line)
-                        : BorderSide.none,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onPressed,
-                    child: SizedBox.square(
-                      dimension: size,
-                      child: Center(
-                        child: IconTheme.merge(
-                          data: IconThemeData(color: ink, size: size * 0.5),
-                          child: icon,
+                child: SkinChrome(
+                  part: SkinPart.circleButton,
+                  states: <WidgetState>{
+                    if (onPressed == null) WidgetState.disabled,
+                  },
+                  child: Material(
+                    color: hue?.fill ?? theme.colorScheme.surfaceContainerLow,
+                    shape: CircleBorder(
+                      side: hue == null
+                          ? BorderSide(color: dial.line)
+                          : BorderSide.none,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onPressed,
+                      child: SizedBox.square(
+                        dimension: size,
+                        child: Center(
+                          child: IconTheme.merge(
+                            data: IconThemeData(color: ink, size: size * 0.5),
+                            child: icon,
+                          ),
                         ),
                       ),
                     ),

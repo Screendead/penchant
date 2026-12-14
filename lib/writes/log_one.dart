@@ -164,7 +164,9 @@ Future<void> logOne(
         at: at,
         via: LoggedVia.oneTap,
       );
-  if (context.mounted) SkinHost.mark(context, SkinOccasion.entrySaved);
+  if (context.mounted) {
+    SkinHost.mark(context, SkinOccasion.entrySaved, at: from);
+  }
   const InlineSpan queued = TextSpan(text: queuedMessage);
   if (offerUndo == null) {
     showBar(instead: offline ? queued : null);
