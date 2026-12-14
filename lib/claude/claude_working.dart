@@ -647,7 +647,6 @@ class _ClaudeWorkingScreenState extends ConsumerState<_ClaudeWorkingScreen>
                   onPressed: work.over ? null : _stop,
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(DialSize.pillHeight),
-                    shape: const StadiumBorder(),
                   ),
                   child: const Text(ClaudeWorking.stop),
                 ),

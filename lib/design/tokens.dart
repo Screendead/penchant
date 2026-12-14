@@ -264,11 +264,9 @@ class DialShadows {
   ];
 
   // The Log button's drop, in accent at 60%; its 6 pt halo is a border.
-  static List<BoxShadow> logButton(Brightness b) => <BoxShadow>[
+  static List<BoxShadow> logButton(Color accent) => <BoxShadow>[
     BoxShadow(
-      color: b == Brightness.dark
-          ? const Color(0x99F3F0EA)
-          : const Color(0x991D1C1A),
+      color: accent.withValues(alpha: 0.6),
       offset: const Offset(0, 8),
       blurRadius: _blur(20),
       spreadRadius: -6,
@@ -277,9 +275,86 @@ class DialShadows {
 }
 
 class DialFonts {
-  static const String display = 'Red Hat Display';
-  static const String text = 'Red Hat Text';
-  static const String mono = 'Red Hat Mono';
+  // The design system's own faces, bundled with the app.
+  static const String paperDisplay = 'Red Hat Display';
+  static const String paperText = 'Red Hat Text';
+  static const String paperMono = 'Red Hat Mono';
+
+  // The faces in use. A theme's skin may put its own in place of any of the
+  // three (use, or within while one theme's styles are being built), and
+  // then every style of the type scale, and every style written with these
+  // names, is set in them. Under Paper they are the design system's own and
+  // faced returns the very style it was given.
+  static String get display => _display ?? paperDisplay;
+  static String get text => _text ?? paperText;
+  static String get mono => _mono ?? paperMono;
+
+  static String? _display;
+  static String? _text;
+  static String? _mono;
+  // The heaviest cut a face put in place has. Asked for a weight past a
+  // variable font's range, iOS draws boxes for the letters.
+  static FontWeight _heaviest = FontWeight.w900;
+
+  /// [weight], or the heaviest the faces in use have if that is lighter.
+  static FontWeight weight(FontWeight weight) =>
+      weight.value > _heaviest.value ? _heaviest : weight;
+  static final Map<TextStyle, TextStyle> _faced = <TextStyle, TextStyle>{};
+
+  /// Puts these faces in place of the design system's; null keeps its own.
+  /// True if anything changed, when whatever is on screen needs rebuilding.
+  static bool use({
+    String? text,
+    String? display,
+    String? mono,
+    FontWeight heaviest = FontWeight.w900,
+  }) {
+    if (text == _text &&
+        display == _display &&
+        mono == _mono &&
+        heaviest == _heaviest) {
+      return false;
+    }
+    _text = text;
+    _display = display;
+    _mono = mono;
+    _heaviest = heaviest;
+    _faced.clear();
+    return true;
+  }
+
+  /// Runs [build] with these faces in use and puts back what was.
+  static T within<T>({
+    String? text,
+    String? display,
+    String? mono,
+    FontWeight heaviest = FontWeight.w900,
+    required T Function() build,
+  }) {
+    final (String? t, String? d, String? m) = (_text, _display, _mono);
+    final FontWeight h = _heaviest;
+    use(text: text, display: display, mono: mono, heaviest: heaviest);
+    try {
+      return build();
+    } finally {
+      use(text: t, display: d, mono: m, heaviest: h);
+    }
+  }
+
+  /// [style], written in the design system's faces, in the faces in use.
+  static TextStyle faced(TextStyle style) {
+    final String? family = switch (style.fontFamily) {
+      paperText => _text,
+      paperDisplay => _display,
+      paperMono => _mono,
+      _ => null,
+    };
+    if (family == null) return style;
+    return _faced[style] ??= style.copyWith(
+      fontFamily: family,
+      fontWeight: style.fontWeight == null ? null : weight(style.fontWeight!),
+    );
+  }
 
   static const List<FontFeature> tabular = <FontFeature>[
     FontFeature.tabularFigures(),
@@ -303,78 +378,96 @@ class DialTypeScale {
     fontFeatures: DialFonts.tabular,
   );
 
-  static final TextStyle displayXL = _style(
-    DialFonts.display,
+  static TextStyle get displayXL => DialFonts.faced(_displayXL);
+  static final TextStyle _displayXL = _style(
+    DialFonts.paperDisplay,
     FontWeight.w900,
     34,
     40,
     tracking: -0.5,
   );
-  static final TextStyle displayL = _style(
-    DialFonts.display,
+  static TextStyle get displayL => DialFonts.faced(_displayL);
+  static final TextStyle _displayL = _style(
+    DialFonts.paperDisplay,
     FontWeight.w900,
     26,
     32,
     tracking: -0.3,
   );
-  static final TextStyle displayM = _style(
-    DialFonts.display,
+  static TextStyle get displayM => DialFonts.faced(_displayM);
+  static final TextStyle _displayM = _style(
+    DialFonts.paperDisplay,
     FontWeight.w700,
     17,
     22,
   );
-  static final TextStyle dialNumeral = _style(
-    DialFonts.display,
+  static TextStyle get dialNumeral => DialFonts.faced(_dialNumeral);
+  static final TextStyle _dialNumeral = _style(
+    DialFonts.paperDisplay,
     FontWeight.w700,
     12,
     12,
     tracking: 0.6,
   );
-  static final TextStyle bodyL = _style(
-    DialFonts.text,
+  static TextStyle get bodyL => DialFonts.faced(_bodyL);
+  static final TextStyle _bodyL = _style(
+    DialFonts.paperText,
     FontWeight.w500,
     16,
     22,
   );
-  static final TextStyle body = _style(DialFonts.text, FontWeight.w400, 15, 21);
-  static final TextStyle bodyS = _style(
-    DialFonts.text,
+  static TextStyle get body => DialFonts.faced(_body);
+  static final TextStyle _body = _style(
+    DialFonts.paperText,
+    FontWeight.w400,
+    15,
+    21,
+  );
+  static TextStyle get bodyS => DialFonts.faced(_bodyS);
+  static final TextStyle _bodyS = _style(
+    DialFonts.paperText,
     FontWeight.w400,
     13,
     18,
   );
-  static final TextStyle label = _style(
-    DialFonts.text,
+  static TextStyle get label => DialFonts.faced(_label);
+  static final TextStyle _label = _style(
+    DialFonts.paperText,
     FontWeight.w600,
     15,
     20,
   );
-  static final TextStyle monoXL = _style(
-    DialFonts.mono,
+  static TextStyle get monoXL => DialFonts.faced(_monoXL);
+  static final TextStyle _monoXL = _style(
+    DialFonts.paperMono,
     FontWeight.w500,
     40,
     44,
   );
-  static final TextStyle monoL = _style(
-    DialFonts.mono,
+  static TextStyle get monoL => DialFonts.faced(_monoL);
+  static final TextStyle _monoL = _style(
+    DialFonts.paperMono,
     FontWeight.w500,
     22,
     26,
   );
-  static final TextStyle monoM = _style(
-    DialFonts.mono,
+  static TextStyle get monoM => DialFonts.faced(_monoM);
+  static final TextStyle _monoM = _style(
+    DialFonts.paperMono,
     FontWeight.w500,
     15,
     20,
   );
-  static final TextStyle monoS = _style(
-    DialFonts.mono,
+  static TextStyle get monoS => DialFonts.faced(_monoS);
+  static final TextStyle _monoS = _style(
+    DialFonts.paperMono,
     FontWeight.w500,
     10,
     12,
   );
-  static final TextStyle dialTime = _style(
-    DialFonts.mono,
+  static TextStyle get dialTime => DialFonts.faced(_dialTime);
+  static final TextStyle _dialTime = _style(
+    DialFonts.paperMono,
     FontWeight.w500,
     11,
     11,
@@ -565,29 +658,33 @@ class TrainTypeScale {
     fontFeatures: DialFonts.tabular,
   );
 
-  static final TextStyle numeralXL = _style(
-    DialFonts.display,
+  static TextStyle get numeralXL => DialFonts.faced(_numeralXL);
+  static final TextStyle _numeralXL = _style(
+    DialFonts.paperDisplay,
     FontWeight.w900,
     88,
     88,
     -2,
   );
-  static final TextStyle numeralL = _style(
-    DialFonts.display,
+  static TextStyle get numeralL => DialFonts.faced(_numeralL);
+  static final TextStyle _numeralL = _style(
+    DialFonts.paperDisplay,
     FontWeight.w900,
     52,
     56,
     -1,
   );
-  static final TextStyle numeralM = _style(
-    DialFonts.display,
+  static TextStyle get numeralM => DialFonts.faced(_numeralM);
+  static final TextStyle _numeralM = _style(
+    DialFonts.paperDisplay,
     FontWeight.w900,
     30,
     34,
     -0.5,
   );
-  static final TextStyle eyebrow = _style(
-    DialFonts.text,
+  static TextStyle get eyebrow => DialFonts.faced(_eyebrow);
+  static final TextStyle _eyebrow = _style(
+    DialFonts.paperText,
     FontWeight.w700,
     12,
     16,

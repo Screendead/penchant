@@ -362,7 +362,6 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
                 : _stop,
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
-              shape: const StadiumBorder(),
               textStyle: DialTypeScale.body.copyWith(
                 fontWeight: FontWeight.w600,
               ),

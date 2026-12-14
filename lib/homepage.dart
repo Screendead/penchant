@@ -7,6 +7,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/ask/ask_journal_setting.dart';
@@ -205,13 +206,18 @@ class _HomepageState extends ConsumerState<Homepage> {
                     child: MediaQuery.removePadding(
                       context: context,
                       removeLeft: true,
-                      child: Scaffold(body: _places(place)),
+                      child: Scaffold(
+                        body: SkinPlaceTransition(
+                          place: place,
+                          child: _places(place),
+                        ),
+                      ),
                     ),
                   ),
                 ],
               )
             : Scaffold(
-                body: _places(place),
+                body: SkinPlaceTransition(place: place, child: _places(place)),
                 bottomNavigationBar: PlaceBar(
                   place: place,
                   onPlace: _go,
