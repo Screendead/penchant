@@ -22,6 +22,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/homepage.dart';
@@ -974,47 +976,52 @@ class TrendsStrip extends ConsumerWidget {
             ..onEnd = ((DragEndDetails d) => onPulled(d.primaryVelocity ?? 0)),
         ),
       },
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: colors.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: MergeSemantics(
-          child: Semantics(
-            label: TrendsSheet.peekLabel(
-              vice,
-              range.days,
-              totals == null ? null : _perDay(range, totals),
-            ),
-            hint: TrendsSheet.openHint,
-            child: TextButton(
-              focusNode: focusNode,
-              onPressed: onOpen,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: radius),
+      child: SkinChrome(
+        part: SkinPart.sheet,
+        radius: DialRadius.sheet,
+        interactive: false,
+        child: Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: colors.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: MergeSemantics(
+            child: Semantics(
+              label: TrendsSheet.peekLabel(
+                vice,
+                range.days,
+                totals == null ? null : _perDay(range, totals),
               ),
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  height: TrendsSheet.peekHeight(context),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: <Widget>[
-                      _Peek(
-                        vice: vice,
-                        mark: marks[vice.id] ?? const HabitMark(0),
-                        range: range,
-                        totals: totals,
-                      ),
-                      const Positioned(
-                        top: DialSpace.xs,
-                        left: 0,
-                        right: 0,
-                        child: Center(child: _Handle()),
-                      ),
-                    ],
+              hint: TrendsSheet.openHint,
+              child: TextButton(
+                focusNode: focusNode,
+                onPressed: onOpen,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(borderRadius: radius),
+                ),
+                child: ExcludeSemantics(
+                  child: SizedBox(
+                    height: TrendsSheet.peekHeight(context),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: <Widget>[
+                        _Peek(
+                          vice: vice,
+                          mark: marks[vice.id] ?? const HabitMark(0),
+                          range: range,
+                          totals: totals,
+                        ),
+                        const Positioned(
+                          top: DialSpace.xs,
+                          left: 0,
+                          right: 0,
+                          child: Center(child: _Handle()),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
