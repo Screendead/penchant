@@ -81,6 +81,11 @@ NeonTubeInk neonInkFor(NeonButtonKind kind) => switch (kind) {
 
 final Paint _fill = Paint();
 
+// A held press keeps the tube bright, but never over the flicker's dark
+// beats: those are what make it read as a buzz.
+double _held(double power, bool pressed) =>
+    pressed && power >= 1 ? math.max(power, 1.45) : power;
+
 /// A button's chrome: flat dark glass and its tube. power is 1 at rest, the
 /// press curve while pressed and 0 disabled; pressed holds the glass brighter
 /// while the finger is down. Text and icon buttons show no tube at rest: a
@@ -111,7 +116,8 @@ void paintNeonButton(
               : NeonPalette.dark.bg.withValues(alpha: 0.82),
       );
       if (kind == NeonButtonKind.filled && lit > 0) {
-        final double wash = (pressed ? 0.34 : 0.2) * math.min(power, 1.6);
+        final double wash =
+            (pressed && power >= 1 ? 0.34 : 0.2) * math.min(power, 1.6);
         canvas.drawRRect(
           rr,
           _fill
@@ -131,12 +137,12 @@ void paintNeonButton(
         chrome.rrect(rect.size, r),
         rect.topLeft,
         ink,
-        pressed ? math.max(power, 1.45) : power,
+        _held(power, pressed),
         cache: chrome.glows,
         bloom: bloom,
       );
     case NeonButtonKind.text:
-      final double p = pressed ? math.max(power, 1.2) : power - 1;
+      final double p = pressed && power >= 1 ? math.max(power, 1.2) : power - 1;
       if (p > 0) {
         final double w = math.min(rect.width - 16, 160);
         final NeonShape line = chrome.shape(
@@ -160,7 +166,7 @@ void paintNeonButton(
         );
       }
     case NeonButtonKind.icon:
-      final double p = pressed ? math.max(power, 1.2) : power - 1;
+      final double p = pressed && power >= 1 ? math.max(power, 1.2) : power - 1;
       if (p > 0) {
         final double radius = math.min(rect.shortestSide / 2 - 2, 20);
         paintNeonTube(
@@ -189,7 +195,7 @@ void paintNeonButton(
         chrome.circle(radius),
         rect.center - Offset(radius, radius),
         ink,
-        pressed ? math.max(power, 1.45) : power,
+        _held(power, pressed),
         cache: chrome.glows,
         bloom: bloom,
       );

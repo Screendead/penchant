@@ -224,7 +224,8 @@ void paintNeonVhsNoise(
 /// The place switch at progress p: where the scan line is.
 double neonScanLine(double p, Size size) {
   final double k = p.clamp(0.0, 1.0);
-  return size.height * (1 - math.pow(1 - k, 2.2)).toDouble();
+  // Nearly linear, as a raster is, eased only at its ends.
+  return size.height * (0.7 * k + 0.3 * (0.5 - 0.5 * math.cos(math.pi * k)));
 }
 
 /// Paints the incoming place's side of the switch: above the scan line,

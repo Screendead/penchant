@@ -91,16 +91,17 @@ void paintNeonStreak(
   double fromFraction, {
   double width = 2,
 }) {
-  const double span = 0.42;
+  const double span = 0.36;
   final double k = (t - neonPressIgnite) / span;
-  if (k <= 0 || k >= 1.25 || shape.metrics.isEmpty) {
+  if (k <= 0 || k >= 1 || shape.metrics.isEmpty) {
     return;
   }
   final ui.PathMetric m = shape.metrics.first;
-  final double travel = 1 - math.pow(1 - math.min(k, 1), 3).toDouble();
+  final double travel = 1 - (1 - k) * (1 - k);
   final double head = travel * 0.5 * m.length;
   final double tail = math.min(head, m.length * 0.16);
-  final double fade = k < 1 ? 1 : 1 - (k - 1) / 0.25;
+  // The heads fade as they near each other, so they meet as nothing.
+  final double fade = 1 - neonSmooth(0.6, 1, k);
   final double origin = fromFraction * m.length;
   canvas
     ..save()
