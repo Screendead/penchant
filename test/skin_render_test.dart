@@ -50,6 +50,7 @@ import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/train/watch_workouts.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/home_sheets.dart';
@@ -239,10 +240,10 @@ class _Controls extends StatelessWidget {
                   TextButton(onPressed: () {}, child: const Text('Cancel')),
                   const FilledButton(onPressed: null, child: Text('Waiting')),
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: scheme.error,
-                      foregroundColor: scheme.onError,
-                      shape: const StadiumBorder(),
+                    style: filledIn(
+                      context,
+                      fill: scheme.error,
+                      ink: scheme.onError,
                     ),
                     onPressed: () {},
                     child: const Text('Delete'),

@@ -65,6 +65,26 @@ class MidwinterSkin extends Skin {
   @override
   SkinLayer get veil => const Frost();
 
+  // A place settles in: it fades up as it sinks the last few points.
+  @override
+  SkinPlaceSwitch get placeSwitch =>
+      (BuildContext context, Animation<double> t, Widget child) {
+        final Animation<double> eased = CurvedAnimation(
+          parent: t,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: Tween<double>(begin: 0.25, end: 1).animate(eased),
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, -0.012),
+              end: Offset.zero,
+            ).animate(eased),
+            child: child,
+          ),
+        );
+      };
+
   static SnowCapShape _shape(SkinPart part) => switch (part) {
     SkinPart.card || SkinPart.sheet => SnowCapShape.card,
     SkinPart.placeBar => SnowCapShape.bar,

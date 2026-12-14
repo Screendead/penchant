@@ -8,13 +8,12 @@ import 'package:tracker/design/tokens.dart';
 // adds a widget, a painter or a ticker. README.md beside this file is the
 // guide for writing one.
 
-/// The surfaces a skin can dress. The first four are Material's buttons,
-/// reached through the theme; the rest are the app's own components.
+/// The surfaces a skin can dress. The first two are Material's buttons
+/// (Filled and Elevated, Outlined), reached through the theme; the rest are
+/// the app's own components.
 enum SkinPart {
   filledButton,
   outlinedButton,
-  textButton,
-  iconButton,
   // TrainButton, by kind.
   trainFilled,
   trainOutline,
@@ -242,6 +241,7 @@ abstract class Skin {
 
   /// Room a skinned Material button leaves round its drawn pill, so paint can
   /// overhang: the button's box grows by this and the pill keeps its size.
+  /// At most 16 pt top and bottom together, and the same left as right.
   EdgeInsets get buttonRoom => EdgeInsets.zero;
 
   /// Behind an app component's own body (a ground, a glow).

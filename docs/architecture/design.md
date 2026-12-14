@@ -14,18 +14,44 @@ text colours `dataInk`, `spoke`, `clear`/`clearInk` (the clear day), `scrim`, `w
 display and Mono styles. Both fall back to the ambient brightness's tokens when a test's bare `ThemeData` lacks them.
 Screens take colours from the theme, never literals (`test/theme_test.dart` checks `lib/` outside `lib/design/`).
 
-**Themes** (`lib/design/themes.dart`). `PenchantTheme.all` lists Paper (the system's palette, the default), Midwinter
-(pine, frost and gold, snow behind Today) and Ink (true black in dark, cool white in light); each is a light and a dark
-`DialPalette` (and a `TrainPalette`, Paper's so far) under the system's token names, kept in `tokens.json` under
-`themes`. `appTheme(brightness, theme)` builds from it; habit colours keep their hue in every theme. Settings ›
-Appearance picks one (`themeChoiceProvider`, shared_preferences key `theme`, this device only; an id the build does not
-know is Paper); `startApp` reads it before `runApp` (`savedThemeProvider`) so the app opens in it, and `MaterialApp`
-cross-fades a change over `DialMotion.fadeThrough`. `ThemeDecor` carries a theme's snow amount and flake colours and
-lerps with the rest, so the snow fades with the theme. `SnowBackdrop` (`lib/widgets/snow_backdrop.dart`) sits behind
-`ViceTracker`: about one flake per 6,500 pt², repainted by a 30 fps timer that runs only while the theme has snow,
-motion is allowed, Today is the place shown (`TickerMode`) and the app is resumed; under reduce motion the flakes hold
-still. `test/contrast_test.dart`, `theme_test.dart` and `design_tokens_test.dart` loop every theme in both
-brightnesses. The iOS widgets and the Watch copy Paper's palette in Swift and stay Paper.
+**Themes** (`lib/design/themes.dart`, `lib/design/skins/`). A theme is a palette for each brightness it offers and a
+skin. `PenchantTheme.all` lists Paper (the system's palette, the default), Midwinter, Terminal, Deep Freeze, Lava,
+Abyss, Neon, Bloom, Blueprint and Ink; all but Paper and Ink live whole in `lib/design/skins/themes/<id>.dart`
+(`themePalette` fills a palette from a dozen colours and takes the habit colours from Paper, so a habit keeps its hue
+in every theme). Terminal, Lava, Abyss and Neon are dark only and Bloom light only (`brightnesses`): `appTheme` then
+builds the one palette whatever is asked for, and Settings › Appearance replaces the light or dark choice with a line
+saying so. Settings › Appearance picks one (`themeChoiceProvider`, shared_preferences key `theme`, this device only;
+an id the build does not know is Paper); `startApp` reads it before `runApp` (`savedThemeProvider`) so the app opens
+in it, and `MaterialApp` cross-fades a change over `DialMotion.fadeThrough`. `test/contrast_test.dart`, `theme_test.dart`
+and `design_tokens_test.dart` loop every theme in the brightnesses it offers. The iOS widgets and the Watch copy
+Paper's palette in Swift and stay Paper.
+
+**Skins** (`lib/design/skins/`; `README.md` there is the guide for writing one). `Skin` is a set of hooks, each doing
+nothing by default, carried to every surface by the `SkinTheme` extension; Paper and Ink use `Skin.none`, under which
+no wrapper adds a widget, a painter or a ticker. A skin can dress a surface (`SkinPart`): paint under and over it,
+move it while a press plays out, and throw particles when it is pressed. Material's Filled, Elevated and Outlined
+buttons are dressed through the theme (`SkinButtonChrome` from `ButtonStyle.backgroundBuilder`: the Material becomes a
+clear box with room round the pill, since Material clips a button with a layer builder to its shape); the app's own
+components wrap themselves in `SkinChrome`, outside their own clip (both `DialCard`s, `TrainCard`, `CardRow`,
+`PillToggle`, `CircleButton`, `TrainButton`, the place bar and its buttons, the Log button, `TrainSheet`); the Day
+Dial asks `paintDial` over its face. A skin can also give a backdrop behind the shell's places and the card pages
+(`SkinBackdrop`), a veil over the whole app, page and place-switch transitions, faces (`SkinType`, which reaches the
+styles taken from the theme), a haptic a press, and something for three moments (`SkinOccasion`: launch, this theme
+picked, an entry saved, the last marked where `logOne` and the amount sheet hand the entry over). `SkinHost`, in
+`MaterialApp.builder` inside the app lock, is the one effect layer: pooled particles, the veil, the moment's overlay,
+and the only ticker, which exists from first use and runs only while a particle is alive, an overlay plays or an
+animated layer is on screen. Nothing moves in a hidden place, under reduce motion (resting decoration stays) or in the
+background; `test/skin_engine_test.dart` holds that, and that Paper schedules no frame. Picking a theme with a
+switch-over (`SkinHostState.switchTheme`) changes the theme once the overlay has covered the window.
+`test/skin_render_test.dart` draws every theme's screens and its press, switch-over and at-rest frames
+(`--dart-define=SKIN=<id>`).
+
+**Midwinter** (`lib/design/skins/midwinter/`): pine, cranberry and gold. Snow lies in drifts on buttons, cards, the
+bar, the Log button, sheets and the dial's crown (`snow_cap.dart`, from a rectangle, a radius and a seed); a press
+rocks the control, the drift breaks into clumps and flakes that fall off the window, and it settles back over five
+seconds. Snow falls at three depths behind every place over a line of pines, fairy lights twinkle along the bar,
+frost grows in from the window's corners, a saved entry brings a flurry, and picking the theme slides a slab of snow
+over the window.
 
 Fonts: Red Hat Display (titles), Text (everything else) and Mono (changing numbers), variable fonts bundled with their
 OFL in `assets/fonts/`, so nothing is fetched at runtime; `FontWeight` drives `wght`. `main()` registers the OFL

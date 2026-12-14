@@ -142,13 +142,10 @@ ThemeData appTheme(
   // A Material button the skin dresses: its Material becomes a clear box
   // with room round the pill, and the skin draws the pill and what lies on
   // it. Material clips a button with a layer builder to its shape, which is
-  // why the shape is the box and not the pill.
-  ButtonStyle dressed(
-    ButtonStyle style,
-    SkinPart part,
-    EdgeInsets padding,
-    Size minimum,
-  ) {
+  // why the shape is the box and not the pill. The room comes from the
+  // visual density, which grows the box whatever size a call site asks for
+  // (a call site's minimumSize would replace the theme's).
+  ButtonStyle dressed(ButtonStyle style, SkinPart part) {
     if (!skin.skins(part)) return style;
     final EdgeInsets room = skin.buttonRoom;
     return style.copyWith(
@@ -156,9 +153,9 @@ ThemeData appTheme(
       overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
       splashFactory: NoSplash.splashFactory,
       shape: const WidgetStatePropertyAll<OutlinedBorder>(SkinButtonBox()),
-      padding: WidgetStatePropertyAll<EdgeInsets>(padding + room),
-      minimumSize: WidgetStatePropertyAll<Size>(
-        Size(minimum.width + room.horizontal, minimum.height + room.vertical),
+      visualDensity: VisualDensity(
+        horizontal: (room.horizontal / 8).clamp(0, 4),
+        vertical: (room.vertical / 4).clamp(0, 4),
       ),
       backgroundBuilder:
           (BuildContext context, Set<WidgetState> states, Widget? child) =>
@@ -220,12 +217,9 @@ ThemeData appTheme(
     shape: const WidgetStatePropertyAll<OutlinedBorder>(pill),
     side: sideWhenFocused(focusRing),
   );
-  const Size pillSize = Size(64, DialSize.pillHeight);
   final ButtonStyle skinnedPrimary = dressed(
     primaryButton,
     SkinPart.filledButton,
-    const EdgeInsets.symmetric(horizontal: DialSpace.xl),
-    pillSize,
   );
 
   // Selection is ink: Material's time picker marks the selected hour or
@@ -320,14 +314,12 @@ ThemeData appTheme(
         OutlinedButton.styleFrom(
           foregroundColor: p.text,
           textStyle: label,
-          minimumSize: pillSize,
+          minimumSize: const Size(64, DialSize.pillHeight),
           shape: pill,
         ).copyWith(
           side: sideWhenFocused(focusEdge, BorderSide(color: p.outline)),
         ),
         SkinPart.outlinedButton,
-        const EdgeInsets.symmetric(horizontal: 24),
-        pillSize,
       ),
     ),
     textButtonTheme: TextButtonThemeData(

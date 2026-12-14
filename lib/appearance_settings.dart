@@ -74,9 +74,11 @@ class AppearanceSettings extends ConsumerWidget {
             .map((PenchantTheme t) => ThemeTile.nameWidth(context, t.name))
             .reduce(math.max);
         int across = 3;
+        // A name a little too wide is set a little smaller (ThemeTile).
         while (across > 1 &&
-            (box.maxWidth - DialSpace.s * (across - 1)) / across -
-                    ThemeTile.compactPadding * 2 <
+            ((box.maxWidth - DialSpace.s * (across - 1)) / across -
+                        ThemeTile.compactPadding * 2) *
+                    ThemeTile.nameSqueeze <
                 widest) {
           across--;
         }
@@ -160,6 +162,8 @@ class ThemeTile extends StatefulWidget {
   final bool wide;
 
   static const double compactPadding = 10;
+  // How far past its tile's width a name may run before it is shrunk to fit.
+  static const double nameSqueeze = 1.2;
 
   static TextStyle nameStyle(BuildContext context) =>
       Theme.of(context).textTheme.labelLarge!;
@@ -236,11 +240,14 @@ class _ThemeTileState extends State<ThemeTile> {
             children: <Widget>[
               dial,
               const SizedBox(height: DialSpace.xs),
-              Text(
-                widget.theme.name,
-                style: name,
-                maxLines: 1,
-                textAlign: TextAlign.center,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  widget.theme.name,
+                  style: name,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           );

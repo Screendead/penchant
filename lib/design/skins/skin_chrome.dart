@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
@@ -82,11 +84,14 @@ class SkinButtonChrome extends StatelessWidget {
     required this.part,
     required this.states,
     required this.child,
+    this.fill,
   });
 
   final SkinPart part;
   final Set<WidgetState> states;
   final Widget child;
+  // A filled button in a colour of its own (see filledIn).
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +116,7 @@ class SkinButtonChrome extends StatelessWidget {
       };
     }
     final bool ownShape = own?.shape != null;
+    final EdgeInsets room = theme.skin.buttonRoom;
     final BorderSide? side = (own?.side ?? themed?.side)?.resolve(states);
     final bool disabled = states.contains(WidgetState.disabled);
     final bool filled = part == SkinPart.filledButton;
@@ -122,7 +128,9 @@ class SkinButtonChrome extends StatelessWidget {
         : states.contains(WidgetState.hovered)
         ? 0.06
         : 0;
-    final Color? base = filled ? (disabled ? p.surface2 : p.accent) : null;
+    final Color? base = filled
+        ? (disabled ? p.surface2 : this.fill ?? p.accent)
+        : null;
     final Color? fill = tint == 0
         ? base
         : Color.alphaBlend(
@@ -136,7 +144,7 @@ class SkinButtonChrome extends StatelessWidget {
       radius: null,
       interactive: !disabled,
       states: states,
-      room: ownShape ? EdgeInsets.zero : theme.skin.buttonRoom,
+      room: ownShape ? EdgeInsets.zero : room,
       look: ownShape
           ? null
           : (
@@ -147,7 +155,16 @@ class SkinButtonChrome extends StatelessWidget {
               edgeWidth: side?.width ?? 1,
             ),
       clipped: ownShape,
-      child: child,
+      // The label sits in the middle of the pill, not of the box.
+      child: ownShape
+          ? child
+          : Padding(
+              padding: EdgeInsets.only(
+                top: math.max(0, room.top - room.bottom),
+                bottom: math.max(0, room.bottom - room.top),
+              ),
+              child: child,
+            ),
     );
   }
 }
@@ -470,6 +487,33 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
     if (builder == null || run == null) return child;
     return builder(context, run, child);
   }
+}
+
+/// The style of a filled button in a colour of its own (a destructive one).
+/// A dressed button's Material is a clear box, so a `backgroundColor` set at
+/// the call site would fill the box: this hands the colour to the skin's
+/// pill instead, and is plain `FilledButton.styleFrom` under any other theme.
+ButtonStyle filledIn(
+  BuildContext context, {
+  required Color fill,
+  required Color ink,
+}) {
+  if (!Skin.of(context).skins(SkinPart.filledButton)) {
+    return FilledButton.styleFrom(backgroundColor: fill, foregroundColor: ink);
+  }
+  return ButtonStyle(
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (Set<WidgetState> s) => s.contains(WidgetState.disabled) ? null : ink,
+    ),
+    backgroundBuilder:
+        (BuildContext context, Set<WidgetState> states, Widget? child) =>
+            SkinButtonChrome(
+              part: SkinPart.filledButton,
+              states: states,
+              fill: fill,
+              child: child ?? const SizedBox.shrink(),
+            ),
+  );
 }
 
 /// A label in the skin's letter-case.
