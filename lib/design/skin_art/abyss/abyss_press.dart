@@ -255,6 +255,7 @@ abstract final class AbyssPress {
     Offset touch,
     double progress, {
     double light = 1,
+    double reach = 1,
   }) {
     if (progress <= 0 || progress >= 1) return;
     final Rect rect = shape.outerRect;
@@ -274,7 +275,7 @@ abstract final class AbyssPress {
       final double r = easeOutCubic(u) * maxR;
       final double a = math.pow(1 - u, 1.6) * (1 - i * 0.25) * light;
       // Beyond the control: faint.
-      _crest(canvas, touch, r, a * 0.4);
+      _crest(canvas, touch, r, a * 0.4 * reach);
       // Within it: the full refraction.
       canvas.save();
       canvas.clipRRect(shape);

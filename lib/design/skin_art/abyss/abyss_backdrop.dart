@@ -27,9 +27,11 @@ class AbyssPulse {
 // answer a touch with a spreading wave of light, and now and then a far
 // creature gliding past. One instance per backdrop: it owns its buffers.
 class AbyssBackdropArt {
-  AbyssBackdropArt({this.seed = 0});
+  AbyssBackdropArt({this.seed = 0, this.causticLayers = 2});
 
   final int seed;
+  // How many sheets of caustics cross at the top: 2 shimmer, 1 drifts.
+  final int causticLayers;
 
   static const int _snowMax = 150;
   // Far, middle and near layers of marine snow.
@@ -207,7 +209,7 @@ class AbyssBackdropArt {
     final Rect src = const Rect.fromLTWH(0, 0, tw, _bandH);
     // Two layers at different scales, drifting against each other; where
     // their filaments cross the light gathers and wanders.
-    for (int layer = 0; layer < 2; layer++) {
+    for (int layer = 0; layer < causticLayers; layer++) {
       final double s = (h / _bandH) * (layer == 0 ? 1 : 1.42);
       final double w = tw * s;
       final double speed = layer == 0 ? 7.5 : -5.2;
@@ -235,6 +237,10 @@ class AbyssBackdropArt {
       canvas.restore();
     }
   }
+
+  // Makes the caustic band now, so the first frame that shows it does no
+  // work.
+  static void prewarm() => _causticBand();
 
   // Each light's moment to come on during launch, and its brightness then:
   // dark, a flash as it catches, then steady.
@@ -385,6 +391,11 @@ class AbyssBackdropArt {
 // few out-of-focus motes drifting very near the eye. Faint enough to read
 // through.
 class AbyssVeilArt {
+  // [floor] darkens the foot of the window too; off where the app's own
+  // labels sit there.
+  AbyssVeilArt({this.floor = true});
+
+  final bool floor;
   final AbyssSpriteBatch _batch = AbyssSpriteBatch(8);
   Size _cachedFor = Size.zero;
   ui.Picture? _vignette;
@@ -411,15 +422,17 @@ class AbyssVeilArt {
             const <double>[0, 0.55, 1],
           ),
       );
-      c.drawRect(
-        Rect.fromLTWH(0, size.height * 0.78, size.width, size.height * 0.22),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset(0, size.height * 0.78),
-            Offset(0, size.height),
-            const <Color>[Color(0x0000040A), Color(0x6600040A)],
-          ),
-      );
+      if (floor) {
+        c.drawRect(
+          Rect.fromLTWH(0, size.height * 0.78, size.width, size.height * 0.22),
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(0, size.height * 0.78),
+              Offset(0, size.height),
+              const <Color>[Color(0x0000040A), Color(0x6600040A)],
+            ),
+        );
+      }
       _vignette = rec.endRecording();
     }
     canvas.drawPicture(_vignette!);

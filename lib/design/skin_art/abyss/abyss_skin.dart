@@ -1,0 +1,823 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_backdrop.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_chrome.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_dial_rim.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_motion.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_occasions.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_palette.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_press.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_sprites.dart';
+import 'package:tracker/design/skin_art/abyss/abyss_transitions.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/tokens.dart';
+
+// Abyss wired into the skin engine: the deep sea at night. Buttons glow from
+// within and a press squishes them like a jelly, rings ripple out, bubbles
+// stream up and the plankton in the backdrop answer in a spreading wave of
+// light; cards are glass whose rims beat like a jellyfish bell; the dial's
+// rim is a siphonophore; pages sink into the deep as the next rises; the
+// theme floods in from the top; an entry saved blooms from the Log button.
+
+// What a press and a save leave for the backdrop and the occasions to read:
+// the plankton wave's sources, and where the Log button was last seen. Kept
+// here because the engine hands a press only to the skin.
+abstract final class AbyssLive {
+  static final Stopwatch _clock = Stopwatch()..start();
+  static final List<({Offset at, double start, double strength})> _pulses =
+      <({Offset at, double start, double strength})>[];
+
+  static double get now => _clock.elapsedMicroseconds / 1e6;
+
+  // The Log button's centre in window coordinates, once it has been pressed.
+  static Offset? logAt;
+
+  static void pulse(Offset at, {double strength = 1}) {
+    _pulses.removeWhere(
+      (({Offset at, double start, double strength}) p) =>
+          now - p.start > AbyssPulse.lifetime,
+    );
+    if (_pulses.length >= 6) _pulses.removeAt(0);
+    _pulses.add((at: at, start: now, strength: strength));
+  }
+
+  // The live pulses on a layer clock reading [t], written into [into].
+  static List<AbyssPulse> pulsesAt(double t, List<AbyssPulse> into) {
+    into.clear();
+    final double n = now;
+    for (final ({Offset at, double start, double strength}) p in _pulses) {
+      final double age = n - p.start;
+      if (age < AbyssPulse.lifetime) {
+        into.add(AbyssPulse(p.at, t - age, strength: p.strength));
+      }
+    }
+    return into;
+  }
+
+  // Makes every texture the theme draws, so its first frame does no work.
+  static void prewarm() {
+    AbyssSprites.atlas;
+    AbyssSprites.caustics;
+    AbyssSprites.beam;
+    AbyssBackdropArt.prewarm();
+  }
+}
+
+// Particle kinds.
+const int _bubble = 0;
+const int _spark = 1;
+const int _bloom = 2;
+
+class AbyssSkin extends Skin {
+  const AbyssSkin();
+
+  static const Set<SkinPart> _dressed = <SkinPart>{
+    SkinPart.filledButton,
+    SkinPart.outlinedButton,
+    SkinPart.trainFilled,
+    SkinPart.trainOutline,
+    SkinPart.trainQuiet,
+    SkinPart.card,
+    SkinPart.tile,
+    SkinPart.pill,
+    SkinPart.circleButton,
+    SkinPart.placeBar,
+    SkinPart.placeButton,
+    SkinPart.logButton,
+    SkinPart.sheet,
+    SkinPart.dial,
+  };
+
+  @override
+  bool skins(SkinPart part) => _dressed.contains(part);
+
+  @override
+  EdgeInsets get buttonRoom => const EdgeInsets.fromLTRB(6, 6, 6, 6);
+
+  @override
+  Duration get pressSpan => AbyssPress.rippleDuration;
+
+  // Card rims beat, the bar's waterline shimmers, the Log button's chain of
+  // lights turns.
+  @override
+  bool animates(SkinPart part) =>
+      part == SkinPart.card ||
+      part == SkinPart.tile ||
+      part == SkinPart.placeBar ||
+      part == SkinPart.logButton;
+
+  @override
+  SkinHaptic haptic(SkinPart part) => switch (part) {
+    SkinPart.pill || SkinPart.placeButton => SkinHaptic.selection,
+    _ => SkinHaptic.light,
+  };
+
+  // Particles are buoyant or neutral: each sets its own share of this.
+  @override
+  SkinPhysics get physics => const SkinPhysics(gravity: 80);
+
+  @override
+  SkinLayer get backdrop => const _Deep();
+
+  @override
+  SkinLayer get veil => const _Veil();
+
+  @override
+  PageTransitionsBuilder get pageTransitions => const _SinkAndRise();
+
+  @override
+  Duration get placeSwitchDuration => AbyssTransitions.placeDuration;
+
+  @override
+  SkinPlaceSwitch get placeSwitch =>
+      (BuildContext context, Animation<double> t, Widget child) =>
+          _PlaceRise(t: t, child: child);
+
+  static bool _button(SkinPart p) =>
+      p == SkinPart.filledButton ||
+      p == SkinPart.outlinedButton ||
+      p == SkinPart.trainFilled ||
+      p == SkinPart.trainOutline ||
+      p == SkinPart.trainQuiet;
+
+  static bool _glass(SkinPart p) =>
+      p == SkinPart.card || p == SkinPart.tile || p == SkinPart.sheet;
+
+  // A Material button in a colour of the call site's own (a destructive
+  // one) keeps that colour and takes no glow.
+  static bool _ownFill(SkinSurface s) =>
+      s.part == SkinPart.filledButton &&
+      s.fill != null &&
+      s.fill != s.palette.accent;
+
+  static double _press(SkinSurface s) =>
+      s.sincePress.isInfinite ? 0 : AbyssPress.glow(s.sincePress);
+
+  // ---- Chrome -------------------------------------------------------------
+
+  @override
+  void paintUnder(Canvas canvas, SkinSurface s) {
+    if (s.clipped) return;
+    final double p = _press(s);
+    switch (s.part) {
+      case SkinPart.filledButton || SkinPart.trainFilled:
+        if (!s.disabled && !_ownFill(s)) {
+          AbyssSprites.drawRim(
+            canvas,
+            s.rrect,
+            AbyssPalette.glow,
+            0.34 + 0.5 * p,
+            _scratch,
+          );
+        }
+      case SkinPart.outlinedButton || SkinPart.trainOutline:
+        if (!s.disabled) {
+          AbyssSprites.drawRim(
+            canvas,
+            s.rrect,
+            AbyssPalette.glow,
+            0.14 + 0.5 * p,
+            _scratch,
+          );
+        }
+      case SkinPart.card || SkinPart.tile || SkinPart.sheet:
+        final double beat = s.part == SkinPart.sheet ? 0.4 : _beat(s);
+        AbyssSprites.drawRim(
+          canvas,
+          s.part == SkinPart.sheet
+              ? RRect.fromRectAndRadius(
+                  Rect.fromLTWH(
+                    s.rect.left,
+                    s.rect.top,
+                    s.rect.width,
+                    s.radius * 2 + 10,
+                  ),
+                  Radius.circular(s.radius),
+                )
+              : s.rrect,
+          AbyssPalette.glow,
+          0.1 + 0.32 * beat + 0.3 * p,
+          _scratch,
+        );
+      case SkinPart.circleButton:
+        if (!s.disabled) {
+          AbyssChrome.glowOval(
+            canvas,
+            Rect.fromCircle(
+              center: s.rect.center,
+              radius: s.rect.shortestSide * 1.05,
+            ),
+            AbyssPalette.glow,
+            0.14 + 0.35 * p,
+          );
+        }
+      case SkinPart.logButton:
+        final double beat = bellBeat(s.time / 3.2);
+        AbyssChrome.glowOval(
+          canvas,
+          Rect.fromCircle(
+            center: s.rect.center,
+            radius: s.rect.shortestSide * (1.25 + 0.15 * beat),
+          ),
+          AbyssPalette.glow,
+          0.42 + 0.15 * beat + 0.3 * p,
+        );
+      case SkinPart.placeButton || SkinPart.pill:
+        if (s.selected) {
+          AbyssChrome.glowOval(
+            canvas,
+            s.rect.inflate(s.rect.shortestSide * 0.35),
+            AbyssPalette.glow,
+            0.2 + 0.3 * p,
+          );
+        }
+      default:
+        break;
+    }
+  }
+
+  @override
+  void paintBody(Canvas canvas, SkinSurface s) {
+    if (s.clipped) {
+      Skin.paintPlainBody(canvas, s);
+      return;
+    }
+    switch (s.part) {
+      case SkinPart.filledButton:
+        // A colour of the call site's own (a destructive button) keeps it.
+        if (!s.disabled && _ownFill(s)) {
+          Skin.paintPlainBody(canvas, s);
+          return;
+        }
+        AbyssChrome.luminousBody(
+          canvas,
+          s.rrect,
+          press: _press(s),
+          disabled: s.disabled,
+        );
+      case SkinPart.outlinedButton:
+        AbyssChrome.glassBody(canvas, s.rrect, disabled: s.disabled);
+      default:
+        Skin.paintPlainBody(canvas, s);
+    }
+  }
+
+  @override
+  void paintOver(Canvas canvas, SkinSurface s) {
+    final double p = _press(s);
+    final Offset? touch = s.touch;
+    switch (s.part) {
+      case SkinPart.card || SkinPart.tile:
+        AbyssChrome.rimRun(canvas, s.rrect, s.time, s.seed, press: p);
+      case SkinPart.sheet:
+        AbyssChrome.sheetEdge(canvas, s.rect, s.radius, s.time);
+      case SkinPart.outlinedButton || SkinPart.trainOutline:
+        if (!s.disabled) {
+          AbyssChrome.glowEdge(canvas, s.rrect, 0.6 + 0.35 * p);
+        }
+      case SkinPart.filledButton || SkinPart.trainFilled:
+        if (s.part == SkinPart.trainFilled && !s.disabled) {
+          AbyssChrome.innerLight(canvas, s.rrect, press: p);
+        }
+        if (!s.disabled && !_ownFill(s)) {
+          AbyssChrome.glowEdge(
+            canvas,
+            s.rrect,
+            0.25 + 0.5 * p,
+            color: AbyssPalette.glowPale,
+          );
+        }
+      case SkinPart.circleButton:
+        if (!s.disabled) {
+          AbyssChrome.photophore(canvas, s.rect, press: p);
+        }
+      case SkinPart.logButton:
+        AbyssChrome.logChain(
+          canvas,
+          s.rect.center,
+          s.rect.shortestSide,
+          t: s.time,
+          press: p,
+        );
+      case SkinPart.placeBar:
+        AbyssChrome.waterline(canvas, s.rect, s.time);
+      default:
+        break;
+    }
+    // The ripple from the touch, over every pressed control.
+    if (touch != null && s.sincePress.isFinite && !s.disabled) {
+      AbyssPress.ripple(
+        canvas,
+        s.rrect,
+        touch,
+        s.sincePress / (AbyssPress.rippleDuration.inMicroseconds / 1e6),
+        reach: s.clipped || _button(s.part) ? 0.3 : 1,
+      );
+    }
+  }
+
+  static final Paint _scratch = Paint();
+
+  static double _beat(SkinSurface s) =>
+      bellBeat(s.time / 5.6 + abyssHash(s.seed, 71));
+
+  // The control gives under the finger and springs back like a jelly.
+  @override
+  Matrix4? pressTransform(SkinSurface s) {
+    final double t = s.sincePress;
+    if (t > AbyssPress.squishDuration.inMicroseconds / 1e6) return null;
+    if (_glass(s.part) || s.part == SkinPart.placeButton) {
+      // Big surfaces barely give.
+      final double give = math.exp(-t * 14) * smoothstep(0, 0.05, t) * 0.012;
+      final Offset c = s.rect.center;
+      return Matrix4.identity()
+        ..translateByDouble(c.dx, c.dy, 0, 1)
+        ..scaleByDouble(1 - give, 1 - give, 1, 1)
+        ..translateByDouble(-c.dx, -c.dy, 0, 1);
+    }
+    final ({double sx, double sy}) q = AbyssPress.squish(t);
+    final Offset c = s.rect.center;
+    return Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(q.sx, q.sy, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+  }
+
+  // ---- Presses and particles ---------------------------------------------
+
+  @override
+  void onPress(SkinPress press, SkinFx fx) {
+    if (press.part == SkinPart.logButton) AbyssLive.logAt = press.rect.center;
+    AbyssLive.pulse(press.touch, strength: _glass(press.part) ? 0.6 : 1);
+    if (fx.still) return;
+    final math.Random r = fx.random;
+    final Rect rect = press.rect;
+    final bool small =
+        press.part == SkinPart.placeButton || press.part == SkinPart.pill;
+    final int bubbles = small ? 3 : (4 + rect.width / 45).clamp(4, 10).round();
+    for (int i = 0; i < bubbles; i++) {
+      final double spread =
+          (r.nextDouble() - 0.5) *
+          math.min(rect.width * 0.9, i < bubbles * 0.6 ? 60 : rect.width);
+      fx.emit(
+        kind: _bubble,
+        at: Offset(
+          (press.touch.dx + spread).clamp(rect.left + 6, rect.right - 6),
+          rect.top + rect.height * 0.3 * r.nextDouble(),
+        ),
+        velocity: Offset(
+          (r.nextDouble() - 0.5) * 18,
+          -(34 + 56 * r.nextDouble()),
+        ),
+        size: 2.4 + 4.2 * math.pow(r.nextDouble(), 1.6).toDouble(),
+        life: 1.1 + 1.0 * r.nextDouble(),
+        gravity: -0.9,
+        delay: r.nextDouble() * 0.25,
+        color: Color.lerp(
+          AbyssPalette.glowPale,
+          AbyssPalette.glow,
+          r.nextDouble() * 0.6,
+        ),
+      );
+    }
+    if (small) return;
+    // Plankton just outside the control, catching as the wave reaches them.
+    for (int i = 0; i < 14; i++) {
+      final double a = r.nextDouble() * math.pi * 2;
+      final double reach = 14 + 60 * math.pow(r.nextDouble(), 0.8).toDouble();
+      final Offset at = Offset(
+        rect.center.dx + math.cos(a) * (rect.width / 2 + reach),
+        rect.center.dy + math.sin(a) * (rect.height / 2 + reach),
+      );
+      fx.emit(
+        kind: _spark,
+        at: at,
+        velocity: Offset((r.nextDouble() - 0.5) * 6, -4 - 6 * r.nextDouble()),
+        size: 1.8 + 2 * r.nextDouble(),
+        life: 1.4 + 0.8 * r.nextDouble(),
+        gravity: 0,
+        delay: (at - press.touch).distance / 520,
+        color: r.nextDouble() < 0.12
+            ? AbyssPalette.magenta
+            : (r.nextDouble() < 0.5 ? AbyssPalette.glow : AbyssPalette.teal),
+      );
+    }
+  }
+
+  static final Paint _sprite = Paint()
+    ..blendMode = BlendMode.plus
+    ..filterQuality = FilterQuality.low;
+  static final Map<int, ColorFilter> _tints = <int, ColorFilter>{};
+
+  static void _dot(
+    Canvas canvas,
+    Rect src,
+    Offset at,
+    double size,
+    Color c,
+    double alpha,
+  ) {
+    if (alpha <= 0.01) return;
+    final int key = c.toARGB32() | 0xFF000000;
+    _sprite
+      ..colorFilter = _tints[key] ??= ColorFilter.mode(
+        Color(key),
+        BlendMode.modulate,
+      )
+      ..color = Color.fromRGBO(255, 255, 255, clamp01(alpha));
+    canvas.drawImageRect(
+      AbyssSprites.atlas,
+      src,
+      Rect.fromCircle(center: at, radius: size / 2),
+      _sprite,
+    );
+  }
+
+  @override
+  void paintParticle(Canvas canvas, SkinParticle p, DialPalette palette) {
+    final double age = p.age;
+    switch (p.kind) {
+      case _bubble:
+        // Rocking as it rises; it swells and pops at the end.
+        final double rock =
+            math.sin(age * (7 + p.seed % 4) + p.seed) *
+            (1.5 + 2.5 * math.sqrt(math.max(0, age)));
+        final Offset at = Offset(p.x + rock, p.y);
+        final double pop = smoothstep(0.86, 1, p.t);
+        final double s = p.size * (1 + 0.25 * p.t + 0.6 * pop);
+        final double a = smoothstep(0, 0.08, age) * (1 - pop);
+        _dot(
+          canvas,
+          AbyssSprites.glowSrc,
+          at,
+          s * 3.4,
+          AbyssPalette.glow,
+          0.22 * a,
+        );
+        _dot(canvas, AbyssSprites.bubbleSrc, at, s * 2.2, p.color, 0.9 * a);
+      case _spark:
+        final double f = flash(age, decay: p.life * 0.35) * (1 - p.t);
+        final Offset at = Offset(p.x, p.y);
+        _dot(canvas, AbyssSprites.glowSrc, at, p.size * 9, p.color, 0.5 * f);
+        _dot(
+          canvas,
+          AbyssSprites.coreSrc,
+          at,
+          p.size * 1.6,
+          Color.lerp(p.color, AbyssPalette.glowPale, 0.6)!,
+          f,
+        );
+      default:
+        final double tw = 0.75 + 0.25 * math.sin(age * 11 + p.seed);
+        final double f =
+            smoothstep(0, 0.05, age) * (1 - smoothstep(0.45, 1, p.t)) * tw;
+        final Offset at = Offset(p.x, p.y);
+        _dot(canvas, AbyssSprites.glowSrc, at, p.size * 8, p.color, 0.7 * f);
+        _dot(
+          canvas,
+          AbyssSprites.coreSrc,
+          at,
+          p.size * 1.5,
+          Color.lerp(p.color, AbyssPalette.glowPale, 0.55)!,
+          f,
+        );
+    }
+  }
+
+  // ---- Moments ------------------------------------------------------------
+
+  static Offset _logAt(Size screen) =>
+      AbyssLive.logAt ?? Offset(screen.width / 2, screen.height - 64);
+
+  @override
+  void onOccasion(SkinOccasion occasion, SkinFx fx) {
+    AbyssLive.prewarm();
+    final math.Random r = fx.random;
+    final Size screen = fx.screen;
+    switch (occasion) {
+      case SkinOccasion.entrySaved:
+        final Offset origin = _logAt(screen);
+        AbyssLive.pulse(origin, strength: 1.4);
+        for (int i = 0; i < 80; i++) {
+          final double a =
+              -math.pi / 2 + (r.nextDouble() - 0.5) * math.pi * 1.5;
+          final double speed =
+              170 + 430 * math.pow(r.nextDouble(), 0.7).toDouble();
+          final double c = r.nextDouble();
+          fx.emit(
+            kind: _bloom,
+            at: origin,
+            velocity: Offset(math.cos(a), math.sin(a)) * speed,
+            size: 2.2 + 3.4 * math.pow(r.nextDouble(), 1.5).toDouble(),
+            life: 1.5 + 1.3 * r.nextDouble(),
+            gravity: -0.4,
+            drag: 1.7,
+            delay: r.nextDouble() * 0.12,
+            color: c < 0.1
+                ? AbyssPalette.magenta
+                : (c < 0.18
+                      ? AbyssPalette.violet
+                      : (c < 0.4 ? AbyssPalette.teal : AbyssPalette.glow)),
+          );
+        }
+      case SkinOccasion.launch:
+        // Stray cells kindle in the dark before anything else.
+        for (int i = 0; i < 28; i++) {
+          fx.emit(
+            kind: _spark,
+            at: Offset(
+              screen.width * r.nextDouble(),
+              screen.height * r.nextDouble(),
+            ),
+            velocity: Offset(0, -4 - 6 * r.nextDouble()),
+            size: 2 + 2 * r.nextDouble(),
+            life: 1.8,
+            gravity: 0,
+            delay: 0.05 + 1.3 * r.nextDouble(),
+            color: r.nextDouble() < 0.1
+                ? AbyssPalette.magenta
+                : AbyssPalette.glow,
+          );
+        }
+      case SkinOccasion.themeChosen:
+        // Bubbles left behind by the flood, rising as the deep clears.
+        for (int i = 0; i < 46; i++) {
+          fx.emit(
+            kind: _bubble,
+            at: Offset(
+              screen.width * r.nextDouble(),
+              screen.height * (0.3 + 0.75 * r.nextDouble()),
+            ),
+            velocity: Offset(0, -(40 + 80 * r.nextDouble())),
+            size: 2.4 + 5 * math.pow(r.nextDouble(), 1.6).toDouble(),
+            life: 1.4 + 0.9 * r.nextDouble(),
+            gravity: -1.2,
+            delay: 1.05 + 0.5 * r.nextDouble(),
+            color: AbyssPalette.glowPale,
+          );
+        }
+    }
+  }
+
+  @override
+  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
+    SkinOccasion.launch => const _LightsOn(),
+    SkinOccasion.themeChosen => const _Flood(),
+    SkinOccasion.entrySaved => const _BloomFlash(),
+  };
+
+  // ---- The Day Dial -------------------------------------------------------
+
+  static final AbyssDialRim _rim = AbyssDialRim();
+
+  // The rim as a siphonophore, held at one moment: the engine paints the
+  // dial once, not on a clock.
+  @override
+  void paintDial(Canvas canvas, Rect disc, DialPalette palette) =>
+      _rim.paint(canvas, disc.center, disc.width / 2 + 6, t: 7.3);
+}
+
+// ---- Layers -----------------------------------------------------------------
+
+class _Deep extends SkinLayer {
+  const _Deep();
+
+  static final AbyssBackdropArt _art = AbyssBackdropArt();
+  static final List<AbyssPulse> _pulses = <AbyssPulse>[];
+
+  @override
+  bool get animated => true;
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) => _art.paint(
+    canvas,
+    size,
+    state.time,
+    pulses: state.still
+        ? const <AbyssPulse>[]
+        : AbyssLive.pulsesAt(state.time, _pulses),
+    creatures: !state.still,
+  );
+}
+
+class _Veil extends SkinLayer {
+  const _Veil();
+
+  static final AbyssVeilArt _art = AbyssVeilArt(floor: false);
+
+  @override
+  bool get animated => true;
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) =>
+      _art.paint(canvas, size, state.time);
+}
+
+// ---- Transitions ------------------------------------------------------------
+
+class _SinkAndRise extends PageTransitionsBuilder {
+  const _SinkAndRise();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => _Posed(
+    t: secondaryAnimation,
+    pose: AbyssTransitions.pageOld,
+    child: _Posed(
+      t: animation,
+      pose: AbyssTransitions.pageNew,
+      ripple: true,
+      child: child,
+    ),
+  );
+}
+
+class _Posed extends AnimatedWidget {
+  const _Posed({
+    required Animation<double> t,
+    required this.pose,
+    required this.child,
+    this.ripple = false,
+  }) : super(listenable: t);
+
+  final AbyssScreenPose Function(double p, Size size) pose;
+  final bool ripple;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double p = (listenable as Animation<double>).value;
+    if (p <= 0 && !ripple) return child;
+    if (p >= 1 && ripple) return child;
+    final Size size = MediaQuery.sizeOf(context);
+    final AbyssScreenPose q = pose(p, size);
+    return Transform(
+      transform: Matrix4.identity()
+        ..translateByDouble(size.width / 2 + q.dx, size.height / 2 + q.dy, 0, 1)
+        ..scaleByDouble(q.scale, q.scale, 1, 1)
+        ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1),
+      child: Opacity(
+        opacity: q.opacity.clamp(0, 1),
+        child: CustomPaint(
+          foregroundPainter: _DepthPainter(q.dim, ripple ? p : -1),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _DepthPainter extends CustomPainter {
+  const _DepthPainter(this.dim, this.ripple);
+
+  final double dim;
+  final double ripple;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    AbyssTransitions.depth(canvas, Offset.zero & size, dim);
+    if (ripple >= 0) AbyssTransitions.pageRipple(canvas, size, ripple);
+  }
+
+  @override
+  bool shouldRepaint(_DepthPainter old) =>
+      old.dim != dim || old.ripple != ripple;
+}
+
+// The engine animates only the place arriving; it rises out of the murk as
+// a curtain of plankton lights across the window.
+class _PlaceRise extends AnimatedWidget {
+  const _PlaceRise({required Animation<double> t, required this.child})
+    : super(listenable: t);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double p = (listenable as Animation<double>).value;
+    if (p >= 1) return child;
+    final double e = easeOutCubic(p);
+    return Transform.translate(
+      offset: Offset(0, 14 * (1 - e)),
+      child: Opacity(
+        opacity: smoothstep(0, 0.45, p),
+        child: CustomPaint(foregroundPainter: _SweepPainter(p), child: child),
+      ),
+    );
+  }
+}
+
+class _SweepPainter extends CustomPainter {
+  const _SweepPainter(this.p);
+
+  final double p;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      AbyssTransitions.placeSweep(canvas, size, p, 1);
+
+  @override
+  bool shouldRepaint(_SweepPainter old) => old.p != p;
+}
+
+// ---- Overlays ---------------------------------------------------------------
+
+// Launch: dark, then the lights come on one by one: the dial, the cards, the
+// Log button and the bar, each catching where Today keeps it.
+class _LightsOn extends SkinOverlay {
+  const _LightsOn();
+
+  @override
+  Duration get duration => AbyssLaunch.duration;
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final double w = size.width, h = size.height;
+    AbyssLaunch.paint(canvas, size, t, <Rect>[
+      Rect.fromCenter(
+        center: Offset(w / 2, h * 0.3),
+        width: w * 0.7,
+        height: w * 0.7,
+      ),
+      Rect.fromCenter(
+        center: Offset(w / 2, h * 0.6),
+        width: w * 0.9,
+        height: h * 0.12,
+      ),
+      Rect.fromCenter(
+        center: Offset(w / 2, h * 0.76),
+        width: w * 0.9,
+        height: h * 0.14,
+      ),
+      Rect.fromCenter(center: Offset(w * 0.1, h * 0.08), width: 44, height: 44),
+      Rect.fromCenter(center: Offset(w / 2, h - 64), width: 60, height: 60),
+      Rect.fromLTWH(0, h - 96, w, 96),
+    ]);
+  }
+}
+
+// Picking Abyss: a waterline sweeps down with a refracting edge, the deep
+// filling the window above it; the theme changes once the water covers
+// everything, and the water clears to show it.
+class _Flood extends SkinOverlay {
+  const _Flood();
+
+  static final AbyssBackdropArt _art = AbyssBackdropArt(seed: 3);
+  static final Path _clip = Path();
+  static final Paint _layer = Paint();
+
+  // The fall takes this much of the overlay; the rest is the clearing.
+  static const double _fall = 0.58;
+
+  @override
+  Duration get duration => const Duration(milliseconds: 2000);
+
+  @override
+  Duration get swapAfter => Duration(milliseconds: (2000 * _fall).round() + 20);
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final double secs = t * 2;
+    if (t < _fall) {
+      final double p = t / _fall;
+      AbyssFlood.paintShadow(canvas, size, p);
+      canvas.save();
+      canvas.clipPath(AbyssFlood.above(p, size, _clip));
+      _art.paint(canvas, size, secs, creatures: false);
+      canvas.restore();
+      AbyssFlood.paintEdge(canvas, size, p);
+      return;
+    }
+    // The theme has changed under the water; it clears from the top down.
+    final double c = (t - _fall) / (1 - _fall);
+    final double fade = 1 - easeInOutCubic(c);
+    if (fade <= 0.01) return;
+    _layer.color = Color.fromRGBO(0, 0, 0, fade);
+    canvas.saveLayer(Offset.zero & size, _layer);
+    _art.paint(canvas, size, secs, creatures: false);
+    canvas.restore();
+  }
+}
+
+// An entry saved: a flash and two rings of light leave the Log button as the
+// bloom (particles) bursts from it.
+class _BloomFlash extends SkinOverlay {
+  const _BloomFlash();
+
+  @override
+  Duration get duration => const Duration(milliseconds: 900);
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
+      AbyssBloom.paintFlash(
+        canvas,
+        AbyssLive.logAt ?? Offset(size.width / 2, size.height - 64),
+        t * 0.9,
+      );
+}

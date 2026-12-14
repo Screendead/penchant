@@ -798,6 +798,403 @@ abstract final class AbyssChrome {
     );
   }
 
+  // ---- Pieces for the skin engine ----------------------------------------
+  //
+  // In the app a component draws its own body; these add Abyss's light to
+  // it, or draw a Material button's whole body.
+
+  // A filled button's body: luminous teal, lit from within and brighter low
+  // down, its label in the palette's onAccent.
+  static void luminousBody(
+    Canvas canvas,
+    RRect shape, {
+    double press = 0,
+    bool disabled = false,
+  }) {
+    final Rect rect = shape.outerRect;
+    _pictures.draw(
+      canvas,
+      (#lum, rect.size, shape.tlRadiusX, disabled),
+      () => _luminous(rect.size, shape.tlRadiusX, disabled),
+      rect.topLeft,
+    );
+    if (disabled) return;
+    canvas.save();
+    canvas.clipRRect(shape);
+    glowOval(
+      canvas,
+      Rect.fromCenter(
+        center: Offset(rect.center.dx, rect.bottom),
+        width: rect.width * (0.9 - 0.15 * press),
+        height: rect.height * (1.3 - 0.2 * press),
+      ),
+      AbyssPalette.glowPale,
+      0.35 + 0.5 * press,
+    );
+    canvas.restore();
+  }
+
+  static ui.Picture _luminous(Size s, double r, bool disabled) {
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    final Canvas c = Canvas(rec);
+    final Rect rect = Offset.zero & s;
+    final RRect shape = RRect.fromRectAndRadius(rect, Radius.circular(r));
+    if (disabled) {
+      c.drawRRect(shape, Paint()..color = AbyssPalette.disabledBody);
+      c.drawRRect(
+        shape.deflate(0.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0x40557079),
+      );
+      return rec.endRecording();
+    }
+    c.drawRRect(
+      shape,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          rect.topCenter,
+          rect.bottomCenter,
+          const <Color>[Color(0xFF3FE0D3), Color(0xFF6FF5E8)],
+        ),
+    );
+    c.save();
+    c.clipRRect(shape);
+    // The wet gleam along the top.
+    c.drawRRect(
+      shape.deflate(1.2).shift(const Offset(0, 1)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = ui.Gradient.linear(
+          rect.topCenter,
+          Offset(0, s.height * 0.55),
+          const <Color>[Color(0xB3FFFFFF), Color(0x00FFFFFF)],
+        ),
+    );
+    c.restore();
+    return rec.endRecording();
+  }
+
+  // Light inside a filled button the app has drawn: the wet gleam along its
+  // top and a pool low down that brightens when pressed.
+  static void innerLight(Canvas canvas, RRect shape, {double press = 0}) {
+    final Rect rect = shape.outerRect;
+    canvas.save();
+    canvas.clipRRect(shape);
+    glowOval(
+      canvas,
+      Rect.fromCenter(
+        center: Offset(rect.center.dx, rect.bottom),
+        width: rect.width * 0.8,
+        height: rect.height * 0.9,
+      ),
+      AbyssPalette.glowPale,
+      0.3 + 0.5 * press,
+    );
+    canvas.restore();
+    _pictures.draw(
+      canvas,
+      (#lumGleam, rect.size, shape.tlRadiusX),
+      () => _lumGleam(rect.size, shape.tlRadiusX),
+      rect.topLeft,
+    );
+  }
+
+  static ui.Picture _lumGleam(Size s, double r) {
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    final Canvas c = Canvas(rec);
+    final Rect rect = Offset.zero & s;
+    final RRect shape = RRect.fromRectAndRadius(rect, Radius.circular(r));
+    c.clipRRect(shape);
+    c.drawRRect(
+      shape.deflate(1.2).shift(const Offset(0, 1)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = ui.Gradient.linear(
+          rect.topCenter,
+          Offset(0, s.height * 0.55),
+          const <Color>[Color(0xB3FFFFFF), Color(0x00FFFFFF)],
+        ),
+    );
+    return rec.endRecording();
+  }
+
+  // An outlined button's body: dark glass.
+  static void glassBody(Canvas canvas, RRect shape, {bool disabled = false}) {
+    final Rect rect = shape.outerRect;
+    _pictures.draw(
+      canvas,
+      (#outlined, rect.size, shape.tlRadiusX, disabled),
+      () => _outlinedBody(rect.size, shape.tlRadiusX, disabled),
+      rect.topLeft,
+    );
+  }
+
+  // A lit edge round [shape].
+  static void glowEdge(
+    Canvas canvas,
+    RRect shape,
+    double alpha, {
+    Color color = AbyssPalette.glow,
+  }) {
+    _stroke
+      ..strokeWidth = 1.3
+      ..color = color.withValues(alpha: clamp01(alpha));
+    canvas.drawRRect(shape.deflate(0.65), _stroke);
+  }
+
+  // A card's beat: the light running down its rim, and the gleam on top.
+  static void rimRun(
+    Canvas canvas,
+    RRect shape,
+    double t,
+    int seed, {
+    double press = 0,
+  }) {
+    const double beatS = 5.6;
+    final double phase = t / beatS + abyssHash(seed, 71);
+    final double beat = bellBeat(phase);
+    final double since = (phase - phase.floorToDouble()) * beatS;
+    final Rect rect = shape.outerRect;
+    final double run = easeOutCubic(since / 1.8);
+    final double y = rect.top - 40 + (rect.height + 80) * run;
+    final double a = clamp01(0.2 + 0.45 * beat + 0.4 * press);
+    _stroke
+      ..strokeWidth = 1.3
+      ..shader = ui.Gradient.linear(
+        Offset(0, y - rect.height * 0.55),
+        Offset(0, y + rect.height * 0.25),
+        <Color>[
+          AbyssPalette.glow.withValues(alpha: a * 0.35),
+          AbyssPalette.glowPale.withValues(alpha: a),
+          AbyssPalette.glow.withValues(alpha: a * 0.2),
+        ],
+        const <double>[0, 0.7, 1],
+      );
+    canvas.drawRRect(shape.deflate(0.65), _stroke);
+    _stroke.shader = null;
+    final double r = shape.tlRadiusX;
+    _pictures.draw(
+      canvas,
+      (#gleam, rect.width.round(), r),
+      () => _gleam(rect.width, r),
+      rect.topLeft,
+    );
+  }
+
+  static ui.Picture _gleam(double w, double r) {
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    Canvas(rec).drawLine(
+      Offset(r * 0.8, 1.2),
+      Offset(w - r * 0.8, 1.2),
+      Paint()
+        ..strokeWidth = 1
+        ..shader = ui.Gradient.linear(
+          Offset(r * 0.8, 0),
+          Offset(w - r * 0.8, 0),
+          const <Color>[
+            Color(0x00DFFFFB),
+            Color(0x80DFFFFB),
+            Color(0x00DFFFFB),
+          ],
+          const <double>[0, 0.5, 1],
+        ),
+    );
+    return rec.endRecording();
+  }
+
+  // A sheet's top edge: the lit waterline and a shimmer moving along it.
+  static void sheetEdge(Canvas canvas, Rect rect, double radius, double t) {
+    _pictures.draw(
+      canvas,
+      (#sheetEdge, rect.width.round(), radius),
+      () => _sheetLine(rect.width, radius),
+      rect.topLeft,
+    );
+    final double sx =
+        rect.left + rect.width * (0.5 + 0.42 * math.sin(t * 0.35));
+    glowOval(
+      canvas,
+      Rect.fromCenter(center: Offset(sx, rect.top + 1), width: 180, height: 12),
+      AbyssPalette.glowPale,
+      0.4,
+    );
+  }
+
+  static ui.Picture _sheetLine(double w, double radius) {
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    final Path top = Path()
+      ..moveTo(0, radius)
+      ..arcToPoint(Offset(radius, 0), radius: Radius.circular(radius))
+      ..lineTo(w - radius, 0)
+      ..arcToPoint(Offset(w, radius), radius: Radius.circular(radius));
+    Canvas(rec).drawPath(
+      top.shift(const Offset(0, 0.7)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(w, 0),
+          const <Color>[
+            Color(0x405CF6E6),
+            Color(0xCC9FFFF4),
+            Color(0x405CF6E6),
+          ],
+          const <double>[0, 0.5, 1],
+        ),
+    );
+    return rec.endRecording();
+  }
+
+  // Over a round button the app has drawn: the light low inside it, the
+  // glass's highlight and a lit rim.
+  static void photophore(Canvas canvas, Rect rect, {double press = 0}) {
+    final Offset c = rect.center;
+    final double r = rect.shortestSide / 2;
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCircle(center: c, radius: r),
+        Radius.circular(r),
+      ),
+    );
+    glowOval(
+      canvas,
+      Rect.fromCenter(
+        center: c + Offset(0, r * 0.62),
+        width: r * (1.8 - 0.3 * press),
+        height: r * (1.1 - 0.2 * press),
+      ),
+      AbyssPalette.glow,
+      0.38 + 0.5 * press,
+    );
+    glowOval(
+      canvas,
+      Rect.fromCenter(
+        center: c + Offset(-r * 0.3, -r * 0.5),
+        width: r,
+        height: r * 0.5,
+      ),
+      AbyssPalette.glowPale,
+      0.16,
+    );
+    canvas.restore();
+    _stroke
+      ..strokeWidth = 1.1
+      ..color = AbyssPalette.glowPale.withValues(alpha: 0.28 + 0.5 * press);
+    canvas.drawCircle(c, r - 0.55, _stroke);
+  }
+
+  // The Log button's turning chain of lights and its inner glow, over the
+  // app's own button.
+  static void logChain(
+    Canvas canvas,
+    Offset center,
+    double diameter, {
+    double t = 0,
+    double press = 0,
+  }) {
+    final double r = diameter / 2;
+    final double beat = bellBeat(t / 3.2);
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCircle(center: center, radius: r),
+        Radius.circular(r),
+      ),
+    );
+    glowOval(
+      canvas,
+      Rect.fromCircle(center: center + Offset(0, r * 0.35), radius: r * 0.9),
+      AbyssPalette.glowPale,
+      0.25 + 0.15 * beat + 0.45 * press,
+    );
+    canvas.restore();
+    _stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0xE6C4FFF7);
+    canvas.drawCircle(center, r - 0.6, _stroke);
+    const int n = 14;
+    final double ring = r + 7 - 4 * press;
+    for (int i = 0; i < n; i++) {
+      final double a = i / n * math.pi * 2 + t * 0.45;
+      final double wave = 0.5 + 0.5 * math.sin(i / n * math.pi * 4 - t * 2.2);
+      final double big = i.isEven ? 1 : 0.6;
+      final Offset at = center + Offset(math.cos(a), math.sin(a)) * ring;
+      _batch
+        ..add(
+          AbyssSprites.glowSrc,
+          at.dx,
+          at.dy,
+          11 * big + 6 * press,
+          abyssArgb(AbyssPalette.glow, 0.35 + 0.4 * wave + 0.3 * press),
+        )
+        ..add(
+          AbyssSprites.coreSrc,
+          at.dx,
+          at.dy,
+          2.6 * big + 1.2 * wave,
+          abyssArgb(AbyssPalette.glowPale, 0.5 + 0.5 * wave),
+        );
+    }
+    _batch.flush(canvas);
+  }
+
+  // The place bar's top edge: a lit waterline with a shimmer running along.
+  static void waterline(Canvas canvas, Rect rect, double t) {
+    _pictures.draw(
+      canvas,
+      (#waterline, rect.width.round()),
+      () => _waterlinePicture(rect.width),
+      rect.topLeft,
+    );
+    final double run = (t * 0.045) % 1.3;
+    glowOval(
+      canvas,
+      Rect.fromCenter(
+        center: Offset(rect.left + rect.width * (run - 0.15), rect.top + 0.5),
+        width: 280,
+        height: 8,
+      ),
+      AbyssPalette.glowPale,
+      0.3 * math.sin(math.pi * run / 1.3),
+    );
+  }
+
+  static ui.Picture _waterlinePicture(double w) {
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    final Canvas c = Canvas(rec);
+    c.drawRect(
+      Rect.fromLTWH(0, 0, w, 18),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          const Offset(0, 18),
+          const <Color>[Color(0x245CF6E6), Color(0x005CF6E6)],
+        ),
+    );
+    c.drawLine(
+      const Offset(0, 0.5),
+      Offset(w, 0.5),
+      Paint()
+        ..strokeWidth = 1
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(w, 0),
+          const <Color>[
+            Color(0x405CF6E6),
+            Color(0xB35CF6E6),
+            Color(0x405CF6E6),
+          ],
+          const <double>[0, 0.5, 1],
+        ),
+    );
+    return rec.endRecording();
+  }
+
   static ui.Picture _sheetBody(Size s, double radius) {
     final ui.PictureRecorder rec = ui.PictureRecorder();
     final Canvas c = Canvas(rec);
