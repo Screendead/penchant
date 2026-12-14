@@ -26,8 +26,10 @@ class IceStill {
   static const int _longest = 4096;
   // A piece shown this recently (ms) is on screen: never dropped for another.
   static const int _fresh = 2000;
-  // Under a scale that is changing, the images are redrawn this often (ms)
-  // at most and stretched in between.
+  // A piece is shown at a few scales at once at most (the Day Dial and a
+  // small copy of it). Past that its scale is changing: it is drawn from
+  // its picture, and an image made again this often (ms) at most.
+  static const int _scales = 3;
   static const int _settle = 500;
 
   /// Draws every piece from its picture, for a test to compare the images
@@ -39,49 +41,27 @@ class IceStill {
 
   static int _held = 0;
   // Oldest shown first.
-  static final LinkedHashSet<IceStill> _kept = LinkedHashSet<IceStill>();
+  static final LinkedHashSet<_Kept> _kept = LinkedHashSet<_Kept>();
   static final Stopwatch _clock = Stopwatch()..start();
   static final Paint _blit = Paint()..filterQuality = FilterQuality.low;
 
   Picture? _picture;
-  List<(Rect, Image)>? _tiles;
-  double _scale = 0;
-  int _bytes = 0;
-  int _shown = 0;
-  int _bakedAt = 0;
+  // Most recently made last.
+  final List<_Kept> _mine = <_Kept>[];
 
   /// Paints what [draw] paints. [draw] runs only when the piece has to be
   /// recorded again, so it must always paint the same thing.
   void paint(Canvas canvas, void Function(Canvas canvas) draw) {
-    if (!images || picturesOnly) {
+    final _Kept? kept = images && !picturesOnly ? _keptFor(canvas, draw) : null;
+    if (kept == null) {
       canvas.drawPicture(_picture ??= _record(draw));
       return;
     }
-    final Float64List m = canvas.getTransform();
-    final double sx = m[0], sy = m[5];
-    // Only an upright, evenly scaled canvas maps onto the screen's pixels.
-    final bool upright =
-        m[1] == 0 && m[4] == 0 && sx > 0 && (sx - sy).abs() < 1e-6;
-    final double ratio =
-        PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 2;
-    final double scale = upright ? (sx * ratio * 1024).round() / 1024 : 0;
-    final int now = _clock.elapsedMilliseconds;
-    if (scale > 0 &&
-        scale != _scale &&
-        (_tiles == null || now - _bakedAt >= _settle)) {
-      _release();
-      _bake(draw, scale, m[12] * ratio, m[13] * ratio, now);
-    }
-    final List<(Rect, Image)>? tiles = _tiles;
-    if (tiles == null) {
-      canvas.drawPicture(_picture ??= _record(draw));
-      return;
-    }
-    _shown = now;
+    kept.shown = _clock.elapsedMilliseconds;
     _kept
-      ..remove(this)
-      ..add(this);
-    for (final (Rect area, Image image) in tiles) {
+      ..remove(kept)
+      ..add(kept);
+    for (final (Rect area, Image image) in kept.tiles) {
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
@@ -92,9 +72,45 @@ class IceStill {
   }
 
   void dispose() {
-    _release();
+    for (final _Kept kept in _mine.toList()) {
+      _release(kept);
+    }
     _picture?.dispose();
     _picture = null;
+  }
+
+  _Kept? _keptFor(Canvas canvas, void Function(Canvas canvas) draw) {
+    final Float64List m = canvas.getTransform();
+    final double sx = m[0], sy = m[5];
+    // Only an upright, evenly scaled canvas maps onto the screen's pixels.
+    if (m[1] != 0 || m[4] != 0 || sx <= 0 || (sx - sy).abs() > 1e-6) {
+      return null;
+    }
+    final double ratio =
+        PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 2;
+    final double scale = (sx * ratio * 1024).round() / 1024;
+    for (final _Kept kept in _mine) {
+      if (kept.scale == scale) return kept;
+    }
+    final int now = _clock.elapsedMilliseconds;
+    if (_mine.length == _scales) {
+      if (now - _mine.last.made < _settle) return null;
+      _Kept oldest = _mine.first;
+      for (final _Kept kept in _mine) {
+        if (kept.shown < oldest.shown) oldest = kept;
+      }
+      _release(oldest);
+    }
+    return _bake(draw, scale, m[12] * ratio, m[13] * ratio, now);
+  }
+
+  static void _release(_Kept kept) {
+    for (final (Rect _, Image image) in kept.tiles) {
+      image.dispose();
+    }
+    _held -= kept.bytes;
+    _kept.remove(kept);
+    kept.piece._mine.remove(kept);
   }
 
   static Picture _record(void Function(Canvas canvas) draw) {
@@ -103,22 +119,9 @@ class IceStill {
     return recorder.endRecording();
   }
 
-  void _release() {
-    final List<(Rect, Image)>? tiles = _tiles;
-    if (tiles == null) return;
-    for (final (Rect _, Image image) in tiles) {
-      image.dispose();
-    }
-    _tiles = null;
-    _scale = 0;
-    _held -= _bytes;
-    _bytes = 0;
-    _kept.remove(this);
-  }
-
   // [scale] is this canvas's units to the screen's pixels; [dx], [dy] where
   // its origin lies, in pixels.
-  void _bake(
+  _Kept? _bake(
     void Function(Canvas canvas) draw,
     double scale,
     double dx,
@@ -160,17 +163,16 @@ class IceStill {
     int bytes = 0;
     for (final Rect a in areas) {
       final int w = (a.width * scale).round(), h = (a.height * scale).round();
-      if (w <= 0 || h <= 0 || w > _longest || h > _longest) return;
+      if (w <= 0 || h <= 0 || w > _longest || h > _longest) return null;
       bytes += w * h * 4;
     }
-    if (bytes > _most) return;
+    if (bytes > _most) return null;
     while (_held + bytes > _cap) {
-      final IceStill oldest = _kept.first;
-      if (now - oldest._shown < _fresh) return;
-      oldest._release();
+      final _Kept oldest = _kept.first;
+      if (now - oldest.shown < _fresh) return null;
+      _release(oldest);
     }
-    final Picture picture = _picture ?? _record(draw);
-    _picture = null;
+    final Picture picture = _picture ??= _record(draw);
     final List<(Rect, Image)> tiles = <(Rect, Image)>[];
     for (final Rect a in areas) {
       final PictureRecorder cut = PictureRecorder();
@@ -186,11 +188,22 @@ class IceStill {
       ));
       tile.dispose();
     }
-    picture.dispose();
-    _tiles = tiles;
-    _scale = scale;
-    _bytes = bytes;
+    final _Kept kept = _Kept(this, scale, tiles, bytes, now);
+    _mine.add(kept);
     _held += bytes;
-    _bakedAt = now;
+    return kept;
   }
+}
+
+// One piece's images at one scale.
+class _Kept {
+  _Kept(this.piece, this.scale, this.tiles, this.bytes, this.made);
+
+  final IceStill piece;
+  // The piece's units to the screen's pixels.
+  final double scale;
+  final List<(Rect, Image)> tiles;
+  final int bytes;
+  final int made;
+  int shown = 0;
 }
