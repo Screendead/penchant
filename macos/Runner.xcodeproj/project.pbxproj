@@ -59,6 +59,7 @@
 		97DC1276358958BF4F290229 /* LogQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = D012DFFBB7E971330F4C7C67 /* LogQueue.swift */; };
 		A17E0F1C2EB0000100C0FFEE /* AuthFieldPlatformView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E0F1D2EB0000100C0FFEE /* AuthFieldPlatformView.swift */; };
 		C0AC4F0700000000000000A1 /* CoachPhotosChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC4F0700000000000000A2 /* CoachPhotosChannel.swift */; };
+		C0AC4F0800000000000000A1 /* PowerChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC4F0800000000000000A2 /* PowerChannel.swift */; };
 		A696396B27AC0CDC21FEDC71 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 563854C0BE68885493DC8058 /* GoogleService-Info.plist */; };
 		A7966F1D5090EE0F45C4BFA3 /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = E280143B1E3686494103E12C /* Snapshot.swift */; };
 		ABFD946C3AB1B69034306F4E /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6531715F876930270497B5CF /* Cocoa.framework */; };
@@ -202,6 +203,7 @@
 		9F877B16C2609B9FCACF66F3 /* RedHatMono-Variable.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "RedHatMono-Variable.ttf"; sourceTree = "<group>"; };
 		A17E0F1D2EB0000100C0FFEE /* AuthFieldPlatformView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthFieldPlatformView.swift; sourceTree = "<group>"; };
 		C0AC4F0700000000000000A2 /* CoachPhotosChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachPhotosChannel.swift; sourceTree = "<group>"; };
+		C0AC4F0800000000000000A2 /* PowerChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerChannel.swift; sourceTree = "<group>"; };
 		A727A50F5B7AB43B6159D667 /* PenchantMenuBar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PenchantMenuBar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AAF8DAB33976E0317DD24442 /* DebugProfile.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DebugProfile.entitlements; sourceTree = "<group>"; };
 		AE92191EE9F630705D1A098E /* Release.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Release.entitlements; sourceTree = "<group>"; };
@@ -387,6 +389,7 @@
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				A17E0F1D2EB0000100C0FFEE /* AuthFieldPlatformView.swift */,
 				C0AC4F0700000000000000A2 /* CoachPhotosChannel.swift */,
+				C0AC4F0800000000000000A2 /* PowerChannel.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -805,6 +808,7 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				A17E0F1C2EB0000100C0FFEE /* AuthFieldPlatformView.swift in Sources */,
 				C0AC4F0700000000000000A1 /* CoachPhotosChannel.swift in Sources */,
+				C0AC4F0800000000000000A1 /* PowerChannel.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				0A5155C5D37EAEAAD45F0641 /* WidgetBridge.swift in Sources */,
