@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/errors/report_error.dart';
@@ -163,38 +165,46 @@ class _TonightCardState extends ConsumerState<TonightCard> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: DialSpace.xs),
-      child: Material(
-        color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DialRadius.tile),
-          side: BorderSide(color: dial.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (button == null || stacked) ...<Widget>[
-              info,
-              if (button != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(42, 0, 14, 12),
-                  child: Align(alignment: Alignment.centerLeft, child: button),
-                ),
-            ] else
-              Row(
-                children: <Widget>[
-                  Expanded(child: info),
+      child: SkinChrome(
+        part: SkinPart.card,
+        radius: DialRadius.tile,
+        onTap: true,
+        child: Material(
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DialRadius.tile),
+            side: BorderSide(color: dial.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (button == null || stacked) ...<Widget>[
+                info,
+                if (button != null)
                   Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: button,
+                    padding: const EdgeInsets.fromLTRB(42, 0, 14, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: button,
+                    ),
                   ),
-                ],
-              ),
-            if (t.useFirst.isNotEmpty) ...<Widget>[
-              Divider(height: 1, thickness: 1, indent: 42, color: dial.line),
-              _UseFirst(items: t.useFirst, today: t.day.day),
+              ] else
+                Row(
+                  children: <Widget>[
+                    Expanded(child: info),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: button,
+                    ),
+                  ],
+                ),
+              if (t.useFirst.isNotEmpty) ...<Widget>[
+                Divider(height: 1, thickness: 1, indent: 42, color: dial.line),
+                _UseFirst(items: t.useFirst, today: t.day.day),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -220,7 +230,8 @@ class _TonightCardState extends ConsumerState<TonightCard> {
     if (!t.meal.cooked) return (leftoverWords(t.plan, t.meal), null, null);
     final String? minutes = t.meal.minutes == null
         ? null
-        : '${t.meal.minutes} min';
+        // A number never parts from its unit at a wrap.
+        : '${t.meal.minutes}\u00a0min';
     String line(String words) => <String>[words, ?minutes].join(' · ');
     if (t.mine && t.theirs) {
       return (

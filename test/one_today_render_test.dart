@@ -28,6 +28,8 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/household/household_key.dart';
 import 'package:tracker/household/household_providers.dart';
@@ -87,6 +89,12 @@ import 'train_food_ui_fixtures.dart' show food, meal, oats, of, skyr, soya;
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 const String _only = String.fromEnvironment('RENDER_ONLY');
+// A theme by id, under its skin's effect layer as main.dart has it; Paper
+// when unset. Files gain the id.
+const String _skin = String.fromEnvironment('SKIN');
+final PenchantTheme _theme = _skin.isEmpty
+    ? PenchantTheme.paper
+    : PenchantTheme.byId(_skin);
 
 // The pitch's Wednesday, at 15:30.
 final DateTime _today = DateTime(2026, 12, 9);
@@ -985,14 +993,14 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, _theme),
+                  darkTheme: appTheme(Brightness.dark, _theme),
                   onGenerateRoute: generateRoute,
                   builder: (BuildContext context, Widget? child) => MediaQuery(
                     data: MediaQuery.of(
                       context,
                     ).copyWith(alwaysUse24HourFormat: true),
-                    child: child!,
+                    child: _skin.isEmpty ? child! : SkinHost(child: child!),
                   ),
                   home: const Homepage(),
                 ),
@@ -1026,7 +1034,7 @@ void main() {
             format: ui.ImageByteFormat.png,
           );
           await File(
-            '$_dir/$name-${look.name}.png',
+            '$_dir/$name${_skin.isEmpty ? '' : '-$_skin'}-${look.name}.png',
           ).writeAsBytes(png!.buffer.asUint8List());
         });
       }, skip: _dir.isEmpty || (_only.isNotEmpty && _only != name));
