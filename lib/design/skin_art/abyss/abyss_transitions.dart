@@ -48,21 +48,21 @@ abstract final class AbyssTransitions {
   }
 
   static AbyssScreenPose pageNew(double p, Size size) {
-    final double q = phaseIn(p, 0.3, 1);
+    final double q = phaseIn(p, 0.2, 1);
     final double e = easeOutCubic(q);
     return (
       dx: 0,
       dy: size.height * 0.1 * (1 - e),
       scale: 0.98 + 0.02 * e,
-      opacity: smoothstep(0, 0.35, q),
-      dim: 0.6 * (1 - smoothstep(0, 0.55, q)),
+      opacity: smoothstep(0, 0.25, q),
+      dim: 0.45 * (1 - smoothstep(0, 0.45, q)),
     );
   }
 
   // The ripple of light crossing the rising screen, bottom to top. Paint over
   // the new screen, in its own frame (after its pose).
   static void pageRipple(Canvas canvas, Size size, double p) {
-    final double q = phaseIn(p, 0.3, 1);
+    final double q = phaseIn(p, 0.2, 1);
     if (q <= 0 || q >= 1) return;
     final double y = size.height * (1.04 - 1.14 * easeInOutSine(q));
     final double a = math.sin(math.pi * q);
