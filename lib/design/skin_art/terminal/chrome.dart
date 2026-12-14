@@ -6,9 +6,9 @@ import 'package:tracker/design/skin_art/terminal/term_text.dart';
 
 enum TermButtonKind { filled, outlined, text, icon, circle }
 
-/// The block cursor's blink: on for the first half of each 1.06 s, as a VT
-/// cursor blinks.
-bool termCursorOn(double seconds) => seconds % 1.06 < 0.53;
+/// The block cursor's blink: on for the first half of each second, so four
+/// frames a second show it evenly.
+bool termCursorOn(double seconds) => seconds % 1 < 0.5;
 
 /// How inverted a pressed control is (1: a phosphor block with tube-black
 /// text), as a function of the press's progress 0..1 over its one second.

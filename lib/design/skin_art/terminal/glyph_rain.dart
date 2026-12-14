@@ -16,11 +16,24 @@ class _Column {
   final double depth; // 1 near, 0 far
 }
 
-/// The backdrop: the tube's black, a faint green bloom where the beam spends
-/// most of its time, and sparse glyph rain at low alpha behind the content.
-/// Columns sit on a grid and their heads step cell by cell, as a terminal
-/// writes; far columns are smaller, slower and dimmer. One drawRawAtlas a
-/// frame, into buffers made once per size.
+class _Field {
+  _Field(this.size, this.columns, int sprites)
+    : xf = Float32List(sprites * 4),
+      src = Float32List(sprites * 4),
+      colors = Int32List(sprites);
+  final ui.Size size;
+  final List<_Column> columns;
+  final Float32List xf;
+  final Float32List src;
+  final Int32List colors;
+}
+
+/// The backdrop: the tube's black and a faint green bloom where the beam
+/// spends most of its time, which never move ([paintGround]), and sparse
+/// glyph rain at low alpha behind the content ([paintRain]). Columns sit on a
+/// grid and their heads step cell by cell, as a terminal writes; far columns
+/// are smaller, slower and dimmer. One drawRawAtlas a frame, into buffers
+/// kept for each size.
 class TermBackdrop {
   TermBackdrop({this.seed = 1, this.ink = TermInk.standard, this.density = 1});
 
@@ -29,29 +42,31 @@ class TermBackdrop {
   // 1 is about one column per 30 pt of width, each resting between drops.
   final double density;
 
-  ui.Size? _size;
-  final List<_Column> _columns = <_Column>[];
-  late Float32List _xf;
-  late Float32List _src;
-  late Int32List _colors;
-  final ui.Paint _bloom = ui.Paint();
-  final ui.Paint _tube = ui.Paint();
+  // One layer is shown at several sizes in a frame (two routes in a push).
+  static const int _room = 3;
+  final List<_Field> _fields = <_Field>[];
   final ui.Paint _atlasPaint = ui.Paint()..filterQuality = ui.FilterQuality.low;
 
-  void _prepare(ui.Size size) {
-    if (_size == size) {
-      return;
+  _Field _field(ui.Size size) {
+    for (int i = 0; i < _fields.length; i++) {
+      if (_fields[i].size == size) {
+        final _Field found = _fields.removeAt(i);
+        _fields.add(found);
+        return found;
+      }
     }
-    _size = size;
-    _columns.clear();
+    if (_fields.length == _room) {
+      _fields.removeAt(0);
+    }
     final math.Random rnd = math.Random(seed);
     final int count = (size.width / 30 * density).round().clamp(3, 64);
+    final List<_Column> columns = <_Column>[];
     int sprites = 0;
     for (int i = 0; i < count; i++) {
       final double depth = rnd.nextDouble();
       final double cell = 9 + 6 * depth;
       final int trail = 5 + rnd.nextInt(10);
-      _columns.add(
+      columns.add(
         _Column(
           // Spread evenly with jitter, snapped to whole points.
           ((i + 0.2 + rnd.nextDouble() * 0.6) * size.width / count)
@@ -65,19 +80,28 @@ class TermBackdrop {
       );
       sprites += trail + 1;
     }
-    _xf = Float32List(sprites * 4);
-    _src = Float32List(sprites * 4);
-    _colors = Int32List(sprites);
-    _tube.color = ink.tube;
-    _bloom.shader = ui.Gradient.radial(
-      ui.Offset(size.width * 0.5, size.height * 0.38),
-      size.longestSide * 0.7,
-      <ui.Color>[
-        ink.phosphor.withValues(alpha: 0.075),
-        ink.phosphor.withValues(alpha: 0.02),
-        ink.phosphor.withValues(alpha: 0),
-      ],
-      const <double>[0, 0.5, 1],
+    final _Field made = _Field(size, columns, sprites);
+    _fields.add(made);
+    return made;
+  }
+
+  /// What never moves: the tube and its bloom.
+  void paintGround(ui.Canvas canvas, ui.Size size) {
+    final ui.Rect all = ui.Offset.zero & size;
+    canvas.drawRect(all, ui.Paint()..color = ink.tube);
+    canvas.drawRect(
+      all,
+      ui.Paint()
+        ..shader = ui.Gradient.radial(
+          ui.Offset(size.width * 0.5, size.height * 0.38),
+          size.longestSide * 0.7,
+          <ui.Color>[
+            ink.phosphor.withValues(alpha: 0.075),
+            ink.phosphor.withValues(alpha: 0.02),
+            ink.phosphor.withValues(alpha: 0),
+          ],
+          const <double>[0, 0.5, 1],
+        ),
     );
   }
 
@@ -87,18 +111,30 @@ class TermBackdrop {
     double seconds, {
     double opacity = 1,
   }) {
-    _prepare(size);
-    final ui.Rect all = ui.Offset.zero & size;
-    canvas.drawRect(all, _tube);
-    canvas.drawRect(all, _bloom);
+    paintGround(canvas, size);
+    paintRain(canvas, size, seconds, opacity: opacity);
+  }
+
+  /// The rain alone, over [paintGround].
+  void paintRain(
+    ui.Canvas canvas,
+    ui.Size size,
+    double seconds, {
+    double opacity = 1,
+  }) {
     if (opacity <= 0) {
       return;
     }
+    final _Field field = _field(size);
+    final List<_Column> columns = field.columns;
+    final Float32List xf = field.xf;
+    final Float32List src = field.src;
+    final Int32List colors = field.colors;
     final ui.Image atlas = GlyphRom.atlas();
     final int kana = GlyphRom.count - GlyphRom.firstKana;
     int n = 0;
-    for (int c = 0; c < _columns.length; c++) {
-      final _Column col = _columns[c];
+    for (int c = 0; c < columns.length; c++) {
+      final _Column col = columns[c];
       final double pitch = col.cell * 1.5;
       final int rows = (size.height / pitch).ceil();
       // A column falls, then rests off screen a while before its next drop.
@@ -130,15 +166,15 @@ class TermBackdrop {
             ? ink.bright.withValues(alpha: (peak * 2.2).clamp(0, 1))
             : ink.phosphor.withValues(alpha: peak * fade);
         final int o = n * 4;
-        _xf[o] = scale;
-        _xf[o + 1] = 0;
-        _xf[o + 2] = col.x - GlyphRom.cellW * scale / 2;
-        _xf[o + 3] = row * pitch;
-        _src[o] = s.left;
-        _src[o + 1] = s.top;
-        _src[o + 2] = s.right;
-        _src[o + 3] = s.bottom;
-        _colors[n] = color.toARGB32();
+        xf[o] = scale;
+        xf[o + 1] = 0;
+        xf[o + 2] = col.x - GlyphRom.cellW * scale / 2;
+        xf[o + 3] = row * pitch;
+        src[o] = s.left;
+        src[o + 1] = s.top;
+        src[o + 2] = s.right;
+        src[o + 3] = s.bottom;
+        colors[n] = color.toARGB32();
         n++;
       }
     }
@@ -146,13 +182,13 @@ class TermBackdrop {
       return;
     }
     // Sprites past n this frame draw nothing: zero scale, no colour.
-    _xf.fillRange(n * 4, _xf.length, 0);
-    _colors.fillRange(n, _colors.length, 0);
+    xf.fillRange(n * 4, xf.length, 0);
+    colors.fillRange(n, colors.length, 0);
     canvas.drawRawAtlas(
       atlas,
-      _xf,
-      _src,
-      _colors,
+      xf,
+      src,
+      colors,
       ui.BlendMode.modulate,
       null,
       _atlasPaint,
