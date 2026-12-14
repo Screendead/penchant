@@ -27,6 +27,14 @@ abstract final class LavaTextures {
   );
   static ui.ImageShader? _crustShader, _moltenShader;
 
+  /// Bakes all three now, so the first frame that needs them does not:
+  /// call when the theme is chosen or the app opens in it.
+  static void warm() {
+    crust;
+    molten;
+    sprites;
+  }
+
   /// The sprite sheet: a soft blob glow and a small ember glow, both white, to
   /// be tinted by drawAtlas colours.
   static ui.Image get sprites => _sprites ??= _bakeSprites();

@@ -479,13 +479,70 @@ void paintLavaPlaceBar(
     heat: 0.75,
     style: LavaCrackStyle.topSeam,
   );
-  _flowFront(canvas, rect, r, seed, lavaCrackLevel(0.75, 0, time, 1, seed));
-  final double slot = rect.width / count;
-  final Offset c = Offset(
-    rect.left + slot * (selected + 0.5),
-    rect.top + rect.height * 0.5,
+  paintLavaPlaceBarEdge(
+    canvas,
+    rect,
+    time: time,
+    radius: r,
+    seed: seed,
+    body: false,
   );
-  final double rx = math.min(slot * 0.45, 40), ry = rect.height * 0.45;
+  final double slot = rect.width / count;
+  paintLavaVent(
+    canvas,
+    Rect.fromLTWH(rect.left + slot * selected, rect.top, slot, rect.height),
+    time: time,
+    seed: seed,
+  );
+}
+
+/// The place bar's dressing over its own body: cracks along its top, the
+/// flow front, and (while it animates) drips from its underside.
+void paintLavaPlaceBarEdge(
+  Canvas canvas,
+  Rect rect, {
+  required double time,
+  double? radius,
+  int seed = 0,
+  bool drips = true,
+  bool body = true,
+}) {
+  final double r = radius ?? rect.height / 2;
+  if (!body) {
+    paintLavaCrust(
+      canvas,
+      rect,
+      radius: r,
+      time: time,
+      seed: seed,
+      heat: 0.75,
+      style: LavaCrackStyle.topSeam,
+      body: false,
+    );
+  }
+  _flowFront(canvas, rect, r, seed, lavaCrackLevel(0.75, 0, time, 1, seed));
+  if (drips) {
+    paintLavaDrips(
+      canvas,
+      rect,
+      LavaCracks.of(rect.size, r, seed, LavaCrackStyle.topSeam).drips,
+      time,
+      seed: seed,
+      rate: 0.8,
+      fall: 40,
+    );
+  }
+}
+
+/// The glowing vent ringing the place shown, [slot] the place's button.
+void paintLavaVent(
+  Canvas canvas,
+  Rect slot, {
+  required double time,
+  int seed = 0,
+}) {
+  final Offset c = slot.center;
+  final double rx = math.min(slot.width * 0.45, 40), ry = slot.height * 0.45;
   final double breath = 0.5 + 0.5 * math.sin(6.2832 * time / 2.8);
   for (int i = 0; i < 3; i++) {
     _fill.color = LavaHeat.color(0.36 + 0.06 * i, 0.12 + 0.03 * breath);
@@ -511,15 +568,44 @@ void paintLavaPlaceBar(
     }
   }
   lavaStrokeGlow(canvas, _vent, 0.75 + 0.25 * breath, 0.8);
-  paintLavaDrips(
-    canvas,
-    rect,
-    LavaCracks.of(rect.size, r, seed, LavaCrackStyle.topSeam).drips,
-    time,
-    seed: seed,
-    rate: 0.8,
-    fall: 40,
+}
+
+final Map<int, Path> _logRims = <int, Path>{};
+
+/// Over the Log button's own disc: the jagged meniscus where its magma meets
+/// the crust, flaring on a press.
+void paintLavaLogRim(
+  Canvas canvas,
+  Offset center,
+  double radius, {
+  required double time,
+  double press = 0,
+  int seed = 0,
+}) {
+  final Path rim = _logRims.putIfAbsent(
+    (radius * 4).round() ^ (seed << 12),
+    () {
+      final Path p = Path();
+      const int steps = 44;
+      for (int i = 0; i <= steps; i++) {
+        final double a = 6.2832 * i / steps;
+        final double j =
+            radius - 0.8 + 1.1 * (lavaNoise1(i / 3, seed + 71) - 0.5);
+        final Offset q = Offset(math.cos(a) * j, math.sin(a) * j);
+        if (i == 0) {
+          p.moveTo(q.dx, q.dy);
+        } else {
+          p.lineTo(q.dx, q.dy);
+        }
+      }
+      return p;
+    },
   );
+  final double breath = 0.5 + 0.5 * math.sin(6.2832 * time / 2.4);
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  lavaStrokeGlow(canvas, rim, 0.7 + 0.2 * breath + press, 0.75);
+  canvas.restore();
 }
 
 final Map<int, ui.Shader> _logCores = <int, ui.Shader>{};
@@ -623,6 +709,7 @@ void paintLavaSheet(
   double radius = 24,
   int seed = 0,
   bool handle = true,
+  bool body = true,
 }) {
   paintLavaCrust(
     canvas,
@@ -632,6 +719,7 @@ void paintLavaSheet(
     seed: seed,
     heat: 0.85,
     style: LavaCrackStyle.topSeam,
+    body: body,
   );
   _flowFront(canvas, rect, radius, seed, lavaCrackLevel(0.9, 0, time, 1, seed));
   if (!handle) return;

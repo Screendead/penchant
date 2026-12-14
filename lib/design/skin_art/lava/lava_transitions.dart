@@ -128,6 +128,13 @@ class LavaTransitions {
     return _shA = _shaderOf(image);
   }
 
+  /// The y of the old page's running top edge at x, at melt progress [t],
+  /// for a page arriving above it to show only where the old one has gone.
+  double meltLip(double x, double w, double h, double t) {
+    final double run = math.pow(lavaClamp01(t), 1.55).toDouble();
+    return 0.7 * h * (run * 1.25 + run * run * 1.2 * _drip(x, w));
+  }
+
   /// A page push: the new page cools in underneath while the old one melts
   /// down off the screen over it.
   void paintPage(

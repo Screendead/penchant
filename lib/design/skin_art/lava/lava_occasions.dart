@@ -346,11 +346,21 @@ class LavaThemeSwitch {
     }
   }
 
+  /// The same, as a cover over the live window with no snapshots: the
+  /// window itself cracks, the magma hides it (the new theme takes over
+  /// underneath once t passes [swapAt]), crust forms, and the whole cover
+  /// fades away to the new app.
+  void paintCover(Canvas canvas, Size size, double t) =>
+      paint(canvas, size, null, null, t);
+
+  /// When a cover has hidden the window completely.
+  static const double swapAt = 0.63;
+
   void paint(
     Canvas canvas,
     Size size,
-    ui.Image from,
-    ui.Image to,
+    ui.Image? from,
+    ui.Image? to,
     double t, {
     double scale = 1,
   }) {
@@ -360,12 +370,14 @@ class LavaThemeSwitch {
 
     // 1. The old screen cracks.
     if (t < 0.66) {
-      canvas.drawImageRect(
-        from,
-        Offset.zero & Size(from.width.toDouble(), from.height.toDouble()),
-        dst,
-        _image,
-      );
+      if (from != null) {
+        canvas.drawImageRect(
+          from,
+          Offset.zero & Size(from.width.toDouble(), from.height.toDouble()),
+          dst,
+          _image,
+        );
+      }
       final double grow = lavaClamp01(t / 0.32);
       _fill.color = LavaInk.soot.withValues(alpha: 0.35 * grow);
       canvas.drawRect(dst, _fill);
@@ -387,6 +399,11 @@ class LavaThemeSwitch {
     // 2. Magma floods up from the bottom.
     final double flood = lavaEaseInOut(lavaClamp01((t - 0.2) / 0.42));
     final double crust = lavaClamp01((t - 0.55) / 0.33);
+    // As a cover, the whole thing fades off the new app at the end.
+    final double away = to == null ? lavaSmoothstep(0.84, 1, t) : 0;
+    if (away > 0) {
+      canvas.saveLayer(dst, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - away));
+    }
     if (flood > 0 && crust < 1) {
       final double level = h + 24 - (h + 90) * flood;
       _surface.reset();
@@ -479,7 +496,7 @@ class LavaThemeSwitch {
       );
 
       // 4. The crust becomes the new app.
-      if (fade > 0) {
+      if (fade > 0 && to != null) {
         _image.color = Color.fromRGBO(255, 255, 255, fade);
         canvas.drawImageRect(
           to,
@@ -490,6 +507,7 @@ class LavaThemeSwitch {
         _image.color = const Color(0xFFFFFFFF);
       }
     }
+    if (away > 0) canvas.restore();
   }
 }
 

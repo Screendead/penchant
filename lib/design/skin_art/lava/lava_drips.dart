@@ -139,3 +139,14 @@ void _bead(
   _p.color = LavaHeat.color(math.min(1, hot + 0.16), alpha);
   canvas.drawCircle(Offset(x, by + rb * 0.2), rb * 0.45, _p);
 }
+
+/// A bead of magma hanging still from an edge at [at] (on the edge), of
+/// radius [radius], its centre [hang] below the edge: the resting drip of a
+/// control that does not animate.
+void paintLavaBead(
+  Canvas canvas,
+  Offset at,
+  double radius, {
+  double hang = 0,
+  double heat = 0.8,
+}) => _bead(canvas, at.dx, at.dy, radius, radius * 1.05 + hang, heat, 1);

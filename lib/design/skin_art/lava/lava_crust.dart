@@ -141,9 +141,19 @@ class LavaCracks {
     }
 
     // Small plates at the rim, a looser row inside them.
-    ring(0.25, 0.75, 13, 30);
+    // Edge plates are few and broad, so their seams read as crust breaking,
+    // not scratches; a pebble's are smaller.
+    if (round || top) {
+      ring(0.25, 0.75, 13, 30);
+    } else {
+      ring(0.3, 0.7, 30, 56);
+    }
     final int rimSites = sites.length ~/ 2;
-    ring(1.35, 2.0, 26, 52);
+    if (round || top) {
+      ring(1.35, 2.0, 26, 52);
+    } else {
+      ring(1.45, 1.9, 44, 80);
+    }
     // Big quiet cells fill the middle so the cracks stay near the edge.
     final double spacing = math.max(64, minSide * 0.45);
     final Rect inner = Rect.fromLTRB(
@@ -170,8 +180,8 @@ class LavaCracks {
       sites,
       Rect.fromLTWH(-1, -1, w + 2, h + 2),
       reach: math.max(spacing * 2.4, 90),
-      jag: 0.9,
-      step: 3.6,
+      jag: round || top ? 0.9 : 0.7,
+      step: round || top ? 3.6 : 4.6,
       seed: seed,
     );
 
@@ -201,10 +211,13 @@ class LavaCracks {
       final double d = toEdge(e.midX, e.midY);
       if (d < -0.5) continue;
       final double keep = lavaHash1(e.a * 131 + e.b, seed + 17);
-      final bool isBold = d < band * 1.45 && !(d > band * 0.95 && keep < 0.16);
+      // Seams stay whole: no random gaps in the bold network.
+      final bool isBold = d < band * 1.45;
       // Content sits inside the band, so hairlines stay rare and short.
       final bool isFine =
-          !isBold && d < band * (round ? 4 : 2.4) && keep < (round ? 0.6 : 0.3);
+          !isBold &&
+          d < band * (round ? 4 : 2.2) &&
+          keep < (round ? 0.6 : 0.12);
       if (!isBold && !isFine) continue;
       final Path path = (isBold ? bold : fine)[group(e.midX, e.midY)];
       // Content sits inside the band: a crack stops where it would reach it.
@@ -530,6 +543,8 @@ void paintLavaCrust(
   double surge = 0,
   bool disabled = false,
   LavaCrackStyle style = LavaCrackStyle.edge,
+  bool body = true,
+  bool hairlines = true,
 }) {
   final LavaCracks k = LavaCracks.of(rect.size, radius, seed, style);
   final double h = rect.height;
@@ -537,16 +552,19 @@ void paintLavaCrust(
   canvas.translate(rect.left, rect.top);
 
   // The slab, its basalt offset per seed so no two controls look stamped.
-  final double ox = (seed * 37 % 128).toDouble();
-  final double oy = (seed * 53 % 128).toDouble();
-  canvas.translate(-ox, -oy);
-  _fill
-    ..shader = LavaTextures.crust
-    ..color = const Color(0xFFFFFFFF);
-  canvas.drawRRect(k.outline.shift(Offset(ox, oy)), _fill);
-  canvas.translate(ox, oy);
-  _shade.shader = _shadeFor(h);
-  canvas.drawRRect(k.outline, _shade);
+  // Without a body, only the cracks are drawn, over a component's own fill.
+  if (body) {
+    final double ox = (seed * 37 % 128).toDouble();
+    final double oy = (seed * 53 % 128).toDouble();
+    canvas.translate(-ox, -oy);
+    _fill
+      ..shader = LavaTextures.crust
+      ..color = const Color(0xFFFFFFFF);
+    canvas.drawRRect(k.outline.shift(Offset(ox, oy)), _fill);
+    canvas.translate(ox, oy);
+    _shade.shader = _shadeFor(h);
+    canvas.drawRRect(k.outline, _shade);
+  }
   canvas.drawPicture(k.decor);
 
   if (disabled) {
@@ -556,10 +574,12 @@ void paintLavaCrust(
     for (final Path p in k.bold) {
       canvas.drawPath(p, _stroke);
     }
-    _fill
-      ..shader = null
-      ..color = const Color(0x5A0A0706);
-    canvas.drawRRect(k.outline, _fill);
+    if (body) {
+      _fill
+        ..shader = null
+        ..color = const Color(0x5A0A0706);
+      canvas.drawRRect(k.outline, _fill);
+    }
     canvas.restore();
     return;
   }
@@ -583,14 +603,18 @@ void paintLavaCrust(
   }
 
   for (int g = 0; g < 3; g++) {
-    lavaStrokeGlow(canvas, k.bold[g], levels[g], 1);
-    lavaStrokeGlow(canvas, k.fine[g], levels[g] * 0.85, 0.55);
+    lavaStrokeGlow(canvas, k.bold[g], levels[g], 1.15);
+    if (hairlines) {
+      lavaStrokeGlow(canvas, k.fine[g], levels[g] * 0.85, 0.55);
+    }
   }
 
-  _stroke
-    ..strokeWidth = 1
-    ..shader = _rimFor(h);
-  canvas.drawRRect(k.outline.deflate(0.5), _stroke);
-  _stroke.shader = null;
+  if (body) {
+    _stroke
+      ..strokeWidth = 1
+      ..shader = _rimFor(h);
+    canvas.drawRRect(k.outline.deflate(0.5), _stroke);
+    _stroke.shader = null;
+  }
   canvas.restore();
 }
