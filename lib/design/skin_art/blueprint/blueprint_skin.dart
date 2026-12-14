@@ -456,20 +456,51 @@ void _roundSide(Canvas canvas, SkinSurface s, BlueprintInk ink, double d) {
   canvas.drawPath(side, strokePaint(ink.line, Weight.thin));
 }
 
-// A press on a rounded control: its outline traced again from the touch.
+// A press on a rounded control: its outline traced again from under the
+// finger, two cyan pen tips running round it to meet on the far side.
 void _retraceRound(Canvas canvas, SkinSurface s, BlueprintInk ink) {
   final double t = BlueprintSkin._retrace(s);
-  if (t >= 1 || s.clipped) return;
-  final Rect r = s.rect;
-  // A pill's outline as its bounding box, run round and faded at the ends.
-  paintBlueprintRetrace(
-    canvas,
-    r.deflate(0.5),
-    BlueprintButtonKind.outlined,
-    t,
-    ink,
-    touch: s.touch,
+  final Offset? touch = s.touch;
+  if (t >= 1 || t <= 0 || s.clipped || touch == null) return;
+  // Only while a press plays out: the outline measured, and the point on it
+  // nearest the touch found by sampling.
+  final ui.PathMetric m = (Path()..addRRect(s.rrect)).computeMetrics().first;
+  final double len = m.length;
+  double s0 = 0, best = double.infinity;
+  for (int i = 0; i < 64; i++) {
+    final double at = len * i / 64;
+    final double d =
+        (m.getTangentForOffset(at)!.position - touch).distanceSquared;
+    if (d < best) {
+      best = d;
+      s0 = at;
+    }
+  }
+  final double reach = len / 2 * easeInOutCubic(t);
+  final double fade = 1 - span(t, 0.8, 1);
+  final Paint pen = strokePaint(
+    ink.construction.withValues(alpha: fade),
+    Weight.heavy,
+    cap: StrokeCap.round,
   );
+  void run(double from, double to) {
+    if (from < 0) {
+      canvas.drawPath(m.extractPath(len + from, len), pen);
+      canvas.drawPath(m.extractPath(0, to), pen);
+    } else if (to > len) {
+      canvas.drawPath(m.extractPath(from, len), pen);
+      canvas.drawPath(m.extractPath(0, to - len), pen);
+    } else {
+      canvas.drawPath(m.extractPath(from, to), pen);
+    }
+  }
+
+  run(s0, s0 + reach);
+  run(s0 - reach, s0);
+  final Paint nib = fillPaint(ink.nib.withValues(alpha: fade));
+  for (final double at in <double>[(s0 + reach) % len, (s0 - reach) % len]) {
+    canvas.drawCircle(m.getTangentForOffset(at)!.position, 1.7, nib);
+  }
 }
 
 // The Log button: a counterbore round the disc, centre lines overrunning it,

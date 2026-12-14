@@ -150,7 +150,7 @@ void paintBlueprintTitleBlock(
       c,
       (i + 1).toString().padLeft(2, '0'),
       ink.lineSoft,
-      Offset(r.left + 8, yInfo + 9),
+      Offset(r.left + 8, yInfo + 4.5),
       opacity: a * 0.85,
       size: 5.5,
     );
