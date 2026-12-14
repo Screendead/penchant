@@ -118,7 +118,7 @@ class BloomInks {
     apricot: Color(0xFFFAE3CF),
     pollen: Color(0xFFF3DC8A),
     pollenDeep: Color(0xFFC9A43E),
-    sun: Color(0xFFFFF7DC),
+    sun: Color(0xFFFFFBEA),
     shade: Color(0xFF52693F),
     shadow: Color(0xFF2E3B22),
   );
