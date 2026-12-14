@@ -111,19 +111,25 @@ class HouseholdKitchenStore implements KitchenStore {
       householdShelfPath(household.hid, HouseholdShelf.kitchenItems);
 
   @override
-  Stream<List<LoggedKitchenItem>> watch(String uid) => _remote
-      .watch(household.hid, HouseholdShelf.kitchenItems)
-      .asyncMap((List<SealedRecord> records) async {
-        _revs.saw(records);
-        return byPlace(<LoggedKitchenItem>[
-          for (final SealedRecord r in records) ?await _open(r),
-        ]);
-      });
-
-  Future<LoggedKitchenItem?> _open(SealedRecord r) async {
-    final KitchenItem? entry = KitchenItem.fromJson(
-      await openHouseholdJson(household, HouseholdShelf.kitchenItems, r),
+  Stream<List<LoggedKitchenItem>> watch(String uid) {
+    final HouseholdShelfOpener opener = HouseholdShelfOpener(
+      household,
+      HouseholdShelf.kitchenItems,
     );
+    Future<LoggedKitchenItem?> open(SealedRecord r) => _open(opener, r);
+    return _remote.watch(household.hid, HouseholdShelf.kitchenItems).asyncMap((
+      List<SealedRecord> records,
+    ) async {
+      _revs.saw(records);
+      return byPlace(await opener.openSnapshot(records, open));
+    });
+  }
+
+  Future<LoggedKitchenItem?> _open(
+    HouseholdShelfOpener opener,
+    SealedRecord r,
+  ) async {
+    final KitchenItem? entry = KitchenItem.fromJson(await opener.json(r));
     if (entry == null) return null;
     return LoggedKitchenItem(
       entry,
@@ -192,41 +198,46 @@ class HouseholdMealPlanStore implements MealPlanStore {
   static String weekId(DateTime weekStart) => dayKey(startOfDay(weekStart));
 
   @override
-  Stream<List<LoggedMealPlan>> watch(String uid, DateTime since) => _remote
-      .watch(household.hid, HouseholdShelf.mealPlans, fromId: weekId(since))
-      .asyncMap((List<SealedRecord> records) async {
-        _revs.saw(records);
-        return planByWeek(<LoggedMealPlan>[
-          for (final SealedRecord r in records) ?await _open(r),
-        ]);
-      });
-
-  Future<LoggedMealPlan?> _open(SealedRecord r) async {
-    final MealPlan? plan = MealPlan.fromJson(
-      await openHouseholdJson(household, HouseholdShelf.mealPlans, r),
+  Stream<List<LoggedMealPlan>> watch(String uid, DateTime since) {
+    final HouseholdShelfOpener opener = HouseholdShelfOpener(
+      household,
+      HouseholdShelf.mealPlans,
     );
+    Future<LoggedMealPlan?> open(SealedRecord r) => _open(opener, r);
+    return _remote
+        .watch(household.hid, HouseholdShelf.mealPlans, fromId: weekId(since))
+        .asyncMap((List<SealedRecord> records) async {
+          _revs.saw(records);
+          return planByWeek(await opener.openSnapshot(records, open));
+        });
+  }
+
+  Future<LoggedMealPlan?> _open(
+    HouseholdShelfOpener opener,
+    SealedRecord r,
+  ) async {
+    final MealPlan? plan = MealPlan.fromJson(await opener.json(r));
     if (plan == null) return null;
     return LoggedMealPlan(
       plan,
       id: r.id,
       createdAt: r.createdAt ?? plan.weekStart,
       rev: r.rev,
-      storedTicks: await _ticks(r),
+      storedTicks: await _ticks(opener, r),
     );
   }
 
   String _ticksContext(String id) => householdTicksContext(household.hid, id);
 
-  Future<ShoppingTicks?> _ticks(SealedRecord r) async {
+  Future<ShoppingTicks?> _ticks(
+    HouseholdShelfOpener opener,
+    SealedRecord r,
+  ) async {
     final Uint8List? envelope = r.ticks;
     if (envelope == null) return null;
     try {
       return ShoppingTicks.fromJson(
-        await openStateFile(
-          household.sealer,
-          envelope,
-          context: _ticksContext(r.id),
-        ),
+        await opener.besideFile(envelope, context: _ticksContext(r.id)),
       );
     } on Object catch (e, stack) {
       reportError(e, stack, context: 'while opening a household plan\'s ticks');
@@ -300,19 +311,25 @@ class HouseholdDependentStore implements DependentStore {
       householdShelfPath(household.hid, HouseholdShelf.dependents);
 
   @override
-  Stream<List<LoggedDependent>> watch(String uid) => _remote
-      .watch(household.hid, HouseholdShelf.dependents)
-      .asyncMap((List<SealedRecord> records) async {
-        _revs.saw(records);
-        return oldestFirst(<LoggedDependent>[
-          for (final SealedRecord r in records) ?await _open(r),
-        ]);
-      });
-
-  Future<LoggedDependent?> _open(SealedRecord r) async {
-    final Dependent? entry = Dependent.fromJson(
-      await openHouseholdJson(household, HouseholdShelf.dependents, r),
+  Stream<List<LoggedDependent>> watch(String uid) {
+    final HouseholdShelfOpener opener = HouseholdShelfOpener(
+      household,
+      HouseholdShelf.dependents,
     );
+    Future<LoggedDependent?> open(SealedRecord r) => _open(opener, r);
+    return _remote.watch(household.hid, HouseholdShelf.dependents).asyncMap((
+      List<SealedRecord> records,
+    ) async {
+      _revs.saw(records);
+      return oldestFirst(await opener.openSnapshot(records, open));
+    });
+  }
+
+  Future<LoggedDependent?> _open(
+    HouseholdShelfOpener opener,
+    SealedRecord r,
+  ) async {
+    final Dependent? entry = Dependent.fromJson(await opener.json(r));
     if (entry == null) return null;
     return LoggedDependent(
       entry,
@@ -447,21 +464,31 @@ class HouseholdBatchStore {
 
   String get _path => householdShelfPath(household.hid, HouseholdShelf.batches);
 
-  Stream<List<LoggedBatch>> watch() =>
-      _remote.watch(household.hid, HouseholdShelf.batches).asyncMap(_openAll);
-
-  Future<List<LoggedBatch>> list() async =>
-      _openAll(await _remote.list(household.hid, HouseholdShelf.batches));
-
-  Future<List<LoggedBatch>> _openAll(List<SealedRecord> records) async =>
-      <LoggedBatch>[for (final SealedRecord r in records) ?await _open(r)];
-
-  Future<LoggedBatch?> _open(SealedRecord r) async {
-    final Food? food = Food.fromJson(
-      await openHouseholdJson(household, HouseholdShelf.batches, r),
-    );
-    return food == null ? null : LoggedBatch(food, id: r.id, rev: r.rev);
+  Stream<List<LoggedBatch>> watch() {
+    final HouseholdShelfOpener opener = _opener();
+    return _remote
+        .watch(household.hid, HouseholdShelf.batches)
+        .asyncMap((List<SealedRecord> records) => _openAll(opener, records));
   }
+
+  Future<List<LoggedBatch>> list() async => _openAll(
+    _opener(),
+    await _remote.list(household.hid, HouseholdShelf.batches),
+  );
+
+  HouseholdShelfOpener _opener() =>
+      HouseholdShelfOpener(household, HouseholdShelf.batches);
+
+  Future<List<LoggedBatch>> _openAll(
+    HouseholdShelfOpener opener,
+    List<SealedRecord> records,
+  ) => opener.openSnapshot(
+    records,
+    (SealedRecord r) async => switch (Food.fromJson(await opener.json(r))) {
+      final Food food => LoggedBatch(food, id: r.id, rev: r.rev),
+      null => null,
+    },
+  );
 
   /// Saves [food], or deletes the batch called [deletes].
   Future<SentWrite> write({Food? food, String? deletes}) async {

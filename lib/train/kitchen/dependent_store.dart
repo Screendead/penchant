@@ -80,12 +80,12 @@ class FirestoreDependentStore implements DependentStore {
         .where('ownerID', isEqualTo: uid)
         .snapshots()
         .asyncMap(
-          (QuerySnapshot<Map<String, dynamic>> snapshot) async =>
-              oldestFirst(<LoggedDependent>[
-                for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                    in snapshot.docs)
-                  ?await _open(opener, doc.id, doc.data()),
-              ]),
+          (QuerySnapshot<Map<String, dynamic>> snapshot) async => oldestFirst(
+            await opener.openSnapshot(
+              snapshot.docs,
+              (String id, Map<String, dynamic> data) => _open(opener, id, data),
+            ),
+          ),
         );
   }
 
@@ -116,11 +116,10 @@ class FirestoreDependentStore implements DependentStore {
         .collection(dependentsCollection)
         .where('ownerID', isEqualTo: uid)
         .get(const GetOptions(source: Source.server));
-    return <LoggedDependent>[
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in snapshot.docs)
-        ?await _open(opener, doc.id, doc.data()),
-    ];
+    return opener.openSnapshot(
+      snapshot.docs,
+      (String id, Map<String, dynamic> data) => _open(opener, id, data),
+    );
   }
 
   @override

@@ -13,7 +13,10 @@ final viceListForUserProvider = StreamProvider.autoDispose
           .where('ownerID', isEqualTo: uid)
           .orderBy('createdAt', descending: true)
           .snapshots()
-          .asyncMap((snapshot) => Vice.openQuerySnapshot(snapshot, opener));
+          .asyncMap(
+            (snapshot) =>
+                opener.snapshot(() => Vice.openQuerySnapshot(snapshot, opener)),
+          );
     });
 
 final viceListProvider = Provider.autoDispose<AsyncValue<List<Vice>>>((ref) {

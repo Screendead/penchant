@@ -28,7 +28,9 @@ final viceActivityHistoryForUserProvider = StreamProvider.autoDispose
             // metadata, and clears an entry's not-yet-synced mark.
             .snapshots(includeMetadataChanges: true)
             .asyncMap(
-              (snapshot) => ViceActivity.openQuerySnapshot(snapshot, opener),
+              (snapshot) => opener.snapshot(
+                () => ViceActivity.openQuerySnapshot(snapshot, opener),
+              ),
             );
       },
     );
@@ -68,7 +70,9 @@ final viceActivityGraphForUserProvider = StreamProvider.autoDispose
             .orderBy('createdAt', descending: true)
             .snapshots()
             .asyncMap(
-              (snapshot) => ViceActivity.openQuerySnapshot(snapshot, opener),
+              (snapshot) => opener.snapshot(
+                () => ViceActivity.openQuerySnapshot(snapshot, opener),
+              ),
             );
       },
     );
@@ -101,14 +105,13 @@ final viceActivityForUserProvider = StreamProvider.autoDispose
             .snapshots()
             .asyncMap(
               (DocumentSnapshot<Map<String, dynamic>> snapshot) =>
-                  switch (snapshot.data()) {
-                    null => null,
-                    final Map<String, dynamic> json => ViceActivity.open(
-                      snapshot,
-                      json,
-                      opener,
-                    ),
-                  },
+                  opener.snapshot(
+                    () async => switch (snapshot.data()) {
+                      null => null,
+                      final Map<String, dynamic> json =>
+                        await ViceActivity.open(snapshot, json, opener),
+                    },
+                  ),
             );
       },
     );

@@ -45,17 +45,18 @@ final trainingProfileForUserProvider = StreamProvider.autoDispose
           .where('ownerID', isEqualTo: uid)
           .limit(1)
           .snapshots()
-          .asyncMap((QuerySnapshot<Map<String, dynamic>> snapshot) async {
-            if (snapshot.docs.isEmpty) return null;
-            final QueryDocumentSnapshot<Map<String, dynamic>> doc =
-                snapshot.docs.single;
-            final Map<String, Object?>? opened = await opener.open(
-              trainingProfilesCollection,
-              doc.id,
-              doc.data(),
-            );
-            return opened == null ? null : readTrainingProfile(opened);
-          });
+          .asyncMap(
+            (QuerySnapshot<Map<String, dynamic>> snapshot) async =>
+                switch (await opener.openSnapshot(
+                  snapshot.docs,
+                  (String id, Map<String, dynamic> data) =>
+                      opener.open(trainingProfilesCollection, id, data),
+                )) {
+                  [final Map<String, Object?> opened, ...] =>
+                    readTrainingProfile(opened),
+                  _ => null,
+                },
+          );
     });
 
 final trainingProfileProvider =
@@ -80,23 +81,22 @@ final sessionLogsForUserProvider = StreamProvider.autoDispose
             )
             .orderBy('createdAt', descending: true)
             .snapshots()
-            .asyncMap((QuerySnapshot<Map<String, dynamic>> snapshot) async {
-              final List<SessionLog> logs = <SessionLog>[];
-              for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-                  in snapshot.docs) {
-                final Map<String, Object?>? opened = await opener.open(
-                  trainingSessionsCollection,
-                  doc.id,
-                  doc.data(),
-                );
-                if (opened == null) continue;
-                if (SessionLogContent.read(doc.id, opened)
-                    case final content?) {
-                  logs.add(content.log);
-                }
-              }
-              return logs;
-            });
+            .asyncMap(
+              (QuerySnapshot<Map<String, dynamic>> snapshot) =>
+                  opener.openSnapshot(
+                    snapshot.docs,
+                    (String id, Map<String, dynamic> data) async =>
+                        switch (await opener.open(
+                          trainingSessionsCollection,
+                          id,
+                          data,
+                        )) {
+                          final Map<String, Object?> opened =>
+                            SessionLogContent.read(id, opened)?.log,
+                          null => null,
+                        },
+                  ),
+            );
       },
     );
 

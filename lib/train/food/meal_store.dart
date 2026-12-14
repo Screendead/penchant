@@ -117,10 +117,10 @@ class FirestoreMealStore implements MealStore {
   Future<List<LoggedMeal>> _openAll(
     SealedOpener opener,
     QuerySnapshot<Map<String, dynamic>> snapshot,
-  ) async => <LoggedMeal>[
-    for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snapshot.docs)
-      ?await _open(opener, doc.id, doc.data()),
-  ];
+  ) => opener.openSnapshot(
+    snapshot.docs,
+    (String id, Map<String, dynamic> data) => _open(opener, id, data),
+  );
 
   Future<LoggedMeal?> _open(
     SealedOpener opener,
