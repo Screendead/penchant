@@ -139,7 +139,7 @@ class _Chip extends StatelessWidget {
               // The press is the label's colour, light, to the pill's shape.
               customBorder: const StadiumBorder(),
               overlayColor: WidgetStatePropertyAll<Color>(
-                ink.withValues(alpha: 0.12),
+                skinInk(context, SkinPart.chip, ink.withValues(alpha: 0.12)),
               ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: dense ? 36 : 44),

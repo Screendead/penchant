@@ -43,6 +43,9 @@ enum SkinPart {
   // dressed in the skin now on, not its own.
   themeTile,
   sheet,
+  // A session's strip of phases (TrainStepStrip): the skin may paint under
+  // and over it, keeping the phases' own hues.
+  sessionStrip,
   // The Trends strip at the foot of Today: a card that opens into a sheet.
   strip,
   dial,
@@ -262,6 +265,12 @@ abstract class SkinLayer {
   const SkinLayer();
 
   bool get animated => false;
+
+  /// For an animated layer that is still for stretches (a creature that
+  /// crosses now and then): how long from [time] until it next moves, zero
+  /// while it is moving. The clock stops for it until then, and it is not
+  /// repainted. Null, the default, is a layer that never rests.
+  Duration? nextActiveIn(double time) => null;
 
   void paint(Canvas canvas, Size size, SkinLayerState state);
 }
