@@ -47,6 +47,8 @@ class TerminalSkin extends Skin {
     SkinPart.sheet,
     SkinPart.pill,
     SkinPart.chip,
+    SkinPart.textButton,
+    SkinPart.iconButton,
     SkinPart.dial,
   };
 
@@ -117,7 +119,7 @@ class TerminalSkin extends Skin {
   void paintUnder(Canvas canvas, SkinSurface s) {
     switch (s.part) {
       case SkinPart.card || SkinPart.tile || SkinPart.sheet:
-        canvas.drawRect(s.rect, Paint()..color = s.palette.surface);
+        canvas.drawRect(s.rect, Paint()..color = _body(s));
       case SkinPart.trainFilled:
         canvas.drawRect(
           termSnap(s.rect),
@@ -145,12 +147,20 @@ class TerminalSkin extends Skin {
     canvas.drawRect(r, Paint()..color = s.palette.bg.withValues(alpha: 0.85));
   }
 
+  // A round icon button is the inside of a CircleButton, dressed already:
+  // a second inversion would cancel the first.
+  static bool _inner(SkinSurface s) =>
+      s.part == SkinPart.iconButton && s.radius >= s.rect.shortestSide / 2 - 1;
+
   @override
   void paintOver(Canvas canvas, SkinSurface s) {
+    if (_inner(s)) {
+      return;
+    }
     final Rect r = termSnap(s.rect);
     switch (s.part) {
       case SkinPart.card || SkinPart.tile || SkinPart.sheet:
-        _squareOff(canvas, s, s.palette.surface);
+        _squareOff(canvas, s, _body(s));
       case SkinPart.trainOutline:
         _squareOff(canvas, s, s.palette.bg);
       case SkinPart.chip:
@@ -210,11 +220,28 @@ class TerminalSkin extends Skin {
         _logDisc(canvas, r);
       case SkinPart.placeBar:
         _statusLine(canvas, r);
+      case SkinPart.placeButton when s.label != null:
+        _window(canvas, r, s);
       case SkinPart.placeButton || SkinPart.pill:
         if (s.selected) {
           // The current window, inverted: a phosphor block, its label black.
           _invert(canvas, s.part == SkinPart.pill ? r : _windowRect(r));
         }
+      case SkinPart.textButton:
+        // A prompt: a dotted underline along the foot of the label.
+        if (!s.disabled && r.width > 40) {
+          termDotted(
+            canvas,
+            r.left + 10,
+            r.right - 10,
+            (r.bottom - 7).roundToDouble(),
+            1,
+            2,
+            Paint()..color = _ink.phosphor.withValues(alpha: 0.55),
+          );
+        }
+      case SkinPart.iconButton:
+        _iconBox(canvas, r, s);
       default:
     }
     _press(canvas, r, s);
@@ -269,6 +296,65 @@ class TerminalSkin extends Skin {
       Paint()..color = _ink.hot,
     );
   }
+
+  // A place as a tmux window, `0:today*`: the place's index and name
+  // written over the button, the current one inverted and starred, the
+  // others plain.
+  static void _window(Canvas canvas, Rect r, SkinSurface s) {
+    canvas.drawRect(r, Paint()..color = s.palette.surface);
+    // tmux cuts a long name to its window: `1:train`.
+    const double size = 11.5;
+    final int room = math.max(3, ((r.width - 12) / (size * 0.6)).floor() - 4);
+    final String full = s.label!.toLowerCase();
+    final String name = full.length > room ? full.substring(0, room) : full;
+    final String label = '${s.index ?? 0}:$name${s.selected ? '*' : ' '}';
+    // The status line's band, continuous across the windows.
+    canvas.drawRect(
+      Rect.fromLTRB(r.left, r.center.dy - 12, r.right, r.center.dy + 12),
+      Paint()..color = _ink.phosphor.withValues(alpha: 0.13),
+    );
+    final TextStyle style = TermType.glow(
+      size,
+      weight: s.selected ? FontWeight.w700 : FontWeight.w500,
+      color: s.selected ? _ink.tube : _ink.phosphor,
+      bloom: s.selected ? 0 : 0.6,
+    );
+    final TextPainter tp = _text.painter(label, style);
+    final Offset at = Offset(
+      (r.center.dx - tp.width / 2).roundToDouble(),
+      (r.center.dy - tp.height / 2).roundToDouble(),
+    );
+    if (s.selected) {
+      canvas.drawRect(
+        Rect.fromLTWH(at.dx - 6, r.center.dy - 12, tp.width + 12, 24),
+        Paint()..color = _ink.phosphor,
+      );
+    }
+    tp.paint(canvas, at);
+  }
+
+  // An icon button: square brackets round the glyph, `[?]`.
+  static void _iconBox(Canvas canvas, Rect r, SkinSurface s) {
+    final Rect box = termSnap(
+      Rect.fromCenter(
+        center: r.center,
+        width: math.min(r.width, 40) - 2,
+        height: math.min(r.height, 36) - 2,
+      ),
+    );
+    final Paint p = Paint()..color = s.disabled ? _ink.faint : _ink.phosphor;
+    const double serif = 5, t = 1.5;
+    termVLine(canvas, box.left, box.top, box.bottom, t, p);
+    termVLine(canvas, box.right - t, box.top, box.bottom, t, p);
+    for (final double y in <double>[box.top, box.bottom - t]) {
+      termHLine(canvas, box.left, box.left + serif, y, t, p);
+      termHLine(canvas, box.right - serif, box.right, y, t, p);
+    }
+  }
+
+  // A pane's own fill: a Train card's tint where it has one.
+  static Color _body(SkinSurface s) =>
+      s.fill != null && s.fill!.a == 1 ? s.fill! : s.palette.surface;
 
   static Rect _windowRect(Rect r) => Rect.fromCenter(
     center: r.center,
@@ -383,6 +469,9 @@ class TerminalSkin extends Skin {
   // The whole control jumps sideways with the tear.
   @override
   Matrix4? pressTransform(SkinSurface s) {
+    if (_inner(s)) {
+      return null;
+    }
     final double amount = termGlitchAmount(s.sincePress);
     if (amount <= 0) {
       return null;
@@ -394,6 +483,11 @@ class TerminalSkin extends Skin {
 
   @override
   void onPress(SkinPress press, SkinFx fx) {
+    // The CircleButton round it throws the characters.
+    if (press.part == SkinPart.iconButton &&
+        (press.rect.width - press.rect.height).abs() < 2) {
+      return;
+    }
     // A crisp double tick: the engine's tick, then a second.
     Timer(
       const Duration(milliseconds: 55),
@@ -488,7 +582,9 @@ class TerminalSkin extends Skin {
     // A spray of bits off the committed line's [ ok ].
     final math.Random rnd = fx.random;
     final Offset ok =
-        fx.where.origin ?? Offset(fx.screen.width - 40, fx.screen.height - 118);
+        fx.where.origin ??
+        fx.where.logButton?.center ??
+        Offset(fx.screen.width - 40, fx.screen.height - 118);
     for (int i = 0; i < 14; i++) {
       final double a = -math.pi / 2 + (rnd.nextDouble() - 0.5) * 2.2;
       fx.emit(
@@ -505,11 +601,13 @@ class TerminalSkin extends Skin {
   }
 
   @override
-  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
-    SkinOccasion.launch => const _Boot(),
-    SkinOccasion.themeChosen => const _PowerCycle(),
-    SkinOccasion.entrySaved => const _Commit(),
-  };
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      switch (occasion) {
+        SkinOccasion.launch => const _Boot(),
+        SkinOccasion.themeChosen => const _PowerCycle(),
+        // The commit line sits just above the bar, wherever the bar is.
+        SkinOccasion.entrySaved => _Commit(barTop: where.placeBar?.top),
+      };
 
   @override
   bool get animatesDial => true;
@@ -758,12 +856,16 @@ class _TypeIn extends PageTransitionsBuilder {
     // in DialPageTransitionsBuilder: held still at rest, following the finger
     // while a swipe moves it.
     final bool swiping = route.popGestureInProgress;
-    return CupertinoRouteTransitionMixin.buildPageTransitions<T>(
-      route,
-      context,
-      swiping ? animation : kAlwaysCompleteAnimation,
-      swiping && !reduced ? secondaryAnimation : kAlwaysDismissedAnimation,
-      page(swiping ? kAlwaysCompleteAnimation : animation),
+    return IgnorePointer(
+      ignoring:
+          reduced && !swiping && animation.status == AnimationStatus.reverse,
+      child: CupertinoRouteTransitionMixin.buildPageTransitions<T>(
+        route,
+        context,
+        swiping ? animation : kAlwaysCompleteAnimation,
+        swiping && !reduced ? secondaryAnimation : kAlwaysDismissedAnimation,
+        page(swiping ? kAlwaysCompleteAnimation : animation),
+      ),
     );
   }
 }
@@ -1006,12 +1108,21 @@ class _PowerCycle extends SkinOverlay {
 
 // Entry saved: the commit line at the foot of the window.
 class _Commit extends SkinOverlay {
-  const _Commit();
+  const _Commit({this.barTop});
+
+  final double? barTop;
 
   @override
   Duration get duration => TermCommit.length;
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
-      TermCommit.paint(canvas, size, t, _text, bottom: 96, seed: 9);
+      TermCommit.paint(
+        canvas,
+        size,
+        t,
+        _text,
+        bottom: barTop == null ? 96 : size.height - barTop! + 4,
+        seed: 9,
+      );
 }
