@@ -54,14 +54,14 @@ void _text(
   double size = 15,
   Color? color,
   FontWeight weight = FontWeight.w500,
-  String family = DialFonts.text,
+  String? family,
   bool centre = false,
 }) {
   final TextPainter tp = TextPainter(
     text: TextSpan(
       text: s,
       style: TextStyle(
-        fontFamily: family,
+        fontFamily: family ?? DialFonts.text,
         fontSize: size,
         fontWeight: weight,
         color: color ?? _p.text,
