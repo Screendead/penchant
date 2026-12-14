@@ -615,6 +615,17 @@ callable (`coachCallProvider` null: no verified email, or an emulator build) the
 talking to the coach sends. Quick replies: "Skipping today", "Too easy", "Too hard" send; "Log a meal" fills the
 composer. The prompt's voice is checked by reading `functions/tools/coach-talk-trial.js`'s transcript.
 
+**Copy coach data** (Jack, 2026-12-14; `lib/train/coach/coach_data_copy.dart`, the switch and row in
+`coach_data_copy_setting.dart`, `test/coach_data_copy_test.dart`). Settings > Privacy and data has a switch, off by
+default and kept on this device only (shared_preferences `coachDataCopy`); while on, a row puts on the clipboard, as
+plain text, what the developer needs to see what the coach did with food: the app version, the caps sent, the last 40
+chat messages with each action's outcome, the food its undo record changed and the meal it wrote (the coach's tool
+inputs themselves are not stored on the device), photos as album id, kind and note only, every saved food, the last
+3 days' meals (what a food or item counts as, which links habits and entries, reads "left out"), the kitchen (the household's while in one) and this and next week's meal plans with members as `you` and
+`partner`. It holds no journal entry, habit or habit entry, Health or body answer, training log, other member's
+summary, uid or key; the outcome words of habit, weight, memory, intake and retest actions are dropped. It reads only through the providers the screens watch, and nothing leaves the device except by
+the person's own paste.
+
 **Photos in the chat** (`lib/train/photos/`, `docs/fitness/coach-food-photos.md`,
 `test/train_coach_photos_render_test.dart`, `test/train_coach_photos_test.dart`). `PhotoSource` is the platform's
 picker, null where there is none: the camera or the library on iPhone (`ios/Runner/CoachPhotosChannel.swift`; PHPicker
