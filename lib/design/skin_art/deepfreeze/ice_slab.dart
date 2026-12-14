@@ -39,6 +39,9 @@ class IceSlab {
             ? 1.25
             : 1.0,
         corners: style == IceSlabStyle.sheet ? 0x3 : 0xF,
+        // Start inside the rounded corner, so no fern runs along the edge
+        // outside the clip.
+        inset: rrect.tlRadiusX * 0.42,
         perCorner: style == IceSlabStyle.card || style == IceSlabStyle.sheet
             ? 3
             : 2,
@@ -75,15 +78,29 @@ class IceSlab {
       return Float32List(0);
     }
     final IceRng g = IceRng(seed ^ 0xB0B);
-    final int n = s == IceSlabStyle.card ? 5 : 7;
+    final int n = s == IceSlabStyle.card ? 4 : 6;
     final Float32List out = Float32List(n * 3);
-    final Rect in_ = r.outerRect.deflate(math.min(r.width, r.height) * 0.18);
+    final Rect b = r.outerRect;
     for (int i = 0; i < n; i++) {
-      // Trapped air sits in strings, as it does in lake ice.
-      final double t = i / n;
-      out[i * 3] = in_.left + (g.next() * 0.4 + t * 0.6) * in_.width;
-      out[i * 3 + 1] = in_.top + g.next() * in_.height;
-      out[i * 3 + 2] = g.range(0.6, s == IceSlabStyle.card ? 1.3 : 1.8);
+      double x, y;
+      if (s == IceSlabStyle.coin) {
+        // On the faceted rim, clear of the glyph.
+        final double a = g.range(0, math.pi * 2);
+        final double d = b.shortestSide / 2 * g.range(0.74, 0.86);
+        x = b.center.dx + math.cos(a) * d;
+        y = b.center.dy + math.sin(a) * d;
+      } else {
+        // Trapped air in strings near the ends, clear of the label.
+        final bool left = i.isEven;
+        final double band = math.min(b.width * 0.2, 44);
+        x = left
+            ? b.left + r.tlRadiusX * 0.5 + g.next() * band
+            : b.right - r.trRadiusX * 0.5 - g.next() * band;
+        y = b.top + b.height * g.range(0.3, 0.75);
+      }
+      out[i * 3] = x;
+      out[i * 3 + 1] = y;
+      out[i * 3 + 2] = g.range(0.6, s == IceSlabStyle.card ? 1.2 : 1.5);
     }
     return out;
   }
@@ -169,9 +186,30 @@ class IceSlab {
         : deep
         ? (t.deepTop, t.deepBottom)
         : quiet
-        ? (iceAlpha(t.frost, t.dark ? 0.14 : 0.55), iceAlpha(t.frost, 0.08))
+        ? (t.dark
+              ? (iceAlpha(t.frost, 0.14), iceAlpha(t.frost, 0.08))
+              : (const Color(0x80C9E2F0), const Color(0x40C9E2F0)))
         : style == IceSlabStyle.outlined
         ? (iceAlpha(t.slabTop, 0.5), iceAlpha(t.slabBottom, 0.3))
+        : style == IceSlabStyle.sheet || style == IceSlabStyle.bar
+        // Over moving content: ice backed by the surface, so what passes
+        // under never shows through the words.
+        ? (
+            Color.alphaBlend(
+              t.slabTop,
+              iceAlpha(
+                t.palette.surface,
+                style == IceSlabStyle.sheet ? 1 : 0.94,
+              ),
+            ),
+            Color.alphaBlend(
+              t.slabBottom,
+              iceAlpha(
+                t.palette.surface,
+                style == IceSlabStyle.sheet ? 1 : 0.94,
+              ),
+            ),
+          )
         : (t.slabTop, t.slabBottom);
     p.shader = Gradient.linear(
       b.topCenter,
@@ -192,8 +230,8 @@ class IceSlab {
       final Path facet = Path()
         ..moveTo(b.left, b.top)
         ..lineTo(b.right, b.top)
-        ..lineTo(b.right, b.top + h * (deep ? 0.34 : 0.22))
-        ..lineTo(b.left, b.top + h * (deep ? 0.5 : 0.42))
+        ..lineTo(b.right, b.top + math.min(h * (deep ? 0.34 : 0.22), 16))
+        ..lineTo(b.left, b.top + math.min(h * (deep ? 0.5 : 0.42), 30))
         ..close();
       p.shader = Gradient.linear(
         b.topLeft,
@@ -208,9 +246,10 @@ class IceSlab {
 
       // A second, fainter facet low on the slab.
       if (b.height > 30) {
+        final double lw = math.min(b.width * 0.45, 90);
         final Path low = Path()
-          ..moveTo(b.left + b.width * 0.55, b.bottom)
-          ..lineTo(b.right, b.bottom - h * 0.46)
+          ..moveTo(b.right - lw, b.bottom)
+          ..lineTo(b.right, b.bottom - math.min(h * 0.46, 34))
           ..lineTo(b.right, b.bottom)
           ..close();
         p.color = iceAlpha(t.glint, deep ? 0.1 : 0.08);
@@ -350,6 +389,7 @@ class IceSlab {
       );
     canvas.drawPath(bottom, s);
 
+    if (style == IceSlabStyle.coin || style == IceSlabStyle.bead) return;
     // A chip of light where the facet meets the edge.
     final Paint g = Paint()..color = iceAlpha(t.glint, pressed ? 0.4 : 0.95);
     final Offset chip = Offset(

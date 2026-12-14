@@ -60,6 +60,7 @@ class FrostGeometry {
     double width = 1.2,
     int corners = 0xF,
     int perCorner = 3,
+    double inset = 0,
   }) {
     final IceRng r = IceRng(seed ^ 0x51);
     final List<({Offset at, double angle, double length})> o =
@@ -75,9 +76,9 @@ class FrostGeometry {
       final (Offset c, double a) = cs[i];
       final int n = perCorner + (r.chance(0.5) ? 1 : 0) - (i.isOdd ? 1 : 0);
       for (int k = 0; k < n; k++) {
-        final double spread = n == 1 ? 0 : (k / (n - 1) - 0.5) * 1.25;
+        final double spread = n == 1 ? 0 : (k / (n - 1) - 0.5) * 0.95;
         o.add((
-          at: c + Offset(math.cos(a), math.sin(a)) * r.range(0, 2),
+          at: c + Offset(math.cos(a), math.sin(a)) * (inset + r.range(0, 2)),
           angle: a + spread + r.signed() * 0.12,
           length: reach * r.range(0.45, 1) * (1 - spread.abs() * 0.35),
         ));

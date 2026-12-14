@@ -111,7 +111,7 @@ class IceFracture {
               path: piece.shift(-c),
               origin: c,
               size: math.sqrt(pb.width * pb.height),
-              vx: dir.dx * (30 + 90 * near + r.range(0, 30)),
+              vx: dir.dx * (20 + 55 * near + r.range(0, 20)),
               vy: dir.dy * (30 + 70 * near) - r.range(20, 80),
               spin: r.signed() * (3 + 6 * near),
               tumble: r.range(4, 11),
@@ -268,7 +268,7 @@ class IceShard {
     IceTones t,
     double age, {
     required Color fill,
-    double life = 0.8,
+    double life = 0.66,
     double scale = 1,
     Image? image,
     Rect? imageDst,
@@ -289,7 +289,9 @@ class IceShard {
     canvas.save();
     canvas.translate(x, y);
     canvas.rotate(turn);
-    canvas.scale(1, a <= 0 ? 1 : 0.25 + 0.75 * tum.abs());
+    // Pieces shrink as they fall away, so the eye reads depth, not litter.
+    final double shrink = 1 - 0.4 * iceSpan(a, 0, life);
+    canvas.scale(shrink, (a <= 0 ? 1 : 0.25 + 0.75 * tum.abs()) * shrink);
     if (image != null && imageDst != null) {
       canvas.save();
       canvas.clipPath(path);
@@ -313,13 +315,13 @@ class IceShard {
     }
     _edge
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9
+      ..strokeWidth = 0.9 + 0.6 * lit
       ..blendMode = BlendMode.srcOver
-      ..color = iceAlpha(t.glint, fade * (0.45 + 0.55 * lit));
+      ..color = iceAlpha(t.glint, fade * (0.5 + 0.5 * lit));
     canvas.drawPath(path, _edge);
-    if (a > 0 && lit > 0.25) {
+    if (a > 0 && lit > 0.25 && size < 40) {
       _fill
-        ..color = iceAlpha(t.glint, fade * lit * 0.55)
+        ..color = iceAlpha(t.glint, fade * lit * 0.3)
         ..blendMode = t.dark ? BlendMode.plus : BlendMode.srcOver;
       canvas.drawPath(path, _fill);
     }
@@ -348,8 +350,8 @@ class IcePress {
         bounds: bounds,
         touch: touch,
         seed: seed,
-        rays: 9,
-        rings: bounds.height > 70 ? 5 : 4,
+        rays: (7 + bounds.width / 60).round().clamp(8, 13),
+        rings: (bounds.outerRect.longestSide / 45).round().clamp(4, 7),
       ),
       _dust = _makeDust(touch, seed);
 

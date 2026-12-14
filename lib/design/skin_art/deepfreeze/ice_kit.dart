@@ -110,7 +110,7 @@ class IceTones {
     glow: const Color(0xFF7CC7EE),
     crack: const Color(0xFFFFFFFF),
     crackShade: const Color(0xB3285C80),
-    shard: const Color(0xD9F1F8FC),
+    shard: const Color(0xA6E6F2F9),
     dust: const Color(0xFFFFFFFF),
     dustShade: const Color(0x995D93B6),
     aurora: const <Color>[],
@@ -137,7 +137,7 @@ class IceTones {
     glow: const Color(0xFF6FCFFF),
     crack: const Color(0xFFF0FAFF),
     crackShade: const Color(0x8040B8FF),
-    shard: const Color(0x8CB8E6FF),
+    shard: const Color(0x4DB8E6FF),
     dust: const Color(0xFFE6F6FF),
     dustShade: const Color(0x6688CCFF),
     aurora: const <Color>[
