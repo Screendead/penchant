@@ -309,8 +309,9 @@ class LavaSkin extends Skin {
           press: surge,
           seed: s.seed,
         );
-      // An inset strip (Today's Trends) is a card; a sheet runs edge to edge.
-      case SkinPart.sheet when s.rect.left > 1:
+      // A short strip (Today's Trends peeking up) is dressed as a card; a
+      // sheet that rises over the page keeps the flow front along its top.
+      case SkinPart.sheet when s.rect.height < 180:
         paintLavaCrust(
           canvas,
           s.rect,
