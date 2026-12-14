@@ -54,6 +54,12 @@ class _InvitePageState extends ConsumerState<InvitePage> {
   bool _sent = false;
   bool _failed = false;
   bool _joined = false;
+
+  /// They joined and then were not kept (their phone refused the household
+  /// and left): the spent code gives way to a new one, made once a move to
+  /// a fresh key that their leaving started has finished.
+  bool _notAdded = false;
+  bool _awaitingNew = false;
   Timer? _tick;
   late HouseholdService _service;
 
@@ -89,6 +95,13 @@ class _InvitePageState extends ConsumerState<InvitePage> {
 
   String? get _uid => ref.read(userProvider).value?.uid;
 
+  /// The household as it is now: a move to a fresh key gives it a new id
+  /// while this page is open.
+  HouseholdOpen get _household => switch (ref.read(householdProvider).value) {
+    final HouseholdOpen now => now,
+    _ => widget.household,
+  };
+
   Duration _left(MadeInvite made) => made.expiresAt.difference(clock.now());
 
   Future<void> _makeShown() async {
@@ -104,7 +117,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
     if (old != null) unawaited(_cancel(old));
     try {
       final MadeInvite made = await _service
-          .invite(widget.household, uid: uid)
+          .invite(_household, uid: uid)
           .timeout(householdStepTimeout);
       if (!mounted) {
         unawaited(_cancel(made));
@@ -127,7 +140,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
     final MadeInvite sent;
     try {
       sent = await _service
-          .invite(widget.household, uid: uid, sent: true)
+          .invite(_household, uid: uid, sent: true)
           .timeout(householdStepTimeout);
     } on Object catch (e, stack) {
       if (e is! TimeoutException) {
@@ -151,12 +164,24 @@ class _InvitePageState extends ConsumerState<InvitePage> {
   @override
   Widget build(BuildContext context) {
     final HouseholdState? now = ref.watch(householdProvider).value;
-    if (!widget.repair &&
-        !_joined &&
-        now is HouseholdOpen &&
-        now.hid == widget.household.hid &&
-        now.members.length > widget.household.members.length) {
-      _joined = true;
+    if (!widget.repair && now is HouseholdOpen) {
+      final bool grown = now.members.length > widget.household.members.length;
+      if (!_joined && grown) {
+        _joined = true;
+        _notAdded = false;
+      } else if (_joined && !grown) {
+        _joined = false;
+        _notAdded = true;
+        _awaitingNew = true;
+        _shown = null;
+        _sent = false;
+      }
+      if (_awaitingNew && !now.needsMove) {
+        _awaitingNew = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_makeShown());
+        });
+      }
     }
     final ThemeData theme = Theme.of(context);
     final DialColors colors = DialColors.of(context);
@@ -195,6 +220,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
               style: theme.textTheme.bodyLarge,
             ),
           ),
+          if (_notAdded) const CardFoot(HouseholdCopy.notAdded),
           if (_sent && shown == null)
             const CardFoot(HouseholdCopy.sentNote)
           else if (_failed)

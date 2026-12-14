@@ -146,6 +146,10 @@ class HouseholdCopy {
   static const String pairAction = 'Pair';
   static const String cancel = 'Cancel';
   static const String repaired = 'Paired again.';
+  static const String anotherCode = 'Use another code';
+  static const String notAdded =
+      'They were not added: their phone could not confirm the household. '
+      'Show them this new code.';
 
   static String refused(String code) => switch (code) {
     'invite_gone' =>

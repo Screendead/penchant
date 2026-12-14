@@ -97,6 +97,9 @@ class FakeHouseholdRemote implements HouseholdRemote {
   Future<List<HouseholdRecord>> householdsOnce(String uid) async => _of(uid);
 
   @override
+  Future<HouseholdRecord?> household(String hid) async => households[hid];
+
+  @override
   String newId() => 'id${++_ids}';
 
   HouseholdRecord _with(

@@ -119,7 +119,8 @@ are sealed with a third key, 32 random bytes made by the household's creator, th
 `households/{hid}/keys/{uid}` wrapped under their own journal key, bound to the household and the member, so whatever
 restores the journal key opens the household. A new member receives it in an invite sealed under a 128-bit one-time
 code (the recovery key's format, shown as a QR or typed), bound to the household; after joining it compares the key's
-`keyID` with the household's. "Start a new journal" leaves the wrap unopenable (`HouseholdLocked` `wrap_wont_open`)
+`keyID` with the household's, read by id (the listened members query can miss a membership that just landed), and
+leaves only on a real mismatch. "Start a new journal" leaves the wrap unopenable (`HouseholdLocked` `wrap_wont_open`)
 until the other member shows a code again and this phone re-wraps. When one member remains after a join, their phone
 moves the household to a fresh key and an id derived from their journal key, so the one who left, who kept the old key,
 opens nothing written after. `householdJournalKeyProvider` is the only reader of the journal key itself outside the key
