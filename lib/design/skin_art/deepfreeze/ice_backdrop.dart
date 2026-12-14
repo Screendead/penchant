@@ -80,9 +80,14 @@ class IceBackdrop {
     double seconds, {
     Offset parallax = Offset.zero,
   }) {
-    final Rect all = Offset.zero & size;
+    paintGround(canvas, t);
+    paintMoving(canvas, t, seconds, parallax: parallax);
+  }
+
+  // The cold ground alone: it never moves.
+  void paintGround(Canvas canvas, IceTones t) {
     canvas.drawRect(
-      all,
+      Offset.zero & size,
       Paint()
         ..shader = _ground[t.dark] ??= Gradient.linear(
           Offset.zero,
@@ -90,6 +95,15 @@ class IceBackdrop {
           <Color>[t.groundTop, t.groundBottom],
         ),
     );
+  }
+
+  // The aurora and the dust, over the ground.
+  void paintMoving(
+    Canvas canvas,
+    IceTones t,
+    double seconds, {
+    Offset parallax = Offset.zero,
+  }) {
     if (t.aurora.isNotEmpty) _paintAurora(canvas, t, seconds);
     _paintDust(canvas, t, seconds, parallax);
   }

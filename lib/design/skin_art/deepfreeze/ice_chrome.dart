@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'ice_kit.dart';
 import 'ice_slab.dart';
+import 'ice_still.dart';
 import 'icicles.dart';
 
 // A control's whole ice: its slab, the icicles under it (buttons and the
@@ -117,6 +118,7 @@ class IceLogGem {
   final int seed;
   final IcicleRow icicles;
   final Map<int, Picture> _cache = <int, Picture>{};
+  final Map<int, IceStill> _overlays = <int, IceStill>{};
 
   void paint(
     Canvas canvas,
@@ -154,14 +156,12 @@ class IceLogGem {
   // Over a disc the app draws itself (the Log button's own accent disc and
   // glyph): the cut as light and shade only, so the glyph stays legible.
   void paintOverlay(Canvas canvas, IceTones t, {bool pressed = false}) {
-    final int key = 8 | (t.dark ? 1 : 0) | (pressed ? 2 : 0);
-    canvas.drawPicture(
-      _cache[key] ??= () {
-        final PictureRecorder rec = PictureRecorder();
-        _paintOverlay(Canvas(rec), t, pressed);
-        return rec.endRecording();
-      }(),
+    final int key = (t.dark ? 1 : 0) | (pressed ? 2 : 0);
+    final IceStill still = _overlays[key] ??= IceStill(
+      Rect.fromCircle(center: center, radius: radius * 1.02 + 2),
+      images: !pressed,
     );
+    still.paint(canvas, (Canvas c) => _paintOverlay(c, t, pressed));
   }
 
   void _paintOverlay(Canvas canvas, IceTones t, bool pressed) {
@@ -233,6 +233,10 @@ class IceLogGem {
       p.dispose();
     }
     _cache.clear();
+    for (final IceStill s in _overlays.values) {
+      s.dispose();
+    }
+    _overlays.clear();
     icicles.dispose();
   }
 
