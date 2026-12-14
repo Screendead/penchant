@@ -754,6 +754,33 @@ class MealPlan {
 
   int targetOf(PlanDay d) => d.kcal ?? kcal;
 
+  /// This plan with [day]'s meal at [index] replaced by [meal], every other
+  /// field kept.
+  MealPlan withMeal(PlanDay day, int index, PlannedMeal meal) => MealPlan(
+    weekStart: weekStart,
+    kcal: kcal,
+    why: why,
+    avoid: avoid,
+    kcals: kcals,
+    at: at,
+    prices: prices,
+    currency: currency,
+    days: <PlanDay>[
+      for (final PlanDay d in days)
+        d != day
+            ? d
+            : PlanDay(
+                day: d.day,
+                kcal: d.kcal,
+                offTarget: d.offTarget,
+                meals: <PlannedMeal>[
+                  for (final (int i, PlannedMeal m) in d.meals.indexed)
+                    i == index ? meal : m,
+                ],
+              ),
+    ],
+  );
+
   /// [who]'s servings of each of [d]'s meals, in a household plan.
   MealFigures personTotalOf(PlanDay d, String who) => d.meals.fold(
     MealFigures.zero,

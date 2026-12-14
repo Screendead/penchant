@@ -9,6 +9,7 @@ import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/providers/show_day_provider.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/experiment_page.dart';
+import 'package:tracker/household/ui/tonight_card.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/providers/experiment_provider.dart';
 import 'package:tracker/widgets/experiment_widgets.dart';
@@ -816,6 +817,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
       ],
       DayNoteLine(day: day),
       const SizedBox(height: DialSpace.xs),
+      if (day == today) const TonightCard(),
       TodaySession(day: day, today: today),
     ];
 

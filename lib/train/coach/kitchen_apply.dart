@@ -403,30 +403,7 @@ class KitchenLog {
     _cooked.add(a.slot);
     _plans[ref.week] = (
       had.$1,
-      MealPlan(
-        weekStart: plan.weekStart,
-        kcal: plan.kcal,
-        why: plan.why,
-        avoid: plan.avoid,
-        kcals: plan.kcals,
-        at: plan.at,
-        prices: plan.prices,
-        currency: plan.currency,
-        days: <PlanDay>[
-          for (final PlanDay d in plan.days)
-            d != day
-                ? d
-                : PlanDay(
-                    day: d.day,
-                    kcal: d.kcal,
-                    offTarget: d.offTarget,
-                    meals: <PlannedMeal>[
-                      for (final (int i, PlannedMeal m) in d.meals.indexed)
-                        i == at ? m.copyWith(made: () => made) : m,
-                    ],
-                  ),
-        ],
-      ),
+      plan.withMeal(day, at, meal.copyWith(made: () => made)),
       had.$3,
     );
     cooks.add(
