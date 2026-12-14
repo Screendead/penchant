@@ -45,6 +45,7 @@ class DeepFreezeSkin extends Skin {
     SkinPart.logButton,
     SkinPart.sheet,
     SkinPart.pill,
+    SkinPart.chip,
     SkinPart.dial,
   };
 
@@ -70,13 +71,27 @@ class DeepFreezeSkin extends Skin {
   @override
   Duration get pressSpan => const Duration(milliseconds: 1050);
 
+  // Frost grows in along each slab's edge when it first appears.
+  @override
+  Duration appearSpan(SkinPart part) => switch (part) {
+    SkinPart.placeButton ||
+    SkinPart.pill ||
+    SkinPart.chip ||
+    SkinPart.dial => Duration.zero,
+    _ => const Duration(milliseconds: _appearMs),
+  };
+
+  static const int _appearMs = 750;
+
   @override
   bool animates(SkinPart part) =>
       part == SkinPart.placeBar || part == SkinPart.logButton;
 
   @override
   SkinHaptic haptic(SkinPart part) => switch (part) {
-    SkinPart.placeButton || SkinPart.pill => SkinHaptic.selection,
+    SkinPart.placeButton ||
+    SkinPart.pill ||
+    SkinPart.chip => SkinHaptic.selection,
     // The ice cracks: a sharp tap.
     _ => SkinHaptic.heavy,
   };
@@ -94,12 +109,18 @@ class DeepFreezeSkin extends Skin {
   PageTransitionsBuilder get pageTransitions => const _FrostPages();
 
   @override
-  Duration get placeSwitchDuration => const Duration(milliseconds: 460);
+  Duration get placeSwitchDuration => const Duration(milliseconds: 480);
 
+  // A pane of frosted ice slides across: the place being left is seen ahead
+  // of it, the place arriving behind it.
   @override
-  SkinPlaceSwitch get placeSwitch =>
-      (BuildContext context, Animation<double> t, Widget child) =>
-          _FrostPane(t: t, child: child);
+  SkinPlaceReveal get placeReveal =>
+      (
+        BuildContext context,
+        Animation<double> t,
+        Widget incoming,
+        ui.Image outgoing,
+      ) => _FrostPane(t: t, outgoing: outgoing, child: incoming);
 
   // Shapes.
 
@@ -139,11 +160,7 @@ class DeepFreezeSkin extends Skin {
       case SkinPart.trainFilled ||
           SkinPart.trainOutline ||
           SkinPart.circleButton:
-        _Ice.control(s, _style(s)).icicles?.paint(
-          canvas,
-          t,
-          growth: _frost(s),
-        );
+        _Ice.control(s, _style(s)).icicles?.paint(canvas, t, growth: _frost(s));
       case SkinPart.logButton when _round(s):
         _Ice.gem(s).icicles.paint(canvas, t, growth: _frost(s));
       default:
@@ -155,12 +172,10 @@ class DeepFreezeSkin extends Skin {
     if (s.clipped || _ownFill(s)) {
       Skin.paintPlainBody(canvas, s);
       if (!s.clipped) {
-        _Ice.control(s, IceSlabStyle.filled).paint(
-          canvas,
-          _Ice.tones(s.palette),
-          dress: true,
-          frost: _frost(s),
-        );
+        _Ice.control(
+          s,
+          IceSlabStyle.filled,
+        ).paint(canvas, _Ice.tones(s.palette), dress: true, frost: _frost(s));
       }
       return;
     }
@@ -173,8 +188,16 @@ class DeepFreezeSkin extends Skin {
     );
   }
 
-  static double _frost(SkinSurface s) =>
-      s.still || s.sincePress.isInfinite ? 1 : IcePress.frostAt(s.sincePress);
+  static double _frost(SkinSurface s) {
+    if (s.still) return 1;
+    final double pressed = s.sincePress.isInfinite
+        ? 1
+        : IcePress.frostAt(s.sincePress);
+    final double shown = s.sinceShown.isInfinite
+        ? 1
+        : iceClamp01(s.sinceShown / (_appearMs / 1000));
+    return math.min(pressed, shown);
+  }
 
   @override
   void paintOver(Canvas canvas, SkinSurface s) {
@@ -184,7 +207,7 @@ class DeepFreezeSkin extends Skin {
     switch (s.part) {
       case SkinPart.placeButton || SkinPart.dial:
         return;
-      case SkinPart.pill:
+      case SkinPart.pill || SkinPart.chip:
         // A chosen segment frosts at its edge.
         if (s.selected) {
           _Ice.control(s, IceSlabStyle.bead).paint(canvas, t, dress: true);
@@ -347,7 +370,9 @@ class DeepFreezeSkin extends Skin {
         _pp
           ..style = PaintingStyle.fill
           ..blendMode = t.dark ? BlendMode.plus : BlendMode.srcOver
-          ..color = t.dark ? iceAlpha(t.glint, tw) : iceAlpha(t.dustShade, tw * 1.4);
+          ..color = t.dark
+              ? iceAlpha(t.glint, tw)
+              : iceAlpha(t.dustShade, tw * 1.4);
         paintIceStar(canvas, Offset(p.x, p.y), p.size * (0.5 + 0.5 * tw), _pp);
       default:
         _pp
@@ -368,15 +393,27 @@ class DeepFreezeSkin extends Skin {
   }
 
   @override
-  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
-    SkinOccasion.launch => const _Thaw(),
-    SkinOccasion.themeChosen => const _FreezeOver(),
-    SkinOccasion.entrySaved => const _Bloom(),
-  };
+  SkinOverlay? overlay(SkinOccasion occasion) =>
+      overlayAt(occasion, SkinOccasionContext.nowhere);
+
+  // The freeze spreads from the tapped theme; the crystal blooms from the
+  // control that saved the entry.
+  @override
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      switch (occasion) {
+        SkinOccasion.launch => const _Thaw(),
+        SkinOccasion.themeChosen => _FreezeOver(where.origin),
+        SkinOccasion.entrySaved => _Bloom(where.at ?? where.source?.center),
+      };
 
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) =>
-      _Ice.rim(disc).paint(canvas, _Ice.tones(palette));
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) => _Ice.rim(disc).paint(canvas, _Ice.tones(palette));
 }
 
 // What the skin keeps between frames: geometry and pictures built once per
@@ -390,7 +427,7 @@ abstract final class _Ice {
   static final Map<Size, FrostSheet> _sheets = <Size, FrostSheet>{};
   static final Map<Size, IceBackdrop> _grounds = <Size, IceBackdrop>{};
   static final Map<int, IceVeil> _veils = <int, IceVeil>{};
-  static final Map<Size, IceBloom> _blooms = <Size, IceBloom>{};
+  static final Map<int, IceBloom> _blooms = <int, IceBloom>{};
   static final List<Path> _shards = _makeShards();
 
   static IceTones tones(DialPalette p) => _tones[p] ??= IceTones.of(p);
@@ -410,6 +447,8 @@ abstract final class _Ice {
       RRect.fromRectAndRadius(s.rect, Radius.circular(s.radius)),
       style: style,
       seed: s.seed,
+      // A tally tile keeps only 6 pt above and below its words.
+      band: s.part == SkinPart.tile ? 5 : null,
     );
   }
 
@@ -487,10 +526,17 @@ abstract final class _Ice {
     return _veils[key] = IceVeil(size, padding: padding);
   }
 
-  static IceBloom bloom(Size size) => _blooms[size] ??= IceBloom(
-    center: Offset(size.width / 2, size.height * 0.74),
-    radius: math.min(size.width * 0.27, 112),
-  );
+  static IceBloom bloom(Size size, Offset? from) {
+    final Offset c = from ?? Offset(size.width / 2, size.height * 0.74);
+    final int key = Object.hash(size, c);
+    final IceBloom? hit = _blooms[key];
+    if (hit != null) return hit;
+    _bound(_blooms, 4, (IceBloom _) {});
+    return _blooms[key] = IceBloom(
+      center: c,
+      radius: math.min(size.width * 0.27, 112),
+    );
+  }
 
   // Two dozen angular pieces round their own centre, a unit across.
   static List<Path> _makeShards() {
@@ -531,10 +577,8 @@ class _IceBreath extends SkinLayer {
   const _IceBreath();
 
   @override
-  void paint(Canvas canvas, Size size, SkinLayerState state) => _Ice.veil(
-    size,
-    state.padding,
-  ).paint(canvas, _Ice.tones(state.palette));
+  void paint(Canvas canvas, Size size, SkinLayerState state) =>
+      _Ice.veil(size, state.padding).paint(canvas, _Ice.tones(state.palette));
 }
 
 // Launch: the window opens frosted over and clears from the middle.
@@ -552,24 +596,26 @@ class _Thaw extends SkinOverlay {
 // Theme picked: frost spreads over the window, cracks and falls away in
 // shards; the theme takes over under the full frost.
 class _FreezeOver extends SkinOverlay {
-  const _FreezeOver();
+  const _FreezeOver(this.tap);
 
-  static final Map<Size, IceThemeSwitch> _runs = <Size, IceThemeSwitch>{};
+  // Global; null is the lower middle of the window.
+  final Offset? tap;
+
+  static final Map<int, IceThemeSwitch> _runs = <int, IceThemeSwitch>{};
 
   @override
   Duration get duration => const Duration(milliseconds: 1700);
 
   @override
-  Duration get swapAfter => Duration(
-    milliseconds: (IceThemeSwitch.frozen * 1700).round() + 20,
-  );
+  Duration get swapAfter =>
+      Duration(milliseconds: (IceThemeSwitch.frozen * 1700).round() + 20);
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
-    final IceThemeSwitch run = _runs[size] ??= IceThemeSwitch(
-      _Ice.sheet(size),
-      tap: Offset(size.width / 2, size.height * 0.62),
-    );
+    final Offset from = tap ?? Offset(size.width / 2, size.height * 0.62);
+    if (_runs.length > 4) _runs.clear();
+    final IceThemeSwitch run = _runs[Object.hash(size, from)] ??=
+        IceThemeSwitch(_Ice.sheet(size), tap: from);
     run.paint(canvas, _Ice.tones(palette), t);
   }
 }
@@ -577,14 +623,17 @@ class _FreezeOver extends SkinOverlay {
 // Entry saved: a crystal blooms up from the foot of the window, where the
 // sheet's Save button was.
 class _Bloom extends SkinOverlay {
-  const _Bloom();
+  const _Bloom(this.from);
+
+  // Global; null is the foot of the window.
+  final Offset? from;
 
   @override
   Duration get duration => const Duration(milliseconds: 1500);
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
-      _Ice.bloom(size).paint(canvas, _Ice.tones(palette), t);
+      _Ice.bloom(size, from).paint(canvas, _Ice.tones(palette), t);
 }
 
 // Pages: frost closes in over the page being left, and the page arriving
@@ -677,8 +726,7 @@ class _FrostPainter extends CustomPainter {
   final double p;
   final DialPalette palette;
 
-  static final Map<Size, IcePageTransition> _runs =
-      <Size, IcePageTransition>{};
+  static final Map<Size, IcePageTransition> _runs = <Size, IcePageTransition>{};
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -691,15 +739,19 @@ class _FrostPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FrostPainter old) =>
-      old.p != p || old.palette != palette;
+  bool shouldRepaint(_FrostPainter old) => old.p != p || old.palette != palette;
 }
 
 // A place switch: a pane of frost sweeps across the place arriving.
 class _FrostPane extends StatelessWidget {
-  const _FrostPane({required this.t, required this.child});
+  const _FrostPane({
+    required this.t,
+    required this.outgoing,
+    required this.child,
+  });
 
   final Animation<double> t;
+  final ui.Image outgoing;
   final Widget child;
 
   @override
@@ -712,7 +764,7 @@ class _FrostPane extends StatelessWidget {
       child: child,
       builder: (BuildContext context, Widget? child) => CustomPaint(
         foregroundPainter: t.value > 0 && t.value < 1
-            ? _PanePainter(t.value, palette)
+            ? _PanePainter(t.value, palette, outgoing)
             : null,
         child: child,
       ),
@@ -721,10 +773,11 @@ class _FrostPane extends StatelessWidget {
 }
 
 class _PanePainter extends CustomPainter {
-  _PanePainter(this.p, this.palette);
+  _PanePainter(this.p, this.palette, this.outgoing);
 
   final double p;
   final DialPalette palette;
+  final ui.Image outgoing;
 
   static final Map<Size, IcePlaceSwitch> _runs = <Size, IcePlaceSwitch>{};
 
@@ -732,12 +785,28 @@ class _PanePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     _Ice.prepare(size, palette);
-    final IcePlaceSwitch run = _runs[size] ??= IcePlaceSwitch(
-      _Ice.sheet(size),
+    final IcePlaceSwitch run = _runs[size] ??= IcePlaceSwitch(_Ice.sheet(size));
+    // The place being left, ahead of the pane (the pane travels right to
+    // left, so ahead is to its left).
+    final double split = run.split(p);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, 0, split, size.height));
+    canvas.drawImageRect(
+      outgoing,
+      Rect.fromLTWH(
+        0,
+        0,
+        outgoing.width.toDouble(),
+        outgoing.height.toDouble(),
+      ),
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.medium,
     );
+    canvas.restore();
     run.paint(canvas, _Ice.tones(palette), p);
   }
 
   @override
-  bool shouldRepaint(_PanePainter old) => old.p != p || old.palette != palette;
+  bool shouldRepaint(_PanePainter old) =>
+      old.p != p || old.palette != palette || old.outgoing != outgoing;
 }

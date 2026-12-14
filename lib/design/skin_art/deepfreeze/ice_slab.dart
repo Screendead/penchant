@@ -30,11 +30,11 @@ enum IceSlabStyle {
 // rect and seed; the resting chrome is cached as a Picture per brightness and
 // state, so a slab at rest costs one drawPicture.
 class IceSlab {
-  IceSlab(this.rrect, {required this.style, required this.seed})
+  IceSlab(this.rrect, {required this.style, required this.seed, double? band})
     : _ferns = FrostGeometry.band(
         rrect,
         seed: seed,
-        band: bandFor(rrect, style),
+        band: band ?? bandFor(rrect, style),
         width: style == IceSlabStyle.card || style == IceSlabStyle.sheet
             ? 1.2
             : 1.0,
@@ -46,7 +46,7 @@ class IceSlab {
       _band = Path()
         ..fillType = PathFillType.evenOdd
         ..addRRect(rrect)
-        ..addRRect(rrect.deflate(bandFor(rrect, style))),
+        ..addRRect(rrect.deflate(band ?? bandFor(rrect, style))),
       _grain = FrostGrain(
         rrect.outerRect.deflate(1),
         seed: seed,
@@ -69,7 +69,7 @@ class IceSlab {
   static double bandFor(RRect r, IceSlabStyle s) {
     final double m = math.min(r.width, r.height);
     return switch (s) {
-      IceSlabStyle.card || IceSlabStyle.sheet => math.min(13, m * 0.2),
+      IceSlabStyle.card || IceSlabStyle.sheet => math.min(10, m * 0.16),
       IceSlabStyle.bar => math.min(9, m * 0.2),
       IceSlabStyle.coin || IceSlabStyle.bead => m * 0.18,
       _ => math.min(8, m * 0.18),

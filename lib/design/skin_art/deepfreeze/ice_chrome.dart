@@ -9,18 +9,22 @@ import 'icicles.dart';
 // bar), a shimmer now and then, and a drip now and then. [seconds] is the
 // engine's clock while the control is visible; null paints it at rest.
 class IceControl {
-  IceControl(this.rrect, {required this.style, required this.seed})
-    : slab = IceSlab(rrect, style: style, seed: seed),
-      icicles = _hangs(style)
-          ? IcicleRow(
-              left: rrect.left + rrect.blRadiusX * 0.55,
-              right: rrect.right - rrect.brRadiusX * 0.55,
-              y: rrect.bottom - 0.5,
-              seed: seed,
-              maxLength: _icicleLength(rrect, style),
-              spacing: style == IceSlabStyle.coin ? 4.5 : 6.5,
-            )
-          : null;
+  IceControl(
+    this.rrect, {
+    required this.style,
+    required this.seed,
+    double? band,
+  }) : slab = IceSlab(rrect, style: style, seed: seed, band: band),
+       icicles = _hangs(style)
+           ? IcicleRow(
+               left: rrect.left + rrect.blRadiusX * 0.55,
+               right: rrect.right - rrect.brRadiusX * 0.55,
+               y: rrect.bottom - 0.5,
+               seed: seed,
+               maxLength: _icicleLength(rrect, style),
+               spacing: style == IceSlabStyle.coin ? 4.5 : 6.5,
+             )
+           : null;
 
   final RRect rrect;
   final IceSlabStyle style;
