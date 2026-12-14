@@ -192,7 +192,7 @@ class LavaSkin extends Skin {
   static void _hangingBead(Canvas canvas, SkinSurface s) {
     final Rect r = s.rect;
     final double span = r.width - 2 * s.radius;
-    if (span < 12 || lavaHash1(s.seed, 3) < 0.35) return;
+    if (span < 12 || lavaHash1(s.seed, 3) < 0.12) return;
     final double x =
         r.left + s.radius + span * (0.2 + 0.6 * lavaHash1(s.seed, 4));
     paintLavaBead(
@@ -299,6 +299,7 @@ class LavaSkin extends Skin {
         );
       case SkinPart.placeButton:
         if (s.selected) paintLavaVent(canvas, s.rect, time: time, seed: s.seed);
+        if (surge > 0.01) paintLavaHeatPool(canvas, s.rect, surge);
       case SkinPart.logButton:
         paintLavaLogRim(
           canvas,
@@ -307,6 +308,19 @@ class LavaSkin extends Skin {
           time: s.still ? 0 : s.time,
           press: surge,
           seed: s.seed,
+        );
+      // An inset strip (Today's Trends) is a card; a sheet runs edge to edge.
+      case SkinPart.sheet when s.rect.left > 1:
+        paintLavaCrust(
+          canvas,
+          s.rect,
+          radius: s.radius,
+          time: time,
+          seed: s.seed,
+          heat: 0.6,
+          surge: surge + _arrival(s),
+          style: LavaCrackStyle.plates,
+          hairlines: false,
         );
       case SkinPart.sheet:
         paintLavaSheet(
@@ -699,6 +713,7 @@ class _SeamPainter extends CustomPainter {
   final Animation<double> t;
   final ui.Image? outgoing;
   static final Paint _old = Paint()..filterQuality = FilterQuality.medium;
+  static final Paint _ground = Paint()..color = LavaPalette.dark.bg;
   static final Path _seam = Path();
   static final Path _ahead = Path();
   static final Paint _crust = Paint();
@@ -737,6 +752,9 @@ class _SeamPainter extends CustomPainter {
     if (old != null) {
       canvas.save();
       canvas.clipPath(_ahead);
+      // The places' picture has no ground of its own: lay one under it, or
+      // the new place shows through the old.
+      canvas.drawPaint(_ground);
       canvas.drawImageRect(
         old,
         Offset.zero & Size(old.width.toDouble(), old.height.toDouble()),
@@ -913,7 +931,6 @@ class _LavaRouteState extends State<_LavaRoute> {
 
 class _RoutePainter extends SnapshotPainter {
   final LavaTransitions _art = LavaTransitions();
-  final Path _shown = Path();
   _Phase _phase = _Phase.none;
   double _t = 0;
 
@@ -946,30 +963,10 @@ class _RoutePainter extends SnapshotPainter {
     canvas.translate(offset.dx, offset.dy);
     switch (_phase) {
       case _Phase.coolIn:
-        // Only where the page below has run away (the same melt, the same
-        // drips), and everywhere once it has gone.
-        final double w = size.width, h = size.height;
-        final double extra = h * 1.3 * lavaSmoothstep(0.68, 1, _t);
-        _shown
-          ..reset()
-          ..moveTo(0, -1);
-        for (int i = 0; i <= 48; i++) {
-          final double x = w * i / 48;
-          _shown.lineTo(x, _art.meltLip(x, w, h, _t) + extra);
-        }
-        _shown
-          ..lineTo(w, -1)
-          ..close();
-        canvas.clipPath(_shown);
-        _art.paintCoolIn(
-          canvas,
-          size,
-          image,
-          lavaClamp01(_t * 1.1),
-          scale: pixelRatio,
-        );
+        // Only above the page below as it falls away.
+        _art.paintCoolAbove(canvas, size, image, _t, scale: pixelRatio);
       case _Phase.meltOut:
-        _art.paintMeltOut(canvas, size, image, _t, scale: pixelRatio);
+        _art.paintFallOut(canvas, size, image, _t, scale: pixelRatio);
       case _Phase.none:
         canvas.drawImageRect(
           image,

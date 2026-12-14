@@ -550,8 +550,8 @@ void paintLavaPlaceBarEdge(
       LavaCracks.of(rect.size, r, seed, LavaCrackStyle.topSeam).drips,
       time,
       seed: seed,
-      rate: 0.8,
-      fall: 40,
+      rate: 2.4,
+      fall: 52,
     );
   }
 }

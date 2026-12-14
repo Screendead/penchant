@@ -350,7 +350,7 @@ class LavaCracks {
       Rect.fromLTWH(0, 0, w, h),
       Radius.circular(r),
     );
-    final double band = (minSide * 0.075).clamp(3.5, 6.5);
+    final double band = (minSide * 0.1).clamp(5.0, 10.0);
     final _Perimeter perim = _Perimeter(
       w,
       h,
@@ -397,11 +397,13 @@ class LavaCracks {
     // Cuts from the seam out to the rim, making the ring into plates.
     final List<double> drips = <double>[];
     final double scale = (minSide / 60).clamp(0.7, 1.4);
+    final List<double> cuts = <double>[];
     for (
       double s = rnd.range(4, 24);
       s < total;
       s += rnd.range(30, 64) * scale
     ) {
+      cuts.add(s);
       final double inset = insetAt(s);
       final Offset a = seamAt(s, inset);
       final double lean = rnd.range(-2.5, 2.5);
@@ -426,23 +428,47 @@ class LavaCracks {
       }
     }
 
-    // The crust of the plates, lit from above, and the seam's lips.
-    final Path strip = Path.combine(
-      PathOperation.difference,
-      Path()..addRRect(outline),
-      loop,
-    );
+    // The plates: between each cut, from the seam out to the rim, each its
+    // own slab of basalt, a shade lighter or darker than its neighbours.
     final ui.PictureRecorder rec = ui.PictureRecorder();
     final Canvas c = Canvas(rec);
-    final double ox = (seed * 37 % 112).toDouble();
+    final Paint crust = Paint()..shader = LavaTextures.crust;
+    final Paint tone = Paint();
+    final Paint shade = Paint()..shader = _shadeFor(h);
     c.save();
-    c.translate(-ox, 0);
-    c.drawPath(
-      strip.shift(Offset(ox, 0)),
-      Paint()..shader = LavaTextures.crust,
-    );
+    c.clipRRect(outline);
+    for (int k = 0; k < cuts.length; k++) {
+      final double s0 = cuts[k];
+      final double s1 = k + 1 < cuts.length ? cuts[k + 1] : cuts[0] + total;
+      final Path plate = Path();
+      final int n = math.max(2, ((s1 - s0) / 3).round());
+      for (int q = 0; q <= n; q++) {
+        final double ss = s0 + (s1 - s0) * q / n;
+        final Offset p = seamAt(ss, insetAt(ss));
+        if (q == 0) {
+          plate.moveTo(p.dx, p.dy);
+        } else {
+          plate.lineTo(p.dx, p.dy);
+        }
+      }
+      for (int q = n; q >= 0; q--) {
+        final Offset p = seamAt(s0 + (s1 - s0) * q / n, -0.5);
+        plate.lineTo(p.dx, p.dy);
+      }
+      plate.close();
+      final double ox = (seed * 37 + k * 53) % 112.0;
+      c.save();
+      c.translate(-ox, 0);
+      c.drawPath(plate.shift(Offset(ox, 0)), crust);
+      c.restore();
+      final double v = lavaHash1(k, seed + 41);
+      tone.color = v < 0.55
+          ? Color.fromRGBO(255, 222, 196, 0.06 + 0.12 * v)
+          : Color.fromRGBO(0, 0, 0, 0.06 + 0.2 * (v - 0.55));
+      c.drawPath(plate, tone);
+      c.drawPath(plate, shade);
+    }
     c.restore();
-    c.drawPath(strip, Paint()..shader = _shadeFor(h));
     final Paint lip = Paint()
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
