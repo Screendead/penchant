@@ -43,6 +43,9 @@ enum SkinPart {
   // dressed in the skin now on, not its own.
   themeTile,
   sheet,
+  // A session's strip of phases (TrainStepStrip): the skin may paint under
+  // and over it, keeping the phases' own hues.
+  sessionStrip,
   // The Trends strip at the foot of Today: a card that opens into a sheet.
   strip,
   dial,
@@ -255,13 +258,44 @@ abstract class SkinFx {
 }
 
 /// A full-window layer: the ground behind the shell's places, or a veil over
-/// the whole app. An [animated] one is repainted while it is on screen, at
-/// most thirty times a second; under reduce motion it is painted once with
-/// time 0.
+/// the whole app. An [animated] one is repainted while it is on screen and
+/// someone is using the app, at most [fps] times a second; under reduce
+/// motion it is painted once with time 0. One that is not animated is drawn
+/// once into an image, and that image is what each frame shows.
 abstract class SkinLayer {
   const SkinLayer();
 
   bool get animated => false;
+
+  /// The most an animated layer is repainted in a second, 1 to 60. Ask for
+  /// what its fastest small thing needs: a slow drift looks the same at 12.
+  int get fps => 20;
+
+  /// True where [paintStatic] draws something.
+  bool get hasStatic => false;
+
+  /// The part of an animated layer that never moves (a sky, a horizon, a
+  /// vignette), under [paint]. The engine draws it once into an image for
+  /// each size, so its cost is paid once, not on every frame; state.time is
+  /// always 0 here.
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) {}
+
+  /// The image's pixels to the screen's: 0.5 for something soft (a mist, a
+  /// vignette), which loses nothing at half size and takes a quarter of the
+  /// memory. A whole window at 3x is 12 MB.
+  double get bakeScale => 1;
+
+  /// Where in the window the still paint lies, when it is not all of it
+  /// (frost in the corners, trees along the foot): only these rectangles
+  /// are kept as images. It is [paintStatic] for an animated layer and
+  /// [paint] for one that is not. Null is the whole window.
+  List<Rect>? bakeAreas(Size size) => null;
+
+  /// For an animated layer that is still for stretches (a creature that
+  /// crosses now and then): how long from [time] until it next moves, zero
+  /// while it is moving. The clock stops for it until then, and it is not
+  /// repainted. Null, the default, is a layer that never rests.
+  Duration? nextActiveIn(double time) => null;
 
   void paint(Canvas canvas, Size size, SkinLayerState state);
 }
@@ -282,6 +316,12 @@ class SkinLayerState {
   // The window's safe area.
   final EdgeInsets padding;
 }
+
+/// How much a skin may spend: [saving] in Low Power Mode or while the device
+/// is warm (ambient motion slower, resting after 3 s, half the particles),
+/// [none] while it is hot (nothing ambient moves and no particle or overlay
+/// plays; presses are kept).
+enum SkinBudget { normal, saving, none }
 
 /// A layer over the whole window for a moment: a boot sequence, the
 /// switch-over when a theme is picked. It takes no touches.
@@ -392,8 +432,14 @@ abstract class Skin {
   bool keepsInk(SkinPart part) => false;
 
   /// Parts whose paintOver moves at rest (twinkling lights): they repaint
-  /// with the ambient clock while on screen, SkinSurface.time running.
+  /// with the ambient clock while on screen, SkinSurface.time running. Such
+  /// a part's paint is on layers of its own, apart from the component.
   bool animates(SkinPart part) => false;
+
+  /// The most a part in [animates] is repainted in a second at rest, and
+  /// any part through a long press (a pressSpan of 1.5 s or more) once its
+  /// first 400 ms are over; 1 to 60.
+  int ambientFps(SkinPart part) => 20;
 
   // Presses and particles.
 
@@ -452,10 +498,17 @@ abstract class Skin {
   // the origin. Habit colours are not the skin's to change: a bead or an arc
   // the skin draws keeps its habit's hue (colors.habit(mark)).
 
-  /// True while the dial's skin paint moves at rest: paintDial, paintBead
-  /// and paintHourArc are then repainted on the ambient clock while the dial
-  /// is on screen and motion is allowed, [time] running.
+  /// True while paintDial moves at rest: it is then repainted on the
+  /// ambient clock while the dial is on screen and motion is allowed, [time]
+  /// running.
   bool get animatesDial => false;
+
+  /// The same for paintBead and paintHourArc, which share a layer with the
+  /// app's own beads and their glows: true only if those two read [time].
+  bool get animatesBeads => false;
+
+  /// The most the dial's skin paint is repainted in a second; 1 to 60.
+  int get dialFps => 20;
 
   /// Over the dial's face and under its beads. [disc] is the rim's circle.
   void paintDial(

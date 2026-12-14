@@ -320,6 +320,7 @@ class _CardRowState extends State<CardRow> {
       child: SkinChrome(
         part: SkinPart.row,
         radius: 0,
+        onTap: true,
         interactive: enabled,
         child: InkWell(
           onTap: enabled ? widget.onTap : null,
