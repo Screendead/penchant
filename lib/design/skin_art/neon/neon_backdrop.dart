@@ -67,9 +67,19 @@ class _Scene {
 /// screen's: low, so the sun sits behind the place bar's region and the grid
 /// shows beneath it. One instance per size class; dispose when done.
 class NeonBackdrop {
-  NeonBackdrop({this.horizon = 0.86, this.seed = 7});
+  NeonBackdrop({
+    this.horizon = 0.86,
+    this.seed = 7,
+    this.sunGlow = 1,
+    this.sunSize = 0.36,
+  });
 
   final double horizon;
+  // How bright the sun burns, 0 to 1: behind the app's own text it is kept
+  // low enough that a line crossing it still reads.
+  final double sunGlow;
+  // The sun's radius as a share of the width.
+  final double sunSize;
   final int seed;
   _Scene? _scene;
 
@@ -89,7 +99,7 @@ class NeonBackdrop {
 
   double _hy(Size size) => (size.height * horizon).roundToDouble();
   double _sunRadius(Size size) =>
-      math.min(size.width * 0.36, size.height * 0.2).clamp(60.0, 230.0);
+      math.min(size.width * sunSize, size.height * 0.2).clamp(60.0, 230.0);
 
   /// Paints the scene at t seconds. still holds the grid and the stars (reduce
   /// motion).
@@ -183,8 +193,8 @@ class NeonBackdrop {
             sc,
             r * 2.1,
             <Color>[
-              NeonInk.sunMid.withValues(alpha: 0.32),
-              NeonInk.sunLow.withValues(alpha: 0.14),
+              NeonInk.sunMid.withValues(alpha: 0.32 * sunGlow),
+              NeonInk.sunLow.withValues(alpha: 0.14 * sunGlow),
               NeonInk.sunLow.withValues(alpha: 0),
             ],
             <double>[0.42, 0.62, 1],
@@ -214,7 +224,11 @@ class NeonBackdrop {
           ..shader = ui.Gradient.linear(
             Offset(0, sc.dy - r),
             Offset(0, sc.dy + r * 0.6),
-            <Color>[NeonInk.sunTop, NeonInk.sunMid, NeonInk.sunLow],
+            <Color>[
+              NeonInk.sunTop.withValues(alpha: sunGlow),
+              NeonInk.sunMid.withValues(alpha: sunGlow),
+              NeonInk.sunLow.withValues(alpha: sunGlow),
+            ],
             <double>[0.05, 0.5, 1],
           ),
       );

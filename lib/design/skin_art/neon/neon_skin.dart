@@ -49,8 +49,8 @@ class NeonSkin extends Skin {
   @override
   bool skins(SkinPart part) => _parts.contains(part);
 
-  // The bloom overhangs a Material button's pill; the rest of it is clipped
-  // softly by the room's edge.
+  // A Material button is clipped to its box, so its tube's halo is drawn
+  // tight enough to fade out inside this room.
   @override
   EdgeInsets get buttonRoom =>
       const EdgeInsets.symmetric(horizontal: 6, vertical: 6);
@@ -103,6 +103,9 @@ class NeonSkin extends Skin {
     SkinPart.placeButton => s.selected ? NeonTubeInk.pink : null,
     _ => null,
   };
+
+  static bool _boxed(SkinPart part) =>
+      part == SkinPart.filledButton || part == SkinPart.outlinedButton;
 
   static bool _pressable(SkinPart part) =>
       part != SkinPart.card &&
@@ -228,10 +231,11 @@ class NeonSkin extends Skin {
       power * rest,
       cache: _chrome.glows,
       width: s.part == SkinPart.card || s.part == SkinPart.tile ? 1.5 : 2,
-      bloom: pressable
+      bloom: pressable && !_boxed(s.part)
           ? neonPressBloom(s.sincePress, reduceMotion: s.still)
           : 1,
       glass: !s.clipped,
+      spread: _boxed(s.part) ? 0.25 : 1,
     );
     if (pressable && s.sincePress.isFinite && !s.still) {
       final Offset touch = (s.touch ?? s.rect.center) - s.rect.topLeft;
@@ -525,7 +529,9 @@ Rect? _lastLog;
 class _Night extends SkinLayer {
   const _Night();
 
-  static final NeonBackdrop _scene = NeonBackdrop();
+  // The app's text crosses the sun as pages scroll, so it burns lower here
+  // than in the launch's empty sky.
+  static final NeonBackdrop _scene = NeonBackdrop(sunGlow: 0.55, sunSize: 0.32);
 
   @override
   bool get animated => true;

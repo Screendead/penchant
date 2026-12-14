@@ -136,10 +136,12 @@ class NeonShape {
 
 /// How far a lit tube's bloom reaches past its path, in logical pixels: what a
 /// host must leave unclipped round a control for the glow to read.
-double neonGlowOutset(double width) =>
-    width * 1.5 + _haloSigma(width) * 2.6 + 2;
+/// spread scales the outer halo: below 1 for a control boxed in by a clip.
+double neonGlowOutset(double width, [double spread = 1]) =>
+    width * 1.5 + _haloSigma(width, spread) * 2.6 + 2;
 
-double _haloSigma(double width) => 5 + width * 2;
+double _haloSigma(double width, [double spread = 1]) =>
+    (5 + width * 2) * spread;
 double _bloomSigma(double width) => 1 + width * 0.8;
 
 class _Glow {
@@ -166,7 +168,12 @@ class NeonGlowCache {
   final int capacity;
   final LinkedHashMap<Object, _Glow> _glows = LinkedHashMap<Object, _Glow>();
 
-  _Glow _glow(NeonShape shape, NeonTubeInk ink, double width) {
+  _Glow _glow(
+    NeonShape shape,
+    NeonTubeInk ink,
+    double width, [
+    double spread = 1,
+  ]) {
     final double? r = shape.rrectRadius;
     final bool nine = r != null && ink.b == null;
     final NeonShape source;
@@ -175,30 +182,30 @@ class NeonGlowCache {
       // Stretched along an axis only where the shape is long enough that
       // its far edge's inner glow never reaches the near corner; along a
       // short axis (a pill's height) the image is the shape's own size.
-      final double long = 2 * r + 2 * neonGlowOutset(width) + 1;
+      final double long = 2 * r + 2 * neonGlowOutset(width, spread) + 1;
       final Size canon = Size(
         math.min(shape.bounds.width, long),
         math.min(shape.bounds.height, long),
       );
       source = NeonShape.rrect(canon, r);
-      key = ('nine', r, canon, ink, width, pixelRatio);
+      key = ('nine', r, canon, ink, width, spread, pixelRatio);
     } else if (r != null) {
       final Size snapped = Size(
         _snap(shape.bounds.width),
         _snap(shape.bounds.height),
       );
       source = NeonShape.rrect(snapped, r);
-      key = ('snap', snapped, r, ink, width, pixelRatio);
+      key = ('snap', snapped, r, ink, width, spread, pixelRatio);
     } else {
       source = shape;
-      key = (shape.key, ink, width, pixelRatio);
+      key = (shape.key, ink, width, spread, pixelRatio);
     }
     final _Glow? hit = _glows.remove(key);
     if (hit != null) {
       _glows[key] = hit;
       return hit;
     }
-    final double outset = neonGlowOutset(width);
+    final double outset = neonGlowOutset(width, spread);
     final Rect rect = source.bounds.inflate(outset);
     final ui.PictureRecorder recorder = ui.PictureRecorder();
     final Canvas canvas = Canvas(recorder)
@@ -217,7 +224,10 @@ class NeonGlowCache {
         paint
           ..strokeWidth = width * 3
           ..color = ink.a.withValues(alpha: 0.5)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, _haloSigma(width)),
+          ..maskFilter = MaskFilter.blur(
+            BlurStyle.normal,
+            _haloSigma(width, spread),
+          ),
       )
       ..drawPath(
         source.path,
@@ -290,7 +300,10 @@ void paintNeonTube(
   double width = 2,
   double bloom = 1,
   bool glass = true,
+  double spread = 1,
 }) {
+  // A boxed control's flash stays inside its room, as its halo does.
+  final double reach = spread;
   final double lit = power.clamp(0.0, 1.0);
   final double flash = math.max(0, power - 1);
   canvas
@@ -305,8 +318,8 @@ void paintNeonTube(
     );
   }
   if (lit > 0.01) {
-    final _Glow glow = cache._glow(shape, ink, width);
-    final Rect base = shape.bounds.inflate(neonGlowOutset(width));
+    final _Glow glow = cache._glow(shape, ink, width, spread);
+    final Rect base = shape.bounds.inflate(neonGlowOutset(width, spread));
     final Rect dst = bloom == 1
         ? base
         : base.inflate((bloom - 1) * base.shortestSide / 2);
@@ -319,14 +332,19 @@ void paintNeonTube(
         255,
         math.min(1, flash * 1.3),
       );
-      _drawGlow(canvas, glow, dst.inflate(4 * flash), cache.pixelRatio);
+      _drawGlow(canvas, glow, dst.inflate(4 * flash * reach), cache.pixelRatio);
       _imagePaint.color = Color.fromRGBO(
         255,
         255,
         255,
         math.min(1, flash * 0.7),
       );
-      _drawGlow(canvas, glow, dst.inflate(14 * flash), cache.pixelRatio);
+      _drawGlow(
+        canvas,
+        glow,
+        dst.inflate(14 * flash * reach),
+        cache.pixelRatio,
+      );
     }
     final Shader? shader = shape.shaderFor(ink);
     canvas.drawPath(
