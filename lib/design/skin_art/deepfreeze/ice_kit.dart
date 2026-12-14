@@ -110,7 +110,7 @@ class IceTones {
     glow: const Color(0xFF7CC7EE),
     crack: const Color(0xFFFFFFFF),
     crackShade: const Color(0xB3285C80),
-    shard: const Color(0xA6E6F2F9),
+    shard: const Color(0x99A9CFE6),
     dust: const Color(0xFFFFFFFF),
     dustShade: const Color(0x995D93B6),
     aurora: const <Color>[],
@@ -246,7 +246,7 @@ class IceFront {
 // A four-point star, long up and down: a glint off ice. Never a plus sign,
 // which would read as the app's own "+" glyph.
 final Path _unitStar = () {
-  const double w = 0.16, h = 0.62;
+  const double w = 0.26, h = 0.5;
   return Path()
     ..moveTo(0, -1)
     ..lineTo(w, -w)
@@ -282,7 +282,7 @@ class IceStarField {
   void add(double x, double y, double radius) {
     if (_n >= capacity || radius <= 0.2) return;
     final int o = _n * 24;
-    final double w = radius * 0.16, h = radius * 0.62;
+    final double w = radius * 0.26, h = radius * 0.5;
     // Up, right, down, left: each ray a thin triangle from the centre.
     for (int k = 0; k < 4; k++) {
       final double tx = k == 1 ? h : (k == 3 ? -h : 0);

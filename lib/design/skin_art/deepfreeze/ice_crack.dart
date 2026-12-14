@@ -62,8 +62,34 @@ class IceFracture {
 
     // Crack lines: x0, y0, x1, y1, d0, d1, width.
     final List<double> lines = <double>[];
+    // A crack never runs straight: each is a few jittered steps, thinning
+    // towards its far end.
     void line(Offset p, Offset q, double dp, double dq, double w) {
-      lines.addAll(<double>[p.dx, p.dy, q.dx, q.dy, dp, dq, w]);
+      final Offset d = q - p;
+      final double len = d.distance;
+      if (len < 0.5) return;
+      final Offset nrm = Offset(-d.dy, d.dx) / len;
+      final int steps = (len / 9).clamp(1, 6).round();
+      Offset a = p;
+      double da = dp;
+      for (int k = 1; k <= steps; k++) {
+        final double f = k / steps;
+        final Offset b = k == steps
+            ? q
+            : Offset.lerp(p, q, f)! + nrm * (r.signed() * len * 0.05);
+        final double db = dp + (dq - dp) * f;
+        lines.addAll(<double>[
+          a.dx,
+          a.dy,
+          b.dx,
+          b.dy,
+          da,
+          db,
+          w * (1 - 0.35 * f) * r.range(0.8, 1.15),
+        ]);
+        a = b;
+        da = db;
+      }
     }
 
     final Path clip = Path()..addRRect(bounds);
@@ -75,8 +101,9 @@ class IceFracture {
         // Rays.
         line(p0, p1, d(i, k), d(i, k + 1), 1.35 - k * 0.15);
         // Ring segments, from the ray the front reaches first.
-        if (k + 1 < rings) {
-          line(p1, q1, d(i, k + 1), d(i, k + 1) + (q1 - p1).distance, 0.9);
+        // Only some ring cracks show; the rest part only when it shatters.
+        if (k + 1 < rings && r.chance(0.55)) {
+          line(p1, q1, d(i, k + 1), d(i, k + 1) + (q1 - p1).distance, 0.75);
         }
         final List<List<Offset>> cells = <List<Offset>>[];
         if (k == 0) {
@@ -320,7 +347,10 @@ class IceShard {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9 + 0.6 * lit
       ..blendMode = BlendMode.srcOver
-      ..color = iceAlpha(t.glint, fade * (0.5 + 0.5 * lit));
+      // A light shard needs a blue edge to show on a pale ground.
+      ..color = t.dark
+          ? iceAlpha(t.glint, fade * (0.5 + 0.5 * lit))
+          : iceAlpha(Color.lerp(t.crackShade, t.glint, lit)!, fade * 0.9);
     canvas.drawPath(path, _edge);
     if (a > 0 && lit > 0.25 && size < 40) {
       _fill

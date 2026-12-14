@@ -256,8 +256,11 @@ class IceVeil {
       ) {
     final Rect all = Offset.zero & size;
     final Rect clear = _clear;
+    // The status bar's clock and icons sit in the top strip: frost stays
+    // out of it entirely.
+    final double bar = padding.top;
     bool inside(double x, double y) =>
-        all.contains(Offset(x, y)) && !clear.contains(Offset(x, y));
+        y >= bar && all.contains(Offset(x, y)) && !clear.contains(Offset(x, y));
     final IceRng r = IceRng(seed ^ 0x7E);
     final List<({Offset at, double angle, double length})> o =
         <({Offset at, double angle, double length})>[];
@@ -270,7 +273,8 @@ class IceVeil {
       (Offset(1, size.height - 1), 1, -1),
     ]) {
       final double strip = dy > 0 ? clear.top : size.height - clear.bottom;
-      for (int k = 0; k < 3; k++) {
+      final bool underBar = dy > 0 && bar > 0;
+      for (int k = 0; k < (underBar ? 0 : 3); k++) {
         final double tilt = math.atan2(strip * r.range(0.25, 0.6), along);
         o.add((
           at: c + Offset(0, dy * r.range(0, strip * 0.5)),
@@ -279,7 +283,7 @@ class IceVeil {
         ));
       }
       o.add((
-        at: c,
+        at: underBar ? Offset(c.dx, bar + 1) : c,
         angle: math.atan2(dy * 0.97, dx * 0.24),
         length: math.min(size.height * 0.25, 160) * r.range(0.6, 1),
       ));
@@ -347,7 +351,13 @@ class IceVeil {
       canvas.drawRect(r, p);
     }
 
-    strip(Rect.fromLTWH(0, 0, w, c.top), Offset.zero, Offset(0, c.top));
+    // Under the status bar only a breath, so its glyphs stay crisp.
+    final double top = padding.top > 0 ? (t.dark ? 0.5 : 0.35) : 1;
+    p.shader = Gradient.linear(Offset.zero, Offset(0, c.top), <Color>[
+      iceAlpha(v, a * top),
+      iceAlpha(v, 0),
+    ]);
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, c.top), p);
     strip(Rect.fromLTRB(0, c.bottom, w, h), Offset(0, h), Offset(0, c.bottom));
     strip(
       Rect.fromLTWH(0, 0, c.left + 6, h),
@@ -365,7 +375,7 @@ class IceVeil {
     canvas.clipPath(
       Path()
         ..fillType = PathFillType.evenOdd
-        ..addRect(Offset.zero & size)
+        ..addRect(Rect.fromLTRB(0, padding.top, w, h))
         ..addRect(c),
     );
     _grain.paint(canvas, t.dark ? t.speck : t.dustShade, opacity: 0.8);

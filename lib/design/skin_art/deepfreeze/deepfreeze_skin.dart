@@ -48,11 +48,17 @@ class DeepFreezeSkin extends Skin {
     SkinPart.chip,
     SkinPart.textButton,
     SkinPart.iconButton,
+    SkinPart.row,
     SkinPart.dial,
   };
 
-  // Parts that crack when pressed.
+  // Parts that crack when pressed: everything pressable but the places.
   static const Set<SkinPart> _cracks = <SkinPart>{
+    SkinPart.textButton,
+    SkinPart.iconButton,
+    SkinPart.row,
+    SkinPart.chip,
+    SkinPart.pill,
     SkinPart.filledButton,
     SkinPart.outlinedButton,
     SkinPart.trainFilled,
@@ -81,6 +87,7 @@ class DeepFreezeSkin extends Skin {
     SkinPart.chip ||
     SkinPart.textButton ||
     SkinPart.iconButton ||
+    SkinPart.row ||
     SkinPart.dial => Duration.zero,
     _ => const Duration(milliseconds: _appearMs),
   };
@@ -218,7 +225,10 @@ class DeepFreezeSkin extends Skin {
 
   @override
   void paintOver(Canvas canvas, SkinSurface s) {
-    if (s.clipped) return;
+    // Text and icon buttons are clipped to their own shape: the crack fits.
+    final bool bare =
+        s.part == SkinPart.textButton || s.part == SkinPart.iconButton;
+    if (s.clipped && !bare) return;
     final IceTones t = _Ice.tones(s.palette);
     final double seconds = s.still ? 0 : s.time;
     switch (s.part) {
@@ -229,7 +239,6 @@ class DeepFreezeSkin extends Skin {
         if (s.selected) {
           _Ice.control(s, IceSlabStyle.bead).paint(canvas, t, dress: true);
         }
-        return;
       case SkinPart.logButton when _round(s):
         final IceLogGem gem = _Ice.gem(s);
         gem.paintOverlay(canvas, t, pressed: s.pressed);
@@ -241,8 +250,12 @@ class DeepFreezeSkin extends Skin {
           final drip = gem.icicles.dripAt(seconds, period: 13);
           if (drip != null) gem.icicles.paintDrip(canvas, t, drip);
         }
-      case SkinPart.filledButton || SkinPart.outlinedButton:
-        // The body is the ice; only the press goes over the label.
+      case SkinPart.filledButton ||
+          SkinPart.outlinedButton ||
+          SkinPart.textButton ||
+          SkinPart.iconButton ||
+          SkinPart.row:
+        // Nothing at rest over the label; only the press.
         break;
       default:
         final IceControl k = _Ice.control(s, _style(s));
@@ -286,7 +299,7 @@ class DeepFreezeSkin extends Skin {
       for (int i = 0; i < 7; i++) {
         final double a = r.nextDouble() * math.pi * 2;
         fx.emit(
-          kind: i < 2 ? _star : _dust,
+          kind: _dust,
           at: press.touch,
           velocity: Offset(math.cos(a), math.sin(a) - 0.6) * 70,
           size: i < 2 ? 5 : 1.6,
@@ -328,11 +341,13 @@ class DeepFreezeSkin extends Skin {
         delay: IcePress.shatterAt + shard.delay,
       );
     }
+    // By day sparks would read as marks on the page: dust only.
+    final bool night = press.palette.brightness == Brightness.dark;
     for (int i = 0; i < 14; i++) {
       final double a = r.nextDouble() * math.pi * 2;
       final double v = 40 + r.nextDouble() * 100;
       fx.emit(
-        kind: i < 3 ? _star : _dust,
+        kind: night && i < 3 ? _star : _dust,
         at: press.touch,
         velocity: Offset(math.cos(a) * v, math.sin(a) * v - 40),
         size: i < 3 ? 4 + r.nextDouble() * 3 : 1.4 + r.nextDouble(),
@@ -372,7 +387,9 @@ class DeepFreezeSkin extends Skin {
         _pp
           ..style = PaintingStyle.stroke
           ..strokeWidth = (0.9 + 0.6 * lit) / s
-          ..color = iceAlpha(t.glint, a * (0.5 + 0.5 * lit));
+          ..color = t.dark
+              ? iceAlpha(t.glint, a * (0.5 + 0.5 * lit))
+              : iceAlpha(Color.lerp(t.crackShade, t.glint, lit)!, a * 0.9);
         canvas.drawPath(shape, _pp);
         canvas.restore();
         if (lit > 0.8 && p.size > 6) {
@@ -420,8 +437,9 @@ class DeepFreezeSkin extends Skin {
       switch (occasion) {
         SkinOccasion.launch => _Thaw(where.dial?.center),
         SkinOccasion.themeChosen => _FreezeOver(where.origin),
+        // From the control that saved, not the point logged on the dial.
         SkinOccasion.entrySaved => _Bloom(
-          where.at ?? where.source?.center ?? where.logButton?.center,
+          where.source?.center ?? where.logButton?.center ?? where.at,
         ),
       };
 
@@ -553,7 +571,7 @@ abstract final class _Ice {
     _bound(_blooms, 4, (IceBloom _) {});
     return _blooms[key] = IceBloom(
       center: c,
-      radius: math.min(size.width * 0.27, 112),
+      radius: math.min(size.width * 0.2, 84),
     );
   }
 

@@ -67,12 +67,25 @@ class FrostGeometry {
     final IceRng r = IceRng(seed ^ 0xBA);
     final RRect inner = shape.deflate(band);
     final RRect outer = shape.inflate(0.5);
+    final Rect b = shape.outerRect;
+    // Corners hold no content: frost may fan out further there.
+    final bool round = shape.tlRadiusX >= b.shortestSide / 2 - 1;
+    final double zone = round ? 0 : band * 2.6;
     bool inside(double x, double y) {
       final Offset o = Offset(x, y);
-      return outer.contains(o) && (inner.isEmpty || !inner.contains(o));
+      if (!outer.contains(o)) return false;
+      if (inner.isEmpty || !inner.contains(o)) return true;
+      for (final Offset c in <Offset>[
+        b.topLeft,
+        b.topRight,
+        b.bottomRight,
+        b.bottomLeft,
+      ]) {
+        if ((o - c).distanceSquared < zone * zone) return true;
+      }
+      return false;
     }
 
-    final Rect b = shape.outerRect;
     final List<({Offset at, double angle, double length})> o =
         <({Offset at, double angle, double length})>[];
     // Corners: a plume along each edge leaving the corner, tilted a little
@@ -106,6 +119,14 @@ class FrostGeometry {
         angle: heading(0, iy, ix, 0, r.range(0.12, 0.3)),
         length: reach * r.range(0.35, 0.7),
       ));
+      // A feathered plume fanning into the corner.
+      if (!round) {
+        o.add((
+          at: c,
+          angle: math.atan2(iy, ix) + r.signed() * 0.25,
+          length: zone * 1.3,
+        ));
+      }
     }
     // Along the long sides of a large surface.
     final double perimeter = 2 * (b.width + b.height);
