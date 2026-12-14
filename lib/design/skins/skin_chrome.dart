@@ -284,14 +284,28 @@ class _Dressed extends StatefulWidget {
 }
 
 class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
-  // It runs only while a press plays out; at rest it schedules nothing.
+  // A press plays at the display's rate. A long one (a drift settling back
+  // over seconds) does so only for its knock; what is left is stepped by a
+  // timer at the part's ambient rate, so it does not draw a frame at every
+  // refresh for seconds. At rest neither runs.
+  static const Duration _knock = Duration(milliseconds: 400);
+  static const Duration _long = Duration(milliseconds: 1500);
   late final AnimationController _press;
+  Timer? _settling;
+  // Seconds since the press began and how long it plays; infinity at rest.
+  double _sincePress = double.infinity;
+  double _pressSpan = 0;
+  double _pressShown = 0;
+  // Repaints the press, at most sixty times a second.
+  final ValueNotifier<int> _pressFrame = ValueNotifier<int>(0);
   // Runs once, from when the control first appears, where the skin asks.
   AnimationController? _appear;
   Offset? _touch;
   Size _size = Size.zero;
   SkinHostState? _host;
+  // Its decoration moves and it is on screen; and nothing is over its route.
   bool _animated = false;
+  bool _running = false;
   // One drift is not the next: each control draws from its own seed, the
   // same on every run that builds the same screen.
   int? _seed;
@@ -299,7 +313,37 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _press = AnimationController(vsync: this);
+    _press = AnimationController(vsync: this)..addListener(_knocked);
+  }
+
+  bool get _pressing => _sincePress.isFinite;
+
+  void _knocked() {
+    final double t = _press.value * _press.duration!.inMicroseconds / 1e6;
+    if (!_press.isCompleted) {
+      _sincePress = t;
+      if (t - _pressShown < 1 / 60 - 0.002) return;
+      _pressShown = t;
+    } else if (t >= _pressSpan) {
+      _endPress();
+    } else {
+      _sincePress = t;
+      final int fps = widget.skin.ambientFps(widget.part).clamp(1, 60);
+      _settling = Timer.periodic(Duration(microseconds: 1000000 ~/ fps), (
+        Timer timer,
+      ) {
+        _sincePress = t + timer.tick / fps;
+        if (_sincePress >= _pressSpan) _endPress();
+        _pressFrame.value++;
+      });
+    }
+    _pressFrame.value++;
+  }
+
+  void _endPress() {
+    _settling?.cancel();
+    _settling = null;
+    _sincePress = double.infinity;
   }
 
   @override
@@ -329,15 +373,33 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
   // A part with moving decoration runs the ambient clock only while it is on
   // screen and motion is allowed.
   void _syncAmbient() {
+    final bool shown = TickerMode.valuesOf(context).enabled;
     _animated =
         widget.skin.animates(widget.part) &&
         !MediaQuery.disableAnimationsOf(context) &&
-        TickerMode.valuesOf(context).enabled;
-    _host?.setAmbient(this, _animated);
+        shown;
+    // A sheet, a menu or the Log fan over this control's route.
+    final bool under = _animated && !(ModalRoute.isCurrentOf(context) ?? true);
+    _running = _animated && !under;
+    _host?.setAmbient(
+      this,
+      _running,
+      fps: widget.skin.ambientFps(widget.part),
+      covered: under,
+    );
     // A page has come over this control: what its press threw goes with it.
-    if (!TickerMode.valuesOf(context).enabled && _thrown != null) {
-      _host?.cancel(_thrown!);
-      _thrown = null;
+    if (!shown) {
+      if (_thrown != null) {
+        _host?.cancel(_thrown!);
+        _thrown = null;
+      }
+      // Its press ends with it too: the knock's ticker, muted now, would
+      // otherwise finish on the way back and start the settle then.
+      if (_pressing) {
+        _press.stop();
+        _endPress();
+        _pressFrame.value++;
+      }
     }
   }
 
@@ -345,8 +407,10 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
   void dispose() {
     _host?.setAmbient(this, false);
     _arm?.cancel();
+    _settling?.cancel();
     if (_thrown case final int tag) _host?.cancel(tag);
     _press.dispose();
+    _pressFrame.dispose();
     _appear?.dispose();
     super.dispose();
   }
@@ -361,7 +425,6 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
 
   SkinSurface _surface(Size size, bool still) {
     final Rect rect = _room(size).deflateRect(Offset.zero & size);
-    final Duration span = widget.skin.pressSpan;
     return SkinSurface(
       part: widget.part,
       rect: rect,
@@ -381,9 +444,7 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
             _seed ?? Object.hash(rect.width.round(), rect.height.round()),
           ) &
           0xFFFF,
-      sincePress: _press.isAnimating
-          ? _press.value * span.inMicroseconds / 1e6
-          : double.infinity,
+      sincePress: _sincePress,
       sinceShown: _appear != null && _appear!.isAnimating && !still
           ? _appear!.value * _appear!.duration!.inMicroseconds / 1e6
           : double.infinity,
@@ -450,9 +511,10 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
   void _takeBack() {
     if (_thrown case final int tag) _host?.cancel(tag);
     _thrown = null;
-    if (_press.isAnimating) {
+    if (_pressing) {
       _press.stop();
-      setState(() {});
+      _endPress();
+      _pressFrame.value++;
     }
   }
 
@@ -465,8 +527,13 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
     final bool still = MediaQuery.disableAnimationsOf(context);
     final Duration span = widget.skin.pressSpan;
     if (!still && span > Duration.zero) {
+      _settling?.cancel();
+      _settling = null;
+      _pressSpan = span.inMicroseconds / 1e6;
+      _sincePress = 0;
+      _pressShown = 0;
       _press
-        ..duration = span
+        ..duration = span < _long ? span : _knock
         ..forward(from: 0);
     }
     final Rect local = _room(_size).deflateRect(Offset.zero & _size);
@@ -487,28 +554,58 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final bool still = MediaQuery.disableAnimationsOf(context);
-    final AnimationController press = _press;
-    final Listenable? ambient = _animated ? _host?.ambientFrame : null;
+    final Listenable press = _pressFrame;
+    final Listenable? ambient = _running
+        ? _host?.ambientAt(widget.skin.ambientFps(widget.part))
+        : null;
     final Listenable moving = Listenable.merge(<Listenable?>[
       press,
       ambient,
       _appear,
     ]);
-    Widget result = CustomPaint(
-      painter: _SkinPainter(this, still, over: false, repaint: moving),
-      foregroundPainter: _SkinPainter(this, still, over: true, repaint: moving),
-      // The decoration's frames leave the component's own picture alone.
-      child: widget.skin.animates(widget.part)
-          ? RepaintBoundary(child: widget.child)
-          : widget.child,
+    final _SkinPainter under = _SkinPainter(
+      this,
+      still,
+      over: false,
+      repaint: moving,
     );
+    final _SkinPainter over = _SkinPainter(
+      this,
+      still,
+      over: true,
+      repaint: moving,
+    );
+    // Decoration that moves at rest is on layers of its own, so its frames
+    // record neither the component nor the page it is on. The choice rests
+    // on the skin and the part alone, never on a press.
+    Widget result = widget.skin.animates(widget.part)
+        ? Stack(
+            fit: StackFit.passthrough,
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned.fill(
+                child: RepaintBoundary(child: CustomPaint(painter: under)),
+              ),
+              RepaintBoundary(child: widget.child),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(child: CustomPaint(painter: over)),
+                ),
+              ),
+            ],
+          )
+        : CustomPaint(
+            painter: under,
+            foregroundPainter: over,
+            child: widget.child,
+          );
     if (!widget.interactive) return result;
     result = AnimatedBuilder(
       animation: press,
       child: result,
       builder: (BuildContext context, Widget? child) => Transform(
         transform:
-            (press.isAnimating
+            (_pressing
                 ? widget.skin.pressTransform(_surface(_size, still))
                 : null) ??
             Matrix4.identity(),
@@ -677,6 +774,30 @@ class SkinRouteGround extends StatefulWidget {
 }
 
 class _SkinRouteGroundState extends State<SkinRouteGround> {
+  // The shell's places stand on a ground and backdrop of their own (the
+  // picture a place reveal is given has to be whole), and the bar and the
+  // rail beside them are opaque: this route's backdrop would then be
+  // painted on every frame with none of it seen, so it stands down. It is
+  // told after the frame, since the places build under this.
+  int _covers = 0;
+  bool _covered = false;
+
+  void _cover() {
+    _covers++;
+    _settle();
+  }
+
+  void _uncover() {
+    _covers--;
+    _settle();
+  }
+
+  void _settle() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _covered != _covers > 0) {
+      setState(() => _covered = _covers > 0);
+    }
+  });
+
   ThemeData? _from;
   ThemeData? _clear;
 
@@ -698,7 +819,9 @@ class _SkinRouteGroundState extends State<SkinRouteGround> {
       fit: StackFit.passthrough,
       children: <Widget>[
         Positioned.fill(child: ColoredBox(color: theme.colorScheme.surface)),
-        const Positioned.fill(child: SkinBackdrop()),
+        Positioned.fill(
+          child: _covered ? const SizedBox.shrink() : const SkinBackdrop(),
+        ),
         Theme(data: _clear!, child: widget.child),
       ],
     );
@@ -732,6 +855,7 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
   void didUpdateWidget(SkinPlaceTransition old) {
     super.didUpdateWidget(old);
     if (old.place == widget.place) return;
+    SkinHost.maybeOf(context)?.stir();
     final Skin skin = Skin.of(context);
     final bool reveal = skin.placeReveal != null;
     if ((!reveal && skin.placeSwitch == null) ||
@@ -767,6 +891,22 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
     );
   }
 
+  // The route whose backdrop these places' own ground hides.
+  _SkinRouteGroundState? _over;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final Skin skin = Skin.of(context);
+    final _SkinRouteGroundState? ground =
+        skin.placeReveal != null && skin.backdrop != null
+        ? context.findAncestorStateOfType<_SkinRouteGroundState>()
+        : null;
+    if (identical(ground, _over)) return;
+    _over?._uncover();
+    _over = ground?.._cover();
+  }
+
   void _done(AnimationStatus status) {
     if (status != AnimationStatus.completed || _outgoing == null) return;
     final ui.Image image = _outgoing!;
@@ -776,6 +916,7 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
 
   @override
   void dispose() {
+    _over?._uncover();
     _run?.dispose();
     _outgoing?.dispose();
     super.dispose();
