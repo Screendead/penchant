@@ -18,6 +18,8 @@ class SkinChrome extends StatelessWidget {
     required this.child,
     this.radius,
     this.interactive = true,
+    this.onTap = false,
+    this.shaped = false,
     this.states = const <WidgetState>{},
     this.inset = EdgeInsets.zero,
     this.fill,
@@ -37,20 +39,32 @@ class SkinChrome extends StatelessWidget {
   final EdgeInsets inset;
   // The component's corner radius; null is a pill or a circle.
   final double? radius;
-  // False for a surface that is not pressed (a card, the bar, a sheet).
+  // False for a surface that is not pressed (the bar, a sheet).
   final bool interactive;
+  // For a surface people also scroll by (a card): it answers a tap, when the
+  // finger lifts where it landed, and not a touch that turns into a drag or
+  // that a dressed control inside it has already answered.
+  final bool onTap;
+  // For a component hit only inside a shape of its own that is not its box
+  // (a wedge of the fan): a touch counts only where the component takes it.
+  final bool shaped;
   final Set<WidgetState> states;
 
   @override
   Widget build(BuildContext context) {
     final SkinTheme? theme = SkinTheme.maybeOf(context);
     if (theme == null || !theme.skin.skins(part)) return child;
+    final Widget inner = theme.skin.keepsInk(part)
+        ? child
+        : Theme(data: _quiet(Theme.of(context)), child: child);
     return _Dressed(
       skin: theme.skin,
       palette: theme.palette,
       part: part,
       radius: radius,
       interactive: interactive && !states.contains(WidgetState.disabled),
+      onTap: onTap,
+      shaped: shaped,
       states: states,
       room: inset,
       look: null,
@@ -58,9 +72,40 @@ class SkinChrome extends StatelessWidget {
       fill: fill,
       index: index,
       label: label,
-      child: child,
+      child: inner,
     );
   }
+}
+
+// The theme with Material's ink taken out, for what a dressed part holds:
+// one for each theme, so nothing under it rebuilds for a new copy.
+final Expando<ThemeData> _quietThemes = Expando<ThemeData>();
+
+ThemeData _quiet(ThemeData theme) {
+  const ButtonStyle still = ButtonStyle(
+    overlayColor: WidgetStatePropertyAll<Color>(Colors.transparent),
+    splashFactory: NoSplash.splashFactory,
+  );
+  return _quietThemes[theme] ??= theme.copyWith(
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    splashColor: Colors.transparent,
+    hoverColor: Colors.transparent,
+    textButtonTheme: TextButtonThemeData(
+      style: theme.textButtonTheme.style
+          ?.merge(still)
+          .copyWith(
+            overlayColor: still.overlayColor,
+            splashFactory: still.splashFactory,
+          ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: theme.iconButtonTheme.style?.copyWith(
+        overlayColor: still.overlayColor,
+        splashFactory: still.splashFactory,
+      ),
+    ),
+  );
 }
 
 /// The shape a skinned Material button's Material takes: its whole box, with
@@ -201,11 +246,15 @@ class _Dressed extends StatefulWidget {
     required this.look,
     required this.clipped,
     required this.child,
+    this.onTap = false,
+    this.shaped = false,
     this.fill,
     this.index,
     this.label,
   });
 
+  final bool onTap;
+  final bool shaped;
   final Color? fill;
   final int? index;
   final String? label;
@@ -327,11 +376,43 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
     );
   }
 
+  // The pointer a dressed control has answered, so that the card it sits in
+  // does not answer it again: the deepest control hears a touch first.
+  static int? _answered;
+  // A touch on a part that answers taps, until it lifts.
+  ({int pointer, Offset at, Duration time})? _held;
+
   void _down(PointerDownEvent event) {
+    if (!widget.onTap) {
+      _answered = event.pointer;
+      _fire(event.position);
+    } else if (_answered != event.pointer) {
+      _held = (
+        pointer: event.pointer,
+        at: event.position,
+        time: event.timeStamp,
+      );
+    }
+  }
+
+  void _up(PointerUpEvent event) {
+    final ({int pointer, Offset at, Duration time})? held = _held;
+    _held = null;
+    if (held == null ||
+        held.pointer != event.pointer ||
+        _answered == event.pointer ||
+        (event.position - held.at).distance > 12 ||
+        event.timeStamp - held.time > const Duration(milliseconds: 500)) {
+      return;
+    }
+    _fire(event.position);
+  }
+
+  void _fire(Offset position) {
     final RenderBox? box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     _size = box.size;
-    _touch = box.globalToLocal(event.position);
+    _touch = box.globalToLocal(position);
     final bool still = MediaQuery.disableAnimationsOf(context);
     final Duration span = widget.skin.pressSpan;
     if (!still && span > Duration.zero) {
@@ -346,7 +427,7 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
       SkinPress(
         part: widget.part,
         rect: box.localToGlobal(local.topLeft) & local.size,
-        touch: event.position,
+        touch: position,
         palette: widget.palette,
         seed: _surface(_size, still).seed,
       ),
@@ -389,7 +470,11 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
     );
     return Listener(
       onPointerDown: _down,
-      behavior: HitTestBehavior.translucent,
+      onPointerUp: widget.onTap ? _up : null,
+      onPointerCancel: widget.onTap ? (_) => _held = null : null,
+      behavior: widget.shaped
+          ? HitTestBehavior.deferToChild
+          : HitTestBehavior.translucent,
       child: result,
     );
   }
