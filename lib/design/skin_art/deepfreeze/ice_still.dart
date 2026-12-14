@@ -30,6 +30,13 @@ class IceStill {
   // at most and stretched in between.
   static const int _settle = 500;
 
+  /// Draws every piece from its picture, for a test to compare the images
+  /// with.
+  static bool picturesOnly = false;
+
+  /// The bytes of image all pieces hold between them.
+  static int get held => _held;
+
   static int _held = 0;
   // Oldest shown first.
   static final LinkedHashSet<IceStill> _kept = LinkedHashSet<IceStill>();
@@ -46,7 +53,7 @@ class IceStill {
   /// Paints what [draw] paints. [draw] runs only when the piece has to be
   /// recorded again, so it must always paint the same thing.
   void paint(Canvas canvas, void Function(Canvas canvas) draw) {
-    if (!images) {
+    if (!images || picturesOnly) {
       canvas.drawPicture(_picture ??= _record(draw));
       return;
     }

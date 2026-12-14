@@ -83,11 +83,12 @@ class IceSlab {
       rrect.blRadiusY,
       rrect.brRadiusY,
     ].reduce(math.max);
+    // A twig's last barb and its shade reach 5 pt past where it may grow.
     return Rect.fromLTRB(
-      b.left + _bandWidth + 2,
-      b.top + corner + 2,
-      b.right - _bandWidth - 2,
-      b.bottom - corner - 2,
+      b.left + _bandWidth + 6,
+      b.top + corner + 6,
+      b.right - _bandWidth - 6,
+      b.bottom - corner - 6,
     );
   }
 
