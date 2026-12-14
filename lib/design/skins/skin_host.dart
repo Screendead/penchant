@@ -1,0 +1,538 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/tokens.dart';
+
+class _Particle {
+  bool live = false;
+  int kind = 0;
+  int seed = 0;
+  double x = 0, y = 0, vx = 0, vy = 0;
+  double rotation = 0, spin = 0;
+  double size = 0, age = 0, life = 1;
+  double gravity = 1, drag = 0;
+  Color color = const Color(0xFFFFFFFF);
+}
+
+/// The one effect layer, in MaterialApp.builder above every route: the
+/// skin's veil, its particles and its occasion overlay, all driven by a
+/// single ticker that exists only while something moves. It stops when the
+/// last particle dies, when no animated layer is on screen, under reduce
+/// motion and while the app is not in front.
+class SkinHost extends StatefulWidget {
+  const SkinHost({super.key, required this.child, this.launch = false});
+
+  final Widget child;
+  // Marks SkinOccasion.launch on the first frame.
+  final bool launch;
+
+  /// Null where no host is mounted (most widget tests): callers do nothing.
+  static SkinHostState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<SkinHostState>();
+
+  /// Marks [occasion] if a host is mounted. [skin] and [palette] name a
+  /// theme other than the one showing, as when one has just been picked.
+  static void mark(
+    BuildContext context,
+    SkinOccasion occasion, {
+    Skin? skin,
+    DialPalette? palette,
+  }) => maybeOf(context)?.occasion(occasion, skin: skin, palette: palette);
+
+  static const int capacity = 480;
+
+  @override
+  State<SkinHost> createState() => SkinHostState();
+}
+
+class SkinHostState extends State<SkinHost>
+    with SingleTickerProviderStateMixin
+    implements SkinFx {
+  final List<_Particle> _pool = List<_Particle>.generate(
+    SkinHost.capacity,
+    (_) => _Particle(),
+  );
+  int _live = 0;
+  int _next = 0;
+  int _emitted = 0;
+
+  final _Frame _frame = _Frame();
+  final _Frame _ambientFrame = _Frame();
+
+  /// Fires on every tick while particles or an overlay are alive.
+  Listenable get frame => _frame;
+
+  /// Fires at most thirty times a second while an animated layer shows.
+  Listenable get ambientFrame => _ambientFrame;
+
+  /// Seconds the ticker has run; animated layers paint from it.
+  double time = 0;
+
+  final Set<Object> _ambient = <Object>{};
+  Timer? _swap;
+  Ticker? _ticker;
+  Duration? _last;
+  double _sinceAmbient = 0;
+  late final AppLifecycleListener _lifecycle;
+  bool _resumed = true;
+
+  SkinOverlay? _overlay;
+  DialPalette? _overlayPalette;
+  double _overlayAge = 0;
+
+  Skin _skin = Skin.none;
+  // A theme just picked, until the theme's cross-fade reaches it.
+  Skin? _arriving;
+  DialPalette _palette = DialPalette.light;
+  bool _still = false;
+  Size _screen = Size.zero;
+  EdgeInsets _padding = EdgeInsets.zero;
+
+  @override
+  final math.Random random = math.Random(7);
+
+  @override
+  Size get screen => _screen;
+  @override
+  DialPalette get palette => _palette;
+  @override
+  bool get still => _still;
+
+  /// Whether the ticker is running, for tests of what moves.
+  bool get ticking => _ticker?.isActive ?? false;
+  int get liveParticles => _live;
+
+  @override
+  void initState() {
+    super.initState();
+    final AppLifecycleState? state = WidgetsBinding.instance.lifecycleState;
+    _resumed = state == null || state == AppLifecycleState.resumed;
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (AppLifecycleState s) {
+        _resumed = s == AppLifecycleState.resumed;
+        _sync();
+      },
+    );
+    if (widget.launch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) occasion(SkinOccasion.launch);
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final SkinTheme? theme = SkinTheme.maybeOf(context);
+    final Skin skin = theme?.skin ?? Skin.none;
+    if (identical(skin, _arriving)) _arriving = null;
+    if (_arriving == null) {
+      if (!identical(skin, _skin)) {
+        // The last theme's particles are not this one's to paint.
+        _clear();
+      }
+      _skin = skin;
+      _palette = theme?.palette ?? DialPalette.light;
+    }
+    _still = MediaQuery.disableAnimationsOf(context);
+    _screen = MediaQuery.sizeOf(context);
+    _padding = MediaQuery.paddingOf(context);
+    if (_still) _clear();
+    _setAmbient(this, (_skin.veil?.animated ?? false) && !_still);
+  }
+
+  @override
+  void dispose() {
+    _swap?.cancel();
+    _lifecycle.dispose();
+    _ticker?.dispose();
+    _frame.dispose();
+    _ambientFrame.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    for (final _Particle p in _pool) {
+      p.live = false;
+    }
+    _live = 0;
+    _overlay = null;
+  }
+
+  /// An animated layer says whether it is on screen and allowed to move.
+  void setAmbient(Object layer, bool running) => _setAmbient(layer, running);
+
+  void _setAmbient(Object layer, bool running) {
+    if (running ? _ambient.add(layer) : _ambient.remove(layer)) _sync();
+  }
+
+  void _sync() {
+    final bool run =
+        _resumed && (_live > 0 || _overlay != null || _ambient.isNotEmpty);
+    if (run) {
+      final Ticker ticker = _ticker ??= createTicker(_tick);
+      if (!ticker.isActive) {
+        _last = null;
+        ticker.start();
+      }
+    } else if (_ticker?.isActive ?? false) {
+      _ticker!.stop();
+    }
+  }
+
+  void _tick(Duration elapsed) {
+    final Duration? last = _last;
+    _last = elapsed;
+    if (last == null) return;
+    // A hitch (a debugger pause, a slow frame) is not a leap.
+    final double dt = math.min((elapsed - last).inMicroseconds / 1e6, 0.05);
+    time += dt;
+
+    if (_live > 0) {
+      final SkinPhysics physics = _skin.physics;
+      final double floor = _screen.height + 60;
+      for (final _Particle p in _pool) {
+        if (!p.live) continue;
+        p.age += dt;
+        if (p.age < 0) continue;
+        p.vy += physics.gravity * p.gravity * dt;
+        p.vx += physics.wind * dt;
+        if (p.drag > 0) {
+          final double keep = math.exp(-p.drag * dt);
+          p.vx *= keep;
+          p.vy *= keep;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rotation += p.spin * dt;
+        if (p.age >= p.life || p.y > floor || p.y < -200) {
+          p.live = false;
+          _live--;
+        }
+      }
+    }
+    if (_overlay case final SkinOverlay overlay) {
+      _overlayAge += dt;
+      if (_overlayAge >= overlay.duration.inMicroseconds / 1e6) {
+        setState(() => _overlay = null);
+      }
+    }
+    _frame.fire();
+    _sinceAmbient += dt;
+    if (_ambient.isNotEmpty && _sinceAmbient >= 1 / 30 - 0.002) {
+      _sinceAmbient = 0;
+      _ambientFrame.fire();
+    }
+    if (_live == 0 && _overlay == null && _ambient.isEmpty) _sync();
+  }
+
+  @override
+  void emit({
+    required Offset at,
+    Offset velocity = Offset.zero,
+    int kind = 0,
+    double size = 4,
+    double life = 2,
+    double rotation = 0,
+    double spin = 0,
+    double gravity = 1,
+    double drag = 0,
+    Color? color,
+    double delay = 0,
+  }) {
+    if (_still || !mounted) return;
+    // A full pool recycles its oldest slot.
+    _Particle? slot;
+    for (int i = 0; i < _pool.length; i++) {
+      final _Particle p = _pool[(_next + i) % _pool.length];
+      if (!p.live) {
+        slot = p;
+        _next = (_next + i + 1) % _pool.length;
+        break;
+      }
+    }
+    if (slot == null) {
+      slot = _pool[_next];
+      _next = (_next + 1) % _pool.length;
+    } else {
+      _live++;
+    }
+    slot
+      ..live = true
+      ..kind = kind
+      ..seed = _emitted++
+      ..x = at.dx
+      ..y = at.dy
+      ..vx = velocity.dx
+      ..vy = velocity.dy
+      ..rotation = rotation
+      ..spin = spin
+      ..size = size
+      ..age = -delay
+      ..life = life
+      ..gravity = gravity
+      ..drag = drag
+      ..color = color ?? _palette.text;
+    _sync();
+  }
+
+  @override
+  void haptic(SkinHaptic haptic) {
+    switch (haptic) {
+      case SkinHaptic.none:
+        break;
+      case SkinHaptic.selection:
+        HapticFeedback.selectionClick();
+      case SkinHaptic.light:
+        HapticFeedback.lightImpact();
+      case SkinHaptic.medium:
+        HapticFeedback.mediumImpact();
+      case SkinHaptic.heavy:
+        HapticFeedback.heavyImpact();
+    }
+  }
+
+  /// A press on a skinned control: the skin's particles and its haptic.
+  void press(Skin skin, SkinPress press) {
+    haptic(skin.haptic(press.part));
+    skin.onPress(press, this);
+  }
+
+  void occasion(SkinOccasion occasion, {Skin? skin, DialPalette? palette}) {
+    final Skin s = skin ?? _skin;
+    if (skin != null && !identical(skin, _skin)) {
+      // Its particles are painted by the skin arriving.
+      _clear();
+      setState(() {
+        _skin = skin;
+        _arriving = skin;
+      });
+    }
+    if (palette != null) _palette = palette;
+    if (_still) return;
+    s.onOccasion(occasion, this);
+    final SkinOverlay? overlay = s.overlay(occasion);
+    if (overlay != null) {
+      setState(() {
+        _overlay = overlay;
+        _overlayPalette = palette ?? _palette;
+        _overlayAge = 0;
+      });
+    }
+    _sync();
+  }
+
+  /// Marks SkinOccasion.themeChosen for the theme arriving and runs [apply]
+  /// once its overlay has covered the window; at once where nothing covers.
+  void switchTheme(Skin skin, DialPalette palette, VoidCallback apply) {
+    final SkinOverlay? cover = _still
+        ? null
+        : skin.overlay(SkinOccasion.themeChosen);
+    occasion(SkinOccasion.themeChosen, skin: skin, palette: palette);
+    if (cover == null || cover.swapAfter == Duration.zero) {
+      apply();
+    } else {
+      _swap?.cancel();
+      _swap = Timer(cover.swapAfter, apply);
+    }
+  }
+
+  void _paintParticles(Canvas canvas, SkinParticle view) {
+    if (_live == 0) return;
+    for (final _Particle p in _pool) {
+      if (!p.live || p.age < 0) continue;
+      view
+        ..kind = p.kind
+        ..seed = p.seed
+        ..x = p.x
+        ..y = p.y
+        ..rotation = p.rotation
+        ..size = p.size
+        ..age = p.age
+        ..life = p.life
+        ..color = p.color;
+      _skin.paintParticle(canvas, view, _palette);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final SkinLayer? veil = _skin.veil;
+    // Always the same Stack, so the app under it is never remounted when a
+    // theme with layers gives way to one without.
+    return Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        widget.child,
+        if (veil != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: SkinLayerPainter(
+                    layer: veil,
+                    host: this,
+                    palette: _palette,
+                    still: _still,
+                    padding: _padding,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (!identical(_skin, Skin.none) || _overlay != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _EffectsPainter(this)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Frame extends ChangeNotifier {
+  void fire() => notifyListeners();
+}
+
+class _EffectsPainter extends CustomPainter {
+  _EffectsPainter(this.host) : super(repaint: host.frame);
+
+  final SkinHostState host;
+  static final SkinParticle _view = SkinParticle();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    host._paintParticles(canvas, _view);
+    if (host._overlay case final SkinOverlay overlay) {
+      final double t =
+          host._overlayAge / (overlay.duration.inMicroseconds / 1e6);
+      overlay.paint(
+        canvas,
+        size,
+        t.clamp(0, 1),
+        host._overlayPalette ?? host._palette,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EffectsPainter old) => true;
+}
+
+class SkinLayerPainter extends CustomPainter {
+  SkinLayerPainter({
+    required this.layer,
+    required this.host,
+    required this.palette,
+    required this.still,
+    required this.padding,
+  }) : super(repaint: layer.animated && !still ? host?.ambientFrame : null);
+
+  final SkinLayer layer;
+  final SkinHostState? host;
+  final DialPalette palette;
+  final bool still;
+  final EdgeInsets padding;
+
+  @override
+  void paint(Canvas canvas, Size size) => layer.paint(
+    canvas,
+    size,
+    SkinLayerState(
+      time: still ? 0 : host?.time ?? 0,
+      palette: palette,
+      still: still,
+      padding: padding,
+    ),
+  );
+
+  @override
+  bool shouldRepaint(SkinLayerPainter old) =>
+      !identical(old.layer, layer) ||
+      old.palette != palette ||
+      old.still != still ||
+      old.padding != padding;
+}
+
+/// The skin's backdrop, for the bottom of a Stack: behind the shell's places
+/// and the card pages. It moves only while it is on screen (a hidden place's
+/// TickerMode is off), motion is allowed and the app is in front. With no
+/// backdrop it is an empty box.
+class SkinBackdrop extends StatefulWidget {
+  const SkinBackdrop({super.key});
+
+  @override
+  State<SkinBackdrop> createState() => _SkinBackdropState();
+}
+
+class _SkinBackdropState extends State<SkinBackdrop> {
+  SkinHostState? _host;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final SkinHostState? host = SkinHost.maybeOf(context);
+    if (!identical(host, _host)) {
+      _host?.setAmbient(this, false);
+      _host = host;
+    }
+    final SkinLayer? layer = Skin.of(context).backdrop;
+    host?.setAmbient(
+      this,
+      layer != null &&
+          layer.animated &&
+          !MediaQuery.disableAnimationsOf(context) &&
+          TickerMode.valuesOf(context).enabled,
+    );
+  }
+
+  @override
+  void dispose() {
+    _host?.setAmbient(this, false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final SkinTheme? theme = SkinTheme.maybeOf(context);
+    final SkinLayer? layer = theme?.skin.backdrop;
+    if (theme == null || layer == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: SkinLayerPainter(
+            layer: layer,
+            host: _host,
+            palette: theme.palette,
+            still: MediaQuery.disableAnimationsOf(context),
+            padding: MediaQuery.paddingOf(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [child] over the skin's backdrop; [child] itself where there is none.
+class SkinGround extends StatelessWidget {
+  const SkinGround({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Skin.of(context).backdrop == null) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[const SkinBackdrop(), child],
+    );
+  }
+}

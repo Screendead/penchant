@@ -1,0 +1,108 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/themes.dart';
+
+// What the eye cannot see: that a theme's motion costs nothing when it
+// should not run. Paper owns no ticker at all, and a skin's stop under
+// reduce motion, off screen and in the background.
+
+Widget _app(PenchantTheme theme, {bool still = false, bool shown = true}) =>
+    MaterialApp(
+      // One ThemeData a theme, or rebuilding the app would cross-fade to an
+      // equal one and schedule frames of its own.
+      theme: _data.putIfAbsent(
+        theme.id,
+        () => appTheme(Brightness.dark, theme),
+      ),
+      builder: (BuildContext context, Widget? child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: still),
+        child: SkinHost(launch: true, child: child!),
+      ),
+      home: Scaffold(
+        body: TickerMode(
+          enabled: shown,
+          child: SkinGround(
+            child: Center(
+              child: FilledButton(onPressed: () {}, child: const Text('Save')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+final Map<String, ThemeData> _data = <String, ThemeData>{};
+
+int _scheduled() => SchedulerBinding.instance.transientCallbackCount;
+
+SkinHostState _host(WidgetTester tester) =>
+    tester.state<SkinHostState>(find.byType(SkinHost));
+
+// The host steps at most 50 ms a tick, so time passes in frames.
+Future<void> _run(WidgetTester tester, int seconds) async {
+  for (int i = 0; i < seconds * 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+void main() {
+  testWidgets('Paper schedules no frame, at rest or pressed', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app(PenchantTheme.paper));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_scheduled(), 0);
+    expect(_host(tester).ticking, isFalse);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(_host(tester).ticking, isFalse);
+    expect(_host(tester).liveParticles, 0);
+  });
+
+  testWidgets('a skin moves nothing under reduce motion', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app(PenchantTheme.midwinter, still: true));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_scheduled(), 0);
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(_host(tester).liveParticles, 0);
+    await tester.pumpAndSettle();
+    expect(_scheduled(), 0);
+  });
+
+  testWidgets('a skin stops off screen and in the background', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app(PenchantTheme.midwinter));
+    await _run(tester, 8);
+    expect(_host(tester).liveParticles, 0);
+    expect(_host(tester).ticking, isTrue);
+
+    // Its place hidden: the backdrop stops, and with it the one ticker.
+    await tester.pumpWidget(_app(PenchantTheme.midwinter, shown: false));
+    await tester.pump();
+    expect(_host(tester).ticking, isFalse);
+    expect(_scheduled(), 0);
+
+    await tester.pumpWidget(_app(PenchantTheme.midwinter));
+    await tester.pump();
+    expect(_host(tester).ticking, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(_host(tester).ticking, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(_host(tester).ticking, isTrue);
+
+    // A press throws particles; they fall away and the pool empties.
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_host(tester).liveParticles, greaterThan(0));
+    await _run(tester, 8);
+    expect(_host(tester).liveParticles, 0);
+  });
+}

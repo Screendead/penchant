@@ -66,6 +66,7 @@ import 'package:tracker/night_out/night_out.dart';
 import 'package:tracker/widget_bridge/widget_bridge.dart';
 import 'package:tracker/widgets/keyboard_inset_clamp.dart';
 import 'package:tracker/design/motion_binding.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/widgets/app_menu_bar.dart';
 import 'package:tracker/widgets/day_note_sheet.dart';
 import 'package:tracker/train/session_heart.dart';
@@ -315,7 +316,8 @@ class _MyAppState extends ConsumerState<MyApp> {
         theme: appTheme(Brightness.light, theme),
         darkTheme: appTheme(Brightness.dark, theme),
         themeMode: ref.watch(appearanceProvider),
-        // A new theme cross-fades in, the snow behind Today with it.
+        // A new theme cross-fades in, under its skin's switch-over if it
+        // has one.
         themeAnimationDuration: DialMotion.fadeThrough,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: appLocales,
@@ -333,12 +335,15 @@ class _MyAppState extends ConsumerState<MyApp> {
         builder: (BuildContext context, Widget? child) => KeyboardInsetClamp(
           child: ReduceMotionScope(
             child: AppLockGate(
-              child: AppMenuBar(
-                onFind: user == null ? null : _openNoteSearch,
-                onPlace: user == null ? null : _showPlace,
-                child: rejectedWritesBuilder(
-                  context,
-                  RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
+              child: SkinHost(
+                launch: true,
+                child: AppMenuBar(
+                  onFind: user == null ? null : _openNoteSearch,
+                  onPlace: user == null ? null : _showPlace,
+                  child: rejectedWritesBuilder(
+                    context,
+                    RecoveryKeyGate(child: child ?? const SizedBox.shrink()),
+                  ),
                 ),
               ),
             ),

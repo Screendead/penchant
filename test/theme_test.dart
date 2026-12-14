@@ -216,7 +216,7 @@ void main() {
   });
 
   for (final PenchantTheme penchant in PenchantTheme.all) {
-    for (final Brightness brightness in Brightness.values) {
+    for (final Brightness brightness in penchant.brightnesses) {
       _themeGroup(penchant, brightness);
     }
   }
@@ -319,8 +319,15 @@ void _themeGroup(PenchantTheme penchant, Brightness brightness) {
       expect(theme.extension<DialColors>()!.data, p.data);
       expect(theme.extension<DialColors>()!.clear, p.clear);
       expect(theme.extension<DialType>()!.monoM.color, p.text);
-      expect(theme.textTheme.bodyMedium!.fontFamily, DialFonts.text);
-      expect(theme.textTheme.headlineLarge!.fontFamily, DialFonts.display);
+      // A skin may bring its own faces.
+      expect(
+        theme.textTheme.bodyMedium!.fontFamily,
+        penchant.skin.type.text ?? DialFonts.text,
+      );
+      expect(
+        theme.textTheme.headlineLarge!.fontFamily,
+        penchant.skin.type.display ?? DialFonts.display,
+      );
       expect(
         theme.inputDecorationTheme.focusedBorder!.borderSide.color,
         p.accent,

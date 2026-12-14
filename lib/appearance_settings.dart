@@ -7,6 +7,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/widgets/dial_segments.dart';
 import 'package:tracker/widgets/settings_card.dart';
@@ -19,6 +20,15 @@ class AppearanceSettings extends ConsumerWidget {
   static const String route = '/settings/appearance';
   static const String themeLabel = 'Theme';
   static const String modeLabel = 'Light or dark';
+
+  /// What stands in for the light or dark choice under a theme made for one.
+  static String oneBrightness(PenchantTheme theme) =>
+      theme.brightnesses.single == Brightness.dark
+      ? '${theme.name} is a dark theme: it stays dark whatever your phone is '
+            'set to. Your light or dark choice comes back with another theme.'
+      : '${theme.name} is a light theme: it stays light whatever your phone '
+            'is set to. Your light or dark choice comes back with another '
+            'theme.';
   static const List<ThemeMode> choices = <ThemeMode>[
     ThemeMode.system,
     ThemeMode.light,
@@ -31,24 +41,46 @@ class AppearanceSettings extends ConsumerWidget {
     final PenchantTheme chosen = ref.watch(themeChoiceProvider);
     final Brightness brightness = Theme.of(context).brightness;
     final List<PenchantTheme> themes = PenchantTheme.all;
+    // A theme with a switch-over changes under it, once it has covered the
+    // window.
+    void pick(PenchantTheme theme) {
+      final ThemeChoice choice = ref.read(themeChoiceProvider.notifier);
+      final SkinHostState? host = SkinHost.maybeOf(context);
+      if (host == null || theme.id == chosen.id) {
+        choice.choose(theme);
+      } else {
+        host.switchTheme(
+          theme.skin,
+          theme.palette(brightness),
+          () => choice.choose(theme),
+        );
+      }
+    }
+
     Widget tile(PenchantTheme theme, {required bool wide}) => ThemeTile(
       theme: theme,
       brightness: brightness,
       selected: theme.id == chosen.id,
       wide: wide,
-      onTap: () => ref.read(themeChoiceProvider.notifier).choose(theme),
+      onTap: () => pick(theme),
     );
+
     final Widget picker = LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
-        // Side by side while every name fits its third whole; past that each
-        // theme takes a row of its own, with its blurb beside the dial.
-        final double inner =
-            (box.maxWidth - DialSpace.s * (themes.length - 1)) / themes.length -
-            ThemeTile.compactPadding * 2;
-        final bool stacked = themes.any(
-          (PenchantTheme t) => ThemeTile.nameWidth(context, t.name) > inner,
-        );
-        if (stacked) {
+        // Three across while every name fits its tile whole, then two;
+        // past that each theme takes a row of its own, with its blurb
+        // beside the dial.
+        final double widest = themes
+            .map((PenchantTheme t) => ThemeTile.nameWidth(context, t.name))
+            .reduce(math.max);
+        int across = 3;
+        while (across > 1 &&
+            (box.maxWidth - DialSpace.s * (across - 1)) / across -
+                    ThemeTile.compactPadding * 2 <
+                widest) {
+          across--;
+        }
+        if (across == 1) {
           return Column(
             children: <Widget>[
               for (final (int i, PenchantTheme t) in themes.indexed)
@@ -62,16 +94,23 @@ class AppearanceSettings extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                for (final (int i, PenchantTheme t)
-                    in themes.indexed) ...<Widget>[
-                  if (i > 0) const SizedBox(width: DialSpace.s),
-                  Expanded(child: tile(t, wide: false)),
-                ],
-              ],
-            ),
+            for (int row = 0; row * across < themes.length; row++)
+              Padding(
+                padding: EdgeInsets.only(top: row == 0 ? 0 : DialSpace.s),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (int i = row * across; i < (row + 1) * across; i++) ...[
+                      if (i > row * across) const SizedBox(width: DialSpace.s),
+                      Expanded(
+                        child: i < themes.length
+                            ? tile(themes[i], wide: false)
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             CardFoot(chosen.blurb),
           ],
         );
@@ -80,19 +119,22 @@ class AppearanceSettings extends ConsumerWidget {
     return CardPage(
       title: 'Appearance',
       children: <Widget>[
+        const CardSectionLabel(modeLabel),
+        if (chosen.brightnesses.length > 1) ...<Widget>[
+          DialSegments<ThemeMode>(
+            choices: choices,
+            selected: mode,
+            label: appearanceLabel,
+            onChanged: ref.read(appearanceProvider.notifier).choose,
+          ),
+          const CardFoot(
+            'Match system follows your phone’s light or dark setting. '
+            'Both are saved on this device only.',
+          ),
+        ] else
+          CardFoot(oneBrightness(chosen)),
         const CardSectionLabel(themeLabel),
         picker,
-        const CardSectionLabel(modeLabel),
-        DialSegments<ThemeMode>(
-          choices: choices,
-          selected: mode,
-          label: appearanceLabel,
-          onChanged: ref.read(appearanceProvider.notifier).choose,
-        ),
-        const CardFoot(
-          'Match system follows your phone’s light or dark setting. '
-          'Both are saved on this device only.',
-        ),
       ],
     );
   }

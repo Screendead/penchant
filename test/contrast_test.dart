@@ -128,7 +128,7 @@ void main() {
   });
 
   for (final PenchantTheme penchant in PenchantTheme.all) {
-    for (final Brightness b in Brightness.values) {
+    for (final Brightness b in penchant.brightnesses) {
       _checkPairs(penchant, b);
     }
   }
