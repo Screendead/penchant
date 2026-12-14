@@ -26,28 +26,40 @@ in it, and `MaterialApp` cross-fades a change over `DialMotion.fadeThrough`. `te
 and `design_tokens_test.dart` loop every theme in the brightnesses it offers. The iOS widgets and the Watch copy
 Paper's palette in Swift and stay Paper.
 
-**Skins** (`lib/design/skins/`; `README.md` there is the guide for writing one). `Skin` is a set of hooks, each doing
-nothing by default, carried to every surface by the `SkinTheme` extension; Paper and Ink use `Skin.none`, under which
-no wrapper adds a widget, a painter or a ticker. A skin can dress a surface (`SkinPart`): paint under and over it,
-move it while a press plays out, and throw particles when it is pressed. Material's Filled, Elevated and Outlined
-buttons are dressed through the theme (`SkinButtonChrome` from `ButtonStyle.backgroundBuilder`: the Material becomes a
-clear box with room round the pill, since Material clips a button with a layer builder to its shape); the app's own
-components wrap themselves in `SkinChrome`, outside their own clip (both `DialCard`s, `TrainCard`, Today's tally tiles, `CardRow`,
-`PillToggle`, `CircleButton`, `TrainButton`, the place bar and its buttons, the Log button, `TrainSheet`); the Day
-Dial asks `paintDial` over its face. A skin can also give a backdrop behind the shell's places and the card pages
-(`SkinBackdrop`), a veil over the whole app, page and place-switch transitions, faces (`SkinType`, which reaches the
-styles taken from the theme), a haptic a press, and something for three moments (`SkinOccasion`: launch, this theme
-picked, an entry saved, the last marked where `logOne` and the amount sheet hand the entry over). `SkinHost`, in
-`MaterialApp.builder` inside the app lock, is the one effect layer: pooled particles, the veil, the moment's overlay,
-and the only ticker, which exists from first use and runs only while a particle is alive, an overlay plays or an
-animated layer is on screen. Nothing moves in a hidden place, under reduce motion (resting decoration stays) or in the
-background; `test/skin_engine_test.dart` holds that, and that Paper schedules no frame. Picking a theme with a
-switch-over (`SkinHostState.switchTheme`) changes the theme once the overlay has covered the window.
-`test/skin_render_test.dart` draws every theme's screens and its press, switch-over and at-rest frames
+**Skins** (`lib/design/skins/`; `README.md` there is the guide for writing one and lists every hook). `Skin` is a set
+of hooks, each doing nothing by default, carried to every surface by the `SkinTheme` extension; Paper and Ink use
+`Skin.none`, under which no wrapper adds a widget, a painter or a ticker.
+- **Chrome.** A skin paints under and over a surface (`SkinPart`), moves it while a press plays out, plays it in once
+  when it appears, and throws particles when it is pressed. Material's Filled, Elevated and Outlined buttons are
+  dressed through the theme (`SkinButtonChrome` from `ButtonStyle.backgroundBuilder`: the Material becomes a clear box
+  with room round the pill, since Material clips a button with a layer builder to its shape; the room comes from the
+  visual density); text and icon buttons keep their Material and are painted inside it; Material's modal sheets take
+  `SkinDecorShape`. The app's own components wrap themselves in `SkinChrome`, outside their own clip: both
+  `DialCard`s, `TrainCard`, Today's tally tiles, session card and Trends strip, `CardRow`, `PillToggle`, Train chips,
+  `CircleButton`, `TrainRoundButton`, `TrainButton`, the place bar and its buttons, the Log button, `TrainSheet`.
+  A filled button in a colour of its own takes its style from `filledIn`. The Day Dial asks the skin to paint over
+  its face and lets it draw a bead or an hour's arc.
+- **The window.** A backdrop under every page (the theme's page transitions are wrapped so each route has an opaque
+  ground, the backdrop, then the page with its `Scaffold` made clear), a veil over the whole app, page and
+  place-switch transitions, a band of its own in the place bar, a haptic a press.
+- **Type.** `SkinType` families: `SkinHost` puts the theme's faces in use (`DialFonts.use`), so the type scale and
+  every style written with `DialFonts.text`, `.display` or `.mono` follow, and rebuilds the screen when they change;
+  `appTheme` builds each theme's styles in its own faces. A style is read as a widget builds, never kept in a constant.
+  Capitals for labels go through `skinLabel`.
+- **Moments** (`SkinOccasion`): launch, this theme picked, an entry saved (habits, food, weigh-ins, sessions), each
+  told where it happened and where the dial, the Log button and the bar are. Picking a theme with a switch-over
+  (`SkinHostState.switchTheme`) changes the theme, and with it the veil, once the overlay has covered the window.
+- **One effect layer.** `SkinHost`, in `MaterialApp.builder` inside the app lock: pooled particles, the veil, the
+  moment's overlay, and the only skin ticker, which exists from first use and runs only while a particle is alive, an
+  overlay plays or something animated is on screen. Nothing moves in a hidden place or a covered route, under reduce
+  motion (resting decoration stays) or in the background; `test/skin_engine_test.dart` holds that, that Paper
+  schedules no frame, and that a press still reaches the control under it.
+
+`test/skin_render_test.dart` draws every theme's screens and its press, push, switch-over and at-rest frames
 (`--dart-define=SKIN=<id>`).
 
-**Midwinter** (`lib/design/skins/midwinter/`): pine, cranberry and gold. Snow lies in drifts on buttons, cards, the
-bar, the Log button, sheets and the dial's crown (`snow_cap.dart`, from a rectangle, a radius and a seed); a press
+**Midwinter** (`lib/design/skins/midwinter/`): pine, cranberry and gold. Snow lies in drifts on buttons, chips, cards,
+tiles, the bar (in a band of the bar's own, so nothing is under it), the Log button, sheets and the dial's crown (`snow_cap.dart`, from a rectangle, a radius and a seed); a press
 rocks the control, the drift breaks into clumps and flakes that fall off the window, and it settles back over five
 seconds. Snow falls at three depths behind every place over a line of pines, fairy lights twinkle along the bar,
 frost grows in from the window's corners, a saved entry brings a flurry, and picking the theme slides a slab of snow

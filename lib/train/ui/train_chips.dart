@@ -149,7 +149,7 @@ class _Chip extends StatelessWidget {
                     children: <Widget>[
                       Flexible(
                         child: Text(
-                          label,
+                          skinLabel(context, label),
                           textAlign: TextAlign.center,
                           style: DialTypeScale.label.copyWith(
                             color: ink,

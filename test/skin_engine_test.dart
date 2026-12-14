@@ -5,6 +5,7 @@ import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/themes.dart';
+import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
 // What the eye cannot see: that a theme's motion costs nothing when it
@@ -126,6 +127,41 @@ void main() {
     expect(_host(tester).liveParticles, 0);
   });
 
+  testWidgets('a skin\'s faces reach styles read straight from the type '
+      'scale, and leave with it', (WidgetTester tester) async {
+    Widget app(PenchantTheme theme) => MaterialApp(
+      theme: _data.putIfAbsent(
+        theme.id,
+        () => appTheme(Brightness.dark, theme),
+      ),
+      builder: (BuildContext context, Widget? child) => SkinHost(child: child!),
+      home: const Scaffold(body: _Probe()),
+    );
+    String? family() =>
+        tester.widget<Text>(find.text('probe')).style!.fontFamily;
+
+    await tester.pumpWidget(app(PenchantTheme.paper));
+    expect(family(), DialFonts.paperText);
+    const PenchantTheme mono = PenchantTheme(
+      id: 'mono',
+      name: 'Mono',
+      blurb: '',
+      dark: DialPalette.dark,
+      skin: _MonoFaced(),
+    );
+    await tester.pumpWidget(app(mono));
+    await tester.pumpAndSettle();
+    expect(family(), DialFonts.paperMono);
+    expect(
+      Theme.of(
+        tester.element(find.text('probe')),
+      ).textTheme.bodyMedium!.fontFamily,
+      DialFonts.paperMono,
+    );
+    await tester.pumpWidget(const SizedBox());
+    expect(DialFonts.text, DialFonts.paperText);
+  });
+
   testWidgets('a part plays in once when it appears, then is still', (
     WidgetTester tester,
   ) async {
@@ -145,6 +181,21 @@ void main() {
     expect(seen.last, double.infinity);
     expect(_scheduled(), 0);
   });
+}
+
+class _Probe extends StatelessWidget {
+  const _Probe();
+
+  @override
+  Widget build(BuildContext context) =>
+      Text('probe', style: DialTypeScale.body);
+}
+
+class _MonoFaced extends Skin {
+  const _MonoFaced();
+
+  @override
+  SkinType get type => const SkinType(text: DialFonts.paperMono);
 }
 
 class _Appearing extends Skin {
