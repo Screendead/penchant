@@ -102,6 +102,17 @@ a bar is simply full: nothing turns red and no line comments on it. `error` is o
 a plain `TrainNotice` above Save. Wide, the day's meals sit beside its nutrients, trends beside the list of nutrients,
 and saved foods beside the one chosen. `test/train_food_render_test.dart` draws every state.
 
+**Empty places** (`TrainEmpty` in `lib/train/ui/train_card.dart`): Food's day, Meals, Kitchen and Spend with nothing
+in them show a line drawing above the title, body and one outline action, centred on the page ground (not a notice);
+the coach's empty view has its own drawing above its title. The drawings are `InkArt` (`lib/design/ink_art.dart`):
+SVG paths on a 96-unit grid in the glyphs' language (round caps and joins, a 2.25-unit stroke), ink with details in
+muted ink, parsed once. `InkArtView` draws the strokes on in order over `DialMotion.daySweep` the first time each
+drawing is on screen in a run (a place mounted hidden waits until shown); after that, and under reduce motion, it is
+complete at once. It is excluded from semantics. `inkArtStyle` picks quiet ink (the default) or `wash`, which fills
+one shape of each drawing with the place's hue wash, offset like a second print pass. At large text the drawing
+shrinks (112 to 84 pt, the coach's 96 to 72). `test/empty_states_render_test.dart` draws every empty tab, a sheet of
+both styles and a 30 fps frame sequence of one drawing.
+
 **Numerals.** A number that is the subject of a screen (a countdown, a load, a heart rate, a stat) is a `TrainNumeral`:
 Red Hat Display Black with tabular figures at 88, 52 or 30 pt, its unit beside it in the Text face. A clock or a count
 that changes in a row stays Mono; a value with its unit in a row or caption ("12.5 kg") is the Text face in bold,
