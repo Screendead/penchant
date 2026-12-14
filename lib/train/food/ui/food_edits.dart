@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/household/household_batches.dart';
+import 'package:tracker/household/household_kitchen.dart'
+    show HouseholdBatchStore;
 import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/food/food.dart';
@@ -25,11 +28,13 @@ class FoodEdits {
 
   FoodEdits.over(ProviderContainer container, this._messenger)
     : _events = container.read(oneEventProvider),
-      _state = container.read(intakeStoreProvider);
+      _state = container.read(intakeStoreProvider),
+      _batches = container.read(householdBatchStoreProvider);
 
   final ScaffoldMessengerState _messenger;
   final OneEvent _events;
   final IntakeStore _state;
+  final HouseholdBatchStore? _batches;
 
   static const String failed = 'Not saved. Try again in a moment.';
   static const String notDeleted = 'Not deleted. Try again in a moment.';
@@ -123,6 +128,20 @@ class FoodEdits {
               what: 'Not saved: $name',
             ),
     );
+    return true;
+  }
+
+  /// Deletes the household's batch called [name], for both members.
+  Future<bool> deleteBatch(String name) async {
+    final HouseholdBatchStore? store = _batches;
+    try {
+      if (store == null) throw StateError('no household');
+      await (await store.write(deletes: name)).done;
+    } on Object {
+      _say(notDeleted);
+      return false;
+    }
+    _say('$name deleted');
     return true;
   }
 }

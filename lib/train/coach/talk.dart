@@ -16,7 +16,10 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
+import 'package:tracker/household/household_batches.dart';
 import 'package:tracker/household/household_cook.dart';
+import 'package:tracker/household/household_kitchen.dart'
+    show HouseholdBatchStore;
 import 'package:tracker/household/household_food.dart';
 import 'package:tracker/household/household_food_providers.dart';
 import 'package:tracker/household/household_providers.dart';
@@ -458,6 +461,15 @@ class CoachTalk {
             householdFoodProvider,
             wait: mealsWait,
           );
+    // In a household its batches are both members' saved foods; null when
+    // they did not load, so nothing is saved over one unseen.
+    final List<Food>? householdFoods = home == null
+        ? null
+        : await settledValue<List<Food>>(
+            ref,
+            sharedFoodsProvider,
+            wait: mealsWait,
+          );
     final BuyingLevel? buying = shared == null ? profile.buying : shared.buying;
     final FoodBudget? budget = shared == null
         ? profile.foodBudget
@@ -507,7 +519,9 @@ class CoachTalk {
       checkInTopic: ask.checkInTopic,
       now: now,
       profile: profile,
-      state: state,
+      state: householdFoods == null
+          ? state
+          : state.copyWith(foods: withShared(state.foods, householdFoods)),
       upcoming: plan,
       readiness: readiness,
       logs: logs,
@@ -687,6 +701,9 @@ class CoachTalk {
           household: members,
           slots: slots,
           childHandles: childHandles,
+          householdFoods: home == null
+              ? null
+              : householdFoods ?? const <Food>[],
         );
         applied = a;
         final CoachState next = a.state.copyWith(lastContactAt: now);
@@ -747,6 +764,20 @@ class CoachTalk {
         );
       } on CoachStateRefused catch (e, stack) {
         reportError(e, stack, context: 'while writing the coach\'s meal plan');
+      }
+    }
+    final HouseholdBatchStore? batches = ref.read(householdBatchStoreProvider);
+    for (final Food f in done.batches) {
+      try {
+        if (batches == null) throw const CoachStateRefused('no_household');
+        final SentWrite sent = await batches.write(food: f);
+        unawaited(
+          sent.done.catchError((Object e, StackTrace stack) {
+            reportError(e, stack, context: 'while saving a household batch');
+          }),
+        );
+      } on Object catch (e, stack) {
+        reportError(e, stack, context: 'while saving a household batch');
       }
     }
     // Each household meal cooked: its own transaction once the rest are

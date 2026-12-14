@@ -325,6 +325,7 @@ Future<RestorePlan> planRestore(
         '${shelf.name}/${broughtInDocId(sourceUid, shelf.name, doc.id)}': doc,
   };
   final Set<String> heldItems = <String>{};
+  final List<Map<String, dynamic>> batches = <Map<String, dynamic>>[];
   bool broughtIn = false;
   for (final HouseholdBackup h in backup.households) {
     final JournalFieldSealer? household = await _openHousehold(
@@ -343,8 +344,28 @@ Future<RestorePlan> planRestore(
         HouseholdShelf.kitchenItems => kitchenItemsCollection,
         HouseholdShelf.mealPlans => mealPlansCollection,
         HouseholdShelf.dependents => dependentsCollection,
-        HouseholdShelf.settings => null,
+        HouseholdShelf.batches || HouseholdShelf.settings => null,
       };
+      // The household's batches join the restored account's saved foods.
+      if (shelf == HouseholdShelf.batches) {
+        for (final StoredDocument doc
+            in h.shelves[shelf.name] ?? const <StoredDocument>[]) {
+          try {
+            if (landed.contains('${shelf.name}/${doc.id}')) continue;
+            if (household == null) throw const _Skip(SkipReason.earlierKey);
+            final Map<String, dynamic>? food = _jsonIn(
+              await _openFile(householdShelfPath(h.hid, shelf), doc, household),
+            );
+            if (food != null) batches.add(food);
+            landed.add('${shelf.name}/${doc.id}');
+          } on _Skip catch (skip) {
+            skipped.update(skip.reason, (int n) => n + 1, ifAbsent: () => 1);
+          } finally {
+            onProgress?.call(++done, total);
+          }
+        }
+        continue;
+      }
       if (collection == null) continue;
       for (final StoredDocument doc
           in h.shelves[shelf.name] ?? const <StoredDocument>[]) {
@@ -413,6 +434,44 @@ Future<RestorePlan> planRestore(
     writes[kitchenItemsCollection]!.removeWhere(
       (RestoreWrite w) => ownItems.contains(w.id) && !heldItems.contains(w.id),
     );
+  }
+  final StoredDocument? stateDoc =
+      (backup.collections[coachStateFileCollection] ?? const <StoredDocument>[])
+          .firstOrNull;
+  final List<RestoreWrite> states =
+      writes[coachStateFileCollection] ?? <RestoreWrite>[];
+  if (batches.isNotEmpty && stateDoc != null && states.isNotEmpty) {
+    final Map<String, dynamic>? json = _jsonIn(
+      await _openFile(coachStateFileCollection, stateDoc, source),
+    );
+    if (json != null) {
+      String nameOf(Object? f) => f is Map && f['name'] is String
+          ? (f['name'] as String).trim().toLowerCase()
+          : '';
+      final Set<String> shared = <String>{
+        for (final Object f in batches) nameOf(f),
+      };
+      json['foods'] = <Object?>[
+        for (final Object? f
+            in json['foods'] is List
+                ? json['foods'] as List
+                : const <Object?>[])
+          if (!shared.contains(nameOf(f))) f,
+        ...batches,
+      ];
+      final RestoreWrite was = states.first;
+      states[0] = RestoreWrite(was.collection, was.id, <String, Object>{
+        ...was.data,
+        sealedField: await _resealFile(
+          coachStateFileCollection,
+          utf8.encode(jsonEncode(json)),
+          destination,
+          id: was.id,
+          sourceUid: sourceUid,
+          destinationUid: destinationUid,
+        ),
+      });
+    }
   }
   return RestorePlan(
     sourceUid: sourceUid,

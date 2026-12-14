@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/household/household_batches.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/food/counts.dart';
@@ -20,12 +21,29 @@ import 'package:tracker/train/food/ui/food_figures_page.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 
-/// The saved foods, the one last used first.
-final savedFoodsProvider = Provider.autoDispose<AsyncValue<List<Food>>>(
-  (Ref ref) => ref
+/// The saved foods, the one last used first, with the household's batches
+/// while the person is in one.
+final savedFoodsProvider = Provider.autoDispose<AsyncValue<List<Food>>>((
+  Ref ref,
+) {
+  final List<Food> shared =
+      ref.watch(sharedFoodsProvider).value ?? const <Food>[];
+  return ref
       .watch(coachStateProvider)
-      .whenData((CoachState? s) => <Food>[...?s?.foods.reversed]),
-);
+      .whenData(
+        (CoachState? s) => <Food>[
+          ...withShared(s?.foods ?? const <Food>[], shared).reversed,
+        ],
+      );
+});
+
+/// Whether [food] is one of the household's batches.
+bool isShared(WidgetRef ref, Food food) =>
+    foodNamed(
+      ref.watch(sharedFoodsProvider).value ?? const <Food>[],
+      food.name,
+    ) !=
+    null;
 
 /// Every saved food, found by name or brand. A food opens as a page on a
 /// phone, beside the list on a wide window.
@@ -106,6 +124,7 @@ class _SavedFoodsViewState extends ConsumerState<SavedFoodsView> {
                 for (final Food f in found)
                   _FoodRow(
                     food: f,
+                    shared: isShared(ref, f),
                     selected: identical(f, shown),
                     onTap: () {
                       if (wide) {
@@ -139,11 +158,15 @@ class _SavedFoodsViewState extends ConsumerState<SavedFoodsView> {
 class _FoodRow extends StatelessWidget {
   const _FoodRow({
     required this.food,
+    required this.shared,
     required this.selected,
     required this.onTap,
   });
 
   final Food food;
+
+  /// One of the household's batches.
+  final bool shared;
   final bool selected;
   final VoidCallback onTap;
 
@@ -155,7 +178,7 @@ class _FoodRow extends StatelessWidget {
       ?food.brand,
       figures.isEmpty ? 'No energy or protein' : figures,
       food.weightless ? 'a serving' : 'per 100 ${food.unit.name}',
-      if (food.batch != null) 'batch',
+      if (food.batch != null) shared ? 'household batch' : 'batch',
       if (est) 'estimate',
     ].join(' · ');
     return Semantics(
@@ -250,10 +273,10 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
 
   Future<void> _delete() async {
     setState(() => _deleting = true);
-    final bool gone = await FoodEdits(
-      ref,
-      context,
-    ).deleteFood(widget.food.name);
+    final FoodEdits edits = FoodEdits(ref, context);
+    final bool gone = isShared(ref, widget.food)
+        ? await edits.deleteBatch(widget.food.name)
+        : await edits.deleteFood(widget.food.name);
     if (!mounted) return;
     setState(() => _deleting = false);
     if (gone) widget.onDeleted?.call();
@@ -264,6 +287,9 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
     final Food food = widget.food;
     final bool est = food.source == FoodSource.estimate;
     final FoodBatch? batch = food.batch;
+    // The household's: its coach corrects it by saving it again, and what a
+    // food counts as is each person's own.
+    final bool shared = isShared(ref, food);
     // A batch saved by its portions holds one serving's figures, and no
     // weight to put beside them.
     final bool weightless = food.weightless;
@@ -284,7 +310,9 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
             <String>[
               ?food.brand,
               if (batch != null) ...<String>[
-                'A batch you cooked, ${formatDate(food.at)}',
+                shared
+                    ? 'Your household’s batch, ${formatDate(food.at)}'
+                    : 'A batch you cooked, ${formatDate(food.at)}',
                 batchMade(batch),
                 if (est) 'partly estimated',
               ] else ...<String>[
@@ -337,8 +365,9 @@ class _FoodDetailState extends ConsumerState<FoodDetail> {
             ),
           ),
         ],
-        // Counts and the figures page are in g, which such a batch has none of.
-        if (!weightless) ...<Widget>[
+        // Counts and the figures page are in g, which such a batch has none
+        // of, and a household's batch is corrected by its coach.
+        if (!weightless && !shared) ...<Widget>[
           const SizedBox(height: DialSpace.m),
           _Counts(food: food),
           const SizedBox(height: DialSpace.m),

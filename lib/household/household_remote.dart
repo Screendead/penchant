@@ -17,7 +17,7 @@ const String householdInvitesCollection = 'householdInvites';
 /// file envelope under the household key and a plaintext `rev`. `settings`
 /// holds only [householdFoodDoc], [householdTicksAppliedDoc] and
 /// [householdBroughtInDoc].
-enum HouseholdShelf { kitchenItems, mealPlans, dependents, settings }
+enum HouseholdShelf { kitchenItems, mealPlans, dependents, batches, settings }
 
 /// `settings/food`: the household's buying level and weekly budget.
 const String householdFoodDoc = 'food';
