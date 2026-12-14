@@ -80,6 +80,7 @@ void paintTermPlaceSwitch(
   void Function(Canvas canvas) outgoing,
   void Function(Canvas canvas) incoming, {
   int seed = 0,
+  TermInk ink = TermInk.standard,
 }) {
   if (progress < 0.34) {
     outgoing(canvas);
@@ -92,6 +93,7 @@ void paintTermPlaceSwitch(
   final Rect all = Offset.zero & size;
   canvas.save();
   canvas.clipRect(all);
+  canvas.drawRect(all, Paint()..color = ink.tube);
   paintTermGlitch(canvas, all, 0.9, seed, incoming, frame: seed);
   final math.Random rnd = math.Random(seed);
   for (int i = 0; i < 3; i++) {

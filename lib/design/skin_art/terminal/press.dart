@@ -22,24 +22,28 @@ abstract final class TermPress {
   }
 }
 
-/// How hard the glitch pulls at [press] (0..1 of the press): nothing for
-/// the first frame, a full tear, then two quieter aftershocks, stepped two
-/// frames at a time, as a sync fault would be.
+/// How hard the glitch pulls at [press] (0..1 of the press): a full tear
+/// for four frames, then quieter aftershocks a frame or two apart, as a sync
+/// fault would be.
 double termGlitchAmount(double press) {
-  if (press < 0.017 || press > 0.24) {
+  if (press < 0 || press > 0.27) {
     return 0;
   }
+  // It starts once the inverted frames (termInvert) have passed.
   final int f = (press * 60).floor();
-  if (f <= 4) {
+  if (f < 3) {
+    return 0;
+  }
+  if (f <= 6) {
     return 1;
   }
-  if (f <= 7) {
-    return f.isEven ? 0.45 : 0;
+  if (f <= 10) {
+    return f.isOdd ? 0.45 : 0;
   }
-  if (f <= 11) {
-    return f == 10 || f == 11 ? 0.3 : 0;
+  if (f <= 13) {
+    return f == 12 || f == 13 ? 0.3 : 0;
   }
-  return f == 14 ? 0.15 : 0;
+  return f == 16 ? 0.15 : 0;
 }
 
 final Float64List _redGun = Float64List.fromList(<double>[
@@ -136,12 +140,12 @@ class TermBurst {
   int _seed = 0;
   final Paint _paint = Paint()..filterQuality = ui.FilterQuality.low;
 
-  static const double _drag = 3.2;
+  static const double _drag = 3.4;
   static const double _gravity = 90;
 
   /// Rules: about one character per 12 pt of the control's edge, 14 to 36;
   /// a third fly from the touch point, the rest leave the edges, all pushed
-  /// away from the touch at 70 to 300 pt/s with a lift; each lives 0.4 to
+  /// away from the touch at 110 to 410 pt/s with a lift; each lives 0.4 to
   /// 0.95 s.
   void spawn(Rect control, Offset touch, int seed) {
     _seed = seed;
@@ -170,7 +174,7 @@ class TermBurst {
       }
       final double spread = (rnd.nextDouble() - 0.5) * 0.9;
       final double base = math.atan2(dir.dy, dir.dx) + spread;
-      final double speed = 70 + rnd.nextDouble() * 230;
+      final double speed = 110 + rnd.nextDouble() * 300;
       _x0[i] = p.dx;
       _y0[i] = p.dy;
       _vx[i] = math.cos(base) * speed;

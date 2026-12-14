@@ -23,8 +23,8 @@ abstract final class TermBoot {
   // lands (null: no status). Times are fractions of the log's 0.8 s.
   static const List<(double, String, String?, double)> _lines =
       <(double, String, String?, double)>[
-        (0.00, 'PENCHANT OS v{v}  tty0', null, 0),
-        (0.07, 'mem check ', '{mem}', 0.22),
+        (0.10, 'penchant os v{v}  tty0', null, 0),
+        (0.14, 'mem check ', '{mem}', 0.24),
         (0.24, 'mounting journal', 'ok', 0.36),
         (0.38, 'decrypting', 'ok', 0.56),
         (0.58, 'loading habits ', '{bar}', 0.76),
@@ -40,7 +40,7 @@ abstract final class TermBoot {
     void Function(Canvas canvas)? app,
     String version = '3.0',
     TermInk ink = TermInk.standard,
-    double top = 64,
+    double? top,
   }) {
     final double log = (progress / wipe).clamp(0.0, 1.0);
     final double w = _seg(progress, wipe, 1);
@@ -56,20 +56,49 @@ abstract final class TermBoot {
       Rect.fromLTRB(0, math.max(0, edge), size.width, size.height),
     );
     canvas.drawRect(Offset.zero & size, Paint()..color = ink.tube);
-    final TextStyle body = TermType.glow(13, color: ink.phosphor);
-    final TextStyle head = TermType.glow(
-      13,
-      color: ink.hot,
-      weight: FontWeight.w700,
-    );
+    const double fs = 14;
+    final TextStyle body = TermType.glow(fs, color: ink.phosphor);
+    final TextStyle head = TermType.glow(fs, color: ink.dim, bloom: 0.5);
     final TextStyle ok = TermType.glow(
-      13,
+      fs,
       color: ink.hot,
       weight: FontWeight.w700,
     );
-    final TextStyle dim = TermType.glow(13, color: ink.dim, bloom: 0.5);
-    const double lineH = 21;
+    final TextStyle dim = TermType.glow(fs, color: ink.dim, bloom: 0.5);
+    const double lineH = 24;
     const double left = 22;
+    final double mark = top ?? (size.height * 0.26).roundToDouble();
+    // The wordmark types itself first, a dotted rule drawn out under it.
+    const String word = 'PENCHANT';
+    final TextStyle markStyle = TermType.glow(
+      36,
+      color: ink.bright,
+      weight: FontWeight.w700,
+      tracking: 7,
+    );
+    final Rect m = text.paintAt(
+      canvas,
+      word.substring(0, (word.length * _seg(log, 0, 0.1)).ceil()),
+      markStyle,
+      left,
+      mark,
+    );
+    if (log < 0.1) {
+      canvas.drawRect(
+        Rect.fromLTWH(m.right + 2, mark - 17, 20, 34),
+        Paint()..color = ink.hot,
+      );
+    }
+    termDotted(
+      canvas,
+      left,
+      left + (size.width - 2 * left) * _seg(log, 0.02, 0.16),
+      mark + 30,
+      2,
+      5,
+      Paint()..color = ink.phosphor.withValues(alpha: 0.6),
+    );
+    final double linesTop = mark + 62;
     final double cell = text.painter('M', body).width;
     final int cols = ((size.width - 2 * left) / cell).floor();
     for (int i = 0; i < _lines.length; i++) {
@@ -77,7 +106,7 @@ abstract final class TermBoot {
       if (log < at) {
         break;
       }
-      final double y = top + i * lineH;
+      final double y = linesTop + i * lineH;
       final String line = raw.replaceAll('{v}', version);
       final double typed = _seg(log, at, at + 0.05);
       final String shown = line.substring(0, (line.length * typed).ceil());
@@ -86,7 +115,7 @@ abstract final class TermBoot {
       if (last || (typed < 1)) {
         if (!last || termHashBlink(log)) {
           canvas.drawRect(
-            Rect.fromLTWH(r.right + 1, y - 7, cell * 0.9, 14),
+            Rect.fromLTWH(r.right + 1, y - 8, cell * 0.9, 16),
             Paint()..color = ink.hot,
           );
         }
@@ -118,7 +147,7 @@ abstract final class TermBoot {
         continue;
       }
       // Dots run out to the status column, then the status lands.
-      final int col = cols - status.length - 2;
+      final int col = cols - status.length - 5;
       final int dots = math.max(2, col - line.length);
       final double u = _seg(log, at + 0.05, lands);
       final String leader = '.' * (dots * u).ceil();

@@ -85,8 +85,8 @@ class CrtVeil {
       const ui.Offset(0, 1),
       <ui.Color>[
         ink.phosphor.withValues(alpha: 0),
-        ink.phosphor.withValues(alpha: 0.035),
-        ink.hot.withValues(alpha: 0.075),
+        ink.phosphor.withValues(alpha: 0.025),
+        ink.hot.withValues(alpha: 0.06),
         const ui.Color(0x14000000),
         const ui.Color(0x00000000),
       ],

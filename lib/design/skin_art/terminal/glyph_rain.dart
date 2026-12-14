@@ -26,7 +26,7 @@ class TermBackdrop {
 
   final int seed;
   final TermInk ink;
-  // 1 is about one live column per 50 pt of width.
+  // 1 is about one column per 30 pt of width, each resting between drops.
   final double density;
 
   ui.Size? _size;
@@ -35,6 +35,7 @@ class TermBackdrop {
   late Float32List _src;
   late Int32List _colors;
   final ui.Paint _bloom = ui.Paint();
+  final ui.Paint _tube = ui.Paint();
   final ui.Paint _atlasPaint = ui.Paint()..filterQuality = ui.FilterQuality.low;
 
   void _prepare(ui.Size size) {
@@ -44,7 +45,7 @@ class TermBackdrop {
     _size = size;
     _columns.clear();
     final math.Random rnd = math.Random(seed);
-    final int count = (size.width / 50 * density).round().clamp(3, 64);
+    final int count = (size.width / 30 * density).round().clamp(3, 64);
     int sprites = 0;
     for (int i = 0; i < count; i++) {
       final double depth = rnd.nextDouble();
@@ -67,6 +68,7 @@ class TermBackdrop {
     _xf = Float32List(sprites * 4);
     _src = Float32List(sprites * 4);
     _colors = Int32List(sprites);
+    _tube.color = ink.tube;
     _bloom.shader = ui.Gradient.radial(
       ui.Offset(size.width * 0.5, size.height * 0.38),
       size.longestSide * 0.7,
@@ -87,7 +89,7 @@ class TermBackdrop {
   }) {
     _prepare(size);
     final ui.Rect all = ui.Offset.zero & size;
-    canvas.drawRect(all, ui.Paint()..color = ink.tube);
+    canvas.drawRect(all, _tube);
     canvas.drawRect(all, _bloom);
     if (opacity <= 0) {
       return;
@@ -106,7 +108,7 @@ class TermBackdrop {
       final int drop = (pos / cycle).floor();
       final int head = (pos - drop * cycle).floor();
       final double scale = GlyphRom.scaleFor(col.cell);
-      final double peak = (0.1 + 0.16 * col.depth) * opacity;
+      final double peak = (0.12 + 0.2 * col.depth) * opacity;
       for (int k = 0; k <= col.trail; k++) {
         final int row = head - k;
         if (row < 0 || row >= rows) {
@@ -143,11 +145,14 @@ class TermBackdrop {
     if (n == 0) {
       return;
     }
+    // Sprites past n this frame draw nothing: zero scale, no colour.
+    _xf.fillRange(n * 4, _xf.length, 0);
+    _colors.fillRange(n, _colors.length, 0);
     canvas.drawRawAtlas(
       atlas,
-      Float32List.sublistView(_xf, 0, n * 4),
-      Float32List.sublistView(_src, 0, n * 4),
-      Int32List.sublistView(_colors, 0, n),
+      _xf,
+      _src,
+      _colors,
       ui.BlendMode.modulate,
       null,
       _atlasPaint,
