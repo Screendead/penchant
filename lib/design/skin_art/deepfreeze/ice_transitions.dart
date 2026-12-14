@@ -16,15 +16,15 @@ class FrostSheet {
         Offset.zero & size,
         seed: seed,
         reach: size.shortestSide * 0.42,
-        spacing: 34,
+        spacing: 44,
         width: 1.6,
-        maxSegments: 14000,
+        maxSegments: 7000,
       ),
       _plumes = FrostGeometry.ferns(
         _plumeOrigins(size, seed),
         seed: seed ^ 0x77,
         width: 1.4,
-        maxSegments: 6000,
+        maxSegments: 3000,
         curl: 0.8,
       ),
       _grain = FrostGrain(Offset.zero & size, seed: seed, density: 1.1);
@@ -72,6 +72,26 @@ class FrostSheet {
     pic.dispose();
     return img;
   }();
+
+  // The same, off the UI thread: transitions use the picture until it lands.
+  Future<void> rasterizeLater(IceTones t, double pixelRatio) async {
+    if (_images.containsKey(t.dark) || _pending.contains(t.dark)) return;
+    _pending.add(t.dark);
+    final PictureRecorder rec = PictureRecorder();
+    final Canvas c = Canvas(rec);
+    c.scale(pixelRatio);
+    c.drawPicture(picture(t));
+    final Picture pic = rec.endRecording();
+    final Image img = await pic.toImage(
+      (size.width * pixelRatio).ceil(),
+      (size.height * pixelRatio).ceil(),
+    );
+    pic.dispose();
+    _pending.remove(t.dark);
+    _images[t.dark] = img;
+  }
+
+  final Set<bool> _pending = <bool>{};
 
   Image? imageFor(IceTones t) => _images[t.dark];
 

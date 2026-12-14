@@ -54,20 +54,32 @@ class IceControl {
     bool disabled = false,
     double frost = 1,
     double? seconds,
+    bool dress = false,
+    bool icicles = true,
   }) {
-    icicles?.paint(canvas, tones, growth: frost);
-    slab.paint(
-      canvas,
-      tones,
-      pressed: pressed,
-      disabled: disabled,
-      frost: frost,
-    );
+    if (icicles) this.icicles?.paint(canvas, tones, growth: frost);
+    if (dress) {
+      slab.paintDress(
+        canvas,
+        tones,
+        pressed: pressed,
+        disabled: disabled,
+        frost: frost,
+      );
+    } else {
+      slab.paint(
+        canvas,
+        tones,
+        pressed: pressed,
+        disabled: disabled,
+        frost: frost,
+      );
+    }
     if (seconds == null || disabled) return;
     final double? sh = iceShimmerPhase(seconds, seed);
     if (sh != null) paintIceShimmer(canvas, rrect, tones, sh);
-    final drip = icicles?.dripAt(seconds);
-    if (drip != null) icicles!.paintDrip(canvas, tones, drip);
+    final drip = this.icicles?.dripAt(seconds);
+    if (drip != null) this.icicles!.paintDrip(canvas, tones, drip);
   }
 
   // Whether anything moves at [seconds]: the engine's ticker may sleep while
@@ -133,6 +145,83 @@ class IceLogGem {
     }
     final drip = icicles.dripAt(seconds, period: 13);
     if (drip != null) icicles.paintDrip(canvas, tones, drip);
+  }
+
+  // Over a disc the app draws itself (the Log button's own accent disc and
+  // glyph): the cut as light and shade only, so the glyph stays legible.
+  void paintOverlay(Canvas canvas, IceTones t, {bool pressed = false}) {
+    final int key = 8 | (t.dark ? 1 : 0) | (pressed ? 2 : 0);
+    canvas.drawPicture(
+      _cache[key] ??= () {
+        final PictureRecorder rec = PictureRecorder();
+        _paintOverlay(Canvas(rec), t, pressed);
+        return rec.endRecording();
+      }(),
+    );
+  }
+
+  void _paintOverlay(Canvas canvas, IceTones t, bool pressed) {
+    final Offset c = center;
+    final double r = radius;
+    final double light = pressed ? math.pi / 4 : -math.pi * 3 / 4;
+    final IceRng rng = IceRng(seed);
+    final Paint p = Paint()..isAntiAlias = true;
+    Offset at(double a, double rr) =>
+        c + Offset(math.cos(a), math.sin(a)) * r * rr;
+    void facet(List<Offset> pts, double normal) {
+      final Path f = Path()..addPolygon(pts, true);
+      final double lit = math.cos(normal - light) * 0.8 + rng.signed() * 0.25;
+      p.color = lit > 0
+          ? iceAlpha(t.glint, 0.24 * lit)
+          : iceAlpha(const Color(0xFF02101C), -0.2 * lit);
+      canvas.drawPath(f, p);
+    }
+
+    const int n = 8;
+    const double step = math.pi * 2 / n;
+    const double a0 = -math.pi / 2;
+    for (int i = 0; i < n; i++) {
+      final double a = a0 + i * step, b = a + step, m = a + step / 2;
+      facet(<Offset>[at(a, 0.5), at(b, 0.5), at(m, 0.8)], m);
+      facet(<Offset>[
+        at(a, 0.5),
+        at(a - step / 2, 0.8),
+        at(a, 1.0),
+        at(m, 0.8),
+      ], a);
+      facet(<Offset>[at(m, 0.8), at(a, 1.0), at(m, 1.02)], m - 0.2);
+      facet(<Offset>[at(m, 0.8), at(m, 1.02), at(b, 1.0)], m + 0.2);
+    }
+    final Paint s = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7
+      ..color = iceAlpha(t.glint, 0.3);
+    for (int i = 0; i < n; i++) {
+      final double a = a0 + i * step, m = a + step / 2;
+      canvas.drawLine(at(a, 0.5), at(a + step, 0.5), s);
+      canvas.drawLine(at(a, 0.5), at(m, 0.8), s);
+      canvas.drawLine(at(a + step, 0.5), at(m, 0.8), s);
+      canvas.drawLine(at(m, 0.8), at(a, 1), s);
+      canvas.drawLine(at(m, 0.8), at(a + step, 1), s);
+    }
+    s
+      ..strokeWidth = 1.2
+      ..shader = Gradient.linear(at(light, 1), at(light + math.pi, 1), <Color>[
+        iceAlpha(t.glint, 0.95),
+        iceAlpha(t.glint, 0),
+      ]);
+    canvas.drawCircle(c, r - 0.8, s);
+    s
+      ..shader = null
+      ..strokeWidth = 1
+      ..color = iceAlpha(t.edgeShade, 1.2);
+    canvas.drawCircle(c, r + 0.3, s);
+    paintIceStar(
+      canvas,
+      at(light + 0.4, 0.66),
+      r * 0.2,
+      Paint()..color = iceAlpha(t.glint, pressed ? 0.4 : 0.95),
+    );
   }
 
   void dispose() {
@@ -254,9 +343,7 @@ class IceLogGem {
       ..color = iceAlpha(t.glint, pressed ? 0.4 : 0.95)
       ..strokeWidth = 1
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(g - Offset(r * 0.16, 0), g + Offset(r * 0.16, 0), gp);
-    canvas.drawLine(g - Offset(0, r * 0.16), g + Offset(0, r * 0.16), gp);
-    canvas.drawCircle(g, 1.4, gp);
+    paintIceStar(canvas, g, r * 0.2, gp);
   }
 }
 

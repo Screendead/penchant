@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/painting.dart' show EdgeInsets;
+
 import 'frost.dart';
 import 'ice_kit.dart';
 
@@ -16,7 +18,7 @@ class IceBackdrop {
     _far = Float32List(n * 2);
     _mid = Float32List(n * 2);
     _near = Float32List(n * 12);
-    _glints = Float32List(n * 8);
+    _stars = IceStarField(math.max(8, n ~/ 3));
     _cols = (size.width / 6).ceil() + 2;
     _mesh = Float32List(_cols * 8);
     _meshColors = Int32List(_cols * 4);
@@ -42,7 +44,8 @@ class IceBackdrop {
   // rate, layer (0 far, 1 mid, 2 near).
   static const int _stride = 8;
   final Float32List _dust;
-  late final Float32List _far, _mid, _near, _glints, _mesh;
+  late final Float32List _far, _mid, _near, _mesh;
+  late final IceStarField _stars;
   late final Int32List _meshColors;
   late final Uint16List _meshIndices;
   late final int _cols;
@@ -95,7 +98,8 @@ class IceBackdrop {
     final double w = size.width, h = size.height;
     final int n = _dust.length ~/ _stride;
     const double off = -1e4;
-    int fi = 0, mi = 0, ni = 0, gi = 0;
+    int fi = 0, mi = 0, ni = 0;
+    _stars.begin();
     for (int i = 0; i < n; i++) {
       final int o = i * _stride;
       final int layer = _dust[o + 7].toInt();
@@ -132,15 +136,7 @@ class IceBackdrop {
         }
       }
       if (layer > 0 && g > 0.15) {
-        final double l = (layer == 2 ? 9 : 5) * g;
-        _glints[gi++] = x - l;
-        _glints[gi++] = y;
-        _glints[gi++] = x + l;
-        _glints[gi++] = y;
-        _glints[gi++] = x;
-        _glints[gi++] = y - l * 1.3;
-        _glints[gi++] = x;
-        _glints[gi++] = y + l * 1.3;
+        _stars.add(x, y, (layer == 2 ? 7 : 4.5) * g);
       }
     }
     // Unused slots are parked off screen, so the lists never reallocate.
@@ -152,9 +148,6 @@ class IceBackdrop {
     }
     for (int i = ni; i < _near.length; i++) {
       _near[i] = off;
-    }
-    for (int i = gi; i < _glints.length; i++) {
-      _glints[i] = off;
     }
     final Paint p = Paint()
       ..strokeCap = StrokeCap.round
@@ -172,17 +165,10 @@ class IceBackdrop {
       ..strokeWidth = 0.9
       ..color = iceAlpha(dot, t.dark ? 0.75 : 0.7);
     canvas.drawRawPoints(PointMode.lines, _near, p);
-    if (!t.dark) {
-      p
-        ..strokeWidth = 2.2
-        ..color = iceAlpha(t.dustShade, 0.35);
-      canvas.drawRawPoints(PointMode.lines, _glints, p);
-    }
     p
-      ..strokeWidth = 1
       ..blendMode = t.dark ? BlendMode.plus : BlendMode.srcOver
-      ..color = iceAlpha(t.glint, t.dark ? 0.95 : 1);
-    canvas.drawRawPoints(PointMode.lines, _glints, p);
+      ..color = t.dark ? iceAlpha(t.glint, 0.95) : iceAlpha(t.dustShade, 1.4);
+    _stars.draw(canvas, p);
   }
 
   // Two curtains along wandering baselines in the upper third. Each is a
@@ -256,68 +242,77 @@ class IceBackdrop {
       (c.b * 255).round();
 }
 
-// The breath of frost at the screen's edges: a pale gradient in from every
-// side and frost grown in from the corners and along the edges. Static; one
-// Picture per size and brightness.
+// The breath of frost at the screen's edges, kept to where nothing sits: the
+// status bar's strip, the home indicator's, and a few points down each side.
+// A pale gradient in from every side, frost grown along those strips from
+// the corners, and grain. Static; one Picture per size, inset and brightness.
 class IceVeil {
-  IceVeil(this.size, {this.seed = 5})
-    : _corners = FrostGeometry.ferns(
-        _plumes(size, seed),
-        seed: seed,
-        width: 1.3,
-        curl: 0.7,
-      ),
-      _edges = FrostGeometry.edges(
-        Offset.zero & size,
-        seed: seed,
-        reach: 20,
-        spacing: 54,
-        width: 0.8,
-      ),
-      _grain = FrostGrain(Offset.zero & size, seed: seed, density: 0.35);
-
-  final Size size;
-  final int seed;
-
-  // Plumes rising from along both edges near each corner and spreading
-  // round the diagonal, the way frost fans out across a pane.
-  static List<({Offset at, double angle, double length})> _plumes(
-    Size size,
-    int seed,
-  ) {
+  IceVeil(this.size, {this.padding = EdgeInsets.zero, this.seed = 5})
+    : _clear = Rect.fromLTRB(
+        _side,
+        math.max(padding.top, _side + 2),
+        size.width - _side,
+        size.height - math.max(padding.bottom, _side + 2),
+      ) {
+    final Rect all = Offset.zero & size;
+    final Rect clear = _clear;
+    bool inside(double x, double y) =>
+        all.contains(Offset(x, y)) && !clear.contains(Offset(x, y));
     final IceRng r = IceRng(seed ^ 0x7E);
-    final double reach = math.min(size.shortestSide * 0.27, 104);
-    final List<({Offset at, double angle, double length})> out =
+    final List<({Offset at, double angle, double length})> o =
         <({Offset at, double angle, double length})>[];
-    final List<(Offset, Offset, Offset)> corners = <(Offset, Offset, Offset)>[
-      (Offset.zero, const Offset(1, 0), const Offset(0, 1)),
-      (Offset(size.width, 0), const Offset(-1, 0), const Offset(0, 1)),
-      (
-        Offset(size.width, size.height),
-        const Offset(-1, 0),
-        const Offset(0, -1),
-      ),
-      (Offset(0, size.height), const Offset(1, 0), const Offset(0, -1)),
-    ];
-    for (final (Offset c, Offset ux, Offset uy) in corners) {
-      final double diag = math.atan2(uy.dy, ux.dx);
-      for (int k = 0; k < 4; k++) {
-        final bool alongX = k.isEven;
-        final double d = r.range(4, reach * 0.45);
-        out.add((
-          at: c + (alongX ? ux : uy) * d,
-          angle:
-              diag + (alongX ? 1 : -1) * r.range(0.15, 0.6) * (ux.dx * uy.dy),
-          length: reach * r.range(0.5, 1) * (1 - d / reach * 0.6),
+    // Along the top and bottom strips from each corner, and down the sides.
+    final double along = math.min(size.width * 0.42, 170);
+    for (final (Offset c, double dx, double dy) in <(Offset, double, double)>[
+      (const Offset(1, 1), 1, 1),
+      (Offset(size.width - 1, 1), -1, 1),
+      (Offset(size.width - 1, size.height - 1), -1, -1),
+      (Offset(1, size.height - 1), 1, -1),
+    ]) {
+      final double strip = dy > 0 ? clear.top : size.height - clear.bottom;
+      for (int k = 0; k < 3; k++) {
+        final double tilt = math.atan2(strip * r.range(0.25, 0.6), along);
+        o.add((
+          at: c + Offset(0, dy * r.range(0, strip * 0.5)),
+          angle: math.atan2(dy * math.sin(tilt), dx * math.cos(tilt)),
+          length: along * r.range(0.45, 1),
         ));
       }
+      o.add((
+        at: c,
+        angle: math.atan2(dy * 0.97, dx * 0.24),
+        length: math.min(size.height * 0.25, 160) * r.range(0.6, 1),
+      ));
     }
-    return out;
+    final int sides = (size.height / 90).round();
+    for (int k = 0; k < sides; k++) {
+      final bool left = k.isEven;
+      o.add((
+        at: Offset(left ? 0.5 : size.width - 0.5, size.height * r.next()),
+        angle: (left ? 0 : math.pi) + r.signed() * 1.2,
+        length: r.range(10, 26),
+      ));
+    }
+    _frost = FrostGeometry.ferns(
+      o,
+      seed: seed,
+      width: 1.1,
+      curl: 0.4,
+      inside: inside,
+      maxSegments: 5000,
+    );
+    _grain = FrostGrain(all, seed: seed, density: 0.5);
   }
 
-  final FrostGeometry _corners;
-  final FrostGeometry _edges;
-  final FrostGrain _grain;
+  static const double _side = 7;
+
+  final Size size;
+  final EdgeInsets padding;
+  final int seed;
+  // The part of the window where content sits: no frost here.
+  final Rect _clear;
+  late final FrostGeometry _frost;
+  late final FrostGrain _grain;
   final Map<bool, Picture> _cache = <bool, Picture>{};
 
   void paint(Canvas canvas, IceTones t) {
@@ -339,11 +334,12 @@ class IceVeil {
 
   void _paint(Canvas canvas, IceTones t) {
     final double w = size.width, h = size.height;
-    final double d = math.min(44, size.shortestSide * 0.1);
+    final Rect c = _clear;
     final Color v = t.veil;
     final double a = t.dark ? 0.16 : 0.55;
     final Paint p = Paint();
     void strip(Rect r, Offset from, Offset to) {
+      if (r.isEmpty) return;
       p.shader = Gradient.linear(from, to, <Color>[
         iceAlpha(v, a),
         iceAlpha(v, 0),
@@ -351,35 +347,36 @@ class IceVeil {
       canvas.drawRect(r, p);
     }
 
-    strip(Rect.fromLTWH(0, 0, w, d), Offset.zero, Offset(0, d));
-    strip(Rect.fromLTWH(0, h - d, w, d), Offset(0, h), Offset(0, h - d));
-    strip(Rect.fromLTWH(0, 0, d, h), Offset.zero, Offset(d, 0));
-    strip(Rect.fromLTWH(w - d, 0, d, h), Offset(w, 0), Offset(w - d, 0));
+    strip(Rect.fromLTWH(0, 0, w, c.top), Offset.zero, Offset(0, c.top));
+    strip(Rect.fromLTRB(0, c.bottom, w, h), Offset(0, h), Offset(0, c.bottom));
+    strip(
+      Rect.fromLTWH(0, 0, c.left + 6, h),
+      Offset.zero,
+      Offset(c.left + 6, 0),
+    );
+    strip(
+      Rect.fromLTRB(c.right - 6, 0, w, h),
+      Offset(w, 0),
+      Offset(c.right - 6, 0),
+    );
     p.shader = null;
 
-    // Grain only near the edges.
     canvas.save();
     canvas.clipPath(
       Path()
         ..fillType = PathFillType.evenOdd
         ..addRect(Offset.zero & size)
-        ..addRRect(
-          RRect.fromRectAndRadius(
-            (Offset.zero & size).deflate(d * 0.9),
-            Radius.circular(d * 2),
-          ),
-        ),
+        ..addRect(c),
     );
     _grain.paint(canvas, t.dark ? t.speck : t.dustShade, opacity: 0.8);
     canvas.restore();
 
-    final Color core = t.dark
-        ? iceAlpha(t.frost, 0.42)
-        : iceAlpha(t.frost, 0.9);
-    final Color shade = t.dark
-        ? iceAlpha(t.frostShade, 0.6)
-        : iceAlpha(t.frostShade, 0.55);
-    _edges.paint(canvas, 1, core: core, shade: shade);
-    _corners.paint(canvas, 1, core: core, shade: shade, shadeWidth: 2.4);
+    _frost.paint(
+      canvas,
+      1,
+      core: t.dark ? iceAlpha(t.frost, 0.5) : iceAlpha(t.frost, 0.95),
+      shade: iceAlpha(t.frostShade, t.dark ? 0.7 : 0.6),
+      shadeWidth: 2.4,
+    );
   }
 }

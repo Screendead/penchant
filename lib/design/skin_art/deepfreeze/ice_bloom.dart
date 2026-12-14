@@ -164,9 +164,7 @@ class IceBloom {
         final double a = spin - math.pi / 2 + k * math.pi / 3;
         final Offset tip =
             c + Offset(math.cos(a), math.sin(a)) * radius * scale;
-        final double l = 4 + 6 * flash;
-        canvas.drawLine(tip - Offset(l, 0), tip + Offset(l, 0), g);
-        canvas.drawLine(tip - Offset(0, l), tip + Offset(0, l), g);
+        paintIceStar(canvas, tip, 4 + 7 * flash, g);
       }
       canvas.drawCircle(c, 2 + 3 * flash, g);
     }

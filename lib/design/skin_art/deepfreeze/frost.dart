@@ -29,8 +29,9 @@ class FrostGeometry {
     double width = 1.4,
     int maxSegments = 2400,
     double curl = 0.5,
+    bool Function(double x, double y)? inside,
   }) {
-    final _Builder b = _Builder(maxSegments, IceRng(seed));
+    final _Builder b = _Builder(maxSegments, IceRng(seed), inside);
     double longest = 1;
     for (final o in origins) {
       longest = math.max(longest, o.length);
@@ -50,6 +51,90 @@ class FrostGeometry {
       );
     }
     return FrostGeometry._(b.seg, b.n);
+  }
+
+  // Frost that keeps to a band [band] wide inside the edge of [shape]:
+  // plumes from each corner run along the edges, and a large surface gets
+  // more along its sides. Nothing grows into the middle, where content sits.
+  factory FrostGeometry.band(
+    RRect shape, {
+    required int seed,
+    required double band,
+    double width = 1.1,
+    double density = 1,
+    int corners = 0xF,
+  }) {
+    final IceRng r = IceRng(seed ^ 0xBA);
+    final RRect inner = shape.deflate(band);
+    final RRect outer = shape.inflate(0.5);
+    bool inside(double x, double y) {
+      final Offset o = Offset(x, y);
+      return outer.contains(o) && (inner.isEmpty || !inner.contains(o));
+    }
+
+    final Rect b = shape.outerRect;
+    final List<({Offset at, double angle, double length})> o =
+        <({Offset at, double angle, double length})>[];
+    // Corners: a plume along each edge leaving the corner, tilted a little
+    // inward so its barbs feather into the band.
+    final double cr = math.max(shape.tlRadiusX, 2) * 0.45;
+    final List<(Offset, double, double)> cs = <(Offset, double, double)>[
+      (b.topLeft + Offset(cr, cr), 0, math.pi / 2),
+      (b.topRight + Offset(-cr, cr), math.pi, math.pi / 2),
+      (b.bottomRight + Offset(-cr, -cr), math.pi, -math.pi / 2),
+      (b.bottomLeft + Offset(cr, -cr), 0, -math.pi / 2),
+    ];
+    final double reach = math.min(b.shortestSide, 160) * 0.9;
+    // Heading along an edge ([dx], [dy] a unit axis), tilted [tilt] towards
+    // the inside ([ix], [iy]).
+    double heading(double dx, double dy, double ix, double iy, double tilt) =>
+        math.atan2(
+          dy * math.cos(tilt) + iy * math.sin(tilt),
+          dx * math.cos(tilt) + ix * math.sin(tilt),
+        );
+    for (int i = 0; i < 4; i++) {
+      if (corners & (1 << i) == 0) continue;
+      final (Offset c, double h, double v) = cs[i];
+      final double ix = h == 0 ? 1 : -1, iy = v > 0 ? 1 : -1;
+      o.add((
+        at: c,
+        angle: heading(ix, 0, 0, iy, r.range(0.12, 0.3)),
+        length: reach * r.range(0.5, 0.9),
+      ));
+      o.add((
+        at: c,
+        angle: heading(0, iy, ix, 0, r.range(0.12, 0.3)),
+        length: reach * r.range(0.35, 0.7),
+      ));
+    }
+    // Along the long sides of a large surface.
+    final double perimeter = 2 * (b.width + b.height);
+    final int extra = ((perimeter / 140) * density).floor();
+    for (int k = 0; k < extra; k++) {
+      final bool top = r.chance(0.6);
+      final Offset at = Offset(
+        b.left + b.width * (0.15 + 0.7 * r.next()),
+        top ? b.top + 1.5 : b.bottom - 1.5,
+      );
+      o.add((
+        at: at,
+        angle: heading(
+          r.chance(0.5) ? 1 : -1,
+          0,
+          0,
+          top ? 1 : -1,
+          r.range(0.15, 0.4),
+        ),
+        length: math.min(b.width * 0.3, 70) * r.range(0.5, 1),
+      ));
+    }
+    return FrostGeometry.ferns(
+      o,
+      seed: seed,
+      width: width,
+      curl: 0.25,
+      inside: inside,
+    );
   }
 
   // Ferns reaching in from the corners of [rect], [reach] long at most.
@@ -174,10 +259,13 @@ class FrostGeometry {
 }
 
 class _Builder {
-  _Builder(this.max, this.rng) : seg = Float32List(max * FrostGeometry._stride);
+  _Builder(this.max, this.rng, [this.inside])
+    : seg = Float32List(max * FrostGeometry._stride);
 
   final int max;
   final IceRng rng;
+  // Where frost may grow; a stem stops where it would leave.
+  final bool Function(double x, double y)? inside;
   final Float32List seg;
   int n = 0;
 
@@ -228,6 +316,7 @@ class _Builder {
       final double ny = cy + math.sin(a) * step;
       final double nb = b + step * birthPerPx;
       final double w = width * (1 - 0.7 * f);
+      if (inside != null && !inside!(nx, ny)) return;
       add(cx, cy, nx, ny, b, nb, w);
       if (k > 0 || depth < 3) {
         final double remain = length * (1 - f);

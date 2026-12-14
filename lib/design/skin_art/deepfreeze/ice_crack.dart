@@ -337,9 +337,12 @@ class IceShard {
         ..strokeWidth = 1
         ..strokeCap = StrokeCap.round
         ..blendMode = t.dark ? BlendMode.plus : BlendMode.srcOver;
-      final double l = 3 + size * 0.25;
-      canvas.drawLine(Offset(x - l, y), Offset(x + l, y), gp);
-      canvas.drawLine(Offset(x, y - l * 1.2), Offset(x, y + l * 1.2), gp);
+      paintIceStar(
+        canvas,
+        Offset(x, y),
+        3 + size * 0.3,
+        gp..style = PaintingStyle.fill,
+      );
     }
   }
 }

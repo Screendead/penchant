@@ -31,25 +31,26 @@ enum IceSlabStyle {
 // state, so a slab at rest costs one drawPicture.
 class IceSlab {
   IceSlab(this.rrect, {required this.style, required this.seed})
-    : _ferns = FrostGeometry.corners(
-        rrect.outerRect,
+    : _ferns = FrostGeometry.band(
+        rrect,
         seed: seed,
-        reach: _reach(rrect, style),
+        band: bandFor(rrect, style),
         width: style == IceSlabStyle.card || style == IceSlabStyle.sheet
-            ? 1.25
+            ? 1.2
             : 1.0,
         corners: style == IceSlabStyle.sheet ? 0x3 : 0xF,
-        // Start inside the rounded corner, so no fern runs along the edge
-        // outside the clip.
-        inset: rrect.tlRadiusX * 0.42,
-        perCorner: style == IceSlabStyle.card || style == IceSlabStyle.sheet
-            ? 3
-            : 2,
+        density: style == IceSlabStyle.card || style == IceSlabStyle.sheet
+            ? 1.4
+            : 0.6,
       ),
+      _band = Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRRect(rrect)
+        ..addRRect(rrect.deflate(bandFor(rrect, style))),
       _grain = FrostGrain(
         rrect.outerRect.deflate(1),
         seed: seed,
-        density: style == IceSlabStyle.filled ? 0.5 : 1,
+        density: style == IceSlabStyle.filled ? 0.5 : 1.6,
       ),
       _bubbles = _makeBubbles(rrect, seed, style);
 
@@ -57,17 +58,21 @@ class IceSlab {
   final IceSlabStyle style;
   final int seed;
   final FrostGeometry _ferns;
+  // Where frost may lie: a band inside the edge, clear of the content.
+  final Path _band;
   final FrostGrain _grain;
   final Float32List _bubbles;
   final Map<int, Picture> _cache = <int, Picture>{};
 
-  static double _reach(RRect r, IceSlabStyle s) {
+  // How far in from the edge frost may grow: inside the padding a control
+  // keeps round its content.
+  static double bandFor(RRect r, IceSlabStyle s) {
     final double m = math.min(r.width, r.height);
     return switch (s) {
-      IceSlabStyle.card || IceSlabStyle.sheet => math.min(50, m * 0.5),
-      IceSlabStyle.bar => math.min(34, m * 0.7),
-      IceSlabStyle.coin || IceSlabStyle.bead => m * 0.32,
-      _ => math.min(30, m * 0.55),
+      IceSlabStyle.card || IceSlabStyle.sheet => math.min(13, m * 0.2),
+      IceSlabStyle.bar => math.min(9, m * 0.2),
+      IceSlabStyle.coin || IceSlabStyle.bead => m * 0.18,
+      _ => math.min(8, m * 0.18),
     };
   }
 
@@ -113,21 +118,41 @@ class IceSlab {
     bool pressed = false,
     bool disabled = false,
     double frost = 1,
-  }) {
+  }) => _paintCached(canvas, tones, pressed, disabled, frost, false);
+
+  // Only what goes over a component that draws its own body: the edges, the
+  // caustic and the frost in its band. Nothing over the content but light.
+  void paintDress(
+    Canvas canvas,
+    IceTones tones, {
+    bool pressed = false,
+    bool disabled = false,
+    double frost = 1,
+  }) => _paintCached(canvas, tones, pressed, disabled, frost, true);
+
+  void _paintCached(
+    Canvas canvas,
+    IceTones tones,
+    bool pressed,
+    bool disabled,
+    double frost,
+    bool dress,
+  ) {
     if (frost >= 1) {
       final int key =
-          (tones.dark ? 1 : 0) | (pressed ? 2 : 0) | (disabled ? 4 : 0);
-      final Picture pic = _cache[key] ??= _record(tones, pressed, disabled);
+          (tones.dark ? 1 : 0) |
+          (pressed ? 2 : 0) |
+          (disabled ? 4 : 0) |
+          (dress ? 8 : 0);
+      final Picture pic = _cache[key] ??= () {
+        final PictureRecorder rec = PictureRecorder();
+        _paint(Canvas(rec), tones, pressed, disabled, 1, dress);
+        return rec.endRecording();
+      }();
       canvas.drawPicture(pic);
       return;
     }
-    _paint(canvas, tones, pressed, disabled, frost);
-  }
-
-  Picture _record(IceTones tones, bool pressed, bool disabled) {
-    final PictureRecorder rec = PictureRecorder();
-    _paint(Canvas(rec), tones, pressed, disabled, 1);
-    return rec.endRecording();
+    _paint(canvas, tones, pressed, disabled, frost, dress);
   }
 
   void dispose() {
@@ -142,8 +167,9 @@ class IceSlab {
     IceTones t,
     bool pressed,
     bool disabled,
-    double frost,
-  ) {
+    double frost, [
+    bool dress = false,
+  ]) {
     final RRect r = rrect;
     final Rect b = r.outerRect;
     final bool quiet = style == IceSlabStyle.quiet;
@@ -151,7 +177,7 @@ class IceSlab {
     final Paint p = Paint()..isAntiAlias = true;
 
     // Shadow: stacked, widening rims, no blur.
-    if (!quiet && style != IceSlabStyle.outlined) {
+    if (!dress && !quiet && style != IceSlabStyle.outlined) {
       final double lift = style == IceSlabStyle.bar
           ? 6
           : (style == IceSlabStyle.card || style == IceSlabStyle.sheet)
@@ -179,8 +205,70 @@ class IceSlab {
     // A paint's colour scales its shader's alpha: opaque for the shaders.
     p.color = const Color(0xFF000000);
 
-    // Body.
     final bool deep = style == IceSlabStyle.filled;
+    if (!dress) _body(canvas, p, t, b, deep, quiet, pressed, disabled);
+
+    // Frost: grain in the band inside the edge, ferns along it.
+    canvas.save();
+    if (!disabled || dress) canvas.clipPath(_band);
+    final double grain = disabled
+        ? 1
+        : deep
+        ? 0.35
+        : quiet
+        ? 0.9
+        : (t.dark ? 0.5 : 0.65);
+    _grain.paint(
+      canvas,
+      deep ? iceAlpha(t.glint, 0.6) : t.speck,
+      opacity: grain * math.min(1, frost * 1.4),
+    );
+    canvas.restore();
+    if (!quiet) {
+      final double g = iceEaseOut(frost);
+      _ferns.paint(
+        canvas,
+        g,
+        core: deep
+            ? iceAlpha(t.glint, 0.75)
+            : disabled
+            ? iceAlpha(t.frost, 1)
+            : t.frost,
+        shade: deep ? iceAlpha(t.deepBottom, 0.6) : t.frostShade,
+        shadeWidth: t.dark ? 3 : 2,
+      );
+    }
+
+    if (style == IceSlabStyle.coin) _coinFacets(canvas, t, pressed);
+
+    // Pressed: the face sinks, a shadow under the top edge.
+    if (pressed && !quiet && !dress) {
+      p.color = const Color(0xFF000000);
+      p.shader = Gradient.linear(
+        b.topCenter,
+        Offset(b.center.dx, b.top + math.min(14, b.height * 0.4)),
+        <Color>[iceAlpha(t.shadow, t.dark ? 0.9 : 1.4), iceAlpha(t.shadow, 0)],
+      );
+      canvas.drawRect(b, p);
+      p.shader = null;
+    }
+    canvas.restore();
+
+    if (quiet) return;
+    _edges(canvas, t, pressed, disabled);
+  }
+
+  void _body(
+    Canvas canvas,
+    Paint p,
+    IceTones t,
+    Rect b,
+    bool deep,
+    bool quiet,
+    bool pressed,
+    bool disabled,
+  ) {
+    // Body.
     final (Color top, Color bottom) = disabled
         ? (t.milk, t.milk)
         : deep
@@ -271,52 +359,6 @@ class IceSlab {
         canvas.drawCircle(c + Offset(-rad * 0.35, -rad * 0.35), rad * 0.3, p);
       }
     }
-
-    // Frost: grain over the slab, ferns in from the corners.
-    final double grain = disabled
-        ? 1
-        : deep
-        ? 0.35
-        : quiet
-        ? 0.9
-        : (t.dark ? 0.45 : 0.6);
-    _grain.paint(
-      canvas,
-      deep ? iceAlpha(t.glint, 0.6) : t.speck,
-      opacity: grain * math.min(1, frost * 1.4),
-    );
-    if (!quiet) {
-      final double g = iceEaseOut(frost);
-      _ferns.paint(
-        canvas,
-        g,
-        core: deep
-            ? iceAlpha(t.glint, 0.75)
-            : disabled
-            ? iceAlpha(t.frost, 1)
-            : t.frost,
-        shade: deep ? iceAlpha(t.deepBottom, 0.6) : t.frostShade,
-        shadeWidth: t.dark ? 3 : 2,
-      );
-    }
-
-    if (style == IceSlabStyle.coin) _coinFacets(canvas, t, pressed);
-
-    // Pressed: the face sinks, a shadow under the top edge.
-    if (pressed && !quiet) {
-      p.color = const Color(0xFF000000);
-      p.shader = Gradient.linear(
-        b.topCenter,
-        Offset(b.center.dx, b.top + math.min(14, b.height * 0.4)),
-        <Color>[iceAlpha(t.shadow, t.dark ? 0.9 : 1.4), iceAlpha(t.shadow, 0)],
-      );
-      canvas.drawRect(b, p);
-      p.shader = null;
-    }
-    canvas.restore();
-
-    if (quiet) return;
-    _edges(canvas, t, pressed, disabled);
   }
 
   void _edges(Canvas canvas, IceTones t, bool pressed, bool disabled) {

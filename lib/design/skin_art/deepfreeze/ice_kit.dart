@@ -242,3 +242,71 @@ class IceFront {
     return path;
   }
 }
+
+// A four-point star, long up and down: a glint off ice. Never a plus sign,
+// which would read as the app's own "+" glyph.
+final Path _unitStar = () {
+  const double w = 0.16, h = 0.62;
+  return Path()
+    ..moveTo(0, -1)
+    ..lineTo(w, -w)
+    ..lineTo(h, 0)
+    ..lineTo(w, w)
+    ..lineTo(0, 1)
+    ..lineTo(-w, w)
+    ..lineTo(-h, 0)
+    ..lineTo(-w, -w)
+    ..close();
+}();
+
+void paintIceStar(Canvas canvas, Offset c, double radius, Paint paint) {
+  if (radius <= 0.2) return;
+  canvas.save();
+  canvas.translate(c.dx, c.dy);
+  canvas.scale(radius);
+  canvas.drawPath(_unitStar, paint);
+  canvas.restore();
+}
+
+// Many twinkling stars in one draw: each is four thin triangles in a
+// preallocated mesh, moved every frame without allocating lists.
+class IceStarField {
+  IceStarField(this.capacity) : _pos = Float32List(capacity * 24);
+
+  final int capacity;
+  final Float32List _pos;
+  int _n = 0;
+
+  void begin() => _n = 0;
+
+  void add(double x, double y, double radius) {
+    if (_n >= capacity || radius <= 0.2) return;
+    final int o = _n * 24;
+    final double w = radius * 0.16, h = radius * 0.62;
+    // Up, right, down, left: each ray a thin triangle from the centre.
+    for (int k = 0; k < 4; k++) {
+      final double tx = k == 1 ? h : (k == 3 ? -h : 0);
+      final double ty = k == 0 ? -radius : (k == 2 ? radius : 0);
+      // The ray's base runs across it.
+      final double bx = ty == 0 ? 0 : w, by = ty == 0 ? w : 0;
+      final int q = o + k * 6;
+      _pos[q] = x - bx;
+      _pos[q + 1] = y - by;
+      _pos[q + 2] = x + bx;
+      _pos[q + 3] = y + by;
+      _pos[q + 4] = x + tx;
+      _pos[q + 5] = y + ty;
+    }
+    _n++;
+  }
+
+  void draw(Canvas canvas, Paint paint) {
+    if (_n == 0) return;
+    for (int i = _n * 24; i < _pos.length; i++) {
+      _pos[i] = -1e4;
+    }
+    final Vertices v = Vertices.raw(VertexMode.triangles, _pos);
+    canvas.drawVertices(v, BlendMode.srcOver, paint);
+    v.dispose();
+  }
+}
