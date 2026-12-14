@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/train/ui/train_scaffold.dart';
 
@@ -79,52 +81,60 @@ class _PlaceButton extends StatelessWidget {
       label: waiting > 0 ? '${place.label}, $waiting waiting' : place.label,
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(DialRadius.tile),
-        child: row
-            ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  children: <Widget>[
-                    pill,
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: PlaceRail.maxTextScale,
-                        child: Text(place.label, style: label, maxLines: 1),
-                      ),
-                    ),
-                    if (waiting > 0) badge,
-                  ],
-                ),
-              )
-            : Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: <Widget>[
-                        pill,
-                        if (waiting > 0)
-                          Positioned(right: -2, top: -4, child: badge),
-                      ],
-                    ),
-                    if (!bare) ...<Widget>[
-                      const SizedBox(height: 3),
-                      MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1.3,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
+      child: SkinChrome(
+        part: SkinPart.placeButton,
+        radius: DialRadius.tile,
+        states: <WidgetState>{if (selected) WidgetState.selected},
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(DialRadius.tile),
+          child: row
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      pill,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: PlaceRail.maxTextScale,
                           child: Text(place.label, style: label, maxLines: 1),
                         ),
                       ),
+                      if (waiting > 0) badge,
                     ],
-                  ],
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          pill,
+                          if (waiting > 0)
+                            Positioned(right: -2, top: -4, child: badge),
+                        ],
+                      ),
+                      if (!bare) ...<Widget>[
+                        const SizedBox(height: 3),
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.3,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(place.label, style: label, maxLines: 1),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -146,7 +156,14 @@ class PlaceBar extends StatelessWidget {
   final Widget log;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => SkinChrome(
+    part: SkinPart.placeBar,
+    radius: 0,
+    interactive: false,
+    child: _bar(context),
+  );
+
+  Widget _bar(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       border: Border(top: BorderSide(color: DialColors.of(context).line)),
