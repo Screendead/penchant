@@ -1,0 +1,332 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
+
+import 'lava_crust.dart';
+import 'lava_noise.dart';
+import 'lava_palette.dart';
+
+// Page and place transitions, painted from snapshots of the two screens
+// (as a SnapshotPainter receives them): [scale] is the snapshots' pixels per
+// point. Each is a function of progress t, 0..1. Meshes are reused; a frame
+// is two to four draws.
+
+ui.ImageShader _shaderOf(ui.Image image) => ui.ImageShader(
+  image,
+  TileMode.clamp,
+  TileMode.clamp,
+  Float64List.fromList(<double>[
+    1, 0, 0, 0, //
+    0, 1, 0, 0, //
+    0, 0, 1, 0, //
+    0, 0, 0, 1,
+  ]),
+  filterQuality: FilterQuality.medium,
+);
+
+/// A grid mesh over a screen whose vertices a transition moves and tints.
+class _Mesh {
+  _Mesh(this.nx, this.ny)
+    : pos = Float32List(nx * ny * 2),
+      tex = Float32List(nx * ny * 2),
+      colors = Int32List(nx * ny),
+      idx = _indices(nx, ny);
+
+  final int nx, ny;
+  final Float32List pos, tex;
+  final Int32List colors;
+  final Uint16List idx;
+
+  static Uint16List _indices(int nx, int ny) {
+    final Uint16List out = Uint16List((nx - 1) * (ny - 1) * 6);
+    int k = 0;
+    for (int j = 0; j < ny - 1; j++) {
+      for (int i = 0; i < nx - 1; i++) {
+        final int a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+        out[k++] = a;
+        out[k++] = b;
+        out[k++] = c;
+        out[k++] = b;
+        out[k++] = d;
+        out[k++] = c;
+      }
+    }
+    return out;
+  }
+
+  ui.Vertices vertices({bool withColors = true}) => ui.Vertices.raw(
+    ui.VertexMode.triangles,
+    pos,
+    textureCoordinates: tex,
+    colors: withColors ? colors : null,
+    indices: idx,
+  );
+}
+
+final Paint _plain = Paint()..filterQuality = FilterQuality.medium;
+final Paint _glow = Paint()
+  ..filterQuality = FilterQuality.medium
+  ..colorFilter = const ColorFilter.matrix(LavaHeat.glowMatrix);
+final Paint _glowAdd = Paint()
+  ..filterQuality = FilterQuality.medium
+  ..blendMode = BlendMode.plus
+  ..colorFilter = const ColorFilter.matrix(LavaHeat.glowMatrix);
+
+int _white(double alpha) =>
+    ((lavaClamp01(alpha) * 255).round() << 24) | 0x00FFFFFF;
+
+/// The page transition's halves and the place switch.
+class LavaTransitions {
+  LavaTransitions({this.seed = 0});
+
+  final int seed;
+  final _Mesh _melt = _Mesh(72, 18);
+  final _Mesh _cool = _Mesh(26, 44);
+  final _Mesh _band = _Mesh(48, 2);
+  final Path _lip = Path();
+  final Path _seam = Path();
+  final Path _clip = Path();
+
+  final List<double> _drips = <double>[];
+  double _dripsWidth = 0;
+
+  // How far a column of the old screen has run at x: a broad sag, and a
+  // handful of rounded drips running ahead of it.
+  double _drip(double x, double w) {
+    if (w != _dripsWidth) {
+      _dripsWidth = w;
+      _drips.clear();
+      final LavaRandom r = LavaRandom(seed + 77);
+      final int n = (w / 60).round().clamp(4, 12);
+      for (int i = 0; i < n; i++) {
+        _drips
+          ..add(w * (i + r.range(0.2, 0.8)) / n)
+          ..add(r.range(13, 30))
+          ..add(r.range(0.3, 0.9));
+      }
+    }
+    double d = 0.45 * lavaNoise1(x / 80, seed);
+    for (int i = 0; i < _drips.length; i += 3) {
+      final double u = (x - _drips[i]) / _drips[i + 1];
+      if (u.abs() < 3) d += _drips[i + 2] * math.exp(-u * u);
+    }
+    return d;
+  }
+
+  ui.Image? _imgA, _imgB;
+  ui.ImageShader? _shA, _shB;
+
+  // One shader per snapshot, kept while the transition runs.
+  ui.ImageShader _shader(ui.Image image) {
+    if (identical(image, _imgA)) return _shA!;
+    if (identical(image, _imgB)) return _shB!;
+    _imgB = _imgA;
+    _shB = _shA;
+    _imgA = image;
+    return _shA = _shaderOf(image);
+  }
+
+  /// The y of the old page's running top edge at x, at melt progress [t],
+  /// for a page arriving above it to show only where the old one has gone.
+  double meltLip(double x, double w, double h, double t) {
+    final double run = math.pow(lavaClamp01(t), 1.55).toDouble();
+    return 0.7 * h * (run * 1.25 + run * run * 1.2 * _drip(x, w));
+  }
+
+  /// A page push: the new page cools in underneath while the old one melts
+  /// down off the screen over it.
+  void paintPage(
+    Canvas canvas,
+    Size size,
+    ui.Image from,
+    ui.Image to,
+    double t, {
+    double scale = 1,
+  }) {
+    paintCoolIn(canvas, size, to, lavaClamp01(t * 1.15 - 0.15), scale: scale);
+    paintMeltOut(canvas, size, from, t, scale: scale);
+  }
+
+  /// The old screen melting: columns sag and run, stretching as they fall,
+  /// heating as they go, with a molten lip along the top edge.
+  void paintMeltOut(
+    Canvas canvas,
+    Size size,
+    ui.Image screen,
+    double t, {
+    double scale = 1,
+  }) {
+    if (t >= 1) return;
+    if (t <= 0) {
+      canvas.drawImageRect(
+        screen,
+        Offset.zero & Size(screen.width.toDouble(), screen.height.toDouble()),
+        Offset.zero & size,
+        _plain,
+      );
+      return;
+    }
+    final double w = size.width, h = size.height;
+    final _Mesh m = _melt;
+    final double run = math.pow(t, 1.55).toDouble();
+    final double alpha = 1 - lavaSmoothstep(0.72, 1, t);
+    _lip.reset();
+    for (int i = 0; i < m.nx; i++) {
+      final double x = w * i / (m.nx - 1);
+      // The page sags as one at first; the drips run ahead later.
+      final double d = h * (run * 1.25 + run * run * 1.2 * _drip(x, w));
+      for (int j = 0; j < m.ny; j++) {
+        final double v = j / (m.ny - 1);
+        final double y = h * v;
+        final int o = (j * m.nx + i) * 2;
+        m.pos[o] = x;
+        // The lower part runs faster, so the page stretches as it sags.
+        m.pos[o + 1] = y + d * (0.7 + 0.45 * v);
+        m.tex[o] = x * scale;
+        m.tex[o + 1] = y * scale;
+        // Heat: a band along the running top edge, hotter as it goes.
+        final double heat = lavaClamp01(t * 2.2) * lavaClamp01(1 - v * 3.2);
+        m.colors[j * m.nx + i] = _white(heat * 0.9 * alpha);
+      }
+      final double ly = d * 0.7;
+      if (i == 0) {
+        _lip.moveTo(x, ly);
+      } else {
+        _lip.lineTo(x, ly);
+      }
+    }
+    _plain
+      ..shader = _shader(screen)
+      ..color = Color.fromRGBO(255, 255, 255, alpha);
+    canvas.drawVertices(
+      m.vertices(withColors: false),
+      BlendMode.srcOver,
+      _plain,
+    );
+    _plain
+      ..shader = null
+      ..color = const Color(0xFFFFFFFF);
+    _glowAdd.shader = _shader(screen);
+    canvas.drawVertices(m.vertices(), BlendMode.modulate, _glowAdd);
+    _glowAdd.shader = null;
+    lavaStrokeGlow(canvas, _lip, (0.7 + 0.6 * t) * alpha, 2);
+  }
+
+  /// The new screen arriving red-hot and cooling to itself in patches, the
+  /// coolest first, as a lava flow crusts over.
+  void paintCoolIn(
+    Canvas canvas,
+    Size size,
+    ui.Image screen,
+    double t, {
+    double scale = 1,
+  }) {
+    final Rect src =
+        Offset.zero & Size(screen.width.toDouble(), screen.height.toDouble());
+    if (t >= 1) {
+      canvas.drawImageRect(screen, src, Offset.zero & size, _plain);
+      return;
+    }
+    canvas.drawImageRect(screen, src, Offset.zero & size, _glow);
+    final double w = size.width, h = size.height;
+    final _Mesh m = _cool;
+    final double front = t * 1.3 - 0.15;
+    for (int j = 0; j < m.ny; j++) {
+      for (int i = 0; i < m.nx; i++) {
+        final double x = w * i / (m.nx - 1), y = h * j / (m.ny - 1);
+        final int o = (j * m.nx + i) * 2;
+        m.pos[o] = x;
+        m.pos[o + 1] = y;
+        m.tex[o] = x * scale;
+        m.tex[o + 1] = y * scale;
+        final double n = lavaFbm2(x / 70, y / 70, seed + 9, octaves: 2);
+        m.colors[j * m.nx + i] = _white(
+          lavaSmoothstep(n - 0.14, n + 0.14, front),
+        );
+      }
+    }
+    _plain.shader = _shader(screen);
+    canvas.drawVertices(m.vertices(), BlendMode.modulate, _plain);
+    _plain.shader = null;
+  }
+
+  /// Switching places: a molten seam sweeps across the screen; behind it the
+  /// new place shows, glowing where the seam has just passed and cooled
+  /// further back. [forward] sweeps left to right.
+  void paintPlaceSwitch(
+    Canvas canvas,
+    Size size,
+    ui.Image from,
+    ui.Image to,
+    double t, {
+    bool forward = true,
+    double scale = 1,
+  }) {
+    final double w = size.width, h = size.height;
+    final Rect fromSrc =
+        Offset.zero & Size(from.width.toDouble(), from.height.toDouble());
+    final Rect toSrc =
+        Offset.zero & Size(to.width.toDouble(), to.height.toDouble());
+    if (t >= 1) {
+      canvas.drawImageRect(to, toSrc, Offset.zero & size, _plain);
+      return;
+    }
+    canvas.drawImageRect(from, fromSrc, Offset.zero & size, _plain);
+    if (t <= 0) return;
+    const double margin = 30;
+    final double e = lavaEaseInOut(t);
+    final double sx = forward
+        ? -margin + (w + 2 * margin) * e
+        : w + margin - (w + 2 * margin) * e;
+    double seamX(double y) =>
+        sx +
+        9 * (lavaNoise1(y / 26, seed + 3) - 0.5) +
+        3 * (lavaNoise1(y / 6, seed + 4) - 0.5);
+
+    _seam.reset();
+    _clip.reset();
+    const int steps = 48;
+    _clip.moveTo(forward ? -margin : w + margin, -2);
+    for (int s = 0; s <= steps; s++) {
+      final double y = -2 + (h + 4) * s / steps;
+      final double x = seamX(y);
+      if (s == 0) {
+        _seam.moveTo(x, y);
+      } else {
+        _seam.lineTo(x, y);
+      }
+      _clip.lineTo(x, y);
+    }
+    _clip
+      ..lineTo(forward ? -margin : w + margin, h + 2)
+      ..close();
+
+    canvas.save();
+    canvas.clipPath(_clip);
+    canvas.drawImageRect(to, toSrc, Offset.zero & size, _glow);
+    final _Mesh m = _band;
+    final double cool = w * 0.42;
+    for (int j = 0; j < m.ny; j++) {
+      for (int i = 0; i < m.nx; i++) {
+        final double x = w * i / (m.nx - 1), y = h * j / (m.ny - 1);
+        final int o = (j * m.nx + i) * 2;
+        m.pos[o] = x;
+        m.pos[o + 1] = y;
+        m.tex[o] = x * scale;
+        m.tex[o + 1] = y * scale;
+        final double behind = forward ? sx - x : x - sx;
+        m.colors[j * m.nx + i] = _white(
+          lavaSmoothstep(10, cool, behind) * 0.97 + 0.03 * e,
+        );
+      }
+    }
+    _plain.shader = _shader(to);
+    canvas.drawVertices(m.vertices(), BlendMode.modulate, _plain);
+    _plain.shader = null;
+    canvas.restore();
+
+    lavaStrokeGlow(canvas, _seam, 1.25, 2.6);
+  }
+}
