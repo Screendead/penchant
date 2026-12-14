@@ -60,6 +60,8 @@ class BloomSkin extends Skin {
       _budded.contains(part) ||
       _vined.contains(part) ||
       part == SkinPart.placeButton ||
+      part == SkinPart.textButton ||
+      part == SkinPart.iconButton ||
       part == SkinPart.dial;
 
   // The bud perches on a button's trailing shoulder and blooms to about
@@ -147,6 +149,28 @@ class BloomSkin extends Skin {
       canvas.restore();
       return;
     }
+    if (s.part == SkinPart.textButton) {
+      _paintTextSprig(canvas, s);
+      return;
+    }
+    if (s.part == SkinPart.iconButton) {
+      // Inside its own shape, behind nothing it can spare: only a press
+      // shows, as a blush of light under the finger.
+      if (s.pressed && !s.still) {
+        final Offset at = s.touch ?? s.rect.center;
+        final double rad = s.rect.longestSide * 0.7;
+        canvas.drawCircle(
+          at,
+          rad,
+          Paint()
+            ..shader = ui.Gradient.radial(at, rad, <Color>[
+              _ink.blush.withValues(alpha: 0.7),
+              _ink.blush.withValues(alpha: 0),
+            ]),
+        );
+      }
+      return;
+    }
     if (!_budded.contains(s.part)) return;
     if (s.clipped && s.part != SkinPart.circleButton) return;
     final _Bud b = _budOf(s.part, s.rect);
@@ -186,7 +210,34 @@ class BloomSkin extends Skin {
   @override
   void onPress(SkinPress press, SkinFx fx) {
     final math.Random r = fx.random;
-    if (press.part == SkinPart.placeButton) {
+    if (press.part == SkinPart.textButton) {
+      // The sprig's small bud lets go of three petals.
+      final Rect r = press.rect;
+      final Offset bud = Offset(
+        r.center.dx + math.min(26, r.width * 0.22),
+        r.bottom - 8,
+      );
+      for (int i = 0; i < 4; i++) {
+        fx.emit(
+          kind: _petal,
+          at: bud,
+          velocity: Offset(
+            -50 + fx.random.nextDouble() * 120,
+            -70 - fx.random.nextDouble() * 50,
+          ),
+          size: 7 + fx.random.nextDouble() * 3,
+          life: 2,
+          rotation: fx.random.nextDouble() * 6.28,
+          spin: fx.random.nextDouble() * 4 - 2,
+          gravity: _petalGravity,
+          drag: 3.2,
+          delay: 0.12,
+        );
+      }
+      return;
+    }
+    if (press.part == SkinPart.placeButton ||
+        press.part == SkinPart.iconButton) {
       // A couple of leaves jump from under the finger.
       for (int i = 0; i < 3; i++) {
         fx.emit(
@@ -339,7 +390,7 @@ class BloomSkin extends Skin {
   // Where an entry-saved flower opens: on the Log button's bud when the Log
   // button saved it, else on the saving control's trailing shoulder.
   static Offset? _savedBud(SkinOccasionContext where) {
-    final Rect? source = where.source;
+    final Rect? source = where.source ?? where.logButton;
     if (source == null) return where.at;
     final bool round = (source.width - source.height).abs() < 4;
     return _budOf(
@@ -432,6 +483,96 @@ final BloomVine _wreath = BloomVine.wreath(
   leafSize: 10,
 );
 
+// A text button's sprig: a short wavy stem under its label with two leaves
+// and a bud at the trailing end, all inside the button. Pressed, a sage wash
+// fills the button and the bud opens.
+void _paintTextSprig(Canvas canvas, SkinSurface s) {
+  final Rect r = s.rect;
+  if (r.height < 30) return;
+  final double t = s.sincePress.isInfinite || s.still
+      ? 0
+      : s.sincePress / (BloomPress.duration.inMilliseconds / 1000);
+  if (s.pressed && !s.still) {
+    canvas.drawRRect(
+      s.rrect,
+      BloomPaints.fill..color = s.palette.clear.withValues(alpha: 0.9),
+    );
+  }
+  final double half = math.min(26, r.width * 0.22);
+  final double y = r.bottom - math.min(8, r.height * 0.18);
+  final Offset from = Offset(r.center.dx - half, y + 1);
+  final Offset to = Offset(r.center.dx + half, y);
+  if (s.disabled) return;
+  void sprig(Canvas c, Offset a, Offset b) {
+    final Path stem = Path()
+      ..moveTo(a.dx, a.dy)
+      ..cubicTo(
+        a.dx + (b.dx - a.dx) * 0.33,
+        a.dy + 2.2,
+        a.dx + (b.dx - a.dx) * 0.66,
+        a.dy - 2.2,
+        b.dx,
+        b.dy,
+      );
+    c.drawPath(
+      stem,
+      BloomPaints.stroke
+        ..strokeWidth = 1.1
+        ..color = _ink.stem.withValues(alpha: 0.8),
+    );
+    paintLeaf(
+      c,
+      Offset.lerp(a, b, 0.3)!,
+      -2.5,
+      6,
+      lit: _ink.sage,
+      shaded: _ink.sageDeep,
+    );
+    paintLeaf(
+      c,
+      Offset.lerp(a, b, 0.6)!,
+      -0.6,
+      6,
+      lit: _ink.leafLight,
+      shaded: _ink.leaf,
+      flip: true,
+    );
+  }
+
+  if (t <= 0 || t >= 1) {
+    _rest(canvas, s, 'sprig', (Canvas c, Rect local) {
+      final double ly = local.bottom - math.min(8, local.height * 0.18);
+      final Offset a = Offset(local.center.dx - half, ly + 1);
+      final Offset b = Offset(local.center.dx + half, ly);
+      sprig(c, a, b);
+      paintBlossom(c, b, 3.6, 0, -0.5, _ink);
+    });
+    return;
+  }
+  sprig(canvas, from, to);
+  if (t >= 0.5) {
+    paintBlossom(
+      canvas,
+      to,
+      3.6 * easeOutBack(BloomPress.newGrow(t)),
+      0,
+      -0.5,
+      _ink,
+    );
+    return;
+  }
+  paintBlossom(
+    canvas,
+    to,
+    3.6 * BloomPress.swell(t),
+    BloomPress.open(t),
+    -0.5,
+    _ink,
+    petals: BloomPress.petals(t),
+    centre: BloomPress.centre(t),
+  );
+}
+
 // How far a control's vine has grown. A shape grows in once a day: the
 // first time it shows, it and anything of the same shape shown with it grow
 // together; seen again that day, it is already grown.
@@ -463,7 +604,7 @@ _Bud _budOf(SkinPart part, Rect r) {
   switch (part) {
     case SkinPart.logButton:
       final Offset c = r.center;
-      final double rad = r.shortestSide / 2;
+      final double rad = math.min(r.shortestSide / 2, DialSize.logButton / 2);
       return (
         from: c + polar(-math.pi / 3.1, rad - 1),
         at: c + polar(-math.pi / 4.2, rad + 9),
