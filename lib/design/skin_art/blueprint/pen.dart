@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Brightness;
 
 import 'package:flutter/painting.dart';
 import 'package:tracker/design/tokens.dart';
@@ -394,9 +395,7 @@ TextPainter annotation(
     return hit;
   }
   if (_annotations.length > 400) {
-    for (final TextPainter t in _annotations.values) {
-      t.dispose();
-    }
+    // Dropped, not disposed: a caller may still hold one it was given.
     _annotations.clear();
   }
   final TextPainter tp = TextPainter(
@@ -416,6 +415,47 @@ TextPainter annotation(
   )..layout();
   _annotations[key] = tp;
   return tp;
+}
+
+/// Lettering for a reading that changes every frame (a plotter's
+/// coordinates): laid out fresh and never cached. The caller disposes it.
+TextPainter transientAnnotation(String text, Color color, {double size = 7}) =>
+    TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: DialFonts.mono,
+          fontSize: size,
+          fontWeight: FontWeight.w500,
+          letterSpacing: size * 0.12,
+          color: color,
+          height: 1,
+          fontFeatures: DialFonts.tabular,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+/// One cached value per brightness, made again (and the old one disposed)
+/// when its key changes, so a window resized step by step holds one entry.
+class OnePerBrightness<T> {
+  OnePerBrightness(this._dispose);
+
+  final void Function(T) _dispose;
+  final Map<Brightness, (int, T)> _slots = <Brightness, (int, T)>{};
+
+  T get(Brightness b, int key, T Function() make) {
+    final (int, T)? hit = _slots[b];
+    if (hit != null && hit.$1 == key) {
+      return hit.$2;
+    }
+    if (hit != null) {
+      _dispose(hit.$2);
+    }
+    final T made = make();
+    _slots[b] = (key, made);
+    return made;
+  }
 }
 
 /// [tp] centred on [centre].

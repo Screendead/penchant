@@ -146,7 +146,10 @@ void paintBlueprintPlotter(Canvas c, Size size, double t, BlueprintInk ink) {
   final bool right = x < size.width - 110;
   final String text =
       'X ${x.toStringAsFixed(1).padLeft(5)}  Y ${gy.toStringAsFixed(1).padLeft(5)}';
-  final TextPainter tp = annotation(text, ink.line, size: 7);
+  final TextPainter tp = transientAnnotation(
+    text,
+    ink.line.withValues(alpha: a),
+  );
   final Offset at = Offset(
     right ? x + 18 + tp.width / 2 : x - 18 - tp.width / 2,
     gy - 17,
@@ -159,7 +162,8 @@ void paintBlueprintPlotter(Canvas c, Size size, double t, BlueprintInk ink) {
   );
   c.drawRect(plate, fillPaint(ink.surface.withValues(alpha: 0.92 * a)));
   c.drawRect(plate, strokePaint(soft, Weight.hair));
-  label(c, text, ink.line, at, opacity: a, size: 7);
+  paintText(c, tp, at);
+  tp.dispose();
 }
 
 /// The moment in the entry-saved occasion (0 to 1, about 1.4 s) at which the
@@ -168,7 +172,9 @@ const double blueprintStampStrike = 0.16;
 
 Future<void> blueprintStampHaptic() => HapticFeedback.mediumImpact();
 
-final Map<int, Image> _stamps = <int, Image>{};
+final OnePerBrightness<Image> _stamps = OnePerBrightness<Image>(
+  (Image i) => i.dispose(),
+);
 
 // Rastered at five times its size: it lands from 2.6 times, on a 2x screen.
 const double _stampRatio = 5;
@@ -206,7 +212,8 @@ void paintBlueprintStamp(
     scale = 1 + 0.03 * span(t, 0.8, 1);
     alpha = 1 - easeInOutCubic(span(t, 0.78, 1));
   }
-  final Offset o = logButton.center.translate(0, -logButton.height * 0.15);
+  // It lands on the button's crown, its date clear of the glyph.
+  final Offset o = Offset(logButton.center.dx, logButton.top - 20);
   // The impact: a ring thrown off the strike, and flecks of ink.
   if (t >= strike && t < 0.45) {
     final double f = span(t, strike, 0.45);
@@ -246,12 +253,13 @@ void paintBlueprintStamp(
 
 // The stamp's face, inked, rastered once: a doubled
 // border, the word, the date in a box, and the gaps a rubber stamp leaves.
-Image _stamp(String word, String date, BlueprintInk ink) {
-  final int key = Object.hash(word, date, ink.stamp.toARGB32());
-  final Image? hit = _stamps[key];
-  if (hit != null) {
-    return hit;
-  }
+Image _stamp(String word, String date, BlueprintInk ink) => _stamps.get(
+  ink.brightness,
+  Object.hash(word, date),
+  () => _inkStamp(word, date, ink),
+);
+
+Image _inkStamp(String word, String date, BlueprintInk ink) {
   const double ratio = _stampRatio;
   final TextPainter big = TextPainter(
     text: TextSpan(
@@ -345,5 +353,5 @@ Image _stamp(String word, String date, BlueprintInk ink) {
   final Image img = pic.toImageSync((w * ratio).ceil(), (h * ratio).ceil());
   pic.dispose();
   big.dispose();
-  return _stamps[key] = img;
+  return img;
 }

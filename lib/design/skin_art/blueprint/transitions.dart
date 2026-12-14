@@ -41,8 +41,11 @@ BlueprintPageFrame blueprintPageFrame(double t) => BlueprintPageFrame(
   content: span(t, 0.66, 1),
 );
 
-final Map<int, ImageShader> _paperShaders = <int, ImageShader>{};
-final Map<int, Image> _paperImages = <int, Image>{};
+final OnePerBrightness<(Image, ImageShader)> _papers =
+    OnePerBrightness<(Image, ImageShader)>(((Image, ImageShader) p) {
+      p.$2.dispose();
+      p.$1.dispose();
+    });
 
 /// The settled backdrop as a shader, rastered once at [pixelRatio], so an
 /// eraser stroke painted with it leaves clean gridded paper behind.
@@ -50,35 +53,26 @@ Shader blueprintPaperShader(Size size, BlueprintInk ink, double pixelRatio) {
   final int key = Object.hash(
     size.width.round(),
     size.height.round(),
-    ink.brightness,
     pixelRatio,
   );
-  final ImageShader? hit = _paperShaders[key];
-  if (hit != null) {
-    return hit;
-  }
-  final PictureRecorder rec = PictureRecorder();
-  Canvas(rec)
-    ..scale(pixelRatio)
-    ..drawPicture(blueprintBackdropPicture(size, ink));
-  final Picture pic = rec.endRecording();
-  final Image img = pic.toImageSync(
-    (size.width * pixelRatio).ceil(),
-    (size.height * pixelRatio).ceil(),
-  );
-  pic.dispose();
-  _paperImages[key] = img;
-  final Float64List m = Float64List(16)
-    ..[0] = 1 / pixelRatio
-    ..[5] = 1 / pixelRatio
-    ..[10] = 1
-    ..[15] = 1;
-  return _paperShaders[key] = ImageShader(
-    img,
-    TileMode.clamp,
-    TileMode.clamp,
-    m,
-  );
+  return _papers.get(ink.brightness, key, () {
+    final PictureRecorder rec = PictureRecorder();
+    Canvas(rec)
+      ..scale(pixelRatio)
+      ..drawPicture(blueprintBackdropPicture(size, ink));
+    final Picture pic = rec.endRecording();
+    final Image img = pic.toImageSync(
+      (size.width * pixelRatio).ceil(),
+      (size.height * pixelRatio).ceil(),
+    );
+    pic.dispose();
+    final Float64List m = Float64List(16)
+      ..[0] = 1 / pixelRatio
+      ..[5] = 1 / pixelRatio
+      ..[10] = 1
+      ..[15] = 1;
+    return (img, ImageShader(img, TileMode.clamp, TileMode.clamp, m));
+  }).$2;
 }
 
 final Paint _eraser = Paint()
@@ -159,33 +153,37 @@ void paintBlueprintEraser(
   c.restore();
 }
 
-/// The x of the T-square's leading edge at [t] (0 to 1, about 380 ms). The
-/// new place shows behind it: left of it going [forward], right otherwise.
-double blueprintPlaceSwitchEdge(Size size, double t, {bool forward = true}) {
-  final double e = easeInOutCubic(clamp01(t));
-  final double x =
-      -blueprintTSquareWidth + e * (size.width + 2 * blueprintTSquareWidth);
-  return forward
-      ? x + blueprintTSquareWidth
-      : size.width - x - blueprintTSquareWidth;
+/// The x of the T-square's leading edge at [t] (0 to 1, about 380 ms) as it
+/// crosses [area] (the page, not the bar). The new place shows behind it:
+/// left of it going [forward], right otherwise.
+double blueprintPlaceSwitchEdge(Rect area, double t, {bool forward = true}) {
+  const double w = blueprintTSquareWidth;
+  final double x = -w + easeInOutCubic(clamp01(t)) * (area.width + 2 * w);
+  return forward ? area.left + x + w : area.right - x - w;
 }
 
-/// The rect the new place shows in at [t].
-Rect blueprintPlaceSwitchReveal(Size size, double t, {bool forward = true}) {
-  final double x = blueprintPlaceSwitchEdge(size, t, forward: forward);
+/// The rect of [area] the new place shows in at [t].
+Rect blueprintPlaceSwitchReveal(Rect area, double t, {bool forward = true}) {
+  final double x = blueprintPlaceSwitchEdge(
+    area,
+    t,
+    forward: forward,
+  ).clamp(area.left, area.right);
   return forward
-      ? Rect.fromLTRB(0, 0, x.clamp(0, size.width), size.height)
-      : Rect.fromLTRB(x.clamp(0, size.width), 0, size.width, size.height);
+      ? Rect.fromLTRB(area.left, area.top, x, area.bottom)
+      : Rect.fromLTRB(x, area.top, area.right, area.bottom);
 }
 
 const double blueprintTSquareWidth = 26;
 
-final Map<int, Picture> _rulers = <int, Picture>{};
+final OnePerBrightness<Picture> _rulers = OnePerBrightness<Picture>(
+  (Picture p) => p.dispose(),
+);
 
-/// The T-square at [t], over both places.
+/// The T-square at [t], over both places in [area].
 void paintBlueprintTSquare(
   Canvas c,
-  Size size,
+  Rect area,
   double t,
   BlueprintInk ink, {
   bool forward = true,
@@ -193,15 +191,19 @@ void paintBlueprintTSquare(
   if (t <= 0 || t >= 1) {
     return;
   }
-  final double edge = blueprintPlaceSwitchEdge(size, t, forward: forward);
-  final int key = Object.hash(size.height.round(), ink.brightness);
-  final Picture ruler = _rulers[key] ??= _recordRuler(size.height, ink);
+  final double edge = blueprintPlaceSwitchEdge(area, t, forward: forward);
+  final Picture ruler = _rulers.get(
+    ink.brightness,
+    area.height.round(),
+    () => _recordRuler(area.height, ink),
+  );
   c.save();
+  c.clipRect(area);
   if (forward) {
-    c.translate(edge - blueprintTSquareWidth, 0);
+    c.translate(edge - blueprintTSquareWidth, area.top);
   } else {
     // Mirrored, so the scale stays on the leading edge.
-    c.translate(edge + blueprintTSquareWidth, 0);
+    c.translate(edge + blueprintTSquareWidth, area.top);
     c.scale(-1, 1);
   }
   c.drawPicture(ruler);

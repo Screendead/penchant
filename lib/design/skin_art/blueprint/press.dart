@@ -45,12 +45,14 @@ class BlueprintParticle {
 }
 
 /// The particles a press on [control] at [touch] throws, within [screen].
-/// Called once a press; [seed] varies the stagger between presses.
+/// Called once a press; [seed] varies the stagger between presses. A [round]
+/// control's marks sit where the guides touch its circle.
 List<BlueprintParticle> spawnBlueprintPress(
   Rect control,
   Offset touch,
   Rect screen, {
   int seed = 0,
+  bool round = false,
 }) {
   double d(int i) => 0.035 * hash01(seed, i);
   return <BlueprintParticle>[
@@ -74,8 +76,8 @@ List<BlueprintParticle> spawnBlueprintPress(
     for (int i = 0; i < 4; i++)
       BlueprintParticle(
         kind: BlueprintParticleKind.corner,
-        from: corner(control, i),
-        to: corner(control, i),
+        from: round ? _tangent(control, i) : corner(control, i),
+        to: round ? _tangent(control, i) : corner(control, i),
         delay: 0.02 * i,
       ),
     // The reading goes in the margin, on the top guide, clear of content.
@@ -90,6 +92,14 @@ List<BlueprintParticle> spawnBlueprintPress(
     ),
   ];
 }
+
+// Where the guides touch a round control: the tops of its four quarters.
+Offset _tangent(Rect r, int i) => switch (i) {
+  0 => r.topCenter,
+  1 => r.centerRight,
+  2 => r.bottomCenter,
+  _ => r.centerLeft,
+};
 
 /// Paints [p] at [age] seconds after the press. Draws nothing once dead.
 void paintBlueprintParticle(

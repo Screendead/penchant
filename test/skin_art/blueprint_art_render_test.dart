@@ -20,7 +20,9 @@ import '../render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 const Size _screen = Size(390, 844);
-const double _ratio = 2;
+// RENDER_RATIO=3 checks the hairlines at an iPhone's density.
+const double _ratio =
+    int.fromEnvironment('RENDER_RATIO', defaultValue: 2) * 1.0;
 
 const BlueprintTitleData _title = BlueprintTitleData(date: '14.12.26');
 const String _stampDate = '14 DEC 2026';
@@ -32,6 +34,8 @@ const Rect _seeAll = Rect.fromLTWH(270, 520, 92, 40);
 const Rect _gear = Rect.fromLTWH(330, 62, 40, 40);
 const Rect _bell = Rect.fromLTWH(282, 62, 40, 40);
 const Rect _bar = Rect.fromLTWH(0, 844 - 100, 390, 100);
+// Where pages and places change: all but the bar.
+const Rect _page = Rect.fromLTWH(0, 0, 390, 844 - 100);
 final BlueprintTitleCells _cells = blueprintTitleCells(_bar);
 final Rect _log = Rect.fromCenter(
   center: _cells.log.center,
@@ -257,6 +261,7 @@ void _today(
   double selected = 0,
   Map<Rect, double> press = const <Rect, double>{},
   bool backdropOn = true,
+  double hour = 15.5,
 }) {
   final DialPalette p = ink.palette;
   if (backdropOn) {
@@ -313,8 +318,12 @@ void _today(
     rad,
     ink,
     draw: draw,
-    angle: 232.5 * math.pi / 180,
-    reading: '15:30 · 232.5°',
+    angle: hour * 15 * math.pi / 180,
+    reading:
+        '${hour.floor().toString().padLeft(2, '0')}:'
+        '${((hour % 1) * 60).round().toString().padLeft(2, '0')} · '
+        '${(hour * 15).toStringAsFixed(1)}°',
+    bounds: Offset.zero & _screen,
   );
   c.drawCircle(
     o,
@@ -623,6 +632,7 @@ Future<void> _pressSequence(
     touch,
     Offset.zero & _screen,
     seed: 3,
+    round: kind == BlueprintButtonKind.circle,
   );
   await _sequence(tester, name, 60, (Canvas c, int i) {
     final double s = i / 60;
@@ -746,6 +756,17 @@ void main() {
       (Canvas c) => _planPage(c, BlueprintInk.dark),
     );
     await _png(tester, 'controls.png', _sheet, size: const Size(780, 844));
+    // The pointer's reading at the screen's edges.
+    await _png(
+      tester,
+      'today_dark_0600.png',
+      (Canvas c) => _today(c, BlueprintInk.dark, hour: 6),
+    );
+    await _png(
+      tester,
+      'today_light_1800.png',
+      (Canvas c) => _today(c, BlueprintInk.light, hour: 18),
+    );
   }, skip: skip);
 
   testWidgets('press', (WidgetTester tester) async {
@@ -808,15 +829,10 @@ void main() {
         final double sel = easeInOutCubic(t);
         _today(c, ink, selected: sel);
         c.save();
-        c.clipRect(
-          blueprintPlaceSwitchReveal(
-            _screen,
-            t,
-          ).intersect(Rect.fromLTRB(0, 0, _screen.width, _bar.top)),
-        );
+        c.clipRect(blueprintPlaceSwitchReveal(_page, t));
         _planPage(c, ink, selected: sel);
         c.restore();
-        paintBlueprintTSquare(c, _screen, t, ink);
+        paintBlueprintTSquare(c, _page, t, ink);
       });
     }
   }, skip: skip);

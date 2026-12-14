@@ -14,9 +14,17 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 const double blueprintGridMinor = 10;
 const int blueprintGridMajorEvery = 5;
 
-final Map<int, Picture> _sheets = <int, Picture>{};
+final OnePerBrightness<Picture> _sheets = OnePerBrightness<Picture>(
+  (Picture p) => p.dispose(),
+);
+final OnePerBrightness<Picture> _papers = OnePerBrightness<Picture>(
+  (Picture p) => p.dispose(),
+);
 
-/// The backdrop over [size]. [draw] is the first appearance (1 settled).
+int _sizeKey(Size size) => Object.hash(size.width.round(), size.height.round());
+
+/// The backdrop over [size]. [draw] is the first appearance (1 settled): the
+/// paper is one recorded Picture throughout, and only the grid animates.
 void paintBlueprintBackdrop(
   Canvas c,
   Size size,
@@ -24,32 +32,28 @@ void paintBlueprintBackdrop(
   double draw = 1,
 }) {
   if (draw >= 1) {
-    final int key = Object.hash(
-      size.width.round(),
-      size.height.round(),
-      ink.brightness,
-    );
-    c.drawPicture(_sheets[key] ??= _record(size, ink));
+    c.drawPicture(blueprintBackdropPicture(size, ink));
     return;
   }
-  _sheet(c, size, ink, draw);
+  c.drawPicture(
+    _papers.get(ink.brightness, _sizeKey(size), () {
+      final PictureRecorder rec = PictureRecorder();
+      _paper(Canvas(rec), size, ink);
+      return rec.endRecording();
+    }),
+  );
+  _grid(c, size, ink, draw);
 }
 
 /// The settled backdrop as a Picture, for a shader or a raster cache.
-Picture blueprintBackdropPicture(Size size, BlueprintInk ink) {
-  final int key = Object.hash(
-    size.width.round(),
-    size.height.round(),
-    ink.brightness,
-  );
-  return _sheets[key] ??= _record(size, ink);
-}
-
-Picture _record(Size size, BlueprintInk ink) {
-  final PictureRecorder rec = PictureRecorder();
-  _sheet(Canvas(rec), size, ink, 1);
-  return rec.endRecording();
-}
+Picture blueprintBackdropPicture(Size size, BlueprintInk ink) =>
+    _sheets.get(ink.brightness, _sizeKey(size), () {
+      final PictureRecorder rec = PictureRecorder();
+      final Canvas c = Canvas(rec);
+      _paper(c, size, ink);
+      _grid(c, size, ink, 1);
+      return rec.endRecording();
+    });
 
 // Where the grid starts so that a major line runs down the middle.
 double _origin(double extent) {
@@ -57,14 +61,16 @@ double _origin(double extent) {
   return (extent / 2) % major;
 }
 
-void _sheet(Canvas c, Size size, BlueprintInk ink, double draw) {
-  final Rect all = Offset.zero & size;
-  c.drawRect(all, fillPaint(ink.paper));
+void _paper(Canvas c, Size size, BlueprintInk ink) {
+  c.drawRect(Offset.zero & size, fillPaint(ink.paper));
   if (ink.brightness == Brightness.dark) {
-    _mottle(c, size, ink, span(draw, 0, 0.5));
+    _mottle(c, size, ink, 1);
   } else {
-    _tooth(c, size, ink, span(draw, 0, 0.5));
+    _tooth(c, size, ink, 1);
   }
+}
+
+void _grid(Canvas c, Size size, BlueprintInk ink, double draw) {
   final double ox = _origin(size.width), oy = _origin(size.height);
   const int every = blueprintGridMajorEvery;
   const double minor = blueprintGridMinor;

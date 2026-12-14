@@ -6,9 +6,8 @@ import 'package:tracker/design/tokens.dart';
 // Blueprint's palettes. Dark is a cyanotype: Prussian-blue paper and white
 // line work. Light is drafting paper: off-white, a blue-grey grid, graphite and
 // blue pencil. Both pass docs/design-system/day-dial/project/contrast-pairs.json
-// (checked with tools/contrast-check.py); the habit colours keep their hue, and
-// dark's are lifted only where blue paper needed it (data3 to data5) with a
-// light rim so a filled mark holds 3:1 on the paper.
+// (checked with tools/contrast-check.py). The habit colours are Paper's; only
+// their text colours (dataInk) are lifted in dark, to read on blue paper.
 
 const DialPalette blueprintLight = DialPalette(
   brightness: Brightness.light,
@@ -61,8 +60,8 @@ const DialPalette blueprintLight = DialPalette(
 const DialPalette blueprintDark = DialPalette(
   brightness: Brightness.dark,
   bg: Color(0xFF0E2A52),
-  surface: Color(0xFF10305C),
-  surface2: Color(0xFF173A69),
+  surface: Color(0xFF061634),
+  surface2: Color(0xFF0E264B),
   text: Color(0xFFF2F6FB),
   muted: Color(0xFFAFC3DE),
   line: Color(0x2EF2F6FB),
@@ -74,9 +73,9 @@ const DialPalette blueprintDark = DialPalette(
   data: <Color>[
     Color(0xFFFFB347),
     Color(0xFFFF7A59),
-    Color(0xFFF77B83),
-    Color(0xFFB58AF0),
-    Color(0xFF6AA8FF),
+    Color(0xFFE95963),
+    Color(0xFFA973E9),
+    Color(0xFF4D96FF),
   ],
   dataInk: <Color>[
     Color(0xFFFFC778),
@@ -86,18 +85,18 @@ const DialPalette blueprintDark = DialPalette(
     Color(0xFFA3C8FF),
   ],
   dataRim: <Color>[
-    Color(0xCCFFE2B8),
-    Color(0xCCFFC9BA),
-    Color(0xCCFFC6CA),
-    Color(0xCCE6D8FA),
-    Color(0xCCCFE2FF),
+    Color(0x00FFB347),
+    Color(0x00FF7A59),
+    Color(0x00E95963),
+    Color(0x00A973E9),
+    Color(0x004D96FF),
   ],
   dataGlow: <Color>[
     Color(0x59FFB347),
     Color(0x59FF7A59),
-    Color(0x59F77B83),
-    Color(0x59B58AF0),
-    Color(0x596AA8FF),
+    Color(0x59E95963),
+    Color(0x59A973E9),
+    Color(0x594D96FF),
   ],
   spoke: Color(0x80F2F6FB),
   clear: Color(0xFF123A63),

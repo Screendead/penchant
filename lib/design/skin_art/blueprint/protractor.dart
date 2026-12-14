@@ -15,11 +15,14 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 /// The band's width outside the dial's radius.
 const double blueprintProtractorBand = 20;
 
-final Map<int, Picture> _rings = <int, Picture>{};
+final OnePerBrightness<Picture> _rings = OnePerBrightness<Picture>(
+  (Picture p) => p.dispose(),
+);
 
 /// [angle] is the pointer's, in radians clockwise from the top (midnight),
-/// with [reading] lettered beside it; null draws no pointer. [draw] sweeps
-/// the ring in from the top.
+/// with [reading] lettered beside it; null draws no pointer. The reading is
+/// kept inside [bounds] (the screen) where given, dropping under the pointer
+/// when it has to move in. [draw] sweeps the ring in from the top.
 void paintBlueprintProtractor(
   Canvas c,
   Offset centre,
@@ -28,13 +31,17 @@ void paintBlueprintProtractor(
   double draw = 1,
   double? angle,
   String? reading,
+  Rect? bounds,
 }) {
   if (draw <= 0) {
     return;
   }
   if (draw >= 1) {
-    final int key = Object.hash(radius.round(), ink.brightness);
-    final Picture ring = _rings[key] ??= _record(radius, ink);
+    final Picture ring = _rings.get(
+      ink.brightness,
+      radius.round(),
+      () => _record(radius, ink),
+    );
     c.save();
     c.translate(centre.dx, centre.dy);
     c.drawPicture(ring);
@@ -46,7 +53,16 @@ void paintBlueprintProtractor(
     c.restore();
   }
   if (angle != null) {
-    _pointer(c, centre, radius, ink, angle, reading, span(draw, 0.7, 1));
+    _pointer(
+      c,
+      centre,
+      radius,
+      ink,
+      angle,
+      reading,
+      span(draw, 0.7, 1),
+      bounds,
+    );
   }
 }
 
@@ -138,6 +154,7 @@ void _pointer(
   double angle,
   String? reading,
   double t,
+  Rect? bounds,
 ) {
   if (t <= 0) {
     return;
@@ -169,7 +186,18 @@ void _pointer(
   // The reading sits off the pointer's end, kept clear of the ring.
   final Offset end = centre + _polar(outer + 12, angle);
   final double sx = math.sin(angle), sy = -math.cos(angle);
-  final Offset at =
-      end + Offset(sx * (tp.width / 2 + 2), sy * (tp.height / 2 + 2));
+  Offset at = end + Offset(sx * (tp.width / 2 + 2), sy * (tp.height / 2 + 2));
+  if (bounds != null) {
+    final double lo = bounds.left + tp.width / 2 + 4;
+    final double hi = bounds.right - tp.width / 2 - 4;
+    final double x = at.dx.clamp(lo, math.max(lo, hi));
+    if (x != at.dx) {
+      at = Offset(x, at.dy + tp.height + 6);
+    }
+    at = Offset(
+      at.dx,
+      at.dy.clamp(bounds.top + tp.height, bounds.bottom - tp.height),
+    );
+  }
   label(c, text, ink.line, at, opacity: t, size: 7.5, weight: FontWeight.w600);
 }
