@@ -7,7 +7,7 @@ transitions, faces and moments. `Skin` (`skin.dart`) is the whole API. Every hoo
 ## Where a theme lives
 
 One file a theme: `themes/<id>.dart` holds its `PenchantTheme` (id, name, blurb, palettes, skin) and its `Skin`
-subclass. Art (painters, particle kinds) goes in a folder of the theme's own and is called from the hooks. The theme
+subclass. Art (painters, particle kinds) goes in `lib/design/skin_art/<id>/` and is called from the hooks. The theme
 is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on the device: never rename one.
 
 - `themePalette(...)` builds a palette from the dozen colours that make a theme its own and takes the habit colours
@@ -30,7 +30,7 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `haptic(part)` | | The tap that goes with a press. |
 | `physics`, `paintParticle` | `Canvas`, `SkinParticle`, palette | Gravity and wind; how each particle kind looks. |
 | `backdrop`, `veil` | a `SkinLayer` | Behind the shell's places and card pages; over the whole app. |
-| `pageTransitions`, `placeSwitch` | | Pushed routes; one place of the shell giving way to another. |
+| `pageTransitions`, `placeSwitch` | | Pushed routes that take the theme's transition (`DialPageRoute`); one place of the shell giving way to another. |
 | `type` | a `SkinType` | Font families and capitals for labels. |
 | `onOccasion`, `overlay` | `SkinOccasion`, `SkinFx` | App launch, this theme picked, an entry saved: particles, and a full-window `SkinOverlay`. |
 | `paintDial` | `Canvas`, the rim's circle, palette | Over the Day Dial's face, under its beads. |
@@ -100,13 +100,13 @@ class LavaSkin extends Skin {
   clips a button with a layer builder to its shape, so a dressed button's Material becomes a clear box, grown by
   `buttonRoom`, and the skin draws the pill inside it (`SkinButtonChrome`). The room comes from the theme's visual density, so it
   holds whatever `minimumSize` a call site asks for. A call site that sets its own `shape` keeps its Material, and the
-  skin then paints inside that clip (`clipped`); none does today. A filled button in a colour of its own takes its
+  skin then paints inside that clip (`clipped`): only Sign in with Apple does, to keep Apple's look. A filled button in a colour of its own takes its
   style from `filledIn(context, fill:, ink:)`, since a `backgroundColor` at the call site would fill the whole box.
   Text and icon buttons are not dressed.
 - **The app's own components** wrap themselves in `SkinChrome(part: ..., child: ...)`, which sits outside the
   component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard`, Today's tally tiles, `CardRow`,
   `PillToggle`, `CircleButton`, `TrainButton`, the place bar and its buttons, the Log button, `TrainSheet`. Material's
-  bottom sheet takes `SkinDecorShape` from the theme. A new component joins by wrapping itself the same way.
+  own bottom sheets are not dressed. A new component joins by wrapping itself the same way.
 - **One effect layer.** `SkinHost` sits in `MaterialApp.builder`. It owns the only ticker, made on first use: it runs
   while a particle is alive, an overlay plays or an animated layer is on screen, and stops otherwise. Particles are
   pooled (`SkinHost.capacity`); a full pool recycles its oldest.

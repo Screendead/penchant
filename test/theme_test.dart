@@ -215,6 +215,19 @@ void main() {
     expect(found, isEmpty);
   });
 
+  test('a theme made for one brightness is built in it whatever is asked', () {
+    for (final PenchantTheme penchant in PenchantTheme.all) {
+      if (penchant.brightnesses.length > 1) continue;
+      for (final Brightness asked in Brightness.values) {
+        expect(
+          appTheme(asked, penchant).brightness,
+          penchant.brightnesses.single,
+          reason: penchant.id,
+        );
+      }
+    }
+  });
+
   for (final PenchantTheme penchant in PenchantTheme.all) {
     for (final Brightness brightness in penchant.brightnesses) {
       _themeGroup(penchant, brightness);

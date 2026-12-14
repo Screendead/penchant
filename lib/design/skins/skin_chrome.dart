@@ -395,62 +395,6 @@ class _SkinPainter extends CustomPainter {
       a.length == b.length && a.containsAll(b);
 }
 
-/// A card or sheet shape that the skin paints over, for surfaces reached
-/// only through the theme (Material's bottom sheet). It paints past its
-/// rectangle wherever the Material that holds it does not clip.
-class SkinDecorShape extends RoundedRectangleBorder {
-  const SkinDecorShape({
-    required this.skin,
-    required this.palette,
-    required this.part,
-    super.borderRadius,
-    super.side,
-  });
-
-  final Skin skin;
-  final DialPalette palette;
-  final SkinPart part;
-
-  @override
-  SkinDecorShape copyWith({
-    BorderSide? side,
-    BorderRadiusGeometry? borderRadius,
-  }) => SkinDecorShape(
-    skin: skin,
-    palette: palette,
-    part: part,
-    side: side ?? this.side,
-    borderRadius: borderRadius ?? this.borderRadius,
-  );
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    super.paint(canvas, rect, textDirection: textDirection);
-    skin.paintOver(
-      canvas,
-      SkinSurface(
-        part: part,
-        rect: rect,
-        radius: borderRadius.resolve(textDirection).topLeft.x,
-        palette: palette,
-        seed: Object.hash(part, rect.width.round()) & 0xFFFF,
-      ),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is SkinDecorShape &&
-      identical(other.skin, skin) &&
-      other.palette == palette &&
-      other.part == part &&
-      other.side == side &&
-      other.borderRadius == borderRadius;
-
-  @override
-  int get hashCode => Object.hash(skin, palette, part, side, borderRadius);
-}
-
 /// Runs the skin's place-switch transition over the shell's places when
 /// [place] changes. [child] keeps its state whatever the skin.
 class SkinPlaceTransition extends StatefulWidget {

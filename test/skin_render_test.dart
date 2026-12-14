@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/appearance_settings.dart';
+import 'package:tracker/authenticate.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/unit.dart';
@@ -33,6 +34,7 @@ import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -60,6 +62,7 @@ import 'package:tracker/widgets/dial_page.dart' as page;
 import 'package:tracker/widgets/pill_toggle.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
+import 'fake_account.dart';
 import 'fake_sealer.dart';
 import 'fake_writes.dart';
 import 'fakes.dart';
@@ -415,6 +418,23 @@ void main() {
           await _shoot(tester, frame, '${theme.id}/sheet-$b');
           await _drain(tester);
         });
+      }, skip: _dir.isEmpty);
+
+      testWidgets('${theme.name}, sign in, $b', (WidgetTester tester) async {
+        use();
+        _frame(tester, brightness, 1);
+        final GlobalKey frame = GlobalKey();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: <Override>[
+              accountProvider.overrideWithValue(FakeAccount()),
+            ],
+            child: _app(frame, const Authenticate()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await _shoot(tester, frame, '${theme.id}/sign-in-$b');
       }, skip: _dir.isEmpty);
 
       for (final (String look, double scale) in <(String, double)>[

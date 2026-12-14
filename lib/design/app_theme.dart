@@ -457,20 +457,11 @@ ThemeData appTheme(
       modalElevation: 0,
       modalBarrierColor: p.scrim,
       dragHandleColor: p.outline,
-      shape: skin.skins(SkinPart.sheet)
-          ? SkinDecorShape(
-              skin: skin,
-              palette: p,
-              part: SkinPart.sheet,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(DialRadius.sheet),
-              ),
-            )
-          : const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(DialRadius.sheet),
-              ),
-            ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(DialRadius.sheet),
+        ),
+      ),
     ),
     cardTheme: CardThemeData(
       color: p.surface,

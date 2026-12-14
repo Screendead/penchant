@@ -73,6 +73,7 @@ class SkinHostState extends State<SkinHost>
   double time = 0;
 
   final Set<Object> _ambient = <Object>{};
+  bool _hadEffects = false;
   Timer? _swap;
   Ticker? _ticker;
   Duration? _last;
@@ -197,6 +198,7 @@ class SkinHostState extends State<SkinHost>
     final double dt = math.min((elapsed - last).inMicroseconds / 1e6, 0.05);
     time += dt;
 
+    _hadEffects = _hadEffects || _live > 0 || _overlay != null;
     if (_live > 0) {
       final SkinPhysics physics = _skin.physics;
       final double floor = _screen.height + 60;
@@ -226,7 +228,11 @@ class SkinHostState extends State<SkinHost>
         setState(() => _overlay = null);
       }
     }
-    _frame.fire();
+    // The effect layer repaints only while it has something to show, and
+    // once more as the last of it goes.
+    final bool effects = _live > 0 || _overlay != null;
+    if (effects || _hadEffects) _frame.fire();
+    _hadEffects = effects;
     _sinceAmbient += dt;
     if (_ambient.isNotEmpty && _sinceAmbient >= 1 / 30 - 0.002) {
       _sinceAmbient = 0;
