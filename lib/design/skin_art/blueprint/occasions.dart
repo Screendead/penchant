@@ -101,6 +101,11 @@ void paintBlueprintPlotter(Canvas c, Size size, double t, BlueprintInk ink) {
     }
   }
   // The gantry: two rules across, with hatched trucks on the rails.
+  // The beam is solid so it reads over either theme.
+  c.drawRect(
+    Rect.fromLTRB(0, gy - 6, size.width, gy + 6),
+    fillPaint(ink.surface.withValues(alpha: 0.9 * a)),
+  );
   final Paint g = strokePaint(lineCol, Weight.thin);
   c.drawLine(Offset(0, gy - 6), Offset(size.width, gy - 6), g);
   c.drawLine(Offset(0, gy + 6), Offset(size.width, gy + 6), g);
@@ -142,14 +147,19 @@ void paintBlueprintPlotter(Canvas c, Size size, double t, BlueprintInk ink) {
   final String text =
       'X ${x.toStringAsFixed(1).padLeft(5)}  Y ${gy.toStringAsFixed(1).padLeft(5)}';
   final TextPainter tp = annotation(text, ink.line, size: 7);
-  label(
-    c,
-    text,
-    ink.line,
-    Offset(right ? x + 16 + tp.width / 2 : x - 16 - tp.width / 2, gy - 15),
-    opacity: a,
-    size: 7,
+  final Offset at = Offset(
+    right ? x + 18 + tp.width / 2 : x - 18 - tp.width / 2,
+    gy - 17,
   );
+  // On its own plate, legible over the old theme as well as the new.
+  final Rect plate = Rect.fromCenter(
+    center: at,
+    width: tp.width + 8,
+    height: tp.height + 6,
+  );
+  c.drawRect(plate, fillPaint(ink.surface.withValues(alpha: 0.92 * a)));
+  c.drawRect(plate, strokePaint(soft, Weight.hair));
+  label(c, text, ink.line, at, opacity: a, size: 7);
 }
 
 /// The moment in the entry-saved occasion (0 to 1, about 1.4 s) at which the

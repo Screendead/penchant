@@ -82,7 +82,7 @@ List<BlueprintParticle> spawnBlueprintPress(
     BlueprintParticle(
       kind: BlueprintParticleKind.crosshair,
       from: touch,
-      to: Offset(screen.right - 10, control.top - 7),
+      to: Offset(screen.right - 20, control.top - 7),
       delay: 0,
       text:
           'X ${(touch.dx - screen.left).round()}  '
@@ -110,7 +110,7 @@ void paintBlueprintParticle(
       final Color col = ink.construction.withValues(
         alpha: ink.construction.a * fade,
       );
-      final Paint paint = strokePaint(col, Weight.hair);
+      final Paint paint = strokePaint(col, Weight.thin);
       dashed(c, p.from, p.to, paint, dash: 5, gap: 3.5, reveal: grow);
       if (grow > 0.98) {
         // A stop where the guide meets the screen's edge.
@@ -175,7 +175,7 @@ void paintBlueprintRetrace(
   final double run = easeInOutCubic(t);
   final double fade = 1 - span(t, 0.8, 1);
   final Paint pen = strokePaint(
-    ink.line.withValues(alpha: fade),
+    ink.construction.withValues(alpha: fade),
     Weight.heavy,
     cap: StrokeCap.round,
   );

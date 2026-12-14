@@ -127,9 +127,13 @@ void _filled(
       p,
     );
   }
-  final double face = span(draw, 0.45, 0.9);
+  // The face is inked in left to right once its outline is down.
+  final double face = easeInOutCubic(span(draw, 0.5, 0.95));
   if (face > 0) {
-    c.drawRect(f, fillPaint(ink.fill.withValues(alpha: face)));
+    c.drawRect(
+      Rect.fromLTWH(f.left, f.top, f.width * face, f.height),
+      fillPaint(ink.fill),
+    );
   }
   draftRect(c, f, ink.line, seed: seed, draw: draw);
 }
@@ -465,9 +469,10 @@ void paintBlueprintLogButton(
     );
     c.restore();
   }
-  final double fill = span(draw, 0.4, 0.9);
+  // The disc is inked out from its centre once its rim is down.
+  final double fill = easeOutCubic(span(draw, 0.45, 0.95));
   if (fill > 0) {
-    c.drawCircle(o, face, fillPaint(ink.fill.withValues(alpha: fill)));
+    c.drawCircle(o, face * fill, fillPaint(ink.fill));
   }
   c.drawArc(
     Rect.fromCircle(center: o, radius: face),
