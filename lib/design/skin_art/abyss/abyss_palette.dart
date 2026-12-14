@@ -7,7 +7,7 @@ import 'package:tracker/design/tokens.dart';
 // living light.
 abstract final class AbyssPalette {
   // Train's hues, with its hot pink (work, start, the coach) turned to a
-  // softer orchid: magenta is the deep's occasional light, not its main one.
+  // dusty rose: magenta is the deep's occasional light, not its main one.
   static const TrainPalette train = TrainPalette(
     dusk: TrainHue(
       fill: Color(0xFF9D97FF),
@@ -30,9 +30,9 @@ abstract final class AbyssPalette {
       wash: Color(0xFF33290A),
     ),
     flare: TrainHue(
-      fill: Color(0xFFD9619F),
-      ink: Color(0xFFF08CC4),
-      wash: Color(0xFF2E1426),
+      fill: Color(0xFFC27BA6),
+      ink: Color(0xFFE3A3C8),
+      wash: Color(0xFF2A1A26),
     ),
     onFill: Color(0xFF151412),
   );

@@ -61,7 +61,7 @@ class AbyssCreatures {
     final double seen = smoothstep(0, 0.12, u) * (1 - smoothstep(0.88, 1, u));
     final double a = seen * light;
     if (s.kind == AbyssCreatureKind.jelly) {
-      _jelly(canvas, size, t - s.start, u, s.index, a * 0.6);
+      _jelly(canvas, size, t - s.start, u, s.index, a * 0.42);
     } else {
       _fish(canvas, size, t - s.start, u, s.index, a);
     }
@@ -74,7 +74,7 @@ class AbyssCreatures {
     const double beatS = 2.8;
     final double scale = (0.85 + 0.3 * abyssHash(k, 52)) * size.width / 390;
     // Far off: small and faint, so it reads as deep water, not a sprite.
-    final double r = 23 * scale;
+    final double r = 19 * scale;
     final double beats = age / beatS;
     final double beat = bellBeat(beats);
     final double rise =
