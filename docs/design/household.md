@@ -428,6 +428,9 @@ B adds 3 to 4 days; C saves about 3.
 - Offline shopping ticks (`lib/household/household_ticks.dart`): a tick's kitchen change waits in the plan's ticks and
   lands once on the shared kitchen when there is a connection, through a ledger at `households/{hid}/settings/
   ticksApplied`.
+- Tonight on Today (`docs/architecture/today-and-trends.md`): both phones show the household's dinner, who said
+  they'll cook it and who made it, and what to use first; either member sets who cooks, the stored `cook` the coach
+  also writes and sees.
 
 Not built: the merge behind "Bring your kitchen in?" and "Start again" after an unwanted join. Not proven: no pairing has
 run from Dart against the emulators (the store's Firestore calls and the rules suite meet only through the shared key

@@ -50,7 +50,8 @@ what training asks of the shell. Logs from the button, the keys (`HabitKeys`: Cm
 Log menu go through `TodayLogTarget`, which Today registers on; a bead flies only while its dial is in sight.
 
 **Today.** `ViceTracker` is Today, top to bottom: the menu and the day picker in one row that stays; the Day Dial; the
-day's line; a tally row per unarchived habit (`TallyRow`); the day's note; the session card; and Trends' strip. A tile
+day's line; a tally row per unarchived habit (`TallyRow`); the day's note; on today, in a household of two, Tonight; the
+session card; and Trends' strip. A tile
 shows the day's total and logs nothing (Jack, 2026-12-11, round 27 call 1B: one way to log, the Log button, plus the
 coach): a tap opens the habit's entries (`/vices/:viceID/activities`), each opening the one editor; a long press (a
 secondary click on the Mac) offers Urge and, on an iPhone, Night out. A past
@@ -59,6 +60,17 @@ with Train never set up the session card is one quiet line into Training. `DayLi
 energy, protein and caffeine the day's meals give, opens the Food place on that day, and is not there when nothing is
 logged. `TodaySession` (`training.md`) is the card. Training and the food log reach Today through `trainHomeProvider` and
 `foodDayProvider`; without the journal key both say nothing.
+
+**Tonight** (`lib/household/ui/tonight_card.dart`, `lib/household/tonight.dart`) is the household plan's dinner today
+(none only the children eat), the same card on both members' phones: the time and dish (a tap opens the recipe), who
+said they'll cook it (`PlannedMeal.cooks`, by the other member's chosen name from their summary) or who made it and
+when (`made`), the children's portions, and up to three kitchen items whose use-by falls within two days (a tap opens
+the kitchen). Nothing outside an open household of two, on another day, with no dinner planned, or while the plan or
+kitchen loads. Its one action writes who cooks ("I’ll cook", "Not me", "Leave it to" the other member), with Undo:
+`setCooks`, one transaction on the sealed plan that changes only that meal's `cook` and writes nothing when the meal
+is already cooked, gone or unchanged. A transaction never queues, so offline the button is off and the card says it
+needs a connection; a failed save says so in a snackbar. Nothing new is stored or leaves the device. Marking it cooked
+stays with the coach's `cooked` tool, which also takes the meal's uses off the kitchen.
 
 `DayDial` (`lib/widgets/day_dial.dart`) is a 24-hour face with a bead per entry at its local wall-clock time. On its rim,
 in ink because colour means habits, `RimMark`s: a dot for each timed meal holding something with no bead of its own

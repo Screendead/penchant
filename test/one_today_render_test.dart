@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
+import 'package:cryptography/cryptography.dart' show AesGcm;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +29,12 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/homepage.dart';
+import 'package:tracker/household/household_key.dart';
+import 'package:tracker/household/household_providers.dart';
+import 'package:tracker/household/household_remote.dart';
+import 'package:tracker/household/household_service.dart';
+import 'package:tracker/household/household_summary.dart';
+import 'package:tracker/household/household_summary_providers.dart';
 import 'package:tracker/main.dart' show generateRoute;
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -47,6 +54,8 @@ import 'package:tracker/train/coach/store.dart';
 import 'package:tracker/train/coach/talk.dart';
 import 'package:tracker/train/food/ui/food_page.dart'
     show FoodTab, FoodView, FoodViewNotifier, foodViewProvider;
+import 'package:tracker/train/kitchen/dependent.dart';
+import 'package:tracker/train/kitchen/dependent_store.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
@@ -344,6 +353,7 @@ class _Scene {
     this.full = false,
     this.then,
     this.foodTab,
+    this.home,
   });
 
   final List<Vice>? habits;
@@ -365,6 +375,8 @@ class _Scene {
   final Future<void> Function(WidgetTester tester)? then;
   // The Food place's tab to open on.
   final FoodTab? foodTab;
+  // A household's phone, for tonight's card; null outside one.
+  final _Home? home;
 
   _Scene at({Size? size, double? scale, bool? full}) => _Scene(
     habits: habits,
@@ -382,6 +394,7 @@ class _Scene {
     offline: offline,
     full: full ?? this.full,
     then: then,
+    home: home,
   );
 }
 
@@ -487,9 +500,152 @@ final List<SessionLog> _doneToday = <SessionLog>[
   ..._earlier,
 ];
 
+// A household of two on the pitch's Wednesday: Alex (this account's owner)
+// and Sam, a child on the dinner, and the kitchen's items closest to their
+// dates; invented.
+const String _sam = 'sam';
+
+typedef _Home = ({
+  String phone,
+  bool paired,
+  List<String> cook,
+  ({int hour, int minute, String by})? made,
+});
+
+_Home _on(
+  String phone, {
+  List<String> cook = const <String>[_sam],
+  ({int hour, int minute, String by})? made,
+  bool paired = true,
+}) => (phone: phone, paired: paired, cook: cook, made: made);
+
+final HouseholdOpen _household = HouseholdOpen(
+  const HouseholdRecord(
+    hid: 'h1',
+    members: <String>[ownerID, _sam],
+    createdBy: ownerID,
+    keyID: 'k1',
+    joinedWith: 'i1',
+  ),
+  HouseholdKey(List<int>.filled(32, 3)),
+  aes256: AesGcm.with256bits(),
+);
+
+List<LoggedMealPlan> _homePlans(_Home h) {
+  final LoggedMealPlan week = kitchenPlans(next: false).single;
+  final Map<String, Object?> json = week.plan.toJson();
+  final Map<String, Object?> wednesday =
+      (json['days']! as List<Object?>)[2]! as Map<String, Object?>;
+  (wednesday['meals']! as List<Object?>)[2] = <String, Object?>{
+    'slot': 'dinner',
+    'time': '18:30',
+    'name': 'Salmon traybake with greens',
+    'servings': 3,
+    'per': <String, Object?>{
+      'kcal': 640,
+      'proteinG': 42,
+      'carbG': 58,
+      'fatG': 24,
+      'fibreG': 9,
+    },
+    'minutes': 35,
+    'ingredients': <Object?>[
+      <String, Object?>{'name': 'Salmon fillets', 'amount': 2, 'unit': 'item'},
+      <String, Object?>{'name': 'New potatoes', 'amount': 500, 'unit': 'g'},
+      <String, Object?>{'name': 'Spinach', 'amount': 100, 'unit': 'g'},
+    ],
+    'steps': <String>[
+      'Roast the halved potatoes for 20 minutes at 200 °C.',
+      'Add the salmon and roast 12 minutes more.',
+      'Wilt the spinach in the hot tray and serve.',
+    ],
+    'portions': <String, Object?>{ownerID: 1, _sam: 1},
+    if (h.cook.isNotEmpty) 'cook': h.cook,
+    'children': <String, Object?>{'child1': 0.5},
+    if (h.made case (:final int hour, :final int minute, :final String by))
+      'made': <String, Object?>{
+        'at': _at(hour, minute).millisecondsSinceEpoch,
+        'by': by,
+      },
+  };
+  return <LoggedMealPlan>[
+    LoggedMealPlan(
+      MealPlan.fromJson(json)!,
+      id: week.id,
+      createdAt: week.createdAt,
+      rev: 4,
+    ),
+  ];
+}
+
+List<LoggedKitchenItem> _homeKitchen() => <LoggedKitchenItem>[
+  for (final LoggedKitchenItem k in kitchenItems())
+    LoggedKitchenItem(
+      k.entry.copyWith(
+        useBy: () => switch (k.name) {
+          'Spinach' => _today,
+          'Salmon fillets' => addDays(_today, 1),
+          'Greek yoghurt' => addDays(_today, 2),
+          'Milk' => addDays(_today, 5),
+          _ => k.entry.useBy,
+        },
+      ),
+      id: k.id,
+      createdAt: k.createdAt,
+      rev: 1,
+    ),
+];
+
+Future<void> _toTonight(WidgetTester tester) async {
+  await tester.drag(find.byType(DayDial), const Offset(0, -380));
+  await _settle(tester);
+}
+
 final Map<String, _Scene> _scenes = <String, _Scene>{
   'today': const _Scene(looks: Brightness.values),
   'today-end': const _Scene(looks: Brightness.values, then: _toEnd),
+  'tonight-alex': _Scene(
+    home: _on(ownerID),
+    looks: Brightness.values,
+    then: _toTonight,
+  ),
+  'tonight-sam': _Scene(
+    home: _on(_sam),
+    looks: Brightness.values,
+    then: _toTonight,
+  ),
+  'tonight-nobody': _Scene(
+    home: _on(ownerID, cook: const <String>[]),
+    looks: Brightness.values,
+    then: _toTonight,
+  ),
+  'tonight-cooked': _Scene(
+    home: _on(ownerID, made: (hour: 15, minute: 12, by: _sam)),
+    looks: Brightness.values,
+    then: _toTonight,
+  ),
+  'tonight-offline': _Scene(
+    home: _on(ownerID),
+    offline: true,
+    then: _toTonight,
+  ),
+  'tonight-unpaired': _Scene(
+    home: _on(ownerID, paired: false),
+    looks: Brightness.values,
+    then: _toTonight,
+  ),
+  'tonight-alex-large': _Scene(
+    home: _on(ownerID),
+    scale: 2,
+    looks: Brightness.values,
+    full: true,
+  ),
+  'tonight-sam-320-largest': _Scene(
+    home: _on(_sam),
+    size: const Size(320, 568),
+    scale: _largest,
+    full: true,
+  ),
   'today-mac': const _Scene(size: _mac, looks: Brightness.values),
   'today-largest': const _Scene(scale: _largest),
   'today-large': const _Scene(scale: 2, full: true),
@@ -673,7 +829,8 @@ class _Reader implements EntryReader {
 }
 
 List<Override> _overrides(_Scene s) {
-  final User user = FakeUser(ownerID);
+  final _Home? home = s.home;
+  final User user = FakeUser(home?.phone ?? ownerID);
   final List<SessionLog> logs = !s.trained
       ? const <SessionLog>[]
       : s.logs ?? _earlier;
@@ -739,11 +896,39 @@ List<Override> _overrides(_Scene s) {
     if (s.foodTab case final FoodTab tab)
       foodViewProvider.overrideWith(() => _FoodOn(tab)),
     mealPlansProvider.overrideWithValue(
-      AsyncData<List<LoggedMealPlan>>(kitchenPlans()),
+      AsyncData<List<LoggedMealPlan>>(
+        home == null ? kitchenPlans() : _homePlans(home),
+      ),
     ),
     kitchenItemsProvider.overrideWithValue(
-      AsyncData<List<LoggedKitchenItem>>(kitchenItems()),
+      AsyncData<List<LoggedKitchenItem>>(
+        home == null ? kitchenItems() : _homeKitchen(),
+      ),
     ),
+    if (home != null) ...<Override>[
+      householdProvider.overrideWithValue(
+        AsyncData<HouseholdState>(
+          home.paired ? _household : const NoHousehold(),
+        ),
+      ),
+      householdSummariesProvider.overrideWith(
+        (Ref ref) => Stream<Map<String, HouseholdSummary>>.value(
+          <String, HouseholdSummary>{
+            ownerID: HouseholdSummary(at: _today, name: 'Alex'),
+            _sam: HouseholdSummary(at: _today, name: 'Sam'),
+          },
+        ),
+      ),
+      dependentsProvider.overrideWithValue(
+        AsyncData<List<LoggedDependent>>(<LoggedDependent>[
+          LoggedDependent(
+            Dependent(name: 'Robin', born: DateTime(2023, 6, 2), at: _today),
+            id: 'child1',
+            createdAt: _today,
+          ),
+        ]),
+      ),
+    ],
     claudeAllowedProvider.overrideWithValue(s.coachOn),
     watchWorkoutsProvider.overrideWithValue(null),
     liveWorkoutProvider.overrideWithValue(null),

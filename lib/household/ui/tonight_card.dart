@@ -42,7 +42,7 @@ abstract final class TonightWords {
 
   static String other(String? name) => name ?? 'The other member';
 
-  static const String nobody = 'Nobody has said they’ll cook';
+  static const String nobody = 'Nobody’s cooking yet';
   static const String you = 'You’re cooking';
   static String them(String? name) => '${other(name)} is cooking';
   static String both(String? name) =>
@@ -325,6 +325,11 @@ class _UseFirst extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 14, 9),
             child: Row(
+              // Many lines at a large text size: the icon heads them.
+              crossAxisAlignment:
+                  MediaQuery.textScalerOf(context).scale(1) > 1.3
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: <Widget>[
                 SizedBox(
                   width: 20,

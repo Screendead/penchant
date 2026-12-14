@@ -132,7 +132,7 @@ void main() {
 
   test('a meal already cooked, a slot gone and no change write '
       'nothing', () async {
-    final int? rev = (await stored()).rev;
+    final int rev = (await stored()).rev;
     expect(await setCooks(remote, alice, _dinner, const <String>{}), isNull);
     expect(
       await setCooks(
@@ -163,7 +163,7 @@ void main() {
       ),
       isNull,
     );
-    final int? cookedRev = (await stored()).rev;
+    final int cookedRev = (await stored()).rev;
     expect(
       await setCooks(remote, alice, _dinner, <String>{'alice'}),
       'already_cooked',
