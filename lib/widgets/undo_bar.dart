@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 
 const Duration undoDuration = DialMotion.undoWindow;
 const Duration noticeDuration = Duration(seconds: 3);
@@ -29,25 +31,28 @@ void showUndoBar(
       behavior: SnackBarBehavior.floating,
       duration: onUndo == null && all.isEmpty ? noticeDuration : undoDuration,
       padding: EdgeInsets.fromLTRB(18, 6, onUndo == null ? 18 : 6, 6),
-      content: _BarContent(
-        message: message,
-        detail: detail,
-        steps: <BarStep>[
-          for (final BarStep step in all)
-            (
-              label: step.label,
-              onPressed: () {
-                messenger.hideCurrentSnackBar();
-                step.onPressed();
-              },
-            ),
-        ],
-        onUndo: onUndo == null
-            ? null
-            : () {
-                messenger.hideCurrentSnackBar();
-                onUndo();
-              },
+      content: SkinAnchor(
+        kind: SkinAnchorKind.undoBar,
+        child: _BarContent(
+          message: message,
+          detail: detail,
+          steps: <BarStep>[
+            for (final BarStep step in all)
+              (
+                label: step.label,
+                onPressed: () {
+                  messenger.hideCurrentSnackBar();
+                  step.onPressed();
+                },
+              ),
+          ],
+          onUndo: onUndo == null
+              ? null
+              : () {
+                  messenger.hideCurrentSnackBar();
+                  onUndo();
+                },
+        ),
       ),
     ),
   );

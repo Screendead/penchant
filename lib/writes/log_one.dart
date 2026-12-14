@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/activity_content.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
@@ -162,6 +164,9 @@ Future<void> logOne(
         at: at,
         via: LoggedVia.oneTap,
       );
+  if (context.mounted) {
+    SkinHost.mark(context, SkinOccasion.entrySaved, at: from);
+  }
   const InlineSpan queued = TextSpan(text: queuedMessage);
   if (offerUndo == null) {
     showBar(instead: offline ? queued : null);

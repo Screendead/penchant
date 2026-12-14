@@ -19,6 +19,7 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/font_licence.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/main.dart';
@@ -214,166 +215,23 @@ void main() {
     expect(found, isEmpty);
   });
 
-  for (final Brightness brightness in Brightness.values) {
-    final DialPalette p = DialPalette.of(brightness);
-    final ThemeData theme = appTheme(brightness);
-    final ColorScheme scheme = theme.colorScheme;
+  test('a theme made for one brightness is built in it whatever is asked', () {
+    for (final PenchantTheme penchant in PenchantTheme.all) {
+      if (penchant.brightnesses.length > 1) continue;
+      for (final Brightness asked in Brightness.values) {
+        expect(
+          appTheme(asked, penchant).brightness,
+          penchant.brightnesses.single,
+          reason: penchant.id,
+        );
+      }
+    }
+  });
 
-    group('the ${brightness.name} theme', () {
-      test('is built from the tokens', () {
-        expect(theme.brightness, brightness);
-        expect(theme.scaffoldBackgroundColor, p.bg);
-        expect(scheme.primary, p.accent);
-        expect(scheme.onPrimary, p.onAccent);
-        expect(scheme.surface, p.bg);
-        expect(scheme.onSurface, p.text);
-        expect(scheme.onSurfaceVariant, p.muted);
-        expect(scheme.error, p.danger);
-        expect(scheme.errorContainer, p.dangerContainer);
-        expect(scheme.scrim, p.scrim);
-        expect(theme.extension<DialColors>()!.data, p.data);
-        expect(theme.extension<DialColors>()!.clear, p.clear);
-        expect(theme.extension<DialType>()!.monoM.color, p.text);
-        expect(theme.textTheme.bodyMedium!.fontFamily, DialFonts.text);
-        expect(theme.textTheme.headlineLarge!.fontFamily, DialFonts.display);
-        expect(
-          theme.inputDecorationTheme.focusedBorder!.borderSide.color,
-          p.accent,
-        );
-      });
-
-      test('draws the edges that identify a control in outline', () {
-        expect(scheme.outline, p.outline);
-        expect(theme.inputDecorationTheme.border!.borderSide.color, p.outline);
-        expect(
-          theme.inputDecorationTheme.enabledBorder!.borderSide.color,
-          p.outline,
-        );
-        expect(
-          theme.outlinedButtonTheme.style!.side!
-              .resolve(<WidgetState>{})!
-              .color,
-          p.outline,
-        );
-        expect(theme.bottomSheetTheme.dragHandleColor, p.outline);
-        expect(theme.sliderTheme.inactiveTrackColor, p.outline);
-      });
-
-      test('rings a focused button in accent', () {
-        const Set<WidgetState> focused = <WidgetState>{WidgetState.focused};
-        final BorderSide ring = theme.filledButtonTheme.style!.side!.resolve(
-          focused,
-        )!;
-        expect(ring.color, p.accent);
-        expect(ring.width, 2);
-        // A 2px stroke centred 3px outside: the system's 2px offset.
-        expect(ring.strokeOffset / 2, 3);
-        expect(
-          theme.filledButtonTheme.style!.side!.resolve(<WidgetState>{}),
-          isNull,
-        );
-        for (final ButtonStyle style in <ButtonStyle>[
-          theme.outlinedButtonTheme.style!,
-          theme.textButtonTheme.style!,
-          theme.iconButtonTheme.style!,
-        ]) {
-          expect(style.side!.resolve(focused)!.color, p.accent);
-          expect(style.side!.resolve(focused)!.width, 2);
-        }
-        expect(_contrast(p.accent, p.bg), greaterThanOrEqualTo(3));
-        expect(_contrast(p.accent, p.surface), greaterThanOrEqualTo(3));
-      });
-
-      test("marks the time picker's selection in accent", () {
-        final TimePickerThemeData t = theme.timePickerTheme;
-        // Material's pickers sit on surfaceContainerHigh.
-        final Color dialog = scheme.surfaceContainerHigh;
-        const Set<WidgetState> selected = <WidgetState>{WidgetState.selected};
-        Color resolve(Color c, Set<WidgetState> s) =>
-            WidgetStateProperty.resolveAs(c, s);
-        final Color on = resolve(t.hourMinuteColor!, selected);
-        final Color off = resolve(t.hourMinuteColor!, <WidgetState>{});
-        expect(on, p.accent);
-        expect(_contrast(on, off), greaterThanOrEqualTo(3));
-        expect(_contrast(on, dialog), greaterThanOrEqualTo(3));
-        expect(
-          _contrast(resolve(t.hourMinuteTextColor!, selected), on),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          _contrast(resolve(t.hourMinuteTextColor!, <WidgetState>{}), off),
-          greaterThanOrEqualTo(4.5),
-        );
-        // A focused input field keeps its surface fill, so the cursor shows.
-        expect(
-          resolve(t.hourMinuteColor!, <WidgetState>{
-            WidgetState.selected,
-            WidgetState.focused,
-          }),
-          p.surface,
-        );
-        expect(resolve(t.dayPeriodColor!, selected), p.accent);
-        expect(
-          _contrast(resolve(t.dayPeriodTextColor!, <WidgetState>{}), dialog),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          t.inputDecorationTheme!.enabledBorder!.borderSide.color,
-          p.outline,
-        );
-        expect(t.inputDecorationTheme!.hintStyle!.color, p.muted);
-        expect(
-          _contrast(theme.datePickerTheme.subHeaderForegroundColor!, dialog),
-          greaterThanOrEqualTo(4.5),
-        );
-      });
-
-      test('gives no ColorScheme role a habit colour', () {
-        final Set<Color> roles = <Color>{
-          scheme.primary,
-          scheme.secondary,
-          scheme.secondaryContainer,
-          scheme.tertiary,
-          scheme.tertiaryContainer,
-          scheme.surface,
-          scheme.outline,
-          scheme.inverseSurface,
-        };
-        expect(roles.intersection(p.data.toSet()), isEmpty);
-      });
-
-      test(
-        'pairs the ThemeData-only text roles with their ground at 4.5:1 or better',
-        () {
-          final Map<String, (Color, Color)> pairs = <String, (Color, Color)>{
-            'onError on error': (scheme.onError, scheme.error),
-            'onErrorContainer': (
-              scheme.onErrorContainer,
-              scheme.errorContainer,
-            ),
-            'onTertiaryContainer': (
-              scheme.onTertiaryContainer,
-              scheme.tertiaryContainer,
-            ),
-            'onSecondaryContainer': (
-              scheme.onSecondaryContainer,
-              scheme.secondaryContainer,
-            ),
-            'snack text': (
-              theme.snackBarTheme.contentTextStyle!.color!,
-              theme.snackBarTheme.backgroundColor!,
-            ),
-          };
-          pairs.forEach((String name, (Color, Color) pair) {
-            expect(
-              _contrast(pair.$1, pair.$2),
-              greaterThanOrEqualTo(4.5),
-              reason: name,
-            );
-          });
-        },
-      );
-    });
+  for (final PenchantTheme penchant in PenchantTheme.all) {
+    for (final Brightness brightness in penchant.brightnesses) {
+      _themeGroup(penchant, brightness);
+    }
   }
 
   // Each screen renders in Red Hat at the smallest phone size without an
@@ -451,5 +309,169 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+  });
+}
+
+void _themeGroup(PenchantTheme penchant, Brightness brightness) {
+  final DialPalette p = penchant.palette(brightness);
+  final ThemeData theme = appTheme(brightness, penchant);
+  final ColorScheme scheme = theme.colorScheme;
+
+  group('${penchant.name}, the ${brightness.name} theme', () {
+    test('is built from the tokens', () {
+      expect(theme.brightness, brightness);
+      expect(theme.scaffoldBackgroundColor, p.bg);
+      expect(scheme.primary, p.accent);
+      expect(scheme.onPrimary, p.onAccent);
+      expect(scheme.surface, p.bg);
+      expect(scheme.onSurface, p.text);
+      expect(scheme.onSurfaceVariant, p.muted);
+      expect(scheme.error, p.danger);
+      expect(scheme.errorContainer, p.dangerContainer);
+      expect(scheme.scrim, p.scrim);
+      expect(theme.extension<DialColors>()!.data, p.data);
+      expect(theme.extension<DialColors>()!.clear, p.clear);
+      expect(theme.extension<DialType>()!.monoM.color, p.text);
+      // A skin may bring its own faces.
+      expect(
+        theme.textTheme.bodyMedium!.fontFamily,
+        penchant.skin.type.text ?? DialFonts.text,
+      );
+      expect(
+        theme.textTheme.headlineLarge!.fontFamily,
+        penchant.skin.type.display ?? DialFonts.display,
+      );
+      expect(
+        theme.inputDecorationTheme.focusedBorder!.borderSide.color,
+        p.accent,
+      );
+    });
+
+    test('draws the edges that identify a control in outline', () {
+      expect(scheme.outline, p.outline);
+      expect(theme.inputDecorationTheme.border!.borderSide.color, p.outline);
+      expect(
+        theme.inputDecorationTheme.enabledBorder!.borderSide.color,
+        p.outline,
+      );
+      expect(
+        theme.outlinedButtonTheme.style!.side!.resolve(<WidgetState>{})!.color,
+        p.outline,
+      );
+      expect(theme.bottomSheetTheme.dragHandleColor, p.outline);
+      expect(theme.sliderTheme.inactiveTrackColor, p.outline);
+    });
+
+    test('rings a focused button in accent', () {
+      const Set<WidgetState> focused = <WidgetState>{WidgetState.focused};
+      final BorderSide ring = theme.filledButtonTheme.style!.side!.resolve(
+        focused,
+      )!;
+      expect(ring.color, p.accent);
+      expect(ring.width, 2);
+      // A 2px stroke centred 3px outside: the system's 2px offset.
+      expect(ring.strokeOffset / 2, 3);
+      expect(
+        theme.filledButtonTheme.style!.side!.resolve(<WidgetState>{}),
+        isNull,
+      );
+      for (final ButtonStyle style in <ButtonStyle>[
+        theme.outlinedButtonTheme.style!,
+        theme.textButtonTheme.style!,
+        theme.iconButtonTheme.style!,
+      ]) {
+        expect(style.side!.resolve(focused)!.color, p.accent);
+        expect(style.side!.resolve(focused)!.width, 2);
+      }
+      expect(_contrast(p.accent, p.bg), greaterThanOrEqualTo(3));
+      expect(_contrast(p.accent, p.surface), greaterThanOrEqualTo(3));
+    });
+
+    test("marks the time picker's selection in accent", () {
+      final TimePickerThemeData t = theme.timePickerTheme;
+      // Material's pickers sit on surfaceContainerHigh.
+      final Color dialog = scheme.surfaceContainerHigh;
+      const Set<WidgetState> selected = <WidgetState>{WidgetState.selected};
+      Color resolve(Color c, Set<WidgetState> s) =>
+          WidgetStateProperty.resolveAs(c, s);
+      final Color on = resolve(t.hourMinuteColor!, selected);
+      final Color off = resolve(t.hourMinuteColor!, <WidgetState>{});
+      expect(on, p.accent);
+      expect(_contrast(on, off), greaterThanOrEqualTo(3));
+      expect(_contrast(on, dialog), greaterThanOrEqualTo(3));
+      expect(
+        _contrast(resolve(t.hourMinuteTextColor!, selected), on),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(resolve(t.hourMinuteTextColor!, <WidgetState>{}), off),
+        greaterThanOrEqualTo(4.5),
+      );
+      // A focused input field keeps its surface fill, so the cursor shows.
+      expect(
+        resolve(t.hourMinuteColor!, <WidgetState>{
+          WidgetState.selected,
+          WidgetState.focused,
+        }),
+        p.surface,
+      );
+      expect(resolve(t.dayPeriodColor!, selected), p.accent);
+      expect(
+        _contrast(resolve(t.dayPeriodTextColor!, <WidgetState>{}), dialog),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        t.inputDecorationTheme!.enabledBorder!.borderSide.color,
+        p.outline,
+      );
+      expect(t.inputDecorationTheme!.hintStyle!.color, p.muted);
+      expect(
+        _contrast(theme.datePickerTheme.subHeaderForegroundColor!, dialog),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
+    test('gives no ColorScheme role a habit colour', () {
+      final Set<Color> roles = <Color>{
+        scheme.primary,
+        scheme.secondary,
+        scheme.secondaryContainer,
+        scheme.tertiary,
+        scheme.tertiaryContainer,
+        scheme.surface,
+        scheme.outline,
+        scheme.inverseSurface,
+      };
+      expect(roles.intersection(p.data.toSet()), isEmpty);
+    });
+
+    test(
+      'pairs the ThemeData-only text roles with their ground at 4.5:1 or better',
+      () {
+        final Map<String, (Color, Color)> pairs = <String, (Color, Color)>{
+          'onError on error': (scheme.onError, scheme.error),
+          'onErrorContainer': (scheme.onErrorContainer, scheme.errorContainer),
+          'onTertiaryContainer': (
+            scheme.onTertiaryContainer,
+            scheme.tertiaryContainer,
+          ),
+          'onSecondaryContainer': (
+            scheme.onSecondaryContainer,
+            scheme.secondaryContainer,
+          ),
+          'snack text': (
+            theme.snackBarTheme.contentTextStyle!.color!,
+            theme.snackBarTheme.backgroundColor!,
+          ),
+        };
+        pairs.forEach((String name, (Color, Color) pair) {
+          expect(
+            _contrast(pair.$1, pair.$2),
+            greaterThanOrEqualTo(4.5),
+            reason: name,
+          );
+        });
+      },
+    );
   });
 }

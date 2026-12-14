@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_motion.dart';
 
 enum TrainButtonKind { filled, outline, quiet }
@@ -120,7 +122,7 @@ class _TrainButtonState extends State<TrainButton> {
         ],
         Flexible(
           child: Text(
-            widget.label,
+            skinLabel(context, widget.label),
             style: style,
             textAlign: TextAlign.center,
             maxLines: 2,
@@ -134,21 +136,39 @@ class _TrainButtonState extends State<TrainButton> {
       scale: _down && !trainStill(context) ? 0.97 : 1,
       duration: TrainMotion.press,
       curve: DialMotion.enter,
-      child: Material(
-        color: ground,
-        shape: StadiumBorder(side: edge),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onPressed,
-          onHighlightChanged: (bool down) => setState(() => _down = down),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: height, minWidth: height),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: widget.kind == TrainButtonKind.quiet ? 12 : 22,
-                vertical: 10,
+      child: SkinChrome(
+        part: switch (widget.kind) {
+          TrainButtonKind.filled => SkinPart.trainFilled,
+          TrainButtonKind.outline => SkinPart.trainOutline,
+          TrainButtonKind.quiet => SkinPart.trainQuiet,
+        },
+        states: <WidgetState>{if (!enabled) WidgetState.disabled},
+        child: Material(
+          color: ground,
+          shape: StadiumBorder(side: edge),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onPressed,
+            onHighlightChanged: (bool down) => setState(() => _down = down),
+            // The press is the label's colour, light, to the pill's own
+            // shape: the theme's grey over a dark pill hid the label.
+            customBorder: const StadiumBorder(),
+            overlayColor: WidgetStatePropertyAll<Color>(
+              skinInk(context, switch (widget.kind) {
+                TrainButtonKind.filled => SkinPart.trainFilled,
+                TrainButtonKind.outline => SkinPart.trainOutline,
+                TrainButtonKind.quiet => SkinPart.trainQuiet,
+              }, ink.withValues(alpha: 0.12)),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: height, minWidth: height),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.kind == TrainButtonKind.quiet ? 12 : 22,
+                  vertical: 10,
+                ),
+                child: content,
               ),
-              child: content,
             ),
           ),
         ),
@@ -207,22 +227,28 @@ class TrainRoundButton extends StatelessWidget {
             child: Center(
               child: Opacity(
                 opacity: onPressed == null ? 0.35 : 1,
-                child: Material(
-                  color: hue?.fill ?? theme.colorScheme.surfaceContainerLow,
-                  shape: CircleBorder(
-                    side: hue == null
-                        ? BorderSide(color: dial.line)
-                        : BorderSide.none,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onPressed,
-                    child: SizedBox.square(
-                      dimension: size,
-                      child: Center(
-                        child: IconTheme.merge(
-                          data: IconThemeData(color: ink, size: size * 0.5),
-                          child: icon,
+                child: SkinChrome(
+                  part: SkinPart.circleButton,
+                  states: <WidgetState>{
+                    if (onPressed == null) WidgetState.disabled,
+                  },
+                  child: Material(
+                    color: hue?.fill ?? theme.colorScheme.surfaceContainerLow,
+                    shape: CircleBorder(
+                      side: hue == null
+                          ? BorderSide(color: dial.line)
+                          : BorderSide.none,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onPressed,
+                      child: SizedBox.square(
+                        dimension: size,
+                        child: Center(
+                          child: IconTheme.merge(
+                            data: IconThemeData(color: ink, size: size * 0.5),
+                            child: icon,
+                          ),
                         ),
                       ),
                     ),

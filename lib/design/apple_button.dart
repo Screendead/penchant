@@ -14,8 +14,9 @@ const TextStyle _logo = TextStyle(
   height: 1,
 );
 
+// Apple's button keeps the design system's face in every theme.
 const TextStyle _title = TextStyle(
-  fontFamily: DialFonts.text,
+  fontFamily: DialFonts.paperText,
   fontWeight: FontWeight.w600,
   fontSize: 16,
   height: 1.2,
@@ -52,6 +53,10 @@ class AppleSignInButton extends StatelessWidget {
         elevation: 0,
         minimumSize: const Size.fromHeight(54),
         padding: const EdgeInsets.symmetric(horizontal: 20),
+        // Apple's button keeps Apple's look in every theme: with a shape
+        // and a density of its own, no skin dresses it or resizes it.
+        shape: const StadiumBorder(),
+        visualDensity: Theme.of(context).visualDensity,
       ),
       child: busy
           ? Semantics(

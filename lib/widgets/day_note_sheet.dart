@@ -6,6 +6,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
@@ -223,11 +224,10 @@ class _DayNoteSheetState extends NotePanelsState<DayNoteSheet> {
             flex: 2,
             child: FilledButton(
               key: DayNoteSheet.confirmDeleteKey,
-              style: FilledButton.styleFrom(
-                minimumSize: target,
-                backgroundColor: scheme.error,
-                foregroundColor: scheme.onError,
-              ),
+              style: filledIn(context, fill: scheme.error, ink: scheme.onError)
+                  .copyWith(
+                    minimumSize: const WidgetStatePropertyAll<Size>(target),
+                  ),
               onPressed: busy ? null : _delete,
               child: const Text('Delete'),
             ),
