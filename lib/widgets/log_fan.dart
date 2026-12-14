@@ -602,29 +602,42 @@ class _FanPageState extends State<_FanPage>
               1,
               1,
             ),
-          child: _Wedge(
-            key: ValueKey<String>(
-              'fan-wedge-${route.isFood(k)
-                  ? 'food'
-                  : route.isWeight(k)
-                  ? 'weight'
-                  : route.isWorkout(k)
-                  ? 'workout'
-                  : habit?.vice.id ?? 'more'}',
-            ),
-            food: route.isFood(k),
-            weight: route.isWeight(k),
-            workout: route.isWorkout(k),
+          child: SkinChrome(
+            part: SkinPart.fanTile,
+            shaped: true,
+            radius: 0,
             index: k,
-            count: n,
-            scale: scale,
-            habit: habit,
-            labels: labels,
-            onTap: () => route.choose(k, hold: false),
-            onHold: () {
-              HapticFeedback.mediumImpact();
-              route.choose(k, hold: true);
-            },
+            label: route.isFood(k)
+                ? 'food'
+                : route.isWeight(k)
+                ? 'weight'
+                : route.isWorkout(k)
+                ? 'workout'
+                : habit?.vice.name ?? 'more',
+            child: _Wedge(
+              key: ValueKey<String>(
+                'fan-wedge-${route.isFood(k)
+                    ? 'food'
+                    : route.isWeight(k)
+                    ? 'weight'
+                    : route.isWorkout(k)
+                    ? 'workout'
+                    : habit?.vice.id ?? 'more'}',
+              ),
+              food: route.isFood(k),
+              weight: route.isWeight(k),
+              workout: route.isWorkout(k),
+              index: k,
+              count: n,
+              scale: scale,
+              habit: habit,
+              labels: labels,
+              onTap: () => route.choose(k, hold: false),
+              onHold: () {
+                HapticFeedback.mediumImpact();
+                route.choose(k, hold: true);
+              },
+            ),
           ),
         ),
       ),

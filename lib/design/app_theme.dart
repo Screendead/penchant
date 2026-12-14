@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -52,7 +53,7 @@ ColorScheme dialColorScheme(DialPalette p) => ColorScheme(
 TextTheme dialTextTheme(DialPalette p) {
   TextStyle display(FontWeight weight, double size, double line) => TextStyle(
     fontFamily: DialFonts.display,
-    fontWeight: weight,
+    fontWeight: DialFonts.weight(weight),
     fontSize: size,
     height: line / size,
     fontFeatures: DialFonts.tabular,
@@ -84,6 +85,13 @@ TextTheme dialTextTheme(DialPalette p) {
   ).apply(bodyColor: p.text, displayColor: p.text);
 }
 
+/// The status bar's clock and icons over a ground of [brightness]: dark on a
+/// light theme, light on a dark one, whatever the phone itself is set to.
+SystemUiOverlayStyle statusBarStyle(Brightness brightness) =>
+    brightness == Brightness.dark
+    ? SystemUiOverlayStyle.light
+    : SystemUiOverlayStyle.dark;
+
 ThemeData appTheme(
   Brightness brightness, [
   PenchantTheme penchant = PenchantTheme.paper,
@@ -95,6 +103,7 @@ ThemeData appTheme(
     text: type.text,
     display: type.display,
     mono: type.mono,
+    heaviest: type.ceiling,
     build: () => _appTheme(brightness, penchant),
   );
 }
@@ -106,6 +115,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
   final TextTheme textTheme = dialTextTheme(p);
   final DialType dialType = DialType.colored(p.text, p.muted);
   final TextStyle label = textTheme.labelLarge!;
+  final SkinBar? bar = skin.undoBar(p);
 
   // A skin's backdrop lies under every pushed page.
   PageTransitionsBuilder grounded(PageTransitionsBuilder builder) =>
@@ -116,6 +126,10 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
   ButtonStyle within(ButtonStyle style, SkinPart part) => !skin.skins(part)
       ? style
       : style.copyWith(
+          overlayColor: skin.keepsInk(part)
+              ? null
+              : const WidgetStatePropertyAll<Color>(Colors.transparent),
+          splashFactory: skin.keepsInk(part) ? null : NoSplash.splashFactory,
           backgroundBuilder:
               (BuildContext context, Set<WidgetState> states, Widget? child) =>
                   SkinButtonChrome(
@@ -263,6 +277,9 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
+      // Said outright: left to the app bar it is guessed from the bar's
+      // colour, which is clear over a skin's backdrop.
+      systemOverlayStyle: statusBarStyle(p.brightness),
       titleTextStyle: DialTypeScale.displayL.copyWith(
         fontSize: 21,
         height: 26 / 21,
@@ -412,14 +429,14 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: p.text,
+      backgroundColor: bar?.fill ?? p.text,
       contentTextStyle: textTheme.bodyMedium!.copyWith(
-        color: p.bg,
+        color: bar?.ink ?? p.bg,
         fontWeight: FontWeight.w500,
         fontSize: 14,
       ),
-      actionTextColor: p.bg,
-      closeIconColor: p.bg,
+      actionTextColor: bar?.ink ?? p.bg,
+      closeIconColor: bar?.ink ?? p.bg,
       elevation: 0,
       insetPadding: const EdgeInsets.fromLTRB(
         DialSpace.m,
@@ -429,9 +446,11 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       ),
       // Half the pill height: a one-line bar is a pill, a longer one stays
       // rounded without clipping its text.
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DialSize.pillHeight / 2),
-      ),
+      shape:
+          bar?.shape ??
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DialSize.pillHeight / 2),
+          ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,
