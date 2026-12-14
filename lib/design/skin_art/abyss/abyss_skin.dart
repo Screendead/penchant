@@ -94,6 +94,9 @@ class AbyssSkin extends Skin {
     SkinPart.textButton,
     SkinPart.iconButton,
     SkinPart.row,
+    SkinPart.strip,
+    SkinPart.fanTile,
+    SkinPart.themeTile,
   };
 
   @override
@@ -167,6 +170,8 @@ class AbyssSkin extends Skin {
       p == SkinPart.pill ||
       p == SkinPart.placeButton ||
       p == SkinPart.sheet ||
+      p == SkinPart.strip ||
+      p == SkinPart.themeTile ||
       p == SkinPart.trainQuiet;
 
   static bool _glass(SkinPart p) =>
@@ -251,6 +256,44 @@ class AbyssSkin extends Skin {
           AbyssPalette.glow,
           0.42 + 0.15 * beat + 0.3 * p,
         );
+      case SkinPart.strip:
+        AbyssSprites.drawRim(
+          canvas,
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              s.rect.left,
+              s.rect.top,
+              s.rect.width,
+              s.radius * 2 + 10,
+            ),
+            Radius.circular(s.radius),
+          ),
+          AbyssPalette.glow,
+          0.3 + 0.3 * p,
+          _scratch,
+        );
+      case SkinPart.fanTile:
+        // Each wedge opens on a soft bloom of light behind it.
+        AbyssChrome.glowOval(
+          canvas,
+          Rect.fromCenter(
+            center: s.rect.center,
+            width: s.rect.width * 1.1,
+            height: s.rect.height * 1.1,
+          ),
+          AbyssPalette.glow,
+          0.16 + 0.04 * ((s.index ?? 0) % 3) + 0.35 * p,
+        );
+      case SkinPart.themeTile:
+        if (s.selected) {
+          AbyssSprites.drawRim(
+            canvas,
+            s.rrect,
+            AbyssPalette.glow,
+            0.45 + 0.3 * p,
+            _scratch,
+          );
+        }
       case SkinPart.placeButton || SkinPart.pill || SkinPart.chip:
         if (s.selected) {
           AbyssChrome.glowOval(
@@ -316,8 +359,38 @@ class AbyssSkin extends Skin {
             0.34 * p,
           );
         }
-      case SkinPart.sheet:
+      case SkinPart.sheet || SkinPart.strip:
         AbyssChrome.sheetEdge(canvas, s.rect, s.radius, s.time);
+      case SkinPart.themeTile:
+        if (s.selected) AbyssChrome.glowEdge(canvas, s.rrect, 0.8);
+      case SkinPart.fanTile:
+        // Each wedge's edge catches the light; a press lights it from
+        // within where the finger is, kept inside the wedge.
+        final Path? wedge = s.shape;
+        if (wedge != null) {
+          _fanEdge.color = AbyssPalette.glowPale.withValues(
+            alpha: 0.28 + 0.4 * p,
+          );
+          canvas.drawPath(wedge, _fanEdge);
+          if (p > 0 && touch != null) {
+            canvas.save();
+            canvas.clipPath(wedge);
+            AbyssChrome.glowOval(
+              canvas,
+              Rect.fromCircle(center: touch, radius: s.rect.shortestSide * 0.6),
+              AbyssPalette.glowPale,
+              0.3 * p,
+            );
+            canvas.restore();
+          }
+        } else if (p > 0 && touch != null) {
+          AbyssChrome.glowOval(
+            canvas,
+            Rect.fromCircle(center: touch, radius: s.rect.shortestSide * 0.45),
+            AbyssPalette.glowPale,
+            0.3 * p,
+          );
+        }
       case SkinPart.outlinedButton || SkinPart.trainOutline:
         if (!s.disabled) {
           AbyssChrome.glowEdge(canvas, s.rrect, 0.6 + 0.35 * p);
@@ -365,7 +438,12 @@ class AbyssSkin extends Skin {
       canvas.restore();
     }
     // The ripple from the touch, over every pressed control.
-    if (touch != null && s.sincePress.isFinite && !s.disabled) {
+    // A wedge of the fan is the habit's own colour: it takes the light
+    // from within, not the rings' dark troughs.
+    if (touch != null &&
+        s.sincePress.isFinite &&
+        !s.disabled &&
+        s.part != SkinPart.fanTile) {
       AbyssPress.ripple(
         canvas,
         s.rrect,
@@ -377,6 +455,10 @@ class AbyssSkin extends Skin {
   }
 
   static final Paint _scratch = Paint();
+  static final Paint _fanEdge = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.2
+    ..strokeJoin = StrokeJoin.round;
 
   // A card's rim catches with a flash the first time it shows.
   @override
@@ -412,6 +494,17 @@ class AbyssSkin extends Skin {
       ..scaleByDouble(q.sx, q.sy, 1, 1)
       ..translateByDouble(-c.dx, -c.dy, 0, 1);
   }
+
+  // The undo bar: dark glass with a lit rim, its words in pale light.
+  @override
+  SkinBar undoBar(DialPalette palette) => const SkinBar(
+    fill: Color(0xFF0B2533),
+    ink: AbyssPalette.glowPale,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(20)),
+      side: BorderSide(color: Color(0x995CF6E6)),
+    ),
+  );
 
   // ---- Presses and particles ---------------------------------------------
 
