@@ -153,6 +153,8 @@ final List<SessionLog> _sessions = <SessionLog>[
         plannedFor: DateTime(2026, 10, 20 + d),
         outcome: SessionOutcome.done,
         served: _served,
+        startedAt: DateTime(2026, 10, 20 + d, 7),
+        loggedAt: DateTime(2026, 10, 20 + d, 7, 28 + d % 5 * 4),
       ),
 ];
 

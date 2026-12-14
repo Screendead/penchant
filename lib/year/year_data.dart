@@ -4,6 +4,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/debrief/debrief_facts.dart' show measuredMinutes;
 import 'package:tracker/train/model.dart';
 
 /// The year the story looks back on for [today]: this year through December,
@@ -58,6 +59,7 @@ class TrainingYear {
   const TrainingYear({
     required this.sessions,
     required this.minutes,
+    required this.timed,
     required this.first,
     required this.days,
     required this.minutesOn,
@@ -65,13 +67,18 @@ class TrainingYear {
 
   /// Sessions of the plan logged as done; snacks are not sessions.
   final int sessions;
+
+  /// Minutes the [timed] sessions took, from Start to saved or from their
+  /// Health workout; a session with neither counts no time, since its planned
+  /// length is not how long it took.
   final int minutes;
+  final int timed;
   final DateTime first;
 
   /// Day of the year (0 for January 1) of each one.
   final List<int> days;
 
-  /// Minutes served, by day of the year.
+  /// Minutes taken, else planned, by day of the year: only the ring's reach.
   final Map<int, int> minutesOn;
 }
 
@@ -99,7 +106,6 @@ class YearSummary {
     required this.dayCount,
     required this.start,
     required this.end,
-    required this.entries,
     required this.clearDays,
     required this.habits,
     this.training,
@@ -117,7 +123,6 @@ class YearSummary {
 
   /// The day after the span's last: tomorrow while the year is running.
   final DateTime end;
-  final int entries;
 
   /// Days in the span with no entry for any habit.
   final int clearDays;
@@ -129,6 +134,9 @@ class YearSummary {
   bool get beganLate => start.isAfter(yearStart);
   bool get running => end.isBefore(DateTime(year + 1, 1, 1));
   int get spanDays => daysBetween(start, end);
+
+  /// Days in the span with an entry for any habit.
+  int get daysLogged => spanDays - clearDays;
 }
 
 /// Folds what the device already holds into [year]'s story. [journal] may be
@@ -153,7 +161,6 @@ YearSummary? buildYearSummary({
   };
   final Map<String, List<double>> daily = <String, List<double>>{};
   final List<bool> anyEntry = List<bool>.filled(dayCount, false);
-  int entries = 0;
   int? firstDay;
   for (final ViceActivity a in journal) {
     if (!byId.containsKey(a.viceID)) continue;
@@ -163,7 +170,6 @@ YearSummary? buildYearSummary({
     (daily[a.viceID] ??= List<double>.filled(dayCount, 0))[d] += a.measure
         .toDouble();
     anyEntry[d] = true;
-    entries++;
     firstDay = firstDay == null ? d : min(firstDay, d);
   }
   if (firstDay == null) return null;
@@ -228,7 +234,6 @@ YearSummary? buildYearSummary({
     dayCount: dayCount,
     start: start,
     end: end,
-    entries: entries,
     clearDays: clear,
     habits: habits,
     training: _training(sessions, yearStart, end),
@@ -260,17 +265,22 @@ TrainingYear? _training(
     for (final SessionLog log in done) daysBetween(yearStart, log.plannedFor),
   ]..sort();
   final Map<int, int> minutesOn = <int, int>{};
+  int minutes = 0;
+  int timed = 0;
   for (final SessionLog log in done) {
     final int d = daysBetween(yearStart, log.plannedFor);
-    minutesOn[d] = (minutesOn[d] ?? 0) + (log.served?.minutes ?? 0);
+    final int? took = measuredMinutes(log);
+    if (took != null) {
+      minutes += took;
+      timed++;
+    }
+    minutesOn[d] = (minutesOn[d] ?? 0) + (took ?? log.served?.minutes ?? 0);
   }
   return TrainingYear(
     minutesOn: minutesOn,
     sessions: done.length,
-    minutes: done.fold(
-      0,
-      (int sum, SessionLog log) => sum + (log.served?.minutes ?? 0),
-    ),
+    minutes: minutes,
+    timed: timed,
     first: addDays(yearStart, days.first),
     days: days,
   );

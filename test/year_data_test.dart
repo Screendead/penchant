@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/train/body/weigh_in.dart';
+import 'package:tracker/train/coach/session_spec.dart';
 import 'package:tracker/train/model.dart';
 import 'package:tracker/year/year_data.dart';
 
@@ -59,7 +60,9 @@ void main() {
       ],
     )!;
     final HabitYear coffee = s.habits.single;
-    expect(s.entries, 7);
+    // Six days, March 29 holding two entries: the cover counts days, which
+    // no habit's own line can outnumber.
+    expect(s.daysLogged, 6);
     expect(s.start, DateTime(2026, 3, 27));
     expect(s.end, DateTime(2026, 12, 15));
     expect(s.beganLate, isTrue);
@@ -160,6 +163,54 @@ void main() {
     expect(t.sessions, 4);
     expect(t.first, DateTime(2026, 11, 2));
     expect(t.days, <int>[305, 306, 307, 308]);
+    // None was timed, so none counts time, whatever its planned length.
+    expect(t.minutes, 0);
+    expect(t.timed, 0);
+  });
+
+  test('time trained is how long sessions took, not their planned length', () {
+    const SessionSnapshot served = SessionSnapshot(
+      key: 'n-w01-easy',
+      spec: SessionSpec(
+        kind: SessionKind.easy,
+        title: 'Easy 30',
+        groups: <GroupSpec>[],
+      ),
+      minutes: 40,
+    );
+    final DateTime day = DateTime(2026, 11, 2);
+    SessionLog log(String id, int i, {int? took, SessionHeart? heart}) =>
+        SessionLog(
+          id: id,
+          sessionKey: served.key,
+          plannedFor: DateTime(2026, 11, 2 + i),
+          outcome: SessionOutcome.done,
+          served: served,
+          startedAt: took == null ? null : DateTime(2026, 11, 2 + i, 7),
+          loggedAt: took == null
+              ? null
+              : DateTime(2026, 11, 2 + i, 7).add(Duration(minutes: took)),
+          heart: heart,
+        );
+    final TrainingYear t = buildYearSummary(
+      year: 2026,
+      today: DateTime(2026, 12, 14),
+      vices: <Vice>[_coffee],
+      journal: _daily('coffee', day, 10, 1),
+      sessions: <SessionLog>[
+        log('a', 0, took: 25),
+        log('b', 1, took: 52),
+        log(
+          'c',
+          2,
+          heart: const SessionHeart(minutes: 31, avgBpm: 130, maxBpm: 160),
+        ),
+        log('d', 3),
+      ],
+    )!.training!;
+    expect(t.sessions, 4);
+    expect(t.timed, 3);
+    expect(t.minutes, 25 + 52 + 31);
   });
 
   test('weigh-ins give the year’s first and latest by their own time', () {

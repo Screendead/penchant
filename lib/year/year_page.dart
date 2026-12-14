@@ -79,7 +79,14 @@ class YearPage extends ConsumerStatefulWidget {
       ? '${formatCount((minutes / 60).round())} hours'
       : '${formatCount(minutes)} minutes';
 
-  static String entries(int n) => pluralWord(n, one: 'entry', other: 'entries');
+  /// Every timed session, or which of them the time is for.
+  static String trainedTime(TrainingYear t) => t.timed == t.sessions
+      ? time(t.minutes)
+      : '${time(t.minutes)} over ${formatCount(t.timed)} timed '
+            '${sessions(t.timed)}';
+
+  static String daysLogged(int n) =>
+      pluralWord(n, one: 'day logged', other: 'days logged');
 
   static String sessions(int n) =>
       pluralWord(n, one: 'session', other: 'sessions');
@@ -551,8 +558,8 @@ class _CoverCard extends StatelessWidget {
           ],
         ),
         centre: _Centre(
-          figure: formatCount(s.entries),
-          words: YearPage.entries(s.entries),
+          figure: formatCount(s.daysLogged),
+          words: YearPage.daysLogged(s.daysLogged),
           width: s.habits.length > 1 ? 0.22 : 0.4,
         ),
       ),
@@ -811,7 +818,7 @@ class _TrainingCard extends StatelessWidget {
         if (t.minutes > 0)
           CardRow(
             label: YearPage.trained,
-            value: Text(YearPage.time(t.minutes)),
+            value: Text(YearPage.trainedTime(t)),
           ),
         CardRow(
           label: YearPage.firstSession,
