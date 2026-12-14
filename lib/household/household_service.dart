@@ -359,14 +359,19 @@ class HouseholdService {
         e.code == 'permission-denied' ? 'refused' : 'failed',
       );
     }
-    // Only now a member, so only now can it read the household's keyID.
-    final HouseholdRecord? joined = (await remote.householdsOnce(
-      uid,
-    )).where((HouseholdRecord h) => h.hid == hid).firstOrNull;
-    if (joined == null || joined.keyID != key.keyID) {
-      if (!repairing && joined != null) {
-        await _leaveOrDissolve(joined, uid);
-      }
+    // Only now a member, so only now can it read the household's keyID. Read
+    // by id: the members query is listened to, and a read of it straight
+    // after the join can miss the new membership. A household it cannot read
+    // yet is not a mismatch; opening it checks the keyID again on every read.
+    final HouseholdRecord? joined;
+    try {
+      joined = await remote.household(hid);
+    } on FirebaseException catch (e, stack) {
+      reportError(e, stack, context: 'while checking a joined household');
+      return hid;
+    }
+    if (joined != null && joined.keyID != key.keyID) {
+      if (!repairing) await _leaveOrDissolve(joined, uid);
       throw const HouseholdRefused('key_mismatch');
     }
     return hid;

@@ -132,6 +132,12 @@ abstract interface class HouseholdRemote {
 
   Future<List<HouseholdRecord>> householdsOnce(String uid);
 
+  /// `households/{hid}` read by id from the server, or null when it does not
+  /// exist or [hid] does not admit this account (the rules refuse the read).
+  /// Unlike [householdsOnce] it does not share a target with the listened
+  /// query, so it sees a membership that query has not caught up with.
+  Future<HouseholdRecord?> household(String hid);
+
   /// A new document id, as Firestore makes them.
   String newId();
 
@@ -322,6 +328,19 @@ class FirestoreHouseholdRemote implements HouseholdRemote {
   @override
   Future<List<HouseholdRecord>> householdsOnce(String uid) async =>
       _records(await _mine(uid).get(const GetOptions(source: Source.server)));
+
+  @override
+  Future<HouseholdRecord?> household(String hid) async {
+    final DocumentSnapshot<Map<String, dynamic>> d;
+    try {
+      d = await _household(hid).get(const GetOptions(source: Source.server));
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') return null;
+      rethrow;
+    }
+    final Map<String, dynamic>? data = d.data();
+    return data == null ? null : _record(hid, data);
+  }
 
   List<HouseholdRecord> _records(QuerySnapshot<Map<String, dynamic>> s) =>
       <HouseholdRecord>[

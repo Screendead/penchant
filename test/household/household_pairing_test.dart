@@ -448,7 +448,8 @@ void main() {
       expect(find.byKey(JoinPage.codeField), findsOneWidget);
     });
 
-    testWidgets('a spent code is refused in words', (tester) async {
+    testWidgets('a spent code is refused in words, and Join gives way to '
+        'another code', (tester) async {
       await invited(tester);
       await tester.runAsync(() => service.cancelInvite(made));
       await pumpPage(
@@ -464,6 +465,10 @@ void main() {
       });
       await settle(tester);
       expect(find.text(HouseholdCopy.refused('invite_gone')), findsOneWidget);
+      expect(find.byKey(JoinConfirmPage.joinButton), findsNothing);
+      await tester.tap(find.byKey(JoinConfirmPage.anotherCodeButton));
+      await settle(tester);
+      expect(find.byKey(JoinPage.codeField), findsOneWidget);
     });
   });
 

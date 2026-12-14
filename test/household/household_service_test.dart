@@ -263,6 +263,25 @@ void main() {
       expect(remote.households[h.hid]!.members, <String>['alice']);
     });
 
+    test('a members query that has not caught up with the join neither '
+        'refuses it nor removes the joiner', () async {
+      final _LaggingQuery lagging = _LaggingQuery(now: () => now);
+      final HouseholdService s = HouseholdService(
+        lagging,
+        aes128: _aes128,
+        aes256: _aes256,
+        now: () => now,
+      );
+      final HouseholdOpen h = await s.create(uid: 'alice', journalKey: alice);
+      final MadeInvite made = await s.invite(h, uid: 'alice');
+      lagging.lagging.add('bob');
+      expect(
+        await s.join(uid: 'bob', journalKey: bob, invite: made.invite),
+        h.hid,
+      );
+      expect(lagging.households[h.hid]!.members, <String>['alice', 'bob']);
+    });
+
     test(
       'a member with a new journal key re-pairs: only its wrap changes',
       () async {
@@ -572,4 +591,16 @@ void main() {
       );
     });
   });
+}
+
+/// A members query that still answers as it did before [lagging] joined, as
+/// a listened Firestore query can straight after a write.
+class _LaggingQuery extends FakeHouseholdRemote {
+  _LaggingQuery({required super.now});
+
+  final Set<String> lagging = <String>{};
+
+  @override
+  Future<List<HouseholdRecord>> householdsOnce(String uid) async =>
+      lagging.contains(uid) ? <HouseholdRecord>[] : super.householdsOnce(uid);
 }

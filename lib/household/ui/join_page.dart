@@ -117,11 +117,14 @@ class _JoinPageState extends ConsumerState<JoinPage> {
     _confirm(invite);
   }
 
-  void _confirm(HouseholdInvite invite) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => JoinConfirmPage(invite: invite, repair: widget.repair),
-    ),
-  );
+  Future<void> _confirm(HouseholdInvite invite) async {
+    final bool? spent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => JoinConfirmPage(invite: invite, repair: widget.repair),
+      ),
+    );
+    if (spent == true && mounted) _typed.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +213,7 @@ class JoinConfirmPage extends ConsumerStatefulWidget {
   final bool repair;
 
   static const Key joinButton = Key('household-join-confirm');
+  static const Key anotherCodeButton = Key('household-join-another-code');
 
   @override
   ConsumerState<JoinConfirmPage> createState() => _JoinConfirmPageState();
@@ -218,6 +222,11 @@ class JoinConfirmPage extends ConsumerStatefulWidget {
 class _JoinConfirmPageState extends ConsumerState<JoinConfirmPage> {
   bool _busy = false;
   String? _error;
+
+  /// The code cannot admit anyone now (used, expired, wrong, or refused), so
+  /// Join gives way to going back for another; only a step that never
+  /// reached the server is worth trying again.
+  bool _spent = false;
 
   Future<void> _join() async {
     final String? uid = ref.read(userProvider).value?.uid;
@@ -242,6 +251,7 @@ class _JoinConfirmPageState extends ConsumerState<JoinConfirmPage> {
         setState(() {
           _busy = false;
           _error = HouseholdCopy.refused(e.code);
+          _spent = e.code != 'failed';
         });
       }
       return;
@@ -305,20 +315,27 @@ class _JoinConfirmPageState extends ConsumerState<JoinConfirmPage> {
             ),
           ),
         const SizedBox(height: DialSpace.l),
-        FilledButton(
-          key: JoinConfirmPage.joinButton,
-          onPressed: _busy ? null : _join,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(
-                  widget.repair
-                      ? HouseholdCopy.pairAction
-                      : HouseholdCopy.joinAction,
-                ),
-        ),
+        if (_spent)
+          FilledButton(
+            key: JoinConfirmPage.anotherCodeButton,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(HouseholdCopy.anotherCode),
+          )
+        else
+          FilledButton(
+            key: JoinConfirmPage.joinButton,
+            onPressed: _busy ? null : _join,
+            child: _busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    widget.repair
+                        ? HouseholdCopy.pairAction
+                        : HouseholdCopy.joinAction,
+                  ),
+          ),
         const SizedBox(height: DialSpace.s),
         OutlinedButton(
           onPressed: _busy ? null : () => popToHousehold(context),
