@@ -289,6 +289,24 @@ void paintLavaOutlinedButton(
   }
 }
 
+/// Heat welling up inside a control's own shape on a press: soft rings of
+/// glow, strongest at [press] 1.
+void paintLavaHeatPool(Canvas canvas, Rect rect, double press) {
+  final double p = math.min(press, 1.4);
+  for (int i = 0; i < 4; i++) {
+    final double k = 1 - i * 0.2;
+    _fill.color = LavaHeat.color(0.45 + 0.1 * i, 0.08 * p);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: rect.center,
+        width: rect.width * (0.5 + 0.5 * k),
+        height: rect.height * (0.5 + 0.5 * k),
+      ),
+      _fill,
+    );
+  }
+}
+
 final Path _underline = Path();
 
 /// The quiet text button: at rest a faint ember line smoulders under the

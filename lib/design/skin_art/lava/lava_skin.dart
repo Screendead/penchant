@@ -49,6 +49,8 @@ class LavaSkin extends Skin {
     SkinPart.tile,
     SkinPart.pill,
     SkinPart.chip,
+    SkinPart.textButton,
+    SkinPart.iconButton,
     SkinPart.circleButton,
     SkinPart.placeBar,
     SkinPart.placeButton,
@@ -119,6 +121,18 @@ class LavaSkin extends Skin {
     if (s.still || s.sincePress.isInfinite) return s.pressed ? 1 : 0;
     final double t = s.sincePress / LavaPress.duration.inMicroseconds * 1e6;
     return LavaPress.surge(t, held: s.pressed);
+  }
+
+  // A card whose fill is not the plain surface (a Train card's tint).
+  static bool _tinted(SkinSurface s) {
+    final Color? f = s.fill;
+    if (f == null || f.a == 0) return false;
+    final Color p = s.palette.surface;
+    final double d = math.max(
+      (f.r - p.r).abs(),
+      math.max((f.g - p.g).abs(), (f.b - p.b).abs()),
+    );
+    return d > 0.06;
   }
 
   // A filled button in a colour of its own (filledIn), as against the
@@ -225,6 +239,9 @@ class LavaSkin extends Skin {
     final double surge = _surge(s);
     final double time = _rest(s);
     switch (s.part) {
+      case SkinPart.card when _tinted(s):
+        // A card in a tint of its own keeps it: only the seam glows.
+        _rim(canvas, s, surge + _arrival(s));
       case SkinPart.card:
       case SkinPart.tile:
         paintLavaCrust(
@@ -241,7 +258,11 @@ class LavaSkin extends Skin {
       case SkinPart.trainFilled:
       case SkinPart.trainOutline:
         _rim(canvas, s, surge);
+      case SkinPart.iconButton:
+        // Inside its own shape: heat welling up under the finger.
+        if (surge > 0.01) paintLavaHeatPool(canvas, s.rect, surge);
       case SkinPart.trainQuiet:
+      case SkinPart.textButton:
         paintLavaTextButton(
           canvas,
           s.rect,
@@ -326,7 +347,10 @@ class LavaSkin extends Skin {
     final bool small =
         press.part == SkinPart.placeButton ||
         press.part == SkinPart.pill ||
-        press.part == SkinPart.trainQuiet;
+        press.part == SkinPart.chip ||
+        press.part == SkinPart.trainQuiet ||
+        press.part == SkinPart.textButton ||
+        press.part == SkinPart.iconButton;
     final double tx = press.touch.dx.clamp(rect.left, rect.right);
     final double ty = rect.top + rect.height * 0.3;
     final double area = math.sqrt(rect.width * rect.height);
@@ -469,12 +493,17 @@ class LavaSkin extends Skin {
   // Where an entry erupts from: where it was logged, else the last Log
   // button pressed, else the foot of the window.
   static Offset _ventAt(SkinOccasionContext where, Size screen) =>
+      where.logButton?.center ??
       where.origin ??
       lastVent?.center ??
       Offset(screen.width / 2, screen.height - 64);
 
   static double _ventRadius(SkinOccasionContext where) =>
-      ((where.source ?? lastVent)?.shortestSide ?? 56).clamp(24, 72) / 2;
+      ((where.logButton ?? where.source ?? lastVent)?.shortestSide ?? 56).clamp(
+        24,
+        72,
+      ) /
+      2;
 
   @override
   void onOccasion(SkinOccasion occasion, SkinFx fx) {
@@ -534,7 +563,7 @@ class LavaSkin extends Skin {
   SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
       switch (occasion) {
         SkinOccasion.launch => const _Launch(),
-        SkinOccasion.themeChosen => const _Cover(),
+        SkinOccasion.themeChosen => _Cover(where.origin),
         SkinOccasion.entrySaved => _Eruption(where),
       };
 
@@ -609,7 +638,10 @@ class _Launch extends SkinOverlay {
 }
 
 class _Cover extends SkinOverlay {
-  const _Cover();
+  const _Cover(this.from);
+
+  // The tile picked, where the window starts to crack.
+  final Offset? from;
 
   static final LavaThemeSwitch _art = LavaThemeSwitch(seed: 4);
 
@@ -622,7 +654,7 @@ class _Cover extends SkinOverlay {
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
-      _art.paintCover(canvas, size, t);
+      _art.paintCover(canvas, size, t, from: from);
 }
 
 class _Eruption extends SkinOverlay {
