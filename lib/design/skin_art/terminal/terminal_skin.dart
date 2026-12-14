@@ -393,6 +393,12 @@ class TerminalSkin extends Skin {
   static Color _body(SkinSurface s) =>
       s.fill != null && s.fill!.a == 1 ? s.fill! : s.palette.surface;
 
+  static bool _pane(SkinPart p) =>
+      p == SkinPart.card ||
+      p == SkinPart.tile ||
+      p == SkinPart.row ||
+      p == SkinPart.sheet;
+
   static Rect _windowRect(Rect r) => Rect.fromCenter(
     center: r.center,
     width: math.min(r.width - 6, 80),
@@ -460,6 +466,24 @@ class TerminalSkin extends Skin {
     if (t.isInfinite || s.still) {
       return;
     }
+    if (_pane(s.part)) {
+      // A pane pressed refreshes: an inverted scan line runs down it once,
+      // its frame lit behind.
+      final double u = (t / 0.22).clamp(0.0, 1.0);
+      if (u >= 1) {
+        return;
+      }
+      canvas.drawRect(
+        r.deflate(0.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = _ink.hot.withValues(alpha: 0.7 * (1 - u)),
+      );
+      final double y = r.top + (r.height - 3) * Curves.easeIn.transform(u);
+      canvas.drawRect(Rect.fromLTWH(r.left, y, r.width, 3), _difference);
+      return;
+    }
     final double p = t / 1.0;
     if (termInvert(p) > 0) {
       _invert(canvas, r);
@@ -506,7 +530,7 @@ class TerminalSkin extends Skin {
   // The whole control jumps sideways with the tear.
   @override
   Matrix4? pressTransform(SkinSurface s) {
-    if (_inner(s)) {
+    if (_inner(s) || _pane(s.part)) {
       return null;
     }
     final double amount = termGlitchAmount(s.sincePress);
@@ -537,7 +561,11 @@ class TerminalSkin extends Skin {
         press.part == SkinPart.pill ||
         press.part == SkinPart.chip;
     final double perimeter = 2 * (rect.width + rect.height);
-    final int count = small ? 8 : (perimeter / 12).round().clamp(14, 36);
+    final int count = small
+        ? 8
+        : _pane(press.part)
+        ? 12
+        : (perimeter / 12).round().clamp(14, 36);
     for (int i = 0; i < count; i++) {
       Offset at;
       if (i < count / 3) {
@@ -643,7 +671,7 @@ class TerminalSkin extends Skin {
         SkinOccasion.launch => const _Boot(),
         SkinOccasion.themeChosen => const _PowerCycle(),
         // The commit line sits just above the bar, wherever the bar is.
-        SkinOccasion.entrySaved => _Commit(barTop: where.placeBar?.top),
+        SkinOccasion.entrySaved => _Commit(bar: where.placeBar),
       };
 
   @override
@@ -1126,7 +1154,7 @@ class _PowerCycle extends SkinOverlay {
         (Canvas _) {},
       );
     } else {
-      final double over = 1 - ((t - 0.62) / 0.33).clamp(0.0, 1.0);
+      final double over = 1 - ((t - 0.62) / 0.16).clamp(0.0, 1.0);
       canvas.drawRect(
         Rect.fromLTRB(0, c.dy - h, size.width, c.dy + h),
         Paint()
@@ -1144,22 +1172,36 @@ class _PowerCycle extends SkinOverlay {
 }
 
 // Entry saved: the commit line at the foot of the window.
+// Entry saved: the message goes into the tmux status line, either side of
+// the Log button, so it never lands on the undo bar above. With no bar on
+// screen (the Mac's rail), the commit line types itself at the window's
+// foot.
 class _Commit extends SkinOverlay {
-  const _Commit({this.barTop});
+  const _Commit({this.bar});
 
-  final double? barTop;
+  final Rect? bar;
 
   @override
   Duration get duration => TermCommit.length;
 
   @override
-  void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
-      TermCommit.paint(
-        canvas,
-        size,
-        t,
-        _text,
-        bottom: barTop == null ? 96 : size.height - barTop! + 4,
-        seed: 9,
-      );
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final Rect? b = bar;
+    if (b == null) {
+      TermCommit.paint(canvas, size, t, _text, bottom: 24, seed: 9);
+      return;
+    }
+    // The windows' row: PlaceBar's button, 6 pt padding round a 32 pt pill,
+    // 3 pt and the label's line, under the bar's top rule.
+    final double scale = TerminalSkin._textScale();
+    TermStatusMessage.paint(
+      canvas,
+      b,
+      b.top + 3 + (47 + 16 * scale) / 2,
+      t,
+      _text,
+      scale: scale,
+      seed: 9,
+    );
+  }
 }
