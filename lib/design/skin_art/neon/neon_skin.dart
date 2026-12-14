@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/dial_layout.dart';
+import 'package:tracker/data/fan_layout.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/neon/neon_backdrop.dart';
 import 'package:tracker/design/skin_art/neon/neon_controls.dart';
@@ -49,6 +50,9 @@ class NeonSkin extends Skin {
     SkinPart.placeButton,
     SkinPart.logButton,
     SkinPart.sheet,
+    SkinPart.strip,
+    SkinPart.fanTile,
+    SkinPart.themeTile,
     SkinPart.dial,
   };
 
@@ -104,6 +108,14 @@ class NeonSkin extends Skin {
   @override
   SkinPhysics get physics => const SkinPhysics(gravity: NeonSpark.gravity);
 
+  // The undo bar: dark glass in a cyan tube, its words in the text colour.
+  @override
+  SkinBar undoBar(DialPalette palette) => SkinBar(
+    fill: palette.surface.withValues(alpha: 0.94),
+    ink: palette.text,
+    shape: const _TubeBar(),
+  );
+
   @override
   SkinLayer get backdrop => const _Night();
 
@@ -128,7 +140,10 @@ class NeonSkin extends Skin {
     SkinPart.outlinedButton ||
     SkinPart.trainOutline ||
     SkinPart.circleButton => NeonTubeInk.cyan,
-    SkinPart.card || SkinPart.tile || SkinPart.sheet => NeonTubeInk.dusk,
+    SkinPart.card ||
+    SkinPart.tile ||
+    SkinPart.sheet ||
+    SkinPart.strip => NeonTubeInk.dusk,
     SkinPart.pill || SkinPart.chip => s.selected ? NeonTubeInk.pink : null,
     SkinPart.placeButton => s.selected ? NeonTubeInk.pink : null,
     _ => null,
@@ -227,6 +242,12 @@ class NeonSkin extends Skin {
       case SkinPart.row:
         _rowPress(canvas, s);
         return;
+      case SkinPart.fanTile:
+        _fanTile(canvas, s);
+        return;
+      case SkinPart.themeTile:
+        _themeTile(canvas, s);
+        return;
       case SkinPart.trainQuiet:
       case SkinPart.textButton:
         _quiet(canvas, s);
@@ -243,10 +264,10 @@ class NeonSkin extends Skin {
     final double power = pressable ? _power(s) : _appear(s);
     final double rest = switch (s.part) {
       SkinPart.card || SkinPart.tile => 0.62,
-      SkinPart.sheet => 0.9,
+      SkinPart.sheet || SkinPart.strip => 0.9,
       _ => 1,
     };
-    final NeonShape shape = s.part == SkinPart.sheet
+    final NeonShape shape = s.part == SkinPart.sheet || s.part == SkinPart.strip
         ? _sheetEdge(s)
         : _shape(s);
     // A flicker's dark beat dims the whole control, its label included: the
@@ -313,6 +334,92 @@ class NeonSkin extends Skin {
         r.topLeft,
         s.sincePress,
         shape.nearest((s.touch ?? r.center) - r.topLeft),
+      );
+    }
+  }
+
+  // The Log fan: the first wedge carries the fan's two rings, a pink tube
+  // just outside the wedges and a cyan one just inside, so they light once
+  // and grow with the fan. A pressed wedge flashes the outer ring over
+  // itself and throws sparks. The wedges' fills are the habits' own.
+  void _fanTile(Canvas canvas, SkinSurface s) {
+    final Offset c = s.rect.center;
+    // The wedge's box is the whole fan, outer radius plus 8, at its scale.
+    final double scale = s.rect.width / 2 / (FanGeometry.outer + 8);
+    if (s.index == 0) {
+      for (final (double r, NeonTubeInk ink, double w, double power)
+          in <(double, NeonTubeInk, double, double)>[
+            ((FanGeometry.outer + 4) * scale, NeonTubeInk.pink, 2, 1),
+            ((FanGeometry.inner - 4) * scale, NeonTubeInk.cyan, 1.4, 0.8),
+          ]) {
+        if (r <= 2) continue;
+        paintNeonTube(
+          canvas,
+          _chrome.circle(r),
+          c - Offset(r, r),
+          ink,
+          power * _appear(s),
+          cache: _chrome.glows,
+          width: w,
+          glass: false,
+        );
+      }
+    }
+    final Offset? touch = s.touch;
+    if (touch == null || (!s.pressed && !s.sincePress.isFinite)) return;
+    final double p = _power(s);
+    final double lit = s.pressed
+        ? (p >= 1 ? math.max(p, 1.3) : p)
+        : math.max(0, (p - 1) * 2.2);
+    if (lit <= 0) return;
+    final double a = (touch - c).direction;
+    final double r = (FanGeometry.outer + 4) * scale;
+    final Rect ring = Rect.fromCircle(center: c, radius: r);
+    final Paint arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..blendMode = BlendMode.plus;
+    for (final (double w, Color color, double alpha)
+        in <(double, Color, double)>[
+          (12, NeonInk.pink, 0.22),
+          (5, NeonInk.pink, 0.6),
+          (1.6, NeonInk.white, 0.95),
+        ]) {
+      arc
+        ..strokeWidth = w
+        ..color = color.withValues(alpha: math.min(1, alpha * lit));
+      canvas.drawArc(ring, a - 0.38, 0.76, false, arc);
+    }
+  }
+
+  // A theme in the picker: a tube round its tile, lit pink for the theme
+  // on and dim glass for the rest, which strikes when pressed.
+  void _themeTile(Canvas canvas, SkinSurface s) {
+    final double p = _power(s);
+    final double power = s.selected
+        ? p
+        : s.pressed
+        ? (p >= 1 ? math.max(p, 1.2) : p)
+        : s.sincePress.isFinite
+        ? 0.3 + math.max(0, (p - 1) * 2)
+        : 0.3;
+    final NeonShape shape = _shape(s);
+    paintNeonTube(
+      canvas,
+      shape,
+      s.rect.topLeft,
+      s.selected ? NeonTubeInk.pink : NeonTubeInk.cyan,
+      power,
+      cache: _chrome.glows,
+      width: s.selected ? 2 : 1.5,
+    );
+    if (s.sincePress.isFinite && !s.still) {
+      paintNeonStreak(
+        canvas,
+        shape,
+        s.rect.topLeft,
+        s.sincePress,
+        shape.nearest((s.touch ?? s.rect.center) - s.rect.topLeft),
       );
     }
   }
@@ -536,6 +643,25 @@ class NeonSkin extends Skin {
         press.part == SkinPart.row) {
       return;
     }
+    if (press.part == SkinPart.fanTile) {
+      // From the outer ring over the touch, thrown outward.
+      final Offset c = press.rect.center;
+      final double r =
+          (FanGeometry.outer + 4) *
+          press.rect.width /
+          2 /
+          (FanGeometry.outer + 8);
+      final Offset dir = Offset.fromDirection((press.touch - c).direction);
+      final Offset at = c + dir * r;
+      for (final NeonSpark spark in neonPressSparks(
+        Rect.fromCenter(center: at - dir * 20, width: 40, height: 40),
+        at,
+        press.seed,
+      )) {
+        _emitSpark(fx, spark);
+      }
+      return;
+    }
     for (final NeonSpark spark in neonPressSparks(
       press.rect,
       press.touch,
@@ -662,6 +788,40 @@ Rect? _lastLog;
   final double r =
       (DialFace.disc + _ringOut) * dial.shortestSide / DialFace.side;
   return (from, dial.center, r);
+}
+
+// The undo bar's shape: a rounded bar whose edge is a lit cyan tube.
+class _TubeBar extends ShapeBorder {
+  const _TubeBar();
+
+  static const double _radius = 16;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  ShapeBorder scale(double t) => this;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(RRect.fromRectXY(rect, _radius, _radius));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    paintNeonTube(
+      canvas,
+      _chrome.rrect(rect.size, _radius),
+      rect.topLeft,
+      NeonTubeInk.cyan,
+      1,
+      cache: _chrome.glows,
+      width: 1.6,
+    );
+  }
 }
 
 // Behind the places: the outrun night.
