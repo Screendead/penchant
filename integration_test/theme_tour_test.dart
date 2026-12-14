@@ -149,22 +149,22 @@ Future<void> _pressWhatIsHere(WidgetTester tester, String id) async {
   debugPrint('TOUR-PRESSED $id ${pressed.join(',')}');
 }
 
-// A wedge's label, not the wedge: some skins draw wedges whose box centre lies
-// outside their clip, so a hit there misses.
+// Wedges are hit only inside their own shape, but a wedge widget's box is the
+// whole fan's, so its centre is the hub; the label sits inside the shape.
 Finder _wedgeLabel(String name) =>
-    find.descendant(of: fanWedge(name), matching: find.text(name));
+    find.descendant(of: fanWedge(name), matching: find.text(name)).first;
 
-Future<void> _openFan(WidgetTester tester, String name) async {
+Future<Offset> _openFan(WidgetTester tester, String name) async {
   await tester.pump();
   await tap(tester, find.byType(LogButton));
-  await pumpUntil(tester, _wedgeLabel(name).hitTestable());
+  await pumpUntil(tester, _wedgeLabel(name));
   // Let the wedges finish springing out.
-  await pumpFor(tester, const Duration(milliseconds: 800));
+  await pumpFor(tester, const Duration(milliseconds: 1000));
+  return tester.getCenter(_wedgeLabel(name));
 }
 
 Future<void> _logOne(WidgetTester tester, String name) async {
-  await _openFan(tester, name);
-  await tap(tester, _wedgeLabel(name));
+  await tester.tapAt(await _openFan(tester, name));
   await pumpUntil(tester, fanWedge(name), present: false);
   await pumpFor(tester, const Duration(milliseconds: 300));
 }
@@ -312,12 +312,10 @@ void main() {
       // A wedge pressed and let go of without a tap, then the fan closed
       // from its scrim, so nothing is logged.
       await _step(tester, id, 'fan', () async {
-        await _openFan(tester, 'Coffee');
+        final Offset at = await _openFan(tester, 'Coffee');
         final Finder wedge = fanWedge('Coffee');
         // Shorter than the hold that opens the amount sheet.
-        final TestGesture g = await tester.startGesture(
-          tester.getCenter(_wedgeLabel('Coffee').hitTestable().first),
-        );
+        final TestGesture g = await tester.startGesture(at);
         await pumpFor(tester, const Duration(milliseconds: 250));
         await g.cancel();
         await pumpFor(tester, const Duration(milliseconds: 700));
