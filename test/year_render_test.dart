@@ -19,7 +19,10 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights_page.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
@@ -31,20 +34,26 @@ import 'package:tracker/train/rewards/rewards_source.dart';
 import 'package:tracker/year/year_page.dart';
 
 import 'fakes.dart';
-import 'insights_harness.dart' show FixedToday;
+import 'insights_harness.dart';
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
 final DateTime _today = DateTime(2026, 12, 14, 20);
 
-Vice _vice(String id, String name, Unit unit, int order) => Vice(
+Vice _vice(
+  String id,
+  String name,
+  Unit unit,
+  int order, {
+  bool archived = false,
+}) => Vice(
   id: id,
   name: name,
   unit: unit,
   ownerID: ownerID,
   createdAt: Timestamp.fromDate(DateTime.utc(2025, 1, order)),
-  archived: false,
+  archived: archived,
 );
 
 final List<Vice> _habits = <Vice>[
@@ -83,6 +92,38 @@ List<ViceActivity> _journal(DateTime from) {
     }
     if (rng.nextDouble() < 0.27) add('takeaway', 1 + rng.nextInt(2), 19);
     if (rng.nextDouble() < (weekend ? 0.3 : 0.06)) add('late', 1, 1);
+  }
+  return out;
+}
+
+// Four more habits, one archived in the summer, for a crowded cover.
+final List<Vice> _many = <Vice>[
+  ..._habits,
+  _vice('tea', 'Tea', Unit.drink, 5),
+  _vice('sweets', 'Sweets', Unit.item, 6, archived: true),
+  _vice('energy', 'Energy drinks', Unit.drink, 7),
+  _vice('scroll', 'Doomscrolling', Unit.minute, 8),
+];
+
+List<ViceActivity> _more() {
+  final Random rng = Random(8);
+  final List<ViceActivity> out = <ViceActivity>[];
+  for (
+    DateTime day = _start;
+    !day.isAfter(_today);
+    day = DateTime(day.year, day.month, day.day + 1)
+  ) {
+    DateTime at(int hour) => DateTime(day.year, day.month, day.day, hour);
+    if (rng.nextDouble() < 0.5) {
+      out.add(fakeActivity('tea', 1 + rng.nextInt(2), at(15)));
+    }
+    if (day.month < 7 && rng.nextDouble() < 0.4) {
+      out.add(fakeActivity('sweets', 1 + rng.nextInt(3), at(16)));
+    }
+    if (rng.nextDouble() < 0.15) out.add(fakeActivity('energy', 1, at(11)));
+    if (rng.nextDouble() < 0.7) {
+      out.add(fakeActivity('scroll', 10 + rng.nextInt(50), at(23)));
+    }
   }
   return out;
 }
@@ -135,6 +176,7 @@ Future<GlobalKey> _pump(
   double textScale = 1,
   bool reduced = false,
   DateTime? journalFrom,
+  List<Vice>? habits,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(390 * 2, 844 * 2);
@@ -148,11 +190,14 @@ Future<GlobalKey> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ...habitOverrides(_habits),
+        ...habitOverrides(habits ?? _habits),
         todayProvider.overrideWith(() => FixedToday(_today)),
-        viceActivityRangeProvider(
-          insightsRange(_today),
-        ).overrideWithValue(AsyncData(_journal(journalFrom ?? _start))),
+        viceActivityRangeProvider(insightsRange(_today)).overrideWithValue(
+          AsyncData(<ViceActivity>[
+            ..._journal(journalFrom ?? _start),
+            if (habits != null) ..._more(),
+          ]),
+        ),
         everySessionLogProvider.overrideWithValue(AsyncData(_sessions)),
         weighInsProvider.overrideWithValue(AsyncData(_weighIns)),
         trainingProfileProvider.overrideWithValue(const AsyncData(null)),
@@ -243,6 +288,70 @@ void main() {
     await _next(tester);
     await _write(tester, frame, '$_dir/year-coffee-since-october-light.png');
   }, skip: _dir.isEmpty);
+
+  testWidgets('a crowded cover: eight habits, one archived', (
+    WidgetTester tester,
+  ) async {
+    final GlobalKey frame = await _pump(
+      tester,
+      brightness: Brightness.light,
+      habits: _many,
+    );
+    await tester.pumpAndSettle();
+    await _write(tester, frame, '$_dir/year-cover-eight-habits-light.png');
+  }, skip: _dir.isEmpty);
+
+  for (final (String name, Brightness brightness, double scale)
+      in <(String, Brightness, double)>[
+        ('light', Brightness.light, 1),
+        ('dark', Brightness.dark, 1),
+        ('large', Brightness.light, 2),
+      ]) {
+    testWidgets('the Insights row in December, $name', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      tester.view.devicePixelRatio = 2;
+      tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final GlobalKey frame = GlobalKey();
+      final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: insightsOverrides(
+            health: FakeHealthSource(
+              read: HealthValues(insightsJournal().health),
+            ),
+            today: _today,
+          ),
+          child: RepaintBoundary(
+            key: frame,
+            child: MaterialApp(
+              navigatorKey: navigator,
+              debugShowCheckedModeBanner: false,
+              theme: appTheme(Brightness.light),
+              darkTheme: appTheme(Brightness.dark),
+              home: const Scaffold(),
+            ),
+          ),
+        ),
+      );
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const InsightsPage()),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(InsightsPage.foot),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await _write(tester, frame, '$_dir/insights-row-$name.png');
+    }, skip: _dir.isEmpty);
+  }
 
   for (final Brightness brightness in Brightness.values) {
     testWidgets('frames: the dial drawing in, then a step to the next card, '

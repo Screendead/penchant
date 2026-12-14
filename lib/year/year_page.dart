@@ -9,7 +9,6 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
-import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
@@ -155,8 +154,8 @@ class _YearPageState extends ConsumerState<YearPage> {
             message: YearPage.failed,
             isError: true,
             onRetry: () {
-              ref.invalidate(viceActivityRangeProvider(insightsRange(today)));
-              ref.invalidate(viceListProvider);
+              ref.invalidate(viceActivityRangeForUserProvider);
+              ref.invalidate(viceListForUserProvider);
             },
           ),
         ),
@@ -554,7 +553,7 @@ class _CoverCard extends StatelessWidget {
         centre: _Centre(
           figure: formatCount(s.entries),
           words: YearPage.entries(s.entries),
-          width: s.habits.length > 1 ? 0.27 : 0.4,
+          width: s.habits.length > 1 ? 0.22 : 0.4,
         ),
       ),
       rows: <Widget>[
@@ -683,7 +682,8 @@ class _HabitCard extends StatelessWidget {
         centre: _Centre(
           figure: formatCount(h.total),
           words: h.vice.units.nameFor(h.total),
-          under: YearPage.onDays(h.daysLogged),
+          // "63 times on 63 days" says one thing twice.
+          under: h.total == h.daysLogged ? null : YearPage.onDays(h.daysLogged),
         ),
       ),
       rows: <Widget>[

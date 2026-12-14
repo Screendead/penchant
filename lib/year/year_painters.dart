@@ -117,8 +117,8 @@ class YearDialPainter extends CustomPainter {
         _at(a, hub * (major ? 0.82 : 0.92)),
         _at(a, rim),
         Paint()
-          ..color = major ? line : spoke
-          ..strokeWidth = major ? 1.2 : 0.8,
+          ..color = major ? spoke : spoke.withValues(alpha: spoke.a * 0.45)
+          ..strokeWidth = major ? 1.4 : 0.8,
       );
     }
 
@@ -131,7 +131,7 @@ class YearDialPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = line.withValues(alpha: line.a * 0.45),
+        ..color = line,
     );
     final double spanEnd = min(endDay.toDouble(), sweep);
     if (spanEnd > startDay) {
@@ -144,7 +144,7 @@ class YearDialPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.6
           ..strokeCap = StrokeCap.round
-          ..color = line,
+          ..color = spoke.withValues(alpha: spoke.a * 0.6),
       );
     }
 

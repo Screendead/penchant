@@ -237,6 +237,7 @@ List<Override> insightsOverrides({
   String? Function(Ref ref)? uid,
   List<DayNote> dayNotes = const <DayNote>[],
   List<CheckInAnswer> checkIns = const <CheckInAnswer>[],
+  DateTime? today,
 }) => <Override>[
   allCheckInsProvider.overrideWithValue(
     AsyncData<List<CheckInAnswer>>(checkIns),
@@ -248,7 +249,7 @@ List<Override> insightsOverrides({
   // Its own reads are tested in last_night_test.dart; here they would join
   // the counts of the engine's.
   lastNightProvider.overrideWith((Ref ref) async => lastNight),
-  todayProvider.overrideWith(() => FixedToday(insightsToday)),
+  todayProvider.overrideWith(() => FixedToday(today ?? insightsToday)),
   deviceTimeZoneProvider.overrideWith((Ref ref) async => null),
   healthSourceProvider.overrideWithValue(health),
   healthStoreFileProvider.overrideWithValue(MemoryHealthStoreFile()),
