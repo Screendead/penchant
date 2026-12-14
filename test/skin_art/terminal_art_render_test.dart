@@ -18,9 +18,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_skin.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/skins/themes/terminal.dart';
+import 'package:tracker/design/tokens.dart';
 
 import '../palette_names.dart';
 import '../render_fonts.dart';
@@ -954,6 +956,39 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
         await _snap(tester, 'real-launch/f${f.toString().padLeft(3, '0')}');
       }
+    });
+
+    testWidgets('the tmux line at each text size', (WidgetTester tester) async {
+      const List<String> names = <String>['Today', 'Training', 'Food', 'Coach'];
+      for (final double scale in <double>[1, 1.3, 2]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        final double h = (47 + 16 * scale.clamp(1, 1.3)).roundToDouble();
+        await _shoot(
+          tester,
+          Size(390, h + 20),
+          (Canvas c, Size size) {
+            c.drawRect(Offset.zero & size, Paint()..color = terminalDark.bg);
+            for (int i = 0; i < 4; i++) {
+              final double x = i < 2 ? i * 78.5 : 233 + (i - 2) * 78.5;
+              const TerminalSkin().paintOver(
+                c,
+                SkinSurface(
+                  part: SkinPart.placeButton,
+                  rect: Rect.fromLTWH(x, 10, 78.5, h),
+                  radius: DialRadius.tile,
+                  palette: terminalDark,
+                  index: i,
+                  label: names[i],
+                  states: <WidgetState>{if (i == 1) WidgetState.selected},
+                ),
+              );
+            }
+          },
+          'tmux-x$scale',
+          ratio: 3,
+        );
+      }
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
   }, skip: _dir.isEmpty ? 'no RENDER_DIR' : null);
 }

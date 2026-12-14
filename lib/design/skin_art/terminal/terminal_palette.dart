@@ -90,7 +90,7 @@ class TermInk {
 /// Red Hat Mono throughout, with the phosphor's bloom and a hair of colour
 /// fringe either side, as a shadow mask leaves on a bright glyph.
 abstract final class TermType {
-  static const String family = DialFonts.mono;
+  static const String family = DialFonts.paperMono;
 
   static TextStyle glow(
     double size, {
