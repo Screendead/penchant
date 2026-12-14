@@ -128,7 +128,7 @@ class BloomVine {
           leafEvery: 24,
           leafSize: 10.5,
           innerScale: 0.5,
-          curls: 2,
+          curls: 0,
           flowers: 2,
           tipBud: true,
         ),

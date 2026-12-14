@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/dial_layout.dart';
+import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/bloom/backdrop.dart';
 import 'package:tracker/design/skin_art/bloom/bloom_palette.dart';
@@ -68,6 +70,13 @@ class BloomSkin extends Skin {
   @override
   Duration get pressSpan => BloomPress.duration;
 
+  // Vines grow in the first time a screen shows them each day.
+  @override
+  Duration appearSpan(SkinPart part) =>
+      _vined.contains(part) ? _growFor : Duration.zero;
+
+  static const Duration _growFor = Duration(milliseconds: 1100);
+
   @override
   SkinHaptic haptic(SkinPart part) =>
       part == SkinPart.placeButton ? SkinHaptic.selection : SkinHaptic.light;
@@ -82,9 +91,13 @@ class BloomSkin extends Skin {
   PageTransitionsBuilder get pageTransitions => const _LeafSweep();
 
   @override
-  SkinPlaceSwitch get placeSwitch =>
-      (BuildContext context, Animation<double> t, Widget child) =>
-          _PlaceBloom(t: t, child: child);
+  SkinPlaceReveal get placeReveal =>
+      (
+        BuildContext context,
+        Animation<double> t,
+        Widget incoming,
+        ui.Image outgoing,
+      ) => _PlaceBloom(t: t, outgoing: outgoing, child: incoming);
 
   @override
   Duration get placeSwitchDuration => BloomPlaceBloom.duration;
@@ -130,7 +143,7 @@ class BloomSkin extends Skin {
       canvas
         ..save()
         ..translate(s.rect.left, s.rect.top);
-      _vineFor(s).paint(canvas, 1, _ink);
+      _vineFor(s).paint(canvas, _growth(s), _ink);
       canvas.restore();
       return;
     }
@@ -259,7 +272,30 @@ class BloomSkin extends Skin {
         // As the hedge parts, petals shaken from it drift down.
         _shower(fx, 26, from: 1.1, over: 0.6);
       case SkinOccasion.entrySaved:
-        _shower(fx, 9, from: 0, over: 0.5);
+        final Offset? bud = _savedBud(fx.where);
+        if (bud == null) {
+          _shower(fx, 9, from: 0, over: 0.5);
+          break;
+        }
+        // One petal lets go of the flower that blooms there and drifts down.
+        final double r = BloomMetrics.logBud * 2.7;
+        final BloomPetal p = BloomPetals.drift(
+          from: bud + polar(-math.pi / 2 + BloomSaved.fallen * 1.257, r * 0.55),
+          size: r * 1.05,
+          seed: fx.random.nextInt(1 << 20),
+        );
+        fx.emit(
+          kind: _petal,
+          at: p.origin,
+          velocity: p.velocity,
+          size: p.size,
+          life: p.life + 1.2,
+          rotation: p.angle,
+          spin: p.spin * 0.5,
+          gravity: p.gravity / _gravity,
+          drag: p.drag,
+          delay: BloomSaved.letGo * BloomSaved.duration.inMilliseconds / 1000,
+        );
       case SkinOccasion.launch:
         break;
     }
@@ -290,16 +326,38 @@ class BloomSkin extends Skin {
   }
 
   @override
-  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
-    SkinOccasion.launch => const _Seedling(),
-    SkinOccasion.themeChosen => const _Hedge(),
-    SkinOccasion.entrySaved => null,
-  };
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      switch (occasion) {
+        SkinOccasion.launch => const _Seedling(),
+        SkinOccasion.themeChosen => _Hedge(where.origin),
+        SkinOccasion.entrySaved => switch (_savedBud(where)) {
+          final Offset bud => _SavedBloom(bud),
+          null => null,
+        },
+      };
+
+  // Where an entry-saved flower opens: on the Log button's bud when the Log
+  // button saved it, else on the saving control's trailing shoulder.
+  static Offset? _savedBud(SkinOccasionContext where) {
+    final Rect? source = where.source;
+    if (source == null) return where.at;
+    final bool round = (source.width - source.height).abs() < 4;
+    return _budOf(
+      round ? SkinPart.logButton : SkinPart.filledButton,
+      source,
+    ).at;
+  }
 
   // The Day Dial: a wreath of leaves round the rim, outside it, under the
   // hour numerals.
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) {
     final double scale = disc.width / 2 / DialFace.disc;
     canvas
       ..save()
@@ -307,6 +365,63 @@ class BloomSkin extends Skin {
       ..scale(scale);
     _wreath.paint(canvas, 1, _ink);
     canvas.restore();
+  }
+
+  // Each entry a petal in its habit's own colour, the round bead's area.
+  @override
+  bool paintBead(
+    Canvas canvas,
+    Offset centre,
+    double angle,
+    double radius,
+    HabitMark mark,
+    DialColors colors, {
+    double time = 0,
+    bool still = false,
+  }) {
+    paintPetalBead(
+      canvas,
+      centre,
+      angle,
+      radius,
+      colors.habit(mark),
+      colors.habitInk(mark).withValues(alpha: 0.85),
+      BloomPalette.light.surface,
+      style: mark.style.index,
+    );
+    return true;
+  }
+
+  // A busy hour as one long petal, split into each habit's share.
+  @override
+  bool paintHourArc(
+    Canvas canvas,
+    double start,
+    double sweep,
+    double trackRadius,
+    double halfWidth,
+    List<SkinArcShare> shares,
+    DialColors colors, {
+    double time = 0,
+    bool still = false,
+  }) {
+    paintPetalArc(
+      canvas,
+      Offset.zero,
+      trackRadius,
+      start,
+      sweep,
+      halfWidth,
+      <(int, Color, Color)>[
+        for (final SkinArcShare s in shares)
+          (
+            s.count,
+            colors.habit(s.mark),
+            colors.habitInk(s.mark).withValues(alpha: 0.85),
+          ),
+      ],
+    );
+    return true;
   }
 }
 
@@ -316,6 +431,30 @@ final BloomVine _wreath = BloomVine.wreath(
   seed: 6,
   leafSize: 10,
 );
+
+// How far a control's vine has grown. A shape grows in once a day: the
+// first time it shows, it and anything of the same shape shown with it grow
+// together; seen again that day, it is already grown.
+final Map<String, DateTime> _grownToday = <String, DateTime>{};
+
+double _growth(SkinSurface s) {
+  if (s.sinceShown.isInfinite) return 1;
+  final DateTime now = DateTime.now();
+  final String key =
+      '${s.part.index}|${s.rect.width.round()}|${s.rect.height.round()}';
+  final DateTime? first = _grownToday[key];
+  if (first != null &&
+      DateUtils.isSameDay(first, now) &&
+      now.difference(first) > const Duration(seconds: 2)) {
+    return 1;
+  }
+  if (first == null || !DateUtils.isSameDay(first, now)) {
+    _grownToday[key] = now;
+  }
+  return clamp01(
+    s.sinceShown / (BloomSkin._growFor.inMilliseconds / 1000) * 1.05,
+  );
+}
 
 // Where a control's bud sits, in the same coordinates as [r].
 typedef _Bud = ({Offset from, Offset at, double radius});
@@ -471,7 +610,10 @@ class _Seedling extends SkinOverlay {
 // The theme picked: vines grow over the window into a hedge, the theme
 // changes behind it, and it parts like curtains.
 class _Hedge extends SkinOverlay {
-  const _Hedge();
+  const _Hedge(this.origin);
+
+  // Where the theme was picked; the window's middle when unknown.
+  final Offset? origin;
 
   static BloomThemeSwitch? _switch;
 
@@ -488,16 +630,29 @@ class _Hedge extends SkinOverlay {
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
+    final Offset from = origin ?? Offset(size.width / 2, size.height * 0.45);
     BloomThemeSwitch? sw = _switch;
-    if (sw == null || sw.size != size) {
+    if (sw == null || sw.size != size || sw.origin != from) {
       sw?.dispose();
-      sw = _switch = BloomThemeSwitch(
-        size,
-        Offset(size.width / 2, size.height * 0.45),
-      );
+      sw = _switch = BloomThemeSwitch(size, from);
     }
     sw.paint(canvas, t, _ink);
   }
+}
+
+// An entry saved: a flower opens wide where the bud was, puffs pollen and
+// folds back to a bud. The petal that falls is a particle (onOccasion).
+class _SavedBloom extends SkinOverlay {
+  const _SavedBloom(this.bud);
+
+  final Offset bud;
+
+  @override
+  Duration get duration => BloomSaved.duration;
+
+  @override
+  void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
+      BloomSaved.paintFlower(canvas, bud, t, _ink);
 }
 
 // Pushed pages: a drift of leaves sweeps across and the new page is behind
@@ -610,9 +765,14 @@ class _WipeLeaves extends CustomPainter {
 // A place opening like a blossom from the foot of the screen, where the
 // place bar is.
 class _PlaceBloom extends StatefulWidget {
-  const _PlaceBloom({required this.t, required this.child});
+  const _PlaceBloom({
+    required this.t,
+    required this.outgoing,
+    required this.child,
+  });
 
   final Animation<double> t;
+  final ui.Image outgoing;
   final Widget child;
 
   @override
@@ -639,6 +799,7 @@ class _PlaceBloomState extends State<_PlaceBloom> {
           final double t = widget.t.value;
           if (t >= 1) return child!;
           return CustomPaint(
+            painter: _Outgoing(widget.outgoing),
             foregroundPainter: _BloomEdge(bloom, t),
             child: ClipPath(clipper: _BloomClip(bloom, t), child: child),
           );
@@ -672,4 +833,22 @@ class _BloomEdge extends CustomPainter {
 
   @override
   bool shouldRepaint(_BloomEdge old) => old.t != t || old.bloom != bloom;
+}
+
+// The place being left, as it was, under the opening blossom.
+class _Outgoing extends CustomPainter {
+  _Outgoing(this.image);
+
+  final ui.Image image;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawImageRect(
+    image,
+    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+    Offset.zero & size,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+
+  @override
+  bool shouldRepaint(_Outgoing old) => !identical(old.image, image);
 }

@@ -383,6 +383,34 @@ abstract final class BloomSaved {
     );
   }
 
+  // The flower alone, opening over the bud at [bud]: the overlay's part.
+  static void paintFlower(Canvas canvas, Offset bud, double t, BloomInks ink) {
+    final double o = open(t);
+    if (o <= 0) return;
+    paintBlossom(
+      canvas,
+      bud,
+      BloomMetrics.logBud * (1 + 1.7 * o),
+      o,
+      -math.pi / 2,
+      ink,
+      without: t >= letGo ? fallen : null,
+    );
+    final double puff = interval(t, 0.12, 0.6);
+    if (puff > 0 && puff < 1) {
+      final Paint f = BloomPaints.fill;
+      for (int i = 0; i < 9; i++) {
+        final double a = bloomRange(2, i, 0, 2 * math.pi);
+        final double d =
+            8 + 26 * easeOutCubic(puff) * bloomRange(2, i + 20, 0.5, 1);
+        f.color = (i.isEven ? ink.pollen : ink.pollenDeep).withValues(
+          alpha: 1 - puff,
+        );
+        canvas.drawCircle(bud + polar(a, d), 1.6 * (1 - puff * 0.5), f);
+      }
+    }
+  }
+
   static void paint(
     Canvas canvas,
     Offset logCentre,
