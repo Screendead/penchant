@@ -828,12 +828,17 @@ class _LeafSweep extends PageTransitionsBuilder {
         child,
       );
     }
-    return app.buildTransitions(
-      route,
-      context,
-      kAlwaysCompleteAnimation,
-      kAlwaysDismissedAnimation,
-      _Sweep(t: animation, child: child),
+    // The sweep clips outside the app's builder: its fade fills the whole
+    // page with the canvas colour, which would hide the page underneath.
+    return _Sweep(
+      t: animation,
+      child: app.buildTransitions(
+        route,
+        context,
+        kAlwaysCompleteAnimation,
+        kAlwaysDismissedAnimation,
+        child,
+      ),
     );
   }
 }

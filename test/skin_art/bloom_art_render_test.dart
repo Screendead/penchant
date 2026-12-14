@@ -114,7 +114,7 @@ void _text(
   double size = 15,
   FontWeight weight = FontWeight.w500,
   required Color color,
-  String family = DialFonts.text,
+  String family = 'Red Hat Text',
   double anchor = 0,
 }) {
   final TextPainter tp = TextPainter(
