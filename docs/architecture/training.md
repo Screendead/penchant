@@ -507,7 +507,7 @@ go-ahead plainly, with no doctor caveats; it may suggest a purchase only with a 
 intake; rewards, standing, owed sessions and weekly verdicts, where a sting never removes a reward; gym exercises;
 distance medals read on the device. Its state (`CoachState`, `coach_state.dart`) is one sealed `coachState/{uid}`
 document written in transactions through `CoachStore`; its messages are append-only sealed `coachMessages`. The
-state's content version is `coachStateVersion`, 5 (4 added the usuals and unshared habits, 5 `intake.stale`); from 3, authored steps may carry loads, moves and bounds, a ledger entry
+state's content version is `coachStateVersion`, 6 (4 added the usuals and unshared habits, 5 `intake.stale`, 6 a saved food's `batch`); from 3, authored steps may carry loads, moves and bounds, a ledger entry
 its miss cost, and the state the saved foods and the photo album, which an older build would drop, so an older build shows the state (the coach's plan included) but
 never writes it (`CoachState.writable`) until updated. "Start a new journal" deletes `coachState` and `coachMessages`
 (`CoachStore.forget`), since a state sealed under the old key refuses every write. The device strips the control and
