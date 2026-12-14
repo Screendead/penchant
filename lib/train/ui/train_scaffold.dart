@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_buttons.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/train/ui/train_numbers.dart';
@@ -316,6 +318,15 @@ class TrainSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    return SkinChrome(
+      part: SkinPart.sheet,
+      radius: DialRadius.sheet,
+      interactive: false,
+      child: _sheet(context, theme),
+    );
+  }
+
+  Widget _sheet(BuildContext context, ThemeData theme) {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
