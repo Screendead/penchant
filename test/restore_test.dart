@@ -1319,7 +1319,7 @@ void main() {
           for (final Object? f in state['foods'] as List<dynamic>)
             (f! as Map<String, dynamic>)['name'],
         ],
-        <String>['Skyr', 'Chilli'],
+        <String>['Chilli', 'Skyr'],
       );
       expect(restored.writes.keys, isNot(contains('batches')));
       expect(restored.skipped, isEmpty);

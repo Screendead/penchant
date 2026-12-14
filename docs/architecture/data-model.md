@@ -180,7 +180,9 @@ kitchen and a meal plan. `households/{hid}` holds plaintext `members` (the uids)
 once someone has joined, `joinedWith` (the last invite used); found by `members array-contains uid` (single-field
 index). Under it: `keys/{uid}` (that member's wrap of the household key, read and written by that member only),
 `summaries/{uid}` (what a member chose to share, sealed), `kitchenItems/{id}`, `dependents/{id}`, `batches/{id}` (a saved
-food with `batch`, at most 16 KiB; Jack, 2026-12-14: "the saved batches should belong to the household") and
+food with `batch`, at most 16 KiB; Jack, 2026-12-14: "the saved batches should belong to the household"; a build
+from before it neither moves nor dissolves this shelf, so a household both of whose members are not on it can leave
+sealed `batches` behind that no client can delete) and
 `mealPlans/{yyyy-MM-dd}` (the single-account bodies in the file envelope under the household key, plaintext `rev`,
 `createdAt`, `updatedAt`, no `ownerID`), and `settings/food` (the household's buying level and weekly budget), `settings/ticksApplied` (the
 ledger of offline shopping ticks already in the kitchen) and `settings/broughtIn` (the members whose own children and

@@ -451,13 +451,15 @@ Future<RestorePlan> planRestore(
       final Set<String> shared = <String>{
         for (final Object f in batches) nameOf(f),
       };
+      // First, as the most recently used: a state holding the most foods
+      // keeps the first it reads and drops the rest.
       json['foods'] = <Object?>[
+        ...batches,
         for (final Object? f
             in json['foods'] is List
                 ? json['foods'] as List
                 : const <Object?>[])
           if (!shared.contains(nameOf(f))) f,
-        ...batches,
       ];
       final RestoreWrite was = states.first;
       states[0] = RestoreWrite(was.collection, was.id, <String, Object>{
