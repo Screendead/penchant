@@ -162,6 +162,47 @@ void main() {
     expect(DialFonts.text, DialFonts.paperText);
   });
 
+  testWidgets('a card answers a tap, not a drag, nor a press its own '
+      'button answered', (WidgetTester tester) async {
+    final List<SkinPart> pressed = <SkinPart>[];
+    final PenchantTheme theme = PenchantTheme(
+      id: 'counting',
+      name: 'Counting',
+      blurb: '',
+      dark: PenchantTheme.paper.dark,
+      skin: _Counting(pressed),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.dark, theme),
+        builder: (BuildContext context, Widget? child) =>
+            SkinHost(child: child!),
+        home: Scaffold(
+          body: Center(
+            child: TrainCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const SizedBox(height: 80, child: Text('body')),
+                  TrainButton(label: 'Start', onPressed: () {}),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Start'));
+    expect(pressed, <SkinPart>[SkinPart.trainFilled]);
+    pressed.clear();
+    await tester.tap(find.text('body'));
+    expect(pressed, <SkinPart>[SkinPart.card]);
+    pressed.clear();
+    await tester.drag(find.text('body'), const Offset(0, 60));
+    expect(pressed, isEmpty);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a part plays in once when it appears, then is still', (
     WidgetTester tester,
   ) async {
@@ -181,6 +222,19 @@ void main() {
     expect(seen.last, double.infinity);
     expect(_scheduled(), 0);
   });
+}
+
+class _Counting extends Skin {
+  const _Counting(this.pressed);
+
+  final List<SkinPart> pressed;
+
+  @override
+  bool skins(SkinPart part) =>
+      part == SkinPart.card || part == SkinPart.trainFilled;
+
+  @override
+  void onPress(SkinPress press, SkinFx fx) => pressed.add(press.part);
 }
 
 class _Probe extends StatelessWidget {
