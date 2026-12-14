@@ -207,8 +207,11 @@ class SkinHostState extends State<SkinHost>
     super.didChangeDependencies();
     final SkinTheme? theme = SkinTheme.maybeOf(context);
     final Skin skin = theme?.skin ?? Skin.none;
-    if (identical(skin, _arriving)) _arriving = null;
-    if (!identical(skin, _skin) && _arriving == null) {
+    // The theme reaching the skin whose overlay is playing is the swap: the
+    // overlay and its particles go on over the new theme to their own end.
+    final bool arrived = identical(skin, _arriving);
+    if (arrived) _arriving = null;
+    if (!identical(skin, _skin) && !arrived && _arriving == null) {
       // The last theme's particles are not this one's to paint.
       _clear();
     }
