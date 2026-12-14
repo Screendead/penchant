@@ -149,6 +149,26 @@ Future<void> _pressWhatIsHere(WidgetTester tester, String id) async {
   debugPrint('TOUR-PRESSED $id ${pressed.join(',')}');
 }
 
+// A wedge's label, not the wedge: some skins draw wedges whose box centre lies
+// outside their clip, so a hit there misses.
+Finder _wedgeLabel(String name) =>
+    find.descendant(of: fanWedge(name), matching: find.text(name));
+
+Future<void> _openFan(WidgetTester tester, String name) async {
+  await tester.pump();
+  await tap(tester, find.byType(LogButton));
+  await pumpUntil(tester, _wedgeLabel(name).hitTestable());
+  // Let the wedges finish springing out.
+  await pumpFor(tester, const Duration(milliseconds: 800));
+}
+
+Future<void> _logOne(WidgetTester tester, String name) async {
+  await _openFan(tester, name);
+  await tap(tester, _wedgeLabel(name));
+  await pumpUntil(tester, fanWedge(name), present: false);
+  await pumpFor(tester, const Duration(milliseconds: 300));
+}
+
 Future<void> _go(WidgetTester tester, TrainPlace place) async {
   await tap(tester, _placeButton(place));
   await pumpFor(tester, const Duration(milliseconds: 1500));
@@ -292,14 +312,11 @@ void main() {
       // A wedge pressed and let go of without a tap, then the fan closed
       // from its scrim, so nothing is logged.
       await _step(tester, id, 'fan', () async {
-        await tester.pump();
-        await tap(tester, find.byType(LogButton));
+        await _openFan(tester, 'Coffee');
         final Finder wedge = fanWedge('Coffee');
-        await pumpUntil(tester, wedge.hitTestable());
-        await pumpFor(tester, const Duration(milliseconds: 800));
         // Shorter than the hold that opens the amount sheet.
         final TestGesture g = await tester.startGesture(
-          tester.getCenter(wedge.hitTestable().first),
+          tester.getCenter(_wedgeLabel('Coffee').hitTestable().first),
         );
         await pumpFor(tester, const Duration(milliseconds: 250));
         await g.cancel();
@@ -311,7 +328,7 @@ void main() {
         await pumpFor(tester, const Duration(milliseconds: 600));
       });
       await _step(tester, id, 'entry', () async {
-        await logOne(tester, 'Water');
+        await _logOne(tester, 'Water');
         await pumpUntil(
           tester,
           find.textContaining('Logged ', findRichText: true),
