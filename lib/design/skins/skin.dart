@@ -23,6 +23,8 @@ enum SkinPart {
   tile,
   row,
   pill,
+  // A Train chip (the Food tabs, Plan and Progress, named answers).
+  chip,
   circleButton,
   placeBar,
   placeButton,
@@ -245,6 +247,11 @@ abstract class Skin {
   /// overhang: the button's box grows by this and the pill keeps its size.
   /// At most 16 pt top and bottom together, and the same left as right.
   EdgeInsets get buttonRoom => EdgeInsets.zero;
+
+  /// Room the place bar adds inside itself, above its buttons (only `top`
+  /// is used; the rail ignores it): a band the skin paints in, so that what
+  /// it lays along the bar never lies over the place's content.
+  EdgeInsets get placeBarRoom => EdgeInsets.zero;
 
   /// Behind an app component's own body (a ground, a glow).
   void paintUnder(Canvas canvas, SkinSurface s) {}

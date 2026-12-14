@@ -40,10 +40,18 @@ class MidwinterSkin extends Skin {
       _capped.contains(part) ||
       part == SkinPart.placeButton ||
       part == SkinPart.pill ||
+      part == SkinPart.chip ||
       part == SkinPart.dial;
 
   @override
   EdgeInsets get buttonRoom => const EdgeInsets.fromLTRB(6, 10, 6, 2);
+
+  // The bar keeps a band the height of its drift, painted as open ground, so
+  // the drift lies inside the bar and no control is under it.
+  @override
+  EdgeInsets get placeBarRoom => const EdgeInsets.only(top: _band);
+
+  static const double _band = 14;
 
   @override
   Duration get pressSpan => const Duration(milliseconds: 5200);
@@ -53,7 +61,9 @@ class MidwinterSkin extends Skin {
 
   @override
   SkinHaptic haptic(SkinPart part) => switch (part) {
-    SkinPart.pill || SkinPart.placeButton => SkinHaptic.selection,
+    SkinPart.pill ||
+    SkinPart.chip ||
+    SkinPart.placeButton => SkinHaptic.selection,
     _ => SkinHaptic.light,
   };
 
@@ -91,6 +101,7 @@ class MidwinterSkin extends Skin {
     SkinPart.tile => SnowCapShape.tile,
     SkinPart.placeBar => SnowCapShape.bar,
     SkinPart.circleButton || SkinPart.pill => SnowCapShape.small,
+    SkinPart.chip => SnowCapShape.compact,
     _ => SnowCapShape.button,
   };
 
@@ -141,21 +152,40 @@ class MidwinterSkin extends Skin {
   @override
   void paintOver(Canvas canvas, SkinSurface s) {
     final bool dark = s.palette.brightness == Brightness.dark;
+    Rect rect = s.rect;
     if (s.part == SkinPart.placeBar) {
+      // The band over the bar's edge reads as the ground behind it.
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left, rect.top - 1, rect.width, _band + 1),
+        Paint()..color = s.palette.bg,
+      );
+      rect = Rect.fromLTRB(
+        rect.left,
+        rect.top + _band,
+        rect.right,
+        rect.bottom,
+      );
+      canvas.drawLine(
+        rect.topLeft,
+        rect.topRight,
+        Paint()..color = s.palette.line,
+      );
       paintFairyLights(
         canvas,
-        Rect.fromLTWH(s.rect.left, s.rect.top + 5, s.rect.width, 0),
+        Rect.fromLTWH(rect.left, rect.top + 5, rect.width, 0),
         s.still ? 0 : s.time,
         dark: dark,
       );
     }
-    if (!_capped.contains(s.part) && !(s.part == SkinPart.pill && s.selected)) {
-      return;
-    }
+    // A full-height chip wears a drift; a small one only when it is chosen.
+    final bool chip =
+        (s.part == SkinPart.pill && s.selected) ||
+        (s.part == SkinPart.chip && (s.selected || s.rect.height >= 44));
+    if (!_capped.contains(s.part) && !chip) return;
     if (s.clipped) return;
     paintSnowCap(
       canvas,
-      s.rect,
+      rect,
       s.radius,
       s.seed,
       SnowColors.of(s.palette.brightness),
@@ -191,7 +221,11 @@ class MidwinterSkin extends Skin {
   void onPress(SkinPress press, SkinFx fx) {
     final math.Random r = fx.random;
     final Rect rect = press.rect;
-    if (press.part == SkinPart.placeButton || press.part == SkinPart.pill) {
+    final bool bare =
+        press.part == SkinPart.placeButton ||
+        press.part == SkinPart.pill ||
+        (press.part == SkinPart.chip && press.rect.height < 44);
+    if (bare) {
       // Nothing lies on these; a pinch of snow jumps from under the finger.
       for (int i = 0; i < 5; i++) {
         fx.emit(
