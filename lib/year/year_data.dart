@@ -60,6 +60,7 @@ class TrainingYear {
     required this.minutes,
     required this.first,
     required this.days,
+    required this.minutesOn,
   });
 
   /// Sessions of the plan logged as done; snacks are not sessions.
@@ -69,6 +70,9 @@ class TrainingYear {
 
   /// Day of the year (0 for January 1) of each one.
   final List<int> days;
+
+  /// Minutes served, by day of the year.
+  final Map<int, int> minutesOn;
 }
 
 class WeightYear {
@@ -76,6 +80,7 @@ class WeightYear {
     required this.first,
     required this.latest,
     required this.days,
+    required this.all,
   });
 
   final WeighIn first;
@@ -83,6 +88,9 @@ class WeightYear {
 
   /// Day of the year of each weigh-in.
   final List<int> days;
+
+  /// The year's weigh-ins, oldest first.
+  final List<WeighIn> all;
 }
 
 class YearSummary {
@@ -251,7 +259,13 @@ TrainingYear? _training(
   final List<int> days = <int>[
     for (final SessionLog log in done) daysBetween(yearStart, log.plannedFor),
   ]..sort();
+  final Map<int, int> minutesOn = <int, int>{};
+  for (final SessionLog log in done) {
+    final int d = daysBetween(yearStart, log.plannedFor);
+    minutesOn[d] = (minutesOn[d] ?? 0) + (log.served?.minutes ?? 0);
+  }
   return TrainingYear(
+    minutesOn: minutesOn,
     sessions: done.length,
     minutes: done.fold(
       0,
@@ -274,5 +288,6 @@ WeightYear? _weight(List<LoggedWeighIn> all, DateTime yearStart, DateTime end) {
     days: <int>{
       for (final WeighIn w in inYear) daysBetween(yearStart, w.at),
     }.toList(),
+    all: inYear,
   );
 }

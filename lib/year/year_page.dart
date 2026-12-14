@@ -14,6 +14,7 @@ import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/providers/year_provider.dart';
+import 'package:tracker/train/body/weigh_in.dart';
 import 'package:tracker/train/body/weigh_in_sheet.dart' show weighWords;
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/widgets/circle_button.dart';
@@ -60,6 +61,11 @@ class YearPage extends ConsumerStatefulWidget {
       (false, false) => 'January to December',
     };
   }
+
+  /// The year, or when it began after January, the day it began.
+  static String since(YearSummary s, DateTime first) => first.month > 1
+      ? 'Since ${DateFormat.MMMMd(formatLocale).format(first)}'
+      : '${s.year}';
 
   static String month(int m) =>
       DateFormat.MMMM(formatLocale).format(DateTime(2000, m));
@@ -364,7 +370,11 @@ class _YearDial extends StatefulWidget {
 
 class _YearDialState extends State<_YearDial>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _draw = AnimationController(vsync: this);
+  // Preserved, so reduce motion's 150 ms fade is not cut to a twentieth.
+  late final AnimationController _draw = AnimationController(
+    vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
+  );
   bool _started = false;
 
   @override
@@ -422,18 +432,27 @@ class _YearDialState extends State<_YearDial>
 
 /// The figure in the middle of a dial, kept inside its hub at any text size.
 class _Centre extends StatelessWidget {
-  const _Centre({required this.figure, required this.words, this.under});
+  const _Centre({
+    required this.figure,
+    required this.words,
+    this.under,
+    this.width = 0.4,
+  });
 
   final String figure;
   final String words;
   final String? under;
+
+  /// Of the dial's side: the hub left inside the innermost ring.
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors colors = DialColors.of(context);
     return FractionallySizedBox(
-      widthFactor: 0.5,
+      widthFactor: width,
+      heightFactor: width,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: MediaQuery.withClampedTextScaling(
@@ -466,7 +485,7 @@ YearDialPainter Function(double) _painter(
   BuildContext context,
   YearSummary s, {
   List<YearRing> rings = const <YearRing>[],
-  List<int> dots = const <int>[],
+  List<(int, double)> trace = const <(int, double)>[],
   MonthAverage? busiest,
   MonthAverage? quietest,
   Color? mark,
@@ -496,11 +515,11 @@ YearDialPainter Function(double) _painter(
     ground: theme.scaffoldBackgroundColor,
     labelStyle: labels,
     monthLetters: letters,
-    dots: dots,
     busiestMonth: busiest?.month,
     quietestMonth: quietest?.month,
     markColor: mark,
     todayDay: s.running ? endDay - 1 : null,
+    trace: trace,
     progress: progress,
   );
 }
@@ -535,6 +554,7 @@ class _CoverCard extends StatelessWidget {
         centre: _Centre(
           figure: formatCount(s.entries),
           words: YearPage.entries(s.entries),
+          width: s.habits.length > 1 ? 0.27 : 0.4,
         ),
       ),
       rows: <Widget>[
@@ -543,10 +563,11 @@ class _CoverCard extends StatelessWidget {
             habit: h,
             color: colors.habit(marks[h.vice.id] ?? const HabitMark(0)),
           ),
-        CardRow(
-          label: YearPage.clearDays,
-          value: Text(YearPage.ofDays(s.clearDays, s.spanDays)),
-        ),
+        if (s.clearDays > 0)
+          CardRow(
+            label: YearPage.clearDays,
+            value: Text(YearPage.ofDays(s.clearDays, s.spanDays)),
+          ),
       ],
       foot: YearPage.foot,
     );
@@ -583,11 +604,22 @@ class _HabitRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         child: Row(
+          crossAxisAlignment: stacked
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: <Widget>[
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            Padding(
+              // On the first line's centre when the total goes under it.
+              padding: EdgeInsets.only(
+                top: stacked
+                    ? (MediaQuery.textScalerOf(context).scale(20) - 10) / 2
+                    : 0,
+              ),
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
             ),
             const SizedBox(width: DialSpace.s),
             Expanded(
@@ -629,7 +661,7 @@ class _HabitCard extends StatelessWidget {
     final HabitYear h = habit;
     final String name = h.vice.name;
     return _Card(
-      kicker: '${summary.year}',
+      kicker: YearPage.since(summary, summary.start),
       title: name,
       titleColor: colors.habitInk(mark),
       dial: _YearDial(
@@ -746,14 +778,30 @@ class _TrainingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TrainingYear t = training;
+    final List<double> minutes = List<double>.filled(summary.dayCount, 0);
+    for (final MapEntry<int, int> e in t.minutesOn.entries) {
+      minutes[e.key] = max(1, e.value).toDouble();
+    }
     return _Card(
-      kicker: '${summary.year}',
+      kicker: YearPage.since(summary, t.first),
       title: YearPage.training,
       dial: _YearDial(
         semantics:
             '${formatCount(t.sessions)} ${YearPage.sessions(t.sessions)} '
             'marked on ${summary.year}',
-        painter: _painter(context, summary, dots: t.days),
+        painter: _painter(
+          context,
+          summary,
+          rings: <YearRing>[
+            YearRing(
+              daily: minutes,
+              color: Theme.of(context).colorScheme.onSurface,
+              full: 60,
+              reach: 0.5,
+              wash: false,
+            ),
+          ],
+        ),
         centre: _Centre(
           figure: formatCount(t.sessions),
           words: YearPage.sessions(t.sessions),
@@ -792,14 +840,26 @@ class _WeightCard extends StatelessWidget {
     final double change = w.latest.kg - w.first.kg;
     final String latest = weighWords(w.latest.kg, pounds: pounds);
     final int split = latest.lastIndexOf(' ');
+    final double low = w.all.map((e) => e.kg).reduce(min);
+    final double high = w.all.map((e) => e.kg).reduce(max);
     return _Card(
-      kicker: '${summary.year}',
+      kicker: YearPage.since(summary, w.first.at),
       title: YearPage.weighIns,
       dial: _YearDial(
         semantics:
             '${formatCount(w.days.length)} weigh-ins marked on '
             '${summary.year}',
-        painter: _painter(context, summary, dots: w.days),
+        painter: _painter(
+          context,
+          summary,
+          trace: <(int, double)>[
+            for (final WeighIn e in w.all)
+              (
+                daysBetween(summary.yearStart, e.at),
+                high == low ? 0.5 : (e.kg - low) / (high - low),
+              ),
+          ],
+        ),
         centre: _Centre(
           figure: latest.substring(0, split),
           words: latest.substring(split + 1),

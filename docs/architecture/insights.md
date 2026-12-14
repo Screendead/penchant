@@ -151,3 +151,16 @@ terms and the habit's column's beside them are both within `maxVarianceInflation
 a refusal by itself. Over months it is nearly all month levels and trend and seldom joins; a finding that held it says
 "compared at the same length of day". No "after sunset" comparison: at a fixed clock hour, a habit logged in the
 evening would look tied to darkness through winter alone.
+
+**Your year** (`lib/year/`, `lib/providers/year_provider.dart`). A row at the foot of Insights, beside Last week, from
+December 1 to January 15 (`reviewYearFor`: this year through December, last year until the 15th) opens `YearPage`
+(`/insights/year`): a swipeable run of cards, each one dial of the year in the Day Dial's grammar (January at the top,
+months as spokes, quarters heavier, each day a stroke in from the rim scaled to the habit's 95th-percentile day, a
+hand tip where a running year has reached). A cover with one ring per habit (oldest outermost), a card per habit
+logged on at least `habitFloorDays` days (busiest and quietest month by daily average over that month's days in the
+span, counted only with `monthFloorDays` of them), Training (the plan's sessions logged done, snacks excluded, from
+`everySessionLogProvider`) and Weigh-ins (the year's first and latest, the rest as an ink line) when there is enough to
+draw; no card is zero-filled. `buildYearSummary` is a pure fold; the journal comes from the same
+`viceActivityRangeProvider(insightsRange(today))` key Insights reads, so opening it costs no second read. A journal
+begun mid-year says "Since <day>"; nothing is stored or sent. The dial draws round once over 1.6 s when its card first
+shows; under reduce motion it fades in over 150 ms (`AnimationBehavior.preserve`).

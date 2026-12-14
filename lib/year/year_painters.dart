@@ -5,10 +5,26 @@ import 'package:tracker/data/day.dart';
 
 /// One habit's days as a band of the year dial.
 class YearRing {
-  const YearRing({required this.daily, required this.color});
+  const YearRing({
+    required this.daily,
+    required this.color,
+    this.full,
+    this.reach = 1,
+    this.wash = true,
+  });
 
   final List<double> daily;
   final Color color;
+
+  /// The day's amount that reaches the band's full depth; by default the
+  /// habit's own heavy days.
+  final double? full;
+
+  /// How much of the band's depth the strokes may take.
+  final double reach;
+
+  /// Whether a soft wash of the week around each day sits under the strokes.
+  final bool wash;
 }
 
 /// The year as one turn of a dial, read like the Day Dial: January at the
@@ -27,11 +43,11 @@ class YearDialPainter extends CustomPainter {
     required this.ground,
     required this.labelStyle,
     required this.monthLetters,
-    this.dots = const <int>[],
     this.busiestMonth,
     this.quietestMonth,
     this.markColor,
     this.todayDay,
+    this.trace = const <(int, double)>[],
     this.progress = 1,
   }) : dayCount = daysBetween(DateTime(year, 1, 1), DateTime(year + 1, 1, 1));
 
@@ -51,14 +67,16 @@ class YearDialPainter extends CustomPainter {
   /// Twelve, January first.
   final List<String> monthLetters;
 
-  /// Days marked in ink on the rim, as sessions are on the Day Dial.
-  final List<int> dots;
   final int? busiestMonth;
   final int? quietestMonth;
   final Color? markColor;
 
   /// Where the year has reached while it is still running.
   final int? todayDay;
+
+  /// A measure through the year in ink, as (day, 0 to 1), oldest first:
+  /// 1 sits at the rim, 0 a band's depth in.
+  final List<(int, double)> trace;
 
   /// How far round the sweep has drawn, 0 to 1.
   final double progress;
@@ -132,12 +150,12 @@ class YearDialPainter extends CustomPainter {
 
     // The rings, each a band in from the rim.
     final double band = (rim - hub - 6) / max(1, rings.length);
-    final double tick = max(1.1, min(2.2, 2 * pi * rim / dayCount * 0.62));
+    final double tick = max(1.1, min(2.2, 2 * pi * rim / dayCount * 0.55));
     for (int i = 0; i < rings.length; i++) {
       final YearRing ring = rings[i];
       final double outer = rim - 4 - i * band;
-      final double depth = band - (rings.length > 1 ? 4 : 0);
-      final double scale = _scaleOf(ring.daily);
+      final double depth = (band - (rings.length > 1 ? 4 : 0)) * ring.reach;
+      final double scale = ring.full ?? _scaleOf(ring.daily);
       final Path ribbon = Path();
       bool open = false;
       // A soft wash under the strokes: the week around each day, so the
@@ -158,7 +176,7 @@ class YearDialPainter extends CustomPainter {
           ribbon.lineTo(p.dx, p.dy);
         }
       }
-      if (open) {
+      if (open && ring.wash) {
         final int last = min(endDay, sweep.ceil());
         ribbon
           ..lineTo(
@@ -197,9 +215,9 @@ class YearDialPainter extends CustomPainter {
       (quietestMonth, false),
     ]) {
       if (month == null) continue;
-      final double from = _monthStart(month) + 2.0;
+      final double from = max(_monthStart(month) + 2.0, startDay.toDouble());
       final double to = (month == 12 ? dayCount : _monthStart(month + 1)) - 2.0;
-      final double shown = min(to, sweep) - from;
+      final double shown = min(min(to, endDay - 1.0), sweep) - from;
       if (shown <= 0) continue;
       final Rect r = Rect.fromCircle(center: Offset.zero, radius: rim + 7);
       final double a0 = _angle(from);
@@ -230,13 +248,26 @@ class YearDialPainter extends CustomPainter {
       }
     }
 
-    // Ink dots on the rim, with a halo of the ground as on the Day Dial.
-    for (final int d in dots) {
-      if (d >= sweep) continue;
-      final Offset at = _at(_angle(d + 0.5), rim);
+    // The trace: a line through its points, each a dot with a halo.
+    final List<Offset> points = <Offset>[
+      for (final (int d, double v) in trace)
+        if (d < sweep)
+          _at(_angle(d + 0.5), rim - 10 - (1 - v) * (rim - hub) * 0.5),
+    ];
+    if (points.length > 1) {
+      canvas.drawPath(
+        Path()..addPolygon(points, false),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeJoin = StrokeJoin.round
+          ..color = ink,
+      );
+    }
+    for (final Offset p in points) {
       canvas
-        ..drawCircle(at, 4, Paint()..color = ground)
-        ..drawCircle(at, 2.6, Paint()..color = ink);
+        ..drawCircle(p, 4.2, Paint()..color = ground)
+        ..drawCircle(p, 2.8, Paint()..color = ink);
     }
 
     // Where the year has reached, as the Day Dial's hand tip.
@@ -286,6 +317,7 @@ class YearDialPainter extends CustomPainter {
   bool shouldRepaint(YearDialPainter old) =>
       old.progress != progress ||
       old.rings != rings ||
+      old.trace != trace ||
       old.ink != ink ||
       old.ground != ground ||
       old.line != line ||
