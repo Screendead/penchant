@@ -69,8 +69,8 @@ BlueprintTitleCells blueprintTitleCells(
 /// sliding the double frame between cells. [fill] is the launch occasion: the
 /// rules are drawn, then each field is lettered in, a pen at its tip.
 /// Without [ground] the bar's own fill shows; without [sheets] (where the
-/// place shown is not known) the third field is the revision and no cell is
-/// framed.
+/// place shown is not known here) the third field counts the sheets and no
+/// cell is framed.
 void paintBlueprintTitleBlock(
   Canvas c,
   Rect bar,
@@ -102,7 +102,7 @@ void paintBlueprintTitleBlock(
   final List<(String, String)> fields = <(String, String)>[
     ('DRN', data.drawnBy),
     ('SCALE', data.scale),
-    if (sheets) ('SHEET', '$sheet OF $n') else ('REV', 'A'),
+    if (sheets) ('SHEET', '$sheet OF $n') else ('SHEETS', '$n'),
     ('DATE', data.date),
   ];
   // Widths in proportion to what each field holds, as a title block's are.

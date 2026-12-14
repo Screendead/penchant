@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/blueprint/backdrop.dart';
 import 'package:tracker/design/skin_art/blueprint/blueprint_ink.dart';
 import 'package:tracker/design/skin_art/blueprint/chrome.dart';
@@ -15,6 +14,7 @@ import 'package:tracker/design/skin_art/blueprint/title_block.dart';
 import 'package:tracker/design/skin_art/blueprint/transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 
 // Blueprint wired to the engine's hooks. Material buttons are drafted whole
 // (a block in oblique projection, a box with overrunning corners); the app's
@@ -47,6 +47,8 @@ class BlueprintSkin extends Skin {
     SkinPart.sheet,
     SkinPart.dial,
     SkinPart.chip,
+    SkinPart.textButton,
+    SkinPart.iconButton,
   };
 
   @override
@@ -80,6 +82,10 @@ class BlueprintSkin extends Skin {
   // The title block's fields, over the bar's row.
   @override
   EdgeInsets get placeBarRoom => const EdgeInsets.only(top: 15);
+
+  // Button and section labels lettered in capitals, as on a drawing.
+  @override
+  SkinType get type => const SkinType(upperCaseLabels: true);
 
   @override
   SkinHaptic haptic(SkinPart part) => SkinHaptic.selection;
@@ -133,6 +139,28 @@ class BlueprintSkin extends Skin {
         }
       case SkinPart.logButton:
         _bore(canvas, s, ink);
+      // Inside their own shapes, under the word or glyph: a leader closed by
+      // ticks, crop marks; held, hatched.
+      case SkinPart.textButton:
+        paintBlueprintButton(
+          canvas,
+          s.rect,
+          BlueprintButtonKind.text,
+          ink,
+          press: depth(s),
+          disabled: s.disabled,
+          draw: drawn(s),
+        );
+      case SkinPart.iconButton:
+        paintBlueprintButton(
+          canvas,
+          s.rect,
+          BlueprintButtonKind.icon,
+          ink,
+          press: depth(s),
+          disabled: s.disabled,
+          draw: drawn(s),
+        );
       default:
     }
   }
@@ -208,6 +236,29 @@ class BlueprintSkin extends Skin {
         _retraceRound(canvas, s, ink);
       case SkinPart.card || SkinPart.tile:
         _fillet(canvas, s, ink, weight: 1);
+        // Today's session card is the hero: its width dimensioned above it.
+        if (s.part == SkinPart.card && s.radius == DialRadius.tile) {
+          dimension(
+            canvas,
+            s.rect.topLeft,
+            s.rect.topRight,
+            const Offset(0, -1),
+            8,
+            'W ${s.rect.width.round()}',
+            ink.lineSoft,
+            draw: span(drawn(s), 0.5, 1),
+            size: 7,
+          );
+        }
+      case SkinPart.textButton:
+        paintBlueprintRetrace(
+          canvas,
+          s.rect,
+          BlueprintButtonKind.text,
+          _retrace(s),
+          ink,
+          touch: s.touch,
+        );
       case SkinPart.chip:
         _fillet(canvas, s, ink, weight: s.selected ? 1 : Weight.thin);
       case SkinPart.sheet:
@@ -356,9 +407,10 @@ class BlueprintSkin extends Skin {
         SkinOccasion.themeChosen => const _PlotterOver(),
         SkinOccasion.entrySaved => _StampOver(
           _stampDate(),
-          where.at != null
-              ? Rect.fromCenter(center: where.at!, width: 56, height: 56)
-              : where.source,
+          where.logButton ??
+              (where.at != null
+                  ? Rect.fromCenter(center: where.at!, width: 56, height: 56)
+                  : where.source),
         ),
       };
 
@@ -617,9 +669,25 @@ void _sheetHead(Canvas canvas, SkinSurface s, BlueprintInk ink) {
   }
 }
 
-// The place shown: its cell framed, a heavy rule along the frame's head.
+// The place shown: its cell framed, a heavy rule along the frame's head
+// broken for the sheet it is (SHEET 2/4).
 void _sheetFrame(Canvas canvas, SkinSurface s, BlueprintInk ink) {
   final Rect f = s.rect.deflate(3);
+  final int? index = s.index;
+  final String? caption = index == null
+      ? null
+      : 'SHEET ${index + 1}/${TrainPlace.values.length}';
+  double gapFrom = f.right, gapTo = f.right;
+  if (caption != null) {
+    final double w = annotation(caption, ink.line, size: 5.5).width;
+    gapFrom = f.center.dx - w / 2 - 3;
+    gapTo = f.center.dx + w / 2 + 3;
+  }
+  canvas.save();
+  canvas.clipRect(
+    Rect.fromLTRB(gapFrom, f.top - 3, gapTo, f.top + 3),
+    clipOp: ui.ClipOp.difference,
+  );
   draftRect(
     canvas,
     f,
@@ -629,10 +697,21 @@ void _sheetFrame(Canvas canvas, SkinSurface s, BlueprintInk ink) {
     seed: s.seed,
   );
   canvas.drawLine(
-    Offset(f.left + 10, f.top),
+    Offset(f.left + 6, f.top),
     Offset(f.right - 6, f.top),
     strokePaint(ink.line, Weight.heavy),
   );
+  canvas.restore();
+  if (caption != null) {
+    label(
+      canvas,
+      caption,
+      ink.line,
+      Offset(f.center.dx, f.top),
+      size: 5.5,
+      weight: FontWeight.w600,
+    );
+  }
 }
 
 // Behind every place: the drawing sheet, recorded once.
@@ -645,10 +724,14 @@ class _Sheet extends SkinLayer {
 }
 
 /// Pushed pages: the old page is erased back to clean paper in a few broad
-/// strokes, then the new one is plotted in, band by band. A back gesture, a
-/// fullscreen dialog's swipe and reduce motion keep the app's own.
+/// strokes, then the new one is plotted in, band by band. On iOS the edge
+/// drag goes back as the app's does (Cupertino's detector, held still at
+/// rest, driven only while a swipe moves it); under reduce motion the page
+/// fades in. The tree keeps one shape throughout, so a page's state survives.
 class BlueprintPageTransitions extends PageTransitionsBuilder {
   const BlueprintPageTransitions();
+
+  static const Curve _reduced = Interval(0, 150 / 520);
 
   @override
   Duration get transitionDuration => const Duration(milliseconds: 520);
@@ -661,32 +744,34 @@ class BlueprintPageTransitions extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final bool ios =
-        context != null && Theme.of(context).platform == TargetPlatform.iOS;
-    final DialPageTransitionsBuilder app = DialPageTransitionsBuilder(
-      backGesture: ios,
+    final bool reduced =
+        context != null && MediaQuery.disableAnimationsOf(context);
+    final bool swiping = route?.popGestureInProgress ?? false;
+    final Widget drawn = FadeTransition(
+      opacity: reduced && !swiping
+          ? CurvedAnimation(parent: animation, curve: _reduced)
+          : kAlwaysCompleteAnimation,
+      child: _Plotted(
+        animation: reduced || swiping ? kAlwaysCompleteAnimation : animation,
+        child: child,
+      ),
     );
     if (route == null ||
         context == null ||
-        MediaQuery.disableAnimationsOf(context) ||
-        route.popGestureInProgress) {
-      return app.buildTransitions(
+        route.fullscreenDialog ||
+        Theme.of(context).platform != TargetPlatform.iOS) {
+      return drawn;
+    }
+    return IgnorePointer(
+      ignoring:
+          reduced && !swiping && animation.status == AnimationStatus.reverse,
+      child: CupertinoRouteTransitionMixin.buildPageTransitions<T>(
         route,
         context,
-        animation,
-        secondaryAnimation,
-        child,
-      );
-    }
-    final Widget drawn = _Plotted(animation: animation, child: child);
-    if (!ios || route.fullscreenDialog) return drawn;
-    // The edge drag stays: Cupertino's detector, held still at rest.
-    return CupertinoRouteTransitionMixin.buildPageTransitions<T>(
-      route,
-      context,
-      kAlwaysCompleteAnimation,
-      kAlwaysDismissedAnimation,
-      drawn,
+        swiping ? animation : kAlwaysCompleteAnimation,
+        swiping && !reduced ? secondaryAnimation : kAlwaysDismissedAnimation,
+        drawn,
+      ),
     );
   }
 }
@@ -706,20 +791,22 @@ class _Plotted extends StatelessWidget {
       child: child,
       builder: (BuildContext context, Widget? child) {
         final BlueprintPageFrame f = blueprintPageFrame(animation.value);
-        if (f.erase >= 1 && f.incoming && f.draw >= 1) return child!;
+        final bool done = f.incoming && f.draw >= 1;
         return Stack(
           fit: StackFit.passthrough,
           children: <Widget>[
-            if (f.erase > 0)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(painter: _Eraser(f.erase, p, ratio)),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _Eraser(done ? 0 : f.erase, p, ratio),
                 ),
               ),
-            if (f.incoming)
-              ClipPath(clipper: _BandsClipper(f.draw), child: child)
-            else
-              Offstage(child: child),
+            ),
+            ClipPath(
+              clipper: _BandsClipper(f.incoming ? f.draw : 0),
+              clipBehavior: done ? Clip.none : Clip.hardEdge,
+              child: child,
+            ),
           ],
         );
       },
@@ -794,10 +881,19 @@ class _TSquare extends StatelessWidget {
       animation: t,
       child: child,
       builder: (BuildContext context, Widget? child) {
-        if (t.value >= 1) return child!;
+        final bool done = t.value >= 1;
         return CustomPaint(
-          foregroundPainter: _TSquarePainter(t.value, p, outgoing, ratio),
-          child: ClipRect(clipper: _RevealClipper(t.value), child: child),
+          foregroundPainter: _TSquarePainter(
+            t.value,
+            p,
+            done ? null : outgoing,
+            ratio,
+          ),
+          child: ClipRect(
+            clipper: _RevealClipper(t.value),
+            clipBehavior: done ? Clip.none : Clip.hardEdge,
+            child: child,
+          ),
         );
       },
     );
@@ -879,8 +975,9 @@ class _PlotterOver extends SkinOverlay {
   }
 }
 
-// An entry saved: the stamp thunks on above the Log button, or on what
-// saved the entry; with neither known, where the phone's bar holds the button.
+// An entry saved: the stamp thunks on above the Log button, else where the
+// entry was logged or what saved it; with none of them showing, where the
+// phone's bar holds the button.
 class _StampOver extends SkinOverlay {
   const _StampOver(this.date, this.on);
 
