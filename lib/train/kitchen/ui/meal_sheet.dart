@@ -1,7 +1,10 @@
 // A planned meal opened: its figures, its ingredients (marked where the
-// kitchen holds them) and its steps, and "Log this", which opens the coach's
-// composer prefilled. It never logs anything itself: the Log button and the
-// coach are the one way to log (Jack, 2026-12-11).
+// kitchen holds them) and its steps; today, "I had this", which logs it at
+// once and leaves the kitchen alone, and on any day "Tell my coach", which
+// opens the coach's composer prefilled so the coach logs it and takes what
+// it used out of the kitchen.
+
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -10,12 +13,15 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/providers/today_provider.dart';
+import 'package:tracker/train/food/meal.dart';
 import 'package:tracker/train/food/ui/food_parts.dart';
 import 'package:tracker/train/food/ui/tell_coach.dart';
 import 'package:tracker/train/kitchen/kitchen_item.dart';
 import 'package:tracker/train/kitchen/kitchen_store.dart';
 import 'package:tracker/train/kitchen/meal_plan.dart';
 import 'package:tracker/train/kitchen/ui/cost_line.dart';
+import 'package:tracker/train/kitchen/ui/had_this.dart';
 import 'package:tracker/train/kitchen/ui/meals_page.dart' show ChildPortions;
 import 'package:tracker/train/kitchen/ui/plan_parts.dart';
 import 'package:tracker/train/ui/train_ui.dart';
@@ -25,7 +31,7 @@ class MealSheetWords {
   static const String ingredients = 'Ingredients';
   static const String steps = 'Steps';
   static const String held = 'In your kitchen';
-  static const String log = 'Log this';
+  static const String log = 'Tell my coach';
   static const String logFoot =
       'Opens your coach with it written out, to change or send. Your coach '
       'logs it and takes what it used out of your kitchen.';
@@ -79,6 +85,10 @@ class MealSheet extends ConsumerWidget {
     final TrainColors train = TrainColors.of(context);
     final PlannedMeal? cooked = plan.cookedOf(meal);
     final MealFigures? per = cooked?.per;
+    final MealEntry? entry = hadThisEntry(ref, plan, day, meal);
+    final LoggedMeal? had = day.day == ref.watch(todayProvider)
+        ? hadThisLogged(ref, meal, day.day)
+        : null;
     final Set<String> held = <String>{
       for (final LoggedKitchenItem k
           in ref.watch(kitchenItemsProvider).value ??
@@ -229,12 +239,36 @@ class MealSheet extends ConsumerWidget {
               ),
           ],
           const SizedBox(height: DialSpace.l),
+          if (had != null) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: HadThisLine(meal: had),
+            ),
+            const FoodFoot(HadThisWords.kitchen),
+            const SizedBox(height: DialSpace.m),
+          ] else if (entry != null) ...<Widget>[
+            TrainButton(
+              label: HadThisWords.label,
+              large: true,
+              hue: train.sun,
+              icon: const StrokeIcon(DialGlyph.check),
+              onPressed: () =>
+                  unawaited(logHadThis(context, ref, entry, closing: true)),
+            ),
+            FoodFoot('${HadThisWords.logs(entry)} ${HadThisWords.kitchen}'),
+            const SizedBox(height: DialSpace.m),
+          ],
           TrainButton(
             label: MealSheetWords.log,
-            large: true,
+            large: had == null && entry == null,
+            kind: had == null && entry == null
+                ? TrainButtonKind.filled
+                : TrainButtonKind.outline,
             icon: const TrainIcon(TrainGlyph.coach),
-            onPressed: () =>
-                tellCoach(Navigator.of(context), draft: logDraft(plan, meal)),
+            onPressed: () => tellCoach(
+              Navigator.of(context),
+              draft: logDraft(plan, meal, logged: had != null),
+            ),
           ),
           const FoodFoot(MealSheetWords.logFoot),
         ],
