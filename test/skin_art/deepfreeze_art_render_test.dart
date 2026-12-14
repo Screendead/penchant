@@ -13,10 +13,17 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/skin_art/deepfreeze/deepfreeze.dart';
+import 'package:tracker/design/skin_art/deepfreeze/deepfreeze_skin.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/themes/deepfreeze.dart';
 import 'package:tracker/design/tokens.dart';
+
+import 'package:tracker/widgets/undo_bar.dart';
 
 import '../render_fonts.dart';
 
@@ -29,12 +36,66 @@ const double _ratio = 2;
 bool _wants(String piece) => _piece.isEmpty || _piece == piece;
 
 void main() {
+  setUpAll(loadRenderFonts);
+
   testWidgets('Deep Freeze art', (WidgetTester tester) async {
-    await loadRenderFonts();
     final List<_Mock> mocks = <_Mock>[
       _Mock(IceTones.of(DeepFreezePalette.light)),
       _Mock(IceTones.of(DeepFreezePalette.dark)),
     ];
+
+    if (_wants('fan')) {
+      // The Log fan's wedges, each pressed in turn: at rest, cracking,
+      // holding, and refrozen.
+      const DeepFreezeSkin skin = DeepFreezeSkin();
+      for (final _Mock m in mocks) {
+        await _frame(tester, 'fan_${m.name}', const Size(390, 260), (Canvas c) {
+          c.drawRect(
+            const Rect.fromLTWH(0, 0, 390, 260),
+            Paint()..color = m.p.bg,
+          );
+          const Offset hub = Offset(195, 240);
+          for (int k = 0; k < 5; k++) {
+            final double a0 = math.pi + k * math.pi / 5 + 0.03;
+            final double a1 = a0 + math.pi / 5 - 0.06;
+            final Path wedge = Path()
+              ..addArc(Rect.fromCircle(center: hub, radius: 200), a0, a1 - a0)
+              ..arcTo(
+                Rect.fromCircle(center: hub, radius: 70),
+                a1,
+                a0 - a1,
+                false,
+              )
+              ..close();
+            c.drawPath(wedge, Paint()..color = m.p.data[k]);
+            final double mid = (a0 + a1) / 2;
+            final Offset touch =
+                hub + Offset(math.cos(mid), math.sin(mid)) * 140;
+            skin.paintOver(
+              c,
+              SkinSurface(
+                part: SkinPart.fanTile,
+                rect: wedge.getBounds(),
+                radius: 0,
+                palette: m.p,
+                seed: k,
+                index: k,
+                count: 5,
+                shape: wedge,
+                touch: touch,
+                sincePress: <double>[
+                  double.infinity,
+                  0.08,
+                  0.18,
+                  0.5,
+                  double.infinity,
+                ][k],
+              ),
+            );
+          }
+        });
+      }
+    }
 
     if (_wants('stills')) {
       for (final _Mock m in mocks) {
@@ -201,6 +262,50 @@ void main() {
       }
     }
   }, skip: _dir.isEmpty);
+
+  // The undo bar in the theme's ice, as the app shows it.
+  testWidgets('Deep Freeze undo bar', (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(390 * 2, 240 * 2);
+    addTearDown(tester.view.reset);
+    for (final Brightness b in Brightness.values) {
+      final GlobalKey frame = GlobalKey();
+      final GlobalKey<ScaffoldMessengerState> messenger =
+          GlobalKey<ScaffoldMessengerState>();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: frame,
+          child: MaterialApp(
+            key: ValueKey<Brightness>(b),
+            debugShowCheckedModeBanner: false,
+            theme: appTheme(b, deepfreezeTheme),
+            scaffoldMessengerKey: messenger,
+            home: const Scaffold(),
+          ),
+        ),
+      );
+      showUndoBar(
+        messenger.currentState!,
+        const TextSpan(text: 'Logged 1 drink of Water at 11:34'),
+        detail: 'What was going on?',
+        onUndo: () {},
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.runAsync(() async {
+        final ui.Image img =
+            await (frame.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage(pixelRatio: 2);
+        final ByteData? png = await img.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        final File f = File('$_dir/undo_bar_${b.name}.png');
+        await f.parent.create(recursive: true);
+        await f.writeAsBytes(png!.buffer.asUint8List());
+      });
+    }
+  }, skip: _dir.isEmpty || !_wants('bar'));
 }
 
 String _n(int i) => i.toString().padLeft(4, '0');

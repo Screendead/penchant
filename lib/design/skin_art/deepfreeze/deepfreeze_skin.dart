@@ -49,11 +49,16 @@ class DeepFreezeSkin extends Skin {
     SkinPart.textButton,
     SkinPart.iconButton,
     SkinPart.row,
+    SkinPart.strip,
+    SkinPart.fanTile,
+    SkinPart.themeTile,
     SkinPart.dial,
   };
 
   // Parts that crack when pressed: everything pressable but the places.
   static const Set<SkinPart> _cracks = <SkinPart>{
+    SkinPart.strip,
+    SkinPart.themeTile,
     SkinPart.textButton,
     SkinPart.iconButton,
     SkinPart.row,
@@ -88,6 +93,7 @@ class DeepFreezeSkin extends Skin {
     SkinPart.textButton ||
     SkinPart.iconButton ||
     SkinPart.row ||
+    SkinPart.fanTile ||
     SkinPart.dial => Duration.zero,
     _ => const Duration(milliseconds: _appearMs),
   };
@@ -105,6 +111,7 @@ class DeepFreezeSkin extends Skin {
     SkinPart.chip ||
     SkinPart.textButton ||
     SkinPart.iconButton => SkinHaptic.selection,
+    SkinPart.fanTile => SkinHaptic.medium,
     // The ice cracks: a sharp tap.
     _ => SkinHaptic.heavy,
   };
@@ -142,7 +149,7 @@ class DeepFreezeSkin extends Skin {
     SkinPart.outlinedButton || SkinPart.trainOutline => IceSlabStyle.outlined,
     SkinPart.circleButton => IceSlabStyle.coin,
     SkinPart.placeBar => IceSlabStyle.bar,
-    SkinPart.sheet => IceSlabStyle.sheet,
+    SkinPart.sheet || SkinPart.strip => IceSlabStyle.sheet,
     _ => IceSlabStyle.card,
   };
 
@@ -234,11 +241,34 @@ class DeepFreezeSkin extends Skin {
     switch (s.part) {
       case SkinPart.placeButton || SkinPart.dial:
         return;
-      case SkinPart.pill || SkinPart.chip:
-        // A chosen segment frosts at its edge.
-        if (s.selected) {
-          _Ice.control(s, IceSlabStyle.bead).paint(canvas, t, dress: true);
+      case SkinPart.fanTile:
+        final Path? wedge = s.shape;
+        if (wedge == null) return;
+        // Each wedge a cut piece of ice: a bright edge on its outline, and
+        // under the finger the crack web, clipped to this wedge alone.
+        canvas.save();
+        canvas.clipPath(wedge);
+        canvas.drawPath(
+          wedge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = 1.2
+            ..color = iceAlpha(t.edgeLight, t.dark ? 0.55 : 0.9),
+        );
+        if (!s.still && s.sincePress.isFinite && s.touch != null) {
+          _Ice.press(s).paintOnControl(canvas, t, s.sincePress);
         }
+        canvas.restore();
+        return;
+      case SkinPart.themeTile when s.selected:
+        // The chosen theme sits in a ring of ice light.
+        _Ice.control(s, IceSlabStyle.card).paint(canvas, t, dress: true);
+        final Paint ring = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = iceAlpha(t.dark ? t.glow : t.palette.accent, 0.9);
+        canvas.drawRRect(s.rrect.inflate(2.5), ring);
       case SkinPart.logButton when _round(s):
         final IceLogGem gem = _Ice.gem(s);
         gem.paintOverlay(canvas, t, pressed: s.pressed);
@@ -283,6 +313,23 @@ class DeepFreezeSkin extends Skin {
     }
   }
 
+  // The undo bar as a bar of ice: deep glacier by day, pale ice by night,
+  // with a bright cut edge.
+  @override
+  SkinBar undoBar(DialPalette palette) {
+    final bool dark = palette.brightness == Brightness.dark;
+    return SkinBar(
+      fill: dark ? const Color(0xFFD6F0FD) : const Color(0xFF0F3550),
+      ink: dark ? const Color(0xFF06101A) : const Color(0xFFF2F8FC),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DialRadius.tile),
+        side: BorderSide(
+          color: dark ? const Color(0xFFFFFFFF) : const Color(0x997FC4E6),
+        ),
+      ),
+    );
+  }
+
   @override
   Matrix4? pressTransform(SkinSurface s) {
     if (!_cracks.contains(s.part)) return null;
@@ -294,6 +341,24 @@ class DeepFreezeSkin extends Skin {
   @override
   void onPress(SkinPress press, SkinFx fx) {
     final math.Random r = fx.random;
+    if (press.part == SkinPart.fanTile) {
+      final IceTones t = _Ice.tones(press.palette);
+      for (int i = 0; i < 9; i++) {
+        final double a = r.nextDouble() * math.pi * 2;
+        final double v = 60 + r.nextDouble() * 110;
+        fx.emit(
+          kind: i < 6 ? _shard : _dust,
+          at: press.touch,
+          velocity: Offset(math.cos(a) * v, math.sin(a) * v - 60),
+          size: i < 6 ? 5 + r.nextDouble() * 6 : 1.6,
+          life: 0.6,
+          spin: r.nextDouble() * 10 - 5,
+          color: t.shard,
+          drag: 0.6,
+        );
+      }
+      return;
+    }
     if (!_cracks.contains(press.part)) {
       // A pinch of ice dust where the finger lands.
       for (int i = 0; i < 7; i++) {
