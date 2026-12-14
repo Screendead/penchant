@@ -58,9 +58,9 @@ class AbyssParticle {
         return origin + velocity * age;
       case AbyssParticleKind.bloom:
         // Thrown out, slowed by the water, then drifting up.
-        const double drag = 3.2;
+        const double drag = 1.7;
         final double k = (1 - math.exp(-drag * age)) / drag;
-        return origin + velocity * k + Offset(0, -14 * age * age);
+        return origin + velocity * k + Offset(0, -26 * age * age);
     }
   }
 }
@@ -89,7 +89,7 @@ abstract final class AbyssPress {
   }) {
     final math.Random r = math.Random(seed * 7919 + touch.dx.round());
     final List<AbyssParticle> out = <AbyssParticle>[];
-    final int bubbles = (8 + control.width / 30).clamp(8, 16).round();
+    final int bubbles = (5 + control.width / 40).clamp(5, 11).round();
     for (int i = 0; i < bubbles; i++) {
       // Most rise from near the touch, a few from along the top edge.
       final double spread = i < bubbles * 0.65
@@ -113,7 +113,7 @@ abstract final class AbyssPress {
           born: now,
           delay: r.nextDouble() * 0.28,
           life: 1.1 + 1.0 * r.nextDouble(),
-          size: 3.5 + 6.5 * math.pow(r.nextDouble(), 1.6),
+          size: 2.4 + 4.4 * math.pow(r.nextDouble(), 1.6),
           seed: seed * 31 + i,
           color: Color.lerp(
             AbyssPalette.glowPale,
@@ -219,14 +219,17 @@ abstract final class AbyssPress {
         case AbyssParticleKind.bloom:
           final double tw = 0.75 + 0.25 * math.sin(age * 11 + p.seed);
           final double f =
-              smoothstep(0, 0.05, age) * math.pow(1 - u, 1.4) * tw * light;
+              smoothstep(0, 0.05, age) *
+              (1 - smoothstep(0.45, 1, u)) *
+              tw *
+              light;
           batch
             ..add(
               AbyssSprites.glowSrc,
               at.dx,
               at.dy,
-              p.size * 7,
-              abyssArgb(p.color, 0.55 * f),
+              p.size * 8,
+              abyssArgb(p.color, 0.7 * f),
             )
             ..add(
               AbyssSprites.coreSrc,

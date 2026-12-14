@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:tracker/design/skin_art/abyss/abyss_backdrop.dart';
@@ -127,7 +126,6 @@ abstract final class AbyssLaunch {
 // deep behind it.
 abstract final class AbyssFlood {
   static const Duration duration = Duration(milliseconds: 1700);
-  static final Paint _p = Paint();
   static final Paint _line = Paint()
     ..style = PaintingStyle.stroke
     ..strokeJoin = StrokeJoin.round;
@@ -159,23 +157,29 @@ abstract final class AbyssFlood {
     return into..close();
   }
 
-  // The shadow below the line, on the old screen; paint before clipping.
-  static void paintShadow(Canvas canvas, Size size, double p) {
-    final double y = level(p, size);
-    if (y > size.height + 30) return;
-    _p.shader = ui.Gradient.linear(
-      Offset(0, y),
-      Offset(0, y + 70),
-      const <Color>[Color(0x66010812), Color(0x00010812)],
-    );
-    canvas.drawRect(Rect.fromLTWH(0, y - 20, size.width, 90), _p);
-    _p.shader = null;
+  // Just under the line the old screen is seen through the curved front of
+  // the water, as through a lens: draw the old screen again, clipped to
+  // [lensBand] and scaled by [lensScale] about (width / 2, level).
+  static const double lensScale = 1.08;
+  static const double _lensDepth = 24;
+
+  static Path lensBand(double p, Size size, Path into) {
+    into.reset();
+    for (double x = -8; x <= size.width + 8; x += 8) {
+      final double y = _waveY(x, p, size);
+      if (x == -8) {
+        into.moveTo(x, y);
+      } else {
+        into.lineTo(x, y);
+      }
+    }
+    for (double x = size.width + 8; x >= -8; x -= 8) {
+      into.lineTo(x, _waveY(x, p, size) + _lensDepth);
+    }
+    return into..close();
   }
 
-  // The line itself, its light, and the bubbles; paint last.
-  static void paintEdge(Canvas canvas, Size size, double p) {
-    if (p <= 0 || p >= 1) return;
-    final double secs = p * duration.inMilliseconds / 1000;
+  static void _buildEdge(double p, Size size) {
     _edge.reset();
     for (double x = -8; x <= size.width + 8; x += 6) {
       final double y = _waveY(x, p, size);
@@ -185,6 +189,29 @@ abstract final class AbyssFlood {
         _edge.lineTo(x, y);
       }
     }
+  }
+
+  // Light bent down through the front, tinting the old screen just under the
+  // line; paint on the old screen, before the deep is clipped in.
+  static void paintShadow(Canvas canvas, Size size, double p) {
+    if (p <= 0 || p >= 1) return;
+    _buildEdge(p, size);
+    // Overlapping faint bands, so the tint fades smoothly with depth.
+    _line.strokeWidth = 12;
+    for (double dy = 4; dy <= 64; dy += 5) {
+      canvas.save();
+      canvas.translate(0, dy);
+      _line.color = AbyssPalette.teal.withValues(alpha: 0.04 * (1 - dy / 70));
+      canvas.drawPath(_edge, _line);
+      canvas.restore();
+    }
+  }
+
+  // The line itself, its light, and the bubbles; paint last.
+  static void paintEdge(Canvas canvas, Size size, double p) {
+    if (p <= 0 || p >= 1) return;
+    final double secs = p * duration.inMilliseconds / 1000;
+    _buildEdge(p, size);
     // Light gathered just behind the front, as through a lens.
     canvas.save();
     canvas.translate(0, -14);
@@ -195,10 +222,10 @@ abstract final class AbyssFlood {
     canvas.restore();
     // The meniscus: a dark band of bent light under a bright crest.
     canvas.save();
-    canvas.translate(0, 5);
+    canvas.translate(0, 4.5);
     _line
-      ..strokeWidth = 6
-      ..color = const Color(0x8001101C);
+      ..strokeWidth = 4
+      ..color = const Color(0x3301101C);
     canvas.drawPath(_edge, _line);
     canvas.restore();
     _line
@@ -273,7 +300,7 @@ abstract final class AbyssFlood {
 
 // ---- Entry saved: a bloom of glowing plankton from the Log button. --------
 abstract final class AbyssBloom {
-  static const Duration duration = Duration(milliseconds: 2000);
+  static const Duration duration = Duration(milliseconds: 2900);
   static final Paint _ring = Paint()..style = PaintingStyle.stroke;
 
   // The plankton thrown out of [origin] at [now] (seconds); draw them with
@@ -282,12 +309,12 @@ abstract final class AbyssBloom {
   static List<AbyssParticle> spawn(Offset origin, double now, {int seed = 0}) {
     final math.Random r = math.Random(4421 + seed);
     return <AbyssParticle>[
-      for (int i = 0; i < 72; i++)
+      for (int i = 0; i < 90; i++)
         () {
           final double a =
               -math.pi / 2 + (r.nextDouble() - 0.5) * math.pi * 1.5;
           final double speed =
-              110 + 330 * math.pow(r.nextDouble(), 0.7).toDouble();
+              170 + 430 * math.pow(r.nextDouble(), 0.7).toDouble();
           final double c = r.nextDouble();
           return AbyssParticle(
             kind: AbyssParticleKind.bloom,
@@ -295,8 +322,8 @@ abstract final class AbyssBloom {
             velocity: Offset(math.cos(a), math.sin(a)) * speed,
             born: now,
             delay: r.nextDouble() * 0.12,
-            life: 1.2 + 0.8 * r.nextDouble(),
-            size: 1.6 + 2.6 * math.pow(r.nextDouble(), 1.5),
+            life: 1.5 + 1.3 * r.nextDouble(),
+            size: 2.2 + 3.6 * math.pow(r.nextDouble(), 1.5),
             seed: seed * 101 + i,
             color: c < 0.1
                 ? AbyssPalette.magenta

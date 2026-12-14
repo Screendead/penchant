@@ -37,32 +37,32 @@ abstract final class AbyssTransitions {
   static const Duration pageDuration = Duration(milliseconds: 680);
 
   static AbyssScreenPose pageOld(double p, Size size) {
-    final double e = easeInOutCubic(p);
+    final double e = easeInOutCubic(phaseIn(p, 0, 0.7));
     return (
       dx: 0,
-      dy: size.height * 0.08 * easeInCubic(p),
-      scale: 1 - 0.07 * e,
-      opacity: 1 - smoothstep(0.6, 1, p),
-      dim: 0.88 * e,
+      dy: size.height * 0.1 * e,
+      scale: 1 - 0.1 * e,
+      opacity: 1 - smoothstep(0.2, 0.55, p),
+      dim: 0.9 * smoothstep(0, 0.45, p),
     );
   }
 
   static AbyssScreenPose pageNew(double p, Size size) {
-    final double q = phaseIn(p, 0.18, 1);
+    final double q = phaseIn(p, 0.3, 1);
     final double e = easeOutCubic(q);
     return (
       dx: 0,
-      dy: size.height * 0.12 * (1 - e),
-      scale: 0.985 + 0.015 * e,
-      opacity: smoothstep(0, 0.4, q),
-      dim: 0.5 * (1 - smoothstep(0, 0.6, q)),
+      dy: size.height * 0.1 * (1 - e),
+      scale: 0.98 + 0.02 * e,
+      opacity: smoothstep(0, 0.35, q),
+      dim: 0.6 * (1 - smoothstep(0, 0.55, q)),
     );
   }
 
   // The ripple of light crossing the rising screen, bottom to top. Paint over
   // the new screen, in its own frame (after its pose).
   static void pageRipple(Canvas canvas, Size size, double p) {
-    final double q = phaseIn(p, 0.18, 1);
+    final double q = phaseIn(p, 0.3, 1);
     if (q <= 0 || q >= 1) return;
     final double y = size.height * (1.04 - 1.14 * easeInOutSine(q));
     final double a = math.sin(math.pi * q);
@@ -126,24 +126,24 @@ abstract final class AbyssTransitions {
 
   // [dir] is +1 when the new place lies to the right, -1 to the left.
   static AbyssScreenPose placeOld(double p, Size size, int dir) {
-    final double e = easeInCubic(p);
+    final double e = easeInCubic(phaseIn(p, 0, 0.6));
     return (
       dx: -dir * 24 * e,
-      dy: 16 * e,
-      scale: 1 - 0.03 * e,
-      opacity: 1 - smoothstep(0, 0.55, p),
-      dim: 0.6 * smoothstep(0, 0.55, p),
+      dy: 18 * e,
+      scale: 1 - 0.04 * e,
+      opacity: 1 - smoothstep(0, 0.42, p),
+      dim: 0.6 * smoothstep(0, 0.42, p),
     );
   }
 
   static AbyssScreenPose placeNew(double p, Size size, int dir) {
-    final double q = phaseIn(p, 0.22, 1);
+    final double q = phaseIn(p, 0.34, 1);
     final double e = easeOutCubic(q);
     return (
       dx: dir * 32 * (1 - e),
       dy: 10 * (1 - e),
       scale: 1,
-      opacity: smoothstep(0, 0.55, q),
+      opacity: smoothstep(0, 0.5, q),
       dim: 0,
     );
   }
@@ -158,13 +158,13 @@ abstract final class AbyssTransitions {
     // The curtain's soft body.
     final Rect band = Rect.fromCenter(
       center: Offset(x, size.height / 2),
-      width: 150,
-      height: size.height * 1.25,
+      width: 190,
+      height: size.height * 1.3,
     );
     _dim
       ..blendMode = BlendMode.plus
       ..colorFilter = ColorFilter.mode(
-        AbyssPalette.glow.withValues(alpha: 0.16 * a),
+        AbyssPalette.glow.withValues(alpha: 0.3 * a),
         BlendMode.modulate,
       );
     canvas.drawImageRect(AbyssSprites.atlas, AbyssSprites.glowSrc, band, _dim);
@@ -172,7 +172,7 @@ abstract final class AbyssTransitions {
       ..blendMode = BlendMode.srcOver
       ..colorFilter = null;
     // Cells catching the light as it passes, and keeping it a moment.
-    for (int i = 0; i < 40; i++) {
+    for (int i = 0; i < 70; i++) {
       final double cx = abyssHash(i, 101) * size.width;
       final double cy = abyssHash(i, 102) * size.height;
       final double passed = dir > 0 ? (x - cx) : (cx - x);
@@ -182,7 +182,7 @@ abstract final class AbyssTransitions {
           ? AbyssPalette.magenta
           : AbyssPalette.glow;
       _batch
-        ..add(AbyssSprites.glowSrc, cx, cy, 26, abyssArgb(hue, 0.5 * f))
+        ..add(AbyssSprites.glowSrc, cx, cy, 34, abyssArgb(hue, 0.6 * f))
         ..add(
           AbyssSprites.coreSrc,
           cx,

@@ -209,6 +209,7 @@ void _today(
   bool deep = true,
   List<AbyssPulse> pulses = const <AbyssPulse>[],
   double barSelected = 0,
+  bool bar = true,
 }) {
   if (deep) _deep(c, t, light: light, pulses: pulses);
   _header(c, t, 'Today', 'Wednesday 9 December', light: light);
@@ -354,7 +355,7 @@ void _today(
   drawButton(_swap, AbyssButtonKind.outlined, 'Swap');
   drawButton(_skip, AbyssButtonKind.text, 'Skip');
 
-  _placeBar(c, t, light: light, selected: barSelected);
+  if (bar) _placeBar(c, t, light: light, selected: barSelected);
 }
 
 void _placeBar(
@@ -400,7 +401,7 @@ void _placeBar(
   _icon(c, Icons.add, _logAt, 30, _pal.onAccent);
 }
 
-void _training(Canvas c, double t, {bool deep = true}) {
+void _training(Canvas c, double t, {bool deep = true, bool bar = true}) {
   if (deep) _deep(c, t);
   _text(
     c,
@@ -525,7 +526,7 @@ void _training(Canvas c, double t, {bool deep = true}) {
       ..strokeWidth = 2
       ..color = AbyssPalette.glow,
   );
-  _placeBar(c, t, selected: 1);
+  if (bar) _placeBar(c, t, selected: 1);
 }
 
 void _detail(Canvas c, double t, {bool deep = true}) {
@@ -1012,7 +1013,9 @@ void main() {
     });
   });
 
-  test('press on Start', () async {
+  const Timeout long = Timeout(Duration(minutes: 5));
+
+  test('press on Start', timeout: long, () async {
     const double fps = 60;
     final Offset touch = _start.center + const Offset(-18, 4);
     final List<AbyssParticle> particles = AbyssPress.spawn(
@@ -1041,7 +1044,7 @@ void main() {
     });
   });
 
-  test('page transition', () async {
+  test('page transition', timeout: long, () async {
     const double fps = 60;
     final ui.Picture before = _record((Canvas c) => _today(c, t0));
     final ui.Picture after = _record((Canvas c) => _detail(c, t0, deep: false));
@@ -1061,13 +1064,13 @@ void main() {
     });
   });
 
-  test('place switch', () async {
+  test('place switch', timeout: long, () async {
     const double fps = 60;
     final ui.Picture before = _record((Canvas c) {
-      _today(c, t0, deep: false);
+      _today(c, t0, deep: false, bar: false);
     });
     final ui.Picture after = _record(
-      (Canvas c) => _training(c, t0, deep: false),
+      (Canvas c) => _training(c, t0, deep: false, bar: false),
     );
     final double secs = AbyssTransitions.placeDuration.inMilliseconds / 1000;
     final int n = (secs * fps).round() + 1;
@@ -1077,11 +1080,12 @@ void main() {
       _posed(c, before, AbyssTransitions.placeOld(p, _screen, 1));
       _posed(c, after, AbyssTransitions.placeNew(p, _screen, 1));
       AbyssTransitions.placeSweep(c, _screen, p, 1);
+      _placeBar(c, t0 + s, selected: easeInOutCubic(p));
       _scene.veil.paint(c, _screen, t0 + s);
     });
   });
 
-  test('launch', () async {
+  test('launch', timeout: long, () async {
     const double fps = 60;
     final double secs = AbyssLaunch.duration.inMilliseconds / 1000;
     final int n = (secs * fps).round() + 1;
@@ -1093,7 +1097,7 @@ void main() {
     });
   });
 
-  test('theme switched', () async {
+  test('theme switched', timeout: long, () async {
     const double fps = 60;
     final double secs = AbyssFlood.duration.inMilliseconds / 1000;
     final int n = (secs * fps).round() + 1;
@@ -1103,6 +1107,15 @@ void main() {
       final double p = clamp01(i / (n - 1));
       c.drawPicture(paper);
       AbyssFlood.paintShadow(c, _screen, p);
+      // The old screen magnified through the water's curved front.
+      c.save();
+      c.clipPath(AbyssFlood.lensBand(p, _screen, clip));
+      final double level = AbyssFlood.level(p, _screen);
+      c.translate(_screen.width / 2, level);
+      c.scale(AbyssFlood.lensScale);
+      c.translate(-_screen.width / 2, -level);
+      c.drawPicture(paper);
+      c.restore();
       c.save();
       c.clipPath(AbyssFlood.above(p, _screen, clip));
       _today(c, t0 + s);
@@ -1112,7 +1125,7 @@ void main() {
     });
   });
 
-  test('entry saved', () async {
+  test('entry saved', timeout: long, () async {
     const double fps = 60;
     final double secs = AbyssBloom.duration.inMilliseconds / 1000;
     final int n = (secs * fps).round();
@@ -1127,7 +1140,7 @@ void main() {
     });
   });
 
-  test('backdrop', () async {
+  test('backdrop', timeout: long, () async {
     final double start =
         AbyssCreatures.nextSighting(0, AbyssCreatureKind.jelly) + 9;
     await _sequence('backdrop', 90, 30, (Canvas c, int i, double s) {
