@@ -419,7 +419,13 @@ class MidwinterSkin extends Skin {
 
   // A thin drift along the top of the dial, outside its rim.
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) {
     final SnowColors snow = SnowColors.of(palette.brightness);
     final Offset c = disc.center;
     final double r = disc.width / 2;
