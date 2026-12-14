@@ -11,12 +11,16 @@ import 'package:tracker/design/tokens.dart';
 // adds a widget, a painter or a ticker. README.md beside this file is the
 // guide for writing one.
 
-/// The surfaces a skin can dress. The first two are Material's buttons
-/// (Filled and Elevated, Outlined), reached through the theme; the rest are
-/// the app's own components.
+/// The surfaces a skin can dress. The first four are Material's buttons,
+/// reached through the theme (Filled and Elevated, Outlined, Text, Icon);
+/// the rest are the app's own components. A text or icon button keeps its
+/// own Material, so the skin paints inside its shape (SkinSurface.clipped)
+/// and nothing overhangs it.
 enum SkinPart {
   filledButton,
   outlinedButton,
+  textButton,
+  iconButton,
   // TrainButton, by kind.
   trainFilled,
   trainOutline,
@@ -118,16 +122,33 @@ class SkinPress {
 /// the entry, the theme's tile and the point tapped. Either may be unknown.
 @immutable
 class SkinOccasionContext {
-  const SkinOccasionContext({this.source, this.at});
+  const SkinOccasionContext({
+    this.source,
+    this.at,
+    this.dial,
+    this.logButton,
+    this.placeBar,
+  });
 
   static const SkinOccasionContext nowhere = SkinOccasionContext();
 
   final Rect? source;
   final Offset? at;
+  // Where these are on screen at that moment; null when not mounted or in
+  // a hidden place. The engine fills them in for every occasion.
+  final Rect? dial;
+  final Rect? logButton;
+  final Rect? placeBar;
+
+  /// Those of the dial, the Log button and the place bar that are showing.
+  List<Rect> get anchors => <Rect>[?dial, ?logButton, ?placeBar];
 
   /// The point to start from: the tap, else the source's middle.
   Offset? get origin => at ?? source?.center;
 }
+
+/// The fixed things an occasion can aim at.
+enum SkinAnchorKind { dial, logButton, placeBar }
 
 /// One habit's share of an hour's arc on the Day Dial.
 typedef SkinArcShare = ({HabitMark mark, int count});

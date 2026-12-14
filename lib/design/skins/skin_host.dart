@@ -52,7 +52,10 @@ class SkinHost extends StatefulWidget {
   static Rect? rectOf(BuildContext context) {
     final RenderObject? box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
+    return Rect.fromPoints(
+      box.localToGlobal(Offset.zero),
+      box.localToGlobal(box.size.bottomRight(Offset.zero)),
+    );
   }
 
   static const int capacity = 480;
@@ -118,6 +121,25 @@ class SkinHostState extends State<SkinHost>
   DialPalette get palette => _palette;
   @override
   bool get still => _still;
+
+  final Map<SkinAnchorKind, _SkinAnchorState> _anchors =
+      <SkinAnchorKind, _SkinAnchorState>{};
+
+  Rect? _anchor(SkinAnchorKind kind) {
+    final _SkinAnchorState? anchor = _anchors[kind];
+    return anchor == null || !anchor.mounted || !anchor.shown
+        ? null
+        : SkinHost.rectOf(anchor.context);
+  }
+
+  SkinOccasionContext _withAnchors(SkinOccasionContext where) =>
+      SkinOccasionContext(
+        source: where.source,
+        at: where.at,
+        dial: where.dial ?? _anchor(SkinAnchorKind.dial),
+        logButton: where.logButton ?? _anchor(SkinAnchorKind.logButton),
+        placeBar: where.placeBar ?? _anchor(SkinAnchorKind.placeBar),
+      );
 
   int _seeds = 0;
 
@@ -346,6 +368,7 @@ class SkinHostState extends State<SkinHost>
     }
     if (palette != null) _palette = palette;
     if (_still) return;
+    where = _withAnchors(where);
     _where = where;
     s.onOccasion(occasion, this);
     _where = SkinOccasionContext.nowhere;
@@ -368,6 +391,7 @@ class SkinHostState extends State<SkinHost>
     VoidCallback apply, {
     SkinOccasionContext where = SkinOccasionContext.nowhere,
   }) {
+    where = _withAnchors(where);
     final SkinOverlay? cover = _still
         ? null
         : skin.overlayAt(SkinOccasion.themeChosen, where);
@@ -503,6 +527,42 @@ class SkinLayerPainter extends CustomPainter {
       old.palette != palette ||
       old.still != still ||
       old.padding != padding;
+}
+
+/// Marks [child] as something an occasion can aim at; the host reports its
+/// rectangle in SkinOccasionContext while its place is showing.
+class SkinAnchor extends StatefulWidget {
+  const SkinAnchor({super.key, required this.kind, required this.child});
+
+  final SkinAnchorKind kind;
+  final Widget child;
+
+  @override
+  State<SkinAnchor> createState() => _SkinAnchorState();
+}
+
+class _SkinAnchorState extends State<SkinAnchor> {
+  SkinHostState? _host;
+  bool shown = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _host = SkinHost.maybeOf(context);
+    _host?._anchors[widget.kind] = this;
+    shown = TickerMode.valuesOf(context).enabled;
+  }
+
+  @override
+  void dispose() {
+    if (identical(_host?._anchors[widget.kind], this)) {
+      _host?._anchors.remove(widget.kind);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// The ambient clock as a widget's painters see it: [time] runs and [frame]

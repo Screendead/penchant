@@ -117,7 +117,12 @@ class SkinButtonChrome extends StatelessWidget {
         _ => null,
       };
     }
-    final bool ownShape = own?.shape != null;
+    // A text or icon button is never boxed: its Material stays whatever the
+    // call site made it, and the skin paints within.
+    final bool ownShape =
+        own?.shape != null ||
+        part == SkinPart.textButton ||
+        part == SkinPart.iconButton;
     final EdgeInsets room = theme.skin.buttonRoom;
     final BorderSide? side = (own?.side ?? themed?.side)?.resolve(states);
     final bool disabled = states.contains(WidgetState.disabled);
@@ -404,6 +409,133 @@ class _SkinPainter extends CustomPainter {
 
   static bool _same(Set<WidgetState> a, Set<WidgetState> b) =>
       a.length == b.length && a.containsAll(b);
+}
+
+/// A sheet's shape that the skin paints over, for Material's modal sheets,
+/// which are reached only through the theme. It paints past its rectangle,
+/// since a sheet's Material does not clip. A sheet shown with a clear
+/// background over a frame of its own (TrainSheet) gives a plain shape.
+class SkinDecorShape extends RoundedRectangleBorder {
+  const SkinDecorShape({
+    required this.skin,
+    required this.palette,
+    required this.part,
+    super.borderRadius,
+    super.side,
+  });
+
+  final Skin skin;
+  final DialPalette palette;
+  final SkinPart part;
+
+  @override
+  SkinDecorShape copyWith({
+    BorderSide? side,
+    BorderRadiusGeometry? borderRadius,
+  }) => SkinDecorShape(
+    skin: skin,
+    palette: palette,
+    part: part,
+    side: side ?? this.side,
+    borderRadius: borderRadius ?? this.borderRadius,
+  );
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    super.paint(canvas, rect, textDirection: textDirection);
+    skin.paintOver(
+      canvas,
+      SkinSurface(
+        part: part,
+        rect: rect,
+        radius: borderRadius.resolve(textDirection).topLeft.x,
+        palette: palette,
+        seed: Object.hash(part, rect.width.round()) & 0xFFFF,
+      ),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkinDecorShape &&
+      identical(other.skin, skin) &&
+      other.palette == palette &&
+      other.part == part &&
+      other.side == side &&
+      other.borderRadius == borderRadius;
+
+  @override
+  int get hashCode => Object.hash(skin, palette, part, side, borderRadius);
+}
+
+/// The theme's page transitions with the skin's backdrop under every page:
+/// each route keeps an opaque ground of its own, the backdrop over it, and
+/// the page's Scaffold clear over both.
+class SkinPageTransitions extends PageTransitionsBuilder {
+  const SkinPageTransitions(this.inner);
+
+  final PageTransitionsBuilder inner;
+
+  @override
+  Duration get transitionDuration => inner.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => inner.reverseTransitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => inner.buildTransitions<T>(
+    route,
+    context,
+    animation,
+    secondaryAnimation,
+    SkinRouteGround(child: child),
+  );
+}
+
+/// One route's ground: the theme's background, the skin's backdrop, then
+/// [child] with its Scaffold and app bar made clear so the backdrop shows.
+class SkinRouteGround extends StatefulWidget {
+  const SkinRouteGround({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<SkinRouteGround> createState() => _SkinRouteGroundState();
+}
+
+class _SkinRouteGroundState extends State<SkinRouteGround> {
+  ThemeData? _from;
+  ThemeData? _clear;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    // Kept between builds: a new ThemeData each frame of a transition would
+    // rebuild everything under it that reads the theme.
+    if (!identical(theme, _from)) {
+      _from = theme;
+      _clear = theme.copyWith(
+        scaffoldBackgroundColor: Colors.transparent,
+        appBarTheme: theme.appBarTheme.copyWith(
+          backgroundColor: Colors.transparent,
+        ),
+      );
+    }
+    return Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        Positioned.fill(child: ColoredBox(color: theme.colorScheme.surface)),
+        const Positioned.fill(child: SkinBackdrop()),
+        Theme(data: _clear!, child: widget.child),
+      ],
+    );
+  }
 }
 
 /// Runs the skin's place-switch transition over the shell's places when

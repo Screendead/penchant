@@ -8,7 +8,6 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
-import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/ask/ask_journal_setting.dart';
@@ -124,8 +123,6 @@ class _HomepageState extends ConsumerState<Homepage> {
       key: _placesKey,
       fit: StackFit.expand,
       children: <Widget>[
-        // The skin's backdrop, behind whichever place shows.
-        const SkinBackdrop(),
         for (final TrainPlace p in TrainPlace.values)
           if (_built.contains(p))
             Offstage(
