@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/dial_layout.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/neon/neon_backdrop.dart';
 import 'package:tracker/design/skin_art/neon/neon_controls.dart';
@@ -35,6 +36,8 @@ class NeonSkin extends Skin {
     SkinPart.trainFilled,
     SkinPart.trainOutline,
     SkinPart.trainQuiet,
+    SkinPart.textButton,
+    SkinPart.iconButton,
     SkinPart.card,
     SkinPart.tile,
     SkinPart.row,
@@ -224,7 +227,11 @@ class NeonSkin extends Skin {
       case SkinPart.row:
         return;
       case SkinPart.trainQuiet:
+      case SkinPart.textButton:
         _quiet(canvas, s);
+        return;
+      case SkinPart.iconButton:
+        _iconRing(canvas, s);
         return;
       default:
         break;
@@ -275,7 +282,28 @@ class NeonSkin extends Skin {
     }
   }
 
-  // A quiet button has no tube; its underline lights while pressed.
+  // An icon button has no tube at rest; pressed, a cyan ring lights inside
+  // its own shape, which clips it.
+  void _iconRing(Canvas canvas, SkinSurface s) {
+    final double p = s.pressed ? 1.2 : _power(s) - 1;
+    if (p <= 0) return;
+    final double r = s.rect.shortestSide / 2 - 4;
+    if (r < 6) return;
+    paintNeonTube(
+      canvas,
+      _chrome.circle(r),
+      s.rect.center - Offset(r, r),
+      NeonTubeInk.cyan,
+      p,
+      cache: _chrome.glows,
+      width: 1.6,
+      glass: false,
+      spread: 0.25,
+    );
+  }
+
+  // A quiet button has no tube; its underline lights while pressed. A text
+  // button is clipped to its own shape, so its glow is kept tight.
   void _quiet(Canvas canvas, SkinSurface s) {
     final double p = s.pressed ? 1.2 : _power(s) - 1;
     if (p <= 0) return;
@@ -298,6 +326,7 @@ class NeonSkin extends Skin {
       cache: _chrome.glows,
       width: 1.6,
       glass: false,
+      spread: s.clipped ? 0.25 : 1,
     );
   }
 
@@ -509,7 +538,7 @@ class NeonSkin extends Skin {
     if (occasion != SkinOccasion.entrySaved) return;
     final (Offset from, Offset dial, double r) = _savedAnchors(
       fx.screen,
-      fx.where.origin,
+      fx.where,
     );
     for (final NeonSpark spark in neonSavedSparks(from, dial, r)) {
       _emitSpark(fx, spark);
@@ -525,7 +554,7 @@ class NeonSkin extends Skin {
       switch (occasion) {
         SkinOccasion.launch => const _Launch(),
         SkinOccasion.themeChosen => const _Ignite(),
-        SkinOccasion.entrySaved => _Laser(where.origin),
+        SkinOccasion.entrySaved => _Laser(where),
       };
 
   // A place switch with the place being left in hand: the scan line writes
@@ -553,7 +582,7 @@ class NeonSkin extends Skin {
     double time = 0,
     bool still = false,
   }) {
-    final double r = disc.width / 2 + 10;
+    final double r = disc.width / 2 + _ringOut;
     paintNeonDialRim(
       canvas,
       disc.center,
@@ -566,21 +595,30 @@ class NeonSkin extends Skin {
   }
 }
 
+// How far outside the dial's face its neon ring sits, in dial units.
+const double _ringOut = 10;
+
 // Where the Log button was last pressed: an entry saved is aimed from there.
 Rect? _lastLog;
 
-// The laser's ends: from where the entry was logged (the engine's point,
+// The laser's ends: from the Log button (else where the entry was logged,
 // else where the Log button was last pressed, else the bar's middle) to the
-// Day Dial's rim, which sits in the top half of Today.
-(Offset, Offset, double) _savedAnchors(Size screen, Offset? at) {
+// Day Dial's neon ring. Where no dial is showing (an entry saved from Food
+// or a session), the flare rings the point it came from instead.
+(Offset, Offset, double) _savedAnchors(Size screen, SkinOccasionContext where) {
   final Offset from =
-      at ?? _lastLog?.center ?? Offset(screen.width / 2, screen.height - 64);
-  final bool wide = screen.width >= 840;
-  final double r = wide ? 150 : math.min(screen.width * 0.36, 150);
-  final Offset dial = wide
-      ? Offset(screen.width * 0.36, screen.height * 0.42)
-      : Offset(screen.width / 2, screen.height * 0.32);
-  return (from, dial, r);
+      where.logButton?.center ??
+      where.origin ??
+      _lastLog?.center ??
+      Offset(screen.width / 2, screen.height - 64);
+  final Rect? dial = where.dial;
+  if (dial == null) {
+    return (from, from, (where.logButton?.shortestSide ?? 48) / 2 + 6);
+  }
+  // The ring paintDial draws, in the dial's own units, scaled to its box.
+  final double r =
+      (DialFace.disc + _ringOut) * dial.shortestSide / DialFace.side;
+  return (from, dial.center, r);
 }
 
 // Behind the places: the outrun night.
@@ -767,9 +805,9 @@ class _Ignite extends SkinOverlay {
 
 // An entry saved: the Log button's laser to the dial's rim, which flares.
 class _Laser extends SkinOverlay {
-  const _Laser(this.at);
+  const _Laser(this.where);
 
-  final Offset? at;
+  final SkinOccasionContext where;
 
   @override
   Duration get duration =>
@@ -777,7 +815,7 @@ class _Laser extends SkinOverlay {
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
-    final (Offset from, Offset dial, double r) = _savedAnchors(size, at);
+    final (Offset from, Offset dial, double r) = _savedAnchors(size, where);
     paintNeonEntrySaved(canvas, size, t, from: from, dial: dial, dialRadius: r);
   }
 }
