@@ -80,7 +80,8 @@ verdict due, quiet, check-in, intake done, breach)
   with trigger `retry` and the original trigger in `retryOf`. The device reads a reply only when the server's reason
   is `ok`.
 
-**Capability.** The request carries `caps`, at most 8 strings matching `^[a-z0-9]{1,16}$`; the app sends `["train2", "train3", "train4", "train5", "train6", "train7", "train8"]`
+**Capability.** The request carries `caps`, at most 12 strings matching `^[a-z0-9]{1,16}$` (8 until `train10`, so a
+server older than it refuses every request of an app that sends it); the app sends `["train2", "train3", "train4", "train5", "train6", "train7", "train8", "train9", "train10"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
@@ -98,6 +99,9 @@ and the budget"): the request's `kitchen.currency`, `buying`, `budget` and a pla
 refused whole without it), and set_meal_plan's `prices`, refused as `needs_update` without it (`TOOLS8`). The same cap
 carries a household's turn (`coach-kitchen.md`, "In a household"): the request's `household`, set_meal_plan's
 `partnerKcal`, `portions` and `cook`, and `cooked`, offered only with a request that carries `household` (`TOOLS8H`).
+`train10`, only beside `train9` and `train4`, is a cooked batch (`coach-food-photos.md`, "A cooked batch"): a saved
+food's `batch` in the request (refused whole without it) and the `save_batch` action, refused as `needs_update`
+without it, whose tool is added to the list only for an app that sends it.
 
 ## Variant ids and the menu
 
@@ -260,7 +264,7 @@ the ids of the answers given. The applier (`apply.dart`) runs the stateful ones,
 | `skip_session` | `session`, `owed` bool, `why` ≤200 | not past, ≤ today+13 | Removes it from the plan and appends a `LedgerEntry` with `skip: owed` or `excused`, the snapshot, and the miss cost the intake asks for. |
 | `swap_exercise` | `session`, `from`, `to` variant ids | `to` on the menu; same class as `from`; not equal | `from` is in that session; every matching step swaps, keeping its doses and its heart and rep ranges, dropping its cue, load and load range. |
 | `adjust_dose` | `session`, `step` index, any of `sets reps restSec seconds zone rounds kg bounds` | at least one field; each in bounds | The step exists; the result still passes `checkStep` and `checkSession`. `rounds` sets the step's group. |
-| `log_meal` | `day`, `time` HH:mm?, `text` ≤300, `proteinG` 0–400?, `kcal` 0–8000? | within the last 7 days, not future | Writes a `meals` document; with `items`, and for `fix_meal`, `save_food` and `note_photo`, see `coach-food-photos.md`. |
+| `log_meal` | `day`, `time` HH:mm?, `text` ≤300, `proteinG` 0–400?, `kcal` 0–8000? | within the last 7 days, not future | Writes a `meals` document; with `items`, and for `fix_meal`, `save_food`, `save_batch` (`train10`) and `note_photo`, see `coach-food-photos.md`. |
 | `remember` | `note` ≤200, `topic` | — | Memory not full (80); full is `memory_full`. Gets id `m<n>`. |
 | `forget` | `memory` (`m12`) | — | The note exists. |
 | `ask_intake` | `section`, `kind`, `text` ≤200, `choices`/`low`/`high`/`lowWord`/`highWord`/`unit` by kind, `why` | an `IntakeQuestion` that reads | ≤10 open, ≤40 kept; gets id `c<n>`; asked in the chat and listed in the intake. ≤3 per reply. |
