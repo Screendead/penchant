@@ -79,6 +79,17 @@ class _Mark {
 }
 
 _Mark? _mark;
+final List<Paint?> _huePaints = List<Paint?>.filled(5, null);
+
+// The molten texture recoloured to a habit hue by its brightness.
+Paint _huePaint(int i, Color hue) => _huePaints[i] ??= Paint()
+  ..shader = LavaTextures.molten
+  ..colorFilter = ColorFilter.matrix(<double>[
+    hue.r * 0.24, hue.r * 0.48, hue.r * 0.08, 0, hue.r * 110, //
+    hue.g * 0.24, hue.g * 0.48, hue.g * 0.08, 0, hue.g * 110, //
+    hue.b * 0.24, hue.b * 0.48, hue.b * 0.08, 0, hue.b * 110, //
+    0, 0, 0, 1, 0,
+  ]);
 final Path _spoke = Path();
 final List<double> _mx = List<double>.filled(24, 0),
     _my = List<double>.filled(24, 0),
@@ -94,7 +105,7 @@ void paintLavaLaunch(
   Canvas canvas,
   Size size,
   double t, {
-  double markSize = 176,
+  double markSize = 230,
   List<Color> hues = const <Color>[
     Color(0xFFFFB347),
     Color(0xFFFF7A59),
@@ -119,10 +130,18 @@ void paintLavaLaunch(
   // Halo.
   final double halo = melt * (0.9 + 0.1 * settle);
   if (halo > 0) {
-    for (int i = 0; i < 5; i++) {
-      _fill.color = LavaHeat.color(0.4 + 0.06 * i, 0.055 * halo);
-      canvas.drawCircle(centre, markSize * (1.05 - i * 0.14), _fill);
-    }
+    _fill.shader = ui.Gradient.radial(
+      centre,
+      markSize * 0.95,
+      <Color>[
+        LavaHeat.exact(0.5).withValues(alpha: 0.34 * halo),
+        LavaHeat.exact(0.4).withValues(alpha: 0.12 * halo),
+        LavaHeat.exact(0.3).withValues(alpha: 0),
+      ],
+      const <double>[0, 0.45, 1],
+    );
+    canvas.drawCircle(centre, markSize * 0.95, _fill);
+    _fill.shader = null;
   }
 
   canvas.save();
@@ -138,12 +157,13 @@ void paintLavaLaunch(
     canvas.drawPath(m.wedges[i], _fill);
     _fill.shader = null;
     if (melt > 0) {
-      _fill.color = Color.lerp(
-        LavaHeat.exact(0.4),
-        hues[i],
-        melt,
-      )!.withValues(alpha: lavaClamp01(melt * 1.3));
-      canvas.drawPath(m.wedges[i], _fill);
+      // Each wedge melts into its habit's hue, the flow still moving in it.
+      final Paint molten = _huePaint(i, hues[i])
+        ..color = Color.fromRGBO(255, 255, 255, lavaClamp01(melt * 1.3));
+      canvas.save();
+      canvas.translate(-t * 18, 0);
+      canvas.drawPath(m.wedges[i].shift(Offset(t * 18, 0)), molten);
+      canvas.restore();
       _stroke
         ..strokeWidth = 1.2
         ..color = Color.lerp(
@@ -181,10 +201,10 @@ void paintLavaLaunch(
       ..moveTo(_markCentre.dx, _markCentre.dy)
       ..lineTo(end.dx, end.dy);
     _stroke
-      ..strokeWidth = 2.6
+      ..strokeWidth = 1.6
       ..color = LavaInk.soot;
     canvas.drawPath(_spoke, _stroke);
-    lavaStrokeGlow(canvas, _spoke, 0.5 + 0.7 * seams, 0.6);
+    lavaStrokeGlow(canvas, _spoke, 0.5 + 0.6 * seams, 0.45);
   }
   canvas.restore();
 
@@ -399,14 +419,16 @@ class LavaThemeSwitch {
         _fill,
       );
       canvas.restore();
-      // Deeper is darker and redder.
+      // Deeper, only the glow of the melt shows.
       _fill.shader = ui.Gradient.linear(
-        Offset(0, level + 60),
-        Offset(0, level + 60 + h * 0.8),
+        Offset(0, level + 40),
+        Offset(0, level + 300),
         <Color>[
-          LavaHeat.exact(0.3).withValues(alpha: 0),
-          LavaHeat.exact(0.3).withValues(alpha: 0.6),
+          LavaHeat.exact(0.62).withValues(alpha: 0),
+          LavaHeat.exact(0.62).withValues(alpha: 0.85),
+          LavaHeat.exact(0.5),
         ],
+        const <double>[0, 0.55, 1],
       );
       canvas.drawPath(body, _fill);
       _fill.shader = ui.Gradient.linear(
@@ -452,7 +474,7 @@ class LavaThemeSwitch {
       lavaStrokeGlow(
         canvas,
         _net,
-        (0.35 + 0.5 * (1 - crust)) * (1 - fade) * (1 - fade),
+        0.6 * lavaSmoothstep(0.55, 0.95, crust) * (1 - fade) * (1 - fade),
         0.7,
       );
 
@@ -500,15 +522,22 @@ abstract final class LavaEntrySaved {
     final double jet = math.sin(math.pi * lavaClamp01(t / 0.55));
     if (jet > 0.01) {
       final double height = radius * 2.4 * jet;
-      final Offset base = vent.translate(0, -radius * 0.25);
-      for (int k = 0; k < 9; k++) {
-        final double u = k / 8;
-        final double wob = math.sin(t * 30 + k * 1.3) * radius * 0.05 * u;
+      final Offset base = vent.translate(0, -radius * 0.45);
+      const int gobs = 20;
+      for (int k = 0; k < gobs; k++) {
+        final double u = k / (gobs - 1);
+        final double wob = math.sin(t * 30 + u * 7) * radius * 0.06 * u;
         final Offset c = base.translate(wob, -height * u);
-        final double rad = radius * (0.34 - 0.2 * u) * (0.6 + 0.4 * jet);
-        _fill.color = LavaHeat.color(0.6 - 0.15 * u, 0.22 * jet);
-        canvas.drawCircle(c, rad * 2.1, _fill);
-        _fill.color = LavaHeat.color(0.97 - 0.22 * u, 1);
+        final double rad = radius * (0.3 - 0.18 * u) * (0.6 + 0.4 * jet);
+        _fill.color = LavaHeat.color(0.6 - 0.15 * u, 0.09 * jet);
+        canvas.drawCircle(c, rad * 2.2, _fill);
+      }
+      for (int k = 0; k < gobs; k++) {
+        final double u = k / (gobs - 1);
+        final double wob = math.sin(t * 30 + u * 7) * radius * 0.06 * u;
+        final Offset c = base.translate(wob, -height * u);
+        final double rad = radius * (0.3 - 0.18 * u) * (0.6 + 0.4 * jet);
+        _fill.color = LavaHeat.color(0.97 - 0.25 * u, 1);
         canvas.drawCircle(c, rad, _fill);
       }
     }

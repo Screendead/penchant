@@ -99,12 +99,12 @@ class LavaTransitions {
       _dripsWidth = w;
       _drips.clear();
       final LavaRandom r = LavaRandom(seed + 77);
-      final int n = (w / 48).round().clamp(5, 16);
+      final int n = (w / 60).round().clamp(4, 12);
       for (int i = 0; i < n; i++) {
         _drips
-          ..add(w * (i + r.range(0.15, 0.85)) / n)
-          ..add(r.range(9, 22))
-          ..add(r.range(0.25, 0.8));
+          ..add(w * (i + r.range(0.2, 0.8)) / n)
+          ..add(r.range(13, 30))
+          ..add(r.range(0.3, 0.9));
       }
     }
     double d = 0.45 * lavaNoise1(x / 80, seed);
@@ -168,7 +168,8 @@ class LavaTransitions {
     _lip.reset();
     for (int i = 0; i < m.nx; i++) {
       final double x = w * i / (m.nx - 1);
-      final double d = h * run * (1.2 + 1.1 * _drip(x, w));
+      // The page sags as one at first; the drips run ahead later.
+      final double d = h * (run * 1.25 + run * run * 1.2 * _drip(x, w));
       for (int j = 0; j < m.ny; j++) {
         final double v = j / (m.ny - 1);
         final double y = h * v;

@@ -93,8 +93,9 @@ class LavaCracks {
         ? _buildRim(key.$1, key.$2, radius, seed)
         : _buildPlates(key.$1, key.$2, radius, seed, style);
     _cache[key] = built;
-    if (_cache.length > _capacity)
+    if (_cache.length > _capacity) {
       _cache.remove(_cache.keys.first)?.decor.dispose();
+    }
     return built;
   }
 
@@ -115,7 +116,7 @@ class LavaCracks {
     final bool top = style == LavaCrackStyle.topSeam;
     final double band = round
         ? (minSide * 0.17).clamp(4.0, 9.0)
-        : (minSide * 0.16).clamp(5.0, 11.0);
+        : (minSide * 0.12).clamp(4.5, 8.5);
     final double scale = (band / 8).clamp(0.75, 1.35);
     final LavaRandom rnd = LavaRandom(seed * 7919 + style.index);
     final _Perimeter perim = _Perimeter(
@@ -201,7 +202,9 @@ class LavaCracks {
       if (d < -0.5) continue;
       final double keep = lavaHash1(e.a * 131 + e.b, seed + 17);
       final bool isBold = d < band * 1.45 && !(d > band * 0.95 && keep < 0.16);
-      final bool isFine = !isBold && d < band * (round ? 4 : 3.2) && keep < 0.6;
+      // Content sits inside the band, so hairlines stay rare and short.
+      final bool isFine =
+          !isBold && d < band * (round ? 4 : 2.4) && keep < (round ? 0.6 : 0.3);
       if (!isBold && !isFine) continue;
       final Path path = (isBold ? bold : fine)[group(e.midX, e.midY)];
       final List<double> p = e.points;
@@ -499,8 +502,8 @@ void lavaStrokeGlow(Canvas canvas, Path path, double level, double width) {
   final double lv = level > 1 ? 1 : level;
   final double over = level > 1 ? level - 1 : 0;
   _stroke
-    ..strokeWidth = 5.2 * width * (1 + over)
-    ..color = LavaHeat.color(0.42 + 0.2 * lv, 0.2 * lv + over * 0.3);
+    ..strokeWidth = 5.2 * width * (1 + 0.35 * over)
+    ..color = LavaHeat.color(0.42 + 0.2 * lv, 0.2 * lv + over * 0.2);
   canvas.drawPath(path, _stroke);
   _stroke
     ..strokeWidth = 2.3 * width

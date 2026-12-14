@@ -137,12 +137,12 @@ class _Fissure {
     }
     opening.close();
     final LavaRandom rnd = LavaRandom(seed + 5);
-    for (double s = rnd.range(0, 14); s < total; s += rnd.range(13, 30)) {
+    for (double s = rnd.range(0, 20); s < total; s += rnd.range(22, 46)) {
       at(s);
       // Angled, kinked, and not every one reaches the rim.
       final double tx = -pt[3], ty = pt[2];
       final double lean = rnd.gauss() * 1.6;
-      final double reach = rnd.next() < 0.3 ? rnd.range(0.4, 0.7) : 1.05;
+      final double reach = rnd.next() < 0.45 ? rnd.range(0.4, 0.7) : 1.05;
       final double mx = pt[0] + pt[2] * inset * 0.45 * reach + tx * lean * 0.5;
       final double my = pt[1] + pt[3] * inset * 0.45 * reach + ty * lean * 0.5;
       final double ex = pt[0] + pt[2] * inset * reach + tx * lean;
@@ -235,7 +235,7 @@ void paintLavaFilledButton(
     ..strokeWidth = 1.1
     ..color = LavaHeat.color(0.82 + 0.12 * math.min(hot, 1));
   canvas.drawPath(f.opening, _stroke);
-  lavaStrokeGlow(canvas, f.cracks, 0.45 + 0.35 * breath + press, 0.75);
+  lavaStrokeGlow(canvas, f.cracks, 0.45 + 0.35 * breath + press, 0.6);
   canvas.restore();
 }
 
@@ -381,6 +381,54 @@ void paintLavaCard(
   }
 }
 
+final Map<(double, double, int), Path> _fronts =
+    <(double, double, int), Path>{};
+
+// The top edge of a slab as a live flow front: a wavering line of magma
+// just inside the rim, from one top corner to the other.
+void _flowFront(
+  Canvas canvas,
+  Rect rect,
+  double radius,
+  int seed,
+  double level,
+) {
+  final Path front = _fronts.putIfAbsent((rect.width, radius, seed), () {
+    final Path p = Path();
+    final double w = rect.width;
+    final double r = math.min(radius, rect.height / 2);
+    const double inset = 1.6;
+    int i = 0;
+    // Down the left corner's upper half, across, and up into the right one.
+    for (double a = math.pi * 1.25; a <= math.pi * 1.5 + 1e-6; a += 0.08, i++) {
+      final Offset q = Offset(
+        r + math.cos(a) * (r - inset),
+        r + math.sin(a) * (r - inset),
+      );
+      if (i == 0) {
+        p.moveTo(q.dx, q.dy);
+      } else {
+        p.lineTo(q.dx, q.dy);
+      }
+    }
+    for (double x = r; x <= w - r; x += 4, i++) {
+      p.lineTo(x, inset + 0.9 * (lavaNoise1(x / 9, seed + 5) - 0.5));
+    }
+    for (double a = math.pi * 1.5; a <= math.pi * 1.75 + 1e-6; a += 0.08) {
+      p.lineTo(
+        w - r + math.cos(a) * (r - inset),
+        r + math.sin(a) * (r - inset),
+      );
+    }
+    if (_fronts.length > 24) _fronts.remove(_fronts.keys.first);
+    return p;
+  });
+  canvas.save();
+  canvas.translate(rect.left, rect.top);
+  lavaStrokeGlow(canvas, front, level, 1);
+  canvas.restore();
+}
+
 final Path _vent = Path();
 
 /// The place bar: a floating slab with a live seam along its top like a
@@ -405,6 +453,7 @@ void paintLavaPlaceBar(
     heat: 0.75,
     style: LavaCrackStyle.topSeam,
   );
+  _flowFront(canvas, rect, r, seed, lavaCrackLevel(0.75, 0, time, 1, seed));
   final double slot = rect.width / count;
   final Offset c = Offset(
     rect.left + slot * (selected + 0.5),
@@ -558,6 +607,7 @@ void paintLavaSheet(
     heat: 0.85,
     style: LavaCrackStyle.topSeam,
   );
+  _flowFront(canvas, rect, radius, seed, lavaCrackLevel(0.9, 0, time, 1, seed));
   if (!handle) return;
   final Path slit = _grabbers.putIfAbsent(seed, () {
     final Path p = Path();

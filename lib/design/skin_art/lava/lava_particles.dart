@@ -46,7 +46,7 @@ abstract final class LavaParticlePhysics {
 
   /// Velocity lost per second, as a rate.
   static double drag(LavaParticleKind k) => switch (k) {
-    LavaParticleKind.spark => 1.6,
+    LavaParticleKind.spark => 1.15,
     LavaParticleKind.ember => 1.3,
     LavaParticleKind.ash => 2.6,
     LavaParticleKind.blob => 0.35,
@@ -89,8 +89,8 @@ abstract final class LavaSpawn {
     final double ty = control.top + control.height * 0.3;
     int n = 0;
     for (int i = 0; i < sparks; i++) {
-      final double a = -math.pi / 2 + r.gauss() * 0.5;
-      final double v = r.range(170, 470);
+      final double a = -math.pi / 2 + r.gauss() * 0.45;
+      final double v = r.range(230, 580);
       emit()
         ..kind = LavaParticleKind.spark
         ..x = tx + r.gauss() * control.width * 0.12

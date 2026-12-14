@@ -57,7 +57,7 @@ class LavaBackdrop {
       final double cy = h * (0.5 + 0.5 * math.sin(6.2832 * (time / py + hy)));
       final double r =
           unit *
-          (0.2 + 0.12 * lavaHash1(b, seed + 5)) *
+          (0.27 + 0.14 * lavaHash1(b, seed + 5)) *
           (1 + 0.1 * math.sin(time * 0.37 + b * 2.1));
       // Brighter when deep (near the bottom, nearer the heat).
       final double depth = lavaClamp01(cy / h);

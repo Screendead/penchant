@@ -16,11 +16,12 @@ import 'lava_textures.dart';
 // built once per radius; a frame is two rotations and a dozen plates.
 
 class _Rim {
-  _Rim(this.ring, this.plates, this.cracks, this.spans);
+  _Rim(this.ring, this.plates, this.cracks, this.spans, this.tones);
   final ui.Vertices ring;
   final List<Path> plates;
   final List<Path> cracks;
   final List<double> spans;
+  final List<Color> tones;
 }
 
 final LinkedHashMap<(double, double, int), _Rim> _rims =
@@ -147,7 +148,11 @@ _Rim _buildRim(double radius, double width, int seed) {
     }
     cracks.add(crack);
   }
-  return _Rim(ring, plates, cracks, spans);
+  final List<Color> tones = <Color>[
+    for (int p = 0; p < n; p++)
+      Color.fromRGBO(255, 220, 190, 0.03 + 0.05 * lavaHash1(p, seed + 9)),
+  ];
+  return _Rim(ring, plates, cracks, spans, tones);
 }
 
 final Paint _paint = Paint()..isAntiAlias = true;
