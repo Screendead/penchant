@@ -261,35 +261,53 @@ class PenchantTheme {
   );
 }
 
-// What a theme adds beyond colour: the snow behind Today and its flakes'
-// colour. It lerps with the rest of the theme, so the snow fades in and out
-// as one theme cross-fades into another.
+// What a theme adds beyond colour: the snow behind Today, as a flake's core
+// and the soft halo round it. It lerps with the rest of the theme, so the
+// snow fades in and out as one theme cross-fades into another.
 @immutable
 class ThemeDecor extends ThemeExtension<ThemeDecor> {
-  const ThemeDecor({required this.snow, required this.flake});
+  const ThemeDecor({
+    required this.snow,
+    required this.flake,
+    required this.halo,
+  });
 
   factory ThemeDecor.forTheme(PenchantTheme theme, Brightness brightness) {
     final DialPalette p = theme.palette(brightness);
-    return ThemeDecor(
-      snow: theme.snow,
-      // Snow on a dark ground; on a light one a frost the ground's ink tints.
-      flake: brightness == Brightness.dark
-          ? p.text.withValues(alpha: 0.42)
-          : Color.lerp(p.clearInk, p.bg, 0.35)!.withValues(alpha: 0.38),
-    );
+    // Snow on a dark ground; on a light one a white flake needs a frost
+    // halo to show at all.
+    return brightness == Brightness.dark
+        ? ThemeDecor(
+            snow: theme.snow,
+            flake: p.text.withValues(alpha: 0.62),
+            halo: p.text.withValues(alpha: 0.14),
+          )
+        : ThemeDecor(
+            snow: theme.snow,
+            flake: p.surface.withValues(alpha: 0.95),
+            halo: p.clearInk.withValues(alpha: 0.30),
+          );
   }
 
-  static const ThemeDecor none = ThemeDecor(snow: 0, flake: Color(0x00000000));
+  static const ThemeDecor none = ThemeDecor(
+    snow: 0,
+    flake: Color(0x00000000),
+    halo: Color(0x00000000),
+  );
 
   static ThemeDecor of(BuildContext context) =>
       Theme.of(context).extension<ThemeDecor>() ?? none;
 
   final double snow;
   final Color flake;
+  final Color halo;
 
   @override
-  ThemeDecor copyWith({double? snow, Color? flake}) =>
-      ThemeDecor(snow: snow ?? this.snow, flake: flake ?? this.flake);
+  ThemeDecor copyWith({double? snow, Color? flake, Color? halo}) => ThemeDecor(
+    snow: snow ?? this.snow,
+    flake: flake ?? this.flake,
+    halo: halo ?? this.halo,
+  );
 
   @override
   ThemeDecor lerp(ThemeDecor? other, double t) {
@@ -297,6 +315,7 @@ class ThemeDecor extends ThemeExtension<ThemeDecor> {
     return ThemeDecor(
       snow: lerpDouble(snow, other.snow, t)!,
       flake: Color.lerp(flake, other.flake, t)!,
+      halo: Color.lerp(halo, other.halo, t)!,
     );
   }
 }

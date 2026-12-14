@@ -5,7 +5,7 @@ UI direction: Day Dial (`r6-ui-direction`). Its mock-up and Flutter notes are in
 per `r10-pitch-branches` C; the source branch is to be archived as the tag `archive/design/ui-overhaul-day-dial`).
 `lib/design/tokens.json` is the source of truth (it began as the mock-up's export; that copy is outdated);
 `tokens.dart` mirrors it (light and dark colours, type scale, spacing, radii, sizes, motion durations and curves), and
-`test/design_tokens_test.dart` fails on drift. `appTheme(Brightness)` (`lib/design/app_theme.dart`) builds both
+`test/design_tokens_test.dart` fails on drift. `appTheme(Brightness, [PenchantTheme])` (`lib/design/app_theme.dart`) builds both
 `ThemeData`s; `MaterialApp` takes `themeMode` from `appearanceProvider` (the startup screen in `lib/bootstrap.dart`
 follows the system). Chrome is ink on paper (paper on ink in dark): `primary` and the selection roles are ink; no
 `ColorScheme` role takes a habit colour, since the five icon hues mean habits only. Two `ThemeExtension`s,
@@ -13,6 +13,19 @@ follows the system). Chrome is ink on paper (paper on ink in dark): `primary` an
 text colours `dataInk`, `spoke`, `clear`/`clearInk` (the clear day), `scrim`, `wedgeInk`, the bead treatment; and the
 display and Mono styles. Both fall back to the ambient brightness's tokens when a test's bare `ThemeData` lacks them.
 Screens take colours from the theme, never literals (`test/theme_test.dart` checks `lib/` outside `lib/design/`).
+
+**Themes** (`lib/design/themes.dart`). `PenchantTheme.all` lists Paper (the system's palette, the default), Midwinter
+(pine, frost and gold, snow behind Today) and Ink (true black in dark, cool white in light); each is a light and a dark
+`DialPalette` (and a `TrainPalette`, Paper's so far) under the system's token names, kept in `tokens.json` under
+`themes`. `appTheme(brightness, theme)` builds from it; habit colours keep their hue in every theme. Settings ›
+Appearance picks one (`themeChoiceProvider`, shared_preferences key `theme`, this device only; an id the build does not
+know is Paper); `startApp` reads it before `runApp` (`savedThemeProvider`) so the app opens in it, and `MaterialApp`
+cross-fades a change over `DialMotion.fadeThrough`. `ThemeDecor` carries a theme's snow amount and flake colours and
+lerps with the rest, so the snow fades with the theme. `SnowBackdrop` (`lib/widgets/snow_backdrop.dart`) sits behind
+`ViceTracker`: about one flake per 6,500 pt², repainted by a 30 fps timer that runs only while the theme has snow,
+motion is allowed, Today is the place shown (`TickerMode`) and the app is resumed; under reduce motion the flakes hold
+still. `test/contrast_test.dart`, `theme_test.dart` and `design_tokens_test.dart` loop every theme in both
+brightnesses. The iOS widgets and the Watch copy Paper's palette in Swift and stay Paper.
 
 Fonts: Red Hat Display (titles), Text (everything else) and Mono (changing numbers), variable fonts bundled with their
 OFL in `assets/fonts/`, so nothing is fetched at runtime; `FontWeight` drives `wght`. `main()` registers the OFL

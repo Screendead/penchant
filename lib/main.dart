@@ -138,23 +138,28 @@ Future<void> _flushInBackground({required bool diskCache}) async {
 void startApp() {
   unawaited(DeviceFiles().deleteLegacy());
   unawaited(
-    readAppLockChoice().then(
-      (bool locked) => runApp(
+    Future.wait(<Future<Object>>[readAppLockChoice(), readThemeChoice()]).then((
+      List<Object> saved,
+    ) {
+      final PenchantTheme theme = saved[1] as PenchantTheme;
+      runApp(
         ProviderScope(
           observers: const [ReportProviderErrors()],
           overrides: [
             ...keyServiceOverrides,
-            appLockSavedProvider.overrideWithValue(locked),
+            appLockSavedProvider.overrideWithValue(saved[0] as bool),
+            savedThemeProvider.overrideWithValue(theme),
           ],
-          // Every provider reaches Firebase when first read, and nothing reads
-          // one until MyApp builds, after Firebase has started.
-          child: const Bootstrap(
+          // Every provider reaches Firebase when first read, and nothing
+          // reads one until MyApp builds, after Firebase has started.
+          child: Bootstrap(
             initialize: initializeFirebase,
-            child: MyApp(),
+            theme: theme,
+            child: const MyApp(),
           ),
         ),
-      ),
-    ),
+      );
+    }),
   );
 }
 

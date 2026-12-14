@@ -89,6 +89,7 @@ class _SnowBackdropState extends State<SnowBackdrop>
               seconds: _seconds,
               amount: decor.snow,
               flake: decor.flake,
+              halo: decor.halo,
             ),
           ),
         ),
@@ -115,14 +116,16 @@ class SnowPainter extends CustomPainter {
     required this.seconds,
     required this.amount,
     required this.flake,
+    required this.halo,
   }) : super(repaint: seconds);
 
   final ValueListenable<double> seconds;
   final double amount;
   final Color flake;
+  final Color halo;
 
-  // One flake for each 8000 square points: about 40 on a phone.
-  static const double areaPerFlake = 8000;
+  // One flake for each 6500 square points: about 50 on a phone.
+  static const double areaPerFlake = 6500;
   static const int maxFlakes = 140;
 
   // The same field every time, so a still frame is the same each launch.
@@ -154,20 +157,26 @@ class SnowPainter extends CustomPainter {
       (size.width * size.height / areaPerFlake).round(),
     );
     final double fall = size.height + 12;
-    final Paint paint = Paint()..isAntiAlias = true;
+    final Paint core = Paint();
+    final Paint glow = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6);
     for (int i = 0; i < count; i++) {
       final _Flake f = _field[i];
       final double y = (f.y * fall + f.speed * t) % fall - 6;
       final double x = f.x * size.width + f.sway * math.sin(t * 0.35 + f.phase);
-      final double depth = (f.radius - 1.1) / 2.2;
-      paint.color = flake.withValues(
-        alpha: flake.a * amount * (0.45 + 0.55 * depth),
-      );
-      canvas.drawCircle(Offset(x, y), f.radius, paint);
+      final double near = 0.45 + 0.55 * (f.radius - 1.1) / 2.2;
+      final Offset at = Offset(x, y);
+      glow.color = halo.withValues(alpha: halo.a * amount * near);
+      canvas.drawCircle(at, f.radius + 1.2, glow);
+      core.color = flake.withValues(alpha: flake.a * amount * near);
+      canvas.drawCircle(at, f.radius, core);
     }
   }
 
   @override
   bool shouldRepaint(SnowPainter old) =>
-      old.amount != amount || old.flake != flake || old.seconds != seconds;
+      old.amount != amount ||
+      old.flake != flake ||
+      old.halo != halo ||
+      old.seconds != seconds;
 }

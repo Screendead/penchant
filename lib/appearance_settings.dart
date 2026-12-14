@@ -30,40 +30,58 @@ class AppearanceSettings extends ConsumerWidget {
     final ThemeMode mode = ref.watch(appearanceProvider);
     final PenchantTheme chosen = ref.watch(themeChoiceProvider);
     final Brightness brightness = Theme.of(context).brightness;
-    // At accessibility text sizes a name under a third of the width breaks
-    // mid-word, so each theme takes a row of its own.
-    final bool stacked = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.5;
-    final List<Widget> tiles = <Widget>[
-      for (final PenchantTheme theme in PenchantTheme.all)
-        ThemeTile(
-          theme: theme,
-          brightness: brightness,
-          selected: theme.id == chosen.id,
-          wide: stacked,
-          onTap: () => ref.read(themeChoiceProvider.notifier).choose(theme),
-        ),
-    ];
+    final List<PenchantTheme> themes = PenchantTheme.all;
+    Widget tile(PenchantTheme theme, {required bool wide}) => ThemeTile(
+      theme: theme,
+      brightness: brightness,
+      selected: theme.id == chosen.id,
+      wide: wide,
+      onTap: () => ref.read(themeChoiceProvider.notifier).choose(theme),
+    );
+    final Widget picker = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        // Side by side while every name fits its third whole; past that each
+        // theme takes a row of its own, with its blurb beside the dial.
+        final double inner =
+            (box.maxWidth - DialSpace.s * (themes.length - 1)) / themes.length -
+            ThemeTile.compactPadding * 2;
+        final bool stacked = themes.any(
+          (PenchantTheme t) => ThemeTile.nameWidth(context, t.name) > inner,
+        );
+        if (stacked) {
+          return Column(
+            children: <Widget>[
+              for (final (int i, PenchantTheme t) in themes.indexed)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : DialSpace.s),
+                  child: tile(t, wide: true),
+                ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (final (int i, PenchantTheme t)
+                    in themes.indexed) ...<Widget>[
+                  if (i > 0) const SizedBox(width: DialSpace.s),
+                  Expanded(child: tile(t, wide: false)),
+                ],
+              ],
+            ),
+            CardFoot(chosen.blurb),
+          ],
+        );
+      },
+    );
     return CardPage(
       title: 'Appearance',
       children: <Widget>[
         const CardSectionLabel(themeLabel),
-        if (stacked)
-          for (final (int i, Widget tile) in tiles.indexed)
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : DialSpace.s),
-              child: tile,
-            )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (final (int i, Widget tile) in tiles.indexed) ...<Widget>[
-                if (i > 0) const SizedBox(width: DialSpace.s),
-                Expanded(child: tile),
-              ],
-            ],
-          ),
-        if (!stacked) CardFoot(chosen.blurb),
+        picker,
         const CardSectionLabel(modeLabel),
         DialSegments<ThemeMode>(
           choices: choices,
@@ -99,6 +117,24 @@ class ThemeTile extends StatefulWidget {
   // A row with the dial beside the name and blurb, for large text.
   final bool wide;
 
+  static const double compactPadding = 10;
+
+  static TextStyle nameStyle(BuildContext context) =>
+      Theme.of(context).textTheme.labelLarge!;
+
+  // The name's width on one line at the text size in use.
+  static double nameWidth(BuildContext context, String name) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: name, style: nameStyle(context)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final double width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   @override
   State<ThemeTile> createState() => _ThemeTileState();
 }
@@ -128,7 +164,7 @@ class _ThemeTileState extends State<ThemeTile> {
         ),
       ),
     );
-    final TextStyle name = own.textTheme.labelLarge!.copyWith(color: p.text);
+    final TextStyle name = ThemeTile.nameStyle(context).copyWith(color: p.text);
     final Widget body = widget.wide
         ? Row(
             children: <Widget>[
@@ -158,22 +194,11 @@ class _ThemeTileState extends State<ThemeTile> {
             children: <Widget>[
               dial,
               const SizedBox(height: DialSpace.xs),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      widget.theme.name,
-                      style: name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (widget.selected) ...<Widget>[
-                    const SizedBox(width: 4),
-                    StrokeIcon(DialGlyph.check, size: 16, color: p.text),
-                  ],
-                ],
+              Text(
+                widget.theme.name,
+                style: name,
+                maxLines: 1,
+                textAlign: TextAlign.center,
               ),
             ],
           );
@@ -209,7 +234,12 @@ class _ThemeTileState extends State<ThemeTile> {
                 child: Padding(
                   padding: widget.wide
                       ? const EdgeInsets.fromLTRB(14, 12, 16, 12)
-                      : const EdgeInsets.fromLTRB(10, 12, 10, 12),
+                      : const EdgeInsets.fromLTRB(
+                          ThemeTile.compactPadding,
+                          12,
+                          ThemeTile.compactPadding,
+                          12,
+                        ),
                   child: body,
                 ),
               ),

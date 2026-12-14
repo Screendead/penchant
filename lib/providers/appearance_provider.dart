@@ -64,6 +64,21 @@ String appearanceLabel(ThemeMode mode) => switch (mode) {
   ThemeMode.dark => 'Dark',
 };
 
+/// The theme choice as read before the first frame (readThemeChoice), so the
+/// app opens in it rather than cross-fading into it; null where nothing read
+/// it, as in tests, and ThemeChoice reads it itself.
+final savedThemeProvider = Provider<PenchantTheme?>((Ref ref) => null);
+
+Future<PenchantTheme> readThemeChoice() async {
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    return PenchantTheme.byId(prefs.getString(ThemeChoice.key));
+  } catch (e, stack) {
+    reportError(e, stack, context: 'while reading the theme choice');
+    return PenchantTheme.paper;
+  }
+}
+
 /// The theme chosen in Settings › Appearance, kept on this device only like
 /// the light or dark choice, so each person's phone keeps its own.
 final themeChoiceProvider = NotifierProvider<ThemeChoice, PenchantTheme>(
@@ -77,6 +92,8 @@ class ThemeChoice extends Notifier<PenchantTheme> {
 
   @override
   PenchantTheme build() {
+    final PenchantTheme? saved = ref.read(savedThemeProvider);
+    if (saved != null) return saved;
     _load();
     return PenchantTheme.paper;
   }
