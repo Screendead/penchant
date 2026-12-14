@@ -254,8 +254,11 @@ class LavaThemeSwitch {
   final Path _cracks = Path();
   final Path _surface = Path();
 
-  void _build(Size size) {
+  Offset? _from;
+
+  void _build(Size size, [Offset? from]) {
     _size = size;
+    _from = from;
     _segs.clear();
     _plates.clear();
     _centres.clear();
@@ -284,11 +287,25 @@ class LavaThemeSwitch {
         px = qx;
         py = qy;
         b = nb;
-        if (py < -10 || px < -10 || px > size.width + 10) break;
+        if (py < -10 ||
+            px < -10 ||
+            px > size.width + 10 ||
+            py > size.height + 10) {
+          break;
+        }
       }
     }
 
-    for (int i = 0; i < 5; i++) {
+    if (from != null) {
+      // From the point picked, trunks run out every way, longest down
+      // toward the magma rising to meet them.
+      for (int i = 0; i < 8; i++) {
+        final double dir = 2 * math.pi * (i + r.range(-0.3, 0.3)) / 8;
+        grow(from.dx, from.dy, dir, r.range(0, 0.06), 0);
+        grow(from.dx, from.dy, dir + 0.2, r.range(0.04, 0.12), 1);
+      }
+    }
+    for (int i = 0; i < (from == null ? 5 : 3); i++) {
       grow(
         size.width * (0.1 + 0.8 * i / 4) + r.gauss() * 12,
         size.height + 4,
@@ -350,8 +367,12 @@ class LavaThemeSwitch {
   /// window itself cracks, the magma hides it (the new theme takes over
   /// underneath once t passes [swapAt]), crust forms, and the whole cover
   /// fades away to the new app.
-  void paintCover(Canvas canvas, Size size, double t) =>
-      paint(canvas, size, null, null, t);
+  /// [from] is where the cracks start (the tile tapped), in the window;
+  /// without it they rise from the bottom edge.
+  void paintCover(Canvas canvas, Size size, double t, {Offset? from}) {
+    if (size != _size || from != _from) _build(size, from);
+    paint(canvas, size, null, null, t);
+  }
 
   /// When a cover has hidden the window completely.
   static const double swapAt = 0.63;
