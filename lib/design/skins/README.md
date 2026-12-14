@@ -33,7 +33,7 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `physics`, `paintParticle` | `Canvas`, `SkinParticle`, palette | Gravity and wind; how each particle kind looks. |
 | `backdrop`, `veil` | a `SkinLayer` | Behind the shell's places and card pages; over the whole app. |
 | `pageTransitions`, `placeSwitch`, `placeReveal` | | Pushed routes that take the theme's transition (`DialPageRoute`); one place of the shell giving way to another; the same with a picture of the place being left (`ui.Image`, disposed by the engine), to reveal one over the other. |
-| `type` | a `SkinType` | Font families and capitals for labels. |
+| `type` | a `SkinType` | Font families and capitals for labels; `heaviest` is the heaviest cut the named faces have (700 by default: Red Hat Text and Mono stop there), and heavier styles are set in it. |
 | `undoBar(palette)` | | The undo bar's fill, ink and shape (`SkinBar`). Particles and overlays are clipped off the bar. |
 | `keepsInk(part)` | | A dressed part has no Material ink of its own (highlight, splash): the press is the skin's. Return true to keep it. |
 | `onOccasion`, `overlay`, `overlayAt` | `SkinOccasion`, `SkinFx` | App launch, this theme picked, an entry saved: particles, and a full-window `SkinOverlay`. `fx.where` (and `overlayAt`'s `SkinOccasionContext`) says where it happened, in global coordinates: `source` (the theme's tile; the control or sheet that saved) and `at` (the tap, when known); `origin` is whichever there is. `dial`, `logButton` and `placeBar` (together, `anchors`) are where those are showing. |
@@ -118,7 +118,8 @@ class LavaSkin extends Skin {
 - **The app's own components** wrap themselves in `SkinChrome(part: ..., child: ...)`, which sits outside the
   component's clip, so paint overhangs with no change to layout: both `DialCard`s, `TrainCard` (cards answer a tap, not a drag, and not a press a dressed control inside them answered), Today's tally tiles, `CardRow`,
   `PillToggle`, Train chips, `CircleButton`, `TrainRoundButton`, `TrainButton`, the place bar and its buttons, the Log
-  button, `TrainSheet`. A new component joins by wrapping itself the same way.
+  button and each wedge of its fan (`fanTile`: the rect is the wedge's box, `index` and `label` say which), the Trends
+  strip (`strip`), a theme's tile in the picker (`themeTile`, dressed in the skin now on), `TrainSheet`. A new component joins by wrapping itself the same way.
 - **One effect layer.** `SkinHost` sits in `MaterialApp.builder`. It owns the only ticker, made on first use: it runs
   while a particle is alive, an overlay plays or an animated layer is on screen, and stops otherwise. Particles are
   pooled (`SkinHost.capacity`); a full pool recycles its oldest.
