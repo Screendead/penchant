@@ -305,3 +305,39 @@ final Provider<AsyncValue<List<LoggedMealPlan>>> mealPlansProvider =
         (String uid) => mealPlansForUserProvider((uid: uid, since: since)),
       );
     });
+
+/// How far back the cookbook reads: a year of plans, one document a week.
+const int cookbookWeeks = 52;
+
+/// [mealPlanStoreProvider]'s store, but a household's is an instance of its
+/// own: a household store's writes check the `rev` its last watch saw, which
+/// the book's wider watch must not stand in for.
+final Provider<MealPlanStore> _cookbookStoreProvider =
+    Provider.autoDispose<MealPlanStore>(
+      (Ref ref) => switch (ref.watch(mealPlanStoreProvider)) {
+        final HouseholdMealPlanStore h => HouseholdMealPlanStore(
+          ref.watch(householdRemoteProvider),
+          h.household,
+        ),
+        final MealPlanStore other => other,
+      },
+    );
+
+final _cookbookPlansForUserProvider = StreamProvider.autoDispose
+    .family<List<LoggedMealPlan>, ({String uid, DateTime since})>(
+      retry: firestoreRetry,
+      (ref, key) => ref.watch(_cookbookStoreProvider).watch(key.uid, key.since),
+    );
+
+/// The plans of the last [cookbookWeeks] weeks to this one, one a week,
+/// oldest first, for the cookbook.
+final Provider<AsyncValue<List<LoggedMealPlan>>> cookbookPlansProvider =
+    Provider.autoDispose<AsyncValue<List<LoggedMealPlan>>>((ref) {
+      final DateTime today = ref.watch(todayProvider);
+      final DateTime monday = addDays(today, -(today.weekday - 1));
+      final DateTime since = addDays(monday, -7 * cookbookWeeks);
+      return watchForSignedInUser(
+        ref,
+        (String uid) => _cookbookPlansForUserProvider((uid: uid, since: since)),
+      );
+    });
