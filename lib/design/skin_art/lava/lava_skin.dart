@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/skin_art/lava/lava_backdrop.dart';
+import 'package:tracker/design/skin_art/lava/lava_bake.dart';
 import 'package:tracker/design/skin_art/lava/lava_controls.dart';
 import 'package:tracker/design/skin_art/lava/lava_crust.dart';
 import 'package:tracker/design/skin_art/lava/lava_dial.dart';
@@ -155,15 +156,51 @@ class LavaSkin extends Skin {
   // moment, different for every control.
   static double _rest(SkinSurface s) => s.time + (s.seed % 97) * 0.13;
 
-  // The pill of a Material button.
+  // The pill of a Material button. At rest it is shown from an image
+  // (LavaBake), bead and all.
   @override
   void paintBody(Canvas canvas, SkinSurface s) {
     final double surge = _surge(s);
-    final bool own = s.part == SkinPart.filledButton && _ownColour(s);
-    if (s.part == SkinPart.filledButton && !own) {
+    if (s.part == SkinPart.filledButton && _ownColour(s)) {
+      // A button in a colour of its own (a destructive one) keeps it, and
+      // takes a glowing rim.
+      Skin.paintPlainBody(canvas, s);
+      _rim(canvas, s, surge);
+      if (!s.disabled && !s.clipped) _hangingBead(canvas, s, s.rect);
+      return;
+    }
+    if (surge != 0) {
+      _pill(canvas, s, s.rect, surge);
+      return;
+    }
+    final double ratio = _ratio;
+    // Past the pill: the flare's glow, and the bead's halo underneath.
+    const EdgeInsets room = EdgeInsets.fromLTRB(6, 6, 6, 15);
+    LavaBake.draw(
+      canvas,
+      (
+        s.part,
+        s.rect.width,
+        s.rect.height,
+        s.radius,
+        s.seed,
+        _rest(s),
+        s.disabled,
+        s.clipped,
+        ratio,
+      ),
+      room.inflateRect(s.rect),
+      ratio,
+      paint: (Canvas c) =>
+          _pill(c, s, (Offset.zero & s.rect.size).shift(room.topLeft), 0),
+    );
+  }
+
+  static void _pill(Canvas canvas, SkinSurface s, Rect rect, double surge) {
+    if (s.part == SkinPart.filledButton) {
       paintLavaFilledButton(
         canvas,
-        s.rect,
+        rect,
         time: _rest(s),
         press: surge,
         disabled: s.disabled,
@@ -171,15 +208,10 @@ class LavaSkin extends Skin {
         radius: s.radius,
         drips: false,
       );
-    } else if (s.part == SkinPart.filledButton) {
-      // A button in a colour of its own (a destructive one) keeps it, and
-      // takes a glowing rim.
-      Skin.paintPlainBody(canvas, s);
-      _rim(canvas, s, surge);
     } else {
       paintLavaOutlinedButton(
         canvas,
-        s.rect,
+        rect,
         time: _rest(s),
         press: surge,
         disabled: s.disabled,
@@ -188,12 +220,11 @@ class LavaSkin extends Skin {
         drips: false,
       );
     }
-    if (!s.disabled && !s.clipped) _hangingBead(canvas, s);
+    if (!s.disabled && !s.clipped) _hangingBead(canvas, s, rect);
   }
 
   // One still bead of magma under a button, where its seed puts it.
-  static void _hangingBead(Canvas canvas, SkinSurface s) {
-    final Rect r = s.rect;
+  static void _hangingBead(Canvas canvas, SkinSurface s, Rect r) {
     final double span = r.width - 2 * s.radius;
     if (span < 12 || lavaHash1(s.seed, 3) < 0.12) return;
     final double x =
@@ -207,19 +238,88 @@ class LavaSkin extends Skin {
     );
   }
 
-  static void _rim(Canvas canvas, SkinSurface s, double surge) =>
+  static void _rim(Canvas canvas, SkinSurface s, double surge) => _crust(
+    canvas,
+    s,
+    heat: 0.8,
+    surge: surge,
+    disabled: s.disabled,
+    style: LavaCrackStyle.rim,
+  );
+
+  // The screen's pixels to the point, which a surface does not carry.
+  static double get _ratio {
+    final Iterable<ui.FlutterView> views =
+        WidgetsBinding.instance.platformDispatcher.views;
+    return views.isEmpty ? 3 : views.first.devicePixelRatio.clamp(1, 3);
+  }
+
+  // Cracks over a component that draws its own body. At rest they never
+  // change, so they are shown from images (LavaBake) and only a press or an
+  // arrival is painted live.
+  static void _crust(
+    Canvas canvas,
+    SkinSurface s, {
+    required double heat,
+    required double surge,
+    required LavaCrackStyle style,
+    bool disabled = false,
+    bool hairlines = true,
+  }) {
+    final double time = _rest(s);
+    if (surge != 0) {
       paintLavaCrust(
         canvas,
         s.rect,
         radius: s.radius,
-        time: _rest(s),
+        time: time,
         seed: s.seed,
-        heat: 0.8,
+        heat: heat,
         surge: surge,
-        disabled: s.disabled,
-        style: LavaCrackStyle.rim,
+        disabled: disabled,
+        style: style,
         body: false,
+        hairlines: hairlines,
       );
+      return;
+    }
+    final double ratio = _ratio;
+    final Size size = s.rect.size;
+    final double band = LavaCracks.of(size, s.radius, s.seed, style).band;
+    // Glow reaches a little past the rim, and the cracks and their heat no
+    // further in than this.
+    const double out = 4;
+    LavaBake.draw(
+      canvas,
+      (
+        style,
+        size.width,
+        size.height,
+        s.radius,
+        s.seed,
+        heat,
+        time,
+        disabled,
+        hairlines,
+        ratio,
+      ),
+      s.rect.inflate(out),
+      ratio,
+      border: out + 2.2 * band + 9,
+      paint: (Canvas c) => paintLavaCrust(
+        c,
+        (Offset.zero & size).shift(const Offset(out, out)),
+        radius: s.radius,
+        time: time,
+        seed: s.seed,
+        heat: heat,
+        disabled: disabled,
+        style: style,
+        body: false,
+        hairlines: hairlines,
+      ),
+    );
+  }
 
   // Behind the Log button: its cone of crust and the heat round it.
   @override
@@ -265,12 +365,9 @@ class LavaSkin extends Skin {
         _rim(canvas, s, surge + _arrival(s));
       case SkinPart.card:
       case SkinPart.tile:
-        paintLavaCrust(
+        _crust(
           canvas,
-          s.rect,
-          radius: s.radius,
-          time: time,
-          seed: s.seed,
+          s,
           heat: s.part == SkinPart.tile ? 0.5 : 0.6,
           surge: surge + _arrival(s),
           style: LavaCrackStyle.plates,
@@ -296,12 +393,9 @@ class LavaSkin extends Skin {
       case SkinPart.chip:
         if (s.selected || surge > 0) _rim(canvas, s, surge);
       case SkinPart.circleButton:
-        paintLavaCrust(
+        _crust(
           canvas,
-          s.rect,
-          radius: s.radius,
-          time: time,
-          seed: s.seed,
+          s,
           heat: 0.6,
           surge: surge,
           disabled: s.disabled,
@@ -332,12 +426,9 @@ class LavaSkin extends Skin {
         );
       // Today's Trends strip: a slab like the cards.
       case SkinPart.strip:
-        paintLavaCrust(
+        _crust(
           canvas,
-          s.rect,
-          radius: s.radius,
-          time: time,
-          seed: s.seed,
+          s,
           heat: 0.6,
           surge: surge + _arrival(s),
           style: LavaCrackStyle.plates,
@@ -346,24 +437,18 @@ class LavaSkin extends Skin {
       // The theme picker: every tile has a glowing rim; the one chosen is
       // ringed in crust plates and runs hot.
       case SkinPart.themeTile when s.selected:
-        paintLavaCrust(
+        _crust(
           canvas,
-          s.rect,
-          radius: s.radius,
-          time: time,
-          seed: s.seed,
+          s,
           heat: 0.9,
           surge: surge,
           style: LavaCrackStyle.plates,
           hairlines: false,
         );
       case SkinPart.themeTile:
-        paintLavaCrust(
+        _crust(
           canvas,
-          s.rect,
-          radius: s.radius,
-          time: time,
-          seed: s.seed,
+          s,
           heat: 0.4,
           surge: surge,
           style: LavaCrackStyle.plates,
@@ -584,6 +669,7 @@ class LavaSkin extends Skin {
   @override
   void onOccasion(SkinOccasion occasion, SkinFx fx) {
     LavaTextures.warm();
+    if (occasion == SkinOccasion.themeChosen) LavaBake.clear();
     if (occasion != SkinOccasion.entrySaved) return;
     final Offset vent = _ventAt(fx.where, fx.screen);
     final double radius = _ventRadius(fx.where);
@@ -654,6 +740,14 @@ class LavaSkin extends Skin {
   @override
   bool get animatesDial => true;
 
+  // The rim turns once in 100 s and the vent's glow breathes over 2.4 s.
+  // The bar keeps 20 for its drips, which fall fast.
+  @override
+  int get dialFps => 12;
+
+  @override
+  int ambientFps(SkinPart part) => part == SkinPart.logButton ? 12 : 20;
+
   // A ring of magma just outside the disc, its plates of crust drifting on
   // the flow.
   @override
@@ -695,6 +789,27 @@ class _Veil extends SkinLayer {
   const _Veil();
 
   static final LavaVeil _art = LavaVeil();
+
+  // Two soft gradients: nothing is lost at half size.
+  @override
+  double get bakeScale => 0.5;
+
+  // The corners darken only outside a circle round the middle and the glow
+  // is the foot of the window: on a tall window the band between is clear.
+  @override
+  List<Rect>? bakeAreas(Size size) {
+    final double clear = size.longestSide * 0.62 * 0.6;
+    final double half = size.width / 2;
+    if (clear <= half) return null;
+    final double reach = math.sqrt(clear * clear - half * half) - 1;
+    final double top = size.height / 2 - reach;
+    final double foot = math.min(size.height / 2 + reach, size.height * 0.78);
+    if (top <= 0 || foot <= top) return null;
+    return <Rect>[
+      Rect.fromLTRB(0, 0, size.width, top),
+      Rect.fromLTRB(0, foot, size.width, size.height),
+    ];
+  }
 
   @override
   void paint(Canvas canvas, Size size, SkinLayerState state) =>
