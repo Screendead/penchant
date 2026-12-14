@@ -17,8 +17,8 @@ import 'package:tracker/design/skin_art/blueprint/pen.dart';
 // carries the new place in behind it, ticks and numbers along its edge.
 
 /// Where a page transition stands at [t] (0 to 1, about 520 ms): how much of
-/// the old page is erased, whether the new page is up, how far its lines are
-/// drawn and how far its words have faded in.
+/// the old page is erased, whether the new page is up, how far it is
+/// plotted in and how far its words have faded in.
 @immutable
 class BlueprintPageFrame {
   const BlueprintPageFrame({
@@ -34,11 +34,13 @@ class BlueprintPageFrame {
   final double content;
 }
 
+// The phases overlap: the new page's first band is plotted while the eraser
+// is still working down the old one, so the sheet is never bare.
 BlueprintPageFrame blueprintPageFrame(double t) => BlueprintPageFrame(
-  erase: easeInOutCubic(span(t, 0, 0.42)),
-  incoming: t >= 0.42,
-  draw: easeOutCubic(span(t, 0.42, 0.92)),
-  content: span(t, 0.66, 1),
+  erase: easeInOutCubic(span(t, 0, 0.5)),
+  incoming: t >= 0.1,
+  draw: span(t, 0.1, 0.9),
+  content: span(t, 0.5, 1),
 );
 
 final OnePerBrightness<(Image, ImageShader)> _papers =

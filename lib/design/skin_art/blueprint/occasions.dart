@@ -6,6 +6,8 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:tracker/design/skin_art/blueprint/blueprint_ink.dart';
 import 'package:tracker/design/skin_art/blueprint/pen.dart';
+import 'package:tracker/design/skin_art/blueprint/title_block.dart';
+import 'package:tracker/design/skin_art/blueprint/backdrop.dart';
 import 'package:tracker/design/tokens.dart';
 
 // The three occasions.
@@ -196,11 +198,11 @@ final OnePerBrightness<Image> _stamps = OnePerBrightness<Image>(
   (Image i) => i.dispose(),
 );
 
-// Rastered at five times its size: it lands from 2.6 times, on a 2x screen.
+// Rastered at five times its size: it lands from 1.45 times, on a 3x screen.
 const double _stampRatio = 5;
 
 /// The stamp at [t] over the Log button at [logButton]: it drops from above
-/// the glass, strikes, settles, holds and lifts. [date] is lettered as given
+/// the glass (half as big again), strikes, settles, holds and lifts. [date] is lettered as given
 /// (`14 DEC 2026`).
 void paintBlueprintStamp(
   Canvas c,
@@ -221,7 +223,7 @@ void paintBlueprintStamp(
   double alpha;
   if (t < strike) {
     final double f = t / strike;
-    scale = lerpDouble(2.6, 1, f * f)!;
+    scale = lerpDouble(1.45, 1, f * f)!;
     alpha = clamp01(f * 2.5) * 0.55;
   } else if (t < 0.3) {
     final double f = span(t, strike, 0.3);
@@ -375,3 +377,73 @@ Image _inkStamp(String word, String date, BlueprintInk ink) {
   big.dispose();
   return img;
 }
+
+final OnePerBrightness<Picture> _covers = OnePerBrightness<Picture>(
+  (Picture p) => p.dispose(),
+);
+
+/// A fresh drawing sheet over [size]: the gridded paper, a ruled border with
+/// its zones, and a title block in the lower right lettered with [date].
+/// What the plotter lays down before it draws a newly picked theme in.
+Picture blueprintCoverSheet(
+  Size size,
+  BlueprintInk ink,
+  String date,
+) => _covers.get(
+  ink.brightness,
+  Object.hash(size.width.round(), size.height.round(), date),
+  () {
+    final PictureRecorder rec = PictureRecorder();
+    final Canvas c = Canvas(rec);
+    c.drawPicture(blueprintBackdropPicture(size, ink));
+    final Rect border = (Offset.zero & size).deflate(18);
+    c.drawRect(border, strokePaint(ink.line, Weight.heavy));
+    c.drawRect(border.deflate(5), strokePaint(ink.lineSoft, Weight.hair));
+    // Zone ticks between the two rules.
+    final Paint tick = strokePaint(ink.lineSoft, Weight.thin);
+    for (int i = 1; i < 6; i++) {
+      final double x = border.left + border.width * i / 6;
+      c.drawLine(Offset(x, border.top), Offset(x, border.top + 5), tick);
+      c.drawLine(Offset(x, border.bottom), Offset(x, border.bottom - 5), tick);
+    }
+    for (int i = 1; i < 10; i++) {
+      final double y = border.top + border.height * i / 10;
+      c.drawLine(Offset(border.left, y), Offset(border.left + 5, y), tick);
+      c.drawLine(Offset(border.right, y), Offset(border.right - 5, y), tick);
+    }
+    final double w = math.min(300, border.width - 10);
+    final Rect block = Rect.fromLTWH(
+      border.right - 5 - w,
+      border.bottom - 5 - 70,
+      w,
+      70,
+    );
+    paintBlueprintTitleBlock(
+      c,
+      block,
+      blueprintTitleCells(block, places: 1, logWidth: 0, infoHeight: 18),
+      ink,
+      BlueprintTitleData(date: date),
+      sheets: false,
+    );
+    c.drawRect(block, strokePaint(ink.line, Weight.outline));
+    final TextPainter title = annotation(
+      'PENCHANT',
+      ink.line,
+      size: 22,
+      weight: FontWeight.w700,
+      tracking: 0.3,
+    );
+    title.paint(
+      c,
+      Offset(block.left + 12, block.top + 18 + (52 - title.height) / 2),
+    );
+    final TextPainter fig = annotation(
+      'FIG. 0 — THE SHEET, REDRAWN',
+      ink.lineSoft,
+      size: 8,
+    );
+    fig.paint(c, Offset(block.left, block.top - fig.height - 8));
+    return rec.endRecording();
+  },
+);

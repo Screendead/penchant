@@ -23,7 +23,8 @@ final OnePerBrightness<Picture> _rings = OnePerBrightness<Picture>(
 /// with [reading] lettered beside it; null draws no pointer. The reading is
 /// kept inside [bounds] (the screen) where given, dropping under the pointer
 /// when it has to move in. [draw] sweeps the ring in from the top. Without
-/// [quarters] no centre lines cross it (the dial letters its hours there).
+/// [quarters] no centre lines cross it (the dial letters its hours there);
+/// with [hours] its scale is a day's, not degrees.
 void paintBlueprintProtractor(
   Canvas c,
   Offset centre,
@@ -34,6 +35,7 @@ void paintBlueprintProtractor(
   String? reading,
   Rect? bounds,
   bool quarters = true,
+  bool hours = false,
 }) {
   if (draw <= 0) {
     return;
@@ -41,8 +43,8 @@ void paintBlueprintProtractor(
   if (draw >= 1) {
     final Picture ring = _rings.get(
       ink.brightness,
-      Object.hash(radius.round(), quarters),
-      () => _record(radius, ink, quarters),
+      Object.hash(radius.round(), quarters, hours),
+      () => _record(radius, ink, quarters, hours),
     );
     c.save();
     c.translate(centre.dx, centre.dy);
@@ -51,7 +53,7 @@ void paintBlueprintProtractor(
   } else {
     c.save();
     c.translate(centre.dx, centre.dy);
-    _ring(c, radius, ink, draw, quarters);
+    _ring(c, radius, ink, draw, quarters, hours);
     c.restore();
   }
   if (angle != null) {
@@ -68,9 +70,9 @@ void paintBlueprintProtractor(
   }
 }
 
-Picture _record(double radius, BlueprintInk ink, bool quarters) {
+Picture _record(double radius, BlueprintInk ink, bool quarters, bool hours) {
   final PictureRecorder rec = PictureRecorder();
-  _ring(Canvas(rec), radius, ink, 1, quarters);
+  _ring(Canvas(rec), radius, ink, 1, quarters, hours);
   return rec.endRecording();
 }
 
@@ -82,6 +84,7 @@ void _ring(
   BlueprintInk ink,
   double draw,
   bool quarters,
+  bool hours,
 ) {
   final double outer = radius + blueprintProtractorBand;
   final double sweep = 2 * math.pi * easeOutCubic(draw);
@@ -112,6 +115,23 @@ void _ring(
   );
   final Paint major = strokePaint(ink.line, Weight.thin);
   final int shown = (360 * easeOutCubic(draw)).floor();
+  if (hours) {
+    // A day's scale: a tick each ten minutes, longer at the half hour and
+    // the hour, numbered at 03, 09, 15 and 21 between the dial's own hours.
+    for (int k = 0; k * 2.5 < shown; k++) {
+      final double a = k * 2.5 * math.pi / 180;
+      final bool hour = k % 6 == 0, half = k % 3 == 0;
+      c.drawLine(
+        _polar(outer, a),
+        _polar(outer - (hour ? 8 : (half ? 5 : 3)), a),
+        hour ? major : (half ? mid : minor),
+      );
+    }
+    for (int h = 3; h < 24 && h * 15 < shown; h += 6) {
+      _letterOnArc(c, h.toString().padLeft(2, '0'), h * 15, radius, ink);
+    }
+    return;
+  }
   for (int d = 0; d < shown; d += step) {
     final double a = d * math.pi / 180;
     final bool ten = d % 10 == 0, five = d % 5 == 0;
@@ -123,16 +143,7 @@ void _ring(
     );
   }
   for (int d = 0; d < shown; d += 30) {
-    final double a = d * math.pi / 180;
-    final TextPainter tp = annotation('$d', ink.lineSoft, size: 6.5);
-    final Offset at = _polar(radius + 6.5, a);
-    // Lettered along the arc, turned to read upright round the lower half.
-    final bool lower = d >= 90 && d < 270;
-    c.save();
-    c.translate(at.dx, at.dy);
-    c.rotate(lower ? a + math.pi : a);
-    paintText(c, tp, Offset.zero);
-    c.restore();
+    _letterOnArc(c, '$d', d, radius, ink);
   }
   // Centre lines through the quarters, overrunning the band.
   final double cl = quarters ? span(draw, 0.6, 1) : 0;
@@ -152,6 +163,25 @@ void _ring(
       );
     }
   }
+}
+
+// [text] at [degrees] inside the band, lettered along the arc and turned to
+// read upright round the lower half.
+void _letterOnArc(
+  Canvas c,
+  String text,
+  int degrees,
+  double radius,
+  BlueprintInk ink,
+) {
+  final double a = degrees * math.pi / 180;
+  final Offset at = _polar(radius + 6.5, a);
+  final bool lower = degrees >= 90 && degrees < 270;
+  c.save();
+  c.translate(at.dx, at.dy);
+  c.rotate(lower ? a + math.pi : a);
+  paintText(c, annotation(text, ink.lineSoft, size: 6.5), Offset.zero);
+  c.restore();
 }
 
 void _pointer(
