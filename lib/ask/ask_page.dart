@@ -530,7 +530,7 @@ class _AskPageState extends ConsumerState<AskPage> {
       color: Theme.of(context).colorScheme.onSurface,
     );
     final TextStyle headline = DialTypeScale.displayM.copyWith(
-      fontWeight: FontWeight.w800,
+      fontWeight: DialFonts.weight(FontWeight.w800),
       color: Theme.of(context).colorScheme.onSurface,
     );
     final AskAnswer? answer = q.answer;

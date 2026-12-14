@@ -198,6 +198,8 @@ class SnowColors {
     required this.rim,
     required this.sparkle,
     required this.gold,
+    required this.flake,
+    this.shade = 0.5,
   });
 
   factory SnowColors.of(Brightness brightness) =>
@@ -211,6 +213,12 @@ class SnowColors {
   final Color rim;
   final Color sparkle;
   final Color gold;
+  // A flake in the air: white in the dark, and on a pale ground a soft
+  // blue-grey, filled, with no edge drawn round it (an outlined dot reads
+  // as a bubble).
+  final Color flake;
+  // How far down a drift stays white before it shades to its foot.
+  final double shade;
 
   static const SnowColors dark = SnowColors(
     top: Color(0xFFFFFFFF),
@@ -219,15 +227,18 @@ class SnowColors {
     rim: Color(0x00000000),
     sparkle: Color(0xFFFFFFFF),
     gold: Color(0xFFF6D98A),
+    flake: Color(0xFFFFFFFF),
   );
 
   static const SnowColors light = SnowColors(
     top: Color(0xFFFFFFFF),
-    foot: Color(0xFFC6DCEE),
-    shadow: Color(0x3D3A6E96),
-    rim: Color(0x9989AFCB),
+    foot: Color(0xFF9FC2E0),
+    shadow: Color(0x612E5F86),
+    rim: Color(0x00000000),
     sparkle: Color(0xFF7FB2D6),
     gold: Color(0xFFC99A2E),
+    flake: Color(0xFF86AECF),
+    shade: 0.18,
   );
 }
 
@@ -275,7 +286,7 @@ void paintSnowCap(
           box.topCenter,
           box.bottomCenter,
           <Color>[colors.top, colors.top, colors.foot],
-          const <double>[0, 0.5, 1],
+          <double>[0, colors.shade, 1],
         ),
     );
   if (colors.rim.a > 0) {
