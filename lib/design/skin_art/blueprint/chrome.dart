@@ -102,7 +102,8 @@ void _filled(
 
 /// A block in oblique projection: its [face] filled with [fill] (the ink's
 /// fill by default) and drafted round, and its side, [depth] deep down and to
-/// the right, hatched as a section.
+/// the right, hatched as a section. Drawn in ([draw] under 1), the face is
+/// inked once its outline is down, unless [wipe] is false.
 void paintBlueprintBlock(
   Canvas c,
   Rect f,
@@ -111,6 +112,7 @@ void paintBlueprintBlock(
   Color? fill,
   double draw = 1,
   int seed = 0,
+  bool wipe = true,
 }) {
   final double dd = depth;
   final double side = span(draw, 0.55, 1);
@@ -149,7 +151,7 @@ void paintBlueprintBlock(
     );
   }
   // The face is inked in left to right once its outline is down.
-  final double face = easeInOutCubic(span(draw, 0.5, 0.95));
+  final double face = wipe ? easeInOutCubic(span(draw, 0.5, 0.95)) : 1;
   if (face > 0) {
     c.drawRect(
       Rect.fromLTWH(f.left, f.top, f.width * face, f.height),

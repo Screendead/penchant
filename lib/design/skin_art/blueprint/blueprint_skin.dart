@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,7 @@ class BlueprintSkin extends Skin {
     SkinPart.logButton,
     SkinPart.sheet,
     SkinPart.dial,
+    SkinPart.chip,
   };
 
   @override
@@ -58,6 +60,26 @@ class BlueprintSkin extends Skin {
   // The press's particles live 0.8 s; the outline's retrace takes 0.28 s.
   @override
   Duration get pressSpan => const Duration(milliseconds: 800);
+
+  // Everything is drafted as it first appears; the bar's title block is
+  // lettered in field by field, which is the launch.
+  @override
+  Duration appearSpan(SkinPart part) => switch (part) {
+    SkinPart.placeBar => const Duration(milliseconds: 1400),
+    SkinPart.dial || SkinPart.chip => Duration.zero,
+    _ => const Duration(milliseconds: 450),
+  };
+
+  static double drawn(SkinSurface s) {
+    final double t = s.sinceShown;
+    if (t.isInfinite) return 1;
+    final double span = s.part == SkinPart.placeBar ? 1.4 : 0.45;
+    return clamp01(t / span);
+  }
+
+  // The title block's fields, over the bar's row.
+  @override
+  EdgeInsets get placeBarRoom => const EdgeInsets.only(top: 15);
 
   @override
   SkinHaptic haptic(SkinPart part) => SkinHaptic.selection;
@@ -77,6 +99,15 @@ class BlueprintSkin extends Skin {
   SkinPlaceSwitch get placeSwitch =>
       (BuildContext context, Animation<double> t, Widget child) =>
           _TSquare(t: t, child: child);
+
+  @override
+  SkinPlaceReveal get placeReveal =>
+      (
+        BuildContext context,
+        Animation<double> t,
+        Widget incoming,
+        ui.Image outgoing,
+      ) => _TSquare(t: t, outgoing: outgoing, child: incoming);
 
   @override
   Duration get placeSwitchDuration => const Duration(milliseconds: 380);
@@ -128,6 +159,8 @@ class BlueprintSkin extends Skin {
           depth: blueprintFilledDepth * (1 - p),
           fill: s.fill,
           seed: s.seed,
+          draw: drawn(s),
+          wipe: false,
         );
       case SkinPart.outlinedButton:
         if (s.fill case final Color fill when fill.a > 0) {
@@ -141,6 +174,7 @@ class BlueprintSkin extends Skin {
           press: p,
           disabled: s.disabled,
           seed: s.seed,
+          draw: drawn(s),
         );
       default:
         Skin.paintPlainBody(canvas, s);
@@ -174,12 +208,25 @@ class BlueprintSkin extends Skin {
         _retraceRound(canvas, s, ink);
       case SkinPart.card || SkinPart.tile:
         _fillet(canvas, s, ink, weight: 1);
+      case SkinPart.chip:
+        _fillet(canvas, s, ink, weight: s.selected ? 1 : Weight.thin);
       case SkinPart.sheet:
         _sheetHead(canvas, s, ink);
       case SkinPart.circleButton:
         _hole(canvas, s, ink);
       case SkinPart.placeBar:
-        _titleBlock(canvas, s, ink);
+        // The fields fill placeBarRoom; the row is PlaceBar's: 6 pt in each
+        // side, the Log button's 76 pt in the middle, 4 pt under the fields.
+        paintBlueprintTitleBlock(
+          canvas,
+          s.rect,
+          blueprintTitleCells(s.rect, infoHeight: 15, rowHeight: 64),
+          ink,
+          BlueprintTitleData(date: _today('.')),
+          fill: drawn(s),
+          ground: false,
+          sheets: false,
+        );
       case SkinPart.placeButton:
         if (s.selected) _sheetFrame(canvas, s, ink);
       default:
@@ -303,15 +350,27 @@ class BlueprintSkin extends Skin {
   }
 
   @override
-  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
-    SkinOccasion.launch => _LaunchOver(_today('.')),
-    SkinOccasion.themeChosen => const _PlotterOver(),
-    SkinOccasion.entrySaved => _StampOver(_stampDate()),
-  };
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      switch (occasion) {
+        SkinOccasion.launch => null,
+        SkinOccasion.themeChosen => const _PlotterOver(),
+        SkinOccasion.entrySaved => _StampOver(
+          _stampDate(),
+          where.at != null
+              ? Rect.fromCenter(center: where.at!, width: 56, height: 56)
+              : where.source,
+        ),
+      };
 
   // The rim as a protractor: a degree scale round the outside of the dial.
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) {
     final BlueprintInk ink = _ink(palette);
     final double r = disc.width / 2;
     paintBlueprintProtractor(canvas, disc.center, r, ink, quarters: false);
@@ -344,7 +403,8 @@ String _stampDate() {
 }
 
 // The app's rounded shape, drafted: its outline round, and each straight edge
-// carried on thin through the corner it would have met, past it.
+// carried on thin through the corner it would have met, past it. As it
+// first appears the pen runs round the outline, then flicks the corners out.
 void _fillet(
   Canvas canvas,
   SkinSurface s,
@@ -352,8 +412,19 @@ void _fillet(
   required double weight,
 }) {
   if (s.clipped) return;
+  final double d = BlueprintSkin.drawn(s);
   final Color col = s.disabled ? ink.hidden : ink.line;
-  canvas.drawRRect(s.rrect, strokePaint(col.withValues(alpha: 0.9), weight));
+  final Paint outline = strokePaint(col.withValues(alpha: 0.9), weight);
+  final double run = span(d, 0, 0.8);
+  if (run >= 1) {
+    canvas.drawRRect(s.rrect, outline);
+  } else if (run > 0) {
+    // Only while it plays in: the outline as far as the pen has got.
+    final ui.PathMetric m = (Path()..addRRect(s.rrect)).computeMetrics().first;
+    canvas.drawPath(m.extractPath(0, m.length * run), outline);
+  }
+  final double ext = span(d, 0.7, 1);
+  if (ext <= 0) return;
   final Paint thin = strokePaint(
     ink.lineSoft.withValues(alpha: 0.75),
     Weight.hair,
@@ -363,8 +434,9 @@ void _fillet(
   for (int i = 0; i < 4; i++) {
     final Offset a = corner(r, i), b = corner(r, i + 1);
     final Offset u = (b - a) / (b - a).distance;
-    canvas.drawLine(a + u * k, a - u * overshoot(s.seed, i * 2), thin);
-    canvas.drawLine(b - u * k, b + u * overshoot(s.seed, i * 2 + 1), thin);
+    final Offset fromA = a + u * k, fromB = b - u * k;
+    line(canvas, fromA, a - u * overshoot(s.seed, i * 2), thin, ext);
+    line(canvas, fromB, b + u * overshoot(s.seed, i * 2 + 1), thin, ext);
   }
 }
 
@@ -422,13 +494,22 @@ void _bore(Canvas canvas, SkinSurface s, BlueprintInk ink) {
     );
     canvas.restore();
   }
-  canvas.drawCircle(
-    o,
-    bore,
+  final double d = BlueprintSkin.drawn(s);
+  canvas.drawArc(
+    Rect.fromCircle(center: o, radius: bore),
+    math.pi / 2,
+    2 * math.pi * d,
+    false,
     strokePaint(ink.line.withValues(alpha: 0.75), Weight.hair),
   );
-  canvas.drawCircle(o, rad, strokePaint(ink.line, Weight.outline));
-  _overruns(canvas, o, bore + 1.5, bore + 8, ink);
+  canvas.drawArc(
+    Rect.fromCircle(center: o, radius: rad),
+    -math.pi / 2,
+    2 * math.pi * d,
+    false,
+    strokePaint(ink.line, Weight.outline),
+  );
+  if (d >= 1) _overruns(canvas, o, bore + 1.5, bore + 8, ink);
 }
 
 void _overruns(
@@ -450,12 +531,19 @@ void _hole(Canvas canvas, SkinSurface s, BlueprintInk ink) {
   final Offset o = s.rect.center;
   final double rad = s.rect.shortestSide / 2 - 2;
   final Color col = s.disabled ? ink.hidden : ink.line;
+  final double d = BlueprintSkin.drawn(s);
   if (s.disabled) {
-    dashedArc(canvas, o, rad, strokePaint(col, Weight.outline));
+    dashedArc(canvas, o, rad, strokePaint(col, Weight.outline), reveal: d);
   } else {
-    canvas.drawCircle(o, rad, strokePaint(col, Weight.outline));
+    canvas.drawArc(
+      Rect.fromCircle(center: o, radius: rad),
+      -math.pi / 2,
+      2 * math.pi * d,
+      false,
+      strokePaint(col, Weight.outline),
+    );
   }
-  _overruns(canvas, o, rad + 1.5, rad + 7, ink);
+  if (d >= 1) _overruns(canvas, o, rad + 1.5, rad + 7, ink);
   final double t = BlueprintSkin._retrace(s);
   if (t < 1 && s.touch != null) {
     paintBlueprintRetrace(
@@ -496,44 +584,6 @@ void _sheetHead(Canvas canvas, SkinSurface s, BlueprintInk ink) {
       size: 6.5,
     );
   }
-}
-
-// The place bar as a title block's row of cells: a heavy rule along its top
-// and a rule between places, the Log button's cell set off on both sides.
-void _titleBlock(Canvas canvas, SkinSurface s, BlueprintInk ink) {
-  final Rect r = s.rect;
-  canvas.drawLine(
-    Offset(r.left, r.top + Weight.heavy / 2),
-    Offset(r.right, r.top + Weight.heavy / 2),
-    strokePaint(ink.line, Weight.heavy),
-  );
-  // The bar's row is PlaceBar's: 6 pt in each side, the Log button's 76 pt
-  // in the middle, 4 pt under its top.
-  final BlueprintTitleCells cells = blueprintTitleCells(
-    r,
-    infoHeight: 4,
-    rowHeight: 62,
-  );
-  final Paint thin = strokePaint(
-    ink.lineSoft.withValues(alpha: 0.8),
-    Weight.thin,
-  );
-  final double top = r.top + 8, bottom = cells.log.bottom - 4;
-  for (int i = 1; i < cells.places.length; i++) {
-    if (i == cells.places.length ~/ 2) continue;
-    final double x = cells.places[i].left;
-    canvas.drawLine(Offset(x, top), Offset(x, bottom), thin);
-  }
-  canvas.drawLine(
-    Offset(cells.log.left, top),
-    Offset(cells.log.left, bottom),
-    thin,
-  );
-  canvas.drawLine(
-    Offset(cells.log.right, top),
-    Offset(cells.log.right, bottom),
-    thin,
-  );
 }
 
 // The place shown: its cell framed, a heavy rule along the frame's head.
@@ -696,23 +746,26 @@ class _BandsClipper extends CustomClipper<Path> {
 }
 
 // A place switch: a T-square slides across, bringing the new place in behind
-// its leading edge.
+// its leading edge, the place being left (where its picture is given) still
+// showing ahead of it.
 class _TSquare extends StatelessWidget {
-  const _TSquare({required this.t, required this.child});
+  const _TSquare({required this.t, required this.child, this.outgoing});
 
   final Animation<double> t;
   final Widget child;
+  final ui.Image? outgoing;
 
   @override
   Widget build(BuildContext context) {
     final DialPalette p = SkinTheme.maybeOf(context)!.palette;
+    final double ratio = MediaQuery.devicePixelRatioOf(context);
     return AnimatedBuilder(
       animation: t,
       child: child,
       builder: (BuildContext context, Widget? child) {
         if (t.value >= 1) return child!;
         return CustomPaint(
-          foregroundPainter: _TSquarePainter(t.value, p),
+          foregroundPainter: _TSquarePainter(t.value, p, outgoing, ratio),
           child: ClipRect(clipper: _RevealClipper(t.value), child: child),
         );
       },
@@ -733,74 +786,37 @@ class _RevealClipper extends CustomClipper<Rect> {
 }
 
 class _TSquarePainter extends CustomPainter {
-  _TSquarePainter(this.t, this.palette);
+  _TSquarePainter(this.t, this.palette, this.outgoing, this.ratio);
 
   final double t;
   final DialPalette palette;
+  final ui.Image? outgoing;
+  final double ratio;
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      paintBlueprintTSquare(canvas, Offset.zero & size, t, _ink(palette));
+  void paint(Canvas canvas, Size size) {
+    final Rect all = Offset.zero & size;
+    if (outgoing case final ui.Image old) {
+      final Rect shown = blueprintPlaceSwitchReveal(all, t);
+      final Rect ahead = Rect.fromLTRB(shown.right, 0, size.width, size.height);
+      if (!ahead.isEmpty) {
+        canvas.save();
+        canvas.clipRect(ahead);
+        canvas.drawImageRect(
+          old,
+          Rect.fromLTWH(0, 0, old.width.toDouble(), old.height.toDouble()),
+          Rect.fromLTWH(0, 0, old.width / ratio, old.height / ratio),
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+        canvas.restore();
+      }
+    }
+    paintBlueprintTSquare(canvas, all, t, _ink(palette));
+  }
 
   @override
   bool shouldRepaint(_TSquarePainter old) =>
-      old.t != t || old.palette != palette;
-}
-
-// Launch: the sheet is laid down over the app, its grid draws in and its
-// title block fills in, then it is erased away to the app beneath.
-class _LaunchOver extends SkinOverlay {
-  const _LaunchOver(this.date);
-
-  final String date;
-
-  @override
-  Duration get duration => const Duration(milliseconds: 1700);
-
-  @override
-  void paint(Canvas canvas, Size size, double t, DialPalette palette) {
-    final BlueprintInk ink = _ink(palette);
-    final double erase = easeInOutCubic(span(t, 0.68, 1));
-    final Rect all = Offset.zero & size;
-    canvas.saveLayer(all, Paint());
-    paintBlueprintBackdrop(canvas, size, ink, draw: span(t, 0, 0.5));
-    // A title block in the sheet's lower right, as on any drawing.
-    final double w = math.min(300, size.width - 32);
-    final Rect block = Rect.fromLTWH(
-      size.width - w - 16,
-      size.height * 0.62,
-      w,
-      64,
-    );
-    paintBlueprintTitleBlock(
-      canvas,
-      block,
-      blueprintTitleCells(block, places: 2, logWidth: 0, infoHeight: 18),
-      ink,
-      BlueprintTitleData(date: date),
-      fill: span(t, 0.18, 0.66),
-    );
-    final double title = span(t, 0.4, 0.66);
-    if (title > 0) {
-      final TextPainter tp = annotation(
-        'PENCHANT',
-        ink.line,
-        size: 22,
-        weight: FontWeight.w700,
-        tracking: 0.3,
-      );
-      letter(
-        canvas,
-        tp,
-        Offset(block.left + 12, block.top + 18 + (46 - tp.height) / 2),
-        reveal: title,
-      );
-    }
-    if (erase > 0) {
-      paintBlueprintEraser(canvas, all, erase, ink, blend: BlendMode.clear);
-    }
-    canvas.restore();
-  }
+      old.t != t || old.palette != palette || old.outgoing != outgoing;
 }
 
 // A theme picked: the plotter lays a fresh sheet down over the window row by
@@ -832,23 +848,26 @@ class _PlotterOver extends SkinOverlay {
   }
 }
 
-// An entry saved: the stamp thunks on above the Log button. Until the engine
-// says where the button is, it lands where the phone's bar holds it.
+// An entry saved: the stamp thunks on above the Log button, or on what
+// saved the entry; with neither known, where the phone's bar holds the button.
 class _StampOver extends SkinOverlay {
-  const _StampOver(this.date);
+  const _StampOver(this.date, this.on);
 
   final String date;
+  final Rect? on;
 
   @override
   Duration get duration => const Duration(milliseconds: 1400);
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
-    final Rect log = Rect.fromCenter(
-      center: Offset(size.width / 2, size.height - 72),
-      width: 56,
-      height: 56,
-    );
+    final Rect log =
+        on ??
+        Rect.fromCenter(
+          center: Offset(size.width / 2, size.height - 72),
+          width: 56,
+          height: 56,
+        );
     paintBlueprintStamp(canvas, log, t, _ink(palette), date: date);
   }
 }

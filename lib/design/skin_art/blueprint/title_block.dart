@@ -68,6 +68,9 @@ BlueprintTitleCells blueprintTitleCells(
 /// The title block. [selected] may be fractional while the place changes,
 /// sliding the double frame between cells. [fill] is the launch occasion: the
 /// rules are drawn, then each field is lettered in, a pen at its tip.
+/// Without [ground] the bar's own fill shows; without [sheets] (where the
+/// place shown is not known) the third field is the revision and no cell is
+/// framed.
 void paintBlueprintTitleBlock(
   Canvas c,
   Rect bar,
@@ -76,8 +79,12 @@ void paintBlueprintTitleBlock(
   BlueprintTitleData data, {
   double selected = 0,
   double fill = 1,
+  bool ground = true,
+  bool sheets = true,
 }) {
-  c.drawRect(bar, fillPaint(ink.surface));
+  if (ground) {
+    c.drawRect(bar, fillPaint(ink.surface));
+  }
   final double rules = easeOutCubic(span(fill, 0, 0.45));
   final Paint heavy = strokePaint(ink.line, Weight.heavy);
   final Paint thin = strokePaint(
@@ -95,7 +102,7 @@ void paintBlueprintTitleBlock(
   final List<(String, String)> fields = <(String, String)>[
     ('DRN', data.drawnBy),
     ('SCALE', data.scale),
-    ('SHEET', '$sheet OF $n'),
+    if (sheets) ('SHEET', '$sheet OF $n') else ('REV', 'A'),
     ('DATE', data.date),
   ];
   // Widths in proportion to what each field holds, as a title block's are.
@@ -143,7 +150,7 @@ void paintBlueprintTitleBlock(
       c,
       (i + 1).toString().padLeft(2, '0'),
       ink.lineSoft,
-      Offset(r.left + 11, yInfo + 9),
+      Offset(r.left + 8, yInfo + 9),
       opacity: a * 0.85,
       size: 5.5,
     );
@@ -166,7 +173,7 @@ void paintBlueprintTitleBlock(
   );
 
   // The sheet shown: its cell framed twice, the frame sliding between cells.
-  final double sel = span(fill, 0.55, 0.9);
+  final double sel = sheets ? span(fill, 0.55, 0.9) : 0;
   if (sel > 0) {
     final int lo = selected.floor().clamp(0, n - 1);
     final int hi = math.min(lo + 1, n - 1);
