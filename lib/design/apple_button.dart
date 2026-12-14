@@ -14,8 +14,9 @@ const TextStyle _logo = TextStyle(
   height: 1,
 );
 
+// Apple's button keeps the design system's face in every theme.
 const TextStyle _title = TextStyle(
-  fontFamily: DialFonts.text,
+  fontFamily: DialFonts.paperText,
   fontWeight: FontWeight.w600,
   fontSize: 16,
   height: 1.2,

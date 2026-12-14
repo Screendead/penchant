@@ -340,17 +340,27 @@ class _Controls extends StatelessWidget {
 Future<void> _pumpShell(
   WidgetTester tester,
   GlobalKey frame,
-  TrainPlace place,
-) async {
+  TrainPlace place, [
+  Override? opened,
+]) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: _overrides(place),
+      overrides: <Override>[..._overrides(place), ?opened],
       child: _app(frame, const Homepage()),
     ),
   );
   await tester.pump();
   await tester.pump(const Duration(seconds: 2));
   await tester.pump(const Duration(seconds: 1));
+}
+
+// Past the theme's cross-fade and any part still playing in (appearSpan),
+// so a still shows the theme at rest.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  for (int i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
 }
 
 // Lets a press play out and the last particle fall, so no ticker outlives
@@ -368,6 +378,10 @@ void main() {
     void use() => SharedPreferences.setMockInitialValues(<String, Object>{
       ThemeChoice.key: theme.id,
     });
+    // The app opens in the saved theme, as startApp has it do; left to read
+    // the choice after the first frame, frames would show Paper cross-fading
+    // into the theme.
+    final Override opened = savedThemeProvider.overrideWithValue(theme);
 
     for (final Brightness brightness in theme.brightnesses) {
       final String b = brightness.name;
@@ -380,7 +394,7 @@ void main() {
           _frame(tester, brightness, 1);
           final GlobalKey frame = GlobalKey();
           await withClock(Clock.fixed(_now), () async {
-            await _pumpShell(tester, frame, place);
+            await _pumpShell(tester, frame, place, opened);
             await _shoot(tester, frame, '${theme.id}/${place.name}-$b');
           });
         }, skip: _dir.isEmpty);
@@ -391,10 +405,9 @@ void main() {
         _frame(tester, brightness, 1);
         final GlobalKey frame = GlobalKey();
         await withClock(Clock.fixed(_now), () async {
-          await _pumpShell(tester, frame, TrainPlace.food);
+          await _pumpShell(tester, frame, TrainPlace.food, opened);
           await tester.tap(find.text(FoodTab.values[1].label).first);
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 1));
+          await _settle(tester);
           await _shoot(tester, frame, '${theme.id}/food-tab-$b');
           await _drain(tester);
         });
@@ -407,15 +420,14 @@ void main() {
         _frame(tester, brightness, 1);
         final GlobalKey frame = GlobalKey();
         await withClock(Clock.fixed(_now), () async {
-          await _pumpShell(tester, frame, TrainPlace.training);
+          await _pumpShell(tester, frame, TrainPlace.training, opened);
           unawaited(
             LogOutcomeSheet.show(
               tester.element(find.byType(Homepage)),
               sessionTitle: 'Strength B',
             ),
           );
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 1));
+          await _settle(tester);
           await _shoot(tester, frame, '${theme.id}/sheet-$b');
           await _drain(tester);
         });
@@ -429,10 +441,16 @@ void main() {
         use();
         _frame(tester, brightness, 1);
         final GlobalKey frame = GlobalKey();
+        // The app opens in the saved theme, as startApp has it do: left to
+        // read the choice after the first frame, these frames would show
+        // Paper cross-fading into the theme under the push.
         await tester.pumpWidget(
-          ProviderScope(child: _app(frame, const _Controls())),
+          ProviderScope(
+            overrides: <Override>[opened],
+            child: _app(frame, const _Controls()),
+          ),
         );
-        await tester.pump();
+        await _settle(tester);
         final NavigatorState navigator = tester.state<NavigatorState>(
           find.byType(Navigator),
         );
@@ -485,8 +503,7 @@ void main() {
             ),
           ),
         );
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester);
         await _shoot(tester, frame, '${theme.id}/material-sheet-$b');
         await _drain(tester);
       }, skip: _dir.isEmpty);
@@ -503,8 +520,7 @@ void main() {
             child: _app(frame, const Authenticate()),
           ),
         );
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester);
         await _shoot(tester, frame, '${theme.id}/sign-in-$b');
       }, skip: _dir.isEmpty);
 
@@ -519,10 +535,12 @@ void main() {
           _frame(tester, brightness, scale);
           final GlobalKey frame = GlobalKey();
           await tester.pumpWidget(
-            ProviderScope(child: _app(frame, const AppearanceSettings())),
+            ProviderScope(
+              overrides: <Override>[opened],
+              child: _app(frame, const AppearanceSettings()),
+            ),
           );
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 1));
+          await _settle(tester);
           await _shoot(tester, frame, '${theme.id}/appearance$look-$b');
         }, skip: _dir.isEmpty);
 
@@ -533,10 +551,12 @@ void main() {
           _frame(tester, brightness, scale);
           final GlobalKey frame = GlobalKey();
           await tester.pumpWidget(
-            ProviderScope(child: _app(frame, const _Controls())),
+            ProviderScope(
+              overrides: <Override>[opened],
+              child: _app(frame, const _Controls()),
+            ),
           );
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 1));
+          await _settle(tester);
           await _shoot(tester, frame, '${theme.id}/controls$look-$b');
         }, skip: _dir.isEmpty);
       }
@@ -553,10 +573,12 @@ void main() {
       _frame(tester, shown, 1);
       final GlobalKey frame = GlobalKey();
       await tester.pumpWidget(
-        ProviderScope(child: _app(frame, const _Controls())),
+        ProviderScope(
+          overrides: <Override>[opened],
+          child: _app(frame, const _Controls()),
+        ),
       );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      await _settle(tester);
       final String dir = '${theme.id}/frames-press-${shown.name}';
       final List<TestGesture> down = <TestGesture>[];
       for (int i = 0; i < 90; i++) {
@@ -601,8 +623,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(child: _app(frame, const AppearanceSettings())),
       );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      await _settle(tester);
       final String dir = '${theme.id}/frames-switch-${shown.name}';
       for (int i = 0; i < 150; i++) {
         if (i == 10) {
@@ -626,7 +647,7 @@ void main() {
       await withClock(
         Clock(() => _now.add(fake.now().difference(start))),
         () async {
-          await _pumpShell(tester, frame, TrainPlace.today);
+          await _pumpShell(tester, frame, TrainPlace.today, opened);
           final String dir = '${theme.id}/frames-rest-${shown.name}';
           for (int i = 0; i < 90; i++) {
             await _shoot(tester, frame, '$dir/${'$i'.padLeft(3, '0')}');
