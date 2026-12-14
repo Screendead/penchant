@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/skin_art/abyss/abyss_backdrop.dart';
@@ -87,6 +88,7 @@ class AbyssSkin extends Skin {
     SkinPart.logButton,
     SkinPart.sheet,
     SkinPart.dial,
+    SkinPart.chip,
   };
 
   @override
@@ -133,6 +135,17 @@ class AbyssSkin extends Skin {
   SkinPlaceSwitch get placeSwitch =>
       (BuildContext context, Animation<double> t, Widget child) =>
           _PlaceRise(t: t, child: child);
+
+  // The place left sinks and dims into the deep as the next one rises, a
+  // curtain of plankton lighting across between them.
+  @override
+  SkinPlaceReveal get placeReveal =>
+      (
+        BuildContext context,
+        Animation<double> t,
+        Widget incoming,
+        ui.Image outgoing,
+      ) => _PlaceReveal(t: t, outgoing: outgoing, child: incoming);
 
   static bool _button(SkinPart p) =>
       p == SkinPart.filledButton ||
@@ -197,7 +210,7 @@ class AbyssSkin extends Skin {
                 )
               : s.rrect,
           AbyssPalette.glow,
-          0.1 + 0.32 * beat + 0.3 * p,
+          0.1 + 0.32 * beat + 0.3 * p + 0.6 * _appear(s),
           _scratch,
         );
       case SkinPart.circleButton:
@@ -223,7 +236,7 @@ class AbyssSkin extends Skin {
           AbyssPalette.glow,
           0.42 + 0.15 * beat + 0.3 * p,
         );
-      case SkinPart.placeButton || SkinPart.pill:
+      case SkinPart.placeButton || SkinPart.pill || SkinPart.chip:
         if (s.selected) {
           AbyssChrome.glowOval(
             canvas,
@@ -269,7 +282,15 @@ class AbyssSkin extends Skin {
     final Offset? touch = s.touch;
     switch (s.part) {
       case SkinPart.card || SkinPart.tile:
-        AbyssChrome.rimRun(canvas, s.rrect, s.time, s.seed, press: p);
+        AbyssChrome.rimRun(
+          canvas,
+          s.rrect,
+          s.time,
+          s.seed,
+          press: math.max(p, _appear(s)),
+        );
+      case SkinPart.chip:
+        if (s.selected) AbyssChrome.glowEdge(canvas, s.rrect, 0.55 + 0.35 * p);
       case SkinPart.sheet:
         AbyssChrome.sheetEdge(canvas, s.rect, s.radius, s.time);
       case SkinPart.outlinedButton || SkinPart.trainOutline:
@@ -318,6 +339,16 @@ class AbyssSkin extends Skin {
   }
 
   static final Paint _scratch = Paint();
+
+  // A card's rim catches with a flash the first time it shows.
+  @override
+  Duration appearSpan(SkinPart part) =>
+      part == SkinPart.card || part == SkinPart.tile
+      ? const Duration(milliseconds: 900)
+      : Duration.zero;
+
+  static double _appear(SkinSurface s) =>
+      s.sinceShown.isFinite ? flash(s.sinceShown, decay: 0.3) : 0;
 
   static double _beat(SkinSurface s) =>
       bellBeat(s.time / 5.6 + abyssHash(s.seed, 71));
@@ -487,8 +518,10 @@ class AbyssSkin extends Skin {
 
   // ---- Moments ------------------------------------------------------------
 
-  static Offset _logAt(Size screen) =>
-      AbyssLive.logAt ?? Offset(screen.width / 2, screen.height - 64);
+  static Offset _logAt(Size screen, [SkinOccasionContext? where]) =>
+      where?.origin ??
+      AbyssLive.logAt ??
+      Offset(screen.width / 2, screen.height - 64);
 
   @override
   void onOccasion(SkinOccasion occasion, SkinFx fx) {
@@ -497,7 +530,7 @@ class AbyssSkin extends Skin {
     final Size screen = fx.screen;
     switch (occasion) {
       case SkinOccasion.entrySaved:
-        final Offset origin = _logAt(screen);
+        final Offset origin = _logAt(screen, fx.where);
         AbyssLive.pulse(origin, strength: 1.4);
         for (int i = 0; i < 80; i++) {
           final double a =
@@ -561,21 +594,35 @@ class AbyssSkin extends Skin {
   }
 
   @override
-  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
-    SkinOccasion.launch => const _LightsOn(),
-    SkinOccasion.themeChosen => const _Flood(),
-    SkinOccasion.entrySaved => const _BloomFlash(),
-  };
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      switch (occasion) {
+        SkinOccasion.launch => const _LightsOn(),
+        SkinOccasion.themeChosen => const _Flood(),
+        SkinOccasion.entrySaved => _BloomFlash(where.origin ?? AbyssLive.logAt),
+      };
 
   // ---- The Day Dial -------------------------------------------------------
 
   static final AbyssDialRim _rim = AbyssDialRim();
 
-  // The rim as a siphonophore, held at one moment: the engine paints the
-  // dial once, not on a clock.
+  // The rim as a siphonophore: crests of light chase round it while the dial
+  // is on screen; held at one moment under reduce motion.
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) =>
-      _rim.paint(canvas, disc.center, disc.width / 2 + 6, t: 7.3);
+  bool get animatesDial => true;
+
+  @override
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) => _rim.paint(
+    canvas,
+    disc.center,
+    disc.width / 2 + 6,
+    t: still ? 7.3 : 7.3 + time,
+  );
 }
 
 // ---- Layers -----------------------------------------------------------------
@@ -726,6 +773,76 @@ class _SweepPainter extends CustomPainter {
   bool shouldRepaint(_SweepPainter old) => old.p != p;
 }
 
+class _PlaceReveal extends AnimatedWidget {
+  const _PlaceReveal({
+    required Animation<double> t,
+    required this.outgoing,
+    required this.child,
+  }) : super(listenable: t);
+
+  final ui.Image outgoing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double p = (listenable as Animation<double>).value;
+    if (p >= 1) return child;
+    final Size size = MediaQuery.sizeOf(context);
+    final AbyssScreenPose q = AbyssTransitions.placeNew(p, size, 1);
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        IgnorePointer(
+          child: CustomPaint(painter: _OutgoingPainter(outgoing, p)),
+        ),
+        Transform.translate(
+          offset: Offset(q.dx, q.dy),
+          child: Opacity(opacity: q.opacity.clamp(0, 1), child: child),
+        ),
+        IgnorePointer(child: CustomPaint(painter: _SweepPainter(p))),
+      ],
+    );
+  }
+}
+
+class _OutgoingPainter extends CustomPainter {
+  _OutgoingPainter(this.image, this.p);
+
+  final ui.Image image;
+  final double p;
+  static final Paint _paint = Paint()..filterQuality = FilterQuality.low;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final AbyssScreenPose q = AbyssTransitions.placeOld(p, size, 1);
+    if (q.opacity <= 0) return;
+    canvas.save();
+    canvas.translate(size.width / 2 + q.dx, size.height / 2 + q.dy);
+    canvas.scale(q.scale);
+    canvas.translate(-size.width / 2, -size.height / 2);
+    _paint.color = Color.fromRGBO(0, 0, 0, q.opacity.clamp(0, 1));
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Offset.zero & size,
+      _paint,
+    );
+    // The deep closing over it, only where it is.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..color = const Color(
+          0xFF010812,
+        ).withValues(alpha: (q.dim * q.opacity).clamp(0, 1)),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_OutgoingPainter old) =>
+      old.p != p || !identical(old.image, image);
+}
+
 // ---- Overlays ---------------------------------------------------------------
 
 // Launch: dark, then the lights come on one by one: the dial, the cards, the
@@ -808,7 +925,9 @@ class _Flood extends SkinOverlay {
 // An entry saved: a flash and two rings of light leave the Log button as the
 // bloom (particles) bursts from it.
 class _BloomFlash extends SkinOverlay {
-  const _BloomFlash();
+  const _BloomFlash(this.origin);
+
+  final Offset? origin;
 
   @override
   Duration get duration => const Duration(milliseconds: 900);
@@ -817,7 +936,7 @@ class _BloomFlash extends SkinOverlay {
   void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
       AbyssBloom.paintFlash(
         canvas,
-        AbyssLive.logAt ?? Offset(size.width / 2, size.height - 64),
+        origin ?? Offset(size.width / 2, size.height - 64),
         t * 0.9,
       );
 }
