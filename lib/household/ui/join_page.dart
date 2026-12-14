@@ -170,7 +170,7 @@ class _JoinPageState extends ConsumerState<JoinPage> {
             textCapitalization: TextCapitalization.characters,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _continue(),
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: DialFonts.mono,
               fontFeatures: DialFonts.tabular,
               fontSize: 20,

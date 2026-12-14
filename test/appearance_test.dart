@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/appearance_settings.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:tracker/main.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/appearance_provider.dart';
@@ -41,6 +42,44 @@ Widget _settingsApp({FakeExportShare? share}) => ProviderScope(
 );
 
 void main() {
+  test(
+    'a saved theme is read back; one this build does not know is Paper',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        ThemeChoice.key: 'midwinter',
+      });
+      final ProviderContainer container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(themeChoiceProvider), PenchantTheme.paper);
+      await pumpEventQueue();
+      expect(container.read(themeChoiceProvider), PenchantTheme.midwinter);
+      expect(await readThemeChoice(), PenchantTheme.midwinter);
+
+      await container
+          .read(themeChoiceProvider.notifier)
+          .choose(PenchantTheme.ink);
+      expect(
+        (await SharedPreferences.getInstance()).getString(ThemeChoice.key),
+        'ink',
+      );
+
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        ThemeChoice.key: 'aurora',
+      });
+      expect(await readThemeChoice(), PenchantTheme.paper);
+    },
+  );
+
+  test('a theme read before the first frame is used at once', () {
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        savedThemeProvider.overrideWithValue(PenchantTheme.midwinter),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(themeChoiceProvider), PenchantTheme.midwinter);
+  });
+
   test(
     'a saved choice is read back; anything else matches the system',
     () async {

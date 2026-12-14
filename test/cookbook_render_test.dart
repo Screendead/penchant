@@ -1,8 +1,9 @@
 // Renders the cookbook, a recipe of it, the empty book and the week's meals
 // with the way in to PNGs on invented data, 390x844 in light, dark and at
-// twice the text size, and at full height where they scroll. Skipped unless
+// twice the text size, and at full height where they scroll, in the theme
+// THEME names (Paper by default) under main.dart's SkinHost. Skipped unless
 // a directory is given:
-//   flutter test test/cookbook_render_test.dart --dart-define=RENDER_DIR=<dir>
+//   flutter test test/cookbook_render_test.dart --dart-define=RENDER_DIR=<dir> [--dart-define=THEME=lava]
 @Tags(<String>['render'])
 library;
 
@@ -19,6 +20,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/themes.dart';
+import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -43,8 +47,12 @@ import 'kitchen_fixtures.dart' show kitchenCoach, kitchenItems;
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
+final PenchantTheme _theme = PenchantTheme.byId(
+  const String.fromEnvironment('THEME'),
+);
 
 List<Override> _overrides({List<LoggedMealPlan>? plans}) => <Override>[
+  savedThemeProvider.overrideWithValue(_theme),
   userProvider.overrideWith(
     (ref) => Stream<FakeUser>.value(FakeUser(cookbookSelf)),
   ),
@@ -145,8 +153,10 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, _theme),
+                  darkTheme: appTheme(Brightness.dark, _theme),
+                  builder: (BuildContext context, Widget? child) =>
+                      SkinHost(child: child!),
                   home: scene.value.build(),
                 ),
               ),

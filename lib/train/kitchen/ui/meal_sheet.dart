@@ -315,7 +315,7 @@ class RecipeSteps extends StatelessWidget {
                     '${n + 1}',
                     style: DialTypeScale.label.copyWith(
                       color: sun.ink,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: DialFonts.weight(FontWeight.w800),
                     ),
                   ),
                 ),

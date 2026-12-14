@@ -7,7 +7,7 @@ import 'package:tracker/widgets/native_auth_field.dart';
 // The pieces of the sign-in screen: pill fields with a leading glyph, the
 // error pill, the password checklist and the full-width primary button.
 
-const TextStyle _fieldText = TextStyle(
+TextStyle get _fieldText => TextStyle(
   fontFamily: DialFonts.text,
   fontWeight: FontWeight.w500,
   fontSize: 15.5,
@@ -348,7 +348,7 @@ class AuthPrimaryButton extends StatelessWidget {
         onPressed: busy ? () {} : onPressed,
         style: ElevatedButton.styleFrom(
           minimumSize: const Size.fromHeight(54),
-          textStyle: const TextStyle(
+          textStyle: TextStyle(
             fontFamily: DialFonts.text,
             fontWeight: FontWeight.w600,
             fontSize: 16,

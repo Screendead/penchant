@@ -8,6 +8,8 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/widgets/amount_fields.dart';
 import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/one_event/one_event.dart';
@@ -162,6 +164,7 @@ class _RecordNewActivityDialogState
           abv: strength?.unit.alcohol == true ? own : null,
           caffeineMg: strength?.unit.alcohol == false ? own : null,
         );
+    SkinHost.mark(context, SkinOccasion.entrySaved);
     final bool synced;
 
     try {

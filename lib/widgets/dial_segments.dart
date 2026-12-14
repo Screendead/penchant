@@ -123,13 +123,17 @@ class _SegmentState extends State<_Segment> {
                   ),
                 )
               : null,
+          // At large text a label wraps; the padding keeps its lines clear
+          // of the thumb's rounded ends.
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Text(
             widget.label,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: DialFonts.text,
               fontWeight: FontWeight.w600,
               fontSize: 13,
-              height: 1,
+              height: 1.1,
               color: widget.selected ? scheme.onPrimary : colors.muted,
             ),
           ),
