@@ -429,7 +429,7 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
           autocorrect: false,
           enableSuggestions: false,
           textCapitalization: TextCapitalization.characters,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: DialFonts.mono,
             fontFeatures: DialFonts.tabular,
             fontSize: 22,
@@ -583,7 +583,7 @@ class _RecoveryKeyEntryPageState extends ConsumerState<RecoveryKeyEntryPage> {
           minLines: 1,
           maxLines: 3,
           textCapitalization: TextCapitalization.characters,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: DialFonts.mono,
             fontFeatures: DialFonts.tabular,
             fontSize: 20,
