@@ -47,6 +47,7 @@ class BlueprintSkin extends Skin {
     SkinPart.sheet,
     SkinPart.dial,
     SkinPart.chip,
+    SkinPart.pill,
     SkinPart.textButton,
     SkinPart.iconButton,
   };
@@ -230,22 +231,29 @@ class BlueprintSkin extends Skin {
       case SkinPart.trainFilled || SkinPart.trainOutline:
         _fillet(canvas, s, ink, weight: Weight.outline);
         _retraceRound(canvas, s, ink);
-      case SkinPart.card || SkinPart.tile:
+      case SkinPart.card:
+        // Today's session card (tile-round) is the hero: its top edge is a
+        // dimension line. Other cards are details, lettered as such.
+        final bool hero = s.radius == DialRadius.tile;
+        _gridOver(canvas, s, ink);
+        _fillet(
+          canvas,
+          s,
+          ink,
+          weight: 1,
+          dimension: hero ? 'W ${s.rect.width.round()}' : null,
+          caption: hero
+              ? null
+              : 'DET. ${String.fromCharCode(65 + s.seed % 26)}',
+        );
+        _retraceRound(canvas, s, ink);
+      case SkinPart.tile:
+        _gridOver(canvas, s, ink);
         _fillet(canvas, s, ink, weight: 1);
-        // Today's session card is the hero: its width dimensioned above it.
-        if (s.part == SkinPart.card && s.radius == DialRadius.tile) {
-          dimension(
-            canvas,
-            s.rect.topLeft,
-            s.rect.topRight,
-            const Offset(0, -1),
-            8,
-            'W ${s.rect.width.round()}',
-            ink.lineSoft,
-            draw: span(drawn(s), 0.5, 1),
-            size: 7,
-          );
-        }
+        _retraceRound(canvas, s, ink);
+      case SkinPart.chip || SkinPart.pill:
+        _fillet(canvas, s, ink, weight: s.selected ? 1 : Weight.thin);
+        _retraceRound(canvas, s, ink);
       case SkinPart.textButton:
         paintBlueprintRetrace(
           canvas,
@@ -255,9 +263,8 @@ class BlueprintSkin extends Skin {
           ink,
           touch: s.touch,
         );
-      case SkinPart.chip:
-        _fillet(canvas, s, ink, weight: s.selected ? 1 : Weight.thin);
       case SkinPart.sheet:
+        _gridOver(canvas, s, ink);
         _sheetHead(canvas, s, ink);
       case SkinPart.circleButton:
         _hole(canvas, s, ink);
@@ -302,6 +309,10 @@ class BlueprintSkin extends Skin {
     final bool round =
         press.part == SkinPart.circleButton || press.part == SkinPart.logButton;
     double d(int i) => 0.035 * hash01(press.seed, i);
+    // In the bar the guides would cross the title block and the page: a
+    // place or the Log button marks its corners and nothing more.
+    final bool inBar =
+        press.part == SkinPart.placeButton || press.part == SkinPart.logButton;
     void guide(int i, Offset from, Offset to) => fx.emit(
       kind: _guide,
       at: from,
@@ -312,14 +323,16 @@ class BlueprintSkin extends Skin {
       delay: d(i),
     );
     // Each edge's line carried on both ways to the window's edge.
-    guide(0, Offset(r.left, r.top), Offset(0, r.top));
-    guide(1, Offset(r.right, r.top), Offset(screen.width, r.top));
-    guide(2, Offset(r.left, r.bottom), Offset(0, r.bottom));
-    guide(3, Offset(r.right, r.bottom), Offset(screen.width, r.bottom));
-    guide(4, Offset(r.left, r.top), Offset(r.left, 0));
-    guide(5, Offset(r.left, r.bottom), Offset(r.left, screen.height));
-    guide(6, Offset(r.right, r.top), Offset(r.right, 0));
-    guide(7, Offset(r.right, r.bottom), Offset(r.right, screen.height));
+    if (!inBar) {
+      guide(0, Offset(r.left, r.top), Offset(0, r.top));
+      guide(1, Offset(r.right, r.top), Offset(screen.width, r.top));
+      guide(2, Offset(r.left, r.bottom), Offset(0, r.bottom));
+      guide(3, Offset(r.right, r.bottom), Offset(screen.width, r.bottom));
+      guide(4, Offset(r.left, r.top), Offset(r.left, 0));
+      guide(5, Offset(r.left, r.bottom), Offset(r.left, screen.height));
+      guide(6, Offset(r.right, r.top), Offset(r.right, 0));
+      guide(7, Offset(r.right, r.bottom), Offset(r.right, screen.height));
+    }
     for (int i = 0; i < 4; i++) {
       final Offset at = round
           ? switch (i) {
@@ -337,6 +350,7 @@ class BlueprintSkin extends Skin {
         delay: 0.02 * i,
       );
     }
+    if (inBar) return;
     // The touch's reading, in the margin on the top guide.
     fx.emit(
       kind: _crosshair,
@@ -380,7 +394,7 @@ class BlueprintSkin extends Skin {
     switch (occasion) {
       case SkinOccasion.entrySaved:
         fx.haptic(SkinHaptic.medium);
-      case SkinOccasion.themeChosen:
+      case SkinOccasion.themeChosen || SkinOccasion.launch:
         // The eraser's paper is rastered now, not on the first page pushed.
         blueprintPaperShader(
           fx.screen,
@@ -392,7 +406,6 @@ class BlueprintSkin extends Skin {
                   ?.devicePixelRatio ??
               2,
         );
-      case SkinOccasion.launch:
     }
   }
 
@@ -400,7 +413,7 @@ class BlueprintSkin extends Skin {
   SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
       switch (occasion) {
         SkinOccasion.launch => null,
-        SkinOccasion.themeChosen => const _PlotterOver(),
+        SkinOccasion.themeChosen => _PlotterOver(_today('.')),
         SkinOccasion.entrySaved => _StampOver(
           _stampDate(),
           where.logButton ??
@@ -410,7 +423,8 @@ class BlueprintSkin extends Skin {
         ),
       };
 
-  // The rim as a protractor: a degree scale round the outside of the dial.
+  // The rim as a protractor graduated in the day's hours, so it agrees
+  // with the dial's own 00, 06, 12 and 18.
   @override
   void paintDial(
     Canvas canvas,
@@ -421,7 +435,14 @@ class BlueprintSkin extends Skin {
   }) {
     final BlueprintInk ink = _ink(palette);
     final double r = disc.width / 2;
-    paintBlueprintProtractor(canvas, disc.center, r, ink, quarters: false);
+    paintBlueprintProtractor(
+      canvas,
+      disc.center,
+      r,
+      ink,
+      quarters: false,
+      hours: true,
+    );
   }
 }
 
@@ -453,14 +474,34 @@ String _stampDate() {
 // The app's rounded shape, drafted: its outline round, and each straight edge
 // carried on thin through the corner it would have met, past it. As it
 // first appears the pen runs round the outline, then flicks the corners out.
+// A [caption] is lettered into a break in the top edge near its left; a
+// [dimension] makes the top edge a dimension line, lettered in its middle.
 void _fillet(
   Canvas canvas,
   SkinSurface s,
   BlueprintInk ink, {
   required double weight,
+  String? caption,
+  String? dimension,
 }) {
   if (s.clipped) return;
   final double d = BlueprintSkin.drawn(s);
+  final Rect r = s.rect;
+  final double k = math.min(s.radius, r.shortestSide / 2);
+  final String? text = dimension ?? caption;
+  final TextPainter? tp = text == null
+      ? null
+      : annotation(text, ink.lineSoft, size: 7);
+  final double letter = span(d, 0.6, 1);
+  canvas.save();
+  Rect? gap;
+  if (tp != null) {
+    final double x = dimension != null
+        ? r.center.dx - tp.width / 2
+        : r.left + k + 6;
+    gap = Rect.fromLTRB(x - 4, r.top - 4, x + tp.width + 4, r.top + 4);
+    canvas.clipRect(gap, clipOp: ui.ClipOp.difference);
+  }
   final Color col = s.disabled ? ink.hidden : ink.line;
   final Paint outline = strokePaint(col.withValues(alpha: 0.9), weight);
   final double run = span(d, 0, 0.8);
@@ -471,21 +512,88 @@ void _fillet(
     final ui.PathMetric m = (Path()..addRRect(s.rrect)).computeMetrics().first;
     canvas.drawPath(m.extractPath(0, m.length * run), outline);
   }
+  canvas.restore();
+  if (tp != null && gap != null && letter > 0) {
+    label(
+      canvas,
+      text!,
+      ink.lineSoft,
+      Offset(gap.center.dx, r.top),
+      opacity: letter,
+      size: 7,
+    );
+    if (dimension != null) {
+      // Arrows at the ends of the edge's straight run, ticks at its corners.
+      final Color a = ink.lineSoft.withValues(alpha: letter);
+      arrowhead(
+        canvas,
+        Offset(r.left + k, r.top),
+        const Offset(-1, 0),
+        a,
+        length: 5,
+        width: 1.6,
+      );
+      arrowhead(
+        canvas,
+        Offset(r.right - k, r.top),
+        const Offset(1, 0),
+        a,
+        length: 5,
+        width: 1.6,
+      );
+      final Paint t = strokePaint(a, Weight.thin);
+      canvas.drawLine(Offset(r.left, r.top - 5), Offset(r.left, r.top + 3), t);
+      canvas.drawLine(
+        Offset(r.right, r.top - 5),
+        Offset(r.right, r.top + 3),
+        t,
+      );
+    }
+  }
   final double ext = span(d, 0.7, 1);
   if (ext <= 0) return;
-  final Paint thin = strokePaint(
-    ink.lineSoft.withValues(alpha: 0.75),
-    Weight.hair,
-  );
-  final Rect r = s.rect;
-  final double k = math.min(s.radius, r.shortestSide / 2);
+  final Paint thin = strokePaint(ink.lineSoft, Weight.thin);
   for (int i = 0; i < 4; i++) {
     final Offset a = corner(r, i), b = corner(r, i + 1);
     final Offset u = (b - a) / (b - a).distance;
-    final Offset fromA = a + u * k, fromB = b - u * k;
-    line(canvas, fromA, a - u * overshoot(s.seed, i * 2), thin, ext);
-    line(canvas, fromB, b + u * overshoot(s.seed, i * 2 + 1), thin, ext);
+    line(canvas, a + u * k, a - u * overshoot(s.seed, i * 2), thin, ext);
+    line(canvas, b - u * k, b + u * overshoot(s.seed, i * 2 + 1), thin, ext);
   }
+}
+
+// The paper's grid carried across a card or a sheet, faintly, so it reads
+// as a part of the drawing rather than a panel laid on it.
+void _gridOver(Canvas canvas, SkinSurface s, BlueprintInk ink) {
+  if (s.clipped) return;
+  final Rect r = s.rect;
+  canvas.save();
+  canvas.clipRRect(s.rrect);
+  final Paint minor = strokePaint(
+    ink.gridMinor.withValues(alpha: ink.gridMinor.a * 0.5),
+    Weight.hair,
+  );
+  final Paint major = strokePaint(
+    ink.gridMajor.withValues(alpha: ink.gridMajor.a * 0.5),
+    Weight.hair,
+  );
+  const double step = blueprintGridMinor;
+  int i = 0;
+  for (double x = r.left + step; x < r.right; x += step, i++) {
+    canvas.drawLine(
+      Offset(x, r.top),
+      Offset(x, r.bottom),
+      (i + 1) % blueprintGridMajorEvery == 0 ? major : minor,
+    );
+  }
+  i = 0;
+  for (double y = r.top + step; y < r.bottom; y += step, i++) {
+    canvas.drawLine(
+      Offset(r.left, y),
+      Offset(r.right, y),
+      (i + 1) % blueprintGridMajorEvery == 0 ? major : minor,
+    );
+  }
+  canvas.restore();
 }
 
 // A filled pill's oblique side, hatched, under it.
@@ -942,30 +1050,33 @@ class _TSquarePainter extends CustomPainter {
       old.t != t || old.palette != palette || old.outgoing != outgoing;
 }
 
-// A theme picked: the plotter lays a fresh sheet down over the window row by
-// row, the theme changes under it, and the plotter then draws the new
-// screen in, row by row, taking the sheet up behind it.
+// A theme picked: the plotter lays a fresh drawing sheet (border, zones, title
+// block) over the window row by row, the theme changes under it, and the
+// plotter then draws the new screen in, row by row, taking the sheet up.
 class _PlotterOver extends SkinOverlay {
-  const _PlotterOver();
+  const _PlotterOver(this.date);
+
+  final String date;
 
   @override
-  Duration get duration => const Duration(milliseconds: 2000);
+  Duration get duration => const Duration(milliseconds: 1600);
 
+  // The sheet is down and the theme changes under it at 0.45.
   @override
-  Duration get swapAfter => const Duration(milliseconds: 1000);
+  Duration get swapAfter => const Duration(milliseconds: 720);
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
     final BlueprintInk ink = _ink(palette);
-    final bool laying = t < 0.5;
-    final double run = laying ? t / 0.5 : (t - 0.5) / 0.5;
+    final bool laying = t < 0.45;
+    final double run = laying ? t / 0.45 : (t - 0.45) / 0.55;
     canvas.save();
     if (laying) {
       clipBlueprintPlotted(canvas, size, run);
     } else {
       clipBlueprintUnplotted(canvas, size, run);
     }
-    canvas.drawPicture(blueprintBackdropPicture(size, ink));
+    canvas.drawPicture(blueprintCoverSheet(size, ink, date));
     canvas.restore();
     paintBlueprintPlotter(canvas, size, run, ink);
   }
