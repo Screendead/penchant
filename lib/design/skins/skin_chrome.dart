@@ -770,8 +770,30 @@ class SkinRouteGround extends StatefulWidget {
 }
 
 class _SkinRouteGroundState extends State<SkinRouteGround> {
-  // SkinPlaceTransition takes the backdrop's picture from here.
-  final GlobalKey _backdrop = GlobalKey();
+  // The shell's places stand on a ground and backdrop of their own (the
+  // picture a place reveal is given has to be whole), and the bar and the
+  // rail beside them are opaque: this route's backdrop would then be
+  // painted on every frame with none of it seen, so it stands down. It is
+  // told after the frame, since the places build under this.
+  int _covers = 0;
+  bool _covered = false;
+
+  void _cover() {
+    _covers++;
+    _settle();
+  }
+
+  void _uncover() {
+    _covers--;
+    _settle();
+  }
+
+  void _settle() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _covered != _covers > 0) {
+      setState(() => _covered = _covers > 0);
+    }
+  });
+
   ThemeData? _from;
   ThemeData? _clear;
 
@@ -793,7 +815,9 @@ class _SkinRouteGroundState extends State<SkinRouteGround> {
       fit: StackFit.passthrough,
       children: <Widget>[
         Positioned.fill(child: ColoredBox(color: theme.colorScheme.surface)),
-        Positioned.fill(child: SkinBackdrop(key: _backdrop)),
+        Positioned.fill(
+          child: _covered ? const SizedBox.shrink() : const SkinBackdrop(),
+        ),
         Theme(data: _clear!, child: widget.child),
       ],
     );
@@ -844,62 +868,39 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
       ..forward(from: 0);
   }
 
-  // The place being left, as it was last painted: the theme's ground, the
-  // route's backdrop where the places lie over it, and the places. The
-  // places have no ground of their own (a second backdrop under them would
-  // be painted every frame, hidden), so the picture is put together here,
-  // once a switch: it is whole, with nothing of the arriving place showing
-  // through, and usable in the frame it is taken.
+  // The place being left, as it was last painted. Under a skin that reveals,
+  // the places stand on a ground of their own inside the boundary (build),
+  // so this one picture is whole: nothing of the arriving place shows
+  // through it, and it is one snapshot, usable in the frame it is taken.
   ui.Image? _snapshot() {
     final RenderObject? box = _boundary.currentContext?.findRenderObject();
     if (box is! RenderRepaintBoundary || !box.hasSize) return null;
-    // A layer still holds the last frame even where this frame has already
-    // marked it for repainting, as anything animating in it does;
+    // The layer still holds the last frame even where this frame has already
+    // marked the place for repainting, as anything animating in it does;
     // RenderRepaintBoundary.toImageSync would refuse then.
     // ignore: invalid_use_of_protected_member
-    final ContainerLayer? places = box.layer;
-    if (places is! OffsetLayer) return null;
-    final double ratio = MediaQuery.devicePixelRatioOf(context);
-    final Rect area = Offset.zero & box.size;
-    final ui.PictureRecorder recorder = ui.PictureRecorder();
-    final Canvas canvas = Canvas(recorder)
-      ..scale(ratio)
-      ..drawColor(Theme.of(context).colorScheme.surface, BlendMode.src);
-    void draw(OffsetLayer layer, Rect from) {
-      final ui.Image image = layer.toImageSync(from, pixelRatio: ratio);
-      canvas.drawImageRect(
-        image,
-        Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-        area,
-        Paint(),
-      );
-      image.dispose();
-    }
-
-    final RenderObject? ground = context
-        .findAncestorStateOfType<_SkinRouteGroundState>()
-        ?._backdrop
-        .currentContext
-        ?.findRenderObject();
-    if (ground is RenderRepaintBoundary && ground.hasSize) {
-      // ignore: invalid_use_of_protected_member
-      final ContainerLayer? backdrop = ground.layer;
-      if (backdrop is OffsetLayer) {
-        draw(
-          backdrop,
-          (box.localToGlobal(Offset.zero) - ground.localToGlobal(Offset.zero)) &
-              box.size,
-        );
-      }
-    }
-    draw(places, area);
-    final ui.Picture picture = recorder.endRecording();
-    final ui.Image whole = picture.toImageSync(
-      (box.size.width * ratio).ceil(),
-      (box.size.height * ratio).ceil(),
+    final ContainerLayer? layer = box.layer;
+    if (layer is! OffsetLayer) return null;
+    return layer.toImageSync(
+      Offset.zero & box.size,
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
     );
-    picture.dispose();
-    return whole;
+  }
+
+  // The route whose backdrop these places' own ground hides.
+  _SkinRouteGroundState? _over;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final Skin skin = Skin.of(context);
+    final _SkinRouteGroundState? ground =
+        skin.placeReveal != null && skin.backdrop != null
+        ? context.findAncestorStateOfType<_SkinRouteGroundState>()
+        : null;
+    if (identical(ground, _over)) return;
+    _over?._uncover();
+    _over = ground?.._cover();
   }
 
   void _done(AnimationStatus status) {
@@ -911,6 +912,7 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
 
   @override
   void dispose() {
+    _over?._uncover();
     _run?.dispose();
     _outgoing?.dispose();
     super.dispose();
@@ -922,7 +924,17 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
     final SkinPlaceReveal? reveal = skin.placeReveal;
     Widget child = KeyedSubtree(key: _child, child: widget.child);
     if (reveal != null) {
-      child = RepaintBoundary(key: _boundary, child: child);
+      child = RepaintBoundary(
+        key: _boundary,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ColoredBox(color: Theme.of(context).colorScheme.surface),
+            const SkinBackdrop(),
+            child,
+          ],
+        ),
+      );
     }
     final AnimationController? run = _run;
     if (run == null) return child;

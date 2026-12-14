@@ -1237,9 +1237,8 @@ class _SkinBackdropState extends State<SkinBackdrop> {
     final SkinTheme? theme = SkinTheme.maybeOf(context);
     final SkinLayer? layer = theme?.skin.backdrop;
     if (theme == null || layer == null) return const SizedBox.shrink();
-    // The boundary outermost: SkinPlaceTransition takes its picture.
-    return RepaintBoundary(
-      child: IgnorePointer(
+    return IgnorePointer(
+      child: RepaintBoundary(
         child: CustomPaint(
           size: Size.infinite,
           painter: SkinLayerPainter(

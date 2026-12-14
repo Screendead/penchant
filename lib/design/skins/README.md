@@ -136,9 +136,9 @@ class LavaSkin extends Skin {
   anything on screen asks for (`SkinLayer.fps`, `ambientFps`, `dialFps`), and each thing repaints at its own.
 - **The backdrop is under every page, once.** A skin with one has its page transitions wrapped
   (`SkinPageTransitions`): each route gets an opaque ground, the backdrop, then the page with its `Scaffold` and app bar
-  made clear. It moves only for the route on top. A page that paints its own opaque ground hides it. The shell's places
-  have no backdrop of their own: the picture a `placeReveal` is given is put together from the route's when a switch
-  starts.
+  made clear. It moves only for the route on top. A page that paints its own opaque ground hides it. Under a skin with
+  a `placeReveal` the shell's places stand on a ground and backdrop of their own, the size of the places (above the
+  bar), so the picture the reveal is given is whole; the route's backdrop, all of it then hidden, is not mounted.
 - **Still paint is an image.** A layer that is not animated, and an animated layer's `paintStatic`, is drawn once for
   each size into an image the host keeps (`SkinBake`), and that image is what each frame shows. Under reduce motion an
   animated layer's `paint` is drawn at time 0 over its baked `paintStatic`.
