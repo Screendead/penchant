@@ -22,6 +22,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/homepage.dart';
@@ -799,112 +801,117 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
       snap: true,
       builder: (BuildContext context, ScrollController scroll) {
         // The sheet's edge is its 1 px rim, and in light shadow-sheet.
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(DialRadius.sheet),
-            ),
-            boxShadow: DialShadows.sheet(Theme.of(context).brightness),
-          ),
-          child: Material(
-            color: scheme.surfaceContainerLow,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
+        return SkinChrome(
+          part: SkinPart.sheet,
+          radius: DialRadius.sheet,
+          interactive: false,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(DialRadius.sheet),
               ),
-              side: BorderSide(color: colors.line),
+              boxShadow: DialShadows.sheet(Theme.of(context).brightness),
             ),
-            child: CallbackShortcuts(
-              bindings: <ShortcutActivator, VoidCallback>{
-                const SingleActivator(LogicalKeyboardKey.escape): _close,
-              },
-              child: Focus(
-                focusNode: _sheetFocus,
-                child: SingleChildScrollView(
-                  controller: scroll,
-                  child: Stack(
-                    children: <Widget>[
-                      ListenableBuilder(
-                        listenable: controller,
-                        builder: (BuildContext context, Widget? child) {
-                          final double p = TrendsSheet.openness(
-                            controller,
-                            widget.minSize,
-                          );
-                          // Built only once the sheet moves off its peek.
-                          if (p <= 0) {
-                            return SizedBox(height: peek);
-                          }
-                          final bool open = p > 0.9;
-                          return Opacity(
-                            opacity: ((p - 0.25) / 0.6).clamp(0.0, 1.0),
-                            child: IgnorePointer(
-                              ignoring: !open,
-                              child: ExcludeFocus(
-                                excluding: !open,
-                                child: ExcludeSemantics(
-                                  excluding: !open,
-                                  child: child,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            DialSpace.gutter,
-                            DialSpace.xl,
-                            DialSpace.gutter,
-                            DialSpace.xl + bottomInset,
-                          ),
-                          child: AnimatedSwitcher(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? DialMotion.reducedFade
-                                : DialMotion.containerTransform,
-                            switchInCurve: DialMotion.travel,
-                            switchOutCurve: DialMotion.travel,
-                            transitionBuilder: _dayTransition,
-                            child: content(),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: peek,
-                        child: ListenableBuilder(
+            child: Material(
+              color: scheme.surfaceContainerLow,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(DialRadius.sheet),
+                ),
+                side: BorderSide(color: colors.line),
+              ),
+              child: CallbackShortcuts(
+                bindings: <ShortcutActivator, VoidCallback>{
+                  const SingleActivator(LogicalKeyboardKey.escape): _close,
+                },
+                child: Focus(
+                  focusNode: _sheetFocus,
+                  child: SingleChildScrollView(
+                    controller: scroll,
+                    child: Stack(
+                      children: <Widget>[
+                        ListenableBuilder(
                           listenable: controller,
                           builder: (BuildContext context, Widget? child) {
                             final double p = TrendsSheet.openness(
                               controller,
                               widget.minSize,
                             );
-                            return IgnorePointer(
-                              child: ExcludeSemantics(
-                                child: Opacity(
-                                  opacity: (1 - p * 3).clamp(0.0, 1.0),
-                                  child: child,
+                            // Built only once the sheet moves off its peek.
+                            if (p <= 0) {
+                              return SizedBox(height: peek);
+                            }
+                            final bool open = p > 0.9;
+                            return Opacity(
+                              opacity: ((p - 0.25) / 0.6).clamp(0.0, 1.0),
+                              child: IgnorePointer(
+                                ignoring: !open,
+                                child: ExcludeFocus(
+                                  excluding: !open,
+                                  child: ExcludeSemantics(
+                                    excluding: !open,
+                                    child: child,
+                                  ),
                                 ),
                               ),
                             );
                           },
-                          child: _Peek(
-                            vice: vice,
-                            mark: mark,
-                            range: shown,
-                            totals: series?.totals,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              DialSpace.gutter,
+                              DialSpace.xl,
+                              DialSpace.gutter,
+                              DialSpace.xl + bottomInset,
+                            ),
+                            child: AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? DialMotion.reducedFade
+                                  : DialMotion.containerTransform,
+                              switchInCurve: DialMotion.travel,
+                              switchOutCurve: DialMotion.travel,
+                              transitionBuilder: _dayTransition,
+                              child: content(),
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        top: DialSpace.xs,
-                        left: 0,
-                        right: 0,
-                        child: const Center(child: _Handle()),
-                      ),
-                    ],
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: peek,
+                          child: ListenableBuilder(
+                            listenable: controller,
+                            builder: (BuildContext context, Widget? child) {
+                              final double p = TrendsSheet.openness(
+                                controller,
+                                widget.minSize,
+                              );
+                              return IgnorePointer(
+                                child: ExcludeSemantics(
+                                  child: Opacity(
+                                    opacity: (1 - p * 3).clamp(0.0, 1.0),
+                                    child: child,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: _Peek(
+                              vice: vice,
+                              mark: mark,
+                              range: shown,
+                              totals: series?.totals,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: DialSpace.xs,
+                          left: 0,
+                          right: 0,
+                          child: const Center(child: _Handle()),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -974,47 +981,52 @@ class TrendsStrip extends ConsumerWidget {
             ..onEnd = ((DragEndDetails d) => onPulled(d.primaryVelocity ?? 0)),
         ),
       },
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: colors.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: MergeSemantics(
-          child: Semantics(
-            label: TrendsSheet.peekLabel(
-              vice,
-              range.days,
-              totals == null ? null : _perDay(range, totals),
-            ),
-            hint: TrendsSheet.openHint,
-            child: TextButton(
-              focusNode: focusNode,
-              onPressed: onOpen,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: radius),
+      child: SkinChrome(
+        part: SkinPart.strip,
+        radius: DialRadius.sheet,
+        onTap: true,
+        child: Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: colors.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: MergeSemantics(
+            child: Semantics(
+              label: TrendsSheet.peekLabel(
+                vice,
+                range.days,
+                totals == null ? null : _perDay(range, totals),
               ),
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  height: TrendsSheet.peekHeight(context),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: <Widget>[
-                      _Peek(
-                        vice: vice,
-                        mark: marks[vice.id] ?? const HabitMark(0),
-                        range: range,
-                        totals: totals,
-                      ),
-                      const Positioned(
-                        top: DialSpace.xs,
-                        left: 0,
-                        right: 0,
-                        child: Center(child: _Handle()),
-                      ),
-                    ],
+              hint: TrendsSheet.openHint,
+              child: TextButton(
+                focusNode: focusNode,
+                onPressed: onOpen,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(borderRadius: radius),
+                ),
+                child: ExcludeSemantics(
+                  child: SizedBox(
+                    height: TrendsSheet.peekHeight(context),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: <Widget>[
+                        _Peek(
+                          vice: vice,
+                          mark: marks[vice.id] ?? const HabitMark(0),
+                          range: range,
+                          totals: totals,
+                        ),
+                        const Positioned(
+                          top: DialSpace.xs,
+                          left: 0,
+                          right: 0,
+                          child: Center(child: _Handle()),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1949,32 +1961,37 @@ class _StatTile extends StatelessWidget {
     );
 
     return MergeSemantics(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface2,
-          borderRadius: BorderRadius.circular(DialRadius.tile),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(label, style: small),
-              const SizedBox(height: 5),
-              Text.rich(
-                TextSpan(
-                  children: <InlineSpan>[
-                    TextSpan(
-                      text: value,
-                      style: type.monoL.copyWith(fontSize: 21),
-                    ),
-                    if (unit != null) TextSpan(text: ' $unit', style: small),
-                  ],
+      child: SkinChrome(
+        part: SkinPart.tile,
+        radius: DialRadius.tile,
+        onTap: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface2,
+            borderRadius: BorderRadius.circular(DialRadius.tile),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(label, style: small),
+                const SizedBox(height: 5),
+                Text.rich(
+                  TextSpan(
+                    children: <InlineSpan>[
+                      TextSpan(
+                        text: value,
+                        style: type.monoL.copyWith(fontSize: 21),
+                      ),
+                      if (unit != null) TextSpan(text: ' $unit', style: small),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(detail, style: small),
-            ],
+                const SizedBox(height: 3),
+                Text(detail, style: small),
+              ],
+            ),
           ),
         ),
       ),
@@ -2076,47 +2093,52 @@ class _WhenCard extends StatelessWidget {
     final bool empty = profile.total == 0;
 
     return MergeSemantics(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface2,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: <Widget>[
-              HourRing(hours: profile.hours, mark: mark),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      empty
-                          ? TrendsSheet.whenEmptyTitle
-                          : TrendsSheet.whenTitle(
-                              profile,
-                              alwaysUse24HourFormat:
-                                  MediaQuery.alwaysUse24HourFormatOf(context),
-                            ),
-                      style: DialTypeScale.label.copyWith(
-                        fontSize: 14,
-                        color: theme.colorScheme.onSurface,
+      child: SkinChrome(
+        part: SkinPart.card,
+        radius: 22,
+        onTap: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface2,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: <Widget>[
+                HourRing(hours: profile.hours, mark: mark),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        empty
+                            ? TrendsSheet.whenEmptyTitle
+                            : TrendsSheet.whenTitle(
+                                profile,
+                                alwaysUse24HourFormat:
+                                    MediaQuery.alwaysUse24HourFormatOf(context),
+                              ),
+                        style: DialTypeScale.label.copyWith(
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      empty
-                          ? TrendsSheet.whenEmptyBody
-                          : TrendsSheet.whenBody(vice, range, profile),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.muted,
+                      const SizedBox(height: 4),
+                      Text(
+                        empty
+                            ? TrendsSheet.whenEmptyBody
+                            : TrendsSheet.whenBody(vice, range, profile),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.muted,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2180,31 +2202,38 @@ class _WeekCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
 
     return MergeSemantics(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface2,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                TrendsSheet.weekTitle(week),
-                style: DialTypeScale.label.copyWith(
-                  fontSize: 14,
-                  color: theme.colorScheme.onSurface,
+      child: SkinChrome(
+        part: SkinPart.card,
+        radius: 22,
+        onTap: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface2,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  TrendsSheet.weekTitle(week),
+                  style: DialTypeScale.label.copyWith(
+                    fontSize: 14,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                TrendsSheet.weekBody(vice, range),
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
-              ),
-              const SizedBox(height: DialSpace.s),
-              WeekdayGrid(cells: week.cells, mark: mark),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  TrendsSheet.weekBody(vice, range),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.muted,
+                  ),
+                ),
+                const SizedBox(height: DialSpace.s),
+                WeekdayGrid(cells: week.cells, mark: mark),
+              ],
+            ),
           ),
         ),
       ),
@@ -2234,40 +2263,47 @@ class _TriggerCard extends StatelessWidget {
     final DialColors colors = DialColors.of(context);
     final ThemeData theme = Theme.of(context);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface2,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              TrendsSheet.triggersTitle,
-              style: DialTypeScale.label.copyWith(
-                fontSize: 14,
-                color: theme.colorScheme.onSurface,
+    return SkinChrome(
+      part: SkinPart.card,
+      radius: 22,
+      onTap: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surface2,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                TrendsSheet.triggersTitle,
+                style: DialTypeScale.label.copyWith(
+                  fontSize: 14,
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            ExcludeSemantics(
-              child: Text(
-                TrendsSheet.triggersBody(vice),
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+              const SizedBox(height: 4),
+              ExcludeSemantics(
+                child: Text(
+                  TrendsSheet.triggersBody(vice),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.muted,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: DialSpace.s),
-            TriggerBars(
-              vice: vice,
-              mark: mark,
-              range: range,
-              shares: shares,
-              cursor: cursor,
-              onCursor: onCursor,
-            ),
-          ],
+              const SizedBox(height: DialSpace.s),
+              TriggerBars(
+                vice: vice,
+                mark: mark,
+                range: range,
+                shares: shares,
+                cursor: cursor,
+                onCursor: onCursor,
+              ),
+            ],
+          ),
         ),
       ),
     );
