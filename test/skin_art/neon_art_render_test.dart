@@ -1056,6 +1056,85 @@ void main() {
     });
   }, skip: skip);
 
+  testWidgets('skin fan and undo bar', (WidgetTester tester) async {
+    const NeonSkin skin = NeonSkin();
+    await _png(tester, 'skin-fan-bar', _phone, (Canvas c) {
+      _backdrop.paint(c, _phone, 1);
+      // A fan of five wedges at full size, the second pressed.
+      const Offset centre = Offset(195, 420);
+      const int n = 5;
+      for (int k = 0; k < n; k++) {
+        // As the app lays them out: round the whole ring from the top,
+        // straight outer edges from four wedges up.
+        final double a0 = -math.pi / 2 + 2 * math.pi * k / n;
+        final double a1 = -math.pi / 2 + 2 * math.pi * (k + 1) / n;
+        Offset at(double a, double r) =>
+            centre + Offset(math.cos(a), math.sin(a)) * r;
+        final Path wedge = Path()
+          ..moveTo(at(a0, 44).dx, at(a0, 44).dy)
+          ..lineTo(at(a0, 152).dx, at(a0, 152).dy)
+          ..lineTo(at(a1, 152).dx, at(a1, 152).dy)
+          ..lineTo(at(a1, 44).dx, at(a1, 44).dy)
+          ..arcTo(
+            Rect.fromCircle(center: centre, radius: 44),
+            a1,
+            a0 - a1,
+            false,
+          )
+          ..close();
+        c
+          ..drawPath(wedge, Paint()..color = _p.data[k])
+          ..drawPath(
+            wedge,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2
+              ..color = _p.bg,
+          );
+        final double mid = (a0 + a1) / 2;
+        skin.paintOver(
+          c,
+          SkinSurface(
+            part: SkinPart.fanTile,
+            rect: wedge.getBounds(),
+            radius: 0,
+            palette: _p,
+            index: k,
+            count: n,
+            shape: wedge,
+            states: k == 1
+                ? const <WidgetState>{WidgetState.pressed}
+                : const <WidgetState>{},
+            sincePress: k == 1 ? 0.2 : double.infinity,
+            touch: k == 1
+                ? centre + Offset(math.cos(mid), math.sin(mid)) * 100
+                : null,
+          ),
+        );
+      }
+      // The undo bar.
+      final SkinBar bar = skin.undoBar(_p);
+      const Rect r = Rect.fromLTWH(12, 640, 366, 64);
+      c.drawRRect(RRect.fromRectXY(r, 16, 16), Paint()..color = bar.fill);
+      bar.shape?.paint(c, r);
+      _text(
+        c,
+        'Logged 1 drink of Water at 11:35',
+        const Offset(28, 652),
+        size: 14,
+        weight: FontWeight.w600,
+        color: bar.ink,
+      );
+      _text(
+        c,
+        'What was going on?',
+        const Offset(28, 674),
+        size: 13,
+        color: bar.ink.withValues(alpha: 0.78),
+      );
+    });
+  }, skip: skip);
+
   testWidgets('widgets and reduce motion', (WidgetTester tester) async {
     await _png(tester, 'today-reduced', _phone, (Canvas c) {
       _today(c, _phone, const _Look(t: 1.1, still: true, pressT: 0.1));
