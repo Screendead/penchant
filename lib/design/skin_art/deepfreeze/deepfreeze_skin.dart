@@ -672,10 +672,10 @@ class _FrostPages extends PageTransitionsBuilder {
   const _FrostPages();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 620);
+  Duration get transitionDuration => const Duration(milliseconds: 540);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 620);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 540);
 
   @override
   Widget buildTransitions<T>(
