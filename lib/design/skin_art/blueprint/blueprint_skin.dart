@@ -13,7 +13,6 @@ import 'package:tracker/design/skin_art/blueprint/protractor.dart';
 import 'package:tracker/design/skin_art/blueprint/title_block.dart';
 import 'package:tracker/design/skin_art/blueprint/transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
-import 'package:tracker/data/fan_layout.dart' show FanGeometry;
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 
@@ -281,7 +280,7 @@ class BlueprintSkin extends Skin {
         _sheetHead(canvas, s, ink);
         if (s.part == SkinPart.strip) _retraceRound(canvas, s, ink);
       case SkinPart.fanTile:
-        if (s.index == 0) _fanConstruction(canvas, s, ink);
+        _sector(canvas, s, ink);
       case SkinPart.themeTile:
         _drawingSheet(canvas, s, ink);
       case SkinPart.circleButton:
@@ -632,13 +631,21 @@ void _roundSide(Canvas canvas, SkinSurface s, BlueprintInk ink, double d) {
 
 // A press on a rounded control: its outline traced again from under the
 // finger, two cyan pen tips running round it to meet on the far side.
-void _retraceRound(Canvas canvas, SkinSurface s, BlueprintInk ink) {
+void _retraceRound(Canvas canvas, SkinSurface s, BlueprintInk ink) =>
+    _retracePath(canvas, Path()..addRRect(s.rrect), s, ink);
+
+void _retracePath(
+  Canvas canvas,
+  Path outline,
+  SkinSurface s,
+  BlueprintInk ink,
+) {
   final double t = BlueprintSkin._retrace(s);
   final Offset? touch = s.touch;
   if (t >= 1 || t <= 0 || s.clipped || touch == null) return;
   // Only while a press plays out: the outline measured, and the point on it
   // nearest the touch found by sampling.
-  final ui.PathMetric m = (Path()..addRRect(s.rrect)).computeMetrics().first;
+  final ui.PathMetric m = outline.computeMetrics().first;
   final double len = m.length;
   double s0 = 0, best = double.infinity;
   for (int i = 0; i < 64; i++) {
@@ -1125,48 +1132,22 @@ class _StampOver extends SkinOverlay {
   }
 }
 
-// The Log fan's construction, drawn once under the first wedge: the circles
-// its wedges are cut between, dashed, a scale of ticks round the outside and
-// centre lines through the hub. The wedges themselves are the app's.
-void _fanConstruction(Canvas canvas, SkinSurface s, BlueprintInk ink) {
-  final Offset o = s.rect.center;
-  // The wedge's box is the fan's, 8 units past its outer radius.
-  final double scale = s.rect.width / 2 / (FanGeometry.outer + 8);
-  final double ri = FanGeometry.inner * scale;
-  final double ro = FanGeometry.outer * scale;
+// One wedge of the Log fan, drafted: its own outline ruled in, drawn round
+// as it first appears, and traced again from the touch when it is pressed.
+// Its fill (a habit's colour) is the app's and is left alone.
+void _sector(Canvas canvas, SkinSurface s, BlueprintInk ink) {
+  final Path? shape = s.shape;
+  if (shape == null || s.clipped) return;
   final double d = BlueprintSkin.drawn(s);
-  final Paint hair = strokePaint(
-    ink.lineSoft.withValues(alpha: 0.8),
-    Weight.hair,
-  );
-  dashedArc(canvas, o, ro + 4, hair, reveal: d);
-  dashedArc(canvas, o, ri - 4, hair, reveal: d);
-  final Paint tick = strokePaint(ink.lineSoft, Weight.thin);
-  final int shown = (72 * d).floor();
-  for (int i = 0; i < shown; i++) {
-    final double a = -math.pi / 2 + i * math.pi / 36;
-    final double len = i % 6 == 0 ? 7 : 3.5;
-    final Offset u = Offset(math.cos(a), math.sin(a));
-    canvas.drawLine(o + u * (ro + 6), o + u * (ro + 6 + len), tick);
+  final Paint edge = strokePaint(ink.line, Weight.outline);
+  if (d >= 1) {
+    canvas.drawPath(shape, edge);
+  } else if (d > 0) {
+    for (final ui.PathMetric m in shape.computeMetrics()) {
+      canvas.drawPath(m.extractPath(0, m.length * d), edge);
+    }
   }
-  final Paint cl = strokePaint(
-    ink.lineSoft.withValues(alpha: 0.7),
-    Weight.hair,
-  );
-  centreLine(
-    canvas,
-    o.translate(-ro - 16, 0),
-    o.translate(ro + 16, 0),
-    cl,
-    reveal: d,
-  );
-  centreLine(
-    canvas,
-    o.translate(0, -ro - 16),
-    o.translate(0, ro + 16),
-    cl,
-    reveal: d,
-  );
+  _retracePath(canvas, shape, s, ink);
 }
 
 // A theme's tile as a drawing sheet: a ruled border inside its edge, zone
