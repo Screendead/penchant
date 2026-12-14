@@ -60,17 +60,26 @@ class AbyssBackdropArt {
     );
   final AbyssCreatures _creatures = AbyssCreatures();
 
-  // The surface light (shafts and caustics) as one small image for each size
-  // it is asked at: soft light that six full-window blended passes would
-  // otherwise lay down on every frame.
+  // The surface light as two small images for each size it is asked at,
+  // one above the other so the window is covered once: the caustics with
+  // the shafts' heads behind them, and the shafts alone below. Drawn
+  // straight, they are six blended passes on every frame.
   final List<_Light> _lights = <_Light>[];
   static const int _lightRoom = 3;
-  // The light image's pixels to the point: a quarter of a 3x screen's. The
-  // beam and the caustic net are themselves about one texel to the point.
-  static const double _lightScale = 1.5;
-  // The light is redrawn only once it is this many seconds stale, whatever
-  // rate paint is called at.
-  static const double _lightStep = 0.07;
+  // Each image's pixels to the point. An offscreen draw costs the raster
+  // thread by the pixel, so neither is finer than its light: the caustic
+  // net is soft at about a texel to the point, and a shaft is a gradient
+  // 60 points wide at its narrowest.
+  static const double _causticScale = 0.5;
+  static const double _shaftScale = 0.25;
+  // Each is redrawn only once it is this many seconds stale, whatever rate
+  // paint is called at: the caustics drift 8 points a second, a shaft's
+  // foot swings under 3.
+  static const double _causticStep = 0.15;
+  static const double _shaftStep = 0.5;
+  // The brightest a shaft gets. Its image holds the shafts this much
+  // brighter than they are shown, keeping its 8 bits for the gradient.
+  static const double _shaftPeak = 0.085;
   final Paint _lightPaint = Paint()
     ..blendMode = BlendMode.plus
     ..filterQuality = FilterQuality.low;
@@ -148,39 +157,81 @@ class AbyssBackdropArt {
       }
     }
     if (light == null) {
-      if (_lights.length == _lightRoom) _lights.removeAt(0).image?.dispose();
+      if (_lights.length == _lightRoom) _lights.removeAt(0).dispose();
       _lights.add(light = _Light(size));
     }
-    if (light.image == null ||
-        light.surface != surface ||
-        (t - light.t).abs() >= _lightStep) {
+    final bool shaftsStale =
+        light.shafts == null || (t - light.shaftsAt).abs() >= _shaftStep;
+    if (shaftsStale) {
       final ui.PictureRecorder rec = ui.PictureRecorder();
-      final Canvas c = Canvas(rec)..scale(_lightScale);
-      _shafts(c, size, t, surface);
-      _caustics(c, size, t, surface);
+      _paintShafts(Canvas(rec)..scale(_shaftScale), size, t);
       final ui.Picture picture = rec.endRecording();
-      light.image?.dispose();
+      light.shafts?.dispose();
       light
-        ..image = picture.toImageSync(
-          (size.width * _lightScale).ceil(),
-          (size.height * _lightReach * _lightScale).ceil(),
+        ..shafts = picture.toImageSync(
+          (size.width * _shaftScale).ceil(),
+          (size.height * _lightReach * _shaftScale).ceil(),
         )
-        ..t = t
-        ..surface = surface;
+        ..shaftsAt = t;
       picture.dispose();
     }
-    final ui.Image image = light.image!;
+    final ui.Image shafts = light.shafts!;
+    final Rect shaftsSrc = Rect.fromLTWH(
+      0,
+      0,
+      shafts.width.toDouble(),
+      shafts.height.toDouble(),
+    );
+    final Rect shaftsDst = Rect.fromLTWH(
+      0,
+      0,
+      shafts.width / _shaftScale,
+      shafts.height / _shaftScale,
+    );
+    // The shafts' heads are in the caustics' image as they were when it was
+    // made, so the two are made together.
+    if (shaftsStale || (t - light.causticsAt).abs() >= _causticStep) {
+      final ui.PictureRecorder rec = ui.PictureRecorder();
+      final Canvas c = Canvas(rec)..scale(_causticScale);
+      _lightPaint.color = const Color.fromRGBO(255, 255, 255, _shaftPeak);
+      c.drawImageRect(shafts, shaftsSrc, shaftsDst, _lightPaint);
+      _caustics(c, size, t);
+      final ui.Picture picture = rec.endRecording();
+      light.caustics?.dispose();
+      light
+        ..caustics = picture.toImageSync(
+          (size.width * _causticScale).ceil(),
+          (_causticReach(size) * _causticScale).ceil(),
+        )
+        ..causticsAt = t;
+      picture.dispose();
+    }
+    final ui.Image caustics = light.caustics!;
+    final Rect head = Rect.fromLTWH(
+      0,
+      0,
+      caustics.width / _causticScale,
+      caustics.height / _causticScale,
+    );
+    _lightPaint.color = Color.fromRGBO(255, 255, 255, surface);
     canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      caustics,
       Rect.fromLTWH(
         0,
         0,
-        image.width / _lightScale,
-        image.height / _lightScale,
+        caustics.width.toDouble(),
+        caustics.height.toDouble(),
       ),
+      head,
       _lightPaint,
     );
+    _lightPaint.color = Color.fromRGBO(255, 255, 255, _shaftPeak * surface);
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTRB(0, head.bottom, shaftsDst.right, shaftsDst.bottom),
+    );
+    canvas.drawImageRect(shafts, shaftsSrc, shaftsDst, _lightPaint);
+    canvas.restore();
   }
 
   // How far down the window the surface light reaches: the shafts' length.
@@ -195,7 +246,7 @@ class AbyssBackdropArt {
         (0.84, 120, -0.02, 4.6),
       ];
 
-  void _shafts(Canvas canvas, Size size, double t, double light) {
+  void _paintShafts(Canvas canvas, Size size, double t) {
     final ui.Image beam = AbyssSprites.beam;
     final Rect src = Rect.fromLTWH(
       0,
@@ -206,7 +257,7 @@ class AbyssBackdropArt {
     final double length = size.height * _lightReach;
     for (final (double x, double w, double tilt, double ph) in _beams) {
       final double breathe = 0.55 + 0.45 * math.sin(t * 0.21 + ph);
-      final double a = (0.05 + 0.035 * breathe) * light;
+      final double a = (0.05 + 0.035 * breathe) / _shaftPeak;
       _beamPaint.color = Color.fromRGBO(255, 255, 255, a);
       canvas.save();
       canvas.translate(size.width * x, -20);
@@ -254,10 +305,13 @@ class AbyssBackdropArt {
     return _band = rec.endRecording().toImageSync(tw.toInt(), _bandH.toInt());
   }
 
-  void _caustics(Canvas canvas, Size size, double t, double light) {
+  // How far down the window the caustics reach.
+  static double _causticReach(Size size) => math.min(size.height * 0.42, 380);
+
+  void _caustics(Canvas canvas, Size size, double t) {
     final ui.Image band = _causticBand();
     const double tw = AbyssSprites.causticTile;
-    final double h = math.min(size.height * 0.42, 380);
+    final double h = _causticReach(size);
     final Rect src = const Rect.fromLTWH(0, 0, tw, _bandH);
     // Two layers at different scales, drifting against each other; where
     // their filaments cross the light gathers and wanders.
@@ -269,8 +323,7 @@ class AbyssBackdropArt {
       final double off = ((t * speed + sway) % w + w) % w;
       final double a =
           (layer == 0 ? 0.13 : 0.10) *
-          (0.7 + 0.3 * math.sin(t * 0.9 + layer * 1.9)) *
-          light;
+          (0.7 + 0.3 * math.sin(t * 0.9 + layer * 1.9));
       _causticPaint.color = Color.fromRGBO(255, 255, 255, a);
       final double dy = -6 + 4 * math.sin(t * 0.53 + layer);
       canvas.save();
@@ -438,7 +491,7 @@ class AbyssBackdropArt {
 
   void dispose() {
     for (final _Light l in _lights) {
-      l.image?.dispose();
+      l.dispose();
     }
     _lights.clear();
   }
@@ -448,9 +501,15 @@ class _Light {
   _Light(this.size);
 
   final Size size;
-  ui.Image? image;
-  double t = 0;
-  double surface = 0;
+  ui.Image? shafts;
+  ui.Image? caustics;
+  double shaftsAt = 0;
+  double causticsAt = 0;
+
+  void dispose() {
+    shafts?.dispose();
+    caustics?.dispose();
+  }
 }
 
 // The foreground veil: a vignette closing in at the edges and the floor, and a

@@ -42,13 +42,21 @@ Future<void> _wait(WidgetTester tester, int seconds) async {
 SkinHostState _host(WidgetTester tester) =>
     tester.state<SkinHostState>(find.byType(SkinHost));
 
-typedef _Counts = ({int used, int idle, int sheet, int saving, int hot});
+typedef _Counts = ({
+  int used,
+  int idle,
+  int sheet,
+  int button,
+  int saving,
+  int hot,
+});
 
 const int _span = 4;
 
 // Today in [theme]: frames in [_span] seconds just after a touch, after 31 s
-// without one, under an open sheet, 4 s after a touch in Low Power Mode, and
-// on a hot device.
+// without one, under an open sheet, under a sheet with a filled button on it
+// (which a theme may animate), 4 s after a touch in Low Power Mode, and on a
+// hot device.
 Future<_Counts> _count(WidgetTester tester, PenchantTheme theme) async {
   SharedPreferences.setMockInitialValues(<String, Object>{
     ThemeChoice.key: theme.id,
@@ -78,18 +86,26 @@ Future<_Counts> _count(WidgetTester tester, PenchantTheme theme) async {
   final NavigatorState navigator = tester.state<NavigatorState>(
     find.byType(Navigator).first,
   );
-  unawaited(
-    showModalBottomSheet<void>(
-      context: navigator.context,
-      builder: (BuildContext context) =>
-          const SizedBox(height: 200, child: Center(child: Text('A sheet'))),
-    ),
+  Future<int> under(Widget child) async {
+    unawaited(
+      showModalBottomSheet<void>(
+        context: navigator.context,
+        builder: (BuildContext context) =>
+            SizedBox(height: 200, child: Center(child: child)),
+      ),
+    );
+    await _wait(tester, 2);
+    _host(tester).stir();
+    final int frames = await _frames(tester, _span);
+    navigator.pop();
+    await _wait(tester, 2);
+    return frames;
+  }
+
+  final int sheet = await under(const Text('A sheet'));
+  final int button = await under(
+    FilledButton(onPressed: () {}, child: const Text('Done')),
   );
-  await _wait(tester, 2);
-  _host(tester).stir();
-  final int sheet = await _frames(tester, _span);
-  navigator.pop();
-  await _wait(tester, 2);
 
   await mount(SkinBudget.saving);
   _host(tester).stir();
@@ -102,7 +118,14 @@ Future<_Counts> _count(WidgetTester tester, PenchantTheme theme) async {
   final int hot = await _frames(tester, _span);
   expect(_host(tester).ticking, isFalse, reason: 'hot');
   await tester.pumpWidget(const SizedBox());
-  return (used: used, idle: idle, sheet: sheet, saving: saving, hot: hot);
+  return (
+    used: used,
+    idle: idle,
+    sheet: sheet,
+    button: button,
+    saving: saving,
+    hot: hot,
+  );
 }
 
 // The most a theme says anything of its own repaints in a second at rest.
@@ -146,6 +169,17 @@ void main() {
         );
         expect(got.idle, lessThanOrEqualTo(own.idle + 1), reason: 'idle');
         expect(got.sheet, lessThanOrEqualTo(own.sheet + 1), reason: 'sheet');
+        // The button may move at its own rate; the veil and what the sheet
+        // covers may not move with it.
+        const SkinPart filled = SkinPart.filledButton;
+        final int blink = theme.skin.animates(filled)
+            ? theme.skin.ambientFps(filled)
+            : 0;
+        expect(
+          got.button,
+          lessThanOrEqualTo(own.button + 1 + blink * _span),
+          reason: 'a sheet with a filled button on it',
+        );
         expect(
           got.saving,
           lessThanOrEqualTo(own.saving + 1),

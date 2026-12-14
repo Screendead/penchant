@@ -98,6 +98,8 @@ class SkinHostState extends State<SkinHost>
 
   final _Frame _frame = _Frame();
   final _Frame _ambientFrame = _Frame();
+  // The veil's own: a control on a sheet may share its rate.
+  final _Frame _veilFrame = _Frame();
 
   /// Fires at most sixty times a second while particles or an overlay are
   /// alive.
@@ -326,6 +328,7 @@ class SkinHostState extends State<SkinHost>
     _ticker?.dispose();
     _frame.dispose();
     _ambientFrame.dispose();
+    _veilFrame.dispose();
     super.dispose();
   }
 
@@ -434,6 +437,10 @@ class SkinHostState extends State<SkinHost>
         !_ambient.containsKey(this);
   }
 
+  // The veil is over a sheet as well as what the sheet covers, and holds
+  // still with what is covered whatever moves on the sheet itself.
+  bool get _veilHeld => _covered.isNotEmpty && !_effecting;
+
   int get _cap => _saving
       ? _savingFps
       : _stage == _Stage.drowsy
@@ -469,7 +476,10 @@ class SkinHostState extends State<SkinHost>
       });
     }
     _beats = moving && rest == null
-        ? <int>{for (final _Ambient a in _ambient.values) a.fps}.toList()
+        ? <int>{
+            for (final MapEntry<Object, _Ambient> a in _ambient.entries)
+              if (!identical(a.key, this) || !_veilHeld) a.value.fps,
+          }.toList()
         : const <int>[];
     // A ticker draws a frame at every refresh of the display, so it runs
     // only for particles and overlays, and steps the ambient clock while it
@@ -514,6 +524,7 @@ class SkinHostState extends State<SkinHost>
     if (_beats.isEmpty) return;
     time += dt;
     final int cap = _cap;
+    final int? veil = _veilHeld ? null : _ambient[this]?.fps;
     bool fired = false;
     for (final int fps in _beats) {
       final double every = 1 / math.min(fps, cap);
@@ -524,6 +535,7 @@ class SkinHostState extends State<SkinHost>
         since -= every;
         if (since > every) since = 0;
         _rates[fps]?.fire();
+        if (fps == veil) _veilFrame.fire();
         fired = true;
       }
       _since[fps] = since;
@@ -788,6 +800,7 @@ class SkinHostState extends State<SkinHost>
                   painter: SkinLayerPainter(
                     layer: veil,
                     host: this,
+                    frame: _veilFrame,
                     palette: _themePalette,
                     still: _still,
                     padding: _padding,
@@ -996,8 +1009,12 @@ class SkinLayerPainter extends CustomPainter {
     required this.still,
     required this.padding,
     required this.ratio,
+    bool running = true,
+    Listenable? frame,
   }) : super(
-         repaint: layer.animated && !still ? host?.ambientAt(layer.fps) : null,
+         repaint: layer.animated && !still && running
+             ? frame ?? host?.ambientAt(layer.fps)
+             : null,
        );
 
   final SkinLayer layer;
@@ -1201,6 +1218,7 @@ class SkinBackdrop extends StatefulWidget {
 
 class _SkinBackdropState extends State<SkinBackdrop> {
   SkinHostState? _host;
+  bool _running = false;
 
   @override
   void didChangeDependencies() {
@@ -1217,9 +1235,10 @@ class _SkinBackdropState extends State<SkinBackdrop> {
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
     final bool under = _under(context);
+    _running = shown && !under;
     host?.setAmbient(
       this,
-      shown && !under,
+      _running,
       paints: layer,
       fps: layer?.fps ?? 20,
       covered: shown && under,
@@ -1244,6 +1263,7 @@ class _SkinBackdropState extends State<SkinBackdrop> {
           painter: SkinLayerPainter(
             layer: layer,
             host: _host,
+            running: _running,
             palette: theme.palette,
             still: MediaQuery.disableAnimationsOf(context),
             padding: MediaQuery.paddingOf(context),
