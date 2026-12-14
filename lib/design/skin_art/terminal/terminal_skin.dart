@@ -50,6 +50,7 @@ class TerminalSkin extends Skin {
     SkinPart.textButton,
     SkinPart.iconButton,
     SkinPart.strip,
+    SkinPart.row,
     SkinPart.fanTile,
     SkinPart.themeTile,
     SkinPart.dial,
@@ -528,8 +529,9 @@ class TerminalSkin extends Skin {
       return;
     }
     if (_pane(s.part)) {
-      // A pane pressed refreshes: an inverted scan line runs down it once,
-      // its frame lit behind.
+      // A pane or a row pressed refreshes: a bright scan line runs down it
+      // once, its frame lit behind. Added light, not an inversion, so a
+      // habit's colour or a chart's line keeps its hue under it.
       final double u = (t / 0.22).clamp(0.0, 1.0);
       if (u >= 1) {
         return;
@@ -542,7 +544,18 @@ class TerminalSkin extends Skin {
           ..color = _ink.hot.withValues(alpha: 0.7 * (1 - u)),
       );
       final double y = r.top + (r.height - 3) * Curves.easeIn.transform(u);
-      canvas.drawRect(Rect.fromLTWH(r.left, y, r.width, 3), _difference);
+      canvas.drawRect(
+        Rect.fromLTWH(r.left, y - 6, r.width, 12),
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..color = _ink.phosphor.withValues(alpha: 0.12 * (1 - u)),
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(r.left, y, r.width, 2),
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..color = _ink.hot.withValues(alpha: 0.6 * (1 - u)),
+      );
       return;
     }
     final double p = t / 1.0;
