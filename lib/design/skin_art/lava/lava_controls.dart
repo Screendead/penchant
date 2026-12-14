@@ -393,14 +393,15 @@ void paintLavaCard(
     radius: radius,
     time: time,
     seed: seed,
-    heat: 0.5,
+    heat: 0.6,
     surge: press,
+    style: LavaCrackStyle.plates,
   );
   if (drips) {
     paintLavaDrips(
       canvas,
       rect,
-      LavaCracks.of(rect.size, radius, seed).drips,
+      LavaCracks.of(rect.size, radius, seed, LavaCrackStyle.plates).drips,
       time,
       seed: seed,
     );
@@ -506,6 +507,7 @@ void paintLavaPlaceBarEdge(
   int seed = 0,
   bool drips = true,
   bool body = true,
+  double surge = 0,
 }) {
   final double r = radius ?? rect.height / 2;
   if (!body) {
@@ -516,11 +518,13 @@ void paintLavaPlaceBarEdge(
       time: time,
       seed: seed,
       heat: 0.75,
+      surge: surge,
       style: LavaCrackStyle.topSeam,
       body: false,
+      hairlines: false,
     );
   }
-  _flowFront(canvas, rect, r, seed, lavaCrackLevel(0.75, 0, time, 1, seed));
+  _flowFront(canvas, rect, r, seed, lavaCrackLevel(0.75, surge, time, 1, seed));
   if (drips) {
     paintLavaDrips(
       canvas,
@@ -542,7 +546,7 @@ void paintLavaVent(
   int seed = 0,
 }) {
   final Offset c = slot.center;
-  final double rx = math.min(slot.width * 0.45, 40), ry = slot.height * 0.45;
+  final double rx = math.min(slot.width * 0.5, 44), ry = slot.height * 0.5;
   final double breath = 0.5 + 0.5 * math.sin(6.2832 * time / 2.8);
   for (int i = 0; i < 3; i++) {
     _fill.color = LavaHeat.color(0.36 + 0.06 * i, 0.12 + 0.03 * breath);
@@ -710,6 +714,7 @@ void paintLavaSheet(
   int seed = 0,
   bool handle = true,
   bool body = true,
+  double surge = 0,
 }) {
   paintLavaCrust(
     canvas,
@@ -718,10 +723,18 @@ void paintLavaSheet(
     time: time,
     seed: seed,
     heat: 0.85,
+    surge: surge,
     style: LavaCrackStyle.topSeam,
     body: body,
+    hairlines: body,
   );
-  _flowFront(canvas, rect, radius, seed, lavaCrackLevel(0.9, 0, time, 1, seed));
+  _flowFront(
+    canvas,
+    rect,
+    radius,
+    seed,
+    lavaCrackLevel(0.9, surge, time, 1, seed),
+  );
   if (!handle) return;
   final Path slit = _grabbers.putIfAbsent(seed, () {
     final Path p = Path();

@@ -48,6 +48,7 @@ class LavaSkin extends Skin {
     SkinPart.card,
     SkinPart.tile,
     SkinPart.pill,
+    SkinPart.chip,
     SkinPart.circleButton,
     SkinPart.placeBar,
     SkinPart.placeButton,
@@ -71,6 +72,20 @@ class LavaSkin extends Skin {
   bool animates(SkinPart part) =>
       part == SkinPart.placeBar || part == SkinPart.logButton;
 
+  // Slabs arrive hot and their seams cool over most of a second.
+  @override
+  Duration appearSpan(SkinPart part) => switch (part) {
+    SkinPart.card ||
+    SkinPart.tile ||
+    SkinPart.placeBar ||
+    SkinPart.sheet => const Duration(milliseconds: 900),
+    _ => Duration.zero,
+  };
+
+  static double _arrival(SkinSurface s) => s.sinceShown.isInfinite
+      ? 0
+      : 0.9 * math.pow(1 - lavaClamp01(s.sinceShown / 0.9), 1.6);
+
   @override
   SkinHaptic haptic(SkinPart part) => switch (part) {
     SkinPart.placeButton || SkinPart.pill => SkinHaptic.selection,
@@ -93,6 +108,9 @@ class LavaSkin extends Skin {
 
   @override
   SkinPlaceSwitch get placeSwitch => lavaPlaceSwitch;
+
+  @override
+  SkinPlaceReveal get placeReveal => lavaPlaceReveal;
 
   @override
   Duration get placeSwitchDuration => const Duration(milliseconds: 440);
@@ -215,9 +233,9 @@ class LavaSkin extends Skin {
           radius: s.radius,
           time: time,
           seed: s.seed,
-          heat: s.part == SkinPart.tile ? 0.42 : 0.55,
-          surge: surge,
-          body: false,
+          heat: s.part == SkinPart.tile ? 0.5 : 0.6,
+          surge: surge + _arrival(s),
+          style: LavaCrackStyle.plates,
           hairlines: s.part == SkinPart.card,
         );
       case SkinPart.trainFilled:
@@ -233,6 +251,7 @@ class LavaSkin extends Skin {
           seed: s.seed,
         );
       case SkinPart.pill:
+      case SkinPart.chip:
         if (s.selected || surge > 0) _rim(canvas, s, surge);
       case SkinPart.circleButton:
         paintLavaCrust(
@@ -244,8 +263,7 @@ class LavaSkin extends Skin {
           heat: 0.6,
           surge: surge,
           disabled: s.disabled,
-          style: LavaCrackStyle.radial,
-          body: false,
+          style: LavaCrackStyle.plates,
           hairlines: false,
         );
       case SkinPart.placeBar:
@@ -256,6 +274,7 @@ class LavaSkin extends Skin {
           radius: s.radius,
           seed: s.seed,
           drips: !s.still,
+          surge: _arrival(s),
         );
       case SkinPart.placeButton:
         if (s.selected) paintLavaVent(canvas, s.rect, time: time, seed: s.seed);
@@ -277,6 +296,7 @@ class LavaSkin extends Skin {
           seed: s.seed,
           handle: false,
           body: false,
+          surge: _arrival(s),
         );
       default:
     }
@@ -446,15 +466,22 @@ class LavaSkin extends Skin {
   /// entry saved erupts from.
   static Rect? lastVent;
 
-  static Offset _vent(Size screen) =>
-      lastVent?.center ?? Offset(screen.width - 48, screen.height - 64);
+  // Where an entry erupts from: where it was logged, else the last Log
+  // button pressed, else the foot of the window.
+  static Offset _ventAt(SkinOccasionContext where, Size screen) =>
+      where.origin ??
+      lastVent?.center ??
+      Offset(screen.width / 2, screen.height - 64);
+
+  static double _ventRadius(SkinOccasionContext where) =>
+      ((where.source ?? lastVent)?.shortestSide ?? 56).clamp(24, 72) / 2;
 
   @override
   void onOccasion(SkinOccasion occasion, SkinFx fx) {
     LavaTextures.warm();
     if (occasion != SkinOccasion.entrySaved) return;
-    final Offset vent = _vent(fx.screen);
-    final double radius = (lastVent?.shortestSide ?? 56) / 2;
+    final Offset vent = _ventAt(fx.where, fx.screen);
+    final double radius = _ventRadius(fx.where);
     final math.Random r = fx.random;
     for (int i = 0; i < 16; i++) {
       final double a = -math.pi / 2 + _gauss(r) * 0.42;
@@ -500,18 +527,39 @@ class LavaSkin extends Skin {
   }
 
   @override
-  SkinOverlay? overlay(SkinOccasion occasion) => switch (occasion) {
-    SkinOccasion.launch => const _Launch(),
-    SkinOccasion.themeChosen => const _Cover(),
-    SkinOccasion.entrySaved => const _Eruption(),
-  };
+  SkinOverlay? overlay(SkinOccasion occasion) =>
+      overlayAt(occasion, SkinOccasionContext.nowhere);
 
-  // A ring of magma just outside the disc, crust plates riding on it, held
-  // at one moment (the dial's paint does not run on a clock).
   @override
-  void paintDial(Canvas canvas, Rect disc, DialPalette palette) {
+  SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
+      switch (occasion) {
+        SkinOccasion.launch => const _Launch(),
+        SkinOccasion.themeChosen => const _Cover(),
+        SkinOccasion.entrySaved => _Eruption(where),
+      };
+
+  @override
+  bool get animatesDial => true;
+
+  // A ring of magma just outside the disc, its plates of crust drifting on
+  // the flow.
+  @override
+  void paintDial(
+    Canvas canvas,
+    Rect disc,
+    DialPalette palette, {
+    double time = 0,
+    bool still = false,
+  }) {
     final double r = disc.width / 2;
-    paintLavaDialRim(canvas, disc.center, r + 4.5, 9, time: 7, seed: 5);
+    paintLavaDialRim(
+      canvas,
+      disc.center,
+      r + 4.5,
+      9,
+      time: still ? 7 : time + 7,
+      seed: 5,
+    );
   }
 }
 
@@ -578,7 +626,9 @@ class _Cover extends SkinOverlay {
 }
 
 class _Eruption extends SkinOverlay {
-  const _Eruption();
+  const _Eruption(this.where);
+
+  final SkinOccasionContext where;
 
   @override
   Duration get duration => LavaEntrySaved.duration;
@@ -587,8 +637,8 @@ class _Eruption extends SkinOverlay {
   void paint(Canvas canvas, Size size, double t, DialPalette palette) =>
       LavaEntrySaved.paint(
         canvas,
-        LavaSkin._vent(size),
-        (LavaSkin.lastVent?.shortestSide ?? 56) / 2,
+        LavaSkin._ventAt(where, size),
+        LavaSkin._ventRadius(where),
         t,
       );
 }
@@ -602,10 +652,21 @@ Widget lavaPlaceSwitch(
   Widget child,
 ) => CustomPaint(foregroundPainter: _SeamPainter(t), child: child);
 
+/// The same with the place being left: the seam sweeps it away, the new
+/// place behind it glowing near the seam.
+Widget lavaPlaceReveal(
+  BuildContext context,
+  Animation<double> t,
+  Widget incoming,
+  ui.Image outgoing,
+) => CustomPaint(foregroundPainter: _SeamPainter(t, outgoing), child: incoming);
+
 class _SeamPainter extends CustomPainter {
-  _SeamPainter(this.t) : super(repaint: t);
+  _SeamPainter(this.t, [this.outgoing]) : super(repaint: t);
 
   final Animation<double> t;
+  final ui.Image? outgoing;
+  static final Paint _old = Paint()..filterQuality = FilterQuality.medium;
   static final Path _seam = Path();
   static final Path _ahead = Path();
   static final Paint _crust = Paint();
@@ -640,10 +701,23 @@ class _SeamPainter extends CustomPainter {
       ..lineTo(w + margin, h + 2)
       ..lineTo(w + margin, -2)
       ..close();
-    _crust
-      ..shader = LavaTextures.crust
-      ..color = const Color(0xF2FFFFFF);
-    canvas.drawPath(_ahead, _crust);
+    final ui.Image? old = outgoing;
+    if (old != null) {
+      canvas.save();
+      canvas.clipPath(_ahead);
+      canvas.drawImageRect(
+        old,
+        Offset.zero & Size(old.width.toDouble(), old.height.toDouble()),
+        Offset.zero & size,
+        _old,
+      );
+      canvas.restore();
+    } else {
+      _crust
+        ..shader = LavaTextures.crust
+        ..color = const Color(0xF2FFFFFF);
+      canvas.drawPath(_ahead, _crust);
+    }
     _heat.shader =
         ui.Gradient.linear(Offset(sx, 0), Offset(sx - w * 0.4, 0), <Color>[
           LavaHeat.exact(0.55).withValues(alpha: 0.5),
@@ -654,7 +728,8 @@ class _SeamPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SeamPainter old) => old.t != t;
+  bool shouldRepaint(_SeamPainter old) =>
+      old.t != t || !identical(old.outgoing, outgoing);
 }
 
 /// Pushed pages: the old page melts down off the window, and the new one,

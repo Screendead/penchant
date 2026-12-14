@@ -24,6 +24,12 @@ enum LavaCrackStyle {
 
   /// A broken ring with cracks running in toward the centre: round buttons.
   radial,
+
+  /// A ring of crust plates round the edge, like the dial's rim: one
+  /// unbroken glowing seam a few points in, cut to the rim every so often.
+  /// It carries its own crust, so it dresses a component that draws its own
+  /// body without touching what is inside the seam.
+  plates,
 }
 
 /// A control's crack network, built once per size, radius, seed and style
@@ -89,9 +95,11 @@ class LavaCracks {
       _cache[key] = hit;
       return hit;
     }
-    final LavaCracks built = style == LavaCrackStyle.rim
-        ? _buildRim(key.$1, key.$2, radius, seed)
-        : _buildPlates(key.$1, key.$2, radius, seed, style);
+    final LavaCracks built = switch (style) {
+      LavaCrackStyle.rim => _buildRim(key.$1, key.$2, radius, seed),
+      LavaCrackStyle.plates => _buildRing(key.$1, key.$2, radius, seed),
+      _ => _buildPlates(key.$1, key.$2, radius, seed, style),
+    };
     _cache[key] = built;
     if (_cache.length > _capacity) {
       _cache.remove(_cache.keys.first)?.decor.dispose();
@@ -335,6 +343,143 @@ class LavaCracks {
 
   // One unbroken crack just inside the rim, throwing a short spur inward
   // now and then.
+  static LavaCracks _buildRing(double w, double h, double radius, int seed) {
+    final double minSide = math.min(w, h);
+    final double r = math.min(radius, minSide / 2);
+    final RRect outline = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, w, h),
+      Radius.circular(r),
+    );
+    final double band = (minSide * 0.075).clamp(3.5, 6.5);
+    final _Perimeter perim = _Perimeter(
+      w,
+      h,
+      math.min(math.max(r, band * 1.3), minSide / 2),
+    );
+    final LavaRandom rnd = LavaRandom(seed * 7919 + 5);
+    final List<Path> bold = <Path>[Path(), Path(), Path()];
+    final List<Path> fine = <Path>[Path(), Path(), Path()];
+    final double total = perim.total;
+    int group(double s) => ((s / total) * 3).floor() % 3;
+    double insetAt(double s) => band * (0.8 + 0.4 * lavaNoise1(s / 18, seed));
+    final List<double> pt = List<double>.filled(4, 0);
+    Offset seamAt(double s, double inset) {
+      perim.at(s, pt);
+      return Offset(pt[0] - pt[2] * inset, pt[1] - pt[3] * inset);
+    }
+
+    // The seam, closed, and the same line as one loop for the plates' inner
+    // edge.
+    final Path loop = Path();
+    int i = 0;
+    int? lastGroup;
+    for (double s = 0; s < total; s += 3.4, i++) {
+      final double jag = (lavaHash1(i, seed + 3) - 0.5) * 0.9;
+      final Offset p = seamAt(s, insetAt(s) + jag);
+      final int g = group(s);
+      if (i == 0) {
+        loop.moveTo(p.dx, p.dy);
+      } else {
+        loop.lineTo(p.dx, p.dy);
+      }
+      if (g != lastGroup) {
+        if (lastGroup != null) bold[lastGroup].lineTo(p.dx, p.dy);
+        bold[g].moveTo(p.dx, p.dy);
+      } else {
+        bold[g].lineTo(p.dx, p.dy);
+      }
+      lastGroup = g;
+    }
+    loop.close();
+    final Offset first = seamAt(0, insetAt(0));
+    bold[lastGroup!].lineTo(first.dx, first.dy);
+
+    // Cuts from the seam out to the rim, making the ring into plates.
+    final List<double> drips = <double>[];
+    final double scale = (minSide / 60).clamp(0.7, 1.4);
+    for (
+      double s = rnd.range(4, 24);
+      s < total;
+      s += rnd.range(30, 64) * scale
+    ) {
+      final double inset = insetAt(s);
+      final Offset a = seamAt(s, inset);
+      final double lean = rnd.range(-2.5, 2.5);
+      final Offset m = seamAt(s + lean * 0.5 + rnd.range(-1, 1), inset * 0.5);
+      final Offset e = seamAt(s + lean, -0.4);
+      bold[group(s)]
+        ..moveTo(a.dx, a.dy)
+        ..lineTo(m.dx, m.dy)
+        ..lineTo(e.dx, e.dy);
+      if (perim.isBottom(s) && e.dx > r + 6 && e.dx < w - r - 6) {
+        drips.add(e.dx);
+      }
+      // Now and then a hairline runs a little way inward.
+      if (rnd.next() < 0.3) {
+        final Offset b = seamAt(
+          s + rnd.range(-3, 3),
+          inset + band * rnd.range(0.6, 1.1),
+        );
+        fine[group(s)]
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(b.dx, b.dy);
+      }
+    }
+
+    // The crust of the plates, lit from above, and the seam's lips.
+    final Path strip = Path.combine(
+      PathOperation.difference,
+      Path()..addRRect(outline),
+      loop,
+    );
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    final Canvas c = Canvas(rec);
+    final double ox = (seed * 37 % 112).toDouble();
+    c.save();
+    c.translate(-ox, 0);
+    c.drawPath(
+      strip.shift(Offset(ox, 0)),
+      Paint()..shader = LavaTextures.crust,
+    );
+    c.restore();
+    c.drawPath(strip, Paint()..shader = _shadeFor(h));
+    final Paint lip = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    c.save();
+    c.translate(0, -0.6);
+    lip
+      ..strokeWidth = 1
+      ..color = const Color(0x40806A5E);
+    for (final Path p in bold) {
+      c.drawPath(p, lip);
+    }
+    c.translate(0, 1.4);
+    lip
+      ..strokeWidth = 2.2
+      ..color = const Color(0xE6050302);
+    for (final Path p in bold) {
+      c.drawPath(p, lip);
+    }
+    c.restore();
+    c.drawRRect(
+      outline.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = _rimFor(h),
+    );
+    return LavaCracks._(
+      outline,
+      bold,
+      fine,
+      _spreadDrips(drips, seed, w, r),
+      band,
+      rec.endRecording(),
+    );
+  }
+
   static LavaCracks _buildRim(double w, double h, double radius, int seed) {
     final double minSide = math.min(w, h);
     final double r = math.min(radius, minSide / 2);
@@ -548,6 +693,8 @@ void paintLavaCrust(
 }) {
   final LavaCracks k = LavaCracks.of(rect.size, radius, seed, style);
   final double h = rect.height;
+  // A ring of plates carries its own crust in its decor.
+  if (style == LavaCrackStyle.plates) body = false;
   canvas.save();
   canvas.translate(rect.left, rect.top);
 

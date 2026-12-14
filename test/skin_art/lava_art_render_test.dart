@@ -802,7 +802,12 @@ void main() {
         '$_dir/today_crop_3x.png',
       );
       // A drip's whole life under the first card: find one starting.
-      final List<double> anchors = LavaCracks.of(_card1.size, 20, 21).drips;
+      final List<double> anchors = LavaCracks.of(
+        _card1.size,
+        20,
+        21,
+        LavaCrackStyle.plates,
+      ).drips;
       double start = t0;
       while (lavaDripsActive(anchors, start, 21)) {
         start += 0.05;
