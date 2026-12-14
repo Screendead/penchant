@@ -240,8 +240,8 @@ void main() {
       ),
     )).done;
     await pumpUntil(tester, find.byType(LogButton));
-    await logOne(tester, 'Coffee');
-    await logOne(tester, 'Tea');
+    await _logOne(tester, 'Coffee');
+    await _logOne(tester, 'Tea');
 
     final SkinHostState? host = SkinHost.maybeOf(
       tester.element(find.byType(Homepage)),
