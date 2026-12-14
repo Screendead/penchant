@@ -104,7 +104,11 @@ class _PlaceButton extends StatelessWidget {
                       Expanded(
                         child: MediaQuery.withClampedTextScaling(
                           maxScaleFactor: PlaceRail.maxTextScale,
-                          child: Text(place.label, style: label, maxLines: 1),
+                          child: Text(
+                            skinLabel(context, place.label),
+                            style: label,
+                            maxLines: 1,
+                          ),
                         ),
                       ),
                       if (waiting > 0) badge,
@@ -130,7 +134,11 @@ class _PlaceButton extends StatelessWidget {
                           maxScaleFactor: 1.3,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(place.label, style: label, maxLines: 1),
+                            child: Text(
+                              skinLabel(context, place.label),
+                              style: label,
+                              maxLines: 1,
+                            ),
                           ),
                         ),
                       ],

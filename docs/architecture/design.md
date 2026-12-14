@@ -35,8 +35,8 @@ clear box with room round the pill, since Material clips a button with a layer b
 components wrap themselves in `SkinChrome`, outside their own clip (both `DialCard`s, `TrainCard`, Today's tally tiles, `CardRow`,
 `PillToggle`, `CircleButton`, `TrainButton`, the place bar and its buttons, the Log button, `TrainSheet`); the Day
 Dial asks `paintDial` over its face. A skin can also give a backdrop behind the shell's places and the card pages
-(`SkinBackdrop`), a veil over the whole app, page and place-switch transitions, faces (`SkinType`, which reaches the
-styles taken from the theme), a haptic a press, and something for three moments (`SkinOccasion`: launch, this theme
+(`SkinBackdrop`), a veil over the whole app, page and place-switch transitions, faces (`SkinType`: `SkinHost` puts them in use through `DialFonts.use`, so the type scale and every
+style written with `DialFonts` follow, and rebuilds the screen when they change), a haptic a press, and something for three moments (`SkinOccasion`: launch, this theme
 picked, an entry saved, the last marked where `logOne` and the amount sheet hand the entry over). `SkinHost`, in
 `MaterialApp.builder` inside the app lock, is the one effect layer: pooled particles, the veil, the moment's overlay,
 and the only ticker, which exists from first use and runs only while a particle is alive, an overlay plays or an

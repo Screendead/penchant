@@ -88,55 +88,23 @@ ThemeData appTheme(
   Brightness brightness, [
   PenchantTheme penchant = PenchantTheme.paper,
 ]) {
+  // Every style built here is set in the theme's own faces, whatever theme
+  // is on screen while it is built (the picker draws them all).
+  final SkinType type = penchant.skin.type;
+  return DialFonts.within(
+    text: type.text,
+    display: type.display,
+    mono: type.mono,
+    build: () => _appTheme(brightness, penchant),
+  );
+}
+
+ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
   final DialPalette p = penchant.palette(brightness);
   final Skin skin = penchant.skin;
   final ColorScheme scheme = dialColorScheme(p);
-  // The skin's faces, for every style that comes from the theme.
-  final SkinType type = skin.type;
-  TextStyle faced(TextStyle s) => switch (s.fontFamily) {
-    DialFonts.text when type.text != null => s.copyWith(fontFamily: type.text),
-    DialFonts.display when type.display != null => s.copyWith(
-      fontFamily: type.display,
-    ),
-    DialFonts.mono when type.mono != null => s.copyWith(fontFamily: type.mono),
-    _ => s,
-  };
-  final TextTheme plain = dialTextTheme(p);
-  final bool refaced =
-      type.text != null || type.display != null || type.mono != null;
-  final TextTheme textTheme = !refaced
-      ? plain
-      : TextTheme(
-          displayLarge: faced(plain.displayLarge!),
-          displayMedium: faced(plain.displayMedium!),
-          displaySmall: faced(plain.displaySmall!),
-          headlineLarge: faced(plain.headlineLarge!),
-          headlineMedium: faced(plain.headlineMedium!),
-          headlineSmall: faced(plain.headlineSmall!),
-          titleLarge: faced(plain.titleLarge!),
-          titleMedium: faced(plain.titleMedium!),
-          titleSmall: faced(plain.titleSmall!),
-          bodyLarge: faced(plain.bodyLarge!),
-          bodyMedium: faced(plain.bodyMedium!),
-          bodySmall: faced(plain.bodySmall!),
-          labelLarge: faced(plain.labelLarge!),
-          labelMedium: faced(plain.labelMedium!),
-          labelSmall: faced(plain.labelSmall!),
-        );
-  final DialType plainType = DialType.colored(p.text, p.muted);
-  final DialType dialType = !refaced
-      ? plainType
-      : DialType(
-          displayXL: faced(plainType.displayXL),
-          displayL: faced(plainType.displayL),
-          displayM: faced(plainType.displayM),
-          dialNumeral: faced(plainType.dialNumeral),
-          monoXL: faced(plainType.monoXL),
-          monoL: faced(plainType.monoL),
-          monoM: faced(plainType.monoM),
-          monoS: faced(plainType.monoS),
-          dialTime: faced(plainType.dialTime),
-        );
+  final TextTheme textTheme = dialTextTheme(p);
+  final DialType dialType = DialType.colored(p.text, p.muted);
   final TextStyle label = textTheme.labelLarge!;
 
   // A skin's backdrop lies under every pushed page.
