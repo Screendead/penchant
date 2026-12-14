@@ -90,8 +90,29 @@ void _filled(
     );
     return;
   }
-  final Rect f = blueprintFilledFace(r, press);
-  final double dd = blueprintFilledDepth * (1 - press);
+  paintBlueprintBlock(
+    c,
+    blueprintFilledFace(r, press),
+    ink,
+    depth: blueprintFilledDepth * (1 - press),
+    draw: draw,
+    seed: seed,
+  );
+}
+
+/// A block in oblique projection: its [face] filled with [fill] (the ink's
+/// fill by default) and drafted round, and its side, [depth] deep down and to
+/// the right, hatched as a section.
+void paintBlueprintBlock(
+  Canvas c,
+  Rect f,
+  BlueprintInk ink, {
+  required double depth,
+  Color? fill,
+  double draw = 1,
+  int seed = 0,
+}) {
+  final double dd = depth;
   final double side = span(draw, 0.55, 1);
   if (dd > 0.3 && side > 0) {
     _side
@@ -132,7 +153,7 @@ void _filled(
   if (face > 0) {
     c.drawRect(
       Rect.fromLTWH(f.left, f.top, f.width * face, f.height),
-      fillPaint(ink.fill),
+      fillPaint(fill ?? ink.fill),
     );
   }
   draftRect(c, f, ink.line, seed: seed, draw: draw);

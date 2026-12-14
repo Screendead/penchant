@@ -84,13 +84,15 @@ final Paint _eraser = Paint()
 /// The eraser over the old page in [area] at [erase] (0 to 1): a few broad
 /// strokes back and forth down it, painted with [paper] (see
 /// [blueprintPaperShader]), or the plain paper colour without one, each
-/// feathered at its edge. Graphite crumbs gather at its tip.
+/// feathered at its edge. Graphite crumbs gather at its tip. With [blend]
+/// clear, inside a layer, the strokes take what is under them away.
 void paintBlueprintEraser(
   Canvas c,
   Rect area,
   double erase,
   BlueprintInk ink, {
   Shader? paper,
+  BlendMode blend = BlendMode.srcOver,
 }) {
   if (erase <= 0) {
     return;
@@ -111,6 +113,7 @@ void paintBlueprintEraser(
   for (final (double w, double a) in <(double, double)>[(1.14, 0.45), (1, 1)]) {
     _eraser
       ..strokeWidth = width * w
+      ..blendMode = blend
       ..shader = paper
       ..color = (paper == null ? ink.paper : const Color(0xFF000000))
           .withValues(alpha: a);
@@ -135,8 +138,10 @@ void paintBlueprintEraser(
       }
     }
   }
-  _eraser.shader = null;
-  if (erase < 1) {
+  _eraser
+    ..shader = null
+    ..blendMode = BlendMode.srcOver;
+  if (erase < 1 && blend == BlendMode.srcOver) {
     // Crumbs: small rolled flecks trailing the tip.
     final Paint crumb = fillPaint(ink.line.withValues(alpha: 0.32));
     final int phase = (erase * 40).floor();

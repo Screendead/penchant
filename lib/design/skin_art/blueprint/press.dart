@@ -109,62 +109,97 @@ void paintBlueprintParticle(
   BlueprintInk ink,
 ) {
   final double t = age - p.delay;
+  switch (p.kind) {
+    case BlueprintParticleKind.guide:
+      paintBlueprintGuide(c, p.from, p.to, t, ink);
+    case BlueprintParticleKind.corner:
+      paintBlueprintCorner(c, p.from, t, ink);
+    case BlueprintParticleKind.crosshair:
+      paintBlueprintCrosshair(c, p.from, p.to, p.text!, t, ink);
+  }
+}
+
+/// A construction guide [t] seconds old: it snaps out from [from] to [to] in
+/// 160 ms, holds, and fades by 750 ms, with a stop where it meets the edge.
+void paintBlueprintGuide(
+  Canvas c,
+  Offset from,
+  Offset to,
+  double t,
+  BlueprintInk ink,
+) {
+  if (t <= 0 || t >= blueprintPressLife || from == to) {
+    return;
+  }
+  final double grow = easeOutExpo(clamp01(t / 0.16));
+  final double fade = 1 - span(t, 0.34, 0.75);
+  final Color col = ink.construction.withValues(
+    alpha: ink.construction.a * fade,
+  );
+  final Paint paint = strokePaint(col, Weight.thin);
+  dashed(c, from, to, paint, dash: 5, gap: 3.5, reveal: grow);
+  if (grow > 0.98) {
+    final Offset u = to - from;
+    final Offset n = Offset(-u.dy, u.dx) / u.distance * 3.5;
+    c.drawLine(to - n, to + n, strokePaint(col, Weight.thin));
+  }
+}
+
+/// A corner's mark [t] seconds old: an X that pops and fades.
+void paintBlueprintCorner(Canvas c, Offset at, double t, BlueprintInk ink) {
   if (t <= 0 || t >= blueprintPressLife) {
     return;
   }
-  switch (p.kind) {
-    case BlueprintParticleKind.guide:
-      // Snaps out in 160 ms, holds, fades by 750 ms.
-      final double grow = easeOutExpo(clamp01(t / 0.16));
-      final double fade = 1 - span(t, 0.34, 0.75);
-      final Color col = ink.construction.withValues(
-        alpha: ink.construction.a * fade,
-      );
-      final Paint paint = strokePaint(col, Weight.thin);
-      dashed(c, p.from, p.to, paint, dash: 5, gap: 3.5, reveal: grow);
-      if (grow > 0.98) {
-        // A stop where the guide meets the screen's edge.
-        final Offset u = p.to - p.from;
-        final Offset n = Offset(-u.dy, u.dx) / u.distance * 3.5;
-        c.drawLine(p.to - n, p.to + n, strokePaint(col, Weight.thin));
-      }
-    case BlueprintParticleKind.corner:
-      final double pop = easeOutBack(clamp01(t / 0.14));
-      final double fade = 1 - span(t, 0.3, 0.6);
-      final double s = 3.2 * (1.6 - 0.6 * pop);
-      final Paint paint = strokePaint(
-        ink.construction.withValues(alpha: fade),
-        Weight.thin,
-      );
-      c.drawLine(p.from.translate(-s, -s), p.from.translate(s, s), paint);
-      c.drawLine(p.from.translate(-s, s), p.from.translate(s, -s), paint);
-    case BlueprintParticleKind.crosshair:
-      final double close = easeOutCubic(clamp01(t / 0.15));
-      final double fade = 1 - span(t, 0.45, 0.8);
-      final Color col = ink.line.withValues(alpha: 0.9 * fade);
-      final Paint paint = strokePaint(col, Weight.thin);
-      final double r = lerpDouble(16, 5, close)!;
-      c.drawCircle(p.from, r, paint);
-      const double gap = 3, arm = 13;
-      for (int i = 0; i < 4; i++) {
-        final Offset u = switch (i) {
-          0 => const Offset(1, 0),
-          1 => const Offset(0, 1),
-          2 => const Offset(-1, 0),
-          _ => const Offset(0, -1),
-        };
-        c.drawLine(p.from + u * gap, p.from + u * (gap + arm * close), paint);
-      }
-      final TextPainter tp = annotation(p.text!, ink.construction, size: 7);
-      label(
-        c,
-        p.text!,
-        ink.construction,
-        p.to - Offset(tp.width / 2, 0),
-        opacity: span(t, 0.06, 0.16) * fade,
-        size: 7,
-      );
+  final double pop = easeOutBack(clamp01(t / 0.14));
+  final double fade = 1 - span(t, 0.3, 0.6);
+  final double s = 3.2 * (1.6 - 0.6 * pop);
+  final Paint paint = strokePaint(
+    ink.construction.withValues(alpha: fade),
+    Weight.thin,
+  );
+  c.drawLine(at.translate(-s, -s), at.translate(s, s), paint);
+  c.drawLine(at.translate(-s, s), at.translate(s, -s), paint);
+}
+
+/// The crosshair closing on [touch], [t] seconds old, with [text] lettered
+/// so that it ends at [readoutEnd].
+void paintBlueprintCrosshair(
+  Canvas c,
+  Offset touch,
+  Offset readoutEnd,
+  String text,
+  double t,
+  BlueprintInk ink,
+) {
+  if (t <= 0 || t >= blueprintPressLife) {
+    return;
   }
+  final double close = easeOutCubic(clamp01(t / 0.15));
+  final double fade = 1 - span(t, 0.45, 0.8);
+  final Paint paint = strokePaint(
+    ink.line.withValues(alpha: 0.9 * fade),
+    Weight.thin,
+  );
+  c.drawCircle(touch, lerpDouble(16, 5, close)!, paint);
+  const double gap = 3, arm = 13;
+  for (int i = 0; i < 4; i++) {
+    final Offset u = switch (i) {
+      0 => const Offset(1, 0),
+      1 => const Offset(0, 1),
+      2 => const Offset(-1, 0),
+      _ => const Offset(0, -1),
+    };
+    c.drawLine(touch + u * gap, touch + u * (gap + arm * close), paint);
+  }
+  final TextPainter tp = annotation(text, ink.construction, size: 7);
+  label(
+    c,
+    text,
+    ink.construction,
+    readoutEnd - Offset(tp.width / 2, 0),
+    opacity: span(t, 0.06, 0.16) * fade,
+    size: 7,
+  );
 }
 
 /// The outline traced again from the touch: [t] runs 0 to 1 over the trace

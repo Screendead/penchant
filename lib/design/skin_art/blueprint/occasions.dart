@@ -74,6 +74,26 @@ void clipBlueprintPlotted(Canvas c, Size size, double t) {
   c.clipPath(_plotted);
 }
 
+/// Clips [c] to what the plotter has not yet traced by [t]: the rest of the
+/// row it is on and every row under it.
+void clipBlueprintUnplotted(Canvas c, Size size, double t) {
+  if (t <= 0) {
+    return;
+  }
+  final int rows = _plotRows(size);
+  final double pitch = size.height / rows;
+  final (int row, double x, double _) = _plotAt(size, t);
+  _plotted
+    ..reset()
+    ..addRect(Rect.fromLTRB(0, (row + 1) * pitch, size.width, size.height))
+    ..addRect(
+      row.isEven
+          ? Rect.fromLTRB(x, row * pitch, size.width, (row + 1) * pitch)
+          : Rect.fromLTRB(0, row * pitch, x, (row + 1) * pitch),
+    );
+  c.clipPath(_plotted);
+}
+
 /// The plotter at [t]: rails down both edges, the gantry across the row
 /// being traced, the carriage and its pen at the trace's tip, and the pen's
 /// coordinates.
