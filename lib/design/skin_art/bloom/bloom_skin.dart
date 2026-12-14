@@ -59,14 +59,19 @@ class BloomSkin extends Skin {
   // Every part pressed this way, the vined ones included.
   static bool _blushes(SkinPart part) =>
       _pressedOnly.contains(part) ||
+      part == SkinPart.fanTile ||
+      part == SkinPart.themeTile ||
       part == SkinPart.card ||
       part == SkinPart.tile ||
-      part == SkinPart.sheet;
+      part == SkinPart.sheet ||
+      part == SkinPart.strip ||
+      part == SkinPart.themeTile;
 
   static const Set<SkinPart> _vined = <SkinPart>{
     SkinPart.card,
     SkinPart.tile,
     SkinPart.sheet,
+    SkinPart.strip,
     SkinPart.placeBar,
   };
 
@@ -101,6 +106,22 @@ class BloomSkin extends Skin {
 
   @override
   SkinPhysics get physics => const SkinPhysics(gravity: _gravity, wind: 5);
+
+  // The undo bar: deep leaf green with cream words, its corners rounded
+  // like a leaf's.
+  @override
+  SkinBar undoBar(DialPalette palette) => SkinBar(
+    fill: palette.accent,
+    ink: palette.onAccent,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.only(
+        topLeft: Radius.circular(22),
+        bottomRight: Radius.circular(22),
+        topRight: Radius.circular(8),
+        bottomLeft: Radius.circular(8),
+      ),
+    ),
+  );
 
   @override
   SkinLayer get backdrop => const _Garden();
@@ -158,6 +179,10 @@ class BloomSkin extends Skin {
   @override
   void paintOver(Canvas canvas, SkinSurface s) {
     if (_blushes(s.part)) _paintBlush(canvas, s);
+    if (s.part == SkinPart.themeTile) {
+      _paintThemeTile(canvas, s);
+      return;
+    }
     if (_vined.contains(s.part)) {
       canvas
         ..save()
@@ -254,7 +279,7 @@ class BloomSkin extends Skin {
       }
       return;
     }
-    if (_blushes(press.part)) {
+    if (_blushes(press.part) || press.part == SkinPart.fanTile) {
       for (int i = 0; i < 5; i++) {
         fx.emit(
           kind: i == 4 ? _leaf : _petal,
@@ -657,6 +682,34 @@ void _paintBlush(Canvas canvas, SkinSurface s) {
     ..restore();
 }
 
+// A theme tile in Appearance: the chosen one wears a vine along its top
+// edge; Bloom's own tile carries a small open blossom on its corner.
+void _paintThemeTile(Canvas canvas, SkinSurface s) {
+  final Rect r = s.rect;
+  if (s.selected) {
+    canvas
+      ..save()
+      ..translate(r.left, r.top);
+    final String key = 'theme|${r.width.round()}|${r.height.round()}';
+    final BloomVine v = _vines[key] ??= BloomVine.tile(
+      RRect.fromRectAndRadius(Offset.zero & r.size, Radius.circular(s.radius)),
+      seed: 2,
+    );
+    v.paint(canvas, 1, _ink);
+    canvas.restore();
+  }
+  if (s.label == 'bloom') {
+    paintBlossom(
+      canvas,
+      Offset(r.right - 6, r.top + 6),
+      7,
+      1,
+      -math.pi / 4,
+      _ink,
+    );
+  }
+}
+
 // How far a control's vine has grown. A shape grows in once a day: the
 // first time it shows, it and anything of the same shape shown with it grow
 // together; seen again that day, it is already grown.
@@ -771,7 +824,9 @@ BloomVine _vineFor(SkinSurface s) {
         seed: seed,
         corner: 1,
       ),
-      SkinPart.sheet => BloomVine.sheet(local, s.radius, seed: seed),
+      // The Trends strip, like a sheet: a vine along its top edge only.
+      SkinPart.sheet ||
+      SkinPart.strip => BloomVine.sheet(local, s.radius, seed: seed),
       SkinPart.tile => BloomVine.tile(
         RRect.fromRectAndRadius(local, Radius.circular(s.radius)),
         seed: seed,
@@ -779,8 +834,9 @@ BloomVine _vineFor(SkinSurface s) {
       _ => BloomVine.card(
         RRect.fromRectAndRadius(local, Radius.circular(s.radius)),
         seed: seed,
-        // Mostly from a top corner; now and then from the foot.
-        corner: seed % 5 == 4 ? 2 : seed % 2,
+        // From a top corner: a vine along a card's foot runs into the
+        // card below.
+        corner: seed % 2,
       ),
     };
     if (_vines.length >= 64) {
