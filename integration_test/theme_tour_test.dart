@@ -237,6 +237,14 @@ void main() {
       final int start = _now();
       debugPrint('TOUR-BEGIN $id $start');
       await _step(tester, id, 'switch', () => _pickTheme(tester, id));
+      // The launch occasion, as opening the app in this theme plays it.
+      await _step(tester, id, 'launch', () async {
+        await _backToToday(tester);
+        SkinHost.maybeOf(
+          tester.element(find.byType(Homepage)),
+        )?.occasion(SkinOccasion.launch);
+        await pumpFor(tester, const Duration(seconds: 4));
+      });
       await _step(tester, id, 'places', () async {
         for (final TrainPlace place in <TrainPlace>[
           TrainPlace.today,
