@@ -78,7 +78,7 @@ Size _text(
   double size = 15,
   FontWeight weight = FontWeight.w500,
   Color color = const Color(0xFFF7EEFF),
-  String family = DialFonts.text,
+  String? family,
   double spacing = 0,
   List<Shadow>? shadows,
   Shader? shader,
@@ -89,7 +89,7 @@ Size _text(
     text: TextSpan(
       text: s,
       style: TextStyle(
-        fontFamily: family,
+        fontFamily: family ?? DialFonts.text,
         fontSize: size,
         fontWeight: weight,
         letterSpacing: spacing,
@@ -1084,7 +1084,7 @@ void main() {
       Stack(
         children: <Widget>[
           page((Canvas c, Size s) => _backdrop.paint(c, s, 1)),
-          const Positioned(
+          Positioned(
             left: 20,
             top: 60,
             child: NeonChromeText(
@@ -1096,7 +1096,7 @@ void main() {
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 20,
             right: 20,
             top: 130,
