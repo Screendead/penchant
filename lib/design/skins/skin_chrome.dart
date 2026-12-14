@@ -593,20 +593,41 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
       return;
     }
     if (reveal) {
-      // The place being left, as it was last painted.
-      final RenderObject? box = _boundary.currentContext?.findRenderObject();
       _outgoing?.dispose();
-      _outgoing = null;
-      if (box is RenderRepaintBoundary && !box.debugNeedsPaint) {
-        _outgoing = box.toImageSync(
-          pixelRatio: MediaQuery.devicePixelRatioOf(context),
-        );
-      }
+      _outgoing = _snapshot();
     }
     (_run ??= AnimationController(vsync: this, value: 1)
         ..addStatusListener(_done))
       ..duration = skin.placeSwitchDuration
       ..forward(from: 0);
+  }
+
+  // The place being left, as it was last painted, on the theme's ground: the
+  // places themselves are clear over the page's ground, and a picture with
+  // holes in it would show the arriving place through the one leaving.
+  ui.Image? _snapshot() {
+    final RenderObject? box = _boundary.currentContext?.findRenderObject();
+    if (box is! RenderRepaintBoundary || !box.hasSize) return null;
+    // The layer still holds the last frame even where this frame has already
+    // marked the place for repainting, as anything animating in it does;
+    // RenderRepaintBoundary.toImageSync would refuse then.
+    // ignore: invalid_use_of_protected_member
+    final ContainerLayer? layer = box.layer;
+    if (layer is! OffsetLayer) return null;
+    final double ratio = MediaQuery.devicePixelRatioOf(context);
+    final ui.Image places = layer.toImageSync(
+      Offset.zero & box.size,
+      pixelRatio: ratio,
+    );
+    final ui.PictureRecorder recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawColor(Theme.of(context).colorScheme.surface, BlendMode.src)
+      ..drawImage(places, Offset.zero, Paint());
+    final ui.Picture picture = recorder.endRecording();
+    final ui.Image whole = picture.toImageSync(places.width, places.height);
+    picture.dispose();
+    places.dispose();
+    return whole;
   }
 
   void _done(AnimationStatus status) {
@@ -633,14 +654,15 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
     }
     final AnimationController? run = _run;
     if (run == null) return child;
-    if (reveal != null) {
-      final ui.Image? outgoing = _outgoing;
-      return outgoing == null || !run.isAnimating
-          ? child
-          : reveal(context, run, child, outgoing);
+    final ui.Image? outgoing = _outgoing;
+    if (reveal != null && outgoing != null && run.isAnimating) {
+      return reveal(context, run, child, outgoing);
     }
+    // With no picture to reveal over, the plain switch if the skin has one.
     final SkinPlaceSwitch? builder = skin.placeSwitch;
-    return builder == null ? child : builder(context, run, child);
+    return builder == null || (reveal != null && !run.isAnimating)
+        ? child
+        : builder(context, run, child);
   }
 }
 
