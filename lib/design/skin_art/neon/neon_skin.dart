@@ -96,6 +96,11 @@ class NeonSkin extends Skin {
   bool animates(SkinPart part) =>
       part == SkinPart.placeButton || part == SkinPart.logButton;
 
+  // The stutter's beats are 80 ms long and the glints' tails are long: 15
+  // frames a second shows every beat.
+  @override
+  int ambientFps(SkinPart part) => 15;
+
   @override
   SkinHaptic haptic(SkinPart part) => switch (part) {
     SkinPart.pill ||
@@ -705,6 +710,9 @@ class NeonSkin extends Skin {
   // skin's dial paint is. Held at the top under reduce motion.
   @override
   bool get animatesDial => true;
+
+  @override
+  int get dialFps => 15;
 
   @override
   void paintDial(
