@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -19,6 +20,7 @@ class SkinChrome extends StatelessWidget {
     this.radius,
     this.interactive = true,
     this.onTap = false,
+    this.onDown = false,
     this.shaped = false,
     this.states = const <WidgetState>{},
     this.inset = EdgeInsets.zero,
@@ -50,6 +52,10 @@ class SkinChrome extends StatelessWidget {
   // finger lifts where it landed, and not a touch that turns into a drag or
   // that a dressed control inside it has already answered.
   final bool onTap;
+  // For a control that acts as the finger lands (the Log button opens its
+  // fan): its press begins then too. Any other begins once the touch has
+  // stayed put a moment or lifted, so a scroll starting on it says nothing.
+  final bool onDown;
   // For a component hit only inside a shape of its own that is not its box
   // (a wedge of the fan): a touch counts only where the component takes it.
   final bool shaped;
@@ -69,6 +75,7 @@ class SkinChrome extends StatelessWidget {
       radius: radius,
       interactive: interactive && !states.contains(WidgetState.disabled),
       onTap: onTap,
+      onDown: onDown,
       shaped: shaped,
       states: states,
       room: inset,
@@ -190,23 +197,11 @@ class SkinButtonChrome extends StatelessWidget {
     final BorderSide? side = (own?.side ?? themed?.side)?.resolve(states);
     final bool disabled = states.contains(WidgetState.disabled);
     final bool filled = part == SkinPart.filledButton;
-    final Color ink =
-        (own?.foregroundColor ?? themed?.foregroundColor)?.resolve(states) ??
-        p.text;
-    final double tint = states.contains(WidgetState.pressed)
-        ? 0.14
-        : states.contains(WidgetState.hovered)
-        ? 0.06
-        : 0;
-    final Color? base = filled
+    // The pressed and hovered looks are the skin's (SkinSurface.states):
+    // the fill handed over is the button's resting one.
+    final Color? fill = filled
         ? (disabled ? p.surface2 : this.fill ?? p.accent)
         : null;
-    final Color? fill = tint == 0
-        ? base
-        : Color.alphaBlend(
-            ink.withValues(alpha: tint),
-            base ?? p.bg.withValues(alpha: 0),
-          );
     return _Dressed(
       skin: theme.skin,
       palette: p,
@@ -254,6 +249,7 @@ class _Dressed extends StatefulWidget {
     required this.clipped,
     required this.child,
     this.onTap = false,
+    this.onDown = false,
     this.shaped = false,
     this.fill,
     this.index,
@@ -263,6 +259,7 @@ class _Dressed extends StatefulWidget {
   });
 
   final bool onTap;
+  final bool onDown;
   final bool shaped;
   final Color? fill;
   final int? index;
@@ -337,11 +334,18 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
     _host?.setAmbient(this, _animated);
+    // A page has come over this control: what its press threw goes with it.
+    if (!TickerMode.valuesOf(context).enabled && _thrown != null) {
+      _host?.cancel(_thrown!);
+      _thrown = null;
+    }
   }
 
   @override
   void dispose() {
     _host?.setAmbient(this, false);
+    _arm?.cancel();
+    if (_thrown case final int tag) _host?.cancel(tag);
     _press.dispose();
     _appear?.dispose();
     super.dispose();
@@ -390,41 +394,76 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
     );
   }
 
-  // The pointer a dressed control has answered, so that the card it sits in
-  // does not answer it again: the deepest control hears a touch first.
-  static int? _answered;
-  // A touch on a part that answers taps, until it lifts.
+  // The pointer a dressed control has taken, so that the card it sits in
+  // leaves it alone: the deepest control hears a touch first.
+  static int? _taken;
+  // A touch on this control until it lifts or turns into a drag.
   ({int pointer, Offset at, Duration time})? _held;
+  bool _fired = false;
+  Timer? _arm;
+  // What the last press threw, to take back.
+  int? _thrown;
+
+  // A touch is a press once it has stayed put a moment or has lifted where
+  // it landed; one that moves off first is a scroll, and says nothing. A
+  // press already begun when the finger moves off is taken back.
+  static const Duration _settle = Duration(milliseconds: 90);
+  static const double _slop = 12;
 
   void _down(PointerDownEvent event) {
-    if (!widget.onTap) {
-      _answered = event.pointer;
+    if (_taken == event.pointer) return;
+    _taken = event.pointer;
+    _arm?.cancel();
+    _held = (pointer: event.pointer, at: event.position, time: event.timeStamp);
+    _fired = false;
+    if (widget.onDown) {
       _fire(event.position);
-    } else if (_answered != event.pointer) {
-      _held = (
-        pointer: event.pointer,
-        at: event.position,
-        time: event.timeStamp,
-      );
+    } else if (!widget.onTap) {
+      final Offset at = event.position;
+      _arm = Timer(_settle, () {
+        if (mounted && _held != null && !_fired) _fire(at);
+      });
     }
+  }
+
+  void _move(PointerMoveEvent event) {
+    final ({int pointer, Offset at, Duration time})? held = _held;
+    if (held == null ||
+        held.pointer != event.pointer ||
+        (event.position - held.at).distance <= _slop) {
+      return;
+    }
+    _held = null;
+    _arm?.cancel();
+    if (_fired) _takeBack();
   }
 
   void _up(PointerUpEvent event) {
     final ({int pointer, Offset at, Duration time})? held = _held;
     _held = null;
-    if (held == null ||
-        held.pointer != event.pointer ||
-        _answered == event.pointer ||
-        (event.position - held.at).distance > 12 ||
-        event.timeStamp - held.time > const Duration(milliseconds: 500)) {
+    _arm?.cancel();
+    if (held == null || held.pointer != event.pointer || _fired) return;
+    // A card is pressed by a tap, not by a finger resting on it.
+    if (widget.onTap &&
+        event.timeStamp - held.time > const Duration(milliseconds: 600)) {
       return;
     }
     _fire(event.position);
   }
 
+  void _takeBack() {
+    if (_thrown case final int tag) _host?.cancel(tag);
+    _thrown = null;
+    if (_press.isAnimating) {
+      _press.stop();
+      setState(() {});
+    }
+  }
+
   void _fire(Offset position) {
-    final RenderBox? box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
+    _fired = true;
+    final RenderObject? box = (context as Element).renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
     _size = box.size;
     _touch = box.globalToLocal(position);
     final bool still = MediaQuery.disableAnimationsOf(context);
@@ -435,8 +474,7 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
         ..forward(from: 0);
     }
     final Rect local = _room(_size).deflateRect(Offset.zero & _size);
-    final SkinHostState? host = SkinHost.maybeOf(context);
-    host?.press(
+    _thrown = SkinHost.maybeOf(context)?.press(
       widget.skin,
       SkinPress(
         part: widget.part,
@@ -484,8 +522,12 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
     );
     return Listener(
       onPointerDown: _down,
-      onPointerUp: widget.onTap ? _up : null,
-      onPointerCancel: widget.onTap ? (_) => _held = null : null,
+      onPointerMove: _move,
+      onPointerUp: _up,
+      onPointerCancel: (_) {
+        _held = null;
+        _arm?.cancel();
+      },
       behavior: widget.shaped
           ? HitTestBehavior.deferToChild
           : HitTestBehavior.translucent,
@@ -799,6 +841,16 @@ ButtonStyle filledIn(
               child: child ?? const SizedBox.shrink(),
             ),
   );
+}
+
+/// The colour of a control's own press highlight: [plain] under a theme that
+/// leaves [part] alone or keeps Material's ink, and clear where the skin
+/// dresses it, since the press is then the skin's to show.
+Color skinInk(BuildContext context, SkinPart part, Color plain) {
+  final Skin skin = Skin.of(context);
+  return skin.skins(part) && !skin.keepsInk(part)
+      ? const Color(0x00000000)
+      : plain;
 }
 
 /// A label in the skin's letter-case.

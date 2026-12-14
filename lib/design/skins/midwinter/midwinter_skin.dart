@@ -182,6 +182,13 @@ class MidwinterSkin extends Skin {
       );
     }
     Skin.paintPlainBody(canvas, s);
+    if (s.pressed) {
+      // Held, the pill darkens a little under the snow.
+      canvas.drawRRect(
+        s.rrect,
+        Paint()..color = s.palette.text.withValues(alpha: 0.1),
+      );
+    }
   }
 
   @override

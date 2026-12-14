@@ -16,6 +16,8 @@ class _Particle {
   double size = 0, age = 0, life = 1;
   double gravity = 1, drag = 0;
   Color color = const Color(0xFFFFFFFF);
+  // The press that threw it, 0 for none, so that press can take it back.
+  int tag = 0;
 }
 
 /// The one effect layer, in MaterialApp.builder above every route: the
@@ -50,7 +52,9 @@ class SkinHost extends StatefulWidget {
 
   /// The global rectangle of the widget at [context], if it is laid out.
   static Rect? rectOf(BuildContext context) {
-    final RenderObject? box = context.findRenderObject();
+    // Not findRenderObject: this is asked after a tap that may already have
+    // pushed a page over the widget, and an element no longer active refuses.
+    final RenderObject? box = context is Element ? context.renderObject : null;
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     return Rect.fromPoints(
       box.localToGlobal(Offset.zero),
@@ -367,7 +371,8 @@ class SkinHostState extends State<SkinHost>
       ..life = life
       ..gravity = gravity
       ..drag = drag
-      ..color = color ?? _palette.text;
+      ..color = color ?? _palette.text
+      ..tag = _tag;
     _sync();
   }
 
@@ -387,10 +392,33 @@ class SkinHostState extends State<SkinHost>
     }
   }
 
-  /// A press on a skinned control: the skin's particles and its haptic.
-  void press(Skin skin, SkinPress press) {
+  int _tags = 0;
+  int _tag = 0;
+
+  /// A press on a skinned control: the skin's particles and its haptic. The
+  /// number returned names what it threw, for [cancel].
+  int press(Skin skin, SkinPress press) {
     haptic(skin.haptic(press.part));
+    _tag = ++_tags;
     skin.onPress(press, this);
+    _tag = 0;
+    return _tags;
+  }
+
+  /// Takes back what a press threw: the touch turned into a scroll, or a
+  /// page has come over the control. The particles fade out where they are.
+  void cancel(int tag) {
+    for (final _Particle p in _pool) {
+      if (!p.live || p.tag != tag) continue;
+      if (p.age < 0) {
+        p.live = false;
+        _live--;
+      } else {
+        // SkinParticle.alpha fades over a particle's last quarter.
+        p.life = p.age + 0.16;
+        p.age = p.life * 0.75;
+      }
+    }
   }
 
   void occasion(

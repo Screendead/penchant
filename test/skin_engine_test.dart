@@ -205,7 +205,31 @@ void main() {
     pressed.clear();
     await tester.drag(find.text('body'), const Offset(0, 60));
     expect(pressed, isEmpty);
-    await tester.pumpAndSettle();
+
+    // A touch on a button that moves off at once is a scroll: no press.
+    await tester.drag(find.text('Start'), const Offset(0, 60));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(pressed, isEmpty);
+
+    // Held a moment it is a press; dragged off after that, what it threw
+    // is taken back.
+    final SkinHostState host = tester.state<SkinHostState>(
+      find.byType(SkinHost),
+    );
+    final int before = host.liveParticles;
+    pressed.clear();
+    final TestGesture finger = await tester.startGesture(
+      tester.getCenter(find.text('Start')),
+    );
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(pressed, <SkinPart>[SkinPart.trainFilled]);
+    expect(host.liveParticles, before + 1);
+    await finger.moveBy(const Offset(0, 40));
+    await finger.up();
+    for (int i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(host.liveParticles, before);
   });
 
   testWidgets('a dressed wedge of the fan takes taps exactly as a plain one', (
@@ -294,7 +318,10 @@ class _Counting extends Skin {
       part == SkinPart.card || part == SkinPart.trainFilled;
 
   @override
-  void onPress(SkinPress press, SkinFx fx) => pressed.add(press.part);
+  void onPress(SkinPress press, SkinFx fx) {
+    pressed.add(press.part);
+    fx.emit(at: press.touch, life: 30, gravity: 0);
+  }
 }
 
 class _FanDressed extends Skin {
