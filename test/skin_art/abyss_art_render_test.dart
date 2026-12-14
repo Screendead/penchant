@@ -35,7 +35,7 @@ Offset _text(
   double size = 15,
   FontWeight weight = FontWeight.w500,
   Color color = const Color(0xFFE6F7F8),
-  String family = DialFonts.text,
+  String family = 'Red Hat Text',
   bool centre = false,
   bool right = false,
   double spacing = 0,
