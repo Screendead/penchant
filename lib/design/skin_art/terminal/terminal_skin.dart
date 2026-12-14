@@ -84,9 +84,9 @@ class TerminalSkin extends Skin {
 
   @override
   SkinType get type => const SkinType(
-    text: DialFonts.mono,
-    display: DialFonts.mono,
-    mono: DialFonts.mono,
+    text: DialFonts.paperMono,
+    display: DialFonts.paperMono,
+    mono: DialFonts.paperMono,
     upperCaseLabels: true,
   );
 
@@ -312,7 +312,7 @@ class TerminalSkin extends Skin {
       .clamp(1.0, 1.3);
 
   // What a window says, longest first, until one fits: `1:training`,
-  // `1:train` (cut to four letters at least), then `1` alone. The current
+  // `1:train` (cut to five letters), then `1` alone. The current
   // window keeps its name; it may spill into the space round its
   // neighbours' digits.
   static String? _windowText(SkinSurface s, double avail, TextStyle style) {
@@ -320,8 +320,8 @@ class TerminalSkin extends Skin {
     final String i = '${s.index ?? 0}';
     final String flag = s.selected ? '*' : '';
     final List<String> forms = <String>[
-      for (int n = name.length; n >= math.min(4, name.length); n--)
-        '$i:${name.substring(0, n)}$flag',
+      '$i:$name$flag',
+      if (name.length > 5) '$i:${name.substring(0, 5)}$flag',
       if (!s.selected) i,
     ];
     for (final String f in forms) {
