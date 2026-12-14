@@ -246,7 +246,7 @@ class MealSheet extends ConsumerWidget {
                         '${n + 1}',
                         style: DialTypeScale.label.copyWith(
                           color: train.sun.ink,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: DialFonts.weight(FontWeight.w800),
                         ),
                       ),
                     ),

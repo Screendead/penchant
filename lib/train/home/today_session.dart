@@ -6,6 +6,8 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -123,14 +125,22 @@ class TodaySession extends ConsumerWidget {
     if (rows.isEmpty) return const SizedBox.shrink();
     final Widget? coach = _coachRow(ref, act, home, sessions);
 
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
-        side: BorderSide(color: DialColors.of(context).line),
+    return SkinChrome(
+      part: SkinPart.card,
+      radius: DialRadius.tile,
+      onTap: true,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DialRadius.tile),
+          side: BorderSide(color: DialColors.of(context).line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: TrainRows(
+          inset: _Row.inset,
+          children: <Widget>[...rows, ?coach],
+        ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: TrainRows(inset: _Row.inset, children: <Widget>[...rows, ?coach]),
     );
   }
 

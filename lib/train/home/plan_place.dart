@@ -6,6 +6,8 @@ import 'package:tracker/data/sealed.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/train/home/home_actions.dart';
@@ -475,39 +477,44 @@ class _DayRow extends StatelessWidget {
       );
     }
     final SessionPlan? plan = e.plan;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: withDay(
-          Row(
-            children: <Widget>[
-              dayLabel,
-              TrainSessionMark(e.state),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      e.title,
-                      style: DialTypeScale.label.copyWith(
-                        color: theme.colorScheme.onSurface,
+    return SkinChrome(
+      part: SkinPart.row,
+      radius: 0,
+      onTap: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: withDay(
+            Row(
+              children: <Widget>[
+                dayLabel,
+                TrainSessionMark(e.state),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        e.title,
+                        style: DialTypeScale.label.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
-                    ),
-                    Text(_detail(e, context), style: small),
-                    if (plan != null) ...<Widget>[
-                      const SizedBox(height: 6),
-                      SessionStrip(plan, height: 6, showKey: false),
+                      Text(_detail(e, context), style: small),
+                      if (plan != null) ...<Widget>[
+                        const SizedBox(height: 6),
+                        SessionStrip(plan, height: 6, showKey: false),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (onTap != null) ...<Widget>[
-                const SizedBox(width: 8),
-                StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
+                if (onTap != null) ...<Widget>[
+                  const SizedBox(width: 8),
+                  StrokeIcon(DialGlyph.right, size: 18, color: dial.muted),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

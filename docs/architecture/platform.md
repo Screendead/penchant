@@ -85,3 +85,11 @@ channel, `penchant/auth_fields/<view id>`; every call names its field (`email` o
 It never reads `stringValue` mid-edit (that commits the editor, mid-AutoFill); Dart requests native focus only when
 Flutter focus came from elsewhere. Confirm password stays Flutter. Tests run as non-macOS and get the Flutter fields;
 `debugUseNativeAuthFields` forces the native path. iOS keeps the Flutter fields, whose AutoFill works.
+
+**Power and heat.** `PowerChannel` (`ios/Runner/PowerChannel.swift`, `macos/Runner/PowerChannel.swift`, method channel
+`com.screendead.penchant/power`) answers `state` with `ProcessInfo`'s `isLowPowerModeEnabled` and `thermalState`
+(0 nominal to 3 critical) and calls `changed` with the same map on `NSProcessInfoPowerStateDidChange` and
+`thermalStateDidChangeNotification`, hopped to the main queue. `skinBudgetProvider`
+(`lib/providers/power_provider.dart`) turns it into `SkinHost.budget`: saving in Low Power Mode or at thermal state
+fair, none at serious or critical (`lib/design/skins/README.md` says what each does to a theme's motion). Nothing is
+stored or sent; with no channel (tests) the budget is normal. Paper has no motion to cut.
