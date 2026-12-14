@@ -1504,6 +1504,27 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 
 ## Calls waiting on Jack (UNDECIDED)
 
+Round 30, options for what next (2026-12-14; Jack asked overnight for options, each built on a branch with a PR,
+calls answered on the page). Page: https://claude.ai/artifact/1oh6NQfwtT7PN4NapPbjAq (slug
+`0684ebdd-3dd6-4997-b2ea-e4d7a1c2f2f2`), source `docs/pitch/round-30/`. Answers are in the page's database, one
+document per call at `answers/<option>-<n>` (`{choice, note, at, option, question}`); read them with `db_list` on
+collection `answers`. No option is merged or installed until Jack answers; "Merge as built" means merge, then install
+master as usual. Each is on its own branch from `4f5a217`; overlapping files are named on the page.
+
+| Option | PR | Branch |
+|---|---|---|
+| Themes: a theme picker in Appearance with Paper, Midwinter (snow behind Today) and Ink | #479 | `opt/themes` |
+| Your 2026: a year look-back on one dial per habit, from Insights | #477 | `opt/your-year` |
+| Tonight at home: the household's dinner on Today, with "I'll cook" | #473 | `opt/tonight-card` |
+| Strength over months: estimated strength per lift, reps rising at a fixed weight | #476 | `opt/strength-pages` |
+| "I had this": log a planned meal in one tap, offline, without the coach | #475 | `opt/had-this` |
+| The household cookbook from planned and cooked recipes | #472 | `opt/cookbook` |
+| Places that move: fade-through between places and a sliding bar pill | #474 | `opt/places-motion` |
+| Drawn empty states in the ink style | #470 | `opt/drawn-empty` |
+| Decrypt only the sealed documents that changed | #471 | `opt/sealed-once` |
+| The Day Dial wakes once a minute; the player rebuilds less | #478 | `opt/dial-minute` |
+
+
 Round 25 (`docs/pitch/round-25/index.html`, https://claude.ai/artifact/Pn7BJkeUUjNA3W8urddqi7), sent 2026-11-16.
 Call 1 answered (Jack, 2026-11-16: "Merge and install"): the Watch app is merged (#350) and build 1883 (`master` at
 #350) is on the iPhone and Mac, the watch app and its complications embedded in the iPhone app; nothing of it is
