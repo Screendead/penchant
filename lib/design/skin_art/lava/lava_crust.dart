@@ -368,20 +368,15 @@ class LavaCracks {
       return Offset(pt[0] - pt[2] * inset, pt[1] - pt[3] * inset);
     }
 
-    // The seam, closed, and the same line as one loop for the plates' inner
-    // edge.
-    final Path loop = Path();
-    int i = 0;
+    // The seam: the inner edge of the ring of plates, in three pulse groups.
+    // It is the only line that glows on its own; the joints between plates
+    // glow because magma shows through them.
     int? lastGroup;
+    int i = 0;
     for (double s = 0; s < total; s += 3.4, i++) {
-      final double jag = (lavaHash1(i, seed + 3) - 0.5) * 0.9;
+      final double jag = (lavaHash1(i, seed + 3) - 0.5) * 0.8;
       final Offset p = seamAt(s, insetAt(s) + jag);
       final int g = group(s);
-      if (i == 0) {
-        loop.moveTo(p.dx, p.dy);
-      } else {
-        loop.lineTo(p.dx, p.dy);
-      }
       if (g != lastGroup) {
         if (lastGroup != null) bold[lastGroup].lineTo(p.dx, p.dy);
         bold[g].moveTo(p.dx, p.dy);
@@ -390,61 +385,65 @@ class LavaCracks {
       }
       lastGroup = g;
     }
-    loop.close();
     final Offset first = seamAt(0, insetAt(0));
     bold[lastGroup!].lineTo(first.dx, first.dy);
 
-    // Cuts from the seam out to the rim, making the ring into plates.
-    final List<double> drips = <double>[];
-    final double scale = (minSide / 60).clamp(0.7, 1.4);
     final List<double> cuts = <double>[];
+    final double scale = (minSide / 60).clamp(0.7, 1.4);
     for (
       double s = rnd.range(4, 24);
       s < total;
-      s += rnd.range(30, 64) * scale
+      s += rnd.range(26, 54) * scale
     ) {
       cuts.add(s);
-      final double inset = insetAt(s);
-      final Offset a = seamAt(s, inset);
-      final double lean = rnd.range(-2.5, 2.5);
-      final Offset m = seamAt(s + lean * 0.5 + rnd.range(-1, 1), inset * 0.5);
-      final Offset e = seamAt(s + lean, -0.4);
-      bold[group(s)]
-        ..moveTo(a.dx, a.dy)
-        ..lineTo(m.dx, m.dy)
-        ..lineTo(e.dx, e.dy);
-      if (perim.isBottom(s) && e.dx > r + 6 && e.dx < w - r - 6) {
-        drips.add(e.dx);
-      }
-      // Now and then a hairline runs a little way inward.
-      if (rnd.next() < 0.3) {
-        final Offset b = seamAt(
-          s + rnd.range(-3, 3),
-          inset + band * rnd.range(0.6, 1.1),
-        );
-        fine[group(s)]
-          ..moveTo(a.dx, a.dy)
-          ..lineTo(b.dx, b.dy);
-      }
     }
+    final List<double> drips = <double>[
+      for (final double s in cuts)
+        if (perim.isBottom(s))
+          if (seamAt(s, 0).dx case final double x
+              when x > r + 6 && x < w - r - 6)
+            x,
+    ];
 
-    // The plates: between each cut, from the seam out to the rim, each its
-    // own slab of basalt, a shade lighter or darker than its neighbours.
     final ui.PictureRecorder rec = ui.PictureRecorder();
     final Canvas c = Canvas(rec);
+    c.save();
+    c.clipRRect(outline);
+    // Magma under the whole ring.
+    final Path ring = Path()..fillType = PathFillType.evenOdd;
+    ring.addRRect(outline);
+    for (double s = 0; s <= total; s += 3.4) {
+      final Offset p = seamAt(s, insetAt(s) + 0.6);
+      if (s == 0) {
+        ring.moveTo(p.dx, p.dy);
+      } else {
+        ring.lineTo(p.dx, p.dy);
+      }
+    }
+    ring.close();
+    c.drawPath(ring, Paint()..shader = LavaTextures.molten);
+    c.drawPath(ring, Paint()..color = const Color(0x40300800));
+
+    // Plates on it, each pulled back from its neighbours and from the seam
+    // so the melt shows in the joints; flush with the rim outside.
     final Paint crust = Paint()..shader = LavaTextures.crust;
     final Paint tone = Paint();
     final Paint shade = Paint()..shader = _shadeFor(h);
-    c.save();
-    c.clipRRect(outline);
+    final Paint bevel = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..color = const Color(0x4D8C7466);
+    final double gap = (band * 0.22).clamp(1.2, 2.2);
     for (int k = 0; k < cuts.length; k++) {
-      final double s0 = cuts[k];
-      final double s1 = k + 1 < cuts.length ? cuts[k + 1] : cuts[0] + total;
+      final double s0 = cuts[k] + gap;
+      final double s1 =
+          (k + 1 < cuts.length ? cuts[k + 1] : cuts[0] + total) - gap;
+      if (s1 <= s0) continue;
       final Path plate = Path();
       final int n = math.max(2, ((s1 - s0) / 3).round());
       for (int q = 0; q <= n; q++) {
         final double ss = s0 + (s1 - s0) * q / n;
-        final Offset p = seamAt(ss, insetAt(ss));
+        final Offset p = seamAt(ss, insetAt(ss) - gap * 0.8);
         if (q == 0) {
           plate.moveTo(p.dx, p.dy);
         } else {
@@ -452,7 +451,7 @@ class LavaCracks {
         }
       }
       for (int q = n; q >= 0; q--) {
-        final Offset p = seamAt(s0 + (s1 - s0) * q / n, -0.5);
+        final Offset p = seamAt(s0 + (s1 - s0) * q / n, -1);
         plate.lineTo(p.dx, p.dy);
       }
       plate.close();
@@ -467,35 +466,9 @@ class LavaCracks {
           : Color.fromRGBO(0, 0, 0, 0.06 + 0.2 * (v - 0.55));
       c.drawPath(plate, tone);
       c.drawPath(plate, shade);
+      c.drawPath(plate, bevel);
     }
     c.restore();
-    final Paint lip = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
-    c.save();
-    c.translate(0, -0.6);
-    lip
-      ..strokeWidth = 1
-      ..color = const Color(0x40806A5E);
-    for (final Path p in bold) {
-      c.drawPath(p, lip);
-    }
-    c.translate(0, 1.4);
-    lip
-      ..strokeWidth = 2.2
-      ..color = const Color(0xE6050302);
-    for (final Path p in bold) {
-      c.drawPath(p, lip);
-    }
-    c.restore();
-    c.drawRRect(
-      outline.deflate(0.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = _rimFor(h),
-    );
     return LavaCracks._(
       outline,
       bold,
@@ -776,7 +749,12 @@ void paintLavaCrust(
   }
 
   for (int g = 0; g < 3; g++) {
-    lavaStrokeGlow(canvas, k.bold[g], levels[g], 1.15);
+    lavaStrokeGlow(
+      canvas,
+      k.bold[g],
+      levels[g],
+      style == LavaCrackStyle.plates ? 0.7 : 1.15,
+    );
     if (hairlines) {
       lavaStrokeGlow(canvas, k.fine[g], levels[g] * 0.85, 0.55);
     }

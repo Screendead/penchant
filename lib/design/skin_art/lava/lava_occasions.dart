@@ -444,7 +444,16 @@ class LavaThemeSwitch {
     final double crust = cover
         ? lavaClamp01((t - 0.5) / 0.26)
         : lavaClamp01((t - 0.55) / 0.33);
-    if (flood > 0 && crust < 1) {
+    // As a cover, the melt stays under the plates while they part, glowing
+    // in the gaps, and fades out from under them.
+    final double under = cover && crust >= 1
+        ? 1 - lavaSmoothstep(0.8, 0.94, t)
+        : 1;
+    final bool fading = under < 1;
+    if (fading && under > 0) {
+      canvas.saveLayer(dst, Paint()..color = Color.fromRGBO(0, 0, 0, under));
+    }
+    if (flood > 0 && (crust < 1 || (cover && under > 0))) {
       final double level = h + 24 - (h + 90) * flood;
       _surface.reset();
       const int steps = 40;
@@ -500,6 +509,7 @@ class LavaThemeSwitch {
       _fill.shader = null;
       lavaStrokeGlow(canvas, _surface, 1.2, 2.4);
     }
+    if (fading && under > 0) canvas.restore();
 
     // 3. Crust forms over it: plates nucleate glowing dark red, spread and
     // cool to basalt, the magma showing between them less and less.
@@ -535,7 +545,7 @@ class LavaThemeSwitch {
         canvas.restore();
       }
       final double netFade = cover
-          ? 1 - lavaSmoothstep(0.76, 0.86, t)
+          ? 1 - lavaSmoothstep(0.86, 0.98, t)
           : (1 - fade) * (1 - fade);
       lavaStrokeGlow(
         canvas,
