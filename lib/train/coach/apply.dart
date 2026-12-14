@@ -1763,8 +1763,9 @@ PlannedSession _placed(SessionSpec spec, SessionRef ref, CoachMenu menu) {
   );
 }
 
-/// [x] with [a]'s doses, load and bounds; a sequence of moves keeps its
-/// shares of a new time (`movesFor`).
+/// [x] with [a]'s doses, load and bounds, each range of the bounds [a]
+/// names replacing the step's and the rest kept; a sequence of moves keeps
+/// its shares of a new time (`movesFor`).
 StepSpec adjusted(StepSpec x, AdjustDose a) => x.copyWith(
   sets: a.sets,
   reps: a.reps,
@@ -1772,7 +1773,7 @@ StepSpec adjusted(StepSpec x, AdjustDose a) => x.copyWith(
   seconds: a.seconds,
   zone: a.zone,
   kg: a.kg,
-  bounds: a.bounds,
+  bounds: a.bounds?.over(x.bounds),
   moves: a.seconds == null ? null : movesFor(x.moves, a.seconds!),
 );
 

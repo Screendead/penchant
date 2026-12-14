@@ -95,6 +95,11 @@ class StepBounds {
   StepBounds? get withoutKg =>
       hr == null && reps == null ? null : StepBounds(hr: hr, reps: reps);
 
+  /// These laid over [was]: each range given here replaces that range of
+  /// [was] whole, and a range not given here stays as [was] had it.
+  StepBounds over(StepBounds? was) =>
+      StepBounds(hr: hr ?? was?.hr, kg: kg ?? was?.kg, reps: reps ?? was?.reps);
+
   Map<String, Object?> toJson() => <String, Object?>{
     'hr': ?hr?.toJson(),
     'kg': ?kg?.toJson(),
