@@ -1227,7 +1227,7 @@ void _drawingSheet(Canvas canvas, SkinSurface s, BlueprintInk ink) {
 }
 
 // The undo bar's outline: a drafted note with NOTE in a break of its top
-// edge, its corners overrun.
+// edge.
 class _NoteBorder extends ShapeBorder {
   const _NoteBorder(this.ink);
 
@@ -1247,23 +1247,21 @@ class _NoteBorder extends ShapeBorder {
   @override
   ShapeBorder scale(double t) => this;
 
+  // The bar clips to its rect, so the drafting is drawn inside it: a frame
+  // 4 pt in whose corners overrun into the margin.
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final Rect frame = rect.deflate(4);
     final TextPainter tp = annotation('NOTE', ink.lineSoft, size: 6.5);
-    final double x = rect.left + 12;
+    final double x = frame.left + 12;
     canvas.save();
     canvas.clipRect(
-      Rect.fromLTRB(x - 4, rect.top - 4, x + tp.width + 4, rect.top + 4),
+      Rect.fromLTRB(x - 4, frame.top - 4, x + tp.width + 4, frame.top + 4),
       clipOp: ui.ClipOp.difference,
     );
-    draftRect(canvas, rect, ink.line, width: 1, seed: 7);
+    draftRect(canvas, frame, ink.line, width: 1, seed: 7, overshootScale: 0.5);
     canvas.restore();
-    tp.paint(canvas, Offset(x, rect.top - tp.height / 2));
-    // A leader from the note's corner, as a callout is drawn.
-    final Paint leader = strokePaint(ink.lineSoft, Weight.thin);
-    final Offset from = rect.topRight.translate(-18, 0);
-    canvas.drawLine(from, from.translate(10, -10), leader);
-    canvas.drawCircle(from.translate(10, -10), 1.6, fillPaint(ink.lineSoft));
+    tp.paint(canvas, Offset(x, frame.top - tp.height / 2));
   }
 
   @override
