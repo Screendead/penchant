@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -136,11 +137,10 @@ class NeonSkin extends Skin {
   static bool _boxed(SkinPart part) =>
       part == SkinPart.filledButton || part == SkinPart.outlinedButton;
 
+  // A card or a tile buzzes like a button when it is tapped; a sheet and the
+  // bar are never pressed.
   static bool _pressable(SkinPart part) =>
-      part != SkinPart.card &&
-      part != SkinPart.tile &&
-      part != SkinPart.sheet &&
-      part != SkinPart.placeBar;
+      part != SkinPart.sheet && part != SkinPart.placeBar;
 
   // The tube's power: the press's buzz, held bright while the finger is
   // down, dark when disabled.
@@ -225,6 +225,7 @@ class NeonSkin extends Skin {
         _logButton(canvas, s);
         return;
       case SkinPart.row:
+        _rowPress(canvas, s);
         return;
       case SkinPart.trainQuiet:
       case SkinPart.textButton:
@@ -282,10 +283,45 @@ class NeonSkin extends Skin {
     }
   }
 
+  // A row has no tube of its own (its card has one); pressed, a cyan tube
+  // strikes round it with the buzz and the streak.
+  void _rowPress(Canvas canvas, SkinSurface s) {
+    if (!s.pressed && !s.sincePress.isFinite) return;
+    final double p = _power(s);
+    final Rect r = s.rect.deflate(3);
+    if (r.isEmpty) return;
+    final NeonShape shape = _chrome.rrect(
+      r.size,
+      math.min(math.max(s.radius, 10), r.shortestSide / 2),
+    );
+    paintNeonTube(
+      canvas,
+      shape,
+      r.topLeft,
+      NeonTubeInk.cyan,
+      // Held, it stays lit after the flicker; let go, it dies with the
+      // flash.
+      s.pressed ? (p >= 1 ? math.max(p, 1.2) : p) : math.max(0, (p - 1) * 2.2),
+      cache: _chrome.glows,
+      width: 1.5,
+      glass: false,
+    );
+    if (s.sincePress.isFinite && !s.still) {
+      paintNeonStreak(
+        canvas,
+        shape,
+        r.topLeft,
+        s.sincePress,
+        shape.nearest((s.touch ?? r.center) - r.topLeft),
+      );
+    }
+  }
+
   // An icon button has no tube at rest; pressed, a cyan ring lights inside
   // its own shape, which clips it.
   void _iconRing(Canvas canvas, SkinSurface s) {
-    final double p = s.pressed ? 1.2 : _power(s) - 1;
+    final double power = _power(s);
+    final double p = s.pressed && power >= 1 ? 1.2 : power - 1;
     if (p <= 0) return;
     final double r = s.rect.shortestSide / 2 - 4;
     if (r < 6) return;
@@ -305,7 +341,8 @@ class NeonSkin extends Skin {
   // A quiet button has no tube; its underline lights while pressed. A text
   // button is clipped to its own shape, so its glow is kept tight.
   void _quiet(Canvas canvas, SkinSurface s) {
-    final double p = s.pressed ? 1.2 : _power(s) - 1;
+    final double power = _power(s);
+    final double p = s.pressed && power >= 1 ? 1.2 : power - 1;
     if (p <= 0) return;
     final double w = math.min(s.rect.width - 16, 160);
     final NeonShape line = _chrome.shape(
@@ -487,6 +524,12 @@ class NeonSkin extends Skin {
     if (press.part == SkinPart.logButton) {
       _lastLog = press.rect;
     }
+    // The tube buzzes twice: the engine's tap, then this one a beat later,
+    // with the flicker's second strike.
+    final SkinHaptic tap = haptic(press.part);
+    if (tap != SkinHaptic.none && !fx.still) {
+      Timer(const Duration(milliseconds: 65), () => fx.haptic(tap));
+    }
     if (press.part == SkinPart.placeButton ||
         press.part == SkinPart.pill ||
         press.part == SkinPart.chip ||
@@ -553,7 +596,7 @@ class NeonSkin extends Skin {
   SkinOverlay? overlayAt(SkinOccasion occasion, SkinOccasionContext where) =>
       switch (occasion) {
         SkinOccasion.launch => const _Launch(),
-        SkinOccasion.themeChosen => const _Ignite(),
+        SkinOccasion.themeChosen => _Ignite(where.source),
         SkinOccasion.entrySaved => _Laser(where),
       };
 
@@ -736,44 +779,50 @@ double _stutterOn(double t, double from, double to) {
 }
 
 // The theme picked: the window goes dark and the theme changes under the
-// dark; the screen comes back in bands from the top down, each striking
-// like a tube; last the floor, its grid rolling in from the horizon.
+// dark. On the black the picked tile's outline strikes, then a NEON sign,
+// letter by letter, each tube stuttering on; the screen comes back in bands
+// from the top down, each striking like a tube, as the sign fades; last the
+// floor, its grid rolling in from the horizon.
 class _Ignite extends SkinOverlay {
-  const _Ignite();
+  const _Ignite(this.tile);
+
+  // The picked theme's tile, in window coordinates, when known.
+  final Rect? tile;
 
   static const int _bands = 6;
+  static const String _word = 'NEON';
 
   @override
-  Duration get duration =>
-      Duration(milliseconds: (neonSwitchSeconds * 1000).round());
+  Duration get duration => const Duration(milliseconds: 3000);
 
   @override
-  Duration get swapAfter =>
-      Duration(milliseconds: (neonSwitchSeconds * 1000 * 0.12).round());
+  Duration get swapAfter => const Duration(milliseconds: 300);
 
   @override
   void paint(Canvas canvas, Size size, double t, DialPalette palette) {
     final Paint dark = Paint()..color = NeonInk.skyTop;
-    if (t < 0.1) {
+    if (t < 0.09) {
       canvas.drawRect(
         Offset.zero & size,
-        dark..color = NeonInk.skyTop.withValues(alpha: neonSmooth(0, 0.1, t)),
+        dark..color = NeonInk.skyTop.withValues(alpha: neonSmooth(0, 0.09, t)),
       );
       return;
     }
     // The floor's share of the window, under the horizon.
     final double floorTop = size.height * 0.86;
     final double bandH = floorTop / _bands;
+    // How far the page has come back: the sign fades as it does.
+    double revealed = 0;
     for (int i = 0; i < _bands; i++) {
-      final double from = 0.14 + i * 0.075;
-      final double on = _stutterOn(t, from, from + 0.1);
+      final double from = 0.56 + i * 0.045;
+      final double on = _stutterOn(t, from, from + 0.08);
+      revealed += on / _bands;
       if (on >= 1) continue;
       canvas.drawRect(
         Rect.fromLTWH(0, i * bandH, size.width, bandH + 0.5),
         dark..color = NeonInk.skyTop.withValues(alpha: 1 - on),
       );
       if (on > 0) {
-        // The strike's flash along the band's foot.
         canvas.drawRect(
           Rect.fromLTWH(0, (i + 1) * bandH - 1, size.width, 2),
           Paint()
@@ -782,9 +831,8 @@ class _Ignite extends SkinOverlay {
         );
       }
     }
-    // The floor rolls out from the horizon toward the viewer.
     final double roll = Curves.easeOutCubic.transform(
-      ((t - 0.62) / 0.36).clamp(0.0, 1.0),
+      ((t - 0.74) / 0.26).clamp(0.0, 1.0),
     );
     final double top = floorTop + (size.height - floorTop) * roll;
     if (top < size.height) {
@@ -797,9 +845,89 @@ class _Ignite extends SkinOverlay {
           Rect.fromLTWH(0, top - 1, size.width, 2),
           Paint()
             ..blendMode = BlendMode.plus
-            ..color = NeonInk.pink.withValues(alpha: t < 0.62 ? 0 : 0.9),
+            ..color = NeonInk.pink.withValues(alpha: t < 0.74 ? 0 : 0.9),
         );
     }
+    final double fade = 1 - revealed;
+    if (fade <= 0) return;
+    final Rect? picked = tile;
+    if (picked != null) {
+      final double r = math.min(16, picked.shortestSide / 2);
+      paintNeonTube(
+        canvas,
+        _chrome.rrect(picked.size, r),
+        picked.topLeft,
+        NeonTubeInk.pink,
+        _stutterOn(t, 0.1, 0.2) * fade,
+        cache: _chrome.glows,
+        glass: false,
+      );
+    }
+    _sign(canvas, size, t, fade);
+  }
+
+  // NEON in tube letters across the middle of the window, an underline
+  // striking after them. Unlit, each letter is dim glass.
+  void _sign(Canvas canvas, Size size, double t, double fade) {
+    final double fontSize = math.min(size.width * 0.2, 120);
+    final double gap = fontSize * 0.08;
+    final List<TextPainter> lit = <TextPainter>[];
+    double width = 0;
+    for (int i = 0; i < _word.length; i++) {
+      final double on = _stutterOn(t, 0.2 + i * 0.07, 0.3 + i * 0.07) * fade;
+      final Color ink = i.isEven ? NeonInk.pink : NeonInk.cyan;
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: _word[i],
+          style: TextStyle(
+            fontFamily: DialFonts.display,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w800,
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.6
+              ..strokeJoin = StrokeJoin.round
+              ..color = Color.lerp(
+                NeonInk.glass,
+                Color.lerp(ink, NeonInk.white, 0.35),
+                on,
+              )!.withValues(alpha: math.max(0.6 * fade, on)),
+            shadows: neonGlowShadows(ink, on * 1.4),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      lit.add(tp);
+      width += tp.width + (i == 0 ? 0 : gap);
+    }
+    double x = (size.width - width) / 2;
+    final double h = lit.first.height;
+    final double y = size.height * 0.42 - h / 2;
+    for (final TextPainter tp in lit) {
+      tp.paint(canvas, Offset(x, y));
+      x += tp.width + gap;
+      tp.dispose();
+    }
+    final double line = _stutterOn(t, 0.5, 0.56) * fade;
+    final double w = width + fontSize * 0.3;
+    paintNeonTube(
+      canvas,
+      _chrome.shape(
+        ('signLine', w),
+        () => NeonShape.path(
+          ('signLine', w),
+          Path()
+            ..moveTo(0, 0)
+            ..lineTo(w, 0),
+        ),
+      ),
+      Offset((size.width - w) / 2, y + h + fontSize * 0.08),
+      NeonTubeInk.cyan,
+      line,
+      cache: _chrome.glows,
+      width: 2.4,
+      glass: false,
+    );
   }
 }
 

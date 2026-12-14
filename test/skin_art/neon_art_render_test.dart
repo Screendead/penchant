@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/design/skin_art/neon/neon.dart';
+import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/tokens.dart';
 
 import '../render_fonts.dart';
@@ -1010,6 +1011,48 @@ void main() {
         dialRadius: _dialRadius,
         sparks: sparks,
       );
+    });
+  }, skip: skip);
+
+  testWidgets('skin card and row press', (WidgetTester tester) async {
+    const NeonSkin skin = NeonSkin();
+    const List<double> times = <double>[0.02, 0.05, 0.08, 0.15, 0.3, 0.6];
+    const Size strip = Size(390, 6 * 150.0);
+    await _png(tester, 'skin-card-press', strip, (Canvas c) {
+      _backdrop.paint(c, _phone, 1);
+      for (int i = 0; i < times.length; i++) {
+        final double y = 20 + i * 150.0;
+        for (final (SkinPart part, Rect rect) in <(SkinPart, Rect)>[
+          (SkinPart.card, Rect.fromLTWH(16, y, 220, 110)),
+          (SkinPart.row, Rect.fromLTWH(252, y + 30, 122, 50)),
+        ]) {
+          c.drawRRect(
+            RRect.fromRectXY(rect, 16, 16),
+            Paint()..color = _p.surface,
+          );
+          skin.paintOver(
+            c,
+            SkinSurface(
+              part: part,
+              rect: rect,
+              radius: 16,
+              palette: _p,
+              states: times[i] < 0.3
+                  ? const <WidgetState>{WidgetState.pressed}
+                  : const <WidgetState>{},
+              sincePress: times[i],
+              touch: rect.center + const Offset(30, 20),
+            ),
+          );
+        }
+        _text(
+          c,
+          '${(times[i] * 1000).round()} ms',
+          Offset(20, y + 116),
+          size: 11,
+          color: _p.muted,
+        );
+      }
     });
   }, skip: skip);
 
