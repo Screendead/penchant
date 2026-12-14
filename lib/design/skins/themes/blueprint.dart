@@ -11,5 +11,7 @@ final PenchantTheme blueprintTheme = PenchantTheme(
   blurb: 'White lines on blue, or pencil on paper.',
   light: blueprintLight,
   dark: blueprintDark,
+  trainLight: blueprintTrainLight,
+  trainDark: blueprintTrainDark,
   skin: const BlueprintSkin(),
 );

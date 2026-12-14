@@ -187,3 +187,64 @@ class BlueprintInk {
 
   static BlueprintInk of(Brightness b) => b == Brightness.dark ? dark : light;
 }
+
+// Train's five hues as drafting inks, cool to hot as everywhere: graphite,
+// blue pencil, green pencil, ochre and red pencil, red being start and the
+// coach. Each hue keeps its meaning (zones, phases); only the inks change.
+const TrainPalette blueprintTrainLight = TrainPalette(
+  dusk: TrainHue(
+    fill: Color(0xFF5E6470),
+    ink: Color(0xFF4A505B),
+    wash: Color(0xFFE6E6E8),
+  ),
+  tide: TrainHue(
+    fill: Color(0xFF2F6FD0),
+    ink: Color(0xFF1E4E8C),
+    wash: Color(0xFFE2EAF6),
+  ),
+  leaf: TrainHue(
+    fill: Color(0xFF3E7D4A),
+    ink: Color(0xFF2D5E37),
+    wash: Color(0xFFE0EDE2),
+  ),
+  sun: TrainHue(
+    fill: Color(0xFF9A6A12),
+    ink: Color(0xFF6E4C0C),
+    wash: Color(0xFFF3E8CF),
+  ),
+  flare: TrainHue(
+    fill: Color(0xFFC0303C),
+    ink: Color(0xFF9E2230),
+    wash: Color(0xFFF6E0DF),
+  ),
+  onFill: Color(0xFFFFFEFB),
+);
+
+const TrainPalette blueprintTrainDark = TrainPalette(
+  dusk: TrainHue(
+    fill: Color(0xFFB4BCCB),
+    ink: Color(0xFFC3CAD6),
+    wash: Color(0xFF1B2B45),
+  ),
+  tide: TrainHue(
+    fill: Color(0xFF7FB2F0),
+    ink: Color(0xFF9EC5F5),
+    wash: Color(0xFF12305A),
+  ),
+  leaf: TrainHue(
+    fill: Color(0xFF7CC48A),
+    ink: Color(0xFF8FD09C),
+    wash: Color(0xFF143428),
+  ),
+  sun: TrainHue(
+    fill: Color(0xFFE2B758),
+    ink: Color(0xFFEAC473),
+    wash: Color(0xFF33291A),
+  ),
+  flare: TrainHue(
+    fill: Color(0xFFFF7A6E),
+    ink: Color(0xFFFF958B),
+    wash: Color(0xFF3E2030),
+  ),
+  onFill: Color(0xFF061634),
+);
