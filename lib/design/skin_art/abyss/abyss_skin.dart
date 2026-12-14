@@ -2,7 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:tracker/design/page_transitions.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoRouteTransitionMixin;
 import 'package:tracker/design/skin_art/abyss/abyss_backdrop.dart';
 import 'package:tracker/design/skin_art/abyss/abyss_chrome.dart';
 import 'package:tracker/design/skin_art/abyss/abyss_dial_rim.dart';
@@ -679,14 +680,20 @@ class _Veil extends SkinLayer {
 
 // ---- Transitions ------------------------------------------------------------
 
-// The back swipe on iOS is the app's own builder's; Abyss's sink and rise
-// play inside it, and stand aside while a swipe drags the page.
+// Abyss's own sink and rise, with no fade-through (its scaled page would
+// leave a band of bare ground round the page). On iOS the page also goes
+// back on a drag from the left edge, as the app's own builder does it: the
+// edge detector is reachable only through CupertinoRouteTransitionMixin, so
+// its slide stays in the tree, still at rest and driven only while a swipe
+// moves the page; the sink and rise stand aside meanwhile. Under reduce
+// motion a page fades in over the app's short fade.
 class _SinkAndRise extends PageTransitionsBuilder {
   const _SinkAndRise();
 
-  static const DialPageTransitionsBuilder _plain = DialPageTransitionsBuilder();
-  static const DialPageTransitionsBuilder _swipe = DialPageTransitionsBuilder(
-    backGesture: true,
+  static final Curve _reduced = Interval(
+    0,
+    DialMotion.reducedFade.inMicroseconds /
+        AbyssTransitions.pageDuration.inMicroseconds,
   );
 
   @override
@@ -700,27 +707,41 @@ class _SinkAndRise extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final bool play =
-        !MediaQuery.disableAnimationsOf(context) && !route.popGestureInProgress;
-    return (Theme.of(context).platform == TargetPlatform.iOS ? _swipe : _plain)
-        .buildTransitions<T>(
-          route,
-          context,
-          animation,
-          secondaryAnimation,
-          play
-              ? _Posed(
-                  t: secondaryAnimation,
-                  pose: AbyssTransitions.pageOld,
-                  child: _Posed(
-                    t: animation,
-                    pose: AbyssTransitions.pageNew,
-                    ripple: true,
-                    child: child,
-                  ),
-                )
-              : child,
-        );
+    final bool reduced = MediaQuery.disableAnimationsOf(context);
+    final bool swiping = route.popGestureInProgress;
+    Widget posed(Animation<double> a, Animation<double> b) => reduced
+        ? FadeTransition(
+            opacity: CurvedAnimation(parent: a, curve: _reduced),
+            child: child,
+          )
+        : _Posed(
+            t: b,
+            pose: AbyssTransitions.pageOld,
+            child: _Posed(
+              t: a,
+              pose: AbyssTransitions.pageNew,
+              ripple: true,
+              child: child,
+            ),
+          );
+    if (Theme.of(context).platform != TargetPlatform.iOS ||
+        route.fullscreenDialog) {
+      return posed(animation, secondaryAnimation);
+    }
+    return IgnorePointer(
+      ignoring:
+          reduced && !swiping && animation.status == AnimationStatus.reverse,
+      child: CupertinoRouteTransitionMixin.buildPageTransitions<T>(
+        route,
+        context,
+        swiping ? animation : kAlwaysCompleteAnimation,
+        swiping && !reduced ? secondaryAnimation : kAlwaysDismissedAnimation,
+        posed(
+          swiping ? kAlwaysCompleteAnimation : animation,
+          swiping ? kAlwaysDismissedAnimation : secondaryAnimation,
+        ),
+      ),
+    );
   }
 }
 
@@ -736,27 +757,91 @@ class _Posed extends AnimatedWidget {
   final bool ripple;
   final Widget child;
 
+  // The same widgets at rest as in motion, so a page is never remounted
+  // when a transition starts or ends.
   @override
   Widget build(BuildContext context) {
-    final double p = (listenable as Animation<double>).value;
-    if (p <= 0 && !ripple) return child;
-    if (p >= 1 && ripple) return child;
+    final double raw = (listenable as Animation<double>).value;
+    final bool moving = raw > 0 && raw < 1;
+    // At rest the page is plain: an old page before it sinks, a new one
+    // once it has risen.
+    final double p = moving ? raw : (ripple ? 1 : 0);
     final Size size = MediaQuery.sizeOf(context);
     final AbyssScreenPose q = pose(p, size);
-    return Transform(
-      transform: Matrix4.identity()
-        ..translateByDouble(size.width / 2 + q.dx, size.height / 2 + q.dy, 0, 1)
-        ..scaleByDouble(q.scale, q.scale, 1, 1)
-        ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1),
-      child: Opacity(
-        opacity: q.opacity.clamp(0, 1),
-        child: CustomPaint(
-          foregroundPainter: _DepthPainter(q.dim, ripple ? p : -1),
-          child: child,
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        // Behind a page in motion, the deep at the same depth, so nothing
+        // but water shows round a sinking page or above a rising one.
+        IgnorePointer(
+          child: CustomPaint(
+            painter: moving ? _DeepFill(q, rising: ripple) : null,
+          ),
         ),
-      ),
+        Transform(
+          transform: Matrix4.identity()
+            ..translateByDouble(
+              size.width / 2 + q.dx,
+              size.height / 2 + q.dy,
+              0,
+              1,
+            )
+            ..scaleByDouble(q.scale, q.scale, 1, 1)
+            ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1),
+          child: Opacity(
+            opacity: q.opacity.clamp(0, 1),
+            child: CustomPaint(
+              foregroundPainter: _DepthPainter(
+                q.dim,
+                ripple && moving ? p : -1,
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+class _DeepFill extends CustomPainter {
+  _DeepFill(this.q, {required this.rising});
+
+  final AbyssScreenPose q;
+  // Under a rising page the water shows only where the page is not yet,
+  // and only as much as the page itself shows, so the sinking page beneath
+  // stays in view until the new one covers it.
+  final bool rising;
+  static final AbyssBackdropArt _art = AbyssBackdropArt();
+  static final Paint _layer = Paint();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect all = Offset.zero & size;
+    if (!rising) {
+      _art.paint(canvas, size, AbyssLive.now, creatures: false);
+      AbyssTransitions.depth(canvas, all, q.dim);
+      return;
+    }
+    final double a = q.opacity.clamp(0, 1);
+    if (a <= 0.01) return;
+    final Rect page = Rect.fromCenter(
+      center: Offset(size.width / 2 + q.dx, size.height / 2 + q.dy),
+      width: size.width * q.scale,
+      height: size.height * q.scale,
+    );
+    canvas.save();
+    canvas.clipRect(page, clipOp: ui.ClipOp.difference);
+    _layer.color = Color.fromRGBO(0, 0, 0, a);
+    canvas.saveLayer(all, _layer);
+    _art.paint(canvas, size, AbyssLive.now, creatures: false);
+    AbyssTransitions.depth(canvas, all, q.dim);
+    canvas.restore();
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DeepFill old) => true;
 }
 
 class _DepthPainter extends CustomPainter {
