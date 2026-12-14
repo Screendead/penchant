@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:math';
 
@@ -16,6 +17,8 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/widgets/bead_arrivals.dart';
 import 'package:tracker/widgets/bead_painter.dart';
@@ -1083,7 +1086,12 @@ class _DayDialState extends ConsumerState<DayDial>
           ),
         );
 
-        final Widget beadLayer = RepaintBoundary(
+        final SkinTheme? skinTheme = SkinTheme.maybeOf(context);
+        final Skin? dialSkin =
+            skinTheme != null && skinTheme.skin.skins(SkinPart.dial)
+            ? skinTheme.skin
+            : null;
+        Widget beadsWith(SkinClock? clock) => RepaintBoundary(
           child: CustomPaint(
             size: size,
             painter: _BeadsPainter(
@@ -1093,6 +1101,8 @@ class _DayDialState extends ConsumerState<DayDial>
               surface: scheme.surfaceContainerLow,
               labelStyle: type.dialTime,
               textScaler: textScaler,
+              skin: dialSkin,
+              clock: clock,
               spin: _spin,
               ripples:
                   <({Offset centre, double radius, HabitMark mark, double k})>[
@@ -1112,6 +1122,14 @@ class _DayDialState extends ConsumerState<DayDial>
             ),
           ),
         );
+        final Widget beadLayer = dialSkin != null && dialSkin.animatesBeads
+            ? SkinAmbient(
+                animated: true,
+                fps: dialSkin.dialFps,
+                builder: (BuildContext context, SkinClock clock) =>
+                    beadsWith(clock),
+              )
+            : beadsWith(null);
 
         return Semantics(
           container: true,
@@ -1148,7 +1166,27 @@ class _DayDialState extends ConsumerState<DayDial>
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: <Widget>[
+                    const Positioned.fill(
+                      child: SkinAnchor(
+                        kind: SkinAnchorKind.dial,
+                        child: SizedBox.expand(),
+                      ),
+                    ),
                     ExcludeSemantics(child: face),
+                    if (dialSkin != null)
+                      ExcludeSemantics(
+                        child: SkinAmbient(
+                          animated: dialSkin.animatesDial,
+                          fps: dialSkin.dialFps,
+                          builder: (BuildContext context, SkinClock clock) =>
+                              RepaintBoundary(
+                                child: CustomPaint(
+                                  size: size,
+                                  painter: _SkinDialPainter(skinTheme!, clock),
+                                ),
+                              ),
+                        ),
+                      ),
                     ExcludeSemantics(child: hand),
                     ExcludeSemantics(child: rim),
                     ExcludeSemantics(child: beadLayer),
@@ -1546,6 +1584,34 @@ typedef _PlacedMark = ({
   double opacity,
 });
 
+// The skin's paint over the face, in the dial's own units.
+class _SkinDialPainter extends CustomPainter {
+  _SkinDialPainter(this.theme, this.clock) : super(repaint: clock.frame);
+
+  final SkinTheme theme;
+  final SkinClock clock;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(size.shortestSide / DialFace.side);
+    theme.skin.paintDial(
+      canvas,
+      Rect.fromCircle(center: Offset.zero, radius: DialFace.disc),
+      theme.palette,
+      time: clock.time,
+      still: clock.still,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SkinDialPainter old) =>
+      !identical(old.theme.skin, theme.skin) ||
+      old.theme.palette != theme.palette ||
+      old.clock.still != clock.still;
+}
+
 class _RimPainter extends CustomPainter {
   const _RimPainter({
     required this.ink,
@@ -1617,7 +1683,18 @@ class _BeadsPainter extends CustomPainter {
     required this.textScaler,
     required this.spin,
     required this.ripples,
-  }) : super(repaint: spin);
+    this.skin,
+    this.clock,
+  }) : super(
+         repaint: clock?.frame == null
+             ? spin
+             : Listenable.merge(<Listenable?>[spin, clock!.frame]),
+       );
+
+  // The theme's skin where it dresses the dial: it may draw a bead or an
+  // hour's arc itself.
+  final Skin? skin;
+  final SkinClock? clock;
 
   final List<_PlacedBead> beads;
   final List<_PlacedArc> arcs;
@@ -1654,16 +1731,31 @@ class _BeadsPainter extends CustomPainter {
           Paint()..color = surface.withValues(alpha: b.opacity),
         );
       }
-      paintHabitMark(
-        canvas,
-        b.centre,
-        b.radius * b.scale,
-        b.entry.mark,
-        colors,
-        pending: b.entry.pending,
-        fill: b.fill,
-        rotation: spin.value,
-      );
+      final Offset out = b.centre - size.center(Offset.zero);
+      final bool drawn =
+          skin?.paintBead(
+            canvas,
+            b.centre,
+            math.atan2(out.dy, out.dx),
+            b.radius * b.scale,
+            b.entry.mark,
+            colors,
+            time: clock?.time ?? 0,
+            still: clock?.still ?? false,
+          ) ??
+          false;
+      if (!drawn) {
+        paintHabitMark(
+          canvas,
+          b.centre,
+          b.radius * b.scale,
+          b.entry.mark,
+          colors,
+          pending: b.entry.pending,
+          fill: b.fill,
+          rotation: spin.value,
+        );
+      }
       if (faded) {
         canvas.restore();
       }
@@ -1685,6 +1777,23 @@ class _BeadsPainter extends CustomPainter {
       }
       final List<({Vice vice, HabitMark mark, int count, num total})> shares =
           DayDial.arcShares(a.entries);
+      final bool drawn =
+          skin?.paintHourArc(
+            canvas,
+            a.arc.start,
+            a.arc.end - a.arc.start,
+            HourArc.track * a.contract,
+            HourArc.half * a.scale * a.contract,
+            <SkinArcShare>[
+              for (final ({Vice vice, HabitMark mark, int count, num total}) s
+                  in shares)
+                (mark: s.mark, count: s.count),
+            ],
+            colors,
+            time: clock?.time ?? 0,
+            still: clock?.still ?? false,
+          ) ??
+          false;
       final List<Path> pieces = a.arc.shares(
         <int>[
           for (final ({Vice vice, HabitMark mark, int count, num total}) s
@@ -1698,7 +1807,7 @@ class _BeadsPainter extends CustomPainter {
         for (final DialEntry e in a.entries)
           if (e.pending) e.vice.id,
       };
-      for (int i = 0; i < shares.length; i++) {
+      for (int i = 0; !drawn && i < shares.length; i++) {
         paintHabitBand(
           canvas,
           pieces[i],
