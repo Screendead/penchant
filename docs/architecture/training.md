@@ -259,7 +259,8 @@ removes it.
 opens from the session preview's Start; home's `start` only opens it. `SessionPlayerPage` owns one `SessionEngine`
 for its lifetime, built from the profile's maximum heart rate, the kit's loads, last time's sets (`lastSetsOf`),
 pounds, the intake's two bounds answers (`boundsAnswers`) and the coach's turn. A 200 ms ticker calls `engine.tick()`
-and rebuilds; the page keeps no session state beyond what is animating. `PlayerViews` turns the engine's moment into
+and rebuilds while a running step's ring and strip, the live heart chart or a breach move; otherwise (a set waiting
+for Done, the lead-in, a pause) only when the tick's snapshot changes, about once a second; the page keeps no session state beyond what is animating. `PlayerViews` turns the engine's moment into
 a `PlayerView` (ring, body, actions) and `PlayerFrame` lays it out, ring left and controls right from wide; past 1.3
 times the text on a phone a set's ring shrinks to bring its load and reps up the screen. A set's load steps through
 the loads the kit makes (`PlayerLoadStepper`, a 9-value window), opening at the coach's figure, else last time's
