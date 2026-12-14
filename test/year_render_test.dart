@@ -19,6 +19,11 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/skins/themes/lava.dart';
+import 'package:tracker/design/skins/themes/neon.dart';
+import 'package:tracker/design/skins/themes/terminal.dart';
+import 'package:tracker/design/themes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/insights_report.dart';
@@ -177,6 +182,7 @@ Future<GlobalKey> _pump(
   bool reduced = false,
   DateTime? journalFrom,
   List<Vice>? habits,
+  PenchantTheme theme = PenchantTheme.paper,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(390 * 2, 844 * 2);
@@ -206,8 +212,10 @@ Future<GlobalKey> _pump(
         key: frame,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: appTheme(Brightness.light),
-          darkTheme: appTheme(Brightness.dark),
+          theme: appTheme(Brightness.light, theme),
+          darkTheme: appTheme(Brightness.dark, theme),
+          builder: (BuildContext context, Widget? child) =>
+              SkinHost(child: child!),
           home: const YearPage(),
         ),
       ),
@@ -260,6 +268,26 @@ void main() {
           frame,
           '$_dir/year-${_cards[i]}-${brightness.name}.png',
         );
+      }
+    }, skip: _dir.isEmpty);
+  }
+
+  for (final (PenchantTheme theme, Brightness brightness)
+      in <(PenchantTheme, Brightness)>[
+        (terminalTheme, Brightness.dark),
+        (lavaTheme, Brightness.dark),
+        (neonTheme, Brightness.dark),
+      ]) {
+    testWidgets('every card under ${theme.name}', (WidgetTester tester) async {
+      final GlobalKey frame = await _pump(
+        tester,
+        brightness: brightness,
+        theme: theme,
+      );
+      await tester.pumpAndSettle();
+      for (int i = 0; i < _cards.length; i++) {
+        if (i > 0) await _next(tester);
+        await _write(tester, frame, '$_dir/year-${_cards[i]}-${theme.id}.png');
       }
     }, skip: _dir.isEmpty);
   }
