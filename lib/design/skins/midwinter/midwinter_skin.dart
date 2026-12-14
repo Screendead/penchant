@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skins/midwinter/snow_cap.dart';
 import 'package:tracker/design/skins/midwinter/snowfall.dart';
 import 'package:tracker/design/skins/skin.dart';
@@ -41,6 +42,7 @@ class MidwinterSkin extends Skin {
       part == SkinPart.placeButton ||
       part == SkinPart.pill ||
       part == SkinPart.chip ||
+      part == SkinPart.textButton ||
       part == SkinPart.dial;
 
   @override
@@ -75,6 +77,9 @@ class MidwinterSkin extends Skin {
 
   @override
   SkinLayer get veil => const Frost();
+
+  @override
+  PageTransitionsBuilder get pageTransitions => const _SettleIn();
 
   // A place settles in: it fades up as it sinks the last few points.
   @override
@@ -222,6 +227,7 @@ class MidwinterSkin extends Skin {
     final math.Random r = fx.random;
     final Rect rect = press.rect;
     final bool bare =
+        press.part == SkinPart.textButton ||
         press.part == SkinPart.placeButton ||
         press.part == SkinPart.pill ||
         (press.part == SkinPart.chip && press.rect.height < 44);
@@ -533,5 +539,53 @@ class _SnowOver extends SkinOverlay {
             const <double>[0, 0.82, 1],
           ),
       );
+  }
+}
+
+// A pushed page arrives as the app's pages do, and sinks the last few points
+// into place like snow settling. The app's own transition does the rest,
+// back gesture included.
+class _SettleIn extends PageTransitionsBuilder {
+  const _SettleIn();
+
+  static const DialPageTransitionsBuilder _plain = DialPageTransitionsBuilder();
+  static const DialPageTransitionsBuilder _swipe = DialPageTransitionsBuilder(
+    backGesture: true,
+  );
+
+  @override
+  Duration get transitionDuration => _plain.transitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final bool settle =
+        !MediaQuery.disableAnimationsOf(context) && !route.popGestureInProgress;
+    return (Theme.of(context).platform == TargetPlatform.iOS ? _swipe : _plain)
+        .buildTransitions<T>(
+          route,
+          context,
+          animation,
+          secondaryAnimation,
+          SlideTransition(
+            position: settle
+                ? Tween<Offset>(
+                    begin: const Offset(0, -0.014),
+                    end: Offset.zero,
+                  ).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutCubic,
+                    ),
+                  )
+                : const AlwaysStoppedAnimation<Offset>(Offset.zero),
+            child: child,
+          ),
+        );
   }
 }

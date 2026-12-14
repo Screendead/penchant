@@ -4,7 +4,6 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
-import 'package:tracker/design/skins/skin_host.dart';
 
 // A pushed page in the card style: a back circle over the ground, then the
 // page's title as a large heading and its body.
@@ -30,30 +29,28 @@ class CardPage extends StatelessWidget {
               )
             : null,
       ),
-      body: SkinGround(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            DialSpace.gutter,
-            1,
-            DialSpace.gutter,
-            50,
-          ),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: DialSpace.xxs),
-              child: Semantics(
-                header: true,
-                headingLevel: 1,
-                // Grown further, a one-word title breaks mid-word at 320 pt.
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.6,
-                  child: Text(title, style: CardStyles.heading(context)),
-                ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          DialSpace.gutter,
+          1,
+          DialSpace.gutter,
+          50,
+        ),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DialSpace.xxs),
+            child: Semantics(
+              header: true,
+              headingLevel: 1,
+              // Grown further, a one-word title breaks mid-word at 320 pt.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.6,
+                child: Text(title, style: CardStyles.heading(context)),
               ),
             ),
-            ...children,
-          ],
-        ),
+          ),
+          ...children,
+        ],
       ),
     );
   }
@@ -174,6 +171,7 @@ class DialCard extends StatelessWidget {
         part: SkinPart.card,
         radius: DialRadius.card,
         interactive: false,
+        fill: theme.colorScheme.surfaceContainerLow,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLow,

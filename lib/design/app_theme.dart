@@ -139,6 +139,24 @@ ThemeData appTheme(
         );
   final TextStyle label = textTheme.labelLarge!;
 
+  // A skin's backdrop lies under every pushed page.
+  PageTransitionsBuilder grounded(PageTransitionsBuilder builder) =>
+      skin.backdrop == null ? builder : SkinPageTransitions(builder);
+
+  // A text or icon button the skin dresses keeps its own Material: the skin
+  // paints inside its shape and answers its presses.
+  ButtonStyle within(ButtonStyle style, SkinPart part) => !skin.skins(part)
+      ? style
+      : style.copyWith(
+          backgroundBuilder:
+              (BuildContext context, Set<WidgetState> states, Widget? child) =>
+                  SkinButtonChrome(
+                    part: part,
+                    states: states,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+        );
+
   // A Material button the skin dresses: its Material becomes a clear box
   // with room round the pill, and the skin draws the pill and what lies on
   // it. Material clips a button with a layer builder to its shape, which is
@@ -246,11 +264,12 @@ ThemeData appTheme(
     pageTransitionsTheme: PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
         for (final TargetPlatform platform in TargetPlatform.values)
-          platform:
-              skin.pageTransitions ??
-              DialPageTransitionsBuilder(
-                backGesture: platform == TargetPlatform.iOS,
-              ),
+          platform: grounded(
+            skin.pageTransitions ??
+                DialPageTransitionsBuilder(
+                  backGesture: platform == TargetPlatform.iOS,
+                ),
+          ),
       },
     ),
     extensions: <ThemeExtension<dynamic>>[
@@ -323,17 +342,23 @@ ThemeData appTheme(
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: p.text,
-        textStyle: label,
-        minimumSize: const Size(DialSize.minTapTarget, DialSize.minTapTarget),
-        shape: pill,
-      ).copyWith(side: sideWhenFocused(focusEdge)),
+      style: within(
+        TextButton.styleFrom(
+          foregroundColor: p.text,
+          textStyle: label,
+          minimumSize: const Size(DialSize.minTapTarget, DialSize.minTapTarget),
+          shape: pill,
+        ).copyWith(side: sideWhenFocused(focusEdge)),
+        SkinPart.textButton,
+      ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(
-        foregroundColor: p.text,
-      ).copyWith(side: sideWhenFocused(focusEdge)),
+      style: within(
+        IconButton.styleFrom(
+          foregroundColor: p.text,
+        ).copyWith(side: sideWhenFocused(focusEdge)),
+        SkinPart.iconButton,
+      ),
     ),
     timePickerTheme: TimePickerThemeData(
       hourMinuteColor: WidgetStateColor.resolveWith(
@@ -457,11 +482,20 @@ ThemeData appTheme(
       modalElevation: 0,
       modalBarrierColor: p.scrim,
       dragHandleColor: p.outline,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(DialRadius.sheet),
-        ),
-      ),
+      shape: skin.skins(SkinPart.sheet)
+          ? SkinDecorShape(
+              skin: skin,
+              palette: p,
+              part: SkinPart.sheet,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(DialRadius.sheet),
+              ),
+            )
+          : const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(DialRadius.sheet),
+              ),
+            ),
     ),
     cardTheme: CardThemeData(
       color: p.surface,
