@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 
 // Train's one card: surface with a line rim (and the card shadow in light),
 // or, with [hue], that hue's wash with no rim. Everything boxed on a Train
@@ -25,23 +27,28 @@ class TrainCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
     final BorderRadius radius = BorderRadius.circular(DialRadius.card);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: hue == null
-            ? DialShadows.card(theme.brightness)
-            : const <BoxShadow>[],
-      ),
-      child: Material(
-        color: hue?.wash ?? theme.colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
+    return SkinChrome(
+      part: SkinPart.card,
+      radius: DialRadius.card,
+      interactive: false,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: radius,
-          side: hue == null ? BorderSide(color: dial.line) : BorderSide.none,
+          boxShadow: hue == null
+              ? DialShadows.card(theme.brightness)
+              : const <BoxShadow>[],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
+        child: Material(
+          color: hue?.wash ?? theme.colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: hue == null ? BorderSide(color: dial.line) : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );

@@ -12,6 +12,7 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/journal_key/recovery_key_state.dart';
 import 'package:tracker/journal_key/secret_clipboard.dart';
@@ -727,9 +728,10 @@ class _RecoveryKeyLostPageState extends ConsumerState<RecoveryKeyLostPage> {
           ),
         const SizedBox(height: DialSpace.xl),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: theme.colorScheme.error,
-            foregroundColor: theme.colorScheme.onError,
+          style: filledIn(
+            context,
+            fill: theme.colorScheme.error,
+            ink: theme.colorScheme.onError,
           ),
           onPressed: _busy ? null : _startNewJournal,
           child: const Text(RecoveryKeyCopy.startNewJournal),
