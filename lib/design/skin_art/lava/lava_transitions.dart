@@ -149,19 +149,12 @@ class LavaTransitions {
   static double _fall(double h, double t) =>
       h * 1.08 * math.pow(lavaClamp01(t), 1.7).toDouble();
 
-  /// The y of the old page's top edge at x as it falls, molten strands
-  /// stretching up from it, at fall progress [t]. A page arriving above it
+  /// The y of the old page's top edge at x as it falls, at fall progress
+  /// [t]: a little uneven, as a molten edge is. A page arriving above it
   /// shows only above this line.
-  double fallEdge(double x, double w, double h, double t) {
-    _drip(x, w);
-    double bumps = 0;
-    for (int i = 0; i < _drips.length; i += 3) {
-      final double u = (x - _drips[i]) / (_drips[i + 1] * 0.6);
-      if (u.abs() < 3) bumps += _drips[i + 2] * math.exp(-u * u);
-    }
-    final double grow = lavaSmoothstep(0, 0.55, t);
-    return _fall(h, t) - 3 * grow - 0.15 * h * grow * bumps;
-  }
+  double fallEdge(double x, double w, double h, double t) =>
+      _fall(h, t) +
+      4 * lavaSmoothstep(0, 0.3, t) * (lavaNoise1(x / 34, seed) - 0.5);
 
   void _crackNet(Size size) {
     if (size == _netSize) return;
@@ -234,33 +227,77 @@ class LavaTransitions {
     lavaStrokeGlow(canvas, _net, heat * 0.95 * alpha, 0.9);
     canvas.restore();
 
-    // The molten top edge, and the strands it trails.
+    // The top edge runs molten: a hot band down from it, and drips running
+    // down the old page's face from it. All of it on the old page.
     _edge.reset();
-    _molten.reset();
     const int steps = 96;
     for (int i = 0; i <= steps; i++) {
       final double x = w * i / steps;
       final double y = fallEdge(x, w, h, t);
       if (i == 0) {
         _edge.moveTo(x, y);
-        _molten.moveTo(x, y);
       } else {
         _edge.lineTo(x, y);
-        _molten.lineTo(x, y);
       }
     }
     _molten
-      ..lineTo(w, d + 3)
-      ..lineTo(0, d + 3)
+      ..reset()
+      ..addPath(_edge, Offset.zero)
+      ..lineTo(w, d + 60)
+      ..lineTo(0, d + 60)
       ..close();
-    _fillPaint.color = LavaHeat.color(0.5, 0.35 * alpha);
-    canvas.save();
-    canvas.translate(0, -2);
+    _fillPaint.shader = ui.Gradient.linear(
+      Offset(0, d - 3),
+      Offset(0, d + 56),
+      <Color>[
+        LavaHeat.exact(0.95).withValues(alpha: 0.95 * alpha),
+        LavaHeat.exact(0.7).withValues(alpha: 0.55 * alpha),
+        LavaHeat.exact(0.45).withValues(alpha: 0),
+      ],
+      const <double>[0, 0.3, 1],
+    );
     canvas.drawPath(_molten, _fillPaint);
-    canvas.restore();
-    _fillPaint.color = LavaHeat.color(0.78, alpha);
-    canvas.drawPath(_molten, _fillPaint);
-    lavaStrokeGlow(canvas, _edge, (0.9 + 0.3 * heat) * alpha, 1.6);
+    _drip(0, w);
+    final double grow = lavaSmoothstep(0.05, 0.6, t);
+    for (int i = 0; i < _drips.length; i += 3) {
+      final double x = _drips[i];
+      final double half = _drips[i + 1] * 0.22;
+      final double len = 0.2 * h * _drips[i + 2] * grow;
+      if (len < 2) continue;
+      final double top = fallEdge(x, w, h, t);
+      final double tip = top + len;
+      _molten
+        ..reset()
+        ..moveTo(x - half, top)
+        ..cubicTo(
+          x - half * 0.5,
+          top + len * 0.5,
+          x - half * 0.7,
+          tip - half,
+          x,
+          tip,
+        )
+        ..cubicTo(
+          x + half * 0.7,
+          tip - half,
+          x + half * 0.5,
+          top + len * 0.5,
+          x + half,
+          top,
+        )
+        ..close();
+      _fillPaint.shader =
+          ui.Gradient.linear(Offset(x, top), Offset(x, tip), <Color>[
+            LavaHeat.exact(0.9).withValues(alpha: alpha),
+            LavaHeat.exact(0.62).withValues(alpha: 0.85 * alpha),
+          ]);
+      canvas.drawPath(_molten, _fillPaint);
+      _fillPaint.shader = null;
+      _fillPaint.color = LavaHeat.color(0.97, alpha);
+      canvas.drawCircle(Offset(x, tip - half * 0.6), half * 0.55, _fillPaint);
+    }
+    _fillPaint.shader = null;
+    lavaStrokeGlow(canvas, _edge, (0.9 + 0.3 * heat) * alpha, 1.3);
   }
 
   /// The new page arriving above the falling one: shown only above its
