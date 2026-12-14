@@ -364,7 +364,26 @@ class AbyssSkin extends Skin {
       case SkinPart.themeTile:
         if (s.selected) AbyssChrome.glowEdge(canvas, s.rrect, 0.8);
       case SkinPart.fanTile:
-        if (p > 0 && touch != null) {
+        // Each wedge's edge catches the light; a press lights it from
+        // within where the finger is, kept inside the wedge.
+        final Path? wedge = s.shape;
+        if (wedge != null) {
+          _fanEdge.color = AbyssPalette.glowPale.withValues(
+            alpha: 0.28 + 0.4 * p,
+          );
+          canvas.drawPath(wedge, _fanEdge);
+          if (p > 0 && touch != null) {
+            canvas.save();
+            canvas.clipPath(wedge);
+            AbyssChrome.glowOval(
+              canvas,
+              Rect.fromCircle(center: touch, radius: s.rect.shortestSide * 0.6),
+              AbyssPalette.glowPale,
+              0.3 * p,
+            );
+            canvas.restore();
+          }
+        } else if (p > 0 && touch != null) {
           AbyssChrome.glowOval(
             canvas,
             Rect.fromCircle(center: touch, radius: s.rect.shortestSide * 0.45),
@@ -419,7 +438,12 @@ class AbyssSkin extends Skin {
       canvas.restore();
     }
     // The ripple from the touch, over every pressed control.
-    if (touch != null && s.sincePress.isFinite && !s.disabled) {
+    // A wedge of the fan is the habit's own colour: it takes the light
+    // from within, not the rings' dark troughs.
+    if (touch != null &&
+        s.sincePress.isFinite &&
+        !s.disabled &&
+        s.part != SkinPart.fanTile) {
       AbyssPress.ripple(
         canvas,
         s.rrect,
@@ -431,6 +455,10 @@ class AbyssSkin extends Skin {
   }
 
   static final Paint _scratch = Paint();
+  static final Paint _fanEdge = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.2
+    ..strokeJoin = StrokeJoin.round;
 
   // A card's rim catches with a flash the first time it shows.
   @override
