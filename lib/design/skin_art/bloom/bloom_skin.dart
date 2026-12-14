@@ -878,20 +878,34 @@ BloomVine _vineFor(SkinSurface s) {
   return v;
 }
 
-// The ground: cream paper in dappled light, a butterfly now and then.
+final BloomBackdrop _garden = BloomBackdrop();
+
+// The ground: cream paper in dappled light.
 class _Garden extends SkinLayer {
   const _Garden();
-
-  static final BloomBackdrop _backdrop = BloomBackdrop();
 
   @override
   bool get animated => true;
 
+  // The light drifts a point or so a frame at this rate, and is blurred.
   @override
-  void paint(Canvas canvas, Size size, SkinLayerState state) {
-    final double t = state.still ? 0 : state.time;
-    _backdrop.paint(canvas, size, t, state.palette.bg);
-  }
+  int get fps => 10;
+
+  @override
+  bool get hasStatic => true;
+
+  // Soft but for the fibres, which were always drawn at a third of an
+  // iPhone's pixels and stretched.
+  @override
+  double get bakeScale => 0.5;
+
+  @override
+  void paintStatic(Canvas canvas, Size size, SkinLayerState state) =>
+      _garden.paintStill(canvas, size, state.palette.bg);
+
+  @override
+  void paint(Canvas canvas, Size size, SkinLayerState state) =>
+      _garden.paintMoving(canvas, size, state.still ? 0 : state.time);
 }
 
 // Over the whole app, now and then: a butterfly crossing the window, over
@@ -899,13 +913,18 @@ class _Garden extends SkinLayer {
 class _Visitor extends SkinLayer {
   const _Visitor();
 
+  static const int _seed = 3;
+
   @override
   bool get animated => true;
 
   @override
+  Duration? nextActiveIn(double time) => BloomButterfly.untilNext(time, _seed);
+
+  @override
   void paint(Canvas canvas, Size size, SkinLayerState state) {
     if (state.still) return;
-    final ButterflyPose? b = BloomButterfly.at(state.time, size, 3);
+    final ButterflyPose? b = BloomButterfly.at(state.time, size, _seed);
     if (b != null) BloomButterfly.paint(canvas, b, _ink);
   }
 }
@@ -914,8 +933,6 @@ class _Visitor extends SkinLayer {
 // through it.
 class _Seedling extends SkinOverlay {
   const _Seedling();
-
-  static final BloomBackdrop _backdrop = BloomBackdrop();
 
   @override
   Duration get duration => BloomLaunch.duration;
@@ -926,7 +943,7 @@ class _Seedling extends SkinOverlay {
     if (out <= 0) return;
     final Rect all = Offset.zero & size;
     canvas.saveLayer(all, Paint()..color = Color.fromRGBO(0, 0, 0, out));
-    _backdrop.paint(canvas, size, t * 2, palette.bg);
+    _garden.paint(canvas, size, t * 2, palette.bg);
     canvas.restore();
     BloomLaunch.paint(canvas, size, t, palette, _ink);
   }
@@ -1179,12 +1196,12 @@ class _Outgoing extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
+      ..clipRect(Offset.zero & size)
       ..clipPath(
-        Path.combine(
-          PathOperation.difference,
-          Path()..addRect(Offset.zero & size),
-          bloom.revealed(t),
-        ),
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect((Offset.zero & size).inflate(4096))
+          ..addPath(bloom.revealed(t), Offset.zero),
       )
       ..drawImageRect(
         image,

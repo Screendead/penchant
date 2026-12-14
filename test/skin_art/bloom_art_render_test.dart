@@ -785,7 +785,6 @@ void main() {
   });
 
   final _Mock mock = _Mock(bloom: true);
-  setUpAll(() => mock.backdrop.prepare(_screen, _bloom.bg));
 
   test('parts', () async {
     if (!_want('parts')) return;
@@ -913,7 +912,6 @@ void main() {
     if (!_want('wipe')) return;
     final BloomLeafWipe wipe = BloomLeafWipe(_screen);
     final BloomBackdrop back = BloomBackdrop(seed: 13);
-    await back.prepare(_screen, _bloom.bg);
     final List<BloomVine> vines = <BloomVine>[
       for (int i = 0; i < 5; i++)
         BloomVine.card(
@@ -952,7 +950,6 @@ void main() {
       const Offset(271, 777),
     );
     final BloomBackdrop back = BloomBackdrop(seed: 12);
-    await back.prepare(_screen, _bloom.bg);
     const int frames = 38;
     await _sequence('place', _screen, 2, frames, 60, (
       Canvas c,
@@ -973,7 +970,6 @@ void main() {
   test('launch', () async {
     if (!_want('launch')) return;
     final BloomBackdrop back = BloomBackdrop();
-    await back.prepare(_screen, _bloom.bg);
     const int frames = 126;
     await _sequence('launch', _screen, 2, frames, 60, (
       Canvas c,
@@ -1039,7 +1035,6 @@ void main() {
   test('backdrop', () async {
     if (!_want('backdrop')) return;
     final BloomBackdrop back = BloomBackdrop();
-    await back.prepare(_screen, _bloom.bg);
     await _sequence('backdrop', _screen, 1, 90, 30, (
       Canvas c,
       double s,
@@ -1055,7 +1050,7 @@ void main() {
       2,
       (Canvas c) => back.paint(c, _screen, 20, _bloom.bg),
     );
-    // Unprepared: the backdrop makes its images synchronously.
+    // A backdrop on its first paint.
     final BloomBackdrop cold = BloomBackdrop();
     await _png(
       'backdrop-unprepared',
