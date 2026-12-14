@@ -137,9 +137,13 @@ class LavaSkin extends Skin {
   Prefer a few shapes to blurs; cache a path that does not change.
 - **Habit colours are not the skin's.** `data1` to `data5` keep their hue, and no skin paints over a bead.
 - **The choice is per device** (shared_preferences key `theme`); nothing about it is stored on the server.
-- **Faces.** `SkinType` reaches every style taken from the theme (`Theme.of(context).textTheme`, `DialType.of`).
-  Styles written as `DialTypeScale.x` or `DialFonts.x` at a call site do not follow it yet; a theme that changes
-  faces moves the styles it needs onto the theme first. `skinLabel(context, text)` applies `upperCaseLabels`.
+- **Faces.** `SkinType` families reach every style of the type scale and every style written with `DialFonts.text`,
+  `.display` or `.mono`, as well as the theme's own: `SkinHost` puts the theme's faces in use (`DialFonts.use`) and
+  rebuilds what is on screen when they change, and `appTheme` builds each theme's styles in its own faces. A style
+  must be read as a widget builds, never kept in a `static final` or a constant, or it will not follow. Sign in with
+  Apple keeps the design system's face. `upperCaseLabels` reaches the labels that go through
+  `skinLabel(context, text)`: section labels, `TrainButton`, Train chips and the place names. A Material button's
+  label is its call site's `Text`; it follows only where the call site uses `skinLabel`.
 
 ## Looking at a theme
 

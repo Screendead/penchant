@@ -219,7 +219,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
     final CheckInSettings checkIns = ref.watch(checkInsProvider);
     final bool checkInsWithdrawn = checkIns.enabled && _permitted == false;
     final bool checkInsOn = checkIns.enabled && !checkInsWithdrawn;
-    const TextStyle mono = TextStyle(
+    final TextStyle mono = TextStyle(
       fontFamily: DialFonts.mono,
       fontFeatures: DialFonts.tabular,
     );
@@ -244,7 +244,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
               label: ReminderSettings.timeLabel,
               value: Text(
                 time,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: DialFonts.mono,
                   fontFeatures: DialFonts.tabular,
                 ),
@@ -300,7 +300,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
               label: ReminderSettings.heavyTimeLabel,
               value: Text(
                 nudgeTimeLabel(context, heavy.time),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: DialFonts.mono,
                   fontFeatures: DialFonts.tabular,
                 ),
