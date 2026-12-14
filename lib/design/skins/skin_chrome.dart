@@ -748,9 +748,10 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
       ..forward(from: 0);
   }
 
-  // The place being left, as it was last painted, on the theme's ground: the
-  // places themselves are clear over the page's ground, and a picture with
-  // holes in it would show the arriving place through the one leaving.
+  // The place being left, as it was last painted. Under a skin that reveals,
+  // the places stand on a ground of their own inside the boundary (build),
+  // so this one picture is whole: nothing of the arriving place shows
+  // through it, and it is one snapshot, usable in the frame it is taken.
   ui.Image? _snapshot() {
     final RenderObject? box = _boundary.currentContext?.findRenderObject();
     if (box is! RenderRepaintBoundary || !box.hasSize) return null;
@@ -760,20 +761,10 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
     // ignore: invalid_use_of_protected_member
     final ContainerLayer? layer = box.layer;
     if (layer is! OffsetLayer) return null;
-    final double ratio = MediaQuery.devicePixelRatioOf(context);
-    final ui.Image places = layer.toImageSync(
+    return layer.toImageSync(
       Offset.zero & box.size,
-      pixelRatio: ratio,
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
     );
-    final ui.PictureRecorder recorder = ui.PictureRecorder();
-    Canvas(recorder)
-      ..drawColor(Theme.of(context).colorScheme.surface, BlendMode.src)
-      ..drawImage(places, Offset.zero, Paint());
-    final ui.Picture picture = recorder.endRecording();
-    final ui.Image whole = picture.toImageSync(places.width, places.height);
-    picture.dispose();
-    places.dispose();
-    return whole;
   }
 
   void _done(AnimationStatus status) {
@@ -796,7 +787,17 @@ class _SkinPlaceTransitionState extends State<SkinPlaceTransition>
     final SkinPlaceReveal? reveal = skin.placeReveal;
     Widget child = KeyedSubtree(key: _child, child: widget.child);
     if (reveal != null) {
-      child = RepaintBoundary(key: _boundary, child: child);
+      child = RepaintBoundary(
+        key: _boundary,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ColoredBox(color: Theme.of(context).colorScheme.surface),
+            const SkinBackdrop(),
+            child,
+          ],
+        ),
+      );
     }
     final AnimationController? run = _run;
     if (run == null) return child;
