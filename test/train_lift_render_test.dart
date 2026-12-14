@@ -5,6 +5,8 @@
 // The range change is written frame by frame at 30 fps (frames-<scene>/).
 // Skipped unless a directory is given:
 //   flutter test test/train_lift_render_test.dart --dart-define=RENDER_DIR=<dir>
+// Add --dart-define=SKIN=<theme id> (e.g. terminal) to render under that
+// theme and its skin layer, as main.dart builds the app.
 @Tags(<String>['render'])
 library;
 
@@ -19,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/themes.dart';
+import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -45,6 +50,8 @@ import 'insights_harness.dart' show FixedToday;
 import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
+const String _skin = String.fromEnvironment('SKIN');
+final PenchantTheme _theme = PenchantTheme.byId(_skin);
 
 final DateTime _now = DateTime(2026, 12, 14, 20);
 final DateTime _today = startOfDay(_now);
@@ -184,6 +191,7 @@ List<Override> _overrides() {
     ],
   );
   return <Override>[
+    savedThemeProvider.overrideWithValue(_theme),
     userProvider.overrideWith((ref) => Stream<FakeUser>.value(FakeUser('u'))),
     offlineProvider.overrideWith((ref) => Stream<bool>.value(false)),
     todayProvider.overrideWith(() => FixedToday(_today)),
@@ -233,7 +241,12 @@ Widget _squat() =>
     const LiftPage(variant: 'goblet-squat-db', name: 'Goblet squat');
 
 Future<void> _chooseRange(WidgetTester tester, String label) async {
-  await tester.tap(find.text(label));
+  // A skin may set the chip's label in capitals.
+  await tester.tap(
+    find.byWidgetPredicate(
+      (Widget w) => w is Text && w.data?.toLowerCase() == label.toLowerCase(),
+    ),
+  );
   await tester.pump();
 }
 
@@ -318,8 +331,10 @@ void main() {
               key: frame,
               child: MaterialApp(
                 debugShowCheckedModeBanner: false,
-                theme: appTheme(Brightness.light),
-                darkTheme: appTheme(Brightness.dark),
+                theme: appTheme(Brightness.light, _theme),
+                darkTheme: appTheme(Brightness.dark, _theme),
+                builder: (BuildContext context, Widget? child) =>
+                    SkinHost(child: child!),
                 home: s.build(),
               ),
             ),
