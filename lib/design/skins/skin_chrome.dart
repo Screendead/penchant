@@ -418,9 +418,10 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
     _fired = false;
     if (widget.onDown) {
       _fire(event.position);
-    } else if (!widget.onTap) {
+    } else {
+      // A card or a row, which people scroll by, waits longer than a button.
       final Offset at = event.position;
-      _arm = Timer(_settle, () {
+      _arm = Timer(widget.onTap ? _settle * 3 : _settle, () {
         if (mounted && _held != null && !_fired) _fire(at);
       });
     }
@@ -443,11 +444,6 @@ class _DressedState extends State<_Dressed> with TickerProviderStateMixin {
     _held = null;
     _arm?.cancel();
     if (held == null || held.pointer != event.pointer || _fired) return;
-    // A card is pressed by a tap, not by a finger resting on it.
-    if (widget.onTap &&
-        event.timeStamp - held.time > const Duration(milliseconds: 600)) {
-      return;
-    }
     _fire(event.position);
   }
 
