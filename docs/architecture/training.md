@@ -176,7 +176,8 @@ so set and step indexes keep their meaning). A `SessionPlan` may carry `hrStop`.
 holds `hr` (whole percent of the maximum heart rate, 40 to 110), `kg` and `reps` ranges; `hrStop` is 60 to 115 percent.
 `checkStep` and `checkSession` refuse in the server's order, with `load` (a `kg` the kit cannot make, the outcome
 naming the two nearest), `moves` or `bounds`. Sessions run to 240 minutes, a cardio step to 14400 s, any other to
-7200 s. A swap drops the step's cue, load and load range and keeps its heart and rep ranges; a new length rescales a
+7200 s. A dose change's `bounds` replaces only the ranges it names (`StepBounds.over`), so a load range alone keeps the
+rep and heart-rate ranges. A swap drops the step's cue, load and load range and keeps its heart and rep ranges; a new length rescales a
 sequence's moves, and if any would leave 10 to 600 s the step becomes one move.
 
 **Bounds** (`lib/train/bounds.dart`, `bounds_watch.dart`, `test/train_bounds_test.dart`). Every step of a session

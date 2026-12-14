@@ -210,7 +210,9 @@ rescales its moves; if any would leave 10 to 600 s the step becomes one move.
 - `StepSpec.bounds`: `{"hr": Range, "kg": Range, "reps": Range}`, at least one. A `Range` is `{"low": n, "high": n}`
   with at least one end and `low` no greater than `high`. `hr` is in whole percent of the person's HRmax, 40 to 110
   (above 100 is allowed because a predicted maximum is an estimate); `kg` 0 to 500 and `reps` 0 to 100, on strength
-  steps only. Refusal `bounds`. `adjust_dose` takes `bounds` (it replaces the step's).
+  steps only. Refusal `bounds`. `adjust_dose` takes `bounds`: each range it names replaces that range of the step's
+  whole, and the ranges it leaves out stay (a load range alone keeps the rep and heart-rate ranges). A range cannot be
+  removed this way, only replaced.
 - `SessionSpec.hrStop`: 60 to 115, whole percent of HRmax: the ceiling at which the session stops whatever the step.
   Refusal `bounds`. The prompt asks for an `hrStop` and bounds on the working steps of every session written.
 - A step with no bounds from the coach (the table programme, weeks written before bounds existed) gets the device's
@@ -259,7 +261,7 @@ the ids of the answers given. The applier (`apply.dart`) runs the stateful ones,
 | `move_session` | `session` ref, `to` day | neither day past; `to` ≤ today+13; not the same day | The session exists in the plan; ≤2 on `to`. Records a `MoveRecord`. |
 | `skip_session` | `session`, `owed` bool, `why` ≤200 | not past, ≤ today+13 | Removes it from the plan and appends a `LedgerEntry` with `skip: owed` or `excused`, the snapshot, and the miss cost the intake asks for. |
 | `swap_exercise` | `session`, `from`, `to` variant ids | `to` on the menu; same class as `from`; not equal | `from` is in that session; every matching step swaps, keeping its doses and its heart and rep ranges, dropping its cue, load and load range. |
-| `adjust_dose` | `session`, `step` index, any of `sets reps restSec seconds zone rounds kg bounds` | at least one field; each in bounds | The step exists; the result still passes `checkStep` and `checkSession`. `rounds` sets the step's group. |
+| `adjust_dose` | `session`, `step` index, any of `sets reps restSec seconds zone rounds kg bounds` | at least one field; each in bounds | The step exists; the result still passes `checkStep` and `checkSession`. `rounds` sets the step's group; `bounds` replaces only the ranges it names. |
 | `log_meal` | `day`, `time` HH:mm?, `text` ≤300, `proteinG` 0–400?, `kcal` 0–8000? | within the last 7 days, not future | Writes a `meals` document; with `items`, and for `fix_meal`, `save_food` and `note_photo`, see `coach-food-photos.md`. |
 | `remember` | `note` ≤200, `topic` | — | Memory not full (80); full is `memory_full`. Gets id `m<n>`. |
 | `forget` | `memory` (`m12`) | — | The note exists. |

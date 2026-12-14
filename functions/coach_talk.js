@@ -456,7 +456,7 @@ const TOOL_WORDS = {
   move_session: 'Move a session (by its ref) to another day.',
   skip_session: 'Skip a session: owed unless excused for illness, travel or injury.',
   swap_exercise: 'Swap one exercise variant for another of the same class in a session.',
-  adjust_dose: 'Change one step of a session (its number in the plan: counted from 0 over warmup, groups, cooldown), or a group\'s rounds.',
+  adjust_dose: 'Change one step of a session (its number in the plan: counted from 0 over warmup, groups, cooldown), or a group\'s rounds. bounds changes only the ranges it names (hr, kg, reps), each replaced whole; the step keeps the others.',
   log_meal: 'Log a meal they told you about: text up to 300 characters, a day up to 6 days back.',
   remember: 'Keep a note about them.',
   forget: 'Drop a stale memory note by id.',

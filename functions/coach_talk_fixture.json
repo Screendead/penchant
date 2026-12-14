@@ -2569,6 +2569,114 @@
       ]
     },
     {
+      "name": "bounds in a dose change naming some ranges (the device keeps the rest)",
+      "context": {
+        "caps": [
+          "train2"
+        ],
+        "live": {
+          "ref": "2026-12-09/1",
+          "spec": {
+            "kind": "strength",
+            "title": "Strength B",
+            "groups": [
+              {
+                "rounds": 1,
+                "steps": [
+                  {
+                    "variant": "split-squat",
+                    "name": "Split squat",
+                    "sets": 3,
+                    "reps": "6-10",
+                    "kg": 7.5,
+                    "restSec": 90,
+                    "bounds": {
+                      "kg": {
+                        "low": 6,
+                        "high": 9
+                      },
+                      "reps": {
+                        "low": 5,
+                        "high": 15
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "hrStop": 90
+          },
+          "step": 0,
+          "variant": "split-squat",
+          "set": 1,
+          "sets": [],
+          "state": "paused",
+          "elapsedSec": 120,
+          "done": []
+        }
+      },
+      "reply": {
+        "message": "Done.",
+        "actions": [
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-09/1",
+            "step": 0,
+            "bounds": {
+              "kg": {
+                "low": 7.5,
+                "high": 10
+              }
+            }
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-09/1",
+            "step": 0,
+            "bounds": {
+              "reps": {
+                "low": 6,
+                "high": 12
+              }
+            }
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-09/1",
+            "step": 0,
+            "bounds": {
+              "kg": {
+                "low": 7.5,
+                "high": 10
+              },
+              "reps": {
+                "low": 6,
+                "high": 12
+              }
+            }
+          },
+          {
+            "type": "adjust_dose",
+            "session": "2026-12-09/1",
+            "step": 0,
+            "bounds": {
+              "reps": {
+                "low": 12,
+                "high": 6
+              }
+            }
+          }
+        ]
+      },
+      "expect": "ok",
+      "actions": [
+        null,
+        null,
+        null,
+        "bounds"
+      ]
+    },
+    {
       "name": "longer sessions",
       "context": {
         "caps": [

@@ -320,8 +320,8 @@ final class SwapExercise extends CoachAction {
 }
 
 /// New doses for one step of one session, by its index in
-/// [SessionSpec.steps]; `rounds` applies to the step's group, and `bounds`
-/// replaces the step's.
+/// [SessionSpec.steps]; `rounds` applies to the step's group, and each
+/// range `bounds` names replaces the step's, the others kept.
 final class AdjustDose extends CoachAction {
   const AdjustDose({
     required this.session,
