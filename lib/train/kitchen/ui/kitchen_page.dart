@@ -133,8 +133,9 @@ class KitchenView extends ConsumerWidget {
       ];
     } else if (items.requireValue.isEmpty) {
       body = <Widget>[
-        TrainNotice(
-          icon: const TrainIcon(TrainGlyph.camera),
+        TrainEmpty(
+          art: InkArt.shelf,
+          hue: TrainColors.of(context).sun,
           title: KitchenWords.emptyTitle,
           body: KitchenWords.emptyBody,
           action: KitchenWords.send,
