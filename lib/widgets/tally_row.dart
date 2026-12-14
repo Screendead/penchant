@@ -7,6 +7,8 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/widgets/bead_painter.dart';
 
@@ -211,78 +213,82 @@ class _TallyRowState extends State<TallyRow>
       onTap: widget.onTap,
       onLongPress: widget.actions.isEmpty ? null : _openMenu,
       actions: widget.actions,
-      child: AnimatedBuilder(
-        animation: _flash,
-        builder: (BuildContext context, Widget? child) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color.alphaBlend(
-              hue.withValues(
-                alpha:
-                    0.16 *
-                    (1 - Curves.easeIn.transform(_flash.value)) *
-                    (_flash.isAnimating ? 1 : 0),
+      child: SkinChrome(
+        part: SkinPart.tile,
+        radius: DialRadius.tile,
+        child: AnimatedBuilder(
+          animation: _flash,
+          builder: (BuildContext context, Widget? child) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(
+                hue.withValues(
+                  alpha:
+                      0.16 *
+                      (1 - Curves.easeIn.transform(_flash.value)) *
+                      (_flash.isAnimating ? 1 : 0),
+                ),
+                theme.colorScheme.surfaceContainerLow,
               ),
-              theme.colorScheme.surfaceContainerLow,
+              border: Border.all(color: colors.line),
+              borderRadius: BorderRadius.circular(DialRadius.tile),
             ),
-            border: Border.all(color: colors.line),
-            borderRadius: BorderRadius.circular(DialRadius.tile),
+            child: child,
           ),
-          child: child,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Semantics(
-                      label: total == null
-                          ? widget.vice.name
-                          : lineTotal == null
-                          ? TallyRow.label(widget.vice, total)
-                          : '${TallyRow.label(widget.vice, total)}, '
-                                '${TallyRow.lineSpoken(widget.vice, line!, lineTotal)}',
-                      excludeSemantics: true,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Padding(
-                                padding: const EdgeInsets.only(top: 5),
-                                child: HabitPip(mark: widget.mark, dim: zero),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  widget.vice.name,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    fontSize: 14.5,
-                                    height: 20 / 14.5,
-                                    color: zero ? colors.muted : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Semantics(
+                        label: total == null
+                            ? widget.vice.name
+                            : lineTotal == null
+                            ? TallyRow.label(widget.vice, total)
+                            : '${TallyRow.label(widget.vice, total)}, '
+                                  '${TallyRow.lineSpoken(widget.vice, line!, lineTotal)}',
+                        excludeSemantics: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 5),
+                                  child: HabitPip(mark: widget.mark, dim: zero),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    widget.vice.name,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      fontSize: 14.5,
+                                      height: 20 / 14.5,
+                                      color: zero ? colors.muted : null,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          totals,
-                        ],
+                              ],
+                            ),
+                            totals,
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  if (widget.trailing case final Widget trailing)
-                    trailing
-                  else
-                    const SizedBox(width: 8),
-                ],
-              ),
-              if (line != null) _lineBar(line, lineTotal, hue, reduced),
-            ],
+                    if (widget.trailing case final Widget trailing)
+                      trailing
+                    else
+                      const SizedBox(width: 8),
+                  ],
+                ),
+                if (line != null) _lineBar(line, lineTotal, hue, reduced),
+              ],
+            ),
           ),
         ),
       ),
