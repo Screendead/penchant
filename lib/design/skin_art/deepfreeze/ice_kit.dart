@@ -203,26 +203,21 @@ double? iceShimmerPhase(
 // A ragged crystalline outline around [center]: the front of frost growing
 // or clearing. [jag] holds one radius factor per vertex; [path] is reused.
 class IceFront {
-  IceFront(int seed, {int vertices = 120}) : jag = Float32List(vertices) {
+  IceFront(int seed, {int vertices = 200}) : jag = Float32List(vertices) {
     final IceRng r = IceRng(seed);
     final int n = vertices;
-    // Low-frequency wobble plus sparse crystal spikes.
+    // A gentle wobble, then needles: frost advances on crystal tips.
     final double p1 = r.range(0, 6.28), p2 = r.range(0, 6.28);
     for (int i = 0; i < n; i++) {
       final double a = i / n * math.pi * 2;
       jag[i] =
           1 +
-          0.05 * math.sin(a * 3 + p1) +
-          0.035 * math.sin(a * 7 + p2) +
-          0.02 * r.signed();
+          0.025 * math.sin(a * 3 + p1) +
+          0.015 * math.sin(a * 8 + p2) +
+          0.008 * r.signed();
     }
-    for (int i = 1; i < n - 1; i++) {
-      if (r.chance(0.22)) {
-        final double spike = r.range(0.06, 0.16);
-        jag[i] += spike;
-        jag[i - 1] += spike * 0.25;
-        jag[i + 1] += spike * 0.25;
-      }
+    for (int i = 0; i < n; i += 2) {
+      if (r.chance(0.45)) jag[i] += r.range(0.015, 0.075);
     }
   }
 

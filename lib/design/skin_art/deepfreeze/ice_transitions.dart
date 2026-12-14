@@ -232,7 +232,8 @@ class IcePlaceSwitch {
     final Size s = sheet.size;
     final double cx = split(p, forward: forward);
     final double half = bandWidth / 2;
-    const double slant = 0.16;
+    // Upright, so the engine's straight split stays under the pane.
+    const double slant = 0;
     final double h = s.height;
     // Ragged edges: frost does not end in a straight line.
     _band.reset();
@@ -255,7 +256,7 @@ class IcePlaceSwitch {
     }
     _band.close();
     final double env = math.sin(math.pi * iceClamp01(p));
-    sheet.paintWhere(canvas, t, _band, opacity: 0.55 + 0.45 * env);
+    sheet.paintWhere(canvas, t, _band, opacity: math.pow(env, 0.3).toDouble());
     // The pane's two cut edges catch the light.
     final Paint e = Paint()
       ..strokeCap = StrokeCap.round
@@ -292,7 +293,9 @@ class IceLaunch {
     final Size s = sheet.size;
     final Offset c = s.center(Offset.zero);
     final double max = _maxRadius(s, c) * 1.25;
-    final double radius = max * iceEaseInOut(iceSpan(p, 0.08, 1));
+    final double q = iceSpan(p, 0.06, 0.95);
+    // Opens at once, then takes its time reaching the corners.
+    final double radius = max * (0.35 * iceEaseOut(q) + 0.65 * iceEaseInOut(q));
     final Path front = _front.at(c, radius, spin: -p * 0.3);
     _clip
       ..reset()

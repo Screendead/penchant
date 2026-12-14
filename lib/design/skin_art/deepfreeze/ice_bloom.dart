@@ -9,12 +9,19 @@ import 'ice_kit.dart';
 // branching dendrite grown from a hexagonal plate, flashes at its tips, then
 // lifts and fades as its dust falls. One arm's geometry, drawn six times.
 class IceBloom {
-  IceBloom({required this.center, this.radius = 96, this.seed = 4})
-    : _arm = _makeArm(radius, seed),
-      _dust = _makeDust(radius, seed);
+  IceBloom({
+    required this.center,
+    this.radius = 96,
+    this.seed = 4,
+    double? rise,
+  }) : rise = rise ?? radius * 0.85,
+       _arm = _makeArm(radius, seed),
+       _dust = _makeDust(radius, seed);
 
+  // Where it starts: the button's centre. It rises [rise] as it grows.
   final Offset center;
   final double radius;
+  final double rise;
   final int seed;
   final FrostGeometry _arm;
   final Float32List _dust;
@@ -111,12 +118,12 @@ class IceBloom {
     final double lift = -22 * iceEaseIn(iceSpan(p, 0.6, 1));
     final double scale = 0.85 + 0.15 * grow + 0.06 * iceSpan(p, 0.55, 1);
     final double spin = 0.22 * iceEaseOut(p);
-    final Offset c = center + Offset(0, lift);
+    final Offset c = center + Offset(0, lift - rise * grow);
 
     final Color core = iceAlpha(t.glint, fade);
     final Color shade = t.dark
         ? iceAlpha(t.glow, (0.35 + 0.25 * flash) * fade)
-        : iceAlpha(const Color(0xFF4F8DB8), (0.75 + 0.2 * flash) * fade);
+        : iceAlpha(const Color(0xFF3F7FAD), (0.85 + 0.15 * flash) * fade);
 
     // A halo behind the plate as it flashes.
     final Paint p0 = Paint()
