@@ -179,6 +179,8 @@ Future<void> _pickTheme(WidgetTester tester, String id) async {
   await pumpUntilRouteSettled(tester, find.byType(AppearanceSettings));
   final Finder tile = _themeTile(id);
   await pumpUntil(tester, tile);
+  // The page as it opens, its title in view, before it is scrolled.
+  await pumpFor(tester, const Duration(milliseconds: 1200));
   await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
   await pumpFor(tester, const Duration(milliseconds: 400));
   await tap(tester, tile);
@@ -189,6 +191,17 @@ Future<void> _pickTheme(WidgetTester tester, String id) async {
     wait: const Duration(seconds: 10),
   );
   await pumpFor(tester, const Duration(seconds: 3));
+  // Back to the top, so the title shows in the theme just picked.
+  await tester.drag(
+    find
+        .descendant(
+          of: find.byType(AppearanceSettings),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+    const Offset(0, 900),
+  );
+  await pumpFor(tester, const Duration(milliseconds: 1500));
   await closeMenuPage(tester);
 }
 
