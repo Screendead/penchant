@@ -13,6 +13,7 @@ import 'package:tracker/design/skin_art/blueprint/protractor.dart';
 import 'package:tracker/design/skin_art/blueprint/title_block.dart';
 import 'package:tracker/design/skin_art/blueprint/transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/data/fan_layout.dart' show FanGeometry;
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/ui/train_scaffold.dart' show TrainPlace;
 
@@ -50,6 +51,9 @@ class BlueprintSkin extends Skin {
     SkinPart.pill,
     SkinPart.textButton,
     SkinPart.iconButton,
+    SkinPart.strip,
+    SkinPart.fanTile,
+    SkinPart.themeTile,
   };
 
   @override
@@ -79,6 +83,15 @@ class BlueprintSkin extends Skin {
     final double span = s.part == SkinPart.placeBar ? 1.4 : 0.45;
     return clamp01(t / span);
   }
+
+  // The undo bar as a drafted note: a box with overrunning corners and NOTE
+  // lettered into its top edge.
+  @override
+  SkinBar undoBar(DialPalette palette) => SkinBar(
+    fill: palette.surface,
+    ink: palette.text,
+    shape: _NoteBorder(_ink(palette)),
+  );
 
   // The title block's fields, over the bar's row.
   @override
@@ -263,9 +276,14 @@ class BlueprintSkin extends Skin {
           ink,
           touch: s.touch,
         );
-      case SkinPart.sheet:
+      case SkinPart.sheet || SkinPart.strip:
         _gridOver(canvas, s, ink);
         _sheetHead(canvas, s, ink);
+        if (s.part == SkinPart.strip) _retraceRound(canvas, s, ink);
+      case SkinPart.fanTile:
+        if (s.index == 0) _fanConstruction(canvas, s, ink);
+      case SkinPart.themeTile:
+        _drawingSheet(canvas, s, ink);
       case SkinPart.circleButton:
         _hole(canvas, s, ink);
       case SkinPart.placeBar:
@@ -1105,4 +1123,152 @@ class _StampOver extends SkinOverlay {
         );
     paintBlueprintStamp(canvas, log, t, _ink(palette), date: date);
   }
+}
+
+// The Log fan's construction, drawn once under the first wedge: the circles
+// its wedges are cut between, dashed, a scale of ticks round the outside and
+// centre lines through the hub. The wedges themselves are the app's.
+void _fanConstruction(Canvas canvas, SkinSurface s, BlueprintInk ink) {
+  final Offset o = s.rect.center;
+  // The wedge's box is the fan's, 8 units past its outer radius.
+  final double scale = s.rect.width / 2 / (FanGeometry.outer + 8);
+  final double ri = FanGeometry.inner * scale;
+  final double ro = FanGeometry.outer * scale;
+  final double d = BlueprintSkin.drawn(s);
+  final Paint hair = strokePaint(
+    ink.lineSoft.withValues(alpha: 0.8),
+    Weight.hair,
+  );
+  dashedArc(canvas, o, ro + 4, hair, reveal: d);
+  dashedArc(canvas, o, ri - 4, hair, reveal: d);
+  final Paint tick = strokePaint(ink.lineSoft, Weight.thin);
+  final int shown = (72 * d).floor();
+  for (int i = 0; i < shown; i++) {
+    final double a = -math.pi / 2 + i * math.pi / 36;
+    final double len = i % 6 == 0 ? 7 : 3.5;
+    final Offset u = Offset(math.cos(a), math.sin(a));
+    canvas.drawLine(o + u * (ro + 6), o + u * (ro + 6 + len), tick);
+  }
+  final Paint cl = strokePaint(
+    ink.lineSoft.withValues(alpha: 0.7),
+    Weight.hair,
+  );
+  centreLine(
+    canvas,
+    o.translate(-ro - 16, 0),
+    o.translate(ro + 16, 0),
+    cl,
+    reveal: d,
+  );
+  centreLine(
+    canvas,
+    o.translate(0, -ro - 16),
+    o.translate(0, ro + 16),
+    cl,
+    reveal: d,
+  );
+}
+
+// A theme's tile as a drawing sheet: a ruled border inside its edge, zone
+// ticks, and the theme lettered as the drawing's number in its head. The
+// tile is the arriving theme's own ground, so the ink is chosen against it.
+void _drawingSheet(Canvas canvas, SkinSurface s, BlueprintInk ink) {
+  if (s.clipped) return;
+  final Color ground = s.fill ?? s.palette.surface;
+  final bool lightGround = ground.computeLuminance() > 0.4;
+  final Color line = lightGround
+      ? const Color(0xFF22262B)
+      : const Color(0xFFF2F6FB);
+  final Rect r = s.rect;
+  final double k = math.min(s.radius, r.shortestSide / 2);
+  final Rect inner = r.deflate(6);
+  final Paint thin = strokePaint(line.withValues(alpha: 0.55), Weight.hair);
+  canvas.drawRect(inner, thin);
+  for (int i = 1; i < 4; i++) {
+    final double x = inner.left + inner.width * i / 4;
+    canvas.drawLine(Offset(x, inner.top), Offset(x, inner.top + 3), thin);
+    canvas.drawLine(Offset(x, inner.bottom), Offset(x, inner.bottom - 3), thin);
+  }
+  final String name = 'DWG ${(s.label ?? '').toUpperCase()}';
+  final TextPainter tp = annotation(
+    name,
+    line.withValues(alpha: 0.8),
+    size: 5.5,
+  );
+  final double x = r.left + k + 4;
+  canvas.save();
+  canvas.clipRect(
+    Rect.fromLTRB(x - 3, r.top - 4, x + tp.width + 3, r.top + 4),
+    clipOp: ui.ClipOp.difference,
+  );
+  canvas.drawRRect(
+    s.rrect,
+    strokePaint(line, s.selected ? Weight.heavy : Weight.thin),
+  );
+  canvas.restore();
+  // The name sits on the tile's ground, so it carries a patch of it.
+  final Rect patch = Rect.fromLTWH(
+    x - 2,
+    r.top - tp.height / 2,
+    tp.width + 4,
+    tp.height,
+  );
+  canvas.drawRect(patch, fillPaint(ground));
+  tp.paint(canvas, Offset(x, r.top - tp.height / 2));
+  if (s.selected) {
+    final Paint mark = strokePaint(line, Weight.thin);
+    for (int i = 0; i < 4; i++) {
+      final Offset a = corner(r, i), b = corner(r, i + 1);
+      final Offset u = (b - a) / (b - a).distance;
+      canvas.drawLine(a + u * k, a - u * overshoot(s.seed, i * 2), mark);
+      canvas.drawLine(b - u * k, b + u * overshoot(s.seed, i * 2 + 1), mark);
+    }
+  }
+}
+
+// The undo bar's outline: a drafted note with NOTE in a break of its top
+// edge, its corners overrun.
+class _NoteBorder extends ShapeBorder {
+  const _NoteBorder(this.ink);
+
+  final BlueprintInk ink;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  ShapeBorder scale(double t) => this;
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final TextPainter tp = annotation('NOTE', ink.lineSoft, size: 6.5);
+    final double x = rect.left + 12;
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTRB(x - 4, rect.top - 4, x + tp.width + 4, rect.top + 4),
+      clipOp: ui.ClipOp.difference,
+    );
+    draftRect(canvas, rect, ink.line, width: 1, seed: 7);
+    canvas.restore();
+    tp.paint(canvas, Offset(x, rect.top - tp.height / 2));
+    // A leader from the note's corner, as a callout is drawn.
+    final Paint leader = strokePaint(ink.lineSoft, Weight.thin);
+    final Offset from = rect.topRight.translate(-18, 0);
+    canvas.drawLine(from, from.translate(10, -10), leader);
+    canvas.drawCircle(from.translate(10, -10), 1.6, fillPaint(ink.lineSoft));
+  }
+
+  @override
+  bool operator ==(Object other) => other is _NoteBorder && other.ink == ink;
+
+  @override
+  int get hashCode => ink.hashCode;
 }
