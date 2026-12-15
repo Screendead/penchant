@@ -288,7 +288,8 @@ void main() {
       expect(idea.kind, ExperimentKind.none);
       expect(idea.fromMinutes, 18 * 60);
       expect(idea.share, closeTo(0.5, 0.01));
-      expect(idea.expected, closeTo(6, 0.1));
+      // 12 on half the days, kept on 80% of them.
+      expect(idea.expected, closeTo(4.8, 0.1));
     });
 
     test('a time line: a cut-off at its cut', () {
@@ -647,6 +648,8 @@ void main() {
   });
 
   group('ranking', () {
+    // Kept on 80% of test days, so each effect is 1.25 times what a plan
+    // expects.
     ExperimentIdea idea(
       String habit,
       double effect, {
@@ -679,9 +682,9 @@ void main() {
     test('the surest first, a rarely changed day counting for less', () {
       expect(
         order(<ExperimentIdea>[
-          idea('wine', -10),
-          idea('coffee', -20),
-          idea('beer', -20, share: 0.4),
+          idea('wine', -12.5),
+          idea('coffee', -25),
+          idea('beer', -25, share: 0.4),
         ]),
         <String>['coffee:4', 'wine:8', 'beer:8'],
       );
@@ -691,8 +694,8 @@ void main() {
       expect(
         order(
           <ExperimentIdea>[
-            idea('wine', -14, metric: 'sleepDeep'),
-            idea('coffee', -14, metric: 'sleepCore'),
+            idea('wine', -17.5, metric: 'sleepDeep'),
+            idea('coffee', -17.5, metric: 'sleepCore'),
           ],
           coverage: <String, double>{'sleepDeep': 0.5},
         ),
@@ -713,7 +716,7 @@ void main() {
 
     test('a tie goes to the key', () {
       expect(
-        order(<ExperimentIdea>[idea('wine', -14), idea('beer', -14)]),
+        order(<ExperimentIdea>[idea('wine', -17.5), idea('beer', -17.5)]),
         <String>['beer:6', 'wine:6'],
       );
     });

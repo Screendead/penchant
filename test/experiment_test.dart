@@ -291,8 +291,8 @@ void main() {
     });
 
     test('no effect: clear at some look at most 5% of the time', () {
-      final Random random = Random(88);
-      const int runs = 3000;
+      final Random random = Random(2026);
+      const int runs = 6000;
       int first = 0, any = 0;
       for (int i = 0; i < runs; i++) {
         final ExperimentPlan last = runOn(_plan(seed: i), 2);
@@ -312,9 +312,12 @@ void main() {
         if (clearAt(0)) first++;
         if (clearAt(0) || clearAt(1) || clearAt(2)) any++;
       }
-      // Judged afresh at 95% each time, 9.7% (an independent check).
-      expect(first / runs, closeTo(0.04, 0.012));
-      expect(any / runs, lessThan(0.05 + 0.008));
+      // Judged afresh at 95% each time, 9.7% (an independent check). 6000
+      // runs: a standard error of about 0.25 points at 4%, so the bounds
+      // allow two.
+      expect(first / runs, closeTo(0.04, 0.005));
+      expect((any - first) / runs, lessThan(0.008 + 0.0025));
+      expect(any / runs, lessThan(0.05 + 0.0055));
     });
 
     test('a run-on\'s result says it was judged more strictly', () {
@@ -334,12 +337,13 @@ void main() {
   });
 
   group('expected certainty', () {
-    test('matches the notes\' table for a spread of 16 min', () {
-      expect(expectedHalfWidth(16, 2), closeTo(18.6, 0.2));
-      expect(expectedHalfWidth(16, 4), closeTo(12.4, 0.2));
-      expect(expectedHalfWidth(16, 6), closeTo(10.0, 0.2));
-      expect(expectedHalfWidth(16, 8), closeTo(8.6, 0.2));
-      expect(expectedPower(14, 16, 6), closeTo(0.79, 0.03));
+    test('the 96% half-widths for a spread of 16 min', () {
+      // The notes' 95% table was 18.6, 12.4, 10.0 and 8.6, and 0.79.
+      expect(expectedHalfWidth(16, 2), closeTo(19.7, 0.1));
+      expect(expectedHalfWidth(16, 4), closeTo(13.1, 0.1));
+      expect(expectedHalfWidth(16, 6), closeTo(10.5, 0.1));
+      expect(expectedHalfWidth(16, 8), closeTo(9.0, 0.1));
+      expect(expectedPower(14, 16, 6), closeTo(0.76, 0.01));
     });
 
     test('Welch matches a hand-worked case', () {

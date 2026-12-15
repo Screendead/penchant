@@ -2,7 +2,7 @@
 // PNGs, to set beside docs/pitch/round-17/self-experiments/optionC.html: the
 // button under a finding, the suggestion at the top of Insights, the plan
 // screen for each kind, Today's strip over a shaded dial and the running
-// plan, a clear result and a "can't tell" one
+// plan, a clear result and a "can't tell" one, and results run on
 // (docs/pitch/round-18/built/self-experiments/):
 //   flutter test test/experiment_render_test.dart --dart-define=RENDER_DIR=<dir>
 @Tags(<String>['render'])
@@ -366,6 +366,45 @@ void main() {
         height: 1300,
       );
       await _shoot(tester, frame, 'experiment-results-$n');
+      debugDisableShadows = true;
+    }, skip: _dir.isEmpty);
+
+    testWidgets('$n: run-on results', (WidgetTester tester) async {
+      final ExperimentPlan once = _plan(
+        'sleepDeep',
+        seed: 11,
+      ).extended(experimentExtendWeeks, today: addDays(_today, 43));
+      final ExperimentPlan twice = once.extended(
+        experimentExtendWeeks,
+        today: once.lastOutcomeDay,
+      );
+      final GlobalKey frame = await pump(
+        tester,
+        theme: theme,
+        page(<Widget>[
+          const CardSectionLabel('Your experiment'),
+          ExperimentResultCard(
+            plan: once,
+            result: _result(once, 4, 6),
+            habit: 'Wine',
+            mark: const HabitMark(1),
+            locale: 'en',
+            top: 0,
+            onRunOn: once.canRunOn ? () {} : null,
+          ),
+          ExperimentResultCard(
+            plan: twice,
+            result: _result(twice, 16, 7),
+            habit: 'Wine',
+            mark: const HabitMark(1),
+            locale: 'en',
+            top: DialSpace.xs,
+            onRunOn: twice.canRunOn ? () {} : null,
+          ),
+        ]),
+        height: 1000,
+      );
+      await _shoot(tester, frame, 'experiment-runon-$n');
       debugDisableShadows = true;
     }, skip: _dir.isEmpty);
   }

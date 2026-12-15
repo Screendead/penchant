@@ -105,8 +105,6 @@ class ExperimentIdea {
     this.limit,
     this.share = 1,
     this.shrink = 1,
-    this.z = 0,
-    this.line = 0,
     this.adherence = experimentAdherencePrior,
     this.source,
   });
@@ -137,13 +135,8 @@ class ExperimentIdea {
   final double share;
 
   /// The part of [effect] to expect again: under 1 for an estimate shown
-  /// only because it cleared a test ([conditionalShrink] of [z] at [line]).
+  /// only because it cleared a test ([selectionShrink]).
   final double shrink;
-
-  /// The estimate's z on its p-value's scale, and the z it was picked for
-  /// clearing ([selectionOf]); both 0 for an estimate no test picked.
-  final double z;
-  final double line;
 
   /// The share of test days whose rule is kept ([experimentAdherence]).
   final double adherence;
@@ -155,28 +148,6 @@ class ExperimentIdea {
   /// [effect] reversed and shrunk ([shrink]), on [share] of the days, kept
   /// on [adherence] of them. Every chance a plan is stated with is for this.
   double get expected => -effect * shrink * share * adherence;
-
-  /// [expected] before [shrink].
-  double get unshrunk => -effect * share * adherence;
-
-  /// The same plan, its estimate picked for clearing [line] as well.
-  ExperimentIdea pickedAbove(double line) => ExperimentIdea(
-    habitId: habitId,
-    metricId: metricId,
-    lagDays: lagDays,
-    kind: kind,
-    effect: effect,
-    low: low,
-    high: high,
-    fromMinutes: fromMinutes,
-    limit: limit,
-    share: share,
-    shrink: conditionalShrink(z, max(this.line, line)),
-    z: z,
-    line: max(this.line, line),
-    adherence: adherence,
-    source: source,
-  );
 
   /// What a dismissal names.
   String get key => '$habitId/$metricId/${kind.name}';
@@ -317,9 +288,7 @@ ExperimentIdea? experimentIdea(
   if (moved == 0 || !(byCrossing ? crossesLately : bindsLately)) return null;
   final double scale = slope ? mean(change) / insight.step : 1;
   final double a = interval.low * scale, b = interval.high * scale;
-  final ({double z, double line})? picked = cutoff == null
-      ? null
-      : selectionOf(insight, cutoff: cutoff, floors: floors);
+
   return ExperimentIdea(
     habitId: id,
     metricId: insight.metricId,
@@ -331,9 +300,9 @@ ExperimentIdea? experimentIdea(
     low: min(a, b),
     high: max(a, b),
     share: moved / days.length,
-    shrink: picked == null ? 1 : conditionalShrink(picked.z, picked.line),
-    z: picked?.z ?? 0,
-    line: picked?.line ?? 0,
+    shrink: cutoff == null
+        ? 1
+        : selectionShrink(insight, cutoff: cutoff, floors: floors),
     adherence: adherence,
     source: insight,
   );
@@ -377,48 +346,29 @@ List<ExperimentIdea> experimentIdeas(
   ];
 }
 
-/// What [finding] was shown for, on its p-value's scale (so a line's
-/// Bonferroni over its cuts is in both): its z, and the line that z had to
-/// clear, the highest of: the false-discovery line [cutoff], the gates'
-/// level ([InsightGates.level]), and the z at which its size would have been
-/// the person's floor ([practicalSize]).
-({double z, double line}) selectionOf(
-  HabitFinding finding, {
-  required double cutoff,
-  Map<String, double> floors = const <String, double>{},
-}) {
-  final double z = normalUpperQuantile(max(finding.pValue, 1e-300) / 2);
-  final double test = min(cutoff, 1 - const InsightGates().level);
-  final double size = practicalSize(finding, floors: floors);
-  return (
-    z: z,
-    line: max(normalUpperQuantile(test / 2), size > 0 ? z / size : 0),
-  );
-}
-
-/// [selectionOf]'s [conditionalShrink].
+/// The share of [finding]'s estimate to expect again, given that it was
+/// shown only for clearing a line: an estimate picked that way runs large
+/// (the winner's curse), most of all near the line. On its p-value's scale,
+/// so a line's Bonferroni over its cuts is in both: its z, and the z it had
+/// to clear, the highest of the false-discovery line [cutoff], the gates'
+/// level ([InsightGates.level]) and the z at which its size would have been
+/// the person's floor ([practicalSize]). The conditional maximum-likelihood
+/// correction (Zhong and Prentice 2008; for a Benjamini-Hochberg selection,
+/// Reid, Taylor and Tibshirani 2017): the mean whose normal, cut to |Z| > c
+/// at that line, has the observed z as its mean, over the observed z.
 double selectionShrink(
   HabitFinding finding, {
   required double cutoff,
   Map<String, double> floors = const <String, double>{},
 }) {
-  final ({double z, double line}) picked = selectionOf(
-    finding,
-    cutoff: cutoff,
-    floors: floors,
-  );
-  return conditionalShrink(picked.z, picked.line);
-}
-
-/// The share of an estimate to expect again when it was seen only because
-/// its z cleared [line]: an estimate picked that way runs large (the
-/// winner's curse), most of all near the line. The conditional
-/// maximum-likelihood correction (Zhong and Prentice 2008; for a
-/// Benjamini-Hochberg selection, Reid, Taylor and Tibshirani 2017): the mean
-/// whose normal, cut to |Z| > [line], has [z] as its mean, over [z].
-double conditionalShrink(double z, double line) {
+  final double z = normalUpperQuantile(max(finding.pValue, 1e-300) / 2);
   if (z <= 0) return 0;
-  final double c = min(z, line);
+  final double test = min(cutoff, 1 - const InsightGates().level);
+  final double size = practicalSize(finding, floors: floors);
+  final double c = min(
+    z,
+    max(normalUpperQuantile(test / 2), size > 0 ? z / size : 0),
+  );
   double meanAbove(double mu) {
     final double kept = normalUpper(c - mu) + normalUpper(c + mu);
     return mu + (normalDensity(c - mu) - normalDensity(c + mu)) / kept;
@@ -994,8 +944,10 @@ ExperimentResult analyseExperiment(
 /// clear by each look, cumulative: the planned look, then each of up to two
 /// run-ons. Without it, each run-on judged afresh at 95% raised the share to
 /// 7.8% after one and 9.7% after two. Most is spent at the planned look,
-/// which nearly every plan stops at.
-const List<double> experimentSpend = <double>[0.04, 0.0445, 0.049];
+/// which nearly every plan stops at. The run-ons spend under 5% in all,
+/// since simulated with Welch intervals they spent about a tenth more than
+/// the normal boundaries say.
+const List<double> experimentSpend = <double>[0.04, 0.044, 0.048];
 
 /// The level a plan is judged at when it is not run on: 96%.
 const double experimentLevel = 0.96;
@@ -1183,25 +1135,10 @@ List<ExperimentSuggestion> rankExperimentIdeas(
   Map<String, double> floors = const <String, double>{},
 }) {
   final List<ExperimentSuggestion> out = <ExperimentSuggestion>[];
-  for (final ExperimentIdea shown in ideas) {
-    final double? spread = spreadOf(shown.metricId);
-    final double coverage = coverageOf(shown.metricId);
+  for (final ExperimentIdea idea in ideas) {
+    final double? spread = spreadOf(idea.metricId);
+    final double coverage = coverageOf(idea.metricId);
     if (spread == null || coverage <= 0) continue;
-    // Offered only when its estimate would make the longest plan likely
-    // enough to settle it: a second pick on the same estimate, so it is
-    // shrunk for that too.
-    final int n = _perSide(experimentLengths.last, coverage);
-    final double df = 2 * n - 2.0;
-    final double needed =
-        spread *
-        sqrt(2 / n) *
-        (studentTQuantile(_upper, df) -
-            studentTQuantile(1 - experimentSuggestMinPower, df));
-    final double raw = shown.unshrunk.abs();
-    if (raw < needed) continue;
-    final ExperimentIdea idea = shown.z > 0
-        ? shown.pickedAbove(shown.z * needed / raw)
-        : shown;
     double power(int w) =>
         expectedPower(idea.expected, spread, w, coverage: coverage);
     final int weeks = experimentLengths.firstWhere(

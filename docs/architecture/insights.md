@@ -84,58 +84,70 @@ last use down to the hour), for a time of last use; "less" (at most half the usu
 it, down to a whole amount when every amount is whole and under an amount line's cut; a usual of 1 gives none), for an
 amount. A daily habit, which never has the without-days a with-and-without comparison needs, can take a cut-off or
 "less". `experimentIdea` works the rule out from the last 90 days of the journal and the share of them it would have
-changed (`ExperimentIdea.share`: days whose last use is at or after the time, or whose total is over the limit, or
-for a line only those it would take across the cut); a slope's per-step effect is scaled to the change on a day the
+changed (`ExperimentIdea.share`: for "none" only days whose every use is from 18:00, since an earlier use keeps the day
+a day with the habit (`DailyHabitSeries.firstUseMinutes`); for a cut-off days whose last use is at or after the time;
+for "less" days whose total is over the limit; for a line only those it would take across the cut); a slope's per-step effect is scaled to the change on a day the
 rule changes. No plan is worked out when the rule changes none of the last 28 days (`experimentRecentDays`), so a
 habit given up since gets none. A finding card (with-and-without, amount or time, a day or more later, a sleep, heart or activity
 measure in numbers: `experimentKindFor`) offers "Test this for 6 weeks" while no plan runs (one at a time).
-`ExperimentPage` sets 2, 4, 6 or 8 weeks, each with the 95% half-width to expect, t(2n − 2) × spread × √(2/n), n the
+`ExperimentPage` sets 2, 4, 6 or 8 weeks, each with the 96% half-width to expect, t(2n − 2) × spread × √(2/n), n the
 days each way times the share of the last 28 days, from the measure's first value, that have one (`experimentCoverage`;
 0 for a measure no longer recorded, which is then never suggested), the spread its SD over the last 90 days (14 values at least), and words for how often that length would tell the expected difference
-(`ExperimentIdea.expected`: the link's effect on `share` of the days) from none.
+from none. Every chance stated is for `ExperimentIdea.expected`, and the words say what it allows for: the finding's
+effect, shrunk for having been picked (`selectionShrink`), on `share` of the days, kept on `adherence` of them. The
+shrink is the conditional maximum-likelihood one (Zhong and Prentice 2008; Reid, Taylor and Tibshirani 2017 for a
+Benjamini-Hochberg pick): on the p-value's scale, the mean whose normal cut to |Z| > c has the observed z as its mean,
+c the highest of the false-discovery line the report kept findings under (`InsightsReport.findingCutoff`, k·q/m from
+`falseDiscoveryLine`), the gates' 95% and the z at which the finding would have been the person's floor; near the line
+it shrinks hard, far above it hardly. Adherence (`experimentAdherence`) is 80% with no plan behind, then blended with
+the person's own finished plans as if the prior were 10 test days: of their test days the rule would bind (estimated
+from how often their as-usual days broke it, `ExperimentResult.usualBroken`), the share kept.
 
-*Leaning links* (`isLeaning`, `InsightsReport.leaning`): a comparison the page does not show that an experiment
-could settle. All of: its kind compares two sets of days (with and without, or either side of an amount or time line;
-a slope is per step and its line runs on the same days); its measure is one a plan can test; it was fitted and refused
-only for certainty (within the noise, possibly chance, or resting on one day); its estimate is at least the person's
-floor for the measure; the interval it was refused on reaches the floor on the estimate's side; its p-value is at most
-`leanMaxPValue` (0.5; a line's is already multiplied by the cuts tried); and its habit and measure have no finding
-shown. They are picked after the false-discovery step, so they change no finding and add nothing to the family. In a
-simulation of five weeks with the habit on about half the days and a night-to-night spread of 16 min, 2.75% of
-no-effect comparisons leaned (4.5% were shown; 34% leaned at a spread of 35 min); with a 12 min effect, 50% were
-shown and 15% more leaned.
-
-*The suggestion* (`experimentSuggestionProvider`, `ExperimentSuggestionCard`) heads Insights while no plan runs: the
-leaning links' plans ranked by `rankExperimentIdeas`. Each gets the shortest length at which it would tell its expected
-difference from none 70% of the time, else 8 weeks, with the measure's spread and coverage; one under 30% at that length,
-or with no spread, is left out; then most likely first, the shorter plan, the larger expected difference against the
-floor, the key. Because a rule changes only the days it binds, the expected difference is diluted: for a daily habit
-whose last use after 16:00 costs 12 min of deep sleep, over 8 weeks (`test/insights/experiment_suggestion_sim_test.dart`),
-a plan was offered in 65% of runs (mostly "Test this" on a finding shown). The suggestion is not yet evidence of
-anything: over 3,000 runs it showed in 6.0% with the 12 min effect and 6.5% with none, and with no effect at all over
-three habits and three sleep measures it showed in 58.5% of 600 runs. Leaning links sit outside the false-discovery
-family and the ranking uses their estimates as they stand, so the card's stated chance overstates: with the 12 min
-effect it said 45% and 26% came true; with none it said 61% (2.3% came true). "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
+*The suggestion* (`experimentSuggestionProvider`, `ExperimentSuggestionCard`) heads Insights while no plan runs. It
+draws only on findings the page shows, so on nothing the false-discovery step refused (`experimentIdeas`: each shown
+finding of a live habit a kind of plan tests, daily habits included through a cut-off or "less", except an amount line
+shown with its recovery, whose card offers no plan). Plans are ranked by `rankExperimentIdeas`: each gets the shortest
+length at which it would tell its expected difference from none 70% of the time, else 8 weeks, with the measure's
+spread and coverage; one under 30% at that length, or with no spread, is left out; then most likely first, the shorter
+plan, the larger expected difference against the floor, the key. Simulated (an independent check's harness, rerun
+2026-12-15) for a daily coffee whose last cup from 16:00 costs deep sleep, 56 nights, spread 16: the card shows in 3.4%
+of 3,000 runs with a 12 min effect and 0.37% with none, and with no effect over three habits and three sleep measures
+in 0.5% of 600 (58.5% when it drew on leaning links). Its reach is low because the honest figure (shrunk, 80% kept,
+96%) must still clear the 30% bar: at 12 or 18 min the truth itself would be told under 30% of the time at 80% kept, so
+any card shown there overstates (stated 51% and 42%, 13% and 28% came true). Where the truth clears the bar, stated
+and realised agree: 44% stated and 42% found at 24 min, 49% and 55% at 30 min, 80% kept. A card shown with no effect
+still states about 50% (2% came true). A cut placed past the true step (17:00 for a 16:00 one) moves nothing, which no
+correction sees. In the in-repo `test/insights/experiment_suggestion_sim_test.dart` a plan (mostly "Test this") is
+offered in over 40% of runs with the effect and the card shows in under 5% without one. "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
 sealed file, so it names no link outside it).
 
 The days come from a stored seed (mulberry32, since `dart:math`'s `Random` promises no sequence across SDKs), the same
 for every kind: each week draws 3 or 4 test days, each pair of weeks 4 and 3, every week from its own stream so "Run it
 4 more weeks" keeps the days planned. The rule is always a limit against "as usual", never "have it". Today shows the
 day's strip above the dial and shades the dial from the rule's time on "none" and cut-off test days. Once the last
-measure is in, Insights' "Your experiment" compares the measure after test days with after "as usual" days by a 95%
-Welch interval, intention to treat: a test day the journal shows broken (a use from the time to 05:00, or a total to
+measure is in, Insights' "Your experiment" compares the measure after test days with after "as usual" days by a 96%
+Welch interval (`experimentLevel`), intention to treat: a test day the journal shows broken (a use from the time to 05:00, or a total to
 05:00 over the limit: `brokeOn`) is reported as missed and still counts as a test day (`analyseExperiment`;
-`test/experiment_test.dart` and `test/experiment_kinds_test.dart` run a null simulation per kind, 4.6 to 4.9% clear,
-and a 14 min effect on the 80% of test days kept, found 59% of the time against 60% expected, centred on 11.2). An
+`test/experiment_test.dart` and `test/experiment_kinds_test.dart` run a null simulation per kind, about 4% clear,
+and a 14 min effect on the 80% of test days kept, found at the stated rate, centred on 11.2). An
 independent check (2026-12-15) found the verdict at or under 5% with no effect at every length under lag-1
 correlation 0.5 or 0.8, a weekly cycle, nights missing more at weekends and adherence that falls on weekends and after
-bad nights (2.8 to 4.8%; the kind never reaches the interval, so one kind stands for all). When the true effect is the
-one promised, lines and amount slopes were found at about the promised rate; a time slope's promise assumes the late use
-moves to the cut-off (dropped instead, 20 min came true against 4.6 promised); "none from 18:00" counts every day with
-a use from 18:00 as moved, though an earlier use keeps it a day with the habit (3.8 promised, 1.6 to 1.9 came true when
-any use costs; 1.7 promised and 3.3 came true when only an evening use costs). The promise assumes every test day kept: at 80% kept, a time line's 8 weeks found 21% against 37% promised. "Run it 4 more weeks"
-on an unclear result tests again: with no effect, 4.9% clear at 6 weeks became 7.8% after one run-on and 9.7% after
-two. The
+bad nights (2.8 to 4.8%; the kind never reaches the interval, so one kind stands for all). That check's 95% figures predate the 96% level. When the true effect is the one promised, lines and amount
+slopes are found at about the promised rate at 80% kept (a time line's 8 weeks 18% against 22%, an amount slope's 16%
+against 14%); a time slope's promise assumes the late use moves to the cut-off (dropped instead, far more comes true);
+"none from 18:00" from a with-and-without link promised 1.8 min where any use costs and 1.2 to 1.7 came true (3.8
+promised before the share counted only days with no earlier use).
+
+*Run-ons.* "Run it 4 more weeks" on an unclear result extends the plan from the day after its last measure is in,
+never straight on, so `ExperimentPlan.lookDays` sees each run-on as a new look (at most two: `canRunOn`). Judged afresh
+at 95% each time, no effect came out clear 7.8% of the time after one run-on and 9.7% after two. Now each look is
+judged at a level from an alpha-spending boundary (Lan and DeMets): `experimentSpend` lets noise come out clear at
+most 4% by the planned look, 4.4% by the first run-on and 4.8% by the second, the boundaries found by recursive
+numerical integration over the looks' planned days (`experimentLevels`; a 6-week plan's run-ons are judged at 98.99%
+and 99.07%). A run-on's result says it was judged more strictly and at what level (`ExperimentWords.stricter`).
+Simulated, 30,000 runs each, with no effect: after two run-ons 4.62 to 4.86% clear at independent nights (6 weeks:
+3.97%, 4.44%, 4.86%, each ±0.13), 2.7 to 3.4% at lag-1 correlation 0.5. The planned look moved from 95% to 96%, so a
+stored result near the line can read unclear after the update. The
 plan (`ExperimentStore`, plans only; results are worked out again from Health and the journal on each open) is the
 sealed file `experiment` under Application Support, not Caches (`DeviceFiles.keptForUser`, same layout, other users'
 folders removed on first use, cleared with the rest on sign-out and deletion), so the Mac never sees it. A "none" plan
