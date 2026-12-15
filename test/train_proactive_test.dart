@@ -507,11 +507,13 @@ void main() {
       await c.read(userProvider.future);
       final CoachState before = store.state;
 
-      final Map<String, Object?>? packet = await withClock(
+      final CoachPacket packet = await withClock(
         Clock.fixed(_at(2, 9)),
         () => c.read(coachTalkProvider).packet(),
       );
-      expect(packet, isNotNull);
+      expect(packet.request, isNotNull);
+      // This harness has no household behind it.
+      expect(packet.unloaded, <String>['household']);
       expect(sent, isEmpty);
       expect(store.messages, isEmpty);
       expect(identical(store.state, before), isTrue);
@@ -524,7 +526,35 @@ void main() {
               const TurnAsk(triggers: <CoachTrigger>[CoachTrigger.message]),
             ),
       );
-      expect(sent.single, packet);
+      expect(sent.single, packet.request);
+    },
+  );
+
+  test(
+    'a packet waits for the coach state when nothing is listening to it',
+    () async {
+      final _Store store = _Store(
+        CoachState(runsPlan: true, takenOverAt: _monday),
+      );
+      final ProviderContainer c = _openContainer(
+        store,
+        <Map<String, Object?>>[],
+        const <SessionLog>[],
+        streamed: true,
+      );
+      addTearDown(c.dispose);
+      c.listen(userProvider, (_, _) {});
+      await c.read(userProvider.future);
+
+      final CoachPacket packet = await withClock(
+        Clock.fixed(_at(2, 9)),
+        () => c.read(coachTalkProvider).packet(),
+      );
+      expect(packet.unloaded, isNot(contains('coach state')));
+      expect(
+        (packet.request!['plan']! as Map<String, Object?>)['runsPlan'],
+        isTrue,
+      );
     },
   );
 
@@ -628,6 +658,8 @@ ProviderContainer _openContainer(
   List<Map<String, Object?>> sent,
   List<SessionLog> logs, {
   List<Override> extra = const <Override>[],
+  // The coach state and chat come from the store's streams, as in the app.
+  bool streamed = false,
 }) {
   return ProviderContainer(
     overrides: <Override>[
@@ -635,10 +667,14 @@ ProviderContainer _openContainer(
         (ref) => Stream<User?>.value(FakeUser('someone')),
       ),
       coachStoreProvider.overrideWithValue(store),
-      coachStateProvider.overrideWithValue(AsyncData<CoachState?>(store.state)),
-      coachMessagesProvider.overrideWithValue(
-        const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
-      ),
+      if (!streamed) ...<Override>[
+        coachStateProvider.overrideWithValue(
+          AsyncData<CoachState?>(store.state),
+        ),
+        coachMessagesProvider.overrideWithValue(
+          const AsyncData<List<StoredMessage>>(<StoredMessage>[]),
+        ),
+      ],
       trainingProfileProvider.overrideWithValue(
         AsyncData<TrainingProfile?>(_profile),
       ),

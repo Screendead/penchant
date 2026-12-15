@@ -302,7 +302,7 @@ heart-rate summary, feedback, breaches and timeline are stored on it, sealed.
 **Diagnostics** (`diagnostics.md`). Record with `diag.event(DiagCode.x, {...})`: codes from the enum; values ids
 (`DiagId`), codes (`DiagReason`), numbers, bools, durations and enums, never text. A bundle leaves the device only
 through the share sheet; a new section joins `diagSections`. The console's tables (`diagTables`) go only into its own
-`JournalDb`, never Ask's; a probe writes and records nothing.
+`JournalDb`, never Ask's; a probe sends nothing and logs no SQL or result.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

@@ -182,7 +182,8 @@ ConsoleSnapshot snapshot({
     'summary': <String, Object?>{'saved': true, 'seconds': 1800},
   },
   scheduler: <String, Object?>{'supported': true, 'allowed': false},
-  coachPacket: () async => packet,
+  coachPacket: () async =>
+      (request: packet, unloaded: <String>[if (packet != null) 'household']),
 );
 
 Future<String> probe(String input, [ConsoleSnapshot? s]) =>
@@ -404,6 +405,10 @@ void main() {
     final ConsoleSnapshot s = snapshot(packet: packet);
     final String parts = await probe('coach packet', s);
     expect(parts, contains('without words or photos'));
+    expect(
+      parts,
+      contains('Not loaded, so sent as none or defaults: household.'),
+    );
     expect(parts, contains('profile   1 keys'));
     expect(await probe('coach packet profile', s), contains('"age": 36'));
     expect(await probe('coach packet all', s), contains('"triggers": ['));

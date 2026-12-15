@@ -100,7 +100,7 @@ class ConsoleSnapshot {
 
   /// What the coach would be sent now ([CoachTalk.packet]); asked only by
   /// the probe that shows it.
-  final Future<Map<String, Object?>?> Function()? coachPacket;
+  final Future<CoachPacket> Function()? coachPacket;
 
   /// The report of [insights], when it computed one.
   InsightsComputed? get computed => switch (insights?.result) {
@@ -112,8 +112,10 @@ class ConsoleSnapshot {
 /// How long the console waits for each read.
 const Duration consoleWait = Duration(seconds: 20);
 
-/// Gathers a snapshot from [container]. Reads what the app already reads;
-/// never starts a Health sync or an Insights run.
+/// Gathers a snapshot from [container], through the reads the app already
+/// makes: the Insights view is the one last shown, never computed, and the
+/// Health daily sync is not asked for. A journal read logs its timings as
+/// any read does.
 Future<ConsoleSnapshot> gatherConsoleSnapshot(
   ProviderContainer container,
 ) async {

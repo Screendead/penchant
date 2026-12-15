@@ -105,8 +105,11 @@ State only sections (`lib/diagnostics/state_sections.dart`):
 plain text with Copy and Share. Run gathers one snapshot (`console_snapshot.dart`, `gatherConsoleSnapshot`) of what the
 device already holds: the journal as Ask reads it, the event log, the preferences as `settings.device` has them, the
 `health`, `watch` and `scheduler` sections, the sealed Health daily store, the experiment file, and the Insights view
-last shown (this launch's, else the sealed last-report file). It never starts a Health sync or an Insights run, writes
-nothing, and records nothing in the event log; the probe, the snapshot and the result live only in the card's memory.
+last shown (this launch's, else the sealed last-report file), never computed; it does not ask for the Health daily
+sync. A probe sends nothing, writes no document and records no event of its own, and its SQL, the probe and the result
+go into no log or report; the reads it makes do what they do anywhere (a journal read logs its Insights stage timings
+and moves its read cursor, the experiment file settles a finished plan, `coach packet` reads Health while the coach
+shares it). The probe, the snapshot and the result live only in the card's memory.
 The result can hold the owner's own words and values; it leaves the device only through Copy (the clipboard) or Share,
 which sends it as text, never a file (`ExportShare.shareText`), so nothing unsealed is left in the share folder. Every
 result starts `# Penchant <version> (<build>) · <local time and offset> · <probe>`; a table prints at most 200 rows (SQL
@@ -134,8 +137,11 @@ carry all of it. The probes (`console_probes.dart`, pure functions of a snapshot
   the Insights trace).
 - `coach packet [<part> | all]`: what the coach would be sent now, from `CoachTalk.packet`: the turn's own path for a
   turn the person starts with no words or photos, stopped at `coachTurnRequest` before the call, so it writes nothing,
-  needs no Claude access, and matches what a turn sends (`test/train_proactive_test.dart`). Its parts and sizes, one
-  part, or all of it as JSON.
+  needs no Claude access, and matches what a turn sends (`test/train_proactive_test.dart`). The reads the turn takes as
+  they stand (profile, logs, coach state, chat, train state, household) are held open and waited for first, since
+  nothing may be listening from Settings; one that never settles is named, as the request then holds none or a
+  default. Its parts and sizes, one part, or all of it as JSON. It is also what a Full scope bundle section would
+  carry; none is registered yet.
 - `health coverage`: the sync state, and per measure the days held, first and last, days in the last 28 and 90,
   coverage as a plan reads it, and whether a plan can test it; no values.
 - `events [<area> | all] [<n>]`: the newest n (50) events, of one area or all.

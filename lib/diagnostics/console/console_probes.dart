@@ -1,6 +1,7 @@
 // The Diagnostics console's probes: what a pasted line runs, over one
-// snapshot, as plain text (docs/architecture/diagnostics.md). Read-only: a
-// probe writes nothing, sends nothing and records nothing in the event log.
+// snapshot, as plain text (docs/architecture/diagnostics.md). A probe sends
+// nothing, writes no document and records no event of its own; the SQL, the
+// probe and the result go into no log or report.
 
 import 'dart:convert';
 
@@ -25,6 +26,7 @@ import 'package:tracker/insights/recovery_copy.dart';
 import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/experiment_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
+import 'package:tracker/train/coach/talk.dart' show CoachPacket;
 
 typedef ConsoleProbeHelp = ({String usage, String about});
 
@@ -708,15 +710,20 @@ String _size(Object? v) => switch (v) {
 };
 
 Future<String> _coachPacket(String? part, ConsoleSnapshot s) async {
-  final Map<String, Object?>? packet = await s.coachPacket?.call();
+  final CoachPacket? got = await s.coachPacket?.call();
+  final Map<String, Object?>? packet = got?.request;
+  final String unloaded = got == null || got.unloaded.isEmpty
+      ? ''
+      : '\nNot loaded, so sent as none or defaults: '
+            '${got.unloaded.join(', ')}.';
   if (packet == null) {
     return 'No packet: it needs someone signed in, a training profile and '
-        'the session logs loaded.';
+        'the session logs loaded.$unloaded';
   }
   const JsonEncoder pretty = JsonEncoder.withIndent('  ');
-  const String assumed =
+  final String assumed =
       'As a turn you start now, without words or photos (trigger message), '
-      'built by the turn\'s own code and not sent.';
+      'built by the turn\'s own code and not sent.$unloaded';
   if (part == null) {
     final List<String> keys = packet.keys.toList();
     return '$assumed\n'

@@ -11,6 +11,7 @@ import 'package:clock/clock.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/day.dart';
@@ -207,6 +208,10 @@ bool isLiveAction(CoachAction a, String ref) => switch (a) {
   _ => false,
 };
 
+/// [CoachTalk.packet]'s answer: the request, and the reads that never
+/// settled, which the request then holds as none or their defaults.
+typedef CoachPacket = ({Map<String, Object?>? request, List<String> unloaded});
+
 typedef CoachCall =
     Future<Object?> Function(Map<String, Object?> data, Duration timeout);
 
@@ -277,19 +282,60 @@ class CoachTalk {
 
   /// What a turn the person started now, with no words or photos, would
   /// send the coach: built by the turn's own path and stopped before the
-  /// call, so nothing is written or sent. Null when no turn could be built
-  /// (no one signed in, no training profile, or the logs not loaded). For
-  /// Diagnostics (docs/architecture/diagnostics.md).
-  Future<Map<String, Object?>?> packet() async {
-    final Completer<Map<String, Object?>> built =
-        Completer<Map<String, Object?>>();
-    await _turn(
-      const TurnAsk(triggers: <CoachTrigger>[CoachTrigger.message]),
-      null,
-      null,
-      capture: built,
-    );
-    return built.isCompleted ? built.future : null;
+  /// call, so nothing is written or sent. [CoachPacket.request] is null when
+  /// no turn could be built (no one signed in, no training profile, or the
+  /// logs not loaded). For Diagnostics (docs/architecture/diagnostics.md).
+  Future<CoachPacket> packet({
+    Duration wait = const Duration(seconds: 10),
+  }) async {
+    // The turn reads these as they stand, falling back to none or defaults.
+    // From Diagnostics nothing may be listening to them, so each is held
+    // open and waited for, and any that never settles is named.
+    final Map<String, ProviderListenable<AsyncValue<Object?>>> reads =
+        <String, ProviderListenable<AsyncValue<Object?>>>{
+          'user': userProvider,
+          'profile': trainingProfileProvider,
+          'logs': sessionLogsProvider,
+          'coach state': coachStateProvider,
+          'chat': coachMessagesProvider,
+          'train state': trainStateProvider,
+          'household': householdProvider,
+        };
+    final List<ProviderSubscription<AsyncValue<Object?>>> held =
+        <ProviderSubscription<AsyncValue<Object?>>>[];
+    final List<Future<bool>> settled = <Future<bool>>[];
+    for (final ProviderListenable<AsyncValue<Object?>> p in reads.values) {
+      final Completer<bool> done = Completer<bool>();
+      held.add(
+        ref.listen<AsyncValue<Object?>>(p, (_, AsyncValue<Object?> next) {
+          if (done.isCompleted || (next.isLoading && !next.hasValue)) return;
+          done.complete(next.hasValue);
+        }, fireImmediately: true),
+      );
+      settled.add(done.future.timeout(wait, onTimeout: () => false));
+    }
+    try {
+      final List<bool> ok = await Future.wait(settled);
+      final Completer<Map<String, Object?>> built =
+          Completer<Map<String, Object?>>();
+      await _turn(
+        const TurnAsk(triggers: <CoachTrigger>[CoachTrigger.message]),
+        null,
+        null,
+        capture: built,
+      );
+      return (
+        request: built.isCompleted ? await built.future : null,
+        unloaded: <String>[
+          for (final (int i, String name) in reads.keys.indexed)
+            if (!ok[i]) name,
+        ],
+      );
+    } finally {
+      for (final ProviderSubscription<AsyncValue<Object?>> s in held) {
+        s.close();
+      }
+    }
   }
 
   /// [capture], when set, takes the request and the turn stops there: its
