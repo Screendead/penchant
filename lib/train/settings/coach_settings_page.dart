@@ -207,7 +207,10 @@ class _TrainCoachSettingsPageState
     final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
     final bool coachWritable = coach?.writable ?? false;
     final CalendarSource? calendar = ref.watch(calendarSourceProvider);
-    final bool mood = ref.watch(moodPreviewProvider);
+    // Mood is a preview: its switch shows where Mood does, and wherever it is
+    // on, so it can always be turned off.
+    final bool mood =
+        ref.watch(moodPreviewProvider) || (coach?.seesMood ?? false);
     if (profile == null) {
       return TrainRoute(
         eyebrow: TrainCoachSettingsPage.eyebrow,
@@ -246,7 +249,11 @@ class _TrainCoachSettingsPageState
                   onChanged: coachWritable ? _runsPlan : null,
                 ),
         ),
-        const SettingsFoot(TrainSettingsPage.runsPlanFoot),
+        SettingsFoot(
+          mood
+              ? TrainSettingsPage.runsPlanFootMood
+              : TrainSettingsPage.runsPlanFoot,
+        ),
         settingsGap,
         TrainCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -323,8 +330,6 @@ class _TrainCoachSettingsPageState
                           ? (bool on) => _shareCalendar(calendar, on)
                           : null,
                     ),
-                    // Mood is a preview: its switch shows only where Mood
-                    // does, and stays as set where it does not.
                     if (mood)
                       TrainSwitchRow(
                         title: TrainSettingsPage.moodLabel,

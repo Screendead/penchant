@@ -796,7 +796,7 @@ do {
   let good: [String: Any] = [
     "syncID": "penchant.mood.abc", "version": NSNumber(value: 1_763_300_000_000 as Int64),
     "at": NSNumber(value: 1_763_290_000_000 as Int64), "kind": "momentary", "valence": NSNumber(value: -0.6),
-    "labels": ["anxious", "worried"], "associations": ["work"],
+    "labels": ["anxious", "worried"],
   ]
   let write = HealthDays.moodWrite(good)
   check("a mood write parses", write?.valence == -0.6 && write?.daily == false, "\(String(describing: write))")
@@ -814,7 +814,6 @@ do {
   check("a valence over 1 is refused", HealthDays.moodWrite(with("valence", NSNumber(value: 1.01))) == nil)
   check("a valence of NaN is refused", HealthDays.moodWrite(with("valence", NSNumber(value: Double.nan))) == nil)
   check("an unknown label is refused", HealthDays.moodWrite(with("labels", ["tired"])) == nil)
-  check("an unknown association is refused", HealthDays.moodWrite(with("associations", ["family"])) == nil)
   check("a missing version is refused", HealthDays.moodWrite(with("version", nil)) == nil)
   check("no arguments is refused", HealthDays.moodWrite(nil) == nil)
   check("Apple's 38 labels", HealthDays.stateOfMindLabels.count == 38)

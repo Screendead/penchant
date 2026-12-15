@@ -229,6 +229,13 @@ void main() {
               ),
             );
             await tester.pumpAndSettle();
+            if (c.page is TrainCoachSettingsPage) {
+              // The foot above names mood only where its switch shows.
+              expect(
+                find.text(TrainSettingsPage.runsPlanFootMood),
+                findsOneWidget,
+              );
+            }
             await tester.scrollUntilVisible(
               find.text(c.find),
               300,

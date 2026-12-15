@@ -60,8 +60,13 @@ abstract final class TrainSettingsPage {
       'food and drink your taps log and the time of each (unless you switch '
       'its habit off below), the foods you’ve saved, your last 20 messages, '
       'what it noted of your photos and any it asks to see again, and Health, '
-      'habits, calendar busy times and mood if they are on below. Off, nothing '
-      'goes until you message it.';
+      'habits and calendar busy times if they are on below. Off, nothing goes '
+      'until you message it.';
+  // The same, while the mood switch shows.
+  static final String runsPlanFootMood = runsPlanFoot.replaceFirst(
+    'habits and calendar busy times',
+    'habits, calendar busy times and mood',
+  );
   static const String tapsLabel = 'Each tap your coach sees';
   static const String tapsFoot =
       'Food or drink you log with a tap, or pick yourself, goes to your coach '

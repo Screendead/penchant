@@ -60,14 +60,9 @@ void main() {
       );
       expect(apple, contains(value), reason: key);
     }
-    expect(
-      _swiftSet('stateOfMindAssociations'),
-      stateOfMindAssociations.values.toSet(),
-    );
-    expect(moodAboutTags, containsAll(stateOfMindAssociations.keys));
   });
 
-  test('a log is its valence, Apple’s words and its plain about tags', () {
+  test('a log is its valence and Apple’s words, never what it was about', () {
     final StateOfMindSample one = stateOfMindOf(
       _mood(
         'a',
@@ -82,7 +77,6 @@ void main() {
     expect(one.daily, isFalse);
     expect(one.valence, moodWord('anxious')!.pleasantness);
     expect(one.labels, <String>['anxious']);
-    expect(one.associations, <String>['work', 'fitness']);
 
     // Mixed: the mean of both, each word once; a family alone is its own.
     final StateOfMindSample mixed = stateOfMindOf(
@@ -243,7 +237,6 @@ void main() {
       daily: false,
       valence: -0.6,
       labels: const <String>['anxious'],
-      associations: const <String>['work'],
     ));
     await writer.delete('m1');
     expect(calls.first.method, 'writeMood');
@@ -254,7 +247,7 @@ void main() {
     expect(args['at'], 1765790000000);
     expect(args['valence'], -0.6);
     expect(args['labels'], <String>['anxious']);
-    expect(args['associations'], <String>['work']);
+    expect(args.containsKey('associations'), isFalse);
     expect(args['version'], isA<int>());
     expect(calls.last.method, 'deleteMood');
     expect(

@@ -645,7 +645,7 @@ never notes, tags, triggers, times, urges or check-ins, and never in a notificat
 (`habitsWords` 2) it adds Insights' findings on sleep, heart and skipped sessions (`coachFindingsProvider` reads the
 kept report and never runs the engine; Health-derived ones need Health too). "Share calendar busy times with your
 coach" (`seesCalendar`, iPhone only) sends 14 days of busy spans (`busySpans`). "Share my mood and what drives it"
-(`seesMood`, `moodWords`; shown only under Settings › Preview › Mood; `train11`) sends, for each of the last 14 days
+(`seesMood`, `moodWords`; shown under Settings › Preview › Mood, or while on; `train11`) sends, for each of the last 14 days
 with a mood log, its count, mean pleasantness and energy, top three word ids and prompted share (`coachMoodDays`;
 coach-contract.md, "What is sent"). `coachTurnRequest` gates every block
 on its switch itself. The all-on request is `request` in `functions/coach_talk_fixture.json`, which

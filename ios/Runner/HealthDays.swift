@@ -34,9 +34,9 @@ enum HealthDays {
   }
 
   // One mood log's State of Mind sample for HealthChannel's writeMood, from
-  // lib/mood/state_of_mind.dart's arguments. Labels and associations are
-  // HKStateOfMind's case names (HealthChannel maps them); nil for anything
-  // else, so nothing malformed reaches the Health store.
+  // lib/mood/state_of_mind.dart's arguments. Labels are HKStateOfMind.Label's
+  // case names (HealthChannel maps them); nil for anything else, so nothing
+  // malformed reaches the Health store.
   struct MoodWrite: Equatable {
     let syncID: String
     let version: Int64
@@ -44,7 +44,6 @@ enum HealthDays {
     let daily: Bool
     let valence: Double
     let labels: [String]
-    let associations: [String]
   }
 
   static let moodPrefix = "penchant.mood."
@@ -58,9 +57,6 @@ enum HealthDays {
     "surprised", "worried", "annoyed", "confident", "drained", "hopeful", "indifferent", "overwhelmed", "satisfied",
   ]
 
-  // The HKStateOfMind.Association cases Penchant's about tags map to.
-  static let stateOfMindAssociations: Set<String> = ["work", "fitness", "health"]
-
   static func moodWrite(_ arguments: Any?) -> MoodWrite? {
     guard let args = arguments as? [String: Any],
       let syncID = args["syncID"] as? String, isID(syncID, moodPrefix),
@@ -68,13 +64,11 @@ enum HealthDays {
       let at = (args["at"] as? NSNumber)?.int64Value,
       let kind = args["kind"] as? String, kind == "daily" || kind == "momentary",
       let valence = (args["valence"] as? NSNumber)?.doubleValue, valence.isFinite, valence >= -1, valence <= 1,
-      let labels = args["labels"] as? [String], labels.count <= 4, labels.allSatisfy(stateOfMindLabels.contains),
-      let associations = args["associations"] as? [String], associations.count <= 3,
-      associations.allSatisfy(stateOfMindAssociations.contains)
+      let labels = args["labels"] as? [String], labels.count <= 4, labels.allSatisfy(stateOfMindLabels.contains)
     else { return nil }
     return MoodWrite(
       syncID: syncID, version: version, at: Date(timeIntervalSince1970: Double(at) / 1000), daily: kind == "daily",
-      valence: valence, labels: labels, associations: associations)
+      valence: valence, labels: labels)
   }
 
   // Whether a State of Mind sample is one Penchant wrote, here or on another

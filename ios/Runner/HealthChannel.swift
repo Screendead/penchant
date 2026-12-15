@@ -194,16 +194,6 @@ enum HealthChannel {
     }
   }
 
-  @available(iOS 18.0, *)
-  private static func stateOfMindAssociation(_ name: String) -> HKStateOfMind.Association? {
-    switch name {
-    case "work": return .work
-    case "fitness": return .fitness
-    case "health": return .health
-    default: return nil
-    }
-  }
-
   // Deletes the State of Mind samples this app saved that match predicate,
   // when it may write them; nothing to do below iOS 18 or without access.
   private static func deleteOwnMoods(_ predicate: NSPredicate?, _ result: @escaping FlutterResult) {
@@ -347,8 +337,7 @@ enum HealthChannel {
         // A sample with this sync identifier and a lower version is replaced.
         let sample = HKStateOfMind(
           date: mood.at, kind: mood.daily ? .dailyMood : .momentaryEmotion, valence: mood.valence,
-          labels: mood.labels.compactMap(stateOfMindLabel),
-          associations: mood.associations.compactMap(stateOfMindAssociation),
+          labels: mood.labels.compactMap(stateOfMindLabel), associations: [],
           metadata: [
             HKMetadataKeySyncIdentifier: mood.syncID,
             HKMetadataKeySyncVersion: NSNumber(value: mood.version),

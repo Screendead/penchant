@@ -4,6 +4,7 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/data/mood.dart';
 import 'package:tracker/health_write/health_write.dart'
     show healthWriteSupported;
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/mood/state_of_mind.dart';
 import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -54,11 +55,11 @@ bool _same(StateOfMindSample a, StateOfMindSample b) =>
     a.at == b.at &&
     a.daily == b.daily &&
     a.valence == b.valence &&
-    a.labels.join(',') == b.labels.join(',') &&
-    a.associations.join(',') == b.associations.join(',');
+    a.labels.join(',') == b.labels.join(',');
 
 /// Keeps Health in step with the signed-in user's mood logs of the last
-/// [stateOfMindWindowDays] days while this device's switch is on, whichever
+/// [stateOfMindWindowDays] days while this device's switch and the Mood
+/// preview are on, whichever
 /// device logged them. What it last wrote is held in memory only, so each
 /// launch rewrites the window once, unchanged. iOS only.
 final stateOfMindSyncProvider = Provider<void>((ref) {
@@ -73,7 +74,9 @@ final stateOfMindSyncProvider = Provider<void>((ref) {
       ..samples.clear();
   }
   if (uid == null) return;
-  if (!ref.watch(stateOfMindChoiceProvider(uid))) {
+  // Off with the preview: its switch shows only while Mood does.
+  if (!ref.watch(moodPreviewProvider) ||
+      !ref.watch(stateOfMindChoiceProvider(uid))) {
     memory.samples.clear();
     return;
   }

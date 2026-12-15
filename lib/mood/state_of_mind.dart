@@ -11,8 +11,8 @@ import 'package:tracker/mood/mood_point.dart';
 
 // Writing mood logs to Apple Health as State of Mind (iOS 18 and later), per
 // device and signed-in user, off by default. Health keeps less than the log:
-// a valence, Apple's labels and a few associations, never energy, strength,
-// the exact word or a habit. HealthChannel's mood read skips Penchant's own
+// a valence and Apple's labels, never energy, strength, the exact word, what
+// it was about or a habit. HealthChannel's mood read skips Penchant's own
 // samples (HealthDays.ownMood), so a log is never read back as Health's.
 
 /// The vocabulary's ids, words and families, as the nearest of Apple's 38
@@ -130,21 +130,12 @@ const Map<String, String> stateOfMindLabels = <String, String>{
   'revolted': 'disgusted',
 };
 
-/// The about tags with a plain match among Apple's associations; the rest,
-/// habits included, write none.
-const Map<String, String> stateOfMindAssociations = <String, String>{
-  'work': 'work',
-  'training': 'fitness',
-  'body': 'health',
-};
-
 /// What one log puts in Health.
 typedef StateOfMindSample = ({
   DateTime at,
   bool daily,
   double valence,
   List<String> labels,
-  List<String> associations,
 });
 
 /// The State of Mind sample for a log, or null for a miss, a locked
@@ -172,9 +163,6 @@ StateOfMindSample? stateOfMindOf(Mood mood) {
     labels: <String>{
       for (final MoodFeeling f in log.feelings)
         if (moodFeelingId(f) case final String id) ?stateOfMindLabels[id],
-    }.toList(),
-    associations: <String>{
-      for (final String tag in log.about) ?stateOfMindAssociations[tag],
     }.toList(),
   );
 }
@@ -218,7 +206,6 @@ class StateOfMindWriter {
         'kind': sample.daily ? 'daily' : 'momentary',
         'valence': sample.valence,
         'labels': sample.labels,
-        'associations': sample.associations,
       });
 
   /// Removes the log's sample, if Penchant wrote one.

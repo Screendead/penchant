@@ -633,8 +633,8 @@ Each Claude feature is off by default or sent only on a tap. The coach keeps to 
   default; Jack, 2026-12-08: that one switch is the consent for proactive turns). First run and the intake's last page
   offer it with its plain meaning. While it is on, the coach makes the proactive turns above, authors weeks and
   debriefs on its own. While it is off, the chat works on a tap, and the plan is the table.
-- The Health, habits, calendar and mood switches are separate and off by default. The mood switch shows only while
-  Settings › Preview › Mood is on. Each says exactly what goes before it
+- The Health, habits, calendar and mood switches are separate and off by default. The mood switch shows while
+  Settings › Preview › Mood is on, and wherever it is on. Each says exactly what goes before it
   turns on, and a wider version of its words is agreed to again before more goes.
 
 ## Intake (types in `lib/train/coach/intake.dart`)
