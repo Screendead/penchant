@@ -77,6 +77,8 @@ import 'package:tracker/widgets/place_sheet.dart';
 import 'package:tracker/widgets/recovery_card.dart';
 import 'package:tracker/widgets/replacement_card.dart';
 import 'package:tracker/widgets/settings_card.dart';
+import 'package:tracker/year/year_data.dart';
+import 'package:tracker/year/year_page.dart';
 
 /// What follows each habit, from the whole journal and Apple Health, worked
 /// out on the device.
@@ -582,6 +584,13 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
         },
         DialCard(
           children: <Widget>[
+            if (reviewYearFor(ref.watch(todayProvider)) case final int year)
+              CardRow(
+                label: YearPage.title(year),
+                subtitle: YearPage.rowSubtitle,
+                glyph: DialGlyph.right,
+                onTap: () => Navigator.of(context).pushNamed(YearPage.route),
+              ),
             CardRow(
               label: WeeklyReviewPage.title,
               subtitle: InsightsPage.weekSubtitle,

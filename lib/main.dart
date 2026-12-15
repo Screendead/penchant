@@ -41,6 +41,7 @@ import 'package:tracker/household/household_ticks.dart';
 import 'package:tracker/household/ui/household_page.dart';
 import 'package:tracker/insights_page.dart';
 import 'package:tracker/weekly_review_page.dart';
+import 'package:tracker/year/year_page.dart';
 import 'package:tracker/deleted_habit_page.dart';
 import 'package:tracker/manage_data.dart';
 import 'package:tracker/providers/log_zone_provider.dart';
@@ -423,6 +424,8 @@ Widget routePage(String? name, {DateTime? now}) {
       return const InsightsPage();
     case ['insights', 'week']:
       return const WeeklyReviewPage();
+    case ['insights', 'year']:
+      return const YearPage();
     case ['search']:
       return const NoteSearchPage();
     case ['train']:
