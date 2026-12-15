@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/limits.dart';
-import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -40,9 +39,7 @@ class AmountFields extends ConsumerWidget {
     this.error,
     this.strength,
     this.strengthController,
-    this.mood,
-    this.onMoodChanged,
-    this.entryID,
+    this.feelings,
   });
 
   static const String quantityLabel = 'Quantity';
@@ -76,12 +73,10 @@ class AmountFields extends ConsumerWidget {
   final HabitStrength? strength;
   final TextEditingController? strengthController;
 
-  // While Mood is on: the feelings for this entry, from the wheel or as
-  // stored, and where a change goes. Without [onMoodChanged] there is no
-  // wheel here, and Feeling tags stay in the triggers as before.
-  final MoodLog? mood;
-  final ValueChanged<MoodLog?>? onMoodChanged;
-  final String? entryID;
+  // While Mood is on, the entry's feelings from the wheel, given its old
+  // Feeling tags to show; without it, or with Mood off, Feeling tags stay in
+  // the triggers as before.
+  final Widget Function(List<String> oldFeelings)? feelings;
 
   num get _typed => parseAmount(quantityController.text) ?? 0;
 
@@ -99,7 +94,7 @@ class AmountFields extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final int step = stepFor(ref.watch(storedTypicalsProvider)[viceID]);
-    final bool wheel = onMoodChanged != null && ref.watch(moodPreviewProvider);
+    final bool wheel = feelings != null && ref.watch(moodPreviewProvider);
     // An old entry's Feeling tags are kept as stored, shown with the wheel's
     // feelings rather than as triggers the picker no longer offers.
     final List<String> oldFeelings = wheel
@@ -211,15 +206,7 @@ class AmountFields extends ConsumerWidget {
         if (wheel)
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: EntryMoodField(
-              oldFeelings: oldFeelings,
-              log: mood,
-              onChanged: onMoodChanged!,
-              activityID: entryID,
-              habitName: viceName,
-              at: () => timeController.value,
-              enabled: enabled && answersEnabled,
-            ),
+            child: feelings!(oldFeelings),
           ),
         const SizedBox(height: DialSpace.s),
         UrgeField(

@@ -7,6 +7,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/mood_palette.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/mood/mood_display.dart';
+import 'package:tracker/mood/mood_sheet.dart' show moodAboutLabels;
 
 /// A feeling's petal as the dial draws it, small and upright, beside its
 /// words; hollow, in ink, for "can't say".
@@ -78,10 +79,9 @@ class MoodLogWords extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface,
         );
     final List<MoodFeelingDisplay> shown = moodLogDisplay(context, log);
-    // In the text's own run, so a long line wraps between words.
-    final double petal = MediaQuery.textScalerOf(
-      context,
-    ).scale((base.fontSize ?? 15) * 0.8);
+    // In the text's own run, so a long line wraps between words; a widget
+    // span is scaled with the text already.
+    final double petal = (base.fontSize ?? 15) * 0.8;
     List<InlineSpan> item(Color? fill, String text) => <InlineSpan>[
       WidgetSpan(
         alignment: PlaceholderAlignment.middle,
@@ -114,15 +114,7 @@ String? moodAboutLabel(String tag, List<Vice> habits) {
   if (moodTagHabit(tag) case final String id) {
     return habits.where((Vice v) => v.id == id).firstOrNull?.name;
   }
-  return switch (tag) {
-    'work' => 'Work',
-    'people' => 'People',
-    'body' => 'Body',
-    'food' => 'Food',
-    'sleep' => 'Sleep',
-    'training' => 'Training',
-    _ => null,
-  };
+  return moodAboutLabels[tag];
 }
 
 /// [log]'s about tags in words, joined: "Work, Wine".

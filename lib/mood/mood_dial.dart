@@ -103,17 +103,21 @@ class MoodDayLine extends ConsumerWidget {
               : formatTime(m.at, alwaysUse24HourFormat: h24),
           style: time,
         ),
-        const TextSpan(text: '\u00a0'),
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: MoodPetalMark(
-            fill: f.isEmpty ? null : f.first.hue.fill,
-            size: (words.fontSize ?? 13.5) * 0.8,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: MoodPetalMark(
+              fill: f.isEmpty ? null : f.first.hue.fill,
+              // A widget span is scaled with the text already.
+              size: (words.fontSize ?? 13.5) * 0.8,
+            ),
           ),
         ),
         TextSpan(
-          text:
-              '\u00a0${f.isEmpty ? moodCantSayLabel : f.map((x) => x.label).join(', ')}',
+          text: f.isEmpty
+              ? moodCantSayLabel
+              : f.map((MoodFeelingDisplay x) => x.label).join(', '),
         ),
       ];
     }

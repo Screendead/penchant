@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/activity_content.dart';
 import 'package:tracker/data/free_text_triggers.dart';
 import 'package:tracker/data/habit_strength.dart';
-import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -88,8 +88,15 @@ class _RecordNewActivityDialogState
   );
   List<String> triggers = const <String>[];
   int? urge;
-  // From the wheel while Mood is on; written with the entry, linked to it.
-  MoodLog? mood;
+  // The logs the wheel wrote from this sheet, linked to its entry; taken back
+  // out if the entry is never recorded, or with Undo log.
+  final List<String> moodIDs = <String>[];
+  bool recorded = false;
+  late final DateTime openedAt = clock.now();
+  late final TrackerWrites _writes = ref.read(trackerWritesProvider);
+  late final RejectedWrites _rejected = ref.read(
+    rejectedWritesProvider.notifier,
+  );
   final TextEditingController noteController = TextEditingController();
   final TextEditingController strengthController = TextEditingController();
   bool loading = false;
@@ -173,19 +180,10 @@ class _RecordNewActivityDialogState
     SkinHost.mark(context, SkinOccasion.entrySaved);
     final bool synced;
 
-    String? moodWritten;
     try {
       synced = await rejected.settle(event.sent!, 'Not saved: $entry');
+      recorded = true;
       countFreeTextUses(freeText, user.uid, triggers);
-      if (mood case final MoodLog log) {
-        moodWritten = writeEntryMood(
-          ref,
-          activityID: activityID,
-          at: date,
-          ownerID: user.uid,
-          log: log,
-        );
-      }
     } on FirebaseException catch (e, stack) {
       reportError(e, stack, context: 'while recording an activity');
       if (mounted) {
@@ -211,6 +209,7 @@ class _RecordNewActivityDialogState
     }
 
     final String written = activityID;
+    final List<String> moods = <String>[...moodIDs];
     final NavigatorState navigator = Navigator.of(context)..pop();
     // Read on this device, so it is there at once or not worth waiting for.
     final CoachHas? coachHas = await event.coachHas.timeout(
@@ -224,13 +223,8 @@ class _RecordNewActivityDialogState
       onUndo: () {
         unawaited(undoLog(messenger, writes, rejected, written, entry));
         // The feelings were logged with this entry, and go with it.
-        if (moodWritten case final String id) {
-          rejected
-              .settle(
-                writes.deleteMood(id),
-                'Not deleted: feelings with $entry',
-              )
-              .ignore();
+        for (final String id in moods) {
+          deleteEntryMood(writes, rejected, id);
         }
       },
       event: tapBar(
@@ -394,9 +388,21 @@ class _RecordNewActivityDialogState
                         error: error,
                         strength: chosen?.strength,
                         strengthController: strengthController,
-                        mood: mood,
-                        onMoodChanged: (MoodLog? log) =>
-                            setState(() => mood = log),
+                        feelings: (List<String> old) => EntryMoodField(
+                          oldFeelings: old,
+                          activityID: () => activityID,
+                          viceID: chosen?.id,
+                          since: openedAt,
+                          enabled: !loading,
+                          onWritten: (String id) {
+                            // Held now: the sheet may be gone when they are
+                            // needed.
+                            _writes;
+                            _rejected;
+                            moodIDs.add(id);
+                          },
+                          onRemoved: moodIDs.remove,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       ListenableBuilder(
@@ -462,6 +468,11 @@ class _RecordNewActivityDialogState
 
   @override
   void dispose() {
+    if (!recorded) {
+      for (final String id in moodIDs) {
+        deleteEntryMood(_writes, _rejected, id);
+      }
+    }
     timeController.dispose();
     quantityController.dispose();
     noteController.dispose();

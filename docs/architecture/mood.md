@@ -122,17 +122,16 @@ then: Today watches `dayMoodsProvider` only through `moodsShownOn`).
   the device), then each day's logs. A row opens `MoodLogSheet`: each feeling's word (the family's middle-ring words,
   More for the rest) and strength, what it was about (the fixed tags and the habits, an archived habit's tag kept),
   Save (`updateMood` on the log as read, `copyWith`; a strength changed here drops the touch, which would now say
-  otherwise), Delete with Undo (`deleteMoodWithUndo`: Undo is `recordMood` at the same id and `createdAt`), and, once
-  the wheel lands, Change on the wheel. Writes go through `lib/mood/mood_writes.dart`, settled through
+  otherwise) and Delete with Undo (`deleteMoodWithUndo`: Undo is `recordMood` at the same id and `createdAt`). Writes go through `lib/mood/mood_writes.dart`, settled through
   `rejectedWritesProvider`; a missing key or an oversized log says so in the bar.
 - **The habit entry sheet** (`lib/mood/entry_mood.dart`, through `AmountFields`). With the switch on, the trigger
   pickers (the sheet's, the editor's and What was going on?'s tags panel) offer no Feeling area and no Feeling chips;
   the tree keeps the node, since stored entries, Trends' trigger bars, Insights, the note reader and the export read
   it. An old entry's Feeling tags show under "How you felt" as the words they map to (`moodOfFeelingTag`), with no
-  remove, and are written back as stored whatever else changes. The wheel's feelings are held by the sheet and written
-  only once the entry is (`writeEntryMood`): a new log at the entry's own time with `via: entrySheet` and `activity`
-  set, or the linked log (`entryMoodProvider`, the day before to the day after) updated or deleted. Undo log deletes
-  the log made with the entry; deleting the entry later leaves its feelings, which stay true.
-- **The seam to the wheel** (`lib/mood/mood_wheel_seam.dart`): `moodWheelOpenerProvider`, null until the wheel's part
-  lands, returns what was picked and writes nothing. While it is null the entry sheet's "How did you feel?" and the
-  sheet's Change on the wheel are absent; old tags and linked logs still show.
+  remove, and are written back as stored whatever else changes. "How did you feel?" opens the wheel as
+  `MoodOpening.forEntry` (linked by `activity`, about the habit), which writes as the finger lifts, at that moment;
+  the field shows the linked log (`entryMoodProvider`: around the entry's own time and around today), a feeling taken
+  off updates or deletes it, and Change feelings opens `MoodLogSheet` on it, since the wheel starts empty. A new
+  entry's sheet takes the logs the wheel wrote back out if the entry is never recorded, and Undo log takes them too;
+  deleting an entry later leaves its feelings, which stay true. The sheet opens the wheel through
+  `moodSheetOpenerProvider` (`lib/mood/mood_wheel_seam.dart`), which tests replace.

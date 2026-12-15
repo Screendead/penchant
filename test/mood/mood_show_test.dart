@@ -1,7 +1,7 @@
 // What the eye cannot see of where moods show: the plain counts of feelings
-// before habit entries, a feeling made on the entry sheet written linked to
-// its entry (and gone with Undo log), and an old entry's Feeling tags written
-// back untouched while the picker no longer offers them.
+// before habit entries, a feeling made on the entry sheet linked to its entry
+// and taken out with the sheet's Close or Undo log, and an old entry's
+// Feeling tags written back untouched while the picker no longer offers them.
 
 import 'package:clock/clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,6 +16,7 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/mood/mood_counts.dart';
 import 'package:tracker/mood/mood_preview.dart';
+import 'package:tracker/mood/mood_sheet.dart';
 import 'package:tracker/mood/mood_wheel_seam.dart';
 import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -56,7 +57,6 @@ const MoodLog _picked = MoodLog(
   feelings: <MoodFeeling>[
     MoodFeeling(family: 'fear', word: 'anxious', strength: 3),
   ],
-  about: <String>['work'],
 );
 
 final Vice _coffee = Vice(
@@ -91,9 +91,21 @@ Future<void> _open(
         moodRecordsProvider.overrideWith(
           (ref, MoodWindow w) => const AsyncData<List<Mood>>(<Mood>[]),
         ),
-        moodWheelOpenerProvider.overrideWithValue(
-          (BuildContext context, MoodWheelRequest request) async => _picked,
-        ),
+        // The wheel as it behaves: the log is written as the finger lifts.
+        moodSheetOpenerProvider.overrideWithValue((
+          BuildContext context,
+          MoodOpening opening,
+        ) async {
+          final String id = writes.newMoodID();
+          final MoodLog log = MoodLog(
+            feelings: _picked.feelings,
+            via: opening.via,
+            activityID: opening.activityID,
+            about: opening.about,
+          );
+          writes.recordMood(id, ownerID: ownerID, createdAt: _now, log: log);
+          return (id: id, log: log);
+        }),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -189,26 +201,30 @@ void main() {
     });
   });
 
-  testWidgets('feelings from the entry sheet are written linked to the entry '
-      'at its time, and Undo log takes them too', (tester) async {
+  testWidgets('feelings from the entry sheet are linked to its entry, and '
+      'taken back out if it is never recorded or with Undo log', (
+    tester,
+  ) async {
     final FakeTrackerWrites writes = FakeTrackerWrites();
     await withClock(Clock.fixed(_now), () async {
       await _open(tester, writes);
       await tester.tap(find.text(EntryMoodField.addLabel));
       await tester.pumpAndSettle();
-      expect(find.text('Anxious, quite'), findsOneWidget);
-      await _tapKey(tester, RecordNewActivityDialog.submitKey);
+      final Mood made = writes.moods.values.single;
+      expect(made.log!.via, MoodVia.entrySheet);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(writes.moods, isEmpty);
 
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(EntryMoodField.addLabel));
+      await tester.pumpAndSettle();
+      await _tapKey(tester, RecordNewActivityDialog.submitKey);
       final Write entry = writes.writes.firstWhere(
         (Write w) => w.op == 'recordActivity',
       );
-      final Mood mood = writes.moods.values.single;
-      expect(mood.log!.activityID, entry.id);
-      expect(mood.log!.via, MoodVia.entrySheet);
-      expect(mood.log!.feelings, _picked.feelings);
-      expect(mood.log!.about, _picked.about);
-      expect(mood.at, entry.fields['createdAt']);
-
+      expect(writes.moods.values.single.log!.activityID, entry.id);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(writes.moods, isEmpty);

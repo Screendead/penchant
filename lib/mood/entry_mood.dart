@@ -13,15 +13,18 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/mood/mood_display.dart';
 import 'package:tracker/mood/mood_marks.dart';
 import 'package:tracker/mood/mood_preview.dart';
+import 'package:tracker/mood/mood_log_sheet.dart';
+import 'package:tracker/mood/mood_sheet.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/mood/mood_wheel_seam.dart';
 import 'package:tracker/providers/mood_provider.dart';
+import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 
 // While Mood is on, the habit entry sheet takes feelings on the wheel, linked
-// to the entry, instead of its Feeling tags. The tags stay in the tree, since
+// to the entry (`MoodOpening.forEntry`), instead of its Feeling tags. The tags stay in the tree, since
 // stored entries, Trends' trigger bars, Insights, the note reader and the
 // export all read them; an old entry's tags show as the words they map to and
 // are written back untouched.
@@ -45,9 +48,9 @@ List<String> withoutFeelingTriggers(List<String> paths) => <String>[
     if (!isFeelingTrigger(p)) p,
 ];
 
-/// The log made from habit entry [activityID], newest first if several,
-/// looked for from the day before [at] to the day after, so an entry moved
-/// across midnight still finds it. Nothing is read while Mood is off.
+/// The log made from habit entry [activityID], newest first if several. The
+/// wheel writes it when the finger lifts, so it is looked for around the
+/// entry's own time [at] and around today. Nothing is read while Mood is off.
 final entryMoodProvider = Provider.autoDispose
     .family<AsyncValue<Mood?>, ({String activityID, DateTime at})>((
       Ref ref,
@@ -56,97 +59,61 @@ final entryMoodProvider = Provider.autoDispose
       if (!ref.watch(moodPreviewProvider)) {
         return const AsyncData<Mood?>(null);
       }
-      final DateTime day = startOfDay(key.at);
-      return ref
-          .watch(
-            moodRecordsProvider((
-              start: addDays(day, -1),
-              end: addDays(day, 2),
-            )),
-          )
-          .whenData(
-            (List<Mood> all) => all
-                .where((Mood m) => m.log?.activityID == key.activityID)
-                .firstOrNull,
-          );
+      MoodWindow around(DateTime at) {
+        final DateTime day = startOfDay(at);
+        return (start: addDays(day, -1), end: addDays(day, 2));
+      }
+
+      final MoodWindow entry = around(key.at);
+      final MoodWindow today = around(ref.watch(todayProvider));
+      final List<AsyncValue<List<Mood>>> reads = <AsyncValue<List<Mood>>>[
+        ref.watch(moodRecordsProvider(entry)),
+        if (today != entry) ref.watch(moodRecordsProvider(today)),
+      ];
+      for (final AsyncValue<List<Mood>> r in reads) {
+        if (r case AsyncError(
+          :final Object error,
+          :final StackTrace stackTrace,
+        )) {
+          return AsyncError<Mood?>(error, stackTrace);
+        }
+      }
+      if (reads.any((AsyncValue<List<Mood>> r) => !r.hasValue)) {
+        return const AsyncLoading<Mood?>();
+      }
+      final List<Mood> linked = <Mood>[
+        for (final AsyncValue<List<Mood>> r in reads)
+          for (final Mood m in r.value!)
+            if (m.log?.activityID == key.activityID) m,
+      ]..sort((Mood a, Mood b) => b.at.compareTo(a.at));
+      return AsyncData<Mood?>(linked.firstOrNull);
     });
 
-/// A log made on the entry sheet, as the sheet writes it: the feelings the
-/// wheel gave, about this entry.
-MoodLog entryMoodLog(MoodLog picked, String activityID) => MoodLog(
-  feelings: picked.feelings,
-  cantSay: picked.cantSay,
-  about: picked.about,
-  via: MoodVia.entrySheet,
-  activityID: activityID,
-);
-
-/// Writes the entry sheet's feelings for [activityID] made at [at] once the
-/// entry itself is written: [log] is what the wheel gave (null or unanswered
-/// to clear), [stored] the log already linked to the entry, if any. Returns the id written or deleted, or null when nothing was. A write
-/// the server refuses later shows in the banner; nothing else is said, since
-/// the entry's own bar is showing.
-String? writeEntryMood(
-  WidgetRef ref, {
-  required String activityID,
-  required DateTime at,
-  required String ownerID,
-  required MoodLog? log,
-  Mood? stored,
-  String? newID,
-}) {
-  final TrackerWrites writes = ref.read(trackerWritesProvider);
-  final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
-  final MoodLog? was = stored?.log;
-  final String what = log == null
-      ? 'Not deleted: feelings with an entry'
-      : 'Not saved: ${describeMoodLog(log)} with an entry';
-  SentWrite write;
-  try {
-    if (stored != null && was != null) {
-      write = log == null || !log.answered
-          ? writes.deleteMood(stored.id)
-          : writes.updateMood(
-              stored.id,
-              was.copyWith(
-                feelings: log.feelings,
-                cantSay: log.cantSay,
-                about: log.about,
-              ),
-            );
-    } else if (log != null && log.answered) {
-      write = writes.recordMood(
-        newID ?? writes.newMoodID(),
-        ownerID: ownerID,
-        createdAt: at,
-        log: entryMoodLog(log, activityID),
-      );
-    } else {
-      return null;
-    }
-  } on StateError {
-    return null;
-  } on ArgumentError {
-    return null;
-  }
+/// Takes [mood] out of the journal with no bar: the entry sheet's own Undo
+/// and Close stand for it.
+void deleteEntryMood(TrackerWrites writes, RejectedWrites rejected, String id) {
   unawaited(
-    rejected.settle(write, what).then<void>((_) {}, onError: (Object _) {}),
+    rejected
+        .settle(writes.deleteMood(id), 'Not deleted: feelings with an entry')
+        .then<void>((_) {}, onError: (Object _) {}),
   );
-  return write.id;
 }
 
 /// The entry sheet's feelings while Mood is on: an old entry's Feeling tags
-/// as the words they map to, which stay as stored; the feelings picked on
-/// the wheel for this entry; and the way to the wheel, once it has landed.
+/// as the words they map to, which stay as stored; the log the wheel made from
+/// this entry, whose feelings can be taken off or changed; and the way to the
+/// wheel. [onWritten] and [onRemoved] hear each id the wheel wrote at and each
+/// taken out here, so a sheet whose entry is never saved can take its logs
+/// back out.
 class EntryMoodField extends ConsumerWidget {
   const EntryMoodField({
     super.key,
     required this.oldFeelings,
-    required this.log,
-    required this.onChanged,
     required this.activityID,
-    required this.habitName,
-    required this.at,
+    required this.viceID,
+    required this.since,
+    this.onWritten,
+    this.onRemoved,
     this.enabled = true,
   });
 
@@ -157,29 +124,69 @@ class EntryMoodField extends ConsumerWidget {
 
   final List<String> oldFeelings;
 
-  /// What the wheel gave, or the stored log until it is changed.
-  final MoodLog? log;
-  final ValueChanged<MoodLog?> onChanged;
-  final String? activityID;
-  final String habitName;
-  final DateTime Function() at;
+  /// The entry's id, drawn when first needed.
+  final String Function() activityID;
+
+  /// Null until a habit is chosen; the wheel's log is about it.
+  final String? viceID;
+
+  /// The entry's time as stored, or when a new entry's sheet opened.
+  final DateTime since;
+  final ValueChanged<String>? onWritten;
+  final ValueChanged<String>? onRemoved;
   final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final MoodWheelOpener? wheel = ref.watch(moodWheelOpenerProvider);
     final MoodColors palette = MoodColors.of(context);
     final DialColors colors = DialColors.of(context);
     final ThemeData theme = Theme.of(context);
-    final MoodLog? log = this.log;
+    final Mood? mood = ref
+        .watch(entryMoodProvider((activityID: activityID(), at: since)))
+        .value;
+    final MoodLog? log = mood?.log;
     final bool has = log != null && log.answered;
-    if (oldFeelings.isEmpty && !has && wheel == null) {
-      return const SizedBox.shrink();
-    }
     final List<({String family, String? word})> old =
         <({String family, String? word})>[
           for (final String path in oldFeelings) ?moodOfFeelingTag(path),
         ];
+
+    Future<void> openWheel() async {
+      final String? vice = viceID;
+      if (vice == null) return;
+      final MoodSheetResult result = await ref.read(moodSheetOpenerProvider)(
+        context,
+        MoodOpening.forEntry(activityID: activityID(), viceID: vice),
+      );
+      if (result.log != null) onWritten?.call(result.id);
+    }
+
+    // A feeling taken off leaves the other; the last one takes the log.
+    void remove(int i) {
+      final Mood m = mood!;
+      final TrackerWrites writes = ref.read(trackerWritesProvider);
+      final RejectedWrites rejected = ref.read(rejectedWritesProvider.notifier);
+      final List<MoodFeeling> left = log!.cantSay
+          ? const <MoodFeeling>[]
+          : (<MoodFeeling>[...log.feelings]..removeAt(i));
+      if (left.isEmpty) {
+        deleteEntryMood(writes, rejected, m.id);
+        onRemoved?.call(m.id);
+        return;
+      }
+      try {
+        unawaited(
+          rejected
+              .settle(
+                writes.updateMood(m.id, log.copyWith(feelings: left)),
+                'Not saved: feelings with an entry',
+              )
+              .then<void>((_) {}, onError: (Object _) {}),
+        );
+      } on StateError {
+        return;
+      }
+    }
 
     // A feeling as a tag that wraps at large text, as a chip's label cannot;
     // an old tag has no remove, and never looks disabled.
@@ -224,13 +231,6 @@ class EntryMoodField extends ConsumerWidget {
           ),
         );
 
-    // Taking one of two feelings away keeps the other.
-    void remove(int i) {
-      final List<MoodFeeling> left = <MoodFeeling>[...log!.feelings]
-        ..removeAt(i);
-      onChanged(left.isEmpty ? null : log.copyWith(feelings: left));
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -248,7 +248,7 @@ class EntryMoodField extends ConsumerWidget {
                   chip(
                     null,
                     moodCantSayLabel,
-                    onDeleted: enabled ? () => onChanged(null) : null,
+                    onDeleted: enabled ? () => remove(0) : null,
                   )
                 else
                   for (final (int i, MoodFeelingDisplay f) in moodLogDisplay(
@@ -283,25 +283,18 @@ class EntryMoodField extends ConsumerWidget {
             ),
           const SizedBox(height: DialSpace.xxs),
         ],
-        if (wheel != null)
-          TextButton.icon(
-            onPressed: enabled
-                ? () async {
-                    final MoodLog? picked = await wheel(context, (
-                      initial: log,
-                      activityID: activityID,
-                      habitName: habitName,
-                      at: at(),
-                    ));
-                    if (picked != null) {
-                      onChanged(picked.answered ? picked : null);
-                    }
-                  }
-                : null,
-            icon: const Icon(Icons.add),
-            label: Text(has ? changeLabel : addLabel),
-            style: TextButton.styleFrom(textStyle: theme.textTheme.labelLarge),
-          ),
+        // A log already made from the entry is changed in place; the wheel
+        // makes a new one.
+        TextButton.icon(
+          onPressed: !enabled || viceID == null
+              ? null
+              : has
+              ? () => MoodLogSheet.show(context, mood!)
+              : () => unawaited(openWheel()),
+          icon: const Icon(Icons.add),
+          label: Text(has ? changeLabel : addLabel),
+          style: TextButton.styleFrom(textStyle: theme.textTheme.labelLarge),
+        ),
       ],
     );
   }

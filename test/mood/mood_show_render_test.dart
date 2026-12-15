@@ -27,7 +27,6 @@ import 'package:tracker/design/themes.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/mood/mood_history_page.dart';
-import 'package:tracker/mood/mood_wheel_seam.dart';
 import 'package:tracker/providers/vice_activity_history_provider.dart';
 import 'package:tracker/vice_activity_editor_page.dart';
 import 'package:tracker/widgets/record_new_activity_dialog.dart';
@@ -53,13 +52,6 @@ final ViceActivity _editing = fakeActivity(
   1,
   startOfDay(todayNow).add(const Duration(hours: 13)),
   triggers: <String>['feeling/low', 'feeling/anxious', 'work/deadline'],
-);
-
-const MoodLog _picked = MoodLog(
-  feelings: <MoodFeeling>[
-    MoodFeeling(family: 'fear', word: 'nervous', strength: 3),
-    MoodFeeling(family: 'flat', word: 'tired', strength: 4),
-  ],
 );
 
 Mood _mood(
@@ -162,9 +154,6 @@ final List<ViceActivity> _month = <ViceActivity>[
 ];
 
 List<Override> _moodOverrides() => <Override>[
-  moodWheelOpenerProvider.overrideWithValue(
-    (BuildContext context, MoodWheelRequest request) async => _picked,
-  ),
   viceActivityProvider.overrideWith(
     (Ref ref, String id) => AsyncData<ViceActivity?>(_editing),
   ),
@@ -316,7 +305,6 @@ void main() {
                 200,
                 scrollable: find.byType(Scrollable).last,
               );
-              await tester.tap(find.text(EntryMoodField.addLabel));
               await _settle(tester);
             }
             if (scene == 'entry-old') {

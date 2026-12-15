@@ -11,7 +11,6 @@ import 'package:tracker/formats.dart';
 import 'package:tracker/mood/mood_display.dart';
 import 'package:tracker/mood/mood_marks.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
-import 'package:tracker/mood/mood_wheel_seam.dart';
 import 'package:tracker/mood/mood_writes.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
@@ -19,7 +18,7 @@ import 'package:tracker/widgets/amount_sheet_frame.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
 
 /// One mood log, to read and change: each feeling's word and strength, what it
-/// was about; Delete with Undo. The wheel, once it lands, changes the rest.
+/// was about; Delete with Undo.
 class MoodLogSheet extends ConsumerStatefulWidget {
   const MoodLogSheet({super.key, required this.mood});
 
@@ -32,7 +31,6 @@ class MoodLogSheet extends ConsumerStatefulWidget {
   static const String moreWords = 'More words';
   static const String saveLabel = 'Save';
   static const String deleteLabel = 'Delete';
-  static const String wheelLabel = 'Change on the wheel';
   static const String removeLabel = 'Remove';
   static const String lockedMessage =
       'These feelings will not open on this device.';
@@ -142,26 +140,6 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
     );
   }
 
-  Future<void> _wheel(MoodWheelOpener open) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final bool h24 = MediaQuery.alwaysUse24HourFormatOf(context);
-    final MoodLog? picked = await open(context, (
-      initial: _changed ? _changedLog() : _read,
-      activityID: _read?.activityID,
-      habitName: null,
-      at: widget.mood.at,
-    ));
-    if (picked == null || !mounted) return;
-    Navigator.of(context).pop();
-    await saveMoodChange(
-      ref,
-      messenger,
-      widget.mood,
-      picked,
-      alwaysUse24HourFormat: h24,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -172,7 +150,6 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
     final List<Vice> all = ref.watch(viceListProvider).value ?? const <Vice>[];
     final List<Vice> unarchived =
         ref.watch(unarchivedViceListProvider).value ?? const <Vice>[];
-    final MoodWheelOpener? wheel = ref.watch(moodWheelOpenerProvider);
     final String detail = log == null ? '' : moodLogDetail(log, all);
 
     return AmountSheetFrame(
@@ -261,14 +238,6 @@ class _MoodLogSheetState extends ConsumerState<MoodLogSheet> {
             ),
           ],
           const SizedBox(height: DialSpace.l),
-          if (log != null && wheel != null) ...<Widget>[
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(44, 48)),
-              onPressed: () => unawaited(_wheel(wheel)),
-              child: const Text(MoodLogSheet.wheelLabel),
-            ),
-            const SizedBox(height: DialSpace.s),
-          ],
           if (log != null)
             Row(
               children: <Widget>[
