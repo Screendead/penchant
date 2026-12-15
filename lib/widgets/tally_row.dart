@@ -11,6 +11,7 @@ import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/widgets/bead_painter.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The day's habits as tiles, two across: one across at large text, where
 // half the width no longer holds a name beside the +.
@@ -230,7 +231,7 @@ class _TallyRowState extends State<TallyRow>
                 theme.colorScheme.surfaceContainerLow,
               ),
               border: Border.all(color: colors.line),
-              borderRadius: BorderRadius.circular(DialRadius.tile),
+              borderRadius: skinRadius(context, DialRadius.tile),
             ),
             child: child,
           ),

@@ -6,6 +6,7 @@ import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Train's one way to choose among a few named answers: pills that wrap. One
 // answer or several is the caller's rule: it gets each tap and passes back
@@ -126,18 +127,18 @@ class _Chip extends StatelessWidget {
           curve: DialMotion.enter,
           decoration: ShapeDecoration(
             color: ground,
-            shape: StadiumBorder(
-              side: BorderSide(color: on ? ground : scheme.outline, width: 1.5),
-            ),
+            shape: Skin.of(
+              context,
+            ).pill(BorderSide(color: on ? ground : scheme.outline, width: 1.5)),
           ),
           child: Material(
             type: MaterialType.transparency,
-            shape: const StadiumBorder(),
+            shape: Skin.of(context).pill(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
               // The press is the label's colour, light, to the pill's shape.
-              customBorder: const StadiumBorder(),
+              customBorder: Skin.of(context).pill(),
               overlayColor: WidgetStatePropertyAll<Color>(
                 skinInk(context, SkinPart.chip, ink.withValues(alpha: 0.12)),
               ),

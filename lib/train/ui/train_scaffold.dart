@@ -7,6 +7,7 @@ import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_buttons.dart';
 import 'package:tracker/train/ui/train_glyphs.dart';
 import 'package:tracker/train/ui/train_numbers.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // The app's four places, in the bar's order (Log sits between the second and
 // the third), or the rail's in a wide window. Train's other pages are reached
@@ -330,9 +331,7 @@ class TrainSheet extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(DialRadius.sheet),
-        ),
+        borderRadius: Skin.of(context).top(DialRadius.sheet),
         boxShadow: DialShadows.sheet(theme.brightness),
       ),
       child: SafeArea(
@@ -349,7 +348,7 @@ class TrainSheet extends StatelessWidget {
                   height: 4,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      shape: const StadiumBorder(),
+                      shape: Skin.of(context).pill(),
                       color: theme.colorScheme.outline,
                     ),
                   ),

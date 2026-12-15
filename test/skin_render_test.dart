@@ -55,6 +55,7 @@ import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/home_sheets.dart';
 import 'package:tracker/train/home/plan_place.dart';
@@ -164,9 +165,12 @@ List<Override> _overrides(TrainPlace place) {
   ];
 }
 
+// WIDTH narrows the window (320 is the smallest iPhone width).
+const int _width = int.fromEnvironment('WIDTH', defaultValue: 390);
+
 void _frame(WidgetTester tester, Brightness brightness, double textScale) {
   tester.view.devicePixelRatio = 3;
-  tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+  tester.view.physicalSize = const Size(_width * 3.0, 844 * 3);
   tester.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -329,6 +333,152 @@ class _Controls extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               const TrainCard(child: Text('Intervals · 32 min · Zone 4')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Material's inputs and the app's bars: a field, chips, a segmented
+// button, a checkbox, progress bars and a Train meter.
+class _Inputs extends StatefulWidget {
+  const _Inputs();
+
+  @override
+  State<_Inputs> createState() => _InputsState();
+}
+
+class _InputsState extends State<_Inputs> {
+  final TextEditingController _field = TextEditingController(
+    text: 'Coffee -> tea != worse',
+  );
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TrainColors train = TrainColors.of(context);
+    final List<TrainHue> hues = <TrainHue>[
+      train.dusk,
+      train.tide,
+      train.leaf,
+      train.sun,
+      train.flare,
+    ];
+    return Scaffold(
+      body: SkinGround(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+            children: <Widget>[
+              TextField(
+                controller: _field,
+                decoration: const InputDecoration(labelText: 'A note'),
+              ),
+              const SizedBox(height: 16),
+              const TextField(
+                decoration: InputDecoration(
+                  labelText: 'Grams',
+                  errorText: 'More than the day allows',
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  ChoiceChip(
+                    label: const Text('Morning'),
+                    selected: true,
+                    onSelected: (_) {},
+                  ),
+                  ChoiceChip(
+                    label: const Text('Evening'),
+                    selected: false,
+                    onSelected: (_) {},
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TrainChoiceChips<int>(
+                options: const <(int, String)>[(0, 'Plan'), (1, 'Progress')],
+                selected: const <int>{0},
+                onTap: (_) {},
+              ),
+              const SizedBox(height: 16),
+              SegmentedButton<int>(
+                segments: const <ButtonSegment<int>>[
+                  ButtonSegment<int>(value: 0, label: Text('Kg')),
+                  ButtonSegment<int>(value: 1, label: Text('Lb')),
+                ],
+                selected: const <int>{0},
+                onSelectionChanged: (_) {},
+              ),
+              CheckboxListTile(
+                value: true,
+                onChanged: (_) {},
+                title: const Text('Remind me'),
+              ),
+              const SizedBox(height: 8),
+              const SkinProgress(
+                value: 0.6,
+                child: LinearProgressIndicator(value: 0.6),
+              ),
+              const SizedBox(height: 16),
+              TrainMeter(value: 0.35, hue: train.sun, divisions: 4),
+              const SizedBox(height: 16),
+              Text('Zones', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  for (final TrainHue hue in hues)
+                    Expanded(
+                      child: Container(
+                        height: 28,
+                        color: hue.fill,
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${hues.indexOf(hue) + 1}',
+                          style: TextStyle(color: train.onFill),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Builder(
+                builder: (BuildContext context) {
+                  final TextTheme t = Theme.of(context).textTheme;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (final FontWeight w in <FontWeight>[
+                        FontWeight.w400,
+                        FontWeight.w500,
+                        FontWeight.w700,
+                      ]) ...<Widget>[
+                        Text(
+                          'w${w.value} => != -> <= >= ===',
+                          style: t.bodyLarge!.copyWith(fontWeight: w),
+                        ),
+                        Text(
+                          'w${w.value} italic fi fl',
+                          style: t.bodyLarge!.copyWith(
+                            fontWeight: w,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -547,6 +697,76 @@ void main() {
           );
           await _settle(tester);
           await _shoot(tester, frame, '${theme.id}/appearance$look-$b');
+        }, skip: _dir.isEmpty);
+
+        testWidgets('${theme.name}, the inputs$look, $b', (
+          WidgetTester tester,
+        ) async {
+          use();
+          _frame(tester, brightness, scale);
+          final GlobalKey frame = GlobalKey();
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: <Override>[opened],
+              child: _app(frame, const _Inputs()),
+            ),
+          );
+          await _settle(tester);
+          await _shoot(tester, frame, '${theme.id}/inputs$look-$b');
+        }, skip: _dir.isEmpty);
+
+        testWidgets('${theme.name}, a dialog and a menu$look, $b', (
+          WidgetTester tester,
+        ) async {
+          use();
+          _frame(tester, brightness, scale);
+          final GlobalKey frame = GlobalKey();
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: <Override>[opened],
+              child: _app(frame, const _Controls()),
+            ),
+          );
+          await _settle(tester);
+          final BuildContext context = tester.element(find.byType(ListView));
+          unawaited(
+            showDialog<void>(
+              context: context,
+              builder: (BuildContext context) => AlertDialog(
+                title: const Text('Delete this entry?'),
+                content: const Text(
+                  'It goes from every total. Undo is on '
+                  'the bar for a few seconds.',
+                ),
+                actions: <Widget>[
+                  TextButton(onPressed: () {}, child: const Text('Keep')),
+                  FilledButton(onPressed: () {}, child: const Text('Delete')),
+                ],
+              ),
+            ),
+          );
+          await _settle(tester);
+          await _shoot(tester, frame, '${theme.id}/dialog$look-$b');
+          Navigator.of(context).pop();
+          await _settle(tester);
+          unawaited(
+            showMenu<int>(
+              context: context,
+              position: const RelativeRect.fromLTRB(40, 200, 40, 0),
+              items: const <PopupMenuEntry<int>>[
+                PopupMenuItem<int>(value: 0, child: Text('Edit')),
+                PopupMenuItem<int>(value: 1, child: Text('Move to yesterday')),
+                PopupMenuItem<int>(value: 2, child: Text('Delete')),
+              ],
+            ),
+          );
+          await _settle(tester);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Saved. 2 coffees today.')),
+          );
+          await _settle(tester);
+          await _shoot(tester, frame, '${theme.id}/menu$look-$b');
+          await _drain(tester);
         }, skip: _dir.isEmpty);
 
         testWidgets('${theme.name}, the controls$look, $b', (

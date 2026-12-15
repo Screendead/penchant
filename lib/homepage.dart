@@ -44,6 +44,7 @@ import 'package:tracker/widgets/log_fan.dart';
 import 'package:tracker/widgets/place_bar.dart';
 import 'package:tracker/widgets/place_switch.dart';
 import 'package:tracker/widgets/penchant_mark.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 class Homepage extends ConsumerStatefulWidget {
   const Homepage({super.key});
@@ -422,7 +423,7 @@ class PenchantMenu extends ConsumerWidget {
           padding: const EdgeInsets.all(DialSpace.xs),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(DialRadius.card),
+            borderRadius: skinRadius(context, DialRadius.card),
             border: Border.all(color: colors.line),
             boxShadow: DialShadows.pop(theme.brightness),
           ),
@@ -475,7 +476,7 @@ class PenchantMenu extends ConsumerWidget {
           onTap: toggle,
           child: InkWell(
             key: Homepage.menuKey,
-            customBorder: const StadiumBorder(),
+            customBorder: Skin.of(context).pill(),
             onTap: toggle,
             child: ConstrainedBox(
               constraints: const BoxConstraints(

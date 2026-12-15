@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_host.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 const Duration undoDuration = DialMotion.undoWindow;
 const Duration noticeDuration = Duration(seconds: 3);
@@ -198,12 +199,12 @@ class _UndoCountdownButtonState extends State<UndoCountdownButton>
       type: MaterialType.transparency,
       child: InkWell(
         onTap: widget.onPressed,
-        customBorder: const StadiumBorder(),
+        customBorder: Skin.of(context).pill(),
         child: Ink(
           height: DialSize.minTapTarget,
           padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
           decoration: ShapeDecoration(
-            shape: const StadiumBorder(),
+            shape: Skin.of(context).pill(),
             color: ink.withValues(alpha: 0.14),
           ),
           child: Row(

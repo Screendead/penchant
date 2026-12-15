@@ -39,6 +39,7 @@ import 'package:tracker/writes/rejected_writes.dart';
 import 'package:tracker/writes/settle_write.dart';
 import 'package:tracker/writes/tracker_writes.dart';
 import 'package:tracker/widgets/tap_away.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // Adds a vice, or with [vice] edits that one.
 class ViceForm extends ConsumerStatefulWidget {
@@ -443,7 +444,10 @@ class _ViceFormState extends ConsumerState<ViceForm> {
         bottom: saving
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
+                child: SkinProgress(
+                  value: null,
+                  child: LinearProgressIndicator(),
+                ),
               )
             : null,
         actions: <Widget>[

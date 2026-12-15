@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:tracker/design/private_fonts.dart';
 import 'package:tracker/design/tokens.dart';
 
 // The bundled Red Hat faces and Material's icon font, which flutter_test
-// replaces with a box font unless loaded.
+// replaces with a box font unless loaded, and any private face this
+// checkout holds (none in CI), as the app loads it at startup.
 Future<void> loadRenderFonts() async {
+  await PrivateFonts.load();
   for (final (String family, String file) in <(String, String)>[
     (DialFonts.display, 'RedHatDisplay'),
     (DialFonts.text, 'RedHatText'),

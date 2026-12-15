@@ -72,7 +72,7 @@ class SkinChrome extends StatelessWidget {
       skin: theme.skin,
       palette: theme.palette,
       part: part,
-      radius: radius,
+      radius: radius == null ? null : theme.skin.corner(radius!),
       interactive: interactive && !states.contains(WidgetState.disabled),
       onTap: onTap,
       onDown: onDown,

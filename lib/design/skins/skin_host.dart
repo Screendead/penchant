@@ -790,7 +790,13 @@ class SkinHostState extends State<SkinHost>
           onPointerHover: (_) => _stir(),
           onPointerSignal: (_) => _stir(),
           onPointerPanZoomUpdate: (_) => _stir(),
-          child: widget.child,
+          // A face wider than the design system's is set smaller (its
+          // SkinType.scale), so a line holds what it held in Red Hat. Always
+          // the same MediaQuery, its data unchanged at a scale of 1.
+          child: MediaQuery(
+            data: _faceScaled(MediaQuery.of(context), _skin.type.scale),
+            child: widget.child,
+          ),
         ),
         if (veil != null)
           Positioned.fill(
@@ -1289,4 +1295,31 @@ class SkinGround extends StatelessWidget {
       children: <Widget>[const SkinBackdrop(), child],
     );
   }
+}
+
+MediaQueryData _faceScaled(MediaQueryData data, double scale) => scale == 1
+    ? data
+    : data.copyWith(textScaler: _FaceScaler(data.textScaler, scale));
+
+// The system's text size, times a face's own scale.
+@immutable
+class _FaceScaler extends TextScaler {
+  const _FaceScaler(this.base, this.factor);
+
+  final TextScaler base;
+  final double factor;
+
+  @override
+  double scale(double fontSize) => base.scale(fontSize) * factor;
+
+  @Deprecated('Use scale instead.')
+  @override
+  double get textScaleFactor => base.scale(1) * factor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _FaceScaler && other.base == base && other.factor == factor;
+
+  @override
+  int get hashCode => Object.hash(base, factor);
 }

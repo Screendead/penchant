@@ -115,6 +115,9 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/fonts/pdf/
+    # Licensed faces present only on a machine that holds them (git-ignored;
+    # README.md inside). Empty but for its README elsewhere.
+    - assets/private_fonts/
 
   # Variable fonts from github.com/google/fonts at 24ddc1f3 (ofl/redhat*), under
   # the SIL Open Font License in assets/fonts/OFL.txt. Bundled so that text

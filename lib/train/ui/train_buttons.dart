@@ -7,6 +7,7 @@ import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 enum TrainButtonKind { filled, outline, quiet }
 
@@ -147,14 +148,14 @@ class _TrainButtonState extends State<TrainButton> {
         states: <WidgetState>{if (!enabled) WidgetState.disabled},
         child: Material(
           color: ground,
-          shape: StadiumBorder(side: edge),
+          shape: Skin.of(context).pill(edge),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onPressed,
             onHighlightChanged: (bool down) => setState(() => _down = down),
             // The press is the label's colour, light, to the pill's own
             // shape: the theme's grey over a dark pill hid the label.
-            customBorder: const StadiumBorder(),
+            customBorder: Skin.of(context).pill(),
             overlayColor: WidgetStatePropertyAll<Color>(
               skinInk(context, switch (widget.kind) {
                 TrainButtonKind.filled => SkinPart.trainFilled,
@@ -236,8 +237,8 @@ class TrainRoundButton extends StatelessWidget {
                   },
                   child: Material(
                     color: hue?.fill ?? theme.colorScheme.surfaceContainerLow,
-                    shape: CircleBorder(
-                      side: hue == null
+                    shape: Skin.of(context).circle(
+                      hue == null
                           ? BorderSide(color: dial.line)
                           : BorderSide.none,
                     ),

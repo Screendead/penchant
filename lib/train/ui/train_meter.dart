@@ -5,6 +5,7 @@ import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/ui/train_motion.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // A bar that fills: the programme's weeks, standing toward the next level.
 // [divisions] cuts it into that many equal parts (a part a week). A change
@@ -33,13 +34,17 @@ class TrainMeter extends StatelessWidget {
       tween: Tween<double>(end: value.clamp(0, 1).toDouble()),
       duration: trainStill(context) ? Duration.zero : TrainMotion.setDone,
       curve: DialMotion.enter,
-      builder: (BuildContext context, double shown, Widget? _) => CustomPaint(
-        size: Size(double.infinity, height),
-        painter: _MeterPainter(
-          value: shown,
-          fill: hue.fill,
-          track: hue.fill.withValues(alpha: 0.2),
-          divisions: divisions,
+      builder: (BuildContext context, double shown, Widget? _) => SkinProgress(
+        value: shown,
+        color: hue.fill,
+        child: CustomPaint(
+          size: Size(double.infinity, height),
+          painter: _MeterPainter(
+            value: shown,
+            fill: hue.fill,
+            track: hue.fill.withValues(alpha: 0.2),
+            divisions: divisions,
+          ),
         ),
       ),
     ),

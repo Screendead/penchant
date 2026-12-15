@@ -42,6 +42,7 @@ import 'package:tracker/widgets/bead_painter.dart';
 import 'package:tracker/widgets/circle_button.dart';
 import 'package:tracker/widgets/info_box.dart';
 import 'package:tracker/widgets/pill_toggle.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 // What the chart counts: the habit's own amounts, their cost at its price, or
 // its strength's units.
@@ -559,7 +560,7 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
             scale: 0.2 + 0.8 * t,
             alignment: _dayOrigin,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(DialRadius.card),
+              borderRadius: skinRadius(context, DialRadius.card),
               child: child,
             ),
           ),
@@ -807,18 +808,14 @@ class _TrendsSheetState extends ConsumerState<TrendsSheet> {
           interactive: false,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(DialRadius.sheet),
-              ),
+              borderRadius: Skin.of(context).top(DialRadius.sheet),
               boxShadow: DialShadows.sheet(Theme.of(context).brightness),
             ),
             child: Material(
               color: scheme.surfaceContainerLow,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(DialRadius.sheet),
-                ),
+                borderRadius: Skin.of(context).top(DialRadius.sheet),
                 side: BorderSide(color: colors.line),
               ),
               child: CallbackShortcuts(
@@ -970,7 +967,7 @@ class TrendsStrip extends ConsumerWidget {
         ? null
         : bucketTotals(range, activities);
     final DialColors colors = DialColors.of(context);
-    final BorderRadius radius = BorderRadius.circular(DialRadius.sheet);
+    final BorderRadius radius = skinRadius(context, DialRadius.sheet);
 
     return RawGestureDetector(
       gestures: <Type, GestureRecognizerFactory>{
@@ -1070,7 +1067,7 @@ class _Handle extends StatelessWidget {
     height: 5,
     decoration: ShapeDecoration(
       color: Theme.of(context).colorScheme.outline,
-      shape: const StadiumBorder(),
+      shape: Skin.of(context).pill(),
     ),
   );
 }
@@ -1968,7 +1965,7 @@ class _StatTile extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: colors.surface2,
-            borderRadius: BorderRadius.circular(DialRadius.tile),
+            borderRadius: skinRadius(context, DialRadius.tile),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
@@ -2038,7 +2035,7 @@ class _AverageStepper extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: colors.surface2,
-        shape: const StadiumBorder(),
+        shape: Skin.of(context).pill(),
       ),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: DialSpace.m),
@@ -2100,7 +2097,7 @@ class _WhenCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: colors.surface2,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: skinRadius(context, 22),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2209,7 +2206,7 @@ class _WeekCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: colors.surface2,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: skinRadius(context, 22),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2270,7 +2267,7 @@ class _TriggerCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surface2,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: skinRadius(context, 22),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

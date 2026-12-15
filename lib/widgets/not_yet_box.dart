@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/ink_art.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 
 /// A section with nothing to say yet: an outlined box, not a card, so it
 /// never reads as a finding. [progress], 0 to 1, draws a meter under it.
@@ -32,7 +33,7 @@ class NotYetBox extends StatelessWidget {
     final bool large = MediaQuery.textScalerOf(context).scale(16) > 24;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(DialRadius.card),
+        borderRadius: skinRadius(context, DialRadius.card),
         border: Border.all(color: scheme.outline),
       ),
       child: Padding(
@@ -56,14 +57,18 @@ class NotYetBox extends StatelessWidget {
             if (progress != null)
               Padding(
                 padding: const EdgeInsets.only(top: DialSpace.xs),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(DialRadius.pill),
-                  child: LinearProgressIndicator(
-                    value: progress.clamp(0.0, 1.0),
-                    minHeight: 8,
-                    color: scheme.primary,
-                    backgroundColor: colors.surface2,
-                    semanticsLabel: title,
+                child: SkinProgress(
+                  value: progress.clamp(0.0, 1.0),
+                  semanticsLabel: title,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(DialRadius.pill),
+                    child: LinearProgressIndicator(
+                      value: progress.clamp(0.0, 1.0),
+                      minHeight: 8,
+                      color: scheme.primary,
+                      backgroundColor: colors.surface2,
+                      semanticsLabel: title,
+                    ),
                   ),
                 ),
               ),

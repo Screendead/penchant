@@ -10,6 +10,8 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/widgets/circle_button.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/design/skins/skin.dart';
 
 // The day navigation over the dial: the day before, the date pill that opens
 // the calendar, and the day after. There are no future days.
@@ -122,12 +124,12 @@ class DayPicker extends StatelessWidget {
               message: chooseDay,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
+                  shape: Skin.of(context).pill(),
                   shadows: DialShadows.card(Theme.of(context).brightness),
                 ),
                 child: Material(
                   color: scheme.surfaceContainerLow,
-                  shape: StadiumBorder(side: BorderSide(color: colors.line)),
+                  shape: Skin.of(context).pill(BorderSide(color: colors.line)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => _openCalendar(context),

@@ -348,6 +348,7 @@ class SkinType {
     this.display,
     this.mono,
     this.heaviest = FontWeight.w700,
+    this.scale = 1,
     this.upperCaseLabels = false,
   });
 
@@ -358,6 +359,9 @@ class SkinType {
   // it. Red Hat Text and Mono stop at 700, Display at 900. It applies only
   // when a face is named.
   final FontWeight heaviest;
+  // What the named faces are set at against the size asked for (a face
+  // wider than Red Hat's set smaller to hold the same line); 1 keeps it.
+  final double scale;
 
   bool get _swaps => text != null || display != null || mono != null;
 
@@ -478,6 +482,26 @@ abstract class Skin {
   Duration get placeSwitchDuration => const Duration(milliseconds: 260);
 
   SkinType get type => const SkinType();
+
+  /// The corner radius a shape of [radius] takes under this skin. The
+  /// default keeps the app's; a skin that squares everything returns 0.
+  /// Components take theirs through skinRadius and the shapes in
+  /// skin_shape.dart, so the identity here leaves Paper's tree untouched.
+  double corner(double radius) => radius;
+
+  /// A progress bar as the skin draws one, [value] 0 to 1 or null while
+  /// unknown; null keeps the app's (SkinProgress).
+  Widget? progress(
+    BuildContext context,
+    double? value, {
+    Color? color,
+    String? semanticsLabel,
+  }) => null;
+
+  /// The last word on the ThemeData appTheme builds for this skin's theme,
+  /// for roles no palette colour fits (text selection, say) and theme
+  /// extensions of the skin's own (a palette beyond DialPalette).
+  ThemeData dress(ThemeData theme, DialPalette palette) => theme;
 
   /// The undo bar's colours and shape; null keeps the app's (text colour
   /// under ground colour). Particles and overlays are kept off it.
