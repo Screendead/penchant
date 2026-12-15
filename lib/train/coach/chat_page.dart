@@ -11,6 +11,8 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/formats.dart';
@@ -517,7 +519,7 @@ class _CoachConversationState extends ConsumerState<CoachConversation> {
                       .run(failedAsk, retryOf: failedAsk.triggers.first),
           )
         : offline
-        ? const TrainNotice(
+        ? const _Notice(
             icon: StrokeIcon(DialGlyph.cloudOff),
             title: 'You’re offline',
             body:
@@ -864,6 +866,7 @@ class _Thread extends StatelessWidget {
             joined: joined,
             debriefed: debriefed,
             pounds: profile?.liftsInPounds ?? false,
+            typed: fresh,
           ),
         ),
       _FeedbackItem(:final List<String> sentences, :final String? session) =>
@@ -890,7 +893,8 @@ class _Arrive extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!animate) return child;
+    // A terminal prints a line where it goes; the coach's words type.
+    if (!animate || skinSquare(context)) return child;
     final bool still = trainStill(context);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
@@ -919,12 +923,14 @@ class _Earlier extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: DialSpace.s),
     child: Center(
-      child: TrainButton(
-        label: 'Show earlier messages',
-        kind: TrainButtonKind.quiet,
-        expand: false,
-        onPressed: onTap,
-      ),
+      child: skinSquare(context)
+          ? TermAction(label: 'Show earlier messages', onTap: onTap)
+          : TrainButton(
+              label: 'Show earlier messages',
+              kind: TrainButtonKind.quiet,
+              expand: false,
+              onPressed: onTap,
+            ),
     ),
   );
 }
@@ -936,6 +942,12 @@ class _DayHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (skinSquare(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: DialSpace.l, bottom: DialSpace.xs),
+        child: Semantics(header: true, child: TermRule(words)),
+      );
+    }
     final DialColors dial = DialColors.of(context);
     final Widget rule = Expanded(
       child: SizedBox(height: 1, child: ColoredBox(color: dial.line)),
@@ -996,8 +1008,46 @@ class _Eyebrow extends StatelessWidget {
 }
 
 String _coachEyebrow(CoachMessage m, SessionLog? debriefed) {
+  final double? cost = m.cost;
+  return <String>[
+    _coachWho(m, debriefed),
+    chatClock(m.at),
+    if (cost != null) chatCost(cost),
+  ].join(' · ');
+}
+
+/// The coach's header as a log line: the time, then "coach", then why it
+/// spoke and what it cost.
+Widget _termCoachHeader(
+  BuildContext context,
+  CoachMessage m,
+  SessionLog? debriefed,
+) {
+  final String who = _coachWho(m, debriefed);
+  final String why = who.startsWith('Your coach')
+      ? who.substring('Your coach'.length).replaceFirst(RegExp(r'^,?\s*'), '')
+      : who;
+  final double? cost = m.cost;
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 2),
+    child: TermHeader(
+      time: chatClock(m.at),
+      who: 'coach',
+      whoColor: TermColors.of(context).coach,
+      rest: <String>[
+        if (why.isNotEmpty) _lowerFirst(why),
+        if (cost != null) chatCost(cost),
+      ],
+    ),
+  );
+}
+
+String _lowerFirst(String s) =>
+    s.isEmpty ? s : '${s[0].toLowerCase()}${s.substring(1)}';
+
+String _coachWho(CoachMessage m, SessionLog? debriefed) {
   final String? title = debriefed == null ? null : _sessionTitle(debriefed);
-  final String who = switch (m.trigger) {
+  return switch (m.trigger) {
     CoachTrigger.afterSession =>
       title == null ? 'After your session' : 'After $title',
     CoachTrigger.weekStart => 'Your coach on the week ahead',
@@ -1007,12 +1057,6 @@ String _coachEyebrow(CoachMessage m, SessionLog? debriefed) {
     CoachTrigger.intakeDone => 'Your coach on your answers',
     _ => 'Your coach',
   };
-  final double? cost = m.cost;
-  return <String>[
-    who,
-    chatClock(m.at),
-    if (cost != null) chatCost(cost),
-  ].join(' · ');
 }
 
 /// The paragraphs of a message: the first in the larger face, as the
@@ -1062,12 +1106,16 @@ class _MessageView extends StatelessWidget {
     required this.joined,
     this.debriefed,
     this.pounds = false,
+    this.typed = false,
   });
 
   final CoachMessage message;
   final bool joined;
   final SessionLog? debriefed;
   final bool pounds;
+
+  /// Arrived while the thread was open: under Terminal its words type.
+  final bool typed;
 
   @override
   Widget build(BuildContext context) {
@@ -1106,6 +1154,7 @@ class _MessageView extends StatelessWidget {
       joined: joined,
       debriefed: debriefed,
       pounds: pounds,
+      typed: typed,
     );
   }
 }
@@ -1116,15 +1165,55 @@ class _CoachBubble extends StatelessWidget {
     required this.joined,
     this.debriefed,
     this.pounds = false,
+    this.typed = false,
   });
 
   final CoachMessage message;
   final bool joined;
   final SessionLog? debriefed;
   final bool pounds;
+  final bool typed;
+
+  Widget _seeSession(BuildContext context, SessionLog log) {
+    void open() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => SessionDetailPage(logId: log.id)),
+    );
+    final String label = _sessionTitle(log) == null
+        ? 'See the session'
+        : 'See ${_sessionTitle(log)}';
+    if (skinSquare(context)) return TermAction(label: label, onTap: open);
+    return TrainButton(
+      label: label,
+      kind: TrainButtonKind.quiet,
+      expand: false,
+      flush: true,
+      icon: const TrainIcon(TrainGlyph.progress),
+      onPressed: open,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (skinSquare(context)) {
+      final String? text = message.text;
+      final SessionLog? log = debriefed;
+      return Padding(
+        padding: EdgeInsets.only(top: joined ? 8 : DialSpace.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (!joined) _termCoachHeader(context, message, log),
+            if (text != null && text.isNotEmpty) TermOutput(text, typed: typed),
+            if (message.outcomes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: _Changes(outcomes: message.outcomes, pounds: pounds),
+              ),
+            if (log != null) _seeSession(context, log),
+          ],
+        ),
+      );
+    }
     final TrainColors train = TrainColors.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final String? text = message.text;
@@ -1162,20 +1251,7 @@ class _CoachBubble extends StatelessWidget {
               if (log != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TrainButton(
-                    label: _sessionTitle(log) == null
-                        ? 'See the session'
-                        : 'See ${_sessionTitle(log)}',
-                    kind: TrainButtonKind.quiet,
-                    expand: false,
-                    flush: true,
-                    icon: const TrainIcon(TrainGlyph.progress),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => SessionDetailPage(logId: log.id),
-                      ),
-                    ),
-                  ),
+                  child: _seeSession(context, log),
                 ),
             ],
           ),
@@ -1207,6 +1283,47 @@ class _PersonBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (skinSquare(context)) {
+      final String time = chatClock(at);
+      final bool unsent = eyebrow == 'Not sent';
+      // A heading of its own (after a session) goes on a log line.
+      final String? about = eyebrow == null || eyebrow == 'You' || unsent
+          ? null
+          : eyebrow;
+      return Padding(
+        padding: EdgeInsets.only(top: joined ? 6 : DialSpace.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (about != null)
+              TermHeader(
+                time: time,
+                who: 'you',
+                rest: <String>[_lowerFirst(about)],
+              ),
+            if (photos.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: PhotoGrid(
+                  photos: photos,
+                  onOpen: (int i) =>
+                      PhotoViewer.open(context, photos, first: i),
+                ),
+              ),
+            for (final (int i, String line) in lines.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
+                child: TermPromptLine(
+                  // Later lines keep the column, as a prompt's do.
+                  time: i == 0 ? time : ' ' * time.length,
+                  text: line,
+                  note: unsent && i == lines.length - 1 ? 'not sent' : null,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     final ThemeData theme = Theme.of(context);
     final DialColors dial = DialColors.of(context);
     return Padding(
@@ -1271,6 +1388,16 @@ class _EventLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (skinSquare(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: DialSpace.m),
+        child: TermStatus(
+          tag: earned ? TermTag.star : TermTag.info,
+          text: text,
+          textColor: earned ? TermColors.of(context).star : null,
+        ),
+      );
+    }
     final DialColors dial = DialColors.of(context);
     final TrainColors train = TrainColors.of(context);
     final Color ink = earned ? train.done.ink : dial.muted;
@@ -1325,6 +1452,58 @@ class _Record extends StatelessWidget {
     final String heading = !commended
         ? (week == null ? 'Last week' : weekWords(week))
         : message.commendation!;
+    if (skinSquare(context)) {
+      final TermColors c = TermColors.of(context);
+      final TextStyle base = termSessionStyle(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text.rich(
+            TextSpan(
+              style: base,
+              children: <InlineSpan>[
+                if (grade != null)
+                  TextSpan(
+                    text: ' $grade ',
+                    semanticsLabel: 'Grade $grade, ',
+                    style: TextStyle(
+                      color: c.onInverse,
+                      backgroundColor: c.bold,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  )
+                else
+                  TextSpan(
+                    text: '[${TermTag.star.word}]',
+                    semanticsLabel: '',
+                    style: TextStyle(
+                      color: c.star,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: termLiteral,
+                    ),
+                  ),
+                TextSpan(
+                  text: commended ? ' Commended: ' : ' Weekly verdict: ',
+                  style: TextStyle(color: c.dim),
+                ),
+                TextSpan(
+                  text: heading,
+                  style: TextStyle(
+                    color: commended ? c.star : c.bold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (message.text case final String text when text.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: TermOutput(text),
+            ),
+        ],
+      );
+    }
     final double disc = MediaQuery.textScalerOf(
       context,
     ).clamp(maxScaleFactor: TrainTypeScale.numeralMaxScale).scale(52);
@@ -1557,6 +1736,10 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
     final ActionOutcome o = widget.outcome;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors dial = DialColors.of(context);
+    // A terminal sets every line in one size.
+    final TextStyle small = skinSquare(context)
+        ? termSessionStyle(context)
+        : DialTypeScale.bodyS;
     final bool refused = !o.applied;
     final String? hint = outcomeHint(o);
     // A meal's line gives its items, its figures and whether they are an
@@ -1602,23 +1785,20 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
           padding: const EdgeInsets.only(top: 2),
           child: Text(
             'Counted once.',
-            style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+            style: small.copyWith(color: dial.muted),
           ),
         ),
       if (hint != null)
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(
-            hint,
-            style: DialTypeScale.bodyS.copyWith(color: scheme.onSurface),
-          ),
+          child: Text(hint, style: small.copyWith(color: scheme.onSurface)),
         ),
       if (q != null && answered != null && !answered.skipped)
         Padding(
           padding: const EdgeInsets.only(top: 3),
           child: Text(
             'You answered: ${_answerWords(answered)}',
-            style: DialTypeScale.bodyS.copyWith(color: dial.muted),
+            style: small.copyWith(color: dial.muted),
           ),
         ),
       if (q != null && (answered == null || answered.skipped))
@@ -1633,10 +1813,7 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
       if (_note case final String note)
         Padding(
           padding: const EdgeInsets.only(top: 3),
-          child: Text(
-            note,
-            style: DialTypeScale.bodyS.copyWith(color: scheme.error),
-          ),
+          child: Text(note, style: small.copyWith(color: scheme.error)),
         ),
     ];
 
@@ -1698,6 +1875,7 @@ class _ChangeRowState extends ConsumerState<_ChangeRow> {
           ? (refusedForUpdate(o) ? scheme.onSurface : scheme.error)
           : null,
       quiet: refused,
+      mendable: refusedForUpdate(o),
       below: below,
       actions: <Widget>[
         if (o.link case final String link when o.applied)
@@ -1727,6 +1905,7 @@ class _RowAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (skinSquare(context)) return TermAction(label: label, onTap: onTap);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
@@ -1780,6 +1959,34 @@ class _Answer extends StatelessWidget {
   Widget build(BuildContext context) {
     final DateTime now = clock.now();
     final TrainHue accent = TrainColors.of(context).accent;
+    if (skinSquare(context)) {
+      // A terminal's choices: each a word in brackets.
+      final List<(String, IntakeAnswer)> picks = switch (question.kind) {
+        IntakeKind.yesNo => <(String, IntakeAnswer)>[
+          ('Yes', IntakeAnswer(at: now, yes: true)),
+          ('No', IntakeAnswer(at: now, yes: false)),
+        ],
+        IntakeKind.choice => <(String, IntakeAnswer)>[
+          for (final String c in question.choices)
+            (c, IntakeAnswer(at: now, choices: <String>[c])),
+        ],
+        _ => const <(String, IntakeAnswer)>[],
+      };
+      return Wrap(
+        spacing: 14,
+        children: <Widget>[
+          for (final (String label, IntakeAnswer a) in picks)
+            TermAction(label: label, onTap: enabled ? () => onAnswer(a) : null),
+          if (picks.isEmpty)
+            TermAction(
+              label: 'Answer',
+              onTap: enabled
+                  ? () => Navigator.of(context).pushNamed(IntakePage.route)
+                  : null,
+            ),
+        ],
+      );
+    }
     return switch (question.kind) {
       IntakeKind.yesNo => TrainChoiceChips<bool>(
         options: const <(bool, String)>[(true, 'Yes'), (false, 'No')],
@@ -1828,6 +2035,15 @@ class _Thinking extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (skinSquare(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: DialSpace.m),
+        child: Semantics(
+          liveRegion: true,
+          child: TermSpinner(words: '${thinkingWords(trigger)}…', still: still),
+        ),
+      );
+    }
     final TrainColors train = TrainColors.of(context);
     final DialColors dial = DialColors.of(context);
     return Padding(
@@ -1881,7 +2097,7 @@ class _FailureNotice extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: DialSpace.xs),
       child: Semantics(
         liveRegion: true,
-        child: TrainNotice(
+        child: _Notice(
           danger: failure != TalkFailure.enough,
           icon: StrokeIcon(
             failure == TalkFailure.offline
@@ -1893,6 +2109,54 @@ class _FailureNotice extends StatelessWidget {
           action: w.retry && onRetry != null ? CoachChatPage.retry : null,
           onAction: onRetry,
         ),
+      ),
+    );
+  }
+}
+
+/// [TrainNotice], or under Terminal the line a terminal prints for it:
+/// `[fail]` or `[warn]` with what happened, why under it, and its action.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.title,
+    this.body,
+    this.icon,
+    this.danger = false,
+    this.action,
+    this.onAction,
+  });
+
+  final String title;
+  final String? body;
+  final Widget? icon;
+  final bool danger;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!skinSquare(context)) {
+      return TrainNotice(
+        title: title,
+        body: body,
+        icon: icon,
+        danger: danger,
+        action: action,
+        onAction: onAction,
+      );
+    }
+    final TermColors c = TermColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: DialSpace.xs),
+      child: TermStatus(
+        tag: danger ? TermTag.fail : TermTag.warn,
+        text: title,
+        textColor: danger ? c.fail : c.warn,
+        below: <Widget>[?(body == null ? null : TermNote(body!))],
+        actions: <Widget>[
+          if (action case final String a)
+            TermAction(label: a, onTap: onAction, color: c.warn),
+        ],
       ),
     );
   }
@@ -1944,43 +2208,53 @@ class _Composer extends StatelessWidget {
       borderRadius: BorderRadius.circular(DialRadius.tile + 4),
       borderSide: BorderSide(color: dial.line),
     );
+    final Widget replies = ListenableBuilder(
+      listenable: voice,
+      builder: (BuildContext context, _) {
+        final bool talk = voice.speech != null;
+        if (!talk && quick == null) return const SizedBox(height: 8);
+        return Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 8),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: <Widget>[
+                if (talk) CoachTalkToggle(voice: voice),
+                if (quick != null && skinSquare(context))
+                  for (final (int i, (String label, String? words))
+                      in CoachChatPage.quickReplies.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(left: i == 0 && !talk ? 0 : 14),
+                      child: TermAction(
+                        label: label,
+                        onTap: () => quick(words),
+                      ),
+                    )
+                else if (quick != null)
+                  for (final (int i, (String label, String? words))
+                      in CoachChatPage.quickReplies.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(left: i == 0 && !talk ? 0 : 8),
+                      child: TrainChoiceChips<int>(
+                        options: <(int, String)>[(i, label)],
+                        selected: const <int>{},
+                        dense: true,
+                        onTap: (_) => quick(words),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (skinSquare(context)) return _commandLine(context, replies);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ListenableBuilder(
-          listenable: voice,
-          builder: (BuildContext context, _) {
-            final bool talk = voice.speech != null;
-            if (!talk && quick == null) return const SizedBox(height: 8);
-            return Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 8),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                child: Row(
-                  children: <Widget>[
-                    if (talk) CoachTalkToggle(voice: voice),
-                    if (quick != null)
-                      for (final (int i, (String label, String? words))
-                          in CoachChatPage.quickReplies.indexed)
-                        Padding(
-                          padding: EdgeInsets.only(
-                            left: i == 0 && !talk ? 0 : 8,
-                          ),
-                          child: TrainChoiceChips<int>(
-                            options: <(int, String)>[(i, label)],
-                            selected: const <int>{},
-                            dense: true,
-                            onTap: (_) => quick(words),
-                          ),
-                        ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+        replies,
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
@@ -2055,6 +2329,114 @@ class _Composer extends StatelessWidget {
   }
 }
 
+extension on _Composer {
+  /// The composer as a terminal's command line: a rule, the prompt and what
+  /// is typed under a block cursor, and its actions in brackets under it.
+  Widget _commandLine(BuildContext context, Widget replies) {
+    final TermColors c = TermColors.of(context);
+    final TextStyle typed = termSessionStyle(context).copyWith(color: c.typed);
+    final double cell = termCell(context, typed);
+    final double line = MediaQuery.textScalerOf(
+      context,
+    ).scale(typed.fontSize! * typed.height!);
+    final Widget prompt = Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: ExcludeSemantics(
+        child: Text(
+          r'$ ',
+          style: typed.copyWith(
+            color: enabled ? c.prompt : c.dim,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+    final Widget field = _PhotoPaste(
+      onPaste: onPaste,
+      child: TextField(
+        controller: controller,
+        focusNode: focus,
+        enabled: enabled,
+        minLines: 1,
+        maxLines: 5,
+        maxLength: maxPersonMessage,
+        textCapitalization: TextCapitalization.sentences,
+        style: typed,
+        cursorWidth: cell,
+        cursorHeight: line,
+        cursorRadius: Radius.zero,
+        cursorColor: c.prompt,
+        cursorOpacityAnimates: false,
+        decoration: InputDecoration(
+          hintText: CoachChatPage.hint,
+          hintStyle: typed.copyWith(color: c.dim),
+          counterText: '',
+          isDense: true,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        ),
+        onSubmitted: (_) {
+          if (canSend) onSend();
+        },
+      ),
+    );
+    final List<Widget> actions = <Widget>[
+      if (onAttach != null)
+        TermAction(
+          label: CoachChatPage.attach,
+          word: 'photo',
+          onTap: enabled && canAttach ? onAttach : null,
+        ),
+      CoachMicButton(voice: voice, enabled: micEnabled),
+      TermAction(
+        label: CoachChatPage.send,
+        word: 'send',
+        color: c.prompt,
+        onTap: canSend ? onSend : null,
+      ),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        replies,
+        SizedBox(
+          height: 1,
+          child: ColoredBox(color: c.dim.withValues(alpha: 0.5)),
+        ),
+        if (!termNarrow(context))
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              prompt,
+              Expanded(child: field),
+              // On the field's first line.
+              for (final Widget a in actions)
+                Padding(
+                  padding: const EdgeInsets.only(left: 10, top: 6),
+                  child: a,
+                ),
+            ],
+          )
+        else ...<Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              prompt,
+              Expanded(child: field),
+            ],
+          ),
+          Wrap(alignment: WrapAlignment.end, spacing: 14, children: actions),
+        ],
+      ],
+    );
+  }
+}
+
 /// Offers a paste to [onPaste] first; with no photo on the clipboard the
 /// field pastes its text as ever.
 class _PhotoPaste extends StatelessWidget {
@@ -2111,6 +2493,7 @@ class _Empty extends StatelessWidget {
     final DialColors dial = DialColors.of(context);
     final TrainColors train = TrainColors.of(context);
     final IntakeCardState? intake = this.intake;
+    final bool square = skinSquare(context);
     // At large text the drawing gives the words the room.
     final double art = MediaQuery.textScalerOf(context).scale(16) > 24
         ? 72
@@ -2127,37 +2510,56 @@ class _Empty extends StatelessWidget {
         children: <Widget>[
           // The bubble's outer edge sits 11 units into its 96-unit grid;
           // moved left by that so it lines up with the title.
-          Transform.translate(
-            offset: Offset(-art * 11 / 96, 0),
-            child: InkArtView(InkArt.talk, size: art, wash: train.accent.wash),
-          ),
-          const SizedBox(height: DialSpace.m),
+          // A terminal opens on words, not a drawing.
+          if (!square) ...<Widget>[
+            Transform.translate(
+              offset: Offset(-art * 11 / 96, 0),
+              child: InkArtView(
+                InkArt.talk,
+                size: art,
+                wash: train.accent.wash,
+              ),
+            ),
+            const SizedBox(height: DialSpace.m),
+          ],
           Semantics(
             header: true,
             child: Text(
               CoachChatPage.emptyTitle,
-              style: DialTypeScale.displayL.copyWith(
-                color: theme.colorScheme.onSurface,
-              ),
+              style: square
+                  ? termSessionStyle(context).copyWith(
+                      color: TermColors.of(context).bold,
+                      fontWeight: FontWeight.w700,
+                    )
+                  : DialTypeScale.displayL.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             CoachChatPage.empty,
-            style: DialTypeScale.bodyL.copyWith(
-              fontWeight: FontWeight.w400,
-              color: dial.muted,
-            ),
+            style: (square ? termSessionStyle(context) : DialTypeScale.bodyL)
+                .copyWith(fontWeight: FontWeight.w400, color: dial.muted),
           ),
           const SizedBox(height: DialSpace.l),
           const TrainSectionLabel('Start with'),
-          TrainChoiceChips<String>(
-            options: <(String, String)>[
-              for (final String s in starters) (s, s),
-            ],
-            selected: const <String>{},
-            onTap: onStarter,
-          ),
+          if (square)
+            Wrap(
+              spacing: 14,
+              children: <Widget>[
+                for (final String s in starters)
+                  TermAction(label: s, onTap: () => onStarter(s)),
+              ],
+            )
+          else
+            TrainChoiceChips<String>(
+              options: <(String, String)>[
+                for (final String s in starters) (s, s),
+              ],
+              selected: const <String>{},
+              onTap: onStarter,
+            ),
           if (intake != null) ...<Widget>[
             const SizedBox(height: DialSpace.xl),
             _IntakeCard(state: intake),
@@ -2232,10 +2634,11 @@ class _CoachOff extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Widget card = TrainCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+    final bool square = skinSquare(context);
+    final Widget words = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (!square) ...<Widget>[
           Text(
             'YOUR COACH IS OFF',
             style: TrainTypeScale.eyebrow.copyWith(
@@ -2243,37 +2646,41 @@ class _CoachOff extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            allowed
-                ? 'Your coach can’t be reached from this build'
-                : 'Add and verify an email to talk to your coach',
-            style: DialTypeScale.displayM.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            shares,
-            style: DialTypeScale.body.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: DialSpace.m),
-          if (!allowed)
-            TrainButton(
-              label: 'Add an email',
-              onPressed: () =>
-                  Navigator.of(context).pushNamed('/settings/account'),
-            ),
-          TrainButton(
-            label: 'Coach settings',
-            kind: TrainButtonKind.quiet,
-            onPressed: () =>
-                pushSettings<void>(context, const TrainCoachSettingsPage()),
-          ),
         ],
-      ),
+        Text(
+          allowed
+              ? 'Your coach can’t be reached from this build'
+              : 'Add and verify an email to talk to your coach',
+          style: DialTypeScale.displayM.copyWith(
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          shares,
+          style: DialTypeScale.body.copyWith(
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: DialSpace.m),
+        if (!allowed)
+          TrainButton(
+            label: 'Add an email',
+            onPressed: () =>
+                Navigator.of(context).pushNamed('/settings/account'),
+          ),
+        TrainButton(
+          label: 'Coach settings',
+          kind: TrainButtonKind.quiet,
+          onPressed: () =>
+              pushSettings<void>(context, const TrainCoachSettingsPage()),
+        ),
+      ],
     );
+    // Under Terminal, a box drawn in lines with its heading in the rule.
+    final Widget card = square
+        ? TermBox(title: 'Your coach is off', child: words)
+        : TrainCard(child: words);
     if (!centred) {
       return Padding(
         padding: const EdgeInsets.only(top: DialSpace.xs),
@@ -2516,7 +2923,7 @@ class CoachThreadFailed extends StatelessWidget {
     padding: const EdgeInsets.only(top: DialSpace.s),
     child: Semantics(
       liveRegion: true,
-      child: TrainNotice(
+      child: _Notice(
         danger: true,
         icon: const StrokeIcon(DialGlyph.alert),
         title: words,

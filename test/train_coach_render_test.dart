@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/skin_art/terminal/terminal_art.dart';
 import 'package:tracker/design/skins/skin_host.dart';
 import 'package:tracker/design/themes.dart';
 import 'package:tracker/providers/offline_provider.dart';
@@ -480,6 +481,40 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   setUpAll(loadRenderFonts);
 
+  // A reply arriving under the theme, a third and two thirds typed.
+  testWidgets('renders a reply being typed', (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = Size(_width * 2.0, 700 * 2);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final GlobalKey frame = GlobalKey();
+    final PenchantTheme theme = PenchantTheme.byId(_theme);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: frame,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(Brightness.light, theme),
+          darkTheme: appTheme(Brightness.dark, theme),
+          builder: (BuildContext context, Widget? child) =>
+              SkinHost(child: child!),
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(20),
+              child: TermOutput(_markdown.last.text!, typed: true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 330));
+    await _shoot(tester, frame, '$_theme-coach-typing-1');
+    await tester.pump(const Duration(milliseconds: 330));
+    await _shoot(tester, frame, '$_theme-coach-typing-2');
+    await tester.pump(const Duration(seconds: 1));
+  }, skip: _dir.isEmpty || _theme.isEmpty);
+
   for (final MapEntry<String, _Scene> scene in _scenes.entries) {
     for (final (String look, Brightness brightness, double scale, Size size)
         in _theme.isNotEmpty
@@ -570,16 +605,23 @@ void main() {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    8,
-                                    20,
-                                    8,
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 380,
                                   ),
-                                  child: InboxCard(
-                                    items: _waiting,
-                                    onTap: (_) {},
+                                  child: SingleChildScrollView(
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        20,
+                                        8,
+                                        20,
+                                        8,
+                                      ),
+                                      child: InboxCard(
+                                        items: _waiting,
+                                        onTap: (_) {},
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 const Expanded(child: CoachConversation()),
@@ -605,7 +647,9 @@ void main() {
             await tester.tap(
               find.byWidgetPredicate(
                 (Widget w) =>
-                    w is Text && w.data?.toUpperCase() == label.toUpperCase(),
+                    w is Text &&
+                    w.data?.replaceAll(RegExp(r'[\[\]]'), '').toUpperCase() ==
+                        label.toUpperCase(),
               ),
             );
             await _settle(tester);
@@ -632,7 +676,7 @@ void main() {
 
         // Under a theme, the thread a screen at a time, newest first (its
         // backdrop cannot be baked at the full thread's height).
-        if (s.full && _theme.isNotEmpty) {
+        if (s.full && _theme.isNotEmpty && scale < 3) {
           final ScrollableState list = tester.state<ScrollableState>(
             find
                 .descendant(
@@ -642,7 +686,7 @@ void main() {
                 .first,
           );
           final double page = list.position.viewportDimension * 0.85;
-          for (int i = 1; i < 12; i++) {
+          for (int i = 1; i < (scale > 1 ? 5 : 12); i++) {
             final double at = page * i;
             if (at - page >= list.position.maxScrollExtent) break;
             list.position.jumpTo(at.clamp(0, list.position.maxScrollExtent));

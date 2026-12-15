@@ -295,10 +295,14 @@ class TrainInboxRow extends StatelessWidget {
           child: Row(
             children: <Widget>[
               if (!bare) ...<Widget>[
+                // Under a square skin the mark stands bare, as a glyph on a
+                // terminal's line does.
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: hue?.wash ?? dial.surface2,
-                    shape: BoxShape.circle,
+                    color: skinSquare(context)
+                        ? null
+                        : hue?.wash ?? dial.surface2,
+                    shape: Skin.of(context).disc,
                   ),
                   child: SizedBox.square(
                     dimension: 40,
