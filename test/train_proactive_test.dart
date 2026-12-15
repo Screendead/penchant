@@ -491,6 +491,44 @@ void main() {
   });
 
   test(
+    'a packet is the request a turn sends, built with no call and no write',
+    () async {
+      final _Store store = _Store(
+        CoachState(runsPlan: true, takenOverAt: _monday),
+      );
+      final List<Map<String, Object?>> sent = <Map<String, Object?>>[];
+      final ProviderContainer c = _openContainer(
+        store,
+        sent,
+        const <SessionLog>[],
+      );
+      addTearDown(c.dispose);
+      c.listen(userProvider, (_, _) {});
+      await c.read(userProvider.future);
+      final CoachState before = store.state;
+
+      final Map<String, Object?>? packet = await withClock(
+        Clock.fixed(_at(2, 9)),
+        () => c.read(coachTalkProvider).packet(),
+      );
+      expect(packet, isNotNull);
+      expect(sent, isEmpty);
+      expect(store.messages, isEmpty);
+      expect(identical(store.state, before), isTrue);
+
+      await withClock(
+        Clock.fixed(_at(2, 9)),
+        () => c
+            .read(coachTalkProvider)
+            .turn(
+              const TurnAsk(triggers: <CoachTrigger>[CoachTrigger.message]),
+            ),
+      );
+      expect(sent.single, packet);
+    },
+  );
+
+  test(
     'an open writes the record, announces medals and runs one turn',
     () async {
       final _Store store = _Store(

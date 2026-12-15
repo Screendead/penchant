@@ -7,6 +7,7 @@ import 'package:tracker/account/export.dart';
 import 'package:tracker/account/export_action.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/tokens.dart';
+import 'package:tracker/diagnostics/console/console_card.dart';
 import 'package:tracker/diagnostics/console/console_text.dart';
 import 'package:tracker/diagnostics/diag_bundle.dart';
 import 'package:tracker/diagnostics/diag_event.dart';
@@ -43,9 +44,10 @@ class DiagnosticsPage extends ConsumerStatefulWidget {
   static const String failed = 'Couldn’t make the bundle. Try again.';
   static const String bundleSubject = 'Penchant debug bundle';
   static const String consoleSection = 'Console';
-  static const String consoleEmpty = 'No probes in this build';
   static const String consoleFoot =
-      'Runs a read-only probe on this device and shows what it finds.';
+      'Runs a read-only probe on this device and shows what it finds, your '
+      'own words and values included: type help for the probes. A result '
+      'leaves this device only if you copy or share it.';
   static const String logSection = 'Event log';
   static const String allAreas = 'All';
   static const String logEmpty = 'Nothing recorded yet';
@@ -206,10 +208,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
         ),
         const CardFoot(DiagnosticsPage.bundleFoot),
         const CardSectionLabel(DiagnosticsPage.consoleSection),
-        const DialCard(
-          top: 0,
-          children: <Widget>[CardRow(label: DiagnosticsPage.consoleEmpty)],
-        ),
+        const ConsoleCard(),
         const CardFoot(DiagnosticsPage.consoleFoot),
         const CardSectionLabel(DiagnosticsPage.logSection),
         const SizedBox(height: DialSpace.s),
