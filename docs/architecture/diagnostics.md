@@ -147,11 +147,8 @@ the view to settle, else `status` says why (`signedOut`, `notLoaded`, `notRun`).
   in it `other habit n`), and a trigger or day-note tag, which may be free text, `tag n`. A full bundle adds
   `habitNames` and shows tags as written, and the raw means of each side.
 
-**The console's Insights data**: `insightsTraceOf(DiagContext)` gives the
-JSON above, `insightsTraceTables` flattens it into `insights_comparisons`, `insights_gates`, `insights_families`,
-`insights_stages` and `insights_coverage` (cells only null, numbers, booleans or strings), and `explainExperiments` is
-the probe "explain experiments": what the top of Insights says, then each finding shown with its plan or blocking
-gate.
+The section is registered after the Full sections, so in a Full bundle `full.insights` has already opened Insights
+and waited for its run. The console reads the same JSON (`insightsTraceOf`) as its `insights_` tables, below.
 
 Full sections (`lib/diagnostics/full_sections.dart`; every id starts `full.`, `diagFullPrefix`), each read the way the
 app reads it:
@@ -191,14 +188,20 @@ one, with the bundle's plans and journal, and totals Today's tiles for the bundl
 `DiagBundle.decode`), since days are local midnights. `test/debug_bundle_replay_test.dart` seeds a fake app (a journal
 and Health with a link, hours-after samples, calendar events, an archived habit, a document that will not open), makes
 a Full bundle through the real sections with Insights unopened, and replays it to the same inputs, report and
-suggestion. A changed `insightsViewFormat` between the phone's build and the Mac's is reported, not compared.
+suggestion. A changed `insightsViewFormat` between the phone's build and the Mac's is reported, not compared. When the
+bundle holds the phone's Insights trace (`insights`), `replayTraceDiff` traces the same inputs on the Mac and lists,
+per comparison (habit, measure, kind, lag, hours), every gate, verdict and number that differs, and the other
+families'; a trace of another run than `full.insights` holds (the window or coverage differ) is said to be one, not
+diffed. Experiment eligibility, which needs the phone's key and file, is not compared. The round trip test checks the
+trace diff is empty too.
 
 **The console** (`lib/diagnostics/console/`): a text box for a probe Claude gives the owner, Run, and the result as
 plain text with Copy and Share. Run gathers one snapshot (`console_snapshot.dart`, `gatherConsoleSnapshot`) of what the
 device already holds: the journal as Ask reads it, the event log, the preferences as `settings.device` has them, the
 `health`, `watch` and `scheduler` sections, the sealed Health daily store, the experiment file, and the Insights view
-last shown (this launch's, else the sealed last-report file), never computed; it does not ask for the Health daily
-sync. A probe sends nothing, writes no document and records no event of its own, and its SQL, the probe and the result
+last shown (this launch's, else the sealed last-report file), never computed, except that a probe reading the Insights
+trace runs it (once per Run, up to 90 s, opening Insights' reads if this launch has not); it does not ask for the
+Health daily sync. A probe sends nothing, writes no document and records no event of its own, and its SQL, the probe and the result
 go into no log or report; the reads it makes do what they do anywhere (a journal read logs its Insights stage timings
 and moves its read cursor, the experiment file settles a finished plan, `coach packet` reads Health while the coach
 shares it). The probe, the snapshot and the result live only in the card's memory.
@@ -216,24 +219,30 @@ carry all of it. The probes (`console_probes.dart`, pure functions of a snapshot
   (one row per field, `number` set for a number or boolean, since SQL here has no JSON functions), `settings`,
   `health_days` (the daily store's values), `experiments` (running, finished, put off), `findings` and `refusals` (the
   last view's report), `watch_link` and `scheduler` (the sections flattened to name and value). Times are local text as
-  `entries.at`. `insights_tests` joins `diagTables` with the Insights trace.
+  `entries.at`. The `insights_` tables are filled only when the statement names one, from the Insights trace
+  (`consoleTraceRows`, State only names, habits by `habit_ids` number): `insights_tests` (a row per day-after and
+  hours-after comparison: days, the first failing gate, the engine's verdict, estimate, interval, p-value, bootstrap,
+  the false-discovery line and whether it kept it, `status`, `reason`, experiment eligibility), `insights_gates` (a row
+  per gate, `run` `main` or `sameBedtime`), `insights_families` (the other families' rows, extra fields in `more`) and
+  `insights_stages`. When the trace did not run the result says why first (`notRun`: open Insights once).
+  `test/diag_console_test.dart` fails when a trace comparison gains a key `insights_tests` neither reads nor leaves
+  out (`consoleTraceKeys`, `consoleTraceSkipped`).
 - `explain experiments`: the running plan, what is put off, whether a plan can be kept, the suggestion, and per finding
-  shown whether a plan tests it and why not (archived, read the same day, a measure no plan tests, an amount line shown
-  with its recovery: `whyNoPlan`), else its rule and, against the suggestion's own ranking (`rankExperimentIdeas`), why
-  it is left out (put off, too few values, not recorded lately, too weak) or its rank, length and power. Where
-  `experimentIdea` itself gives none it says so without the gate: the experiment reasons (`ExperimentBlock`), once
-  merged, replace `whyNoPlan` and that line. Adherence is worked out as `experimentAdherenceProvider` does, through
+  shown whether a plan tests it and, if not, the gate that stops it as the cards work it out (`experimentOffers`: the
+  `ExperimentBlock` by name, then the card's words; an archived habit says so), else its rule and, against the
+  suggestion's own ranking (`rankExperimentIdeas`), why it is left out (put off, too few values, not recorded lately,
+  too weak) or its rank, length and power. Adherence is worked out as `experimentAdherenceProvider` does, through
   `experimentCards`.
 - `explain finding <habit> <measure>`: the habit by number, id or name, the measure by id; its findings in the last
-  view with their numbers and plan, its refusals with their reason, or that it was neither (which comparisons ran needs
-  the Insights trace).
+  view with their numbers and plan, its refusals with their reason, or, when it was neither, the trace's rows for the
+  pair (each comparison's first failing gate and verdict, and the other families'), or that the engine made none.
 - `coach packet [<part> | all]`: what the coach would be sent now, from `CoachTalk.packet`: the turn's own path for a
   turn the person starts with no words or photos, stopped at `coachTurnRequest` before the call, so it writes nothing,
   needs no Claude access, and matches what a turn sends (`test/train_proactive_test.dart`). The reads the turn takes as
   they stand (profile, logs, coach state, chat, train state, household) are held open and waited for first, since
   nothing may be listening from Settings; one that never settles is named, as the request then holds none or a
-  default. Its parts and sizes, one part, or all of it as JSON. It is also what a Full scope bundle section would
-  carry; none is registered yet.
+  default. Its parts and sizes, one part, or all of it as JSON. A Full bundle carries the last request a turn
+  actually sent (`full.coachRequest`), not this packet.
 - `health coverage`: the sync state, and per measure the days held, first and last, days in the last 28 and 90,
   coverage as a plan reads it, and whether a plan can test it; no values.
 - `events [<area> | all] [<n>]`: the newest n (50) events, of one area or all.

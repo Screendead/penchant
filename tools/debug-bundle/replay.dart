@@ -15,6 +15,7 @@ import 'package:tracker/diagnostics/insights_capture.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_file.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/insights_trace.dart';
 import 'package:tracker/providers/experiment_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
@@ -91,6 +92,100 @@ List<String> jsonDiff(
   }
 
   walk(a, b, r'$');
+  return out;
+}
+
+// What a trace comparison is keyed on, and the fields the diff reads: the
+// engine's own, not experiment eligibility (which needs the phone's key and
+// file) or names.
+String _traceKey(Map<String, Object?> c) =>
+    '${c['habitId']} ${c['metric']} ${c['kind']} lag ${c['lag']}'
+    '${c['window'] == null ? '' : ' hours ${c['window']}'}';
+
+const List<String> _traceFields = <String>[
+  'days',
+  'exposedDays',
+  'gates',
+  'stoppedAt',
+  'engine',
+  'estimate',
+  'interval',
+  'pValue',
+  'bootstrap',
+  'sameBedtime',
+  'falseDiscovery',
+  'status',
+  'reason',
+];
+
+/// The phone's Insights trace (section `insights`) against one traced on
+/// this Mac from [insights]' inputs: per comparison, every gate, verdict and
+/// number that differs. A trace of another run than `full.insights` (the
+/// window or coverage differ) is said to be one, not diffed.
+List<String> replayTraceDiff(LoadedBundle b, InsightsReplay insights) {
+  final Object? phone = b.bundle.sections['insights'];
+  if (phone is! Map<String, Object?>) {
+    return <String>['The bundle has no Insights trace.'];
+  }
+  if (phone['status'] != 'traced') {
+    return <String>['The phone made no trace: ${phone['status']}.'];
+  }
+  final Map<String, Object?> mac = insightsTraceJson(
+    traceInsights(insights.inputs.toInput()),
+    names: TraceNames(
+      habitOrder: <String>[
+        for (final Vice v in b.vices ?? const <Vice>[]) v.id,
+      ],
+      showTags: b.isFull,
+    ),
+    full: b.isFull,
+  );
+  if (jsonDiff(phone['window'], mac['window']).isNotEmpty ||
+      jsonDiff(phone['coverage'], mac['coverage']).isNotEmpty) {
+    return <String>[
+      'The phone traced another run than the one full.insights holds '
+          '(window or coverage differ): not compared.',
+    ];
+  }
+  Map<String, Map<String, Object?>> byKey(Object? list) =>
+      <String, Map<String, Object?>>{
+        for (final Object? c in (list as List<Object?>? ?? const <Object?>[]))
+          if (c is Map<String, Object?>) _traceKey(c): c,
+      };
+  final Map<String, Map<String, Object?>> p = byKey(phone['comparisons']);
+  final Map<String, Map<String, Object?>> m = byKey(mac['comparisons']);
+  final List<String> out = <String>[];
+  for (final String k in <String>{...p.keys, ...m.keys}) {
+    final Map<String, Object?>? x = p[k];
+    final Map<String, Object?>? y = m[k];
+    if (x == null || y == null) {
+      out.add('$k: only ${x == null ? 'in the replay' : 'on the phone'}');
+      continue;
+    }
+    for (final String f in _traceFields) {
+      for (final String d in jsonDiff(x[f], y[f], limit: 10)) {
+        out.add('$k.$f${d.substring(1)}');
+      }
+    }
+  }
+  for (final String d in jsonDiff(
+    (phone['families'] as List<Object?>?)
+        ?.map(
+          (Object? f) =>
+              <String, Object?>{...?(f as Map<String, Object?>?)}
+                ..remove('habit'),
+        )
+        .toList(),
+    (mac['families'] as List<Object?>?)
+        ?.map(
+          (Object? f) =>
+              <String, Object?>{...?(f as Map<String, Object?>?)}
+                ..remove('habit'),
+        )
+        .toList(),
+  )) {
+    out.add('families${d.substring(1)}');
+  }
   return out;
 }
 
@@ -283,6 +378,16 @@ Future<String> describeReplay(LoadedBundle b) async {
             : 'Differs from the phone:\n  ${diff.join('\n  ')}',
       );
     }
+
+    out
+      ..writeln()
+      ..writeln('== Insights trace');
+    final List<String> trace = replayTraceDiff(b, insights);
+    out.writeln(
+      trace.isEmpty
+          ? 'Every comparison passed and failed the same gates as on the phone.'
+          : trace.join('\n'),
+    );
 
     out
       ..writeln()

@@ -31,6 +31,9 @@ It prints:
   result is compared field by field with the report the phone made, and every difference is listed by its path. A
   difference with the same build means the engine is not deterministic. With a newer build it is what the change does
   to this person's page.
+- **Insights trace**: the engine traced on the same inputs, against the trace the phone made (section `insights`):
+  for each comparison (habit, measure, kind, lag, hours), every gate, verdict and number that differs. Said to be
+  another run, not compared, when the phone traced a different run than `full.insights` holds.
 - **Experiment suggestion**: what the phone suggested, beside what this build's `experimentSuggestionProvider` suggests
   from the replayed report, the bundle's plans and the journal.
 - **Today**: each habit's total for the bundle's day, as Today's tiles count it.
@@ -40,4 +43,4 @@ It prints:
 `DayNote.fromJson`), so a document that would not open on the phone parses as locked. `replay.dart` holds each replay as
 a function, to call from a scratch test when digging further. `test/debug_bundle_replay_test.dart` proves the round trip
 on a synthetic app: it seeds a fake journal, Health and calendar, makes a Full bundle through the real sections, and
-replays it to the same report and the same suggestion.
+replays it to the same report, the same gates and the same suggestion.

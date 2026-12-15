@@ -13,6 +13,7 @@ import 'package:tracker/diagnostics/diag_event.dart';
 import 'package:tracker/diagnostics/diag_keeper.dart';
 import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/diagnostics/diag_sections.dart';
+import 'package:tracker/diagnostics/insights_trace_section.dart';
 import 'package:tracker/diagnostics/state_sections.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/health_sync.dart';
@@ -59,6 +60,7 @@ class ConsoleSnapshot {
     this.watch,
     this.scheduler,
     this.coachPacket,
+    this.insightsTrace,
   });
 
   final String version;
@@ -102,6 +104,11 @@ class ConsoleSnapshot {
   /// the probe that shows it.
   final Future<CoachPacket> Function()? coachPacket;
 
+  /// The Insights engine run again, traced, as the bundle's `insights`
+  /// section has it (`insightsTraceOf`, State only names); asked only by a
+  /// probe that reads it, since it runs the engine.
+  final Future<Map<String, Object?>> Function()? insightsTrace;
+
   /// The report of [insights], when it computed one.
   InsightsComputed? get computed => switch (insights?.result) {
     final InsightsComputed c => c,
@@ -113,7 +120,8 @@ class ConsoleSnapshot {
 const Duration consoleWait = Duration(seconds: 20);
 
 /// Gathers a snapshot from [container], through the reads the app already
-/// makes: the Insights view is the one last shown, never computed, and the
+/// makes: the Insights view is the one last shown, never computed (only the
+/// Insights trace runs the engine, when a probe asks for it), and the
 /// Health daily sync is not asked for. A journal read logs its timings as
 /// any read does.
 Future<ConsoleSnapshot> gatherConsoleSnapshot(
@@ -164,6 +172,7 @@ Future<ConsoleSnapshot> gatherConsoleSnapshot(
     }
   }
 
+  Future<Map<String, Object?>>? trace;
   return ConsoleSnapshot(
     version: info?.version ?? 'unknown',
     build: info?.buildNumber ?? 'unknown',
@@ -184,5 +193,6 @@ Future<ConsoleSnapshot> gatherConsoleSnapshot(
     watch: await section(diagWatch),
     scheduler: await section(diagScheduler),
     coachPacket: () => container.read(coachTalkProvider).packet(),
+    insightsTrace: () => trace ??= insightsTraceOf(c),
   );
 }

@@ -12,12 +12,14 @@ import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/diagnostics/console/console_card.dart';
 import 'package:tracker/diagnostics/console/console_probes.dart';
 import 'package:tracker/diagnostics/console/console_snapshot.dart';
+import 'package:tracker/diagnostics/console/console_tables.dart';
 import 'package:tracker/diagnostics/console/console_text.dart';
 import 'package:tracker/diagnostics/diag_event.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/health_sync.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/insights_trace.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/account_provider.dart';
@@ -207,7 +209,7 @@ void main() {
     for (final String t in <String>[...askTables.keys, ...diagTables.keys]) {
       expect(out, contains('  $t('));
     }
-    expect(out, contains('insights_tests: not in this build'));
+    expect(out, contains('The insights_ tables run the Insights engine'));
     expect(await probe(''), contains('Probes:'));
     expect(await probe('frobnicate'), contains('No probe "frobnicate"'));
   });
@@ -352,7 +354,7 @@ void main() {
   test('explain experiments says why each finding has a plan or not', () async {
     final String out = await probe('explain experiments');
     expect(out, contains('Insights: as shown in this launch; 2 findings'));
-    expect(out, contains('read the same day: a plan reads the day after'));
+    expect(out, contains('no plan: sameDay'));
     expect(out, contains('none from 18:00'));
     expect(out, contains('Suggested:'));
     expect(out, contains('Adherence used:'));
@@ -394,6 +396,108 @@ void main() {
       contains('No habit "tea"'),
     );
     expect(await probe('explain finding'), contains('Usage:'));
+  });
+
+  group('the Insights trace', () {
+    // The engine run again, traced, on the console's own journal and sleep.
+    Map<String, Object?> traced() => <String, Object?>{
+      'status': 'traced',
+      ...insightsTraceJson(
+        traceInsights(
+          InsightsInput.from(
+            activities: journal,
+            health: <DailyOutcome>[
+              for (final MapEntry<DateTime, double> e in asleep.entries)
+                DailyOutcome(e.key, 'sleepAsleep', e.value),
+            ],
+            today: today,
+          ),
+        ),
+        names: TraceNames(habitOrder: <String>['wine', 'coffee']),
+      ),
+    };
+
+    ConsoleSnapshot withTrace(
+      Map<String, Object?> trace, {
+      void Function()? asked,
+    }) {
+      final ConsoleSnapshot s = snapshot();
+      return ConsoleSnapshot(
+        version: s.version,
+        build: s.build,
+        now: s.now,
+        today: s.today,
+        vices: s.vices,
+        entries: s.entries,
+        notes: s.notes,
+        insights: s.insights,
+        insightsFrom: s.insightsFrom,
+        insightsTrace: () async {
+          asked?.call();
+          return trace;
+        },
+      );
+    }
+
+    test('every key of a comparison has a column or is left out', () {
+      final List<Object?> comparisons =
+          traced()['comparisons']! as List<Object?>;
+      expect(comparisons, isNotEmpty);
+      for (final Object? c in comparisons) {
+        for (final String k in (c! as Map<String, Object?>).keys) {
+          expect(
+            consoleTraceKeys.contains(k) || consoleTraceSkipped.contains(k),
+            isTrue,
+            reason: k,
+          );
+        }
+      }
+    });
+
+    test('sql over the insights_ tables runs the trace, others do not', () async {
+      int asked = 0;
+      final ConsoleSnapshot s = withTrace(traced(), asked: () => asked++);
+      await probe('sql: select count(*) as n from events', s);
+      expect(asked, 0);
+      final String tests = await probe(
+        "sql: select habit_id, metric, kind, lag_days, status, stopped_at from insights_tests where metric = 'sleepAsleep' and lag_days = 1 and kind = 'use' order by habit_id",
+        s,
+      );
+      expect(asked, 1);
+      expect(tests, contains('sleepAsleep'));
+      expect(tests, isNot(contains('Insights trace:')));
+      expect(tests, isNot(contains('Refused')));
+      final String gates = await probe(
+        'sql: select count(*) as n, sum(pass) as passed from insights_gates',
+        s,
+      );
+      expect(gates, isNot(contains('Refused')));
+      expect(
+        await probe('sql: select stage, ms from insights_stages', s),
+        contains('total'),
+      );
+      expect(
+        await probe('sql: select count(*) from insights_families', s),
+        isNot(contains('Refused')),
+      );
+      final String notRun = await probe(
+        'sql: select count(*) from insights_tests',
+        withTrace(<String, Object?>{'status': 'notRun'}),
+      );
+      expect(notRun, contains('Insights trace: notRun'));
+    });
+
+    test(
+      'explain finding reads the trace when the report has neither',
+      () async {
+        final String out = await probe(
+          'explain finding wine heartRate',
+          withTrace(traced()),
+        );
+        expect(out, contains('Neither a finding nor a refusal'));
+        expect(out, contains('made no comparison of the two'));
+      },
+    );
   });
 
   test('coach packet shows the parts, one part, or all of it', () async {

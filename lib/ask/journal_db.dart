@@ -63,8 +63,8 @@ const Set<String> _freeText = <String>{'entries.note', 'day_notes.text'};
 /// into a console database ([JournalDb.build]'s `diag`); Ask's databases and
 /// the model never see them. Each holds what the owner's device already
 /// holds (lib/diagnostics/console/console_tables.dart fills them).
-// insights_tests joins here, with its rows in the console's snapshot, once
-// the Insights trace exists.
+// The insights_ tables are filled only when a statement names one, since
+// filling them runs the Insights engine again, traced.
 const Map<String, Map<String, String>> diagTables =
     <String, Map<String, String>>{
       'habit_ids': <String, String>{'id': 'INTEGER', 'doc_id': 'TEXT'},
@@ -139,6 +139,67 @@ const Map<String, Map<String, String>> diagTables =
       },
       'watch_link': <String, String>{'name': 'TEXT', 'value': 'TEXT'},
       'scheduler': <String, String>{'name': 'TEXT', 'value': 'TEXT'},
+      'insights_tests': <String, String>{
+        'i': 'INTEGER',
+        'habit_doc': 'TEXT',
+        'habit_id': 'INTEGER',
+        'metric': 'TEXT',
+        'kind': 'TEXT',
+        'lag_days': 'INTEGER',
+        'hours': 'TEXT',
+        'cut': 'REAL',
+        'step': 'REAL',
+        'usable_days': 'INTEGER',
+        'exposed_days': 'INTEGER',
+        'unexposed_days': 'INTEGER',
+        'stopped_at': 'TEXT',
+        'engine': 'TEXT',
+        'shortfall': 'TEXT',
+        'entangled_with': 'TEXT',
+        'effect': 'REAL',
+        'low': 'REAL',
+        'high': 'REAL',
+        'p_value': 'REAL',
+        'bootstrap': 'TEXT',
+        'standardized': 'REAL',
+        'held_fixed': 'TEXT',
+        'same_bedtime': 'TEXT',
+        'fdr_line': 'REAL',
+        'fdr_kept': 'INTEGER',
+        'practical_size': 'REAL',
+        'status': 'TEXT',
+        'reason': 'TEXT',
+        'page_refusal': 'INTEGER',
+        'shown_index': 'INTEGER',
+        'experiment_eligible': 'INTEGER',
+        'experiment_block': 'TEXT',
+      },
+      'insights_gates': <String, String>{
+        'i': 'INTEGER',
+        'habit_id': 'INTEGER',
+        'metric': 'TEXT',
+        'kind': 'TEXT',
+        'run': 'TEXT',
+        'n': 'INTEGER',
+        'gate': 'TEXT',
+        'pass': 'INTEGER',
+        'value': 'REAL',
+        'limit_value': 'REAL',
+      },
+      'insights_families': <String, String>{
+        'family': 'TEXT',
+        'habit_doc': 'TEXT',
+        'habit_id': 'INTEGER',
+        'metric': 'TEXT',
+        'key': 'TEXT',
+        'effect': 'REAL',
+        'low': 'REAL',
+        'high': 'REAL',
+        'p_value': 'REAL',
+        'verdict': 'TEXT',
+        'more': 'TEXT',
+      },
+      'insights_stages': <String, String>{'stage': 'TEXT', 'ms': 'REAL'},
     };
 
 /// What a console database's SQL may read: [askTables] and [diagTables].

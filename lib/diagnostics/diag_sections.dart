@@ -98,8 +98,9 @@ class DiagSection {
 /// bundle adds its sections here.
 final List<DiagSection> diagSections = <DiagSection>[
   ...stateSections,
-  insightsTraceSection,
   ...fullSections,
+  // After full.insights, which may open Insights and wait for its run.
+  insightsTraceSection,
 ];
 
 final diagSectionsProvider = Provider<List<DiagSection>>((ref) => diagSections);

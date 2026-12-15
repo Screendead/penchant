@@ -22,11 +22,14 @@ import 'package:tracker/diagnostics/diag_share.dart';
 import 'package:tracker/diagnostics/diag_values.dart';
 import 'package:tracker/diagnostics/full_sections.dart';
 import 'package:tracker/diagnostics/insights_capture.dart';
+import 'package:tracker/diagnostics/insights_trace_section.dart';
 import 'package:tracker/insights/after_event.dart';
 import 'package:tracker/insights/calendar_source.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_file.dart';
 import 'package:tracker/insights/health_source.dart';
+import 'package:tracker/insights/insights_report.dart' show InsightsInput;
+import 'package:tracker/insights/insights_trace.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/experiment_provider.dart';
@@ -89,6 +92,9 @@ class _StagedShare implements ExportShare {
     existedWhenShared = file.existsSync();
     contents = file.readAsStringSync();
   }
+
+  @override
+  Future<void> shareText(String text, {Rect? origin, String? subject}) async {}
 }
 
 final List<Vice> _vices = <Vice>[
@@ -193,7 +199,13 @@ _app() {
           buildNumber: '7',
         ),
       ),
-      diagSectionsProvider.overrideWithValue(fullSections),
+      diagSectionsProvider.overrideWithValue(<DiagSection>[
+        ...fullSections,
+        insightsTraceSection,
+      ]),
+      insightsTraceRunnerProvider.overrideWithValue(
+        (InsightsInput input) async => traceInsights(input),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -287,6 +299,18 @@ void main() {
     // And the report for the console says the same.
     final String report = await describeReplay(b);
     expect(report, contains('Same report as the phone.'));
+
+    // The phone's trace, gate by gate, is the Mac's.
+    expect(
+      (b.bundle.sections['insights']! as Map<String, Object?>)['status'],
+      'traced',
+    );
+    expect(
+      (b.bundle.sections['insights']! as Map<String, Object?>)['comparisons'],
+      isNotEmpty,
+    );
+    expect(replayTraceDiff(b, replay), isEmpty);
+    expect(report, contains('passed and failed the same gates'));
   });
 
   test('with no Insights report it says so at once', () async {

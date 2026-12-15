@@ -15,14 +15,15 @@ import 'package:tracker/diagnostics/console/console_snapshot.dart';
 import 'package:tracker/diagnostics/console/console_tables.dart';
 import 'package:tracker/diagnostics/console/console_text.dart';
 import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/insights_trace_section.dart'
+    show insightsTraceBudget;
 import 'package:tracker/insights/daily_series.dart' show DailyHabitSeries;
 import 'package:tracker/insights/experiment.dart';
+import 'package:tracker/insights/experiment_copy.dart';
 import 'package:tracker/insights/from_journal.dart';
 import 'package:tracker/insights/health_source.dart' show DailyOutcome;
 import 'package:tracker/insights/health_sync.dart' show HealthDailyStore;
 import 'package:tracker/insights/insights_report.dart';
-import 'package:tracker/insights/recovery.dart';
-import 'package:tracker/insights/recovery_copy.dart';
 import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/experiment_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
@@ -93,9 +94,9 @@ final RegExp _bareSelect = RegExp(r'^(select|with)\b', caseSensitive: false);
 
 Future<String> _run(String probe, ConsoleSnapshot s) async {
   if (_sqlPrefix.hasMatch(probe)) {
-    return consoleSql(probe.replaceFirst(_sqlPrefix, ''), s);
+    return _sqlWithTrace(probe.replaceFirst(_sqlPrefix, ''), s);
   }
-  if (_bareSelect.hasMatch(probe)) return consoleSql(probe, s);
+  if (_bareSelect.hasMatch(probe)) return _sqlWithTrace(probe, s);
   final List<String> words = probe.split(RegExp(r'\s+'));
   final String verb = words.first.toLowerCase();
   final String two = words.length > 1
@@ -105,7 +106,7 @@ Future<String> _run(String probe, ConsoleSnapshot s) async {
     case 'explain experiments':
       return _explainExperiments(s);
     case 'explain finding':
-      return _explainFinding(words.skip(2).toList(), s);
+      return await _explainFinding(words.skip(2).toList(), s);
     case 'coach packet':
       return _coachPacket(words.elementAtOrNull(2), s);
     case 'health coverage':
@@ -144,8 +145,8 @@ String _help() {
   }
   out
     ..writeln(
-      '  insights_tests: not in this build; it comes with the Insights '
-      'trace.',
+      'The insights_ tables run the Insights engine again, traced, when a '
+      'statement names one (up to ${insightsTraceBudget.inSeconds} s).',
     )
     ..write(
       'Times are local, as entries.at. One statement, read-only, '
@@ -167,9 +168,34 @@ String _refusalWords(AskRefusal r) => switch (r) {
   AskRefusal.failed => 'SQLite could not run it: check the names and syntax',
 };
 
+final RegExp _traceTable = RegExp(r'\binsights_', caseSensitive: false);
+
+/// The trace's status line when it is not `traced`, else null.
+String? _traceStatus(Map<String, Object?> trace) => trace['status'] == 'traced'
+    ? null
+    : 'Insights trace: ${trace['status']}'
+          '${trace['status'] == 'notRun' || trace['status'] == 'notLoaded' ? ' (open Insights once and let it settle)' : ''}.';
+
+Future<String> _sqlWithTrace(String sql, ConsoleSnapshot s) async {
+  if (!_traceTable.hasMatch(sql) || s.insightsTrace == null) {
+    return consoleSql(sql, s);
+  }
+  final Map<String, Object?> trace = await s.insightsTrace!();
+  final String result = consoleSql(sql, s, trace: trace);
+  return switch (_traceStatus(trace)) {
+    null => result,
+    final String status => '$status\n$result',
+  };
+}
+
 /// [sql] over the journal and the console's tables, read-only under every
-/// layer Ask's SQL runs under.
-String consoleSql(String sql, ConsoleSnapshot s) {
+/// layer Ask's SQL runs under; the `insights_` tables hold [trace]'s rows,
+/// else none.
+String consoleSql(
+  String sql,
+  ConsoleSnapshot s, {
+  Map<String, Object?>? trace,
+}) {
   final List<String> missing = <String>[
     if (s.vices == null) 'habits',
     if (s.entries == null) 'entries',
@@ -182,7 +208,7 @@ String consoleSql(String sql, ConsoleSnapshot s) {
       entries: s.entries ?? const <ViceActivity>[],
       notes: s.notes ?? const <DayNote>[],
       today: s.today,
-      diag: consoleRows(s),
+      diag: consoleRows(s, trace: trace),
     );
   } catch (e) {
     return 'The tables could not be built (${e.runtimeType}).';
@@ -313,47 +339,34 @@ class _Plans {
         : experimentOutcomes(health!, metricId),
   );
 
-  late final Set<(String, String)> _withRecovery = joinRecovery(
-    insightCards(<HabitFinding>[
-      for (final HabitFinding f in report.findings)
-        if (live.contains(f.habitId)) f,
-    ], floors: report.floors),
-    <Recovery>[
-      for (final Recovery r in report.recovery)
-        if (live.contains(r.habitId)) r,
-    ],
-  ).joined.keys.toSet();
+  /// Each finding shown with its plan or the gate that stops one, as the
+  /// cards and the suggestion work them out ([experimentOffers]).
+  late final Map<HabitFinding, ExperimentOffer> _offers =
+      Map<HabitFinding, ExperimentOffer>.identity()
+        ..addEntries(<MapEntry<HabitFinding, ExperimentOffer>>[
+          for (final ({HabitFinding finding, ExperimentOffer offer}) o
+              in experimentOffers(
+                report,
+                habits,
+                today: today,
+                live: live,
+                adherence: adherence,
+              ))
+            MapEntry<HabitFinding, ExperimentOffer>(o.finding, o.offer),
+        ]);
 
-  /// Why [f] has no plan before its rule is worked out, as
-  /// [experimentIdeas] and [experimentKindFor] decide; null when it gets
-  /// that far.
-  // When the experiment reasons land (ExperimentBlock, experimentOffers),
-  // they replace this and the "no plan from your days" below.
+  /// Why [f] has no plan, the gate's name and its words; null when it has
+  /// one.
   String? whyNoPlan(HabitFinding f) {
     if (!live.contains(f.habitId)) return 'habit archived or gone';
-    if (f.lagDays < 1 || f.kind == InsightKind.hoursAfter) {
-      return 'read the same day: a plan reads the day after';
-    }
-    if (!experimentMeasure(f.metricId)) {
-      return 'measure not testable: sleep, heart and activity in numbers only';
-    }
-    if (f.kind == InsightKind.doseLine &&
-        _withRecovery.contains((f.habitId, f.metricId))) {
-      return 'amount line shown with its recovery: its card offers no plan';
-    }
-    return null;
+    return switch (_offers[f]?.block) {
+      null => null,
+      final ExperimentBlock b =>
+        '${b.name}: ${ExperimentWhyNot.card(b, 'the habit', f.metricId, kind: experimentKindFor(f))}',
+    };
   }
 
-  ExperimentIdea? idea(HabitFinding f) => whyNoPlan(f) != null
-      ? null
-      : experimentIdea(
-          f,
-          habits,
-          today: today,
-          cutoff: report.findingCutoff,
-          floors: report.floors,
-          adherence: adherence,
-        );
+  ExperimentIdea? idea(HabitFinding f) => _offers[f]?.idea;
 
   double? spread(String metricId) =>
       experimentSpread(outcomes(metricId), today);
@@ -473,9 +486,7 @@ String _explainExperiments(ConsoleSnapshot s) {
     if (plans.whyNoPlan(f) case final String why) {
       outcome = 'no plan: $why';
     } else if (idea == null) {
-      outcome =
-          'no plan from your days (${plans.useDays(f.habitId)} days with it '
-          'in $experimentWindowDays; the exact gate is not in this build)';
+      outcome = 'no plan';
     } else {
       final ExperimentSuggestion? ranks = ranked
           .where((ExperimentSuggestion r) => identical(r.idea, idea))
@@ -557,7 +568,7 @@ Vice? _habitNamed(String text, List<Vice> vices) {
           .firstOrNull;
 }
 
-String _explainFinding(List<String> words, ConsoleSnapshot s) {
+Future<String> _explainFinding(List<String> words, ConsoleSnapshot s) async {
   if (words.length < 2) {
     return 'Usage: explain finding <habit> <measure>, e.g. explain finding 1 '
         'sleepAsleep. Habits by number are in habit_ids; measures in '
@@ -603,13 +614,71 @@ String _explainFinding(List<String> words, ConsoleSnapshot s) {
     '${plans.health == null ? ' (Health not read)' : ''}.',
   );
   if (findings.isEmpty && refused.isEmpty) {
-    return (out..write(
-          'Neither a finding nor a refusal in that run. Either it was never '
-          'compared (too few days of one or the other) or its family was '
-          'not run; which comparisons ran, and why one was left out, needs '
-          'the Insights trace, not in this build.',
-        ))
-        .toString();
+    out.writeln('Neither a finding nor a refusal in that run.');
+    if (s.insightsTrace == null) return out.toString().trimRight();
+    final Map<String, Object?> trace = await s.insightsTrace!();
+    if (_traceStatus(trace) case final String status) {
+      return (out..write(status)).toString();
+    }
+    final Map<String, List<List<Object?>>> rows = consoleTraceRows(
+      trace,
+      number,
+    );
+    final List<String> cols = diagTables['insights_tests']!.keys.toList();
+    final List<List<Object?>> tests = <List<Object?>>[
+      for (final List<Object?> r in rows['insights_tests']!)
+        if (r[cols.indexOf('habit_doc')] == habit.id &&
+            r[cols.indexOf('metric')] == metric)
+          r,
+    ];
+    final List<String> fam = diagTables['insights_families']!.keys.toList();
+    final List<List<Object?>> families = <List<Object?>>[
+      for (final List<Object?> r in rows['insights_families']!)
+        if (r[fam.indexOf('habit_doc')] == habit.id &&
+            r[fam.indexOf('metric')] == metric)
+          r,
+    ];
+    if (tests.isEmpty && families.isEmpty) {
+      return (out..write(
+            'The traced run of the engine made no comparison of the two: '
+            'too few days of one or the other, or a family that did not '
+            'run. Coverage: sql: select * from insights_tests where '
+            'habit_id = ${number[habit.id]}',
+          ))
+          .toString();
+    }
+    const List<String> show = <String>[
+      'kind',
+      'lag_days',
+      'usable_days',
+      'exposed_days',
+      'stopped_at',
+      'engine',
+      'status',
+      'reason',
+      'effect',
+      'p_value',
+    ];
+    if (tests.isNotEmpty) {
+      out
+        ..writeln(
+          'From the Insights trace (gates: sql: select * from '
+          'insights_gates where habit_id = ${number[habit.id]} and metric '
+          "= '$metric'):",
+        )
+        ..writeln(
+          consoleTable(show, <List<Object?>>[
+            for (final List<Object?> r in tests)
+              <Object?>[for (final String c in show) r[cols.indexOf(c)]],
+          ], maxCell: 200),
+        );
+    }
+    if (families.isNotEmpty) {
+      out
+        ..writeln('Other families:')
+        ..write(consoleTable(fam, families, maxCell: 200));
+    }
+    return out.toString().trimRight();
   }
   if (findings.isNotEmpty) {
     out
@@ -654,8 +723,7 @@ String _explainFinding(List<String> words, ConsoleSnapshot s) {
       final ExperimentIdea? idea = plans.idea(f);
       final String plan = switch ((plans.whyNoPlan(f), idea)) {
         (final String why, _) => 'no plan: $why',
-        (null, null) =>
-          'no plan from your days (the exact gate is not in this build)',
+        (null, null) => 'no plan',
         (null, final ExperimentIdea i) =>
           '${_rule(i.rule)}, expected ${consoleCell(i.expected)}; '
               '${plans.whyLeftOut(i) ?? 'can be suggested'}',

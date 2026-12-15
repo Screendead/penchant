@@ -9,8 +9,10 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice_activity.dart';
+import 'package:tracker/ask/journal_db.dart' show diagTables;
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/diagnostics/diag_bundle.dart';
+import 'package:tracker/diagnostics/console/console_tables.dart';
 import 'package:tracker/diagnostics/diag_sections.dart';
 import 'package:tracker/diagnostics/insights_trace_section.dart';
 import 'package:tracker/insights/daily_series.dart';
@@ -286,36 +288,32 @@ void main() {
     expect(full, contains('Red wine'));
   });
 
-  test('the console tables are flat and cover every comparison and gate', () {
+  test('the console tables have a row per comparison and gate', () {
     final InsightsTrace t = traces[2]!;
-    final Map<String, Object?> json = insightsTraceJson(t, names: stateNames);
-    final Map<String, List<Map<String, Object?>>> tables = insightsTraceTables(
-      json,
+    final Map<String, List<List<Object?>>> tables = consoleTraceRows(
+      insightsTraceJson(t, names: stateNames),
+      const <String, int>{},
     );
-    expect(tables['insights_comparisons'], hasLength(t.comparisons.length));
+    expect(tables['insights_tests'], hasLength(t.comparisons.length));
     expect(
       tables['insights_gates'],
       hasLength(
         t.comparisons.fold<int>(
           0,
-          (int n, ComparisonTrace c) => n + c.gates.length,
+          (int n, ComparisonTrace c) =>
+              n + c.gates.length + c.sameBedtimeGates.length,
         ),
       ),
     );
-    for (final List<Map<String, Object?>> table in tables.values) {
-      for (final Map<String, Object?> row in table) {
-        for (final Object? cell in row.values) {
-          expect(
-            cell == null || cell is num || cell is bool || cell is String,
-            isTrue,
-          );
+    for (final MapEntry<String, List<List<Object?>>> table in tables.entries) {
+      for (final List<Object?> row in table.value) {
+        expect(row, hasLength(diagTables[table.key]!.length));
+        for (final Object? cell in row) {
+          expect(cell == null || cell is num || cell is String, isTrue);
         }
       }
     }
-    expect(
-      tables['insights_stages']!.map((r) => r['stage']),
-      contains('total'),
-    );
+    expect(tables['insights_stages']!.map((r) => r.first), contains('total'));
   });
 
   test('experiment eligibility follows the card: no key stops every plan a '
@@ -360,15 +358,6 @@ void main() {
       }
     }
     expect(open.any((Map<String, Object?> e) => e['eligible'] == true), isTrue);
-    final List<Map<String, Object?>> explained = explainExperiments(
-      insightsTraceJson(
-        t,
-        names: stateNames,
-        experiments: eligibility(hasKey: true),
-      ),
-    );
-    expect(explained.first['row'], 'top');
-    expect(explained.length - 1, open.length);
   });
 
   group('the bundle section', () {
