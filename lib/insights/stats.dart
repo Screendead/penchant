@@ -152,6 +152,65 @@ List<bool> benjaminiHochberg(List<double> pValues, double q) {
   return <bool>[for (final double p in pValues) cutoff != null && p <= cutoff];
 }
 
+/// Benjamini-Hochberg's line at the number it keeps of [pValues] at rate
+/// [q], k q / m: a kept value's p-value would still have been kept anywhere
+/// up to it, the others held as they are. Null when it keeps none.
+double? benjaminiHochbergLine(List<double> pValues, double q) {
+  final int m = pValues.length;
+  final List<double> sorted = pValues.toList()..sort();
+  for (int k = m; k >= 1; k--) {
+    if (sorted[k - 1] <= k * q / m) return k * q / m;
+  }
+  return null;
+}
+
+/// P(Z > [x]) for a standard normal Z, with its relative accuracy (about
+/// 1e-7) kept far into the tail (Numerical Recipes' erfc).
+double normalUpper(double x) {
+  final double z = x.abs() / sqrt2;
+  final double t = 1 / (1 + 0.5 * z);
+  final double erfc =
+      t *
+      exp(
+        -z * z -
+            1.26551223 +
+            t *
+                (1.00002368 +
+                    t *
+                        (0.37409196 +
+                            t *
+                                (0.09678418 +
+                                    t *
+                                        (-0.18628806 +
+                                            t *
+                                                (0.27886807 +
+                                                    t *
+                                                        (-1.13520398 +
+                                                            t *
+                                                                (1.48851587 +
+                                                                    t *
+                                                                        (-0.82215223 +
+                                                                            t * 0.17087277)))))))),
+      );
+  return x >= 0 ? erfc / 2 : 1 - erfc / 2;
+}
+
+double normalDensity(double x) => exp(-x * x / 2) / sqrt(2 * pi);
+
+/// The z with P(Z > z) = [upper], for [upper] in (0, 1).
+double normalUpperQuantile(double upper) {
+  double low = -40, high = 40;
+  for (int i = 0; i < 200; i++) {
+    final double mid = (low + high) / 2;
+    if (normalUpper(mid) > upper) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return (low + high) / 2;
+}
+
 // The t value below which a fraction [p] of the distribution lies, for p in
 // [0.5, 1), found by bisection on the CDF.
 double studentTQuantile(double p, double degreesOfFreedom) {

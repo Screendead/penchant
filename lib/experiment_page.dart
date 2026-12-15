@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/unit.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_copy.dart';
-import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/experiment_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/widgets/circle_button.dart';
@@ -16,24 +16,34 @@ import 'package:tracker/widgets/settings_card.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
 
-/// The plan screen: a new plan from a finding ([finding]), or the one
-/// running ([running]), which can be stopped.
+/// The plan screen: a new plan ([idea], from a finding or a suggestion), or
+/// the one running ([running]), which can be stopped.
 class ExperimentPage extends ConsumerStatefulWidget {
   const ExperimentPage.plan({
     super.key,
-    required HabitFinding this.finding,
+    required ExperimentIdea this.idea,
     required this.habit,
+    this.units = const UnitWords(Unit.item),
+    this.weeks = experimentDefaultWeeks,
   }) : running = null;
 
   const ExperimentPage.running({
     super.key,
     required ExperimentPlan this.running,
     required this.habit,
-  }) : finding = null;
+    this.units = const UnitWords(Unit.item),
+  }) : idea = null,
+       weeks = experimentDefaultWeeks;
 
-  final HabitFinding? finding;
+  final ExperimentIdea? idea;
   final ExperimentPlan? running;
   final String habit;
+
+  /// The habit's unit, for a "less" plan's limit.
+  final UnitWords units;
+
+  /// The length chosen first.
+  final int weeks;
 
   static Route<void> route(ExperimentPage page) =>
       MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => page);
@@ -43,9 +53,11 @@ class ExperimentPage extends ConsumerStatefulWidget {
 }
 
 class _ExperimentPageState extends ConsumerState<ExperimentPage> {
-  int weeks = experimentDefaultWeeks;
+  late int weeks = widget.weeks;
   bool notify = false;
-  int notifyMinutes = experimentDefaultNotifyMinutes;
+  late int notifyMinutes = experimentNotifyDefault(
+    widget.idea?.rule ?? widget.running!.rule,
+  );
   bool busy = false;
 
   @override
@@ -57,12 +69,12 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
     }
   }
 
-  String get metricId => widget.finding?.metricId ?? widget.running!.metricId;
+  String get metricId => widget.idea?.metricId ?? widget.running!.metricId;
 
   ExperimentPlan _draft(DateTime today) =>
       widget.running ??
       ExperimentPlan.start(
-        widget.finding!,
+        widget.idea!,
         today: today,
         weeks: weeks,
         seed: 0,
@@ -112,7 +124,7 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
         .read(experimentProvider.notifier)
         .start(
           ExperimentPlan.start(
-            widget.finding!,
+            widget.idea!,
             today: today,
             weeks: weeks,
             seed: newExperimentSeed(),
@@ -155,7 +167,10 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
     final double? spread = widget.running == null
         ? ref.watch(experimentSpreadProvider(metricId))
         : null;
-    final double finding = -plan.finding.effect;
+    final double coverage = widget.running == null
+        ? ref.watch(experimentCoverageProvider(metricId)) ?? 1
+        : 1;
+    final double finding = widget.idea?.expected ?? -plan.finding.effect;
     final TextStyle small = DialTypeScale.bodyS.copyWith(color: colors.muted);
     final TextStyle row = DialTypeScale.body.copyWith(color: scheme.onSurface);
     final TextStyle mono = DialTypeScale.monoL.copyWith(
@@ -219,7 +234,11 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
                         children: <InlineSpan>[
                           TextSpan(text: body.before),
                           TextSpan(
-                            text: words.rule(widget.habit, plan.fromHour),
+                            text: ExperimentWords.rule(
+                              widget.habit,
+                              plan.rule,
+                              widget.units,
+                            ),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           TextSpan(text: body.after),
@@ -229,7 +248,7 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      words.bodyNote(widget.habit, plan.fromHour),
+                      words.bodyNote(widget.habit, plan.rule, widget.units),
                       style: small,
                     ),
                   ],
@@ -249,10 +268,13 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
                     selected: w == weeks,
                     plusMinus: spread == null
                         ? null
-                        : words.plusMinus(expectedHalfWidth(spread, w)),
+                        : words.plusMinus(
+                            expectedHalfWidth(spread, w, coverage: coverage),
+                          ),
                     dim:
                         spread != null &&
-                        expectedHalfWidth(spread, w) > finding.abs(),
+                        expectedHalfWidth(spread, w, coverage: coverage) >
+                            finding.abs(),
                     onTap: () => setState(() => weeks = w),
                   ),
               ],
@@ -267,6 +289,7 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
                         spread: spread,
                         finding: finding,
                         weeks: weeks,
+                        coverage: coverage,
                       ),
                 style: small,
               ),
@@ -302,7 +325,7 @@ class _ExperimentPageState extends ConsumerState<ExperimentPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: rowOf(
-                  ExperimentWords.noneDays,
+                  ExperimentWords.daysLabel(plan.kind),
                   Text(words.noneOf(plan), style: mono),
                 ),
               ),

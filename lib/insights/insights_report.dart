@@ -347,7 +347,14 @@ class InsightsReport {
     this.triggers = const <HabitTriggers>[],
     this.dayTags = const <HabitDayTags>[],
     this.checkInUrges = const <CheckInUrge>[],
+    this.findingCutoff,
   });
+
+  /// The p-value under which a comparison in [findings]' family passed the
+  /// false-discovery step ([falseDiscoveryLine]); null when none did. A
+  /// self-experiment's plan corrects a finding's estimate for having been
+  /// picked by it ([selectionShrink]).
+  final double? findingCutoff;
 
   /// Each habit's urge at its entries against the urge at random check-ins,
   /// findings and refusals, judged in the same family as [findings]; empty
@@ -463,7 +470,6 @@ InsightsReport computeInsights(InsightsInput input) {
       : hoursAfter(plan: plan, uses: input.uses, samples: input.samples);
   final OutcomeSeries outcomes = OutcomeSeries.fromOutcomes(input.outcomes);
   final Map<String, double> floors = resolveFloors(outcomes);
-  final List<HabitFinding> findings = <HabitFinding>[];
   final Map<String, List<HabitRefusal>> refusals =
       <String, List<HabitRefusal>>{};
   // The family for false-discovery control is the whole page: every habit it
@@ -610,41 +616,40 @@ InsightsReport computeInsights(InsightsInput input) {
     ...shifted.searched,
   ];
   final List<double> recoveryPs = recoveryPValues(recovering);
-  for (final HabitInsight insight in controlFalseDiscoveries(
+  final List<double> alongside = <double>[
+    ...beforePs,
+    ...triggerPs,
+    ...dayTagPs,
+    ...checkInPs,
+    ...followsPs,
+    ...calendarPs,
+    ...calendarDayPs,
+    ...placePs,
+    ...shiftPs,
+    ...payoffPs,
+    ...replacementPs,
+    ...recoveryPs,
+  ];
+  final List<HabitInsight> judged = controlFalseDiscoveries(
     after,
-    alongside: <double>[
-      ...beforePs,
-      ...triggerPs,
-      ...dayTagPs,
-      ...checkInPs,
-      ...followsPs,
-      ...calendarPs,
-      ...calendarDayPs,
-      ...placePs,
-      ...shiftPs,
-      ...payoffPs,
-      ...replacementPs,
-      ...recoveryPs,
-    ],
-  )) {
+    alongside: alongside,
+  );
+  for (final HabitInsight insight in judged) {
     switch (insight) {
       case HabitFinding() when practicalSize(insight, floors: floors) < 1:
         refusals.putIfAbsent(insight.habitId, () => []).add(_tooSmall(insight));
       case HabitFinding():
-        findings.add(insight);
+        break;
       case HabitRefusal():
         refusals.putIfAbsent(insight.habitId, () => []).add(insight);
     }
   }
-  final List<HabitFinding> shown = oneOfSlopeAndLine(findings)
-    ..sort((a, b) {
-      final int bySize = b.standardized.abs().compareTo(a.standardized.abs());
-      return bySize != 0 ? bySize : a.habitId.compareTo(b.habitId);
-    });
+  final List<HabitFinding> shown = shownFindings(judged, floors: floors);
   final Set<String> found = <String>{for (final f in shown) f.habitId};
   final List<String> refusedIds =
       refusals.keys.where((id) => !found.contains(id)).toList()..sort();
   return InsightsReport(
+    findingCutoff: falseDiscoveryLine(after, alongside: alongside),
     hoursAfterChecks: hours.length,
     floors: floors,
     follows: judgeHabitFollows(
@@ -912,6 +917,34 @@ HabitRefusal _tooSmall(HabitFinding f) => HabitRefusal(
   interval: f.interval,
   pValue: f.pValue,
 );
+
+/// Whether [metricId] can be the measure of a self-experiment: a sleep,
+/// heart or activity outcome shown in numbers.
+bool experimentMeasure(String metricId) {
+  const Set<MetricFamily> testable = <MetricFamily>{
+    MetricFamily.sleep,
+    MetricFamily.heart,
+    MetricFamily.activity,
+  };
+  if (!testable.contains(metricFloors[metricId]?.family)) return false;
+  final MetricCopy? copy = metricCopy(metricId);
+  return copy != null && !copy.inWords && copy.unit.isNotEmpty;
+}
+
+/// The findings of [judged] (after the false-discovery step) the page
+/// shows: those at least the person's floor ([practicalSize]), one of each
+/// slope and its line ([oneOfSlopeAndLine]), the largest standardized first.
+List<HabitFinding> shownFindings(
+  List<HabitInsight> judged, {
+  Map<String, double> floors = const <String, double>{},
+}) =>
+    oneOfSlopeAndLine(<HabitFinding>[
+      for (final HabitInsight i in judged)
+        if (i is HabitFinding && practicalSize(i, floors: floors) >= 1) i,
+    ])..sort((a, b) {
+      final int bySize = b.standardized.abs().compareTo(a.standardized.abs());
+      return bySize != 0 ? bySize : a.habitId.compareTo(b.habitId);
+    });
 
 /// The family a card groups its outcomes under.
 enum MetricFamily {

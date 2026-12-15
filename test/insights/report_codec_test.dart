@@ -163,6 +163,7 @@ InsightsReport everySection() => InsightsReport(
       shortfall: HoursAfterShortfall.readings,
     ),
   ],
+  findingCutoff: 0.0125,
   follows: const <HabitFollows>[
     HabitFollows(
       leadId: 'coffee',
@@ -476,6 +477,7 @@ void main() {
     expect(report.findings[3].heldFixed, <String>{'cyclePhase'});
     expect(report.findings[0].heldFixed, isEmpty);
     expect(report.refused.first.raw!.interval.high, double.infinity);
+    expect(report.findingCutoff, 0.0125);
     expect(report.recovery.first.nights[1].effect, isNaN);
     expect(report.payoffs.first.fall.day, _day);
     expect(

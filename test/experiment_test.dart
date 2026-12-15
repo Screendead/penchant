@@ -25,8 +25,20 @@ HabitFinding _finding({
   pValue: 0.001,
 );
 
+// [f] as a "none from 18:00" plan, its estimate as it stands.
+ExperimentIdea _ideaOf(HabitFinding f) => ExperimentIdea(
+  habitId: f.habitId,
+  metricId: f.metricId,
+  lagDays: f.lagDays,
+  kind: ExperimentKind.none,
+  effect: f.effect,
+  low: f.interval.low,
+  high: f.interval.high,
+  source: f,
+);
+
 ExperimentPlan _plan({int weeks = 6, int seed = 42}) => ExperimentPlan.start(
-  _finding(),
+  _ideaOf(_finding()),
   today: DateTime(2026, 11, 13),
   weeks: weeks,
   seed: seed,
@@ -79,7 +91,10 @@ void main() {
         longer.schedule.take(42).map((d) => d.none).toList(),
         plan.schedule.map((d) => d.none).toList(),
       );
-      expect(longer.weekStarts[6], addDays(plan.end, 1));
+      // A day apart at least, so the run-on is seen as one.
+      expect(longer.weekStarts[6], addDays(plan.end, 2));
+      expect(plan.lookDays, <int>[42]);
+      expect(longer.lookDays, <int>[42, 70]);
     });
 
     test('weekends fall on both sides across seeds', () {
@@ -127,13 +142,29 @@ void main() {
   });
 
   group('which findings', () {
-    test('a sleep, heart or activity day-with finding, in numbers', () {
+    test('a sleep, heart or activity finding read later, in numbers', () {
       expect(canExperiment(_finding()), isTrue);
       expect(canExperiment(_finding(metricId: 'restingHeartRate')), isTrue);
       expect(canExperiment(_finding(metricId: 'workoutMinutes')), isTrue);
       expect(canExperiment(_finding(metricId: 'moodValence')), isFalse);
       expect(canExperiment(_finding(metricId: 'remindersMissed')), isFalse);
-      expect(canExperiment(_finding(kind: InsightKind.dose)), isFalse);
+      expect(canExperiment(_finding(kind: InsightKind.hoursAfter)), isFalse);
+    });
+
+    test('each kind of link has its kind of plan', () {
+      expect(experimentKindFor(_finding()), ExperimentKind.none);
+      for (final InsightKind k in <InsightKind>[
+        InsightKind.dose,
+        InsightKind.doseLine,
+      ]) {
+        expect(experimentKindFor(_finding(kind: k)), ExperimentKind.less);
+      }
+      for (final InsightKind k in <InsightKind>[
+        InsightKind.lastUse,
+        InsightKind.lastUseLine,
+      ]) {
+        expect(experimentKindFor(_finding(kind: k)), ExperimentKind.cutoff);
+      }
     });
   });
 
@@ -154,7 +185,10 @@ void main() {
       final ExperimentResult r = analyseExperiment(
         plan,
         outcomes: outcomes,
-        uses: <DateTime>[late, afterMidnight],
+        uses: <ExperimentUse>[
+          (at: late, amount: 1),
+          (at: afterMidnight, amount: 1),
+        ],
       );
       expect(r.missed, 1);
       expect(r.noneValues, 21);
@@ -165,7 +199,9 @@ void main() {
         analyseExperiment(
           plan,
           outcomes: outcomes,
-          uses: <DateTime>[first.day.add(const Duration(hours: 17))],
+          uses: <ExperimentUse>[
+            (at: first.day.add(const Duration(hours: 17)), amount: 1),
+          ],
         ).missed,
         0,
       );
@@ -179,13 +215,13 @@ void main() {
       final ExperimentResult r = analyseExperiment(
         plan,
         outcomes: outcomes,
-        uses: const <DateTime>[],
+        uses: const <ExperimentUse>[],
       );
       expect(r.missing, 2);
       expect(r.values, 40);
     });
 
-    test('no effect: the range leaves out zero about 5% of the time', () {
+    test('no effect: the range leaves out zero about 4% of the time', () {
       final Random random = Random(2026);
       const int runs = 2000;
       int clear = 0;
@@ -194,13 +230,14 @@ void main() {
         if (analyseExperiment(
           plan,
           outcomes: _outcomes(plan, random),
-          uses: const <DateTime>[],
+          uses: const <ExperimentUse>[],
         ).clear) {
           clear++;
         }
       }
-      // 2000 runs at 5%: a standard error of about 0.5 points.
-      expect(clear / runs, closeTo(0.05, 0.015));
+      // 2000 runs at 4% (experimentSpend): a standard error of about 0.45
+      // points.
+      expect(clear / runs, closeTo(0.04, 0.015));
     });
 
     test('a planted 14 min effect: found about 4 times in 5, centred', () {
@@ -213,7 +250,7 @@ void main() {
         final ExperimentResult r = analyseExperiment(
           plan,
           outcomes: _outcomes(plan, random, effect: 14),
-          uses: const <DateTime>[],
+          uses: const <ExperimentUse>[],
         );
         sum += r.difference;
         if (r.clear && r.difference > 0) clear++;
@@ -221,17 +258,92 @@ void main() {
       }
       expect(sum / runs, closeTo(14, 0.5));
       expect(clear / runs, closeTo(expectedPower(14, 16, 6), 0.05));
-      expect(covered / runs, closeTo(0.95, 0.02));
+      expect(covered / runs, closeTo(experimentLevel, 0.02));
+    });
+  });
+
+  group('run-ons', () {
+    // [plan] finished, then run on [times] times, each from the morning its
+    // last measure is in.
+    ExperimentPlan runOn(ExperimentPlan plan, int times) {
+      ExperimentPlan p = plan;
+      for (int i = 0; i < times; i++) {
+        p = p.extended(experimentExtendWeeks, today: p.lastOutcomeDay);
+      }
+      return p;
+    }
+
+    test('at most two, each judged more strictly', () {
+      final ExperimentPlan plan = _plan();
+      expect(plan.canRunOn, isTrue);
+      expect(runOn(plan, 1).canRunOn, isTrue);
+      expect(runOn(plan, 2).canRunOn, isFalse);
+      expect(runOn(plan, 2).lookDays, <int>[42, 70, 98]);
+      final List<double> levels = experimentLevels(<int>[42, 70, 98]);
+      expect(levels.first, experimentLevel);
+      expect(levels[1], greaterThan(0.98));
+      expect(levels[2], greaterThan(0.98));
+      // Without the boundary each look would be 95%; a plan as first set is
+      // judged at 96% whatever its length.
+      for (final int w in experimentLengths) {
+        expect(experimentLevels(<int>[w * 7]), <double>[experimentLevel]);
+      }
+    });
+
+    test('no effect: clear at some look at most 5% of the time', () {
+      final Random random = Random(2026);
+      const int runs = 6000;
+      int first = 0, any = 0;
+      for (int i = 0; i < runs; i++) {
+        final ExperimentPlan last = runOn(_plan(seed: i), 2);
+        final Map<DateTime, double> outcomes = <DateTime, double>{
+          for (
+            DateTime d = addDays(last.start, 1);
+            !d.isAfter(last.lastOutcomeDay);
+            d = addDays(d, 1)
+          )
+            d: 60 + 16 * _normal(random),
+        };
+        bool clearAt(int times) => analyseExperiment(
+          runOn(_plan(seed: i), times),
+          outcomes: outcomes,
+          uses: const <ExperimentUse>[],
+        ).clear;
+        if (clearAt(0)) first++;
+        if (clearAt(0) || clearAt(1) || clearAt(2)) any++;
+      }
+      // Judged afresh at 95% each time, 9.7% (an independent check). 6000
+      // runs: a standard error of about 0.25 points at 4%, so the bounds
+      // allow two.
+      expect(first / runs, closeTo(0.04, 0.005));
+      expect((any - first) / runs, lessThan(0.008 + 0.0025));
+      expect(any / runs, lessThan(0.05 + 0.0055));
+    });
+
+    test('a run-on\'s result says it was judged more strictly', () {
+      final ExperimentPlan plan = runOn(_plan(), 1);
+      final ExperimentResult r = analyseExperiment(
+        plan,
+        outcomes: _outcomes(plan, Random(4)),
+        uses: const <ExperimentUse>[],
+      );
+      expect(r.looks, 2);
+      expect(r.level, experimentLevels(<int>[42, 70])[1]);
+      expect(
+        ExperimentWords.stricter(r),
+        allOf(contains('ran on'), contains('rather than 96%')),
+      );
     });
   });
 
   group('expected certainty', () {
-    test('matches the notes\' table for a spread of 16 min', () {
-      expect(expectedHalfWidth(16, 2), closeTo(18.6, 0.2));
-      expect(expectedHalfWidth(16, 4), closeTo(12.4, 0.2));
-      expect(expectedHalfWidth(16, 6), closeTo(10.0, 0.2));
-      expect(expectedHalfWidth(16, 8), closeTo(8.6, 0.2));
-      expect(expectedPower(14, 16, 6), closeTo(0.79, 0.03));
+    test('the 96% half-widths for a spread of 16 min', () {
+      // The notes' 95% table was 18.6, 12.4, 10.0 and 8.6, and 0.79.
+      expect(expectedHalfWidth(16, 2), closeTo(19.7, 0.1));
+      expect(expectedHalfWidth(16, 4), closeTo(13.1, 0.1));
+      expect(expectedHalfWidth(16, 6), closeTo(10.5, 0.1));
+      expect(expectedHalfWidth(16, 8), closeTo(9.0, 0.1));
+      expect(expectedPower(14, 16, 6), closeTo(0.76, 0.01));
     });
 
     test('Welch matches a hand-worked case', () {
@@ -298,7 +410,8 @@ void main() {
       expect(
         words.before(_plan()),
         startsWith(
-          'Before the experiment your journal showed 14 min more (6 to 22).',
+          'Before the experiment your journal pointed to 14 min more (6 to '
+          '22).',
         ),
       );
     });

@@ -1,8 +1,13 @@
+import 'dart:math';
+
 import 'package:intl/intl.dart';
+import 'package:tracker/data/unit.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/what_follows.dart';
 
-/// Words for the plan screen, Today's strip and the result cards.
+/// Words for the plan screen, Today's strip, the suggestion and the result
+/// cards. [units] says a "less" plan's limit; the other kinds name none.
 class ExperimentWords {
   ExperimentWords(this.metricId, this.locale) : copy = metricCopy(metricId)!;
 
@@ -11,23 +16,27 @@ class ExperimentWords {
   final MetricCopy copy;
 
   static String button(int weeks) => 'Test this for $weeks weeks';
+  static const String suggestionHeading = 'An experiment to try';
+  static const String planIt = 'Plan it';
+  static const String notNow = 'Not now';
   static const String buttonNote =
-      'The app picks the evenings at random, so a busy week or a late night '
+      'The app picks the days at random, so a busy week or a late night '
       'can’t explain the result.';
   static const String newTag = 'New';
   static const String howLong = 'How long';
   static const String daysHeading = 'Days';
   static const String starts = 'Starts';
   static const String ends = 'Ends';
-  static const String noneDays = 'None days';
+  static String daysLabel(ExperimentKind kind) =>
+      kind == ExperimentKind.none ? 'None days' : 'Test days';
   static const String balance =
       'Every week has 3 or 4 of each, so weekends land on both sides.';
   static const String tellMe = 'Tell me each day';
   static const String notification = 'Notification';
   static const String notificationNote =
-      'It says “Experiment, day 9 of 42: a none day”, never the habit’s name. '
-      'Turning this on asks for notifications if you haven’t allowed them for '
-      'the daily reminder.';
+      'It says “Experiment, day 9 of 42” and what kind of day it is, never the '
+      'habit or an amount. Turning this on asks for notifications if you '
+      'haven’t allowed them for the daily reminder.';
   static const String start = 'Start experiment';
   static const String stop = 'Stop experiment';
   static const String stopTitle = 'Stop this experiment?';
@@ -45,7 +54,6 @@ class ExperimentWords {
       'would be.';
   static const String startsTomorrow = 'Experiment starts tomorrow';
   static const String asUsualToday = 'As usual today';
-  static const String noneLegend = 'none after 18:00';
   static const String usualLegend = 'as usual';
 
   bool get night => copy.night;
@@ -57,8 +65,20 @@ class ExperimentWords {
 
   String title(String habit) => 'Test $habit and $name';
 
-  String rule(String habit, int fromHour) =>
-      'no $habit after ${hour(fromHour)}';
+  static String _limit(ExperimentRule r, UnitWords units) =>
+      units.label(r.limit ?? 0);
+
+  /// "no Wine after 18:00", "at most 2 drinks of Wine".
+  static String rule(String habit, ExperimentRule r, UnitWords units) =>
+      r.kind == ExperimentKind.less
+      ? 'at most ${_limit(r, units)} of $habit'
+      : 'no $habit after ${experimentClock(r.fromMinutes)}';
+
+  /// "none after 18:00", "at most 2 drinks": a test day in the legend.
+  static String testLegend(ExperimentRule r, UnitWords units) =>
+      r.kind == ExperimentKind.less
+      ? 'at most ${_limit(r, units)}'
+      : 'none after ${experimentClock(r.fromMinutes)}';
 
   /// Around the bold [rule].
   ({String before, String after}) body(String habit) => (
@@ -68,49 +88,81 @@ class ExperimentWords {
         '$name on the two kinds of ${night ? 'night' : 'day after'}.',
   );
 
-  String bodyNote(String habit, int fromHour) =>
-      'It reads what you log: a $habit entry after ${hour(fromHour)} on a none '
-      'day counts as a missed day, not a failure. You can stop at any time.';
+  String bodyNote(String habit, ExperimentRule r, UnitWords units) {
+    final String day = r.kind == ExperimentKind.none ? 'none day' : 'test day';
+    final String broken = r.kind == ExperimentKind.less
+        ? 'more than ${_limit(r, units)} of $habit on a $day'
+        : 'a $habit entry after ${experimentClock(r.fromMinutes)} on a $day';
+    return 'It reads what you log: $broken counts as a missed day, not a '
+        'failure. You can stop at any time.';
+  }
 
   String plusMinus(double halfWidth) => '±${_number(halfWidth, copy.decimals)}';
 
   String get _unitWords => copy.unit == 'min' ? 'minutes' : copy.unit;
 
   /// Under the length chips: how sure each would be, and what the chosen one
-  /// would likely tell of the finding's size.
+  /// would likely tell of the difference to expect ([finding],
+  /// [ExperimentIdea.expected]).
   String spreadNote({
     required double spread,
     required double finding,
     required int weeks,
+    double coverage = 1,
   }) {
-    final double chosen = expectedPower(finding, spread, weeks);
+    final double chosen = expectedPower(
+      finding,
+      spread,
+      weeks,
+      coverage: coverage,
+    );
     final double shortest = expectedPower(
       finding,
       spread,
       experimentLengths.first,
+      coverage: coverage,
     );
-    final String told = chosen >= 0.7
-        ? 'would usually tell that from no difference'
-        : chosen >= 0.4
-        ? 'would tell that from no difference about half the time'
-        : 'would seldom tell that from no difference';
+    final String told = chances(chosen);
     final String two = weeks != experimentLengths.first && shortest < 0.4
         ? '; ${experimentLengths.first} weeks seldom would'
         : '';
     return 'How sure the answer will be, in $_unitWords either way, from how '
         'much your $name already varies $swing '
-        '(${measureAmount(spread, copy, copy.decimals, locale)}). The finding '
-        'was ${measureAmount(finding, copy, copy.decimals, locale)}: $weeks '
-        'weeks $told$two.';
+        '(${measureAmount(spread, copy, copy.decimals, locale)}). $_expect '
+        '${measureAmount(finding, copy, copy.decimals, locale)} '
+        '${copy.direction(finding)} after a test day: '
+        '$weeks weeks $told$two.';
   }
+
+  // What [ExperimentIdea.expected] allows for, before its amount.
+  static const String _expect =
+      'Allowing for chance in what your journal found, the days the rule '
+      'changes and test days not kept, expect about';
+
+  /// How often a plan that likely would tell a difference from none.
+  static String chances(double power) => power >= 0.7
+      ? 'would usually tell that from no difference'
+      : power >= 0.4
+      ? 'would tell that from no difference about half the time'
+      : power >= experimentSuggestMinPower
+      ? 'would tell that from no difference about one time in three'
+      : 'would seldom tell that from no difference';
 
   String noneOf(ExperimentPlan plan) => '${plan.noneDays} of ${plan.days}';
 
-  String stripTitle(String habit, bool? none, int fromHour) => switch (none) {
-    true => 'No $habit after ${hour(fromHour)} today',
+  String stripTitle(
+    String habit,
+    bool? none,
+    ExperimentRule r,
+    UnitWords units,
+  ) => switch (none) {
+    true => '${_capital(rule(habit, r, units))} today',
     false => asUsualToday,
     null => startsTomorrow,
   };
+
+  static String _capital(String s) =>
+      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
   String stripLine(String habit, int? day, int of) => day == null
       ? '$habit and $name · $of days'
@@ -126,22 +178,33 @@ class ExperimentWords {
     decimalDigits: decimals,
   ).format(v.abs() * copy.scale);
 
-  String sentence(String habit, ExperimentResult r, int fromHour) {
+  // "you had no Wine after 18:00", "you kept Wine to at most 2 drinks".
+  static String _kept(String habit, ExperimentRule r, UnitWords units) =>
+      r.kind == ExperimentKind.less
+      ? 'you kept $habit to at most ${_limit(r, units)}'
+      : 'you had no $habit after ${experimentClock(r.fromMinutes)}';
+
+  String sentence(
+    String habit,
+    ExperimentResult r,
+    ExperimentRule rule,
+    UnitWords units,
+  ) {
     final String amount = _amount(r.difference);
     final String dir = copy.direction(r.difference);
-    final String h = hour(fromHour);
+    final String kept = _kept(habit, rule, units);
     if (r.clear) {
       return night
-          ? 'On the nights you had no $habit after $h, your $name was $amount '
-                '$dir than on the other nights.'
-          : 'On the days after you had no $habit after $h, your $name was '
-                '$amount $dir than after the other days.';
+          ? 'On the nights $kept, your $name was $amount $dir than on the '
+                'other nights.'
+          : 'On the days after $kept, your $name was $amount $dir than after '
+                'the other days.';
     }
     return night
-        ? 'Can’t tell: on the nights with no $habit after $h, your $name was '
-              '$amount $dir, inside your usual $swing swing.'
-        : 'Can’t tell: on the days after no $habit after $h, your $name was '
-              '$amount $dir, inside your usual $swing swing.';
+        ? 'Can’t tell: on the nights $kept, your $name was $amount $dir, '
+              'inside your usual $swing swing.'
+        : 'Can’t tell: on the days after $kept, your $name was $amount $dir, '
+              'inside your usual $swing swing.';
   }
 
   /// "Range: 2 to 22 min more", or across zero "Range: 10 min less to 22 min
@@ -160,7 +223,7 @@ class ExperimentWords {
   String basis(ExperimentResult r, MetricFamily? family) {
     final String each = r.noneValues == r.usualValues
         ? '${r.noneValues} of each'
-        : '${r.noneValues} after none days and ${r.usualValues} as usual';
+        : '${r.noneValues} after test days and ${r.usualValues} as usual';
     final String gap = r.missing == 0
         ? ''
         : ' (${r.missing} had no ${family?.label ?? 'Health'} data)';
@@ -169,28 +232,95 @@ class ExperimentWords {
 
   String shortBasis(ExperimentResult r) => 'From ${r.values} $nights';
 
-  String kept(String habit, ExperimentResult r, int fromHour) {
+  String kept(
+    String habit,
+    ExperimentResult r,
+    ExperimentRule rule,
+    UnitWords units,
+  ) {
     if (r.missed == 0) return 'Plan kept on all ${r.days.length} days';
-    final String days = r.missed == 1 ? 'none day' : 'none days';
-    return 'Plan kept on ${r.kept} of ${r.days.length} days: $habit was logged '
-        'after ${hour(fromHour)} on ${r.missed} $days, counted where they were '
-        'planned';
+    final String day = rule.kind == ExperimentKind.none ? 'none' : 'test';
+    final String days = r.missed == 1 ? '$day day' : '$day days';
+    final String broke = rule.kind == ExperimentKind.less
+        ? '$habit went over ${_limit(rule, units)}'
+        : '$habit was logged after ${experimentClock(rule.fromMinutes)}';
+    return 'Plan kept on ${r.kept} of ${r.days.length} days: $broke on '
+        '${r.missed} $days, counted where they were planned';
   }
 
-  static String missedLegend(String habit) => '$habit on a none day';
+  static String missedLegend(String habit, ExperimentKind kind) =>
+      kind == ExperimentKind.none ? '$habit on a none day' : 'rule not kept';
 
-  /// The finding tested, turned to the experiment's direction (after none
-  /// days less after as-usual ones).
+  /// The link tested, turned to the experiment's direction (after test days
+  /// less after as-usual ones).
   String before(ExperimentPlan plan) {
     final double effect = -plan.finding.effect;
     final double a = -plan.finding.high, b = -plan.finding.low;
-    return 'Before the experiment your journal showed ${_amount(effect)} '
-        '${copy.direction(effect)} '
-        '(${_number(a.abs() < b.abs() ? a : b, copy.decimals)} to '
-        '${_number(a.abs() < b.abs() ? b : a, copy.decimals)}). Because the '
-        'days were picked at random, this one is the stronger evidence.';
+    final double lo = min(a, b), hi = max(a, b);
+    final String range = lo < 0 && hi > 0
+        ? '${_amount(lo)} ${copy.direction(lo)} to ${_amount(hi)} '
+              '${copy.direction(hi)}'
+        : '${_number(a.abs() < b.abs() ? a : b, copy.decimals)} to '
+              '${_number(a.abs() < b.abs() ? b : a, copy.decimals)}';
+    return 'Before the experiment your journal pointed to ${_amount(effect)} '
+        '${copy.direction(effect)} ($range). Because the days were picked at '
+        'random, this one is the stronger evidence.';
   }
 
   static const String tooFew =
       'Too few nights with Health data on one side to compare.';
+
+  /// The suggestion's headline: "No Coffee after 14:00 on 21 of the next 42
+  /// days".
+  String suggestionTitle(
+    String habit,
+    ExperimentRule r,
+    UnitWords units,
+    int weeks,
+  ) =>
+      '${_capital(rule(habit, r, units))} on ${weeks * 7 ~/ 2} of the next '
+      '${weeks * 7} days';
+
+  static const String suggestionDays =
+      'Penchant picks the days at random, about half of them, and shows each '
+      'day’s rule on Today. On the others, do as you normally would.';
+
+  /// What the plan would settle, and how likely it is to.
+  String suggestionLearn(
+    String habit,
+    ExperimentIdea idea,
+    UnitWords units,
+    int weeks,
+    double power,
+  ) {
+    final String side = switch (idea.source?.kind) {
+      InsightKind.doseLine when idea.source?.cut != null =>
+        'days with ${units.label(idea.source!.cut!)} or more of $habit',
+      InsightKind.lastUseLine when idea.source?.cut != null =>
+        'days with $habit at or after '
+            '${experimentClock(idea.source!.cut!.round())}',
+      InsightKind.dose => 'days with more $habit',
+      InsightKind.lastUse => 'days with $habit later',
+      _ => 'days with $habit',
+    };
+    final String after = night ? 'after' : 'the day after';
+    return 'You’d learn whether it changes your $name. Your journal shows '
+        '${_amount(idea.effect)} ${copy.direction(idea.effect)} $name $after '
+        '$side. $_expect ${_amount(idea.expected)} '
+        '${copy.direction(idea.expected)} after a test day; $weeks weeks '
+        '${chances(power)}.';
+  }
+
+  /// Under a run-on's result: why its range is wider than the first look's.
+  static String stricter(ExperimentResult r) =>
+      'Judged more strictly because it ran on: its range is '
+      '${_percent(r.level)} sure rather than ${_percent(experimentLevel)}, so '
+      'running on can’t make chance look like a result.';
+
+  static String _percent(double level) {
+    final double p = level * 100;
+    return p == p.roundToDouble()
+        ? '${p.round()}%'
+        : '${p.toStringAsFixed(1)}%';
+  }
 }

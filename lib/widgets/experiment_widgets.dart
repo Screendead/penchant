@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/data/unit.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/design/tokens.dart';
@@ -78,6 +79,121 @@ class _NewTag extends StatelessWidget {
   }
 }
 
+/// The top of Insights: the one experiment worth running now, in plain
+/// words, with "Plan it" and "Not now".
+class ExperimentSuggestionCard extends StatelessWidget {
+  const ExperimentSuggestionCard({
+    super.key,
+    required this.suggestion,
+    required this.habit,
+    required this.mark,
+    required this.locale,
+    required this.onPlan,
+    required this.onNotNow,
+    this.units = const UnitWords(Unit.item),
+    this.top = 0,
+  });
+
+  final ExperimentSuggestion suggestion;
+  final String habit;
+  final HabitMark mark;
+  final String locale;
+  final UnitWords units;
+  final VoidCallback onPlan;
+  final VoidCallback onNotNow;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DialColors colors = DialColors.of(context);
+    final TextStyle small = _small(context);
+    final ExperimentIdea idea = suggestion.idea;
+    final ExperimentWords words = ExperimentWords(idea.metricId, locale);
+    return DialCard(
+      top: top,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  HabitPip(mark: mark),
+                  const SizedBox(width: DialSpace.xs),
+                  Expanded(
+                    child: Text(
+                      '$habit · ${words.name}',
+                      style: DialTypeScale.label.copyWith(color: colors.muted),
+                    ),
+                  ),
+                  const ExcludeSemantics(child: _NewTag()),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                words.suggestionTitle(
+                  habit,
+                  idea.rule,
+                  units,
+                  suggestion.weeks,
+                ),
+                style: DialTypeScale.bodyL.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: DialSpace.xs),
+              Text(
+                ExperimentWords.suggestionDays,
+                style: DialTypeScale.bodyS.copyWith(color: scheme.onSurface),
+              ),
+              const SizedBox(height: DialSpace.xs),
+              Text(
+                words.suggestionLearn(
+                  habit,
+                  idea,
+                  units,
+                  suggestion.weeks,
+                  suggestion.power,
+                ),
+                style: small,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onPlan,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        textStyle: DialTypeScale.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text(ExperimentWords.planIt),
+                    ),
+                  ),
+                  const SizedBox(width: DialSpace.xs),
+                  TextButton(
+                    onPressed: onNotNow,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(88, 44),
+                      foregroundColor: scheme.onSurface,
+                    ),
+                    child: const Text(ExperimentWords.notNow),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Today's line above the dial while a plan runs: the day's rule and how far
 /// along it is. Never on the Mac, which has no plan.
 class ExperimentStrip extends StatelessWidget {
@@ -87,11 +203,13 @@ class ExperimentStrip extends StatelessWidget {
     required this.habit,
     required this.day,
     required this.locale,
+    this.units = const UnitWords(Unit.item),
     this.onTap,
   });
 
   final ExperimentPlan plan;
   final String habit;
+  final UnitWords units;
   final DateTime day;
   final String locale;
   final VoidCallback? onTap;
@@ -105,7 +223,8 @@ class ExperimentStrip extends StatelessWidget {
     final String title = words.stripTitle(
       habit,
       plan.noneOn(day),
-      plan.fromHour,
+      plan.rule,
+      units,
     );
     final String line = words.stripLine(
       habit,
@@ -184,6 +303,7 @@ class ExperimentResultCard extends StatelessWidget {
     required this.habit,
     required this.mark,
     required this.locale,
+    this.units = const UnitWords(Unit.item),
     this.onRunOn,
     this.top = DialSpace.l,
   });
@@ -191,6 +311,7 @@ class ExperimentResultCard extends StatelessWidget {
   final ExperimentPlan plan;
   final ExperimentResult result;
   final String habit;
+  final UnitWords units;
   final HabitMark mark;
   final String locale;
   final VoidCallback? onRunOn;
@@ -236,7 +357,7 @@ class ExperimentResultCard extends StatelessWidget {
                 ),
               ] else ...<Widget>[
                 Text(
-                  words.sentence(habit, result, plan.fromHour),
+                  words.sentence(habit, result, plan.rule, units),
                   style: DialTypeScale.bodyL.copyWith(color: scheme.onSurface),
                 ),
                 const SizedBox(height: DialSpace.s),
@@ -259,16 +380,21 @@ class ExperimentResultCard extends StatelessWidget {
                 ),
                 const SizedBox(height: DialSpace.xs),
                 Text(words.range(interval.low, interval.high), style: small),
+                if (result.looks > 1)
+                  Text(ExperimentWords.stricter(result), style: small),
                 if (result.clear) ...<Widget>[
                   Text(
                     words.basis(result, metricFloors[plan.metricId]?.family),
                     style: small,
                   ),
-                  Text(words.kept(habit, result, plan.fromHour), style: small),
+                  Text(
+                    words.kept(habit, result, plan.rule, units),
+                    style: small,
+                  ),
                   const SizedBox(height: 10),
                   ExperimentDays(days: result.days),
                   const SizedBox(height: 4),
-                  ExperimentLegend(habit: habit),
+                  ExperimentLegend(habit: habit, rule: plan.rule, units: units),
                   const SizedBox(height: 6),
                   Text(words.before(plan), style: small),
                 ] else
@@ -437,9 +563,16 @@ class _DayBoxPainter extends CustomPainter {
 }
 
 class ExperimentLegend extends StatelessWidget {
-  const ExperimentLegend({super.key, required this.habit});
+  const ExperimentLegend({
+    super.key,
+    required this.habit,
+    required this.rule,
+    this.units = const UnitWords(Unit.item),
+  });
 
   final String habit;
+  final ExperimentRule rule;
+  final UnitWords units;
 
   @override
   Widget build(BuildContext context) {
@@ -456,9 +589,12 @@ class ExperimentLegend extends StatelessWidget {
       spacing: 14,
       runSpacing: 2,
       children: <Widget>[
-        item(ExperimentDay.none, ExperimentWords.noneLegend),
+        item(ExperimentDay.none, ExperimentWords.testLegend(rule, units)),
         item(ExperimentDay.usual, ExperimentWords.usualLegend),
-        item(ExperimentDay.missed, ExperimentWords.missedLegend(habit)),
+        item(
+          ExperimentDay.missed,
+          ExperimentWords.missedLegend(habit, rule.kind),
+        ),
       ],
     );
   }

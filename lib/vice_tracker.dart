@@ -676,11 +676,12 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     // A running experiment: its strip on the days it covers and the day
     // before it starts, and the evening shaded on its "none" days.
     final ExperimentPlan? plan = ref.watch(experimentProvider).value?.active;
-    final String? planHabit = plan == null
+    final Vice? planVice = plan == null
         ? null
         : <Vice>[
             ...?allVices,
-          ].where((Vice v) => v.id == plan.habitId).firstOrNull?.name;
+          ].where((Vice v) => v.id == plan.habitId).firstOrNull;
+    final String? planHabit = planVice?.name;
     final bool planShown =
         plan != null &&
         planHabit != null &&
@@ -692,9 +693,14 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             habit: planHabit,
             day: day,
             locale: formatLocale,
+            units: planVice!.units,
             onTap: () => Navigator.of(context).push(
               ExperimentPage.route(
-                ExperimentPage.running(running: plan, habit: planHabit),
+                ExperimentPage.running(
+                  running: plan,
+                  habit: planHabit,
+                  units: planVice.units,
+                ),
               ),
             ),
           )
@@ -719,8 +725,13 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
               showStartNightSheet(context, vice: vice, mark: markOf(vice)),
         ),
     ];
-    final int? shadeFrom = planShown && plan.noneOn(day) == true
-        ? plan.fromHour * 60
+    // A cut-off past midnight falls on the day after; "less" has no hour.
+    final int? shadeFrom =
+        planShown &&
+            plan.noneOn(day) == true &&
+            plan.kind != ExperimentKind.less &&
+            plan.fromMinutes < Duration.minutesPerDay
+        ? plan.fromMinutes
         : null;
 
     // Between the header and the Trends strip, in either layout.

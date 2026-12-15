@@ -1,7 +1,9 @@
-// Renders the self-experiment's parts in the light theme to PNGs, to set
-// beside docs/pitch/round-17/self-experiments/optionC.html: the button under a
-// finding, the plan screen, Today's strip over a shaded dial, a clear result
-// and a "can't tell" one (docs/pitch/round-18/built/self-experiments/):
+// Renders the self-experiment's parts under Paper (light) and Terminal to
+// PNGs, to set beside docs/pitch/round-17/self-experiments/optionC.html: the
+// button under a finding, the suggestion at the top of Insights, the plan
+// screen for each kind, Today's strip over a shaded dial and the running
+// plan, a clear result and a "can't tell" one, and results run on
+// (docs/pitch/round-18/built/self-experiments/):
 //   flutter test test/experiment_render_test.dart --dart-define=RENDER_DIR=<dir>
 @Tags(<String>['render'])
 library;
@@ -17,8 +19,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/unit.dart';
 import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
+import 'package:tracker/design/skins/themes/terminal.dart';
+import 'package:tracker/insights/experiment_copy.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/experiment_page.dart';
 import 'package:tracker/insights/experiment.dart';
@@ -50,18 +55,65 @@ final HabitFinding _wine = HabitFinding(
   pValue: 0.001,
 );
 
+const UnitWords _cups = UnitWords(Unit.drink, 'cups', 'cup');
+
+// A finding on Coffee: less deep sleep after days it runs past 14:00.
+const HabitFinding _coffeeLink = HabitFinding(
+  habitId: 'coffee',
+  metricId: 'sleepDeep',
+  lagDays: 1,
+  usableDays: 34,
+  exposedDays: 17,
+  raw: null,
+  kind: InsightKind.lastUseLine,
+  cut: 14 * 60,
+  effect: -15,
+  interval: stats.Interval(-27, -3),
+  standardized: -0.5,
+  pValue: 0.004,
+);
+
+ExperimentIdea _coffee(ExperimentKind kind) => ExperimentIdea(
+  habitId: 'coffee',
+  metricId: 'sleepDeep',
+  lagDays: 1,
+  kind: kind,
+  fromMinutes: 14 * 60,
+  limit: kind == ExperimentKind.less ? 2 : null,
+  effect: -15,
+  low: -27,
+  high: -3,
+  share: 0.6,
+  shrink: 0.7,
+  source: _coffeeLink,
+);
+
+// [f] as a "none from 18:00" plan, its estimate as it stands.
+ExperimentIdea _ideaOf(HabitFinding f) => ExperimentIdea(
+  habitId: f.habitId,
+  metricId: f.metricId,
+  lagDays: f.lagDays,
+  kind: ExperimentKind.none,
+  effect: f.effect,
+  low: f.interval.low,
+  high: f.interval.high,
+  source: f,
+);
+
 ExperimentPlan _plan(String metric, {int seed = 3}) => ExperimentPlan.start(
-  HabitFinding(
-    habitId: 'wine',
-    metricId: metric,
-    lagDays: 1,
-    usableDays: 212,
-    exposedDays: 61,
-    raw: null,
-    effect: -14,
-    interval: const stats.Interval(-22, -6),
-    standardized: -0.5,
-    pValue: 0.001,
+  _ideaOf(
+    HabitFinding(
+      habitId: 'wine',
+      metricId: metric,
+      lagDays: 1,
+      usableDays: 212,
+      exposedDays: 61,
+      raw: null,
+      effect: -14,
+      interval: const stats.Interval(-22, -6),
+      standardized: -0.5,
+      pValue: 0.001,
+    ),
   ),
   today: addDays(_today, -50),
   weeks: 6,
@@ -80,10 +132,10 @@ ExperimentResult _result(ExperimentPlan plan, double effect, int seed) {
         if (i != 5 && i != 30)
           addDays(d.day, 1): 60 + 16 * normal() + (d.none ? effect : 0),
     },
-    uses: <DateTime>[
+    uses: <ExperimentUse>[
       for (final ({DateTime day, bool none}) d
           in days.where((d) => d.none).skip(4).take(3))
-        d.day.add(const Duration(hours: 20)),
+        (at: d.day.add(const Duration(hours: 20)), amount: 4),
     ],
   );
 }
@@ -100,12 +152,20 @@ Future<void> _shoot(
   await File('$_dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
 });
 
+typedef _Look = ({String name, ThemeData theme});
+
+final List<_Look> _looks = <_Look>[
+  (name: 'paper', theme: appTheme(Brightness.light)),
+  (name: 'terminal', theme: appTheme(Brightness.dark, terminalTheme)),
+];
+
 void main() {
   setUpAll(loadRenderFonts);
 
   Future<GlobalKey> pump(
     WidgetTester tester,
     Widget home, {
+    required ThemeData theme,
     double height = 844,
   }) async {
     debugDisableShadows = false;
@@ -119,12 +179,13 @@ void main() {
         overrides: <Override>[
           todayProvider.overrideWith(() => FixedToday(_today)),
           experimentSpreadProvider.overrideWith((Ref ref, String _) => 16),
+          experimentCoverageProvider.overrideWith((Ref ref, String _) => 0.9),
         ],
         child: RepaintBoundary(
           key: frame,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: appTheme(Brightness.light),
+            theme: theme,
             home: home,
           ),
         ),
@@ -143,98 +204,208 @@ void main() {
     ),
   );
 
-  testWidgets('finding card button', (WidgetTester tester) async {
-    final GlobalKey frame = await pump(
-      tester,
-      page(<Widget>[
-        DialCard(
-          top: 0,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-              child: ExperimentButton(onPressed: () {}),
+  for (final _Look look in _looks) {
+    final String n = look.name;
+    final ThemeData theme = look.theme;
+
+    testWidgets('$n: finding card button', (WidgetTester tester) async {
+      final GlobalKey frame = await pump(
+        tester,
+        theme: theme,
+        page(<Widget>[
+          DialCard(
+            top: 0,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                child: ExperimentButton(onPressed: () {}),
+              ),
+            ],
+          ),
+        ]),
+        height: 300,
+      );
+      await _shoot(tester, frame, 'experiment-button-$n');
+      debugDisableShadows = true;
+    }, skip: _dir.isEmpty);
+
+    testWidgets('$n: Insights suggestion', (WidgetTester tester) async {
+      final GlobalKey frame = await pump(
+        tester,
+        theme: theme,
+        page(<Widget>[
+          const CardSectionLabel(ExperimentWords.suggestionHeading),
+          ExperimentSuggestionCard(
+            suggestion: (
+              idea: _coffee(ExperimentKind.cutoff),
+              weeks: 8,
+              power: 0.52,
             ),
-          ],
-        ),
-      ]),
-      height: 300,
-    );
-    await _shoot(tester, frame, 'experiment-button-light');
-    debugDisableShadows = true;
-  }, skip: _dir.isEmpty);
+            habit: 'Coffee',
+            units: _cups,
+            mark: const HabitMark(2),
+            locale: 'en',
+            onPlan: () {},
+            onNotNow: () {},
+          ),
+        ]),
+        height: 480,
+      );
+      await _shoot(tester, frame, 'experiment-suggestion-$n');
+      debugDisableShadows = true;
+    }, skip: _dir.isEmpty);
 
-  testWidgets('plan screen', (WidgetTester tester) async {
-    final GlobalKey frame = await pump(
-      tester,
-      ExperimentPage.plan(finding: _wine, habit: 'Wine'),
-      height: 1100,
-    );
-    await _shoot(tester, frame, 'experiment-plan-light');
-    debugDisableShadows = true;
-  }, skip: _dir.isEmpty);
-
-  testWidgets('Today strip and shaded dial', (WidgetTester tester) async {
-    final ExperimentPlan plan = ExperimentPlan.start(
-      _wine,
-      today: addDays(_today, -9),
-      weeks: 6,
-      seed: 1,
-    );
-    DateTime day = _today;
-    while (plan.noneOn(day) != true) {
-      day = addDays(day, 1);
+    for (final (String kind, ExperimentIdea idea, String habit)
+        in <(String, ExperimentIdea, String)>[
+          ('none', _ideaOf(_wine), 'Wine'),
+          ('cutoff', _coffee(ExperimentKind.cutoff), 'Coffee'),
+          ('less', _coffee(ExperimentKind.less), 'Coffee'),
+        ]) {
+      testWidgets('$n: plan screen, $kind', (WidgetTester tester) async {
+        final GlobalKey frame = await pump(
+          tester,
+          theme: theme,
+          ExperimentPage.plan(idea: idea, habit: habit, units: _cups),
+          height: 1150,
+        );
+        await _shoot(tester, frame, 'experiment-plan-$kind-$n');
+        debugDisableShadows = true;
+      }, skip: _dir.isEmpty);
     }
-    final GlobalKey frame = await pump(
-      tester,
-      page(<Widget>[
-        ExperimentStrip(plan: plan, habit: 'Wine', day: day, locale: 'en'),
-        Center(
-          child: SizedBox.square(
-            dimension: DialSize.dialDiameter,
-            child: DayDial(
-              day: day,
-              today: day,
-              entries: const <DialEntry>[],
-              semanticsLabel: 'Today',
-              shadeFromMinute: plan.fromHour * 60,
+
+    testWidgets('$n: running, Today strip and shaded dial', (
+      WidgetTester tester,
+    ) async {
+      final ExperimentPlan plan = ExperimentPlan.start(
+        _coffee(ExperimentKind.cutoff),
+        today: addDays(_today, -9),
+        weeks: 8,
+        seed: 1,
+      ).copyWith(notifyMinutes: () => 8 * 60);
+      DateTime day = _today;
+      while (plan.noneOn(day) != true) {
+        day = addDays(day, 1);
+      }
+      final GlobalKey frame = await pump(
+        tester,
+        theme: theme,
+        page(<Widget>[
+          ExperimentStrip(
+            plan: plan,
+            habit: 'Coffee',
+            day: day,
+            locale: 'en',
+            units: _cups,
+          ),
+          Center(
+            child: SizedBox.square(
+              dimension: DialSize.dialDiameter,
+              child: DayDial(
+                day: day,
+                today: day,
+                entries: const <DialEntry>[],
+                semanticsLabel: 'Today',
+                shadeFromMinute: plan.fromMinutes,
+              ),
             ),
           ),
-        ),
-      ]),
-      height: 600,
-    );
-    await _shoot(tester, frame, 'experiment-today-light');
-    debugDisableShadows = true;
-  }, skip: _dir.isEmpty);
+        ]),
+        height: 600,
+      );
+      await _shoot(tester, frame, 'experiment-today-cutoff-$n');
+      final GlobalKey running = await pump(
+        tester,
+        theme: theme,
+        ExperimentPage.running(running: plan, habit: 'Coffee', units: _cups),
+        height: 900,
+      );
+      await _shoot(tester, running, 'experiment-running-cutoff-$n');
+      debugDisableShadows = true;
+    }, skip: _dir.isEmpty);
 
-  testWidgets('result cards', (WidgetTester tester) async {
-    final ExperimentPlan clear = _plan('sleepDeep');
-    final ExperimentPlan unclear = _plan('sleepAsleep', seed: 9);
-    final GlobalKey frame = await pump(
-      tester,
-      page(<Widget>[
-        const CardSectionLabel('Your experiment'),
-        ExperimentResultCard(
-          plan: clear,
-          result: _result(clear, 20, 4),
-          habit: 'Wine',
-          mark: const HabitMark(1),
-          locale: 'en',
-          top: 0,
-        ),
-        ExperimentResultCard(
-          plan: unclear,
-          result: _result(unclear, 0, 5),
-          habit: 'Coffee',
-          mark: const HabitMark(0),
-          locale: 'en',
-          top: DialSpace.xs,
-          onRunOn: () {},
-        ),
-      ]),
-      height: 900,
-    );
-    await _shoot(tester, frame, 'experiment-results-light');
-    debugDisableShadows = true;
-  }, skip: _dir.isEmpty);
+    testWidgets('$n: result cards', (WidgetTester tester) async {
+      final ExperimentPlan clear = _plan('sleepDeep');
+      final ExperimentPlan less = ExperimentPlan.start(
+        _coffee(ExperimentKind.less),
+        today: addDays(_today, -50),
+        weeks: 6,
+        seed: 9,
+      );
+      final GlobalKey frame = await pump(
+        tester,
+        theme: theme,
+        page(<Widget>[
+          const CardSectionLabel('Your experiment'),
+          ExperimentResultCard(
+            plan: clear,
+            result: _result(clear, 20, 4),
+            habit: 'Wine',
+            mark: const HabitMark(1),
+            locale: 'en',
+            top: 0,
+          ),
+          ExperimentResultCard(
+            plan: less,
+            result: _result(less, 18, 5),
+            habit: 'Coffee',
+            units: _cups,
+            mark: const HabitMark(2),
+            locale: 'en',
+            top: DialSpace.xs,
+          ),
+          ExperimentResultCard(
+            plan: _plan('sleepAsleep', seed: 9),
+            result: _result(_plan('sleepAsleep', seed: 9), 0, 5),
+            habit: 'Coffee',
+            mark: const HabitMark(0),
+            locale: 'en',
+            top: DialSpace.xs,
+            onRunOn: () {},
+          ),
+        ]),
+        height: 1300,
+      );
+      await _shoot(tester, frame, 'experiment-results-$n');
+      debugDisableShadows = true;
+    }, skip: _dir.isEmpty);
+
+    testWidgets('$n: run-on results', (WidgetTester tester) async {
+      final ExperimentPlan once = _plan(
+        'sleepDeep',
+        seed: 11,
+      ).extended(experimentExtendWeeks, today: addDays(_today, 43));
+      final ExperimentPlan twice = once.extended(
+        experimentExtendWeeks,
+        today: once.lastOutcomeDay,
+      );
+      final GlobalKey frame = await pump(
+        tester,
+        theme: theme,
+        page(<Widget>[
+          const CardSectionLabel('Your experiment'),
+          ExperimentResultCard(
+            plan: once,
+            result: _result(once, 4, 6),
+            habit: 'Wine',
+            mark: const HabitMark(1),
+            locale: 'en',
+            top: 0,
+            onRunOn: once.canRunOn ? () {} : null,
+          ),
+          ExperimentResultCard(
+            plan: twice,
+            result: _result(twice, 16, 7),
+            habit: 'Wine',
+            mark: const HabitMark(1),
+            locale: 'en',
+            top: DialSpace.xs,
+            onRunOn: twice.canRunOn ? () {} : null,
+          ),
+        ]),
+        height: 1000,
+      );
+      await _shoot(tester, frame, 'experiment-runon-$n');
+      debugDisableShadows = true;
+    }, skip: _dir.isEmpty);
+  }
 }
