@@ -32,6 +32,7 @@ import 'package:tracker/widgets/time_dial.dart';
 
 import 'fake_writes.dart';
 import 'fakes.dart';
+import 'render_theme.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 final DateTime _now = DateTime(2026, 11, 5, 21, 10);
@@ -130,14 +131,13 @@ void main() {
                 child: MaterialApp(
                   navigatorKey: navigator,
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, renderTheme),
+                  darkTheme: appTheme(Brightness.dark, renderTheme),
                   // The mock-up's clock is 24-hour.
                   builder: (BuildContext context, Widget? child) => MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(alwaysUse24HourFormat: true),
-                    child: child!,
+                    data: MediaQuery.of(context)
+                        .copyWith(alwaysUse24HourFormat: true),
+                    child: renderSkinned(context, child),
                   ),
                   home: const Scaffold(),
                 ),
@@ -177,9 +177,8 @@ void main() {
             final ByteData? png = await image.toByteData(
               format: ui.ImageByteFormat.png,
             );
-            await File(
-              '$_dir/app-amount-sheet-$name-${brightness.name}.png',
-            ).writeAsBytes(png!.buffer.asUint8List());
+            await File('$_dir/app-amount-sheet-$name-${brightness.name}.png')
+                .writeAsBytes(png!.buffer.asUint8List());
           });
           debugDisableShadows = true;
         });

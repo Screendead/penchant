@@ -94,13 +94,11 @@ class _World {
     await alone();
     final MadeInvite m = await service.invite(household!, uid: 'alice');
     await service.join(uid: 'bob', journalKey: _bob, invite: m.invite);
-    household =
-        await service.resolve(
-              await remote.householdsOnce('alice'),
-              uid: 'alice',
-              journalKey: _alice,
-            )
-            as HouseholdOpen;
+    household = await service.resolve(
+      await remote.householdsOnce('alice'),
+      uid: 'alice',
+      journalKey: _alice,
+    ) as HouseholdOpen;
   }
 
   List<Override> overrides() => <Override>[

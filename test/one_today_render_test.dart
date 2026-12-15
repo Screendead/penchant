@@ -997,9 +997,8 @@ void main() {
                   darkTheme: appTheme(Brightness.dark, _theme),
                   onGenerateRoute: generateRoute,
                   builder: (BuildContext context, Widget? child) => MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(alwaysUse24HourFormat: true),
+                    data: MediaQuery.of(context)
+                        .copyWith(alwaysUse24HourFormat: true),
                     child: _skin.isEmpty ? child! : SkinHost(child: child!),
                   ),
                   home: const Homepage(),

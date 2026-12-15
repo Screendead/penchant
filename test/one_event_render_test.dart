@@ -53,6 +53,7 @@ import 'fake_writes.dart';
 import 'fakes.dart';
 import 'one_event_fixtures.dart';
 import 'render_fonts.dart';
+import 'render_theme.dart';
 import 'train_food_ui_fixtures.dart' show foodOverrides;
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
@@ -459,13 +460,12 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, renderTheme),
+                  darkTheme: appTheme(Brightness.dark, renderTheme),
                   builder: (BuildContext context, Widget? child) => MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(alwaysUse24HourFormat: true),
-                    child: child!,
+                    data: MediaQuery.of(context)
+                        .copyWith(alwaysUse24HourFormat: true),
+                    child: renderSkinned(context, child),
                   ),
                   home: scene.home,
                 ),
@@ -487,9 +487,8 @@ void main() {
             format: ui.ImageByteFormat.png,
           );
           await Directory(_dir).create(recursive: true);
-          await File(
-            '$_dir/$name-$look.png',
-          ).writeAsBytes(png!.buffer.asUint8List());
+          await File('$_dir/$name-$look.png')
+              .writeAsBytes(png!.buffer.asUint8List());
         });
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 10));

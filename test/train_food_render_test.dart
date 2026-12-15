@@ -34,6 +34,7 @@ import 'package:tracker/train/food/ui/food_page.dart';
 import 'package:tracker/train/home/train_shell.dart';
 
 import 'render_fonts.dart';
+import 'render_theme.dart';
 import 'train_food_ui_fixtures.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
@@ -303,8 +304,9 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, renderTheme),
+                  darkTheme: appTheme(Brightness.dark, renderTheme),
+                  builder: renderSkinned,
                   home: s.home,
                 ),
               ),
@@ -326,9 +328,8 @@ void main() {
             format: ui.ImageByteFormat.png,
           );
           await Directory(_dir).create(recursive: true);
-          await File(
-            '$_dir/food-${scene.key}-$look.png',
-          ).writeAsBytes(png!.buffer.asUint8List());
+          await File('$_dir/food-${scene.key}-$look.png')
+              .writeAsBytes(png!.buffer.asUint8List());
         });
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 10));

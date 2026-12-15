@@ -16,6 +16,7 @@ import 'package:tracker/design/app_theme.dart';
 import 'package:tracker/weekly_review_page.dart';
 
 import 'render_fonts.dart';
+import 'render_theme.dart';
 import 'weekly_review_fixture.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
@@ -45,8 +46,9 @@ void main() {
               key: frame,
               child: MaterialApp(
                 debugShowCheckedModeBanner: false,
-                theme: appTheme(Brightness.light),
-                darkTheme: appTheme(Brightness.dark),
+                theme: appTheme(Brightness.light, renderTheme),
+                darkTheme: appTheme(Brightness.dark, renderTheme),
+                builder: renderSkinned,
                 home: const WeeklyReviewPage(),
               ),
             ),
@@ -69,9 +71,8 @@ void main() {
           final ByteData? png = await image.toByteData(
             format: ui.ImageByteFormat.png,
           );
-          await File(
-            '$_dir/weekly-review-$scene-${brightness.name}.png',
-          ).writeAsBytes(png!.buffer.asUint8List());
+          await File('$_dir/weekly-review-$scene-${brightness.name}.png')
+              .writeAsBytes(png!.buffer.asUint8List());
         });
         debugDisableShadows = true;
       }, skip: _dir.isEmpty);

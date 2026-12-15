@@ -42,6 +42,7 @@ import 'package:tracker/train/model.dart';
 
 import 'fake_sealer.dart';
 import 'fakes.dart';
+import 'render_theme.dart';
 import 'insights_harness.dart' show FixedToday;
 import 'render_fonts.dart';
 
@@ -227,8 +228,9 @@ void main() {
                 key: frame,
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: appTheme(Brightness.light),
-                  darkTheme: appTheme(Brightness.dark),
+                  theme: appTheme(Brightness.light, renderTheme),
+                  darkTheme: appTheme(Brightness.dark, renderTheme),
+                  builder: renderSkinned,
                   home: scene.value.build(),
                 ),
               ),

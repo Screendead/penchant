@@ -219,12 +219,11 @@ final int _firstWork = _stepWhere(
 // Start, then through the warm-up to the first set, the Watch reading.
 Future<void> _toFirstSet(_Stage s) async {
   await s.start();
-  final Duration warmUp = playerSteps(_strength).take(_firstSet).fold(
-    Duration.zero,
-    (Duration a, PlayerStep p) {
-      return a + (p.duration ?? Duration.zero) + SessionRun.leadIn;
-    },
-  );
+  final Duration warmUp = playerSteps(_strength)
+      .take(_firstSet)
+      .fold(Duration.zero, (Duration a, PlayerStep p) {
+        return a + (p.duration ?? Duration.zero) + SessionRun.leadIn;
+      });
   await s.run(warmUp.inSeconds + 2, bpm: _climb(92, 118));
 }
 
@@ -232,12 +231,11 @@ Future<void> _toFirstSet(_Stage s) async {
 // heart rate climbing to [to].
 Future<void> _toWork(_Stage s, {int into = 80, int to = 164}) async {
   await s.start();
-  final Duration before = playerSteps(_intervals).take(_firstWork).fold(
-    Duration.zero,
-    (Duration a, PlayerStep p) {
-      return a + (p.duration ?? Duration.zero) + SessionRun.leadIn;
-    },
-  );
+  final Duration before = playerSteps(_intervals)
+      .take(_firstWork)
+      .fold(Duration.zero, (Duration a, PlayerStep p) {
+        return a + (p.duration ?? Duration.zero) + SessionRun.leadIn;
+      });
   final int warm = before.inSeconds;
   await s.run(warm, bpm: _climb(96, 128, over: warm));
   await s.run(
@@ -569,9 +567,8 @@ void main() {
             format: ui.ImageByteFormat.png,
           );
           await Directory(_dir).create(recursive: true);
-          await File(
-            '$_dir/player-${scene.name}-$look.png',
-          ).writeAsBytes(png!.buffer.asUint8List());
+          await File('$_dir/player-${scene.name}-$look.png')
+              .writeAsBytes(png!.buffer.asUint8List());
         });
         // Past the wait for the server, so no timer outlives the page.
         await tester.pump(const Duration(seconds: 3));
@@ -605,9 +602,8 @@ void main() {
       final ByteData? png = await image.toByteData(
         format: ui.ImageByteFormat.png,
       );
-      await File(
-        '${out.path}/${(n++).toString().padLeft(3, '0')}.png',
-      ).writeAsBytes(png!.buffer.asUint8List());
+      await File('${out.path}/${(n++).toString().padLeft(3, '0')}.png')
+          .writeAsBytes(png!.buffer.asUint8List());
     });
     Future<void> frames(int count) async {
       for (int i = 0; i < count; i++) {
