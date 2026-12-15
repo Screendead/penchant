@@ -253,14 +253,31 @@ final experimentAdherenceProvider = Provider.autoDispose<double>((ref) {
   ]);
 });
 
-/// The plan that would test [finding] from the person's own days, its
-/// estimate shrunk for the report's selection; null while anything loads or
-/// when none would.
-ExperimentIdea? experimentIdeaOf(WidgetRef ref, HabitFinding finding) {
+/// What [finding]'s card offers: the plan that would test it from the
+/// person's own days, its estimate shrunk for the report's selection, or the
+/// first gate that stops one ([ExperimentBlock]); null while anything it
+/// needs loads. [withRecovery]: the card shows it with its recovery.
+ExperimentOffer? experimentCardOffer(
+  WidgetRef ref,
+  HabitFinding finding, {
+  required bool withRecovery,
+}) {
+  final bool hasKey = ref.watch(experimentFileProvider) != null;
+  final ExperimentStore? store = ref.watch(experimentProvider).value;
+  if (experimentCardBlock(
+        finding,
+        withRecovery: withRecovery,
+        hasKey: hasKey,
+        running: store?.active != null,
+      )
+      case final ExperimentBlock block) {
+    return (idea: null, block: block);
+  }
+  if (store == null) return null;
   final DailyHabitSeries? habits = ref.watch(experimentHabitsProvider);
   final InsightsResult? result = ref.watch(insightsProvider).value?.result;
   if (habits == null || result is! InsightsComputed) return null;
-  return experimentIdea(
+  return experimentOffer(
     finding,
     habits,
     today: ref.watch(todayProvider),
@@ -270,53 +287,56 @@ ExperimentIdea? experimentIdeaOf(WidgetRef ref, HabitFinding finding) {
   );
 }
 
-/// The one experiment Insights suggests: the most telling of the plans the
-/// findings shown could be tested by ([experimentIdeas],
-/// [rankExperimentIdeas]) not put off; null while one runs, the plan cannot
-/// be kept sealed, anything loads, or none would settle enough.
+/// What the top of Insights says about experiments: the most telling of the
+/// plans the findings shown could be tested by ([experimentOffers],
+/// [experimentOutlook]) not put off, or why there is none, with the counts;
+/// null while anything loads.
+final experimentOutlookProvider = Provider.autoDispose<ExperimentOutlook?>((
+  ref,
+) {
+  final ExperimentStore? store = ref.watch(experimentProvider).value;
+  if (store == null) return null;
+  final InsightsView? view = ref.watch(insightsProvider).value;
+  final InsightsResult? result = view?.result;
+  final HealthState? health = view?.health;
+  if (result is! InsightsComputed || health is! HealthReady) return null;
+  final DailyHabitSeries? habits = ref.watch(experimentHabitsProvider);
+  final List<Vice>? vices = ref.watch(viceListProvider).value;
+  if (habits == null || vices == null) return null;
+  // A legacy entry's habit that is gone, or one archived, is never
+  // suggested.
+  final Set<String> live = <String>{
+    for (final Vice v in vices)
+      if (!v.archived) v.id,
+  };
+  final DateTime today = startOfDay(ref.watch(todayProvider));
+  final Map<String, Map<DateTime, double>> outcomes =
+      <String, Map<DateTime, double>>{};
+  Map<DateTime, double> of(String metricId) => outcomes.putIfAbsent(
+    metricId,
+    () => experimentOutcomes(health.values, metricId),
+  );
+  return experimentOutlook(
+    experimentOffers(
+      result.report,
+      habits,
+      today: today,
+      live: live,
+      adherence: ref.watch(experimentAdherenceProvider),
+    ),
+    hasKey: ref.watch(experimentFileProvider) != null,
+    store: store,
+    today: today,
+    spreadOf: (String metricId) => experimentSpread(of(metricId), today),
+    coverageOf: (String metricId) => experimentCoverage(of(metricId), today),
+    floors: result.report.floors,
+  );
+});
+
+/// The one experiment Insights suggests ([experimentOutlookProvider]); null
+/// while one runs, the plan cannot be kept sealed, anything loads, or none
+/// would settle enough.
 final experimentSuggestionProvider =
-    Provider.autoDispose<ExperimentSuggestion?>((ref) {
-      final ExperimentStore? store = ref.watch(experimentProvider).value;
-      if (store == null ||
-          store.active != null ||
-          ref.watch(experimentFileProvider) == null) {
-        return null;
-      }
-      final InsightsView? view = ref.watch(insightsProvider).value;
-      final InsightsResult? result = view?.result;
-      final HealthState? health = view?.health;
-      if (result is! InsightsComputed || health is! HealthReady) return null;
-      final DailyHabitSeries? habits = ref.watch(experimentHabitsProvider);
-      final List<Vice>? vices = ref.watch(viceListProvider).value;
-      if (habits == null || vices == null) return null;
-      // A legacy entry's habit that is gone, or one archived, is never
-      // suggested.
-      final Set<String> live = <String>{
-        for (final Vice v in vices)
-          if (!v.archived) v.id,
-      };
-      final DateTime today = startOfDay(ref.watch(todayProvider));
-      final Map<String, Map<DateTime, double>> outcomes =
-          <String, Map<DateTime, double>>{};
-      Map<DateTime, double> of(String metricId) => outcomes.putIfAbsent(
-        metricId,
-        () => experimentOutcomes(health.values, metricId),
-      );
-      final List<ExperimentSuggestion> ranked = rankExperimentIdeas(
-        <ExperimentIdea>[
-          for (final ExperimentIdea idea in experimentIdeas(
-            result.report,
-            habits,
-            today: today,
-            live: live,
-            adherence: ref.watch(experimentAdherenceProvider),
-          ))
-            if (!store.putOff(idea.key, today)) idea,
-        ],
-        spreadOf: (String metricId) => experimentSpread(of(metricId), today),
-        coverageOf: (String metricId) =>
-            experimentCoverage(of(metricId), today),
-        floors: result.report.floors,
-      );
-      return ranked.firstOrNull;
-    });
+    Provider.autoDispose<ExperimentSuggestion?>(
+      (ref) => ref.watch(experimentOutlookProvider)?.suggestion,
+    );

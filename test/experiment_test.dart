@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_copy.dart';
+import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/what_follows.dart';
 
@@ -290,6 +291,17 @@ void main() {
       }
     });
 
+    test('12 and 16 weeks run on under levels stricter than the first', () {
+      for (final int weeks in <int>[12, 16]) {
+        final ExperimentPlan plan = runOn(_plan(weeks: weeks), 2);
+        expect(plan.lookDays, <int>[weeks * 7, weeks * 7 + 28, weeks * 7 + 56]);
+        final List<double> levels = experimentLevels(plan.lookDays);
+        expect(levels.first, experimentLevel);
+        expect(levels[1], greaterThan(experimentLevel));
+        expect(levels[2], greaterThan(experimentLevel));
+      }
+    });
+
     test('no effect: clear at some look at most 5% of the time', () {
       final Random random = Random(2026);
       const int runs = 6000;
@@ -374,6 +386,30 @@ void main() {
     });
   });
 
+  group('step count', () {
+    test('a plan and its result read in steps', () {
+      final ExperimentWords words = ExperimentWords('stepCount', 'en');
+      expect(words.plusMinus(1234.4), '±1,234');
+      expect(
+        words.spreadNote(spread: 3000, finding: 1200, weeks: 6),
+        allOf(
+          contains('in steps either way'),
+          contains('(3,000 steps)'),
+          contains('expect about 1,200 steps more after a test day'),
+        ),
+      );
+      expect(words.range(-2000, -400), 'Range: 400 to 2,000 steps fewer');
+      expect(
+        words.range(-400, 900),
+        'Range: 400 steps fewer to 900 steps more',
+      );
+      expect(
+        underFloor('stepCount', const <String, double>{}),
+        'under 500 steps a day',
+      );
+    });
+  });
+
   group('notifications', () {
     test('a week ahead, never naming the habit, none when off', () {
       final ExperimentPlan plan = _plan().copyWith(
@@ -397,6 +433,28 @@ void main() {
         );
       }
       expect(experimentNotices(_plan(), DateTime(2026, 11, 21)), isEmpty);
+    });
+
+    test('a 16-week plan is topped up a week ahead, as a short one', () {
+      final ExperimentPlan plan = _plan(
+        weeks: 16,
+      ).copyWith(notifyMinutes: () => 17 * 60 + 30);
+      final DateTime now = addDays(
+        plan.start,
+        99,
+      ).add(const Duration(hours: 18));
+      final List<ExperimentNotice> notices = experimentNotices(plan, now);
+      expect(notices, hasLength(experimentNoticesAhead));
+      expect(notices.first.title, 'Experiment, day 101 of 112');
+      expect(notices.first.id, experimentNoticeBase + 100);
+      expect(
+        experimentNotices(plan, addDays(plan.end, -2)).map((n) => n.title),
+        <String>[
+          'Experiment, day 110 of 112',
+          'Experiment, day 111 of 112',
+          'Experiment, day 112 of 112',
+        ],
+      );
     });
   });
 

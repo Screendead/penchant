@@ -919,7 +919,8 @@ HabitRefusal _tooSmall(HabitFinding f) => HabitRefusal(
 );
 
 /// Whether [metricId] can be the measure of a self-experiment: a sleep,
-/// heart or activity outcome shown in numbers.
+/// heart or activity outcome shown in numbers, each with a unit a plan's
+/// range is stated in.
 bool experimentMeasure(String metricId) {
   const Set<MetricFamily> testable = <MetricFamily>{
     MetricFamily.sleep,
@@ -928,7 +929,7 @@ bool experimentMeasure(String metricId) {
   };
   if (!testable.contains(metricFloors[metricId]?.family)) return false;
   final MetricCopy? copy = metricCopy(metricId);
-  return copy != null && !copy.inWords && copy.unit.isNotEmpty;
+  return copy != null && !copy.inWords;
 }
 
 /// The findings of [judged] (after the false-discovery step) the page
@@ -1261,6 +1262,9 @@ HabitRefusal _mostTelling(List<HabitRefusal> refusals) {
 
 enum DirectionWords {
   moreLess,
+
+  /// "more", "fewer": a count in its own unit ("1,200 steps fewer").
+  moreFewer,
   higherLower,
 
   /// "more pleasant", "less pleasant"; amounts and levels in words, never
@@ -1295,6 +1299,7 @@ class MetricCopy {
 
   String direction(double effect) => switch (_words) {
     DirectionWords.moreLess => effect < 0 ? 'less' : 'more',
+    DirectionWords.moreFewer => effect < 0 ? 'fewer' : 'more',
     DirectionWords.higherLower => effect < 0 ? 'lower' : 'higher',
     DirectionWords.pleasantness =>
       effect < 0 ? 'less pleasant' : 'more pleasant',
@@ -1338,7 +1343,12 @@ MetricCopy? metricCopy(String metricId) => switch (metricId) {
     unit: '°C',
     decimals: 2,
   ),
-  'stepCount' => const MetricCopy('step count', night: false),
+  'stepCount' => const MetricCopy(
+    'step count',
+    night: false,
+    unit: 'steps',
+    words: DirectionWords.moreFewer,
+  ),
   'sleepingHeartRate' => const MetricCopy(
     'heart rate while asleep',
     night: true,
@@ -1918,7 +1928,7 @@ String _useRefusal(
         'bedtime',
 };
 
-// "under 22 min a night of REM sleep", "under 500 a day of step count". A
+// "under 22 min a night of REM sleep", "under 500 steps a day". A
 // person's floor (21.4 min, 0.35 ms) is rounded up at the digits shown, so
 // "under" stays true of every refused finding and never reads "under 0".
 String _underFloor(HabitRefusal refusal, Map<String, double> floors) =>
@@ -1946,5 +1956,6 @@ String underFloor(String metricId, Map<String, double> floors) {
     MetricFamily.reminders => ' a day',
     _ => '',
   };
-  return 'under $floor$unit$per of ${copy.name}';
+  final String of = metricId == 'stepCount' ? '' : ' of ${copy.name}';
+  return 'under $floor$unit$per$of';
 }
