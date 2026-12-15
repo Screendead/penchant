@@ -196,7 +196,7 @@ class _RecordNewActivityDialogState
     }
 
     final String written = activityID;
-    askMoodAfterLog(ref, activityID: written);
+    askMoodAfterLog(ref, activityID: written, viceID: vice.id);
     final NavigatorState navigator = Navigator.of(context)..pop();
     // Read on this device, so it is there at once or not worth waiting for.
     final CoachHas? coachHas = await event.coachHas.timeout(

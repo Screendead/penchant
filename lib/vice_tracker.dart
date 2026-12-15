@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -466,27 +465,14 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     if (ref.read(pendingMoodPromptProvider) == null) {
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final MoodWheelOpener? open = ref.read(moodWheelOpenerProvider);
-      if (!mounted ||
-          open == null ||
-          ref.read(pendingMoodPromptProvider) == null ||
-          ref.read(userProvider).value == null ||
-          !ref.read(trackerWritesProvider).canCreate) {
-        return;
-      }
-      final PendingMoodPrompt pending = ref.read(
-        pendingMoodPromptProvider.notifier,
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        openPendingMoodPrompt(
+          context,
+          ProviderScope.containerOf(context, listen: false),
+        ),
       );
-      final MoodPromptLedger ledger = ref.read(moodPromptLedgerProvider);
-      final MoodPromptRequest request = pending.take()!;
-      try {
-        await open(context, request);
-      } finally {
-        pending.closed(request.id);
-        await ledger.close(request.id, clock.now());
-        if (mounted) _sweepMoodPrompts();
-      }
     });
   }
 

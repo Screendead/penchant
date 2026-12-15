@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/data/day.dart';
 import 'package:tracker/data/mood.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/mood/mood_preview.dart';
@@ -107,6 +108,7 @@ class MoodPromptRequest {
     required this.promptedAt,
     required this.odds,
     this.activityID,
+    this.viceID,
   });
 
   final String id;
@@ -114,8 +116,10 @@ class MoodPromptRequest {
   final DateTime promptedAt;
   final double odds;
 
-  /// The habit entry an [MoodPromptKind.entry] prompt followed.
+  /// The habit entry an [MoodPromptKind.entry] prompt followed, and its
+  /// habit.
   final String? activityID;
+  final String? viceID;
 
   MoodVia get via =>
       kind == MoodPromptKind.checkIn ? MoodVia.checkIn : MoodVia.wheel;
@@ -184,6 +188,10 @@ class PendingMoodPrompt extends Notifier<MoodPromptRequest?> {
 
   void closed(String id) => _open.remove(id);
 }
+
+/// A check-in's mood prompt can be answered until the end of its day: late
+/// answers count, as the check-in's own do, and the log keeps its own time.
+DateTime checkInMoodUntil(DateTime at) => addDays(startOfDay(at), 1);
 
 /// A prompt asked, or due to be, whose log or silence is not yet written.
 @immutable
@@ -334,7 +342,6 @@ class MoodPromptLedger {
   Future<void> syncCheckIns(
     List<CheckInPrompt> waiting, {
     required double odds,
-    required DateTime Function(DateTime at) blockEnd,
     bool withdrawn = false,
   }) {
     final DateTime now = clock.now();
@@ -359,7 +366,7 @@ class MoodPromptLedger {
                 kind: MoodPromptKind.checkIn,
                 id: drawCheckInID(_random),
                 promptedAt: p.at,
-                until: blockEnd(p.at),
+                until: checkInMoodUntil(p.at),
                 odds: odds,
                 checkInID: p.id,
               ),
@@ -367,67 +374,86 @@ class MoodPromptLedger {
     }, 'while matching mood prompts to check-ins');
   }
 
+  bool _sweeping = false;
+
   /// Writes the silence of every prompt past answering whose wheel is not
-  /// open and at whose id nothing is written; drops the ones answered. One
-  /// that cannot be told yet (offline, nothing cached) waits for the next.
-  /// [writes] and [rejected] are read only once a prompt is due, so a
-  /// launch with nothing to settle touches no Firebase.
+  /// open and at whose id nothing is written; drops the ones answered. When
+  /// nothing answers the query (offline, nothing cached) they wait for the
+  /// next sweep. [writes] and [rejected] are read only once a prompt is due,
+  /// so a launch with nothing to settle touches no Firebase; the query runs
+  /// outside the lock, so a check-in's answer never waits on it.
   Future<void> sweep({
     required TrackerWrites Function() writes,
     required RejectedWrites Function() rejected,
     required String ownerID,
     required bool Function(String id) isOpen,
-  }) => _locked(() async {
-    final DateTime now = clock.now();
-    final List<MoodPromptEntry> all;
+  }) async {
+    if (_sweeping) return;
+    _sweeping = true;
     try {
-      all = await _read();
-    } catch (e, stack) {
-      reportError(e, stack, context: 'while reading mood prompts');
-      return;
-    }
-    final Set<String> settled = <String>{};
-    for (final MoodPromptEntry e in all) {
-      if (e.promptedAt.isAfter(now) || e.until.isAfter(now) || isOpen(e.id)) {
-        continue;
+      final DateTime now = clock.now();
+      final List<MoodPromptEntry> due;
+      try {
+        due = <MoodPromptEntry>[
+          for (final MoodPromptEntry e in await entries())
+            if (!e.promptedAt.isAfter(now) &&
+                !e.until.isAfter(now) &&
+                !isOpen(e.id))
+              e,
+        ];
+      } catch (e, stack) {
+        reportError(e, stack, context: 'while reading mood prompts');
+        return;
       }
+      if (due.isEmpty) return;
       final TrackerWrites w = writes();
-      final bool? written = await w.moodWritten(e.id);
-      if (written == null || !w.canCreate) continue;
-      settled.add(e.id);
-      if (written) continue;
-      unawaited(
-        rejected()
-            .settle(
-              w.recordUnansweredMoodPrompt(
-                e.id,
-                ownerID: ownerID,
-                promptedAt: e.promptedAt,
-                kind: e.kind,
-                odds: e.odds,
-              ),
-              'Not saved: an unanswered mood prompt',
-            )
-            .then(
-              (_) {},
-              onError: (Object error, StackTrace stack) => reportError(
-                error,
-                stack,
-                context: 'while noting an unanswered mood prompt',
-              ),
-            ),
+      if (!w.canCreate) return;
+      final Set<String>? written = await w.moodIDsSince(
+        ownerID,
+        due.map((MoodPromptEntry e) => e.promptedAt).reduce(_earlier),
       );
+      if (written == null) return;
+      final RejectedWrites refused = rejected();
+      for (final MoodPromptEntry e in due) {
+        if (written.contains(e.id)) continue;
+        unawaited(
+          refused
+              .settle(
+                w.recordUnansweredMoodPrompt(
+                  e.id,
+                  ownerID: ownerID,
+                  promptedAt: e.promptedAt,
+                  kind: e.kind,
+                  odds: e.odds,
+                ),
+                'Not saved: an unanswered mood prompt',
+              )
+              .then(
+                (_) {},
+                onError: (Object error, StackTrace stack) => reportError(
+                  error,
+                  stack,
+                  context: 'while noting an unanswered mood prompt',
+                ),
+              ),
+        );
+      }
+      final Set<String> settled = <String>{
+        for (final MoodPromptEntry e in due) e.id,
+      };
+      await _change(
+        (List<MoodPromptEntry> all) => <MoodPromptEntry>[
+          for (final MoodPromptEntry e in all)
+            if (!settled.contains(e.id)) e,
+        ],
+        'while settling mood prompts',
+      );
+    } finally {
+      _sweeping = false;
     }
-    if (settled.isEmpty) return;
-    try {
-      await _write(<MoodPromptEntry>[
-        for (final MoodPromptEntry e in all)
-          if (!settled.contains(e.id)) e,
-      ]);
-    } catch (e, stack) {
-      reportError(e, stack, context: 'while settling mood prompts');
-    }
-  });
+  }
+
+  static DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
 
   /// At sign-out: the prompts were this account's.
   Future<void> forget() => _locked(() async {
@@ -443,7 +469,11 @@ class MoodPromptLedger {
 /// After a habit log made in the app: draws whether to ask how the person
 /// feels, by Settings' "At habit logs", and if so asks Today to open the
 /// wheel, the entry's prompt closing when it closes.
-void askMoodAfterLog(WidgetRef ref, {required String activityID}) {
+void askMoodAfterLog(
+  WidgetRef ref, {
+  required String activityID,
+  required String viceID,
+}) {
   if (!ref.read(moodPromptsActiveProvider)) return;
   final double? odds = drawEntryPrompt(
     ref.read(moodAtEntriesProvider),
@@ -457,6 +487,7 @@ void askMoodAfterLog(WidgetRef ref, {required String activityID}) {
     promptedAt: now,
     odds: odds,
     activityID: activityID,
+    viceID: viceID,
   );
   ref.read(pendingMoodPromptProvider.notifier).request(request);
   unawaited(
@@ -514,4 +545,30 @@ Future<void> sweepMoodPrompts(ProviderContainer c) async {
         ownerID: user.uid,
         isOpen: c.read(pendingMoodPromptProvider.notifier).isOpen,
       );
+}
+
+/// Opens the waiting prompt's wheel over [context], once signed in with the
+/// journal key; the prompt closes when the wheel does, and a sweep then
+/// writes its silence if nothing was logged at its id.
+Future<void> openPendingMoodPrompt(
+  BuildContext context,
+  ProviderContainer c,
+) async {
+  final MoodWheelOpener? open = c.read(moodWheelOpenerProvider);
+  if (open == null ||
+      c.read(pendingMoodPromptProvider) == null ||
+      c.read(userProvider).value == null ||
+      !c.read(trackerWritesProvider).canCreate) {
+    return;
+  }
+  final PendingMoodPrompt pending = c.read(pendingMoodPromptProvider.notifier);
+  final MoodPromptLedger ledger = c.read(moodPromptLedgerProvider);
+  final MoodPromptRequest request = pending.take()!;
+  try {
+    await open(context, request);
+  } finally {
+    pending.closed(request.id);
+    await ledger.close(request.id, clock.now());
+    await sweepMoodPrompts(c);
+  }
 }

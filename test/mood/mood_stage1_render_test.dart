@@ -277,12 +277,7 @@ void main() {
                 'mood-prompts' => find.textContaining(
                   RegExp(MoodPromptCopy.atEntries, caseSensitive: false),
                 ),
-                'mood-prompts-end' => find.textContaining(
-                  RegExp(
-                    MoodPromptCopy.checkInOption(CheckInFrequency.hourly),
-                    caseSensitive: false,
-                  ),
-                ),
+                'mood-prompts-end' => find.textContaining('An estimate'),
                 _ => null,
               };
               if (to != null) {
@@ -294,7 +289,7 @@ void main() {
                 await tester.pumpAndSettle();
                 await Scrollable.ensureVisible(
                   tester.element(to.first),
-                  alignment: name == 'mood-prompts' ? 0.05 : 0.5,
+                  alignment: name == 'mood-prompts' ? 0.05 : 0.7,
                 );
                 await tester.pumpAndSettle();
               }

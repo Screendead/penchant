@@ -19,8 +19,14 @@ const int checkInsPerDay = 3;
 const int checkInDaysAhead = 5;
 
 /// Check-in notifications waiting at most, which shortens the days drawn
-/// ahead at an hourly pace (never under one).
-const int checkInNoticeBudget = 24;
+/// ahead at an hourly pace; never under [checkInMinDaysAhead] days, so a
+/// day's prompts are never drawn only when the app first opens that day.
+const int checkInNoticeBudget = 32;
+const int checkInMinDaysAhead = 2;
+
+/// "Every waking hour" asks at most this often a day: a longer window has
+/// longer blocks, keeping [checkInNoticeBudget].
+const int checkInMaxPerDay = checkInNoticeBudget ~/ checkInMinDaysAhead;
 
 /// The shortest waking window: an hour for each of [checkInsPerDay] prompts.
 const Duration minCheckInWindow = Duration(hours: checkInsPerDay);
@@ -36,12 +42,12 @@ enum CheckInFrequency {
   int perDay(CheckInWindow window) => switch (this) {
     once => 1,
     few => checkInsPerDay,
-    hourly => max(1, window.minutes ~/ 60),
+    hourly => (window.minutes ~/ 60).clamp(1, checkInMaxPerDay),
   };
 
   /// Days of prompts kept waiting, inside [checkInNoticeBudget].
-  int daysAhead(CheckInWindow window) =>
-      (checkInNoticeBudget ~/ perDay(window)).clamp(1, checkInDaysAhead);
+  int daysAhead(CheckInWindow window) => (checkInNoticeBudget ~/ perDay(window))
+      .clamp(checkInMinDaysAhead, checkInDaysAhead);
 
   /// The chance that a prompt came in the minute it did: one block of the
   /// window holds one prompt, drawn uniformly, so each of its minutes has
@@ -154,15 +160,6 @@ List<DateTime> drawCheckInTimes(
     for (int i = 0; i < count; i++)
       _windowSecond(day, window, i * block + random.nextInt(block)),
   ];
-}
-
-/// The end of the block [at] was drawn in: after it the prompt is stale,
-/// and a mood log asked after it can no longer be answered.
-DateTime checkInBlockEnd(DateTime at, CheckInWindow window, int count) {
-  final int block = window.minutes * 60 ~/ count;
-  final DateTime start = _windowSecond(at, window, 0);
-  final int i = (at.difference(start).inSeconds ~/ block).clamp(0, count - 1);
-  return _windowSecond(at, window, (i + 1) * block);
 }
 
 // Built from wall-clock fields, so a DST day keeps its window.
@@ -468,7 +465,6 @@ class CheckIns extends Notifier<CheckInSettings> {
         .syncCheckIns(
           ref.read(moodPromptsActiveProvider) ? waiting : const [],
           odds: s.frequency.minuteOdds(s.window),
-          blockEnd: (DateTime at) => checkInBlockEnd(at, s.window, s.perDay),
           withdrawn: withdrawn,
         );
   }

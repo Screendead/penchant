@@ -54,7 +54,6 @@ void main() {
             final DateTime from = DateTime(2026, 12, 15, 9).add(block * i);
             expect(times[i].isBefore(from), isFalse);
             expect(times[i].isBefore(from.add(block)), isTrue);
-            expect(checkInBlockEnd(times[i], _window, perDay), from.add(block));
           }
         }
       }
@@ -102,15 +101,16 @@ void main() {
       );
     });
 
-    test('an hourly pace keeps fewer days waiting, never none', () {
+    test('an hourly pace keeps fewer days waiting, never under two', () {
       expect(CheckInFrequency.once.daysAhead(_window), checkInDaysAhead);
       expect(CheckInFrequency.few.daysAhead(_window), checkInDaysAhead);
       expect(CheckInFrequency.hourly.daysAhead(_window), 2);
       const CheckInWindow long = CheckInWindow(
-        TimeOfDay(hour: 6, minute: 0),
-        TimeOfDay(hour: 23, minute: 0),
+        TimeOfDay(hour: 5, minute: 0),
+        TimeOfDay(hour: 23, minute: 30),
       );
-      expect(CheckInFrequency.hourly.daysAhead(long), 1);
+      expect(CheckInFrequency.hourly.perDay(long), checkInMaxPerDay);
+      expect(CheckInFrequency.hourly.daysAhead(long), checkInMinDaysAhead);
       for (final CheckInFrequency f in CheckInFrequency.values) {
         expect(
           f.perDay(long) * f.daysAhead(long),
@@ -170,7 +170,7 @@ void main() {
         expect(e.kind, MoodPromptKind.checkIn);
         expect(e.promptedAt, p.at);
         expect(e.odds, closeTo(1 / 60, 1e-12));
-        expect(e.until, checkInBlockEnd(p.at, _window, 12));
+        expect(e.until, DateTime(p.at.year, p.at.month, p.at.day + 1));
         expect(e.id, isNot(p.id));
         final String payload = checkInPayload(p);
         expect(payload, 'check-in:${p.id}:${p.at.millisecondsSinceEpoch}');
@@ -299,15 +299,14 @@ void main() {
       expect(writes.writes, hasLength(2));
     });
 
-    test('a logged prompt, one still open, one still answerable, one not yet '
-        'come and one that cannot be told are not written', () async {
+    test('a logged prompt, one still open, one still answerable and one not '
+        'yet come are not written', () async {
       writes.moods['logged'] = Mood(
         id: 'logged',
         ownerID: ownerID,
         createdAt: Timestamp.fromDate(DateTime(2026, 12, 15, 11)),
         content: const MoodLog(),
       );
-      writes.moodsUnknown.add('offline');
       final DateTime past = DateTime(2026, 12, 15, 10);
       await ledger.add(entry('logged', at: past, until: past));
       await ledger.add(entry('open', at: past, until: past));
@@ -321,13 +320,24 @@ void main() {
           until: DateTime(2026, 12, 15, 18),
         ),
       );
-      await ledger.add(entry('offline', at: past, until: past));
       await sweep(open: <String>{'open'});
       expect(writes.writes, isEmpty);
       expect(
         (await ledger.entries()).map((MoodPromptEntry e) => e.id),
-        <String>['open', 'answerable', 'later', 'offline'],
+        <String>['open', 'answerable', 'later'],
       );
+    });
+
+    test('nothing is written or dropped while nothing answers the query, and '
+        'nothing is asked while nothing is due', () async {
+      await sweep();
+      expect(writes.moodQueries, 0);
+      writes.moodsUnreadable = true;
+      final DateTime past = DateTime(2026, 12, 15, 10);
+      await ledger.add(entry('gone', at: past, until: past));
+      await sweep();
+      expect(writes.writes, isEmpty);
+      expect(await ledger.entries(), hasLength(1));
     });
 
     test('without the journal key nothing is written or dropped', () async {
@@ -357,7 +367,6 @@ void main() {
           await ledger.syncCheckIns(
             const <CheckInPrompt>[],
             odds: 0.25,
-            blockEnd: (DateTime at) => at,
             withdrawn: true,
           );
         });
@@ -382,11 +391,7 @@ void main() {
       ];
       Future<List<MoodPromptEntry>> sync(List<CheckInPrompt> w) =>
           withClock(Clock.fixed(now), () async {
-            await ledger.syncCheckIns(
-              w,
-              odds: 0.25,
-              blockEnd: (DateTime at) => at.add(const Duration(hours: 1)),
-            );
+            await ledger.syncCheckIns(w, odds: 0.25);
             return ledger.entries();
           });
       final List<MoodPromptEntry> first = await sync(waiting);
@@ -485,7 +490,9 @@ void main() {
       );
     });
 
-    testWidgets('not once its block is over', (WidgetTester tester) async {
+    testWidgets('not once the day it came is over', (
+      WidgetTester tester,
+    ) async {
       final ProviderContainer c = await pump(
         tester,
         mood: true,
@@ -501,6 +508,93 @@ void main() {
         until: DateTime.now().add(const Duration(hours: 1)),
       );
       expect(c.read(pendingMoodPromptProvider), isNull);
+    });
+  });
+
+  group('after a habit log', () {
+    Future<(FakeTrackerWrites, List<MoodPromptRequest>)> run(
+      WidgetTester tester, {
+      required bool logs,
+    }) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        MoodPreview.enabledKey: true,
+        MoodAtEntriesSetting.key: MoodAtEntries.everyTime.name,
+      });
+      final FakeTrackerWrites writes = FakeTrackerWrites();
+      final List<MoodPromptRequest> asked = <MoodPromptRequest>[];
+      Future<void> wheel(BuildContext context, MoodPromptRequest r) async {
+        asked.add(r);
+        if (!logs) return;
+        writes.recordMood(
+          r.id,
+          ownerID: ownerID,
+          createdAt: clock.now(),
+          log: r.asked(const MoodLog(cantSay: true)),
+        );
+      }
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            userProvider.overrideWith((ref) => Stream.value(FakeUser(ownerID))),
+            trackerWritesProvider.overrideWithValue(writes),
+            moodWheelOpenerProvider.overrideWithValue(wheel),
+            memoryJournal(),
+          ],
+          child: MaterialApp(
+            home: Consumer(
+              builder: (BuildContext context, WidgetRef ref, _) {
+                ref.watch(userProvider);
+                ref.watch(moodPromptsActiveProvider);
+                ref.watch(moodAtEntriesProvider);
+                return TextButton(
+                  onPressed: () async {
+                    askMoodAfterLog(ref, activityID: 'entry-1', viceID: 'v1');
+                    await openPendingMoodPrompt(
+                      context,
+                      ProviderScope.containerOf(context, listen: false),
+                    );
+                  },
+                  child: const Text('log'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('log'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      return (writes, asked);
+    }
+
+    testWidgets('every time opens the wheel for that entry; closed with '
+        'nothing logged, its silence is written at its id', (
+      WidgetTester tester,
+    ) async {
+      final (FakeTrackerWrites writes, List<MoodPromptRequest> asked) =
+          await run(tester, logs: false);
+      final MoodPromptRequest r = asked.single;
+      expect(r.kind, MoodPromptKind.entry);
+      expect(r.odds, 1);
+      expect(r.activityID, 'entry-1');
+      expect(r.viceID, 'v1');
+      final Write miss = writes.writes.single;
+      expect(miss.op, 'recordUnansweredMoodPrompt');
+      expect(miss.id, r.id);
+      expect(miss.fields['promptKind'], 'entry');
+    });
+
+    testWidgets('a log at its id leaves no silence', (
+      WidgetTester tester,
+    ) async {
+      final (FakeTrackerWrites writes, List<MoodPromptRequest> asked) =
+          await run(tester, logs: true);
+      expect(writes.writes.map((Write w) => (w.op, w.id)), <(String, String)>[
+        ('recordMood', asked.single.id),
+      ]);
+      expect(writes.moods[asked.single.id]!.content, isA<MoodLog>());
     });
   });
 

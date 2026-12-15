@@ -364,12 +364,19 @@ class FakeTrackerWrites implements TrackerWrites {
     );
   }
 
-  // Ids [moodWritten] cannot answer for, as offline with nothing cached.
-  final Set<String> moodsUnknown = <String>{};
+  // [moodIDsSince] answers null, as offline with nothing cached.
+  bool moodsUnreadable = false;
+  int moodQueries = 0;
 
   @override
-  Future<bool?> moodWritten(String moodID) async =>
-      moodsUnknown.contains(moodID) ? null : moods.containsKey(moodID);
+  Future<Set<String>?> moodIDsSince(String ownerID, DateTime since) async {
+    moodQueries++;
+    if (moodsUnreadable) return null;
+    return <String>{
+      for (final Mood m in moods.values)
+        if (m.ownerID == ownerID && !m.createdAt.toDate().isBefore(since)) m.id,
+    };
+  }
 
   // Urges written here, by id, for [readUrge].
   final Map<String, Urge> urges = <String, Urge>{};

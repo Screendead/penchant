@@ -83,13 +83,15 @@ days at the entry odds, plus check-ins), 60% answered, against 150 answered, nev
   each prompt asked or due and not yet settled: kind, its own mood id, when asked, until when it can be answered, odds
   and, for a check-in, the check-in's id. A check-in's mood id is drawn when the check-in is drawn (`CheckIns.syncMood`
   keeps the ledger matched to the check-ins waiting, and to Mood turning on or off), never in the notification's
-  payload; it can be answered until its block of the window ends, or until the check-ins are withdrawn. An entry's is
-  answerable only while its wheel is open.
+  payload; it can be answered until the end of its day (late answers count, as the check-in's do; the log keeps its own
+  time), or until the check-ins are withdrawn. An entry's is answerable only while its wheel is open.
 - Flow: a log made in the app (`logOne`, the amount sheet) calls `askMoodAfterLog`; a check-in's answer calls
-  `askMoodAfterCheckIn`. Either sets `pendingMoodPromptProvider`; Today opens the wheel once signed in with a key,
-  passes the request (`MoodPromptRequest.asked` stamps `prompted`, `promptKind`, `promptedAt`, `odds`, `via`,
+  `askMoodAfterCheckIn`. Either sets `pendingMoodPromptProvider`; Today opens the wheel once signed in with a key
+  (`openPendingMoodPrompt`), passes the request (`MoodPromptRequest.asked` stamps `prompted`, `promptKind`, `promptedAt`, `odds`, `via`,
   `activity`), and closes the prompt when the wheel closes.
 - Silences: Today sweeps at open, when the key loads and on each resume (`sweepMoodPrompts`). A prompt past answering
-  whose wheel is not open is written as unanswered at its id unless something is already there
-  (`TrackerWrites.moodWritten`, server then cache); one that cannot be told yet waits. Tests:
+  whose wheel is not open is written as unanswered at its id unless something is already there. That is read by the
+  one query the rules allow, `ownerID` and `createdAt` from the earliest due prompt (`TrackerWrites.moodIDsSince`,
+  server then cache), since a get of a missing document is denied; when neither answers they wait. Nothing touches
+  Firebase while nothing is due, and the query runs outside the ledger's lock. Tests:
   `test/mood/mood_prompts_test.dart`.

@@ -168,7 +168,7 @@ Future<void> logOne(
   if (context.mounted) {
     SkinHost.mark(context, SkinOccasion.entrySaved, at: from);
   }
-  askMoodAfterLog(ref, activityID: activityID);
+  askMoodAfterLog(ref, activityID: activityID, viceID: vice.id);
   const InlineSpan queued = TextSpan(text: queuedMessage);
   if (offerUndo == null) {
     showBar(instead: offline ? queued : null);
