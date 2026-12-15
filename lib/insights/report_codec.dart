@@ -25,7 +25,7 @@ import 'package:tracker/providers/insights_provider.dart';
 
 /// Raise with any change to what is written below or to the report's types,
 /// so a file an older build wrote reads as absent.
-const int insightsViewFormat = 7;
+const int insightsViewFormat = 8;
 
 /// [view] as bytes to seal; null for a view with no computed report, which is
 /// never kept. Throws only on a value JSON cannot hold.
@@ -213,6 +213,7 @@ Map<String, Object?> _report(InsightsReport r) => <String, Object?>{
   'checkInUrges': <Object?>[
     for (final CheckInUrge u in r.checkInUrges) _checkInUrge(u),
   ],
+  'leaning': <Object?>[for (final HabitRefusal f in r.leaning) _insight(f)],
 };
 
 InsightsReport _readReport(Map<String, Object?> m) => InsightsReport(
@@ -241,6 +242,10 @@ InsightsReport _readReport(Map<String, Object?> m) => InsightsReport(
   triggers: _list(m, 'triggers', _each(_readTriggers)),
   dayTags: _list(m, 'dayTags', _each(_readDayTags)),
   checkInUrges: _list(m, 'checkInUrges', _each(_readCheckInUrge)),
+  leaning: _list(m, 'leaning', (Object? v) {
+    final HabitInsight i = _readInsight(_map(v));
+    return i is HabitRefusal ? i : throw const _Bad();
+  }),
 );
 
 Map<String, Object?> _checkInUrge(CheckInUrge u) => <String, Object?>{

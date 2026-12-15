@@ -163,6 +163,22 @@ InsightsReport everySection() => InsightsReport(
       shortfall: HoursAfterShortfall.readings,
     ),
   ],
+  leaning: const <HabitRefusal>[
+    HabitRefusal(
+      habitId: 'coffee',
+      metricId: 'sleepDeep',
+      lagDays: 1,
+      usableDays: 70,
+      exposedDays: 30,
+      raw: null,
+      kind: InsightKind.lastUseLine,
+      cut: 14 * 60,
+      reason: RefusalReason.withinNoise,
+      effect: -12,
+      interval: Interval(-26, 2),
+      pValue: 0.09,
+    ),
+  ],
   follows: const <HabitFollows>[
     HabitFollows(
       leadId: 'coffee',
@@ -476,6 +492,8 @@ void main() {
     expect(report.findings[3].heldFixed, <String>{'cyclePhase'});
     expect(report.findings[0].heldFixed, isEmpty);
     expect(report.refused.first.raw!.interval.high, double.infinity);
+    expect(report.leaning.single.kind, InsightKind.lastUseLine);
+    expect(report.leaning.single.cut, 14 * 60);
     expect(report.recovery.first.nights[1].effect, isNaN);
     expect(report.payoffs.first.fall.day, _day);
     expect(

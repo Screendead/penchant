@@ -19,7 +19,5 @@ class ExperimentFile {
   };
 
   Future<void> save(ExperimentStore store) =>
-      store.active == null && store.finished.isEmpty
-      ? _files.delete(name)
-      : _files.write(name, store.encode());
+      store.isEmpty ? _files.delete(name) : _files.write(name, store.encode());
 }

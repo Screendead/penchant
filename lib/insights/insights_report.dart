@@ -347,7 +347,14 @@ class InsightsReport {
     this.triggers = const <HabitTriggers>[],
     this.dayTags = const <HabitDayTags>[],
     this.checkInUrges = const <CheckInUrge>[],
+    this.leaning = const <HabitRefusal>[],
   });
+
+  /// The links the page does not show but that lean ([isLeaning]): what a
+  /// self-experiment could settle. Picked from the comparisons after the
+  /// false-discovery step, so they change nothing shown and add nothing to
+  /// the family. By habit, outcome and kind.
+  final List<HabitRefusal> leaning;
 
   /// Each habit's urge at its entries against the urge at random check-ins,
   /// findings and refusals, judged in the same family as [findings]; empty
@@ -610,7 +617,7 @@ InsightsReport computeInsights(InsightsInput input) {
     ...shifted.searched,
   ];
   final List<double> recoveryPs = recoveryPValues(recovering);
-  for (final HabitInsight insight in controlFalseDiscoveries(
+  final List<HabitInsight> judged = controlFalseDiscoveries(
     after,
     alongside: <double>[
       ...beforePs,
@@ -626,7 +633,8 @@ InsightsReport computeInsights(InsightsInput input) {
       ...replacementPs,
       ...recoveryPs,
     ],
-  )) {
+  );
+  for (final HabitInsight insight in judged) {
     switch (insight) {
       case HabitFinding() when practicalSize(insight, floors: floors) < 1:
         refusals.putIfAbsent(insight.habitId, () => []).add(_tooSmall(insight));
@@ -645,6 +653,7 @@ InsightsReport computeInsights(InsightsInput input) {
   final List<String> refusedIds =
       refusals.keys.where((id) => !found.contains(id)).toList()..sort();
   return InsightsReport(
+    leaning: leaningLinks(judged, shown: shown, floors: floors),
     hoursAfterChecks: hours.length,
     floors: floors,
     follows: judgeHabitFollows(
@@ -912,6 +921,95 @@ HabitRefusal _tooSmall(HabitFinding f) => HabitRefusal(
   interval: f.interval,
   pValue: f.pValue,
 );
+
+/// Whether [metricId] can be the measure of a self-experiment: a sleep,
+/// heart or activity outcome shown in numbers.
+bool experimentMeasure(String metricId) {
+  const Set<MetricFamily> testable = <MetricFamily>{
+    MetricFamily.sleep,
+    MetricFamily.heart,
+    MetricFamily.activity,
+  };
+  if (!testable.contains(metricFloors[metricId]?.family)) return false;
+  final MetricCopy? copy = metricCopy(metricId);
+  return copy != null && !copy.inWords && copy.unit.isNotEmpty;
+}
+
+/// The most a leaning link's p-value may be: its estimate at least about
+/// two thirds of a standard error from zero, so more likely on its side of
+/// zero than not. A line's p-value is already multiplied by the cuts tried.
+const double leanMaxPValue = 0.5;
+
+/// Whether [insight] leans: a comparison the page does not show whose
+/// estimate is large enough to matter and that the data cannot rule out.
+/// Precisely, all of:
+/// - its kind compares two sets of days, so its effect sits on the floor's
+///   scale as it is: [InsightKind.use], [InsightKind.doseLine] or
+///   [InsightKind.lastUseLine] (an amount's or a time's slope is per step;
+///   its line runs on the same days);
+/// - its outcome is an [experimentMeasure] read a day or more later;
+/// - it was fitted and refused for its certainty alone: within the noise,
+///   possibly chance among many comparisons, or resting on one day;
+/// - its estimate is at least the person's floor for the outcome
+///   ([metricFloor]) either way;
+/// - its interval, the one it was refused on, reaches the floor on the
+///   estimate's side, so a difference that matters is not ruled out;
+/// - its p-value is at most [leanMaxPValue].
+bool isLeaning(
+  HabitInsight insight, {
+  Map<String, double> floors = const <String, double>{},
+}) {
+  if (insight is! HabitRefusal) return false;
+  if (!_leanKinds.contains(insight.kind) || insight.lagDays < 1) return false;
+  if (!_leanReasons.contains(insight.reason)) return false;
+  if (!experimentMeasure(insight.metricId)) return false;
+  final (double? effect, Interval? interval, double? p) = (
+    insight.effect,
+    insight.interval,
+    insight.pValue,
+  );
+  if (effect == null || interval == null || p == null) return false;
+  final double floor = metricFloor(insight.metricId, floors);
+  if (effect.abs() < floor || p > leanMaxPValue) return false;
+  return effect > 0 ? interval.high >= floor : interval.low <= -floor;
+}
+
+const Set<InsightKind> _leanKinds = <InsightKind>{
+  InsightKind.use,
+  InsightKind.doseLine,
+  InsightKind.lastUseLine,
+};
+
+const Set<RefusalReason> _leanReasons = <RefusalReason>{
+  RefusalReason.withinNoise,
+  RefusalReason.chance,
+  RefusalReason.oneDay,
+};
+
+/// The [isLeaning] ones of [judged] (results after the false-discovery
+/// step) whose habit and outcome have no finding in [shown], by habit,
+/// outcome and kind.
+List<HabitRefusal> leaningLinks(
+  List<HabitInsight> judged, {
+  required List<HabitFinding> shown,
+  Map<String, double> floors = const <String, double>{},
+}) {
+  final Set<(String, String)> found = <(String, String)>{
+    for (final HabitFinding f in shown) (f.habitId, f.metricId),
+  };
+  return <HabitRefusal>[
+    for (final HabitInsight i in judged)
+      if (i is HabitRefusal &&
+          !found.contains((i.habitId, i.metricId)) &&
+          isLeaning(i, floors: floors))
+        i,
+  ]..sort((a, b) {
+    final int byHabit = a.habitId.compareTo(b.habitId);
+    if (byHabit != 0) return byHabit;
+    final int byMetric = a.metricId.compareTo(b.metricId);
+    return byMetric != 0 ? byMetric : a.kind.index.compareTo(b.kind.index);
+  });
+}
 
 /// The family a card groups its outcomes under.
 enum MetricFamily {

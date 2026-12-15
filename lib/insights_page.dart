@@ -738,6 +738,30 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
         const CardFoot(InsightsPage.updating)
       else if (view.hoursPending)
         const CardFoot(InsightsPage.hoursAfterPending),
+      if (ref.watch(experimentSuggestionProvider)
+          case final ExperimentSuggestion suggestion) ...<Widget>[
+        const CardSectionLabel(ExperimentWords.suggestionHeading),
+        ExperimentSuggestionCard(
+          suggestion: suggestion,
+          habit: costs.nameOf(suggestion.idea.habitId),
+          units: costs.unitWordsOf(suggestion.idea.habitId),
+          mark: costs.marks[suggestion.idea.habitId] ?? const HabitMark(0),
+          locale: formatLocale,
+          onPlan: () => Navigator.of(context).push(
+            ExperimentPage.route(
+              ExperimentPage.plan(
+                idea: suggestion.idea,
+                habit: costs.nameOf(suggestion.idea.habitId),
+                units: costs.unitWordsOf(suggestion.idea.habitId),
+                weeks: suggestion.weeks,
+              ),
+            ),
+          ),
+          onNotNow: () => ref
+              .read(experimentProvider.notifier)
+              .dismiss(suggestion.idea.key),
+        ),
+      ],
       _LastNightSection(vices: vices, marks: costs.marks),
       if (ref.watch(experimentResultsProvider)
           case final List<ExperimentCard> experiments
@@ -748,6 +772,7 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
             plan: e.plan,
             result: e.result,
             habit: costs.nameOf(e.plan.habitId),
+            units: costs.unitWordsOf(e.plan.habitId),
             mark: costs.marks[e.plan.habitId] ?? const HabitMark(0),
             locale: formatLocale,
             top: i == 0 ? 0 : DialSpace.xs,
@@ -1101,7 +1126,10 @@ class _Costs {
        _places = places,
        marks = habitMarks(vices),
        _names = <String, String>{for (final Vice v in vices) v.id: v.name},
-       _units = <String, Unit>{for (final Vice v in vices) v.id: v.unit} {
+       _units = <String, Unit>{for (final Vice v in vices) v.id: v.unit},
+       _unitWords = <String, UnitWords>{
+         for (final Vice v in vices) v.id: v.units,
+       } {
     cards = insightCards(<HabitFinding>[
       for (final HabitFinding f in report.findings)
         if (_names.containsKey(f.habitId)) f,
@@ -1226,6 +1254,7 @@ class _Costs {
   final Map<String, HabitMark> marks;
   final Map<String, String> _names;
   final Map<String, Unit> _units;
+  final Map<String, UnitWords> _unitWords;
   late final List<InsightCard> cards;
   late final List<HabitRefusal> refused;
   late final List<BeforeUseCard> before;
@@ -1269,12 +1298,14 @@ class _Costs {
 
   String nameOf(String id) => _names[id] ?? 'a removed habit';
   Unit unitOf(String id) => _units[id] ?? Unit.fallback;
+  UnitWords unitWordsOf(String id) => _unitWords[id] ?? UnitWords(unitOf(id));
   String placeOf(int id) => _places.labelOf(id);
 
   Widget card(InsightCard card, {required double top}) => _FindingCard(
     card: card,
     habit: nameOf(card.habitId),
     unit: unitOf(card.habitId),
+    units: unitWordsOf(card.habitId),
     mark: marks[card.habitId] ?? const HabitMark(0),
     locale: formatLocale,
     top: top,
@@ -1880,12 +1911,14 @@ class _FindingCard extends ConsumerWidget {
     required this.mark,
     required this.locale,
     required this.top,
+    this.units,
     this.recoveryOf = _noRecovery,
   });
 
   final InsightCard card;
   final String habit;
   final Unit unit;
+  final UnitWords? units;
   final HabitMark mark;
   final String locale;
   final double top;
@@ -1901,12 +1934,14 @@ class _FindingCard extends ConsumerWidget {
     final Recovery? after = recoveryOf(finding);
     // One experiment at a time, and only once the plan can be kept sealed.
     final ExperimentStore? experiments = ref.watch(experimentProvider).value;
-    final bool testable =
+    final ExperimentIdea? idea =
         after == null &&
-        canExperiment(finding) &&
-        experiments != null &&
-        experiments.active == null &&
-        ref.watch(experimentFileProvider) != null;
+            canExperiment(finding) &&
+            experiments != null &&
+            experiments.active == null &&
+            ref.watch(experimentFileProvider) != null
+        ? experimentIdeaOf(ref, finding)
+        : null;
     return DialCard(
       top: top,
       children: <Widget>[
@@ -2007,11 +2042,15 @@ class _FindingCard extends ConsumerWidget {
                 const SizedBox(height: DialSpace.s),
                 LineOffer(habitId: card.habitId, cut: line.cut!),
               ],
-              if (testable)
+              if (idea != null)
                 ExperimentButton(
                   onPressed: () => Navigator.of(context).push(
                     ExperimentPage.route(
-                      ExperimentPage.plan(finding: finding, habit: habit),
+                      ExperimentPage.plan(
+                        idea: idea,
+                        habit: habit,
+                        units: units ?? UnitWords(unit),
+                      ),
                     ),
                   ),
                 ),

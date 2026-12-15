@@ -6,10 +6,13 @@ import 'package:tracker/data/day.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/insights/daily_series.dart' as series;
+import 'package:tracker/insights/daily_series.dart' show DailyHabitSeries;
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_file.dart';
+import 'package:tracker/insights/from_journal.dart';
 import 'package:tracker/insights/health_source.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
@@ -40,7 +43,7 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
     final ExperimentStore settled = loaded.settled(today);
     if (!identical(settled, loaded)) {
       await _save(settled);
-      await _cancel();
+      if (loaded.active != null && settled.active == null) await _cancel();
     }
     if (settled.active != null) unawaited(_schedule(settled.active));
     return settled;
@@ -49,14 +52,18 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
   ExperimentStore get _current => state.value ?? ExperimentStore.empty;
 
   Future<void> start(ExperimentPlan plan) async {
-    await _commit(ExperimentStore(active: plan, finished: _current.finished));
+    await _commit(_current.running(plan));
     await _schedule(plan);
   }
 
   Future<void> stop() async {
-    await _commit(ExperimentStore(finished: _current.finished));
+    await _commit(_current.running(null));
     await _cancel();
   }
+
+  /// "Not now" on the suggestion [key]: hidden for [experimentDismissDays].
+  Future<void> dismiss(String key) =>
+      _commit(_current.dismiss(key, ref.read(todayProvider)));
 
   /// [plan], finished and unclear, run on for [experimentExtendWeeks] more.
   Future<void> runOn(ExperimentPlan plan) async {
@@ -66,9 +73,9 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
       today: ref.read(todayProvider),
     );
     await _commit(
-      ExperimentStore(
-        active: next,
-        finished: <ExperimentPlan>[
+      _current.running(
+        next,
+        done: <ExperimentPlan>[
           for (final ExperimentPlan p in _current.finished)
             if (!identical(p, plan)) p,
         ],
@@ -82,7 +89,7 @@ class Experiments extends AsyncNotifier<ExperimentStore> {
     final ExperimentPlan? plan = _current.active;
     if (plan == null) return;
     final ExperimentPlan next = plan.copyWith(notifyMinutes: () => minutes);
-    await _commit(ExperimentStore(active: next, finished: _current.finished));
+    await _commit(_current.running(next));
     await _schedule(next);
   }
 
@@ -164,12 +171,12 @@ final experimentResultsProvider = Provider.autoDispose<List<ExperimentCard>?>((
         result: analyseExperiment(
           plan,
           outcomes: experimentOutcomes(health.values, plan.metricId),
-          uses: <DateTime>[
+          uses: <ExperimentUse>[
             for (final ViceActivity a in journal)
               if (a.viceID == plan.habitId &&
                   a.measure > 0 &&
                   !a.createdAt.toDate().isBefore(plan.start))
-                a.createdAt.toDate(),
+                (at: a.createdAt.toDate(), amount: a.measure.toDouble()),
           ],
         ),
       ),
@@ -189,3 +196,75 @@ final experimentSpreadProvider = Provider.autoDispose.family<double?, String>((
     startOfDay(ref.watch(todayProvider)),
   );
 });
+
+/// [metricId]'s share of nights (or days) with a value in the window, for the
+/// plan screen and the suggestion; null while Health loads.
+final experimentCoverageProvider = Provider.autoDispose.family<double?, String>(
+  (ref, metricId) {
+    final HealthState? health = ref.watch(healthStateProvider).value;
+    if (health is! HealthReady) return null;
+    return experimentCoverage(
+      experimentOutcomes(health.values, metricId),
+      startOfDay(ref.watch(todayProvider)),
+    );
+  },
+);
+
+/// The journal Insights reads, as each habit's days, for working out a plan's
+/// rule; null while it loads.
+final experimentHabitsProvider = Provider.autoDispose<DailyHabitSeries?>((ref) {
+  final DateTime today = ref.watch(todayProvider);
+  final List<ViceActivity>? journal = ref
+      .watch(viceActivityRangeProvider(insightsRange(today)))
+      .value;
+  if (journal == null) return null;
+  return DailyHabitSeries.fromUses(habitUsesFrom(journal).toList());
+});
+
+/// The plan that would test [insight] from the person's own days; null while
+/// the journal loads or when none would.
+ExperimentIdea? experimentIdeaOf(WidgetRef ref, HabitInsight insight) {
+  final DailyHabitSeries? habits = ref.watch(experimentHabitsProvider);
+  if (habits == null) return null;
+  return experimentIdea(insight, habits, today: ref.watch(todayProvider));
+}
+
+/// The one experiment Insights suggests: the most telling of the leaning
+/// links' plans ([rankExperimentIdeas]) not put off; null while one runs, the
+/// plan cannot be kept sealed, anything loads, or none would settle enough.
+final experimentSuggestionProvider =
+    Provider.autoDispose<ExperimentSuggestion?>((ref) {
+      final ExperimentStore? store = ref.watch(experimentProvider).value;
+      if (store == null ||
+          store.active != null ||
+          ref.watch(experimentFileProvider) == null) {
+        return null;
+      }
+      final InsightsView? view = ref.watch(insightsProvider).value;
+      final InsightsResult? result = view?.result;
+      final HealthState? health = view?.health;
+      if (result is! InsightsComputed || health is! HealthReady) return null;
+      final DailyHabitSeries? habits = ref.watch(experimentHabitsProvider);
+      if (habits == null) return null;
+      final DateTime today = startOfDay(ref.watch(todayProvider));
+      final Map<String, Map<DateTime, double>> outcomes =
+          <String, Map<DateTime, double>>{};
+      Map<DateTime, double> of(String metricId) => outcomes.putIfAbsent(
+        metricId,
+        () => experimentOutcomes(health.values, metricId),
+      );
+      final List<ExperimentSuggestion> ranked = rankExperimentIdeas(
+        <ExperimentIdea>[
+          for (final HabitRefusal link in result.report.leaning)
+            if (experimentIdea(link, habits, today: today)
+                case final ExperimentIdea idea
+                when !store.putOff(idea.key, today))
+              idea,
+        ],
+        spreadOf: (String metricId) => experimentSpread(of(metricId), today),
+        coverageOf: (String metricId) =>
+            experimentCoverage(of(metricId), today),
+        floors: result.report.floors,
+      );
+      return ranked.firstOrNull;
+    });
