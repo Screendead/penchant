@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:tracker/diagnostics/diag_bundle.dart';
+import 'package:tracker/diagnostics/insights_trace_section.dart';
 import 'package:tracker/diagnostics/state_sections.dart';
 import 'package:tracker/providers/package_info_provider.dart';
 
@@ -66,7 +67,10 @@ class DiagSection {
 
 /// The registry: each part of the app that has something to say in a
 /// bundle adds its sections here.
-final List<DiagSection> diagSections = <DiagSection>[...stateSections];
+final List<DiagSection> diagSections = <DiagSection>[
+  ...stateSections,
+  insightsTraceSection,
+];
 
 final diagSectionsProvider = Provider<List<DiagSection>>((ref) => diagSections);
 

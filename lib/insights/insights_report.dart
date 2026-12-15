@@ -18,6 +18,7 @@ import 'package:tracker/insights/from_journal.dart';
 import 'package:tracker/insights/habit_follows.dart';
 import 'package:tracker/insights/health_source.dart' as hs;
 import 'package:tracker/insights/hours_after.dart';
+import 'package:tracker/insights/insights_recorder.dart';
 import 'package:tracker/insights/measure_shifts.dart';
 import 'package:tracker/insights/payoff.dart';
 import 'package:tracker/insights/places.dart';
@@ -467,7 +468,11 @@ InsightsReport computeInsights(InsightsInput input) {
         );
   final List<HabitInsight> hours = plan == null
       ? const <HabitInsight>[]
-      : hoursAfter(plan: plan, uses: input.uses, samples: input.samples);
+      : insightsStage(
+          'hoursAfter',
+          () =>
+              hoursAfter(plan: plan, uses: input.uses, samples: input.samples),
+        );
   final OutcomeSeries outcomes = OutcomeSeries.fromOutcomes(input.outcomes);
   final Map<String, double> floors = resolveFloors(outcomes);
   final Map<String, List<HabitRefusal>> refusals =
@@ -478,109 +483,148 @@ InsightsReport computeInsights(InsightsInput input) {
   // trigger and each day tag, not one at a time.
   // An archived habit's comparisons are never shown, so they are not counted.
   final List<HabitInsight> after = <HabitInsight>[
-    for (final String metricId in outcomes.metricIds)
-      if (metricCopy(metricId) != null)
-        for (final _Comparison comparison in _comparisons)
-          for (final HabitInsight result in comparison(
-            habits: habits,
-            outcomes: outcomes,
-            metricId: metricId,
-            lagDays: insightsLagDays,
-            from: input.from,
-            through: input.through,
-            conditions: input.conditions,
-          ))
-            if (!input.archived.contains(result.habitId)) result,
+    ...insightsStage(
+      'dayAfter',
+      () => <HabitInsight>[
+        for (final String metricId in outcomes.metricIds)
+          if (metricCopy(metricId) != null)
+            for (final _Comparison comparison in _comparisons)
+              for (final HabitInsight result in comparison(
+                habits: habits,
+                outcomes: outcomes,
+                metricId: metricId,
+                lagDays: insightsLagDays,
+                from: input.from,
+                through: input.through,
+                conditions: input.conditions,
+              ))
+                if (!input.archived.contains(result.habitId)) result,
+      ],
+    ),
     for (final HabitInsight result in hours)
       if (!input.archived.contains(result.habitId)) result,
   ];
   // Today's use is not over, and may yet be followed, so the last whole day
   // is yesterday.
-  final List<BeforeUse> before = <BeforeUse>[
-    ...beforeUse(
+  final List<BeforeUse> before = insightsStage(
+    'beforeUse',
+    () => <BeforeUse>[
+      ...beforeUse(
+        uses: input.uses,
+        outcomes: outcomes,
+        through: addDays(input.through, -1),
+        skip: input.archived,
+      ),
+      if (plan != null)
+        ...hourBefore(
+          plan: plan,
+          uses: input.uses,
+          samples: input.samples,
+          skip: input.archived,
+        ),
+    ],
+  );
+  final List<Recovery> recovering = insightsStage(
+    'recovery',
+    () => recoveryAfterHeavyDays(
       uses: input.uses,
       outcomes: outcomes,
+      through: input.through,
+      floors: floors,
+      skip: input.archived,
+    ),
+  );
+  final List<Payoff> payoffs = insightsStage(
+    'payoff',
+    () => payoff(
+      uses: input.uses,
+      outcomes: outcomes,
+      metricIds: <String>[
+        for (final String metricId in outcomes.metricIds)
+          if (metricCopy(metricId) != null &&
+              metricFloors.containsKey(metricId))
+            metricId,
+      ]..sort(),
       through: addDays(input.through, -1),
       skip: input.archived,
     ),
-    if (plan != null)
-      ...hourBefore(
-        plan: plan,
-        uses: input.uses,
-        samples: input.samples,
-        skip: input.archived,
-      ),
-  ];
-  final List<Recovery> recovering = recoveryAfterHeavyDays(
-    uses: input.uses,
-    outcomes: outcomes,
-    through: input.through,
-    floors: floors,
-    skip: input.archived,
   );
-  final List<Payoff> payoffs = payoff(
-    uses: input.uses,
-    outcomes: outcomes,
-    metricIds: <String>[
-      for (final String metricId in outcomes.metricIds)
-        if (metricCopy(metricId) != null && metricFloors.containsKey(metricId))
-          metricId,
-    ]..sort(),
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<Replacement> replacements = insightsStage(
+    'replacement',
+    () => replacement(
+      uses: input.uses,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+    ),
   );
-  final List<Replacement> replacements = replacement(
-    uses: input.uses,
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<AfterEvent> calendar = insightsStage(
+    'afterEvent',
+    () => afterEvent(
+      uses: input.uses,
+      events: input.events,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+    ),
   );
-  final List<AfterEvent> calendar = afterEvent(
-    uses: input.uses,
-    events: input.events,
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<CalendarDay> calendarDay = insightsStage(
+    'calendarDays',
+    () => calendarDays(
+      uses: input.uses,
+      events: input.events,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+    ),
   );
-  final List<CalendarDay> calendarDay = calendarDays(
-    uses: input.uses,
-    events: input.events,
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<AtPlace> places = insightsStage(
+    'atPlace',
+    () => atPlace(
+      uses: input.uses,
+      stays: input.stays,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+    ),
   );
-  final List<AtPlace> places = atPlace(
-    uses: input.uses,
-    stays: input.stays,
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<HabitFollows> follows = insightsStage(
+    'follows',
+    () => habitFollows(
+      uses: input.uses,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+      bed:
+          input.samples[hs.HealthSampleMetric.bed.id] ??
+          const <hs.HealthSample>[],
+    ),
   );
-  final List<HabitFollows> follows = habitFollows(
-    uses: input.uses,
-    through: addDays(input.through, -1),
-    skip: input.archived,
-    bed:
-        input.samples[hs.HealthSampleMetric.bed.id] ??
-        const <hs.HealthSample>[],
-  );
-  final List<HabitTriggers> triggered = triggerAmounts(
-    uses: input.uses,
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<HabitTriggers> triggered = insightsStage(
+    'triggers',
+    () => triggerAmounts(
+      uses: input.uses,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+    ),
   );
   final List<double> afterPs = <double>[
     for (final HabitInsight i in after) ?insightPValue(i),
   ];
   final List<double> triggerPs = triggerPValues(triggered);
-  final List<HabitDayTags> dayTagged = dayTagAmounts(
-    uses: input.uses,
-    tags: input.dayTags,
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<HabitDayTags> dayTagged = insightsStage(
+    'dayTags',
+    () => dayTagAmounts(
+      uses: input.uses,
+      tags: input.dayTags,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+    ),
   );
   final List<double> dayTagPs = dayTagPValues(dayTagged);
-  final List<CheckInUrge> urged = checkInUrges(
-    uses: input.uses,
-    checkIns: input.checkIns,
-    through: addDays(input.through, -1),
-    skip: input.archived,
+  final List<CheckInUrge> urged = insightsStage(
+    'checkInUrges',
+    () => checkInUrges(
+      uses: input.uses,
+      checkIns: input.checkIns,
+      through: addDays(input.through, -1),
+      skip: input.archived,
+    ),
   );
   final List<double> checkInPs = checkInUrgePValues(urged);
   final List<double> beforePs = <double>[
@@ -605,11 +649,14 @@ InsightsReport computeInsights(InsightsInput input) {
     for (final Replacement r in replacements) ?r.pValue,
   ];
   final ({List<MeasureShift> shifts, List<double> searched}) shifted =
-      measureShifts(
-        outcomes: outcomes,
-        habits: habits,
-        through: input.through,
-        skip: input.archived,
+      insightsStage(
+        'shifts',
+        () => measureShifts(
+          outcomes: outcomes,
+          habits: habits,
+          through: input.through,
+          skip: input.archived,
+        ),
       );
   final List<double> shiftPs = <double>[
     for (final MeasureShift s in shifted.shifts) s.shift.pValue,
@@ -634,6 +681,23 @@ InsightsReport computeInsights(InsightsInput input) {
     after,
     alongside: alongside,
   );
+  insightsRecorder
+    ?..considered = after
+    ..judged = judged
+    ..alongside = <TraceFamily>[
+      (family: 'beforeUse', pValues: beforePs.length),
+      (family: 'triggers', pValues: triggerPs.length),
+      (family: 'dayTags', pValues: dayTagPs.length),
+      (family: 'checkInUrges', pValues: checkInPs.length),
+      (family: 'follows', pValues: followsPs.length),
+      (family: 'afterEvent', pValues: calendarPs.length),
+      (family: 'calendarDays', pValues: calendarDayPs.length),
+      (family: 'atPlace', pValues: placePs.length),
+      (family: 'shifts', pValues: shiftPs.length),
+      (family: 'payoff', pValues: payoffPs.length),
+      (family: 'replacement', pValues: replacementPs.length),
+      (family: 'recovery', pValues: recoveryPs.length),
+    ];
   for (final HabitInsight insight in judged) {
     switch (insight) {
       case HabitFinding() when practicalSize(insight, floors: floors) < 1:
@@ -648,225 +712,228 @@ InsightsReport computeInsights(InsightsInput input) {
   final Set<String> found = <String>{for (final f in shown) f.habitId};
   final List<String> refusedIds =
       refusals.keys.where((id) => !found.contains(id)).toList()..sort();
-  return InsightsReport(
-    findingCutoff: falseDiscoveryLine(after, alongside: alongside),
-    hoursAfterChecks: hours.length,
-    floors: floors,
-    follows: judgeHabitFollows(
-      follows,
-      alongside: <double>[
-        ...afterPs,
-        ...beforePs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
+  return insightsStage(
+    'judge',
+    () => InsightsReport(
+      findingCutoff: falseDiscoveryLine(after, alongside: alongside),
+      hoursAfterChecks: hours.length,
+      floors: floors,
+      follows: judgeHabitFollows(
+        follows,
+        alongside: <double>[
+          ...afterPs,
+          ...beforePs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+      ),
+      beforeUse: judgeBeforeUse(
+        before,
+        alongside: <double>[
+          ...afterPs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...followsPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+        sizeOf: (BeforeUse b) => practicalSize(b.asFinding, floors: floors),
+      ),
+      recovery: judgeRecovery(
+        recovering,
+        alongside: <double>[
+          ...afterPs,
+          ...beforePs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...followsPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+        ],
+      ),
+      payoffs: judgePayoffs(
+        payoffs,
+        alongside: <double>[
+          ...afterPs,
+          ...beforePs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...followsPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+        sizeOf: (Payoff p) => practicalSize(p.asFinding, floors: floors),
+      ),
+      replacements: judgeReplacements(
+        replacements,
+        alongside: <double>[
+          ...afterPs,
+          ...beforePs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...followsPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...payoffPs,
+          ...recoveryPs,
+        ],
+      ),
+      afterEvent: judgeAfterEvent(
+        calendar,
+        alongside: <double>[
+          ...calendarDayPs,
+          ...afterPs,
+          ...placePs,
+          ...beforePs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...followsPs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+      ),
+      calendarDays: judgeCalendarDays(
+        calendarDay,
+        alongside: <double>[
+          ...afterPs,
+          ...beforePs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...placePs,
+          ...followsPs,
+          ...calendarPs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+      ),
+      atPlace: judgeAtPlace(
+        places,
+        alongside: <double>[
+          ...afterPs,
+          ...beforePs,
+          ...triggerPs,
+          ...dayTagPs,
+          ...checkInPs,
+          ...calendarDayPs,
+          ...followsPs,
+          ...calendarPs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+      ),
+      shifts:
+          judgeMeasureShifts(
+              shifted.shifts,
+              alongside: <double>[
+                ...shifted.searched,
+                ...afterPs,
+                ...beforePs,
+                ...triggerPs,
+                ...dayTagPs,
+                ...checkInPs,
+                ...followsPs,
+                ...calendarPs,
+                ...calendarDayPs,
+                ...placePs,
+                ...payoffPs,
+                ...replacementPs,
+                ...recoveryPs,
+              ],
+              floors: floors,
+              q: const InsightGates().falseDiscoveryRate,
+            ).where((MeasureShift s) => s.found).toList()
+            ..sort((a, b) => a.shift.at.compareTo(b.shift.at)),
+      triggers: judgeTriggerAmounts(
+        triggered,
+        alongside: <double>[
+          ...dayTagPs,
+          ...checkInPs,
+          ...afterPs,
+          ...beforePs,
+          ...followsPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+      ),
+      checkInUrges: judgeCheckInUrges(
+        urged,
+        alongside: <double>[
+          ...dayTagPs,
+          ...triggerPs,
+          ...afterPs,
+          ...beforePs,
+          ...followsPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+      ),
+      dayTags: judgeDayTags(
+        dayTagged,
+        alongside: <double>[
+          ...checkInPs,
+          ...triggerPs,
+          ...afterPs,
+          ...beforePs,
+          ...followsPs,
+          ...calendarPs,
+          ...calendarDayPs,
+          ...placePs,
+          ...shiftPs,
+          ...payoffPs,
+          ...replacementPs,
+          ...recoveryPs,
+        ],
+      ),
+      findings: shown,
+      refused: <HabitRefusal>[
+        for (final String id in refusedIds) _mostTelling(refusals[id]!),
       ],
     ),
-    beforeUse: judgeBeforeUse(
-      before,
-      alongside: <double>[
-        ...afterPs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...followsPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-      sizeOf: (BeforeUse b) => practicalSize(b.asFinding, floors: floors),
-    ),
-    recovery: judgeRecovery(
-      recovering,
-      alongside: <double>[
-        ...afterPs,
-        ...beforePs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...followsPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-      ],
-    ),
-    payoffs: judgePayoffs(
-      payoffs,
-      alongside: <double>[
-        ...afterPs,
-        ...beforePs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...followsPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-      sizeOf: (Payoff p) => practicalSize(p.asFinding, floors: floors),
-    ),
-    replacements: judgeReplacements(
-      replacements,
-      alongside: <double>[
-        ...afterPs,
-        ...beforePs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...followsPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...payoffPs,
-        ...recoveryPs,
-      ],
-    ),
-    afterEvent: judgeAfterEvent(
-      calendar,
-      alongside: <double>[
-        ...calendarDayPs,
-        ...afterPs,
-        ...placePs,
-        ...beforePs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...followsPs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-    ),
-    calendarDays: judgeCalendarDays(
-      calendarDay,
-      alongside: <double>[
-        ...afterPs,
-        ...beforePs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...placePs,
-        ...followsPs,
-        ...calendarPs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-    ),
-    atPlace: judgeAtPlace(
-      places,
-      alongside: <double>[
-        ...afterPs,
-        ...beforePs,
-        ...triggerPs,
-        ...dayTagPs,
-        ...checkInPs,
-        ...calendarDayPs,
-        ...followsPs,
-        ...calendarPs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-    ),
-    shifts:
-        judgeMeasureShifts(
-            shifted.shifts,
-            alongside: <double>[
-              ...shifted.searched,
-              ...afterPs,
-              ...beforePs,
-              ...triggerPs,
-              ...dayTagPs,
-              ...checkInPs,
-              ...followsPs,
-              ...calendarPs,
-              ...calendarDayPs,
-              ...placePs,
-              ...payoffPs,
-              ...replacementPs,
-              ...recoveryPs,
-            ],
-            floors: floors,
-            q: const InsightGates().falseDiscoveryRate,
-          ).where((MeasureShift s) => s.found).toList()
-          ..sort((a, b) => a.shift.at.compareTo(b.shift.at)),
-    triggers: judgeTriggerAmounts(
-      triggered,
-      alongside: <double>[
-        ...dayTagPs,
-        ...checkInPs,
-        ...afterPs,
-        ...beforePs,
-        ...followsPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-    ),
-    checkInUrges: judgeCheckInUrges(
-      urged,
-      alongside: <double>[
-        ...dayTagPs,
-        ...triggerPs,
-        ...afterPs,
-        ...beforePs,
-        ...followsPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-    ),
-    dayTags: judgeDayTags(
-      dayTagged,
-      alongside: <double>[
-        ...checkInPs,
-        ...triggerPs,
-        ...afterPs,
-        ...beforePs,
-        ...followsPs,
-        ...calendarPs,
-        ...calendarDayPs,
-        ...placePs,
-        ...shiftPs,
-        ...payoffPs,
-        ...replacementPs,
-        ...recoveryPs,
-      ],
-    ),
-    findings: shown,
-    refused: <HabitRefusal>[
-      for (final String id in refusedIds) _mostTelling(refusals[id]!),
-    ],
   );
 }
 
