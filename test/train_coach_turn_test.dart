@@ -16,9 +16,11 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
+import 'package:tracker/train/coach/coach_mood.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart';
@@ -76,11 +78,15 @@ CoachState state({
   bool runsPlan = false,
   bool calendar = false,
   bool block = false,
+  bool mood = false,
+  int moodWords = coachMoodWords,
 }) => CoachState(
   runsPlan: runsPlan,
   seesHabits: habits,
   habitsWords: habits ? habitsWords : 0,
   seesCalendar: calendar,
+  seesMood: mood,
+  moodWords: mood ? moodWords : 0,
   block: block ? trainingBlock : null,
   retestResults: block
       ? <RetestResult>[
@@ -291,6 +297,87 @@ final List<BusySpan> busy = <BusySpan>[
   (start: DateTime(2026, 12, 30, 9), end: DateTime(2026, 12, 30, 10)),
 ];
 
+Mood _mood(
+  String id,
+  DateTime at, {
+  List<MoodFeeling> feelings = const <MoodFeeling>[],
+  bool prompted = false,
+  bool cantSay = false,
+  String? day,
+}) => Mood(
+  id: id,
+  ownerID: 'owner-secret',
+  createdAt: Timestamp.fromDate(at),
+  content: MoodLog(
+    feelings: feelings,
+    prompted: prompted,
+    promptKind: prompted ? MoodPromptKind.checkIn : null,
+    promptedAt: prompted ? at : null,
+    odds: prompted ? 0.37 : null,
+    cantSay: cantSay,
+    span: day == null ? MoodSpan.now : MoodSpan.today,
+    day: day,
+    about: const <String>['work', 'habit:vice-secret'],
+    activityID: prompted ? null : 'activity-secret',
+    zone: 'Europe/London',
+  ),
+);
+
+// The device's mood records over the window the coach reads: logs placed on
+// the day they count on, a miss and a locked document never sent.
+final List<CoachMoodDay> mood = coachMoodDays(<Mood>[
+  _mood(
+    'm1',
+    DateTime(2026, 12, 8, 9, 10),
+    prompted: true,
+    feelings: const <MoodFeeling>[
+      MoodFeeling(
+        family: 'fear',
+        strength: 4,
+        word: 'anxious',
+        touch: MoodTouch(0.42, 0.31),
+      ),
+    ],
+  ),
+  _mood(
+    'm2',
+    DateTime(2026, 12, 8, 13),
+    feelings: const <MoodFeeling>[
+      MoodFeeling(family: 'joy', word: 'content'),
+      MoodFeeling(family: 'fear', word: 'anxious'),
+    ],
+  ),
+  // Today overall for Monday, written after midnight.
+  _mood(
+    'm3',
+    DateTime(2026, 12, 8, 0, 40),
+    day: '2026-12-07',
+    feelings: const <MoodFeeling>[MoodFeeling(family: 'flat', strength: 2)],
+  ),
+  _mood('m4', DateTime(2026, 12, 7, 20), cantSay: true, prompted: true),
+  // Fifteen days back: outside the window.
+  _mood(
+    'm5',
+    DateTime(2026, 11, 24, 12),
+    feelings: const <MoodFeeling>[MoodFeeling(family: 'joy', word: 'happy')],
+  ),
+  Mood(
+    id: 'miss',
+    ownerID: 'owner-secret',
+    createdAt: Timestamp.fromDate(DateTime(2026, 12, 8, 11)),
+    content: MoodMiss(
+      promptKind: MoodPromptKind.checkIn,
+      promptedAt: DateTime(2026, 12, 8, 11),
+      odds: 0.37,
+    ),
+  ),
+  Mood(
+    id: 'locked',
+    ownerID: 'owner-secret',
+    createdAt: Timestamp.fromDate(DateTime(2026, 12, 8, 12)),
+  ),
+], now);
+
 final CoachHealthShare health = CoachHealthShare(
   hrvMs: 47,
   hrvMsLastWeek: 52,
@@ -460,6 +547,8 @@ Map<String, Object?> request({
   int habitsWords = coachHabitsWords,
   bool runsPlan = false,
   bool shareCalendar = false,
+  bool shareMood = false,
+  int moodWords = coachMoodWords,
   bool block = false,
   bool food = false,
   Map<String, Object?>? live,
@@ -479,6 +568,8 @@ Map<String, Object?> request({
         runsPlan: runsPlan,
         calendar: shareCalendar,
         block: block,
+        mood: shareMood,
+        moodWords: moodWords,
       ),
       food: food,
     ),
@@ -522,6 +613,7 @@ Map<String, Object?> request({
     habits: habits,
     findings: findings,
     busy: busy,
+    mood: mood,
     live: live,
     meals: food ? foodLog : null,
     photos: <(AlbumPhoto, Uint8List)>[
@@ -852,6 +944,7 @@ void main() {
       'train8',
       'train9',
       'train10',
+      'train11',
     ]);
     // One dumbbell may use both pairs of each size; two share them.
     expect(
@@ -976,6 +1069,50 @@ void main() {
     );
   });
 
+  test('mood goes only while shared under the words naming it, as each '
+      'day’s numbers and words', () {
+    expect(request().containsKey('mood'), isFalse);
+    expect(request(shareMood: true, moodWords: 0).containsKey('mood'), isFalse);
+    final Map<String, Object?> on = request(shareMood: true);
+    expect(without(on, 'mood'), request());
+    expect(on['mood'], <String, Object?>{
+      'days': <Object?>[
+        <String, Object?>{
+          'date': '2026-12-07',
+          'logs': 2,
+          'pleasantness': -0.3,
+          'energy': -0.65,
+          'words': <String>['flat'],
+          'prompted': 0.5,
+        },
+        <String, Object?>{
+          'date': '2026-12-08',
+          'logs': 2,
+          // Anxious (-0.6, 0.65), then content (0.65, -0.3) with anxious.
+          'pleasantness': -0.29,
+          'energy': 0.41,
+          'words': <String>['anxious', 'content'],
+          'prompted': 0.5,
+        },
+      ],
+    });
+    final String sent = jsonEncode(on['mood']);
+    for (final String leak in <String>[
+      'secret',
+      'work',
+      'habit',
+      'touch',
+      '0.42',
+      '0.37',
+      'Europe',
+      '09:10',
+      'fear',
+      'joy',
+    ]) {
+      expect(sent, isNot(contains(leak)), reason: leak);
+    }
+  });
+
   test('running the plan changes when a turn goes, and says so', () {
     Map<String, Object?> plain(Map<String, Object?> r) => <String, Object?>{
       ...r,
@@ -1013,6 +1150,12 @@ void main() {
     final File file = File(_fixturePath);
     final Map<String, Object?> fixture =
         jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    // `train11.request` is this build's mood, under the caps of the build
+    // that first sent it.
+    final Map<String, Object?> train11 = <String, Object?>{
+      'caps': requestCaps.sublist(0, requestCaps.indexOf('train11') + 1),
+      'mood': request(shareMood: true)['mood'],
+    };
     // `request` and `train3.request` are older builds': this one adds its
     // capabilities, and what one_event_test.dart pins of `train4.request`.
     const List<String> added = <String>['caps', 'food', 'album', 'photos'];
@@ -1054,6 +1197,7 @@ void main() {
       (fixture['train3']! as Map<String, Object?>)['request'] = train3;
       (fixture['train6']! as Map<String, Object?>)['request'] = train6;
       fixture['mealItems'] = <String, Object?>{'request': mealItems};
+      fixture['train11'] = <String, Object?>{'request': train11};
       file.writeAsStringSync(
         '${const JsonEncoder.withIndent('  ').convert(fixture)}\n',
       );
@@ -1061,6 +1205,7 @@ void main() {
     expect(all, fixture['request']);
     expect(train3, (fixture['train3']! as Map<String, Object?>)['request']);
     expect(train6, (fixture['train6']! as Map<String, Object?>)['request']);
+    expect(train11, (fixture['train11']! as Map<String, Object?>)['request']);
     expect(
       mealItems,
       (fixture['mealItems']! as Map<String, Object?>)['request'],

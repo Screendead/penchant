@@ -47,6 +47,9 @@ const train9 = (input) => train8(input) && input.caps.includes('train9');
 // And a batch they cooked saved as a food (save_batch; coach-food-photos.md,
 // "A cooked batch").
 const train10 = (input) => train9(input) && train4(input) && input.caps.includes('train10');
+// And the person's daily mood, while they share it (coach-contract.md, "What
+// is sent").
+const train11 = (input) => (input.caps || []).includes('train11');
 // A turn that plans for children: train9 and at least one child sent.
 const withChildren = (input) => train9(input) && (input.dependents || []).length > 0;
 const hasPhotos = (input) => (input.photos || []).length > 0;
@@ -541,6 +544,23 @@ function habitWords(input) {
     `${h.name}: ${total(h, 0, 7)}, was ${total(h, 7, 14)}${h.unit ? ` (${h.unit})` : ''}`));
 }
 
+// Each day's mood as the app summed it: never a log's time or what it was
+// about.
+function moodWords(input) {
+  if (input.mood == null) return null;
+  const day = (d) => join([
+    `${d.logs} ${d.logs === 1 ? 'log' : 'logs'}`,
+    d.pleasantness != null && `pleasantness ${d.pleasantness}`,
+    d.energy != null && `energy ${d.energy}`,
+    d.words.length > 0 && `most picked: ${d.words.join(', ')}`,
+    `${Math.round(d.prompted * 100)}% asked for by the app`,
+  ], ', ');
+  return block('How they felt, the days they logged a mood in the last 14 (pleasantness and energy run -1 to 1, ' +
+    'worked out from the feeling words they picked; logs the app asked for are the fairer sample, since people log ' +
+    'on their own at chosen moments; this is how they felt, not what caused it)',
+    input.mood.days.map((d) => `${dated(d.date)}: ${day(d)}`)) ?? 'How they felt: no mood logged in the last 14 days.';
+}
+
 function statsWords(s) {
   if (s == null) return null;
   return block('Standing', [join([
@@ -586,6 +606,7 @@ function state(input) {
   const workouts = (input.workouts || []).filter((w) => !w.planned && w.credit == null);
   const absent = [
     ['Health figures', input.health ?? input.workouts], ['habits', input.habits], ['what Insights found', input.findings], ['calendar', input.calendar],
+    ...(train11(input) ? [['mood', input.mood]] : []),
   ].filter(([, v]) => v == null).map(([k]) => k);
   const parts = lookUps(input);
   return join([
@@ -607,6 +628,7 @@ function state(input) {
     spendWords(input.spend),
     block('Workouts outside the plan, not yet credited', workouts.map(workoutWords)),
     habitWords(input),
+    moodWords(input),
     block('What Insights found in their own data (associations: use them plainly, never as more than they say)',
       (input.findings || []).map((f) => `${f.statement ? flat(f.statement) : `${f.habit} and ${f.outcome}: ${f.effect}${f.unit ? ` ${f.unit}` : ''}`} (95% interval ${f.low} to ${f.high}, p ${f.pValue}${f.days != null ? `, ${f.days} days` : ''})`)),
     absent.length > 0 && `Not shared with you: ${absent.join(', ')}.`,
@@ -727,4 +749,4 @@ function turn(input) {
   ], '\n\n');
 }
 
-module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, train10, turn, withChildren };
+module.exports = { PARTS, aboutFood, aboutPhotos, albumWords, hasPhotos, lookUps, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, train10, train11, turn, withChildren };

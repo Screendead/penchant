@@ -33,6 +33,52 @@ enum HealthDays {
       at: Date(timeIntervalSince1970: Double(at) / 1000))
   }
 
+  // One mood log's State of Mind sample for HealthChannel's writeMood, from
+  // lib/mood/state_of_mind.dart's arguments. Labels are HKStateOfMind.Label's
+  // case names (HealthChannel maps them); nil for anything else, so nothing
+  // malformed reaches the Health store.
+  struct MoodWrite: Equatable {
+    let syncID: String
+    let version: Int64
+    let at: Date
+    let daily: Bool
+    let valence: Double
+    let labels: [String]
+  }
+
+  static let moodPrefix = "penchant.mood."
+
+  // HKStateOfMind.Label's cases (iOS 18), by their Swift names.
+  // test/mood/state_of_mind_test.dart reads this list.
+  static let stateOfMindLabels: Set<String> = [
+    "amazed", "amused", "angry", "anxious", "ashamed", "brave", "calm", "content", "disappointed", "discouraged",
+    "disgusted", "embarrassed", "excited", "frustrated", "grateful", "guilty", "happy", "hopeless", "irritated",
+    "jealous", "joyful", "lonely", "passionate", "peaceful", "proud", "relieved", "sad", "scared", "stressed",
+    "surprised", "worried", "annoyed", "confident", "drained", "hopeful", "indifferent", "overwhelmed", "satisfied",
+  ]
+
+  static func moodWrite(_ arguments: Any?) -> MoodWrite? {
+    guard let args = arguments as? [String: Any],
+      let syncID = args["syncID"] as? String, isID(syncID, moodPrefix),
+      let version = (args["version"] as? NSNumber)?.int64Value, version > 0,
+      let at = (args["at"] as? NSNumber)?.int64Value,
+      let kind = args["kind"] as? String, kind == "daily" || kind == "momentary",
+      let valence = (args["valence"] as? NSNumber)?.doubleValue, valence.isFinite, valence >= -1, valence <= 1,
+      let labels = args["labels"] as? [String], labels.count <= 4, labels.allSatisfy(stateOfMindLabels.contains)
+    else { return nil }
+    return MoodWrite(
+      syncID: syncID, version: version, at: Date(timeIntervalSince1970: Double(at) / 1000), daily: kind == "daily",
+      valence: valence, labels: labels)
+  }
+
+  // Whether a State of Mind sample is one Penchant wrote, here or on another
+  // of the person's devices: its source's bundle identifier is this app's, or
+  // it carries a Penchant sync identifier. The mood read skips those, so a
+  // log written to Health never comes back as a second reading of itself.
+  static func ownMood(source: String, app: String, syncID: String?) -> Bool {
+    (!app.isEmpty && source == app) || (syncID?.hasPrefix(moodPrefix) ?? false)
+  }
+
   static func isID(_ value: Any?, _ prefix: String) -> Bool {
     guard let id = value as? String, id.hasPrefix(prefix) else { return false }
     return id.count > prefix.count && id.count <= 200

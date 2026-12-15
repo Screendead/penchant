@@ -73,6 +73,17 @@ void main() {
     }
   });
 
+  // The coach's server takes these ids only in this shape
+  // (functions/coach_talk.js, MOOD_WORD), and refuses the whole turn else.
+  test('every id is lower-case letters, at most 40', () {
+    for (final String id in <String>[
+      for (final MoodFamilyDef f in moodFamilies) f.id,
+      for (final MoodWordDef w in moodWords) w.id,
+    ]) {
+      expect(id, matches(RegExp(r'^[a-z]{1,40}$')));
+    }
+  });
+
   test('the generated Dart is the JSON', () {
     expect(moodVocabularyVersion, json['version']);
     final List<dynamic> families = json['families'] as List<dynamic>;

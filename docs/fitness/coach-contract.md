@@ -73,7 +73,7 @@ verdict due, quiet, check-in, intake done, breach)
   proactive turns a day.
 - **The server refuses** a guest or an unverified email (`verifiedCaller`), as every Claude callable does. It logs only
   the triggers, a reason code, the model, the number of calls and searches, the names of the guides the model opened,
-  the action types and refusal count, whether `health`, `habits` and `food` were present, and how many photos there were
+  the action types and refusal count, whether `health`, `habits`, `mood` and `food` were present, and how many photos there were
   (`logFields`). Never text.
 - **Failure is never silent.** If the call fails, the reply is refused, or the device times out, the person's message
   stays in the chat marked "Not sent", with Try again (except at the daily limit), which re-sends the same request
@@ -81,7 +81,7 @@ verdict due, quiet, check-in, intake done, breach)
   is `ok`.
 
 **Capability.** The request carries `caps`, at most 12 strings matching `^[a-z0-9]{1,16}$` (8 until `train10`, so a
-server older than it refuses every request of an app that sends it); the app sends `["train2", "train3", "train4", "train5", "train6", "train7", "train8", "train9", "train10"]`
+server older than it refuses every request of an app that sends it); the app sends `["train2", "train3", "train4", "train5", "train6", "train7", "train8", "train9", "train10", "train11"]`
 (`requestCaps` in `turn.dart`). Without `train2` the server refuses, as `needs_update`, any action or step field an
 older app would drop: `kg`, `bounds`, `moves`, `hrStop`, `decide`, a session over 150 minutes, a timed step over
 7200 s. So the server deploys before the app, and an older app is never told "Accepted" for something it would lose.
@@ -101,7 +101,8 @@ carries a household's turn (`coach-kitchen.md`, "In a household"): the request's
 `partnerKcal`, `portions` and `cook`, and `cooked`, offered only with a request that carries `household` (`TOOLS8H`).
 `train10`, only beside `train9` and `train4`, is a cooked batch (`coach-food-photos.md`, "A cooked batch"): a saved
 food's `batch` in the request (refused whole without it) and the `save_batch` action, refused as `needs_update`
-without it, whose tool is added to the list only for an app that sends it.
+without it, whose tool is added to the list only for an app that sends it. `train11`, on its own, is the person's
+daily mood: the request's `mood` (below), refused whole without it. It adds no action.
 
 ## Variant ids and the menu
 
@@ -388,6 +389,21 @@ the engine. Health-derived outcomes go only while Health is shared too.
 is up to 150 `{start, end: "yyyy-MM-ddTHH:mm"}` spans from now to 14 days ahead (`busySpans`). Never a title, place,
 note, attendee count or calendar.
 
+**While "Share my mood and what drives it" is on** (`coachState.seesMood`, off by default; Jack, 2026-12-15) and the
+person has agreed to its words (`coachState.moodWords` ≥ `coachMoodWords`, 1), `mood` (`train11`) is
+`{days: [{date, logs, pleasantness?, energy?, words, prompted}]}`: one entry for each of the last 14 days to today
+(`moodDays`) that holds a mood log, oldest first, each log on the day it counts on (a "today overall" log on the day
+it describes). `logs` counts the day's logs, "can't say" included; `pleasantness` and `energy`, each -1 to 1 to two
+places, are the mean of the logs' points, a log's point the mean of its feelings' and a feeling's its word's
+coordinates in the vocabulary, else its family's (`lib/mood/mood_point.dart`), absent when no log named a feeling;
+`words` are up to 3 vocabulary ids (word, else family), most picked first; `prompted` is the share of the logs the
+app asked for, 0 to 1. Never a log's time, its about tags (they name habits), touch point, linked entry, a
+prompt's odds, or a prompt nobody answered (`coachMoodDays`, `lib/train/coach/coach_mood.dart`). The server takes
+at most 14 days with distinct dates, ids matching `^[a-z]{1,40}$`, and refuses any other key. Words 2 will add what
+drives the mood (`docs/design/mood/engine.md`, section 8) and is asked again before it goes. An older build that
+rewrites `coachState` drops `seesMood`, which turns sharing off; `coachStateVersion` stays 6 so older builds keep
+writing the plan.
+
 **Once a block exists:** `block` is `{start, weeks, week, goal, phases[{weeks, name, focus}], retests[{id, day,
 title, measure, placed, result?}], results[{title, measure, day, value}]}`.
 
@@ -617,7 +633,8 @@ Each Claude feature is off by default or sent only on a tap. The coach keeps to 
   default; Jack, 2026-12-08: that one switch is the consent for proactive turns). First run and the intake's last page
   offer it with its plain meaning. While it is on, the coach makes the proactive turns above, authors weeks and
   debriefs on its own. While it is off, the chat works on a tap, and the plan is the table.
-- The Health, habits and calendar switches are separate and off by default. Each says exactly what goes before it
+- The Health, habits, calendar and mood switches are separate and off by default. The mood switch shows while
+  Settings › Preview › Mood is on, and wherever it is on. Each says exactly what goes before it
   turns on, and a wider version of its words is agreed to again before more goes.
 
 ## Intake (types in `lib/train/coach/intake.dart`)

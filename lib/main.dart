@@ -33,6 +33,7 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/health_write/health_write_sync.dart';
+import 'package:tracker/mood/state_of_mind_sync.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/household/household_food_providers.dart';
 import 'package:tracker/household/household_bring_in.dart';
@@ -297,6 +298,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(plaintextMigrationProvider, (_, _) {});
     ref.listen(widgetSyncProvider, (_, _) {});
     ref.listen(healthWriteSyncProvider, (_, _) {});
+    ref.listen(stateOfMindSyncProvider, (_, _) {});
     ref.listen(nightOutSyncProvider, (_, _) {});
     ref.listen(widgetLogFlushProvider, (_, _) {});
     ref.listen(oneEventKeeperProvider, (_, _) {});

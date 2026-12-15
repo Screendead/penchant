@@ -5,6 +5,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/insights/after_event.dart';
@@ -17,12 +18,14 @@ import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/insights_session.dart';
+import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/providers/today_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
 import 'package:tracker/providers/vice_activity_day_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
 import 'package:tracker/train/coach/coach_health.dart';
+import 'package:tracker/train/coach/coach_mood.dart';
 import 'package:tracker/train/coach/actions.dart' show mondayOf;
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/store.dart';
@@ -226,4 +229,31 @@ final coachHabitsProvider = FutureProvider.autoDispose<List<CoachHabitShare>?>((
     )).future,
   );
   return coachHabitShares(habits: habits, activities: activities, today: today);
+});
+
+/// The last [moodDays] days of mood, while the person shares it under the
+/// words naming it. A "today overall" log written after midnight counts on
+/// the day it describes, so the window reaches into tomorrow and the days
+/// are kept by [Mood.dayKeyOf].
+final coachMoodProvider = FutureProvider.autoDispose<List<CoachMoodDay>?>((
+  ref,
+) async {
+  final bool shares = ref.watch(
+    coachStateProvider.select(
+      (AsyncValue<CoachState?> s) =>
+          (s.value?.seesMood ?? false) &&
+          (s.value?.moodWords ?? 0) >= coachMoodWords,
+    ),
+  );
+  final String? uid = ref.watch(userProvider).value?.uid;
+  if (!shares || uid == null) return null;
+  final DateTime today = ref.watch(todayProvider);
+  final MoodWindow window = (
+    start: addDays(today, 1 - moodDays),
+    end: addDays(today, 2),
+  );
+  final List<Mood> moods = await ref.watch(
+    moodsForUserProvider((uid: uid, window: window)).future,
+  );
+  return coachMoodDays(moods, today);
 });

@@ -27,7 +27,10 @@ comparison's days; such a finding's `heldFixed` names it and its basis line says
 (`com.apple.developer.healthkit.background-delivery`), started in `didFinishLaunching`, mark changes while the app is
 closed. The Health sheet resets the anchors; a store over 30 days old is read again in full. State of Mind (iOS 18+,
 `#available`-gated; older systems read no rows and observe nothing) is `moodValence`: the day's mean valence, -1 to
-1, of its daily-mood logs, else its momentary emotions (`HealthDays.moodRows`). Insights judges it only from 14 days
+1, of its daily-mood logs, else its momentary emotions (`HealthDays.moodRows`), leaving out the samples Penchant wrote
+itself (`HealthDays.ownMood`: this app's bundle identifier, or a `penchant.mood.` sync identifier from another of the
+person's devices), so a mood log written to Health under its switch (`mood.md`) never counts twice. Writing State of
+Mind changes no read type, so `healthReadTypesVersion` stays. Insights judges it only from 14 days
 with a log (`withEnoughMood`), floors it at half the SD of the person's daily valence (`FloorRule.ownSpread`; Jack,
 round 16 `mood-floor` A, after Norman 2003) and words it without numbers (`MetricCopy.inWords`: "slightly less
 pleasant", Health's labels for levels). Each change to `readTypes` raises `healthReadTypesVersion`. The device keeps the version it last showed the sheet for (`healthAskedVersion`), and `healthAskAgainProvider` (Insights' "Allow new Health data" card, and the sheet `askHealthAgainOnce` shows once a run from Train and the intake) asks only while that is below the current one: HealthKit's `getRequestStatusForAuthorization` can only veto (`unnecessary`), never ask again for a set already asked for, since it says `shouldRequest` for as long as any type stays undetermined and HealthKit never says what was allowed to be read.

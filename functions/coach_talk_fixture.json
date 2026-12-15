@@ -28959,5 +28959,46 @@
         }
       ]
     }
+  },
+  "train11": {
+    "request": {
+      "caps": [
+        "train2",
+        "train3",
+        "train4",
+        "train5",
+        "train6",
+        "train7",
+        "train8",
+        "train9",
+        "train10",
+        "train11"
+      ],
+      "mood": {
+        "days": [
+          {
+            "date": "2026-12-07",
+            "logs": 2,
+            "pleasantness": -0.3,
+            "energy": -0.65,
+            "words": [
+              "flat"
+            ],
+            "prompted": 0.5
+          },
+          {
+            "date": "2026-12-08",
+            "logs": 2,
+            "pleasantness": -0.29,
+            "energy": 0.41,
+            "words": [
+              "anxious",
+              "content"
+            ],
+            "prompted": 0.5
+          }
+        ]
+      }
+    }
   }
 }

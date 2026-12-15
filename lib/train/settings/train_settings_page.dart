@@ -62,6 +62,11 @@ abstract final class TrainSettingsPage {
       'what it noted of your photos and any it asks to see again, and Health, '
       'habits and calendar busy times if they are on below. Off, nothing goes '
       'until you message it.';
+  // The same, while the mood switch shows.
+  static final String runsPlanFootMood = runsPlanFoot.replaceFirst(
+    'habits and calendar busy times',
+    'habits, calendar busy times and mood',
+  );
   static const String tapsLabel = 'Each tap your coach sees';
   static const String tapsFoot =
       'Food or drink you log with a tap, or pick yourself, goes to your coach '
@@ -146,6 +151,23 @@ abstract final class TrainSettingsPage {
   static const String calendarDenied =
       'Penchant can’t read your calendar. Allow it in Settings, Privacy & '
       'Security, Calendars.';
+  static const String moodLabel = 'Share my mood and what drives it';
+  static const String moodSubtitle =
+      'For each of the last 14 days, how pleasant and how energetic you felt '
+      'and the words you used most.';
+  static const String moodTitle = 'Share your mood with your coach?';
+  static const String moodDisclosure =
+      'Each time you message your coach, or it acts on its own, this goes to '
+      'Penchant’s server and on to Anthropic’s Claude: for each of the last '
+      '14 days you logged a mood, how many times you logged, how pleasant and '
+      'how energetic those feelings are on average, up to three of the '
+      'feeling words you picked most, and the share of those logs Penchant '
+      'asked you for. Never the time of a log, what you said it was about, '
+      'the habit entry it came with, or a prompt you left unanswered, and '
+      'never in a notification. What seems to drive your mood goes only once '
+      'Penchant has worked it out and you agree again. Anthropic does not use '
+      'it for training and deletes it within 30 days. Switch this off to stop '
+      'sending.';
   static const String turnOn = 'Turn on';
   static const String notNow = 'Not now';
   static const String coachFoot =
