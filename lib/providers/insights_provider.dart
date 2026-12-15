@@ -410,26 +410,28 @@ final class InsightsFailed extends InsightsResult {
 // A Firestore document ID never holds a '/', so it parts the IDs.
 const String _archivedSeparator = '/';
 
+/// What the engine runs on for [key].
+InsightsInput engineInput(EngineInputs key) => InsightsInput.from(
+  activities: key.activities,
+  health: key.health,
+  today: key.today,
+  samples: key.samples,
+  events: key.events,
+  reminders: key.reminders,
+  training: key.training,
+  stays: key.stays,
+  location: key.location,
+  dayTags: key.dayTags,
+  checkIns: key.checkIns,
+  archived: <String>{
+    if (key.archived.isNotEmpty) ...key.archived.split(_archivedSeparator),
+  },
+);
+
 final _engineProvider = FutureProvider.autoDispose
     .family<InsightsResult, EngineInputs>((ref, key) async {
       try {
-        final InsightsInput input = InsightsInput.from(
-          activities: key.activities,
-          health: key.health,
-          today: key.today,
-          samples: key.samples,
-          events: key.events,
-          reminders: key.reminders,
-          training: key.training,
-          stays: key.stays,
-          location: key.location,
-          dayTags: key.dayTags,
-          checkIns: key.checkIns,
-          archived: <String>{
-            if (key.archived.isNotEmpty)
-              ...key.archived.split(_archivedSeparator),
-          },
-        );
+        final InsightsInput input = engineInput(key);
         final InsightsRunner run = ref.read(insightsRunnerProvider);
         return InsightsComputed(
           await timedInsightsStage(

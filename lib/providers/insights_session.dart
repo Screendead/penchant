@@ -69,14 +69,22 @@ class InsightsSession {
     });
   }
 
+  /// What the engine read for the result the page last took: Diagnostics
+  /// traces a run on it again.
+  EngineInputs? lastInputs;
+
   InsightsResult? resultFor(EngineInputs inputs) {
     for (final (EngineInputs kept, InsightsResult result) in _results) {
-      if (kept == inputs) return result;
+      if (kept == inputs) {
+        lastInputs = inputs;
+        return result;
+      }
     }
     return null;
   }
 
   void keepResult(EngineInputs inputs, InsightsResult result) {
+    lastInputs = inputs;
     _results
       ..removeWhere(((EngineInputs, InsightsResult) e) => e.$1 == inputs)
       ..add((inputs, result));

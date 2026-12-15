@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:tracker/data/day.dart';
 import 'package:tracker/insights/daily_series.dart';
+import 'package:tracker/insights/insights_recorder.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/step_changes.dart';
 
@@ -497,7 +498,8 @@ class _Judged {
     this.cut,
     this.shifts = const <DateTime>[],
     this.conditions = const <DayCondition>[],
-  });
+    List<TraceGate>? trail,
+  }) : trail = trail ?? (insightsRecorder == null ? null : <TraceGate>[]);
 
   final String id;
   final String metricId;
@@ -519,29 +521,51 @@ class _Judged {
   double step;
   final double? cut;
 
+  /// The gates met so far, while a recorder is taking down this run.
+  final List<TraceGate>? trail;
+
+  /// [pass], taken down as [gate] when this run is traced.
+  bool check(String gate, bool pass, {Object? value, Object? limit}) {
+    trail?.add(TraceGate(gate, pass, value: value, limit: limit));
+    return pass;
+  }
+
+  void note(String gate, Object? value) =>
+      trail?.add(TraceGate(gate, null, value: value));
+
+  T traced<T extends HabitInsight>(T result) {
+    final List<TraceGate>? gates = trail;
+    if (gates != null) insightsRecorder?.attach(result, gates);
+    return result;
+  }
+
   HabitRefusal refuse(
     RefusalReason reason, {
     String? entangledWith,
     double? effect,
     Interval? interval,
     double? pValue,
-  }) => HabitRefusal(
-    habitId: id,
-    metricId: metricId,
-    lagDays: lagDays,
-    usableDays: days.length,
-    exposedDays: exposed,
-    raw: raw,
-    kind: kind,
-    step: step,
-    cut: cut,
-    reason: reason,
-    entangledWith: entangledWith,
-    effect: effect,
-    interval: interval,
-    pValue: pValue,
+  }) => traced(
+    HabitRefusal(
+      habitId: id,
+      metricId: metricId,
+      lagDays: lagDays,
+      usableDays: days.length,
+      exposedDays: exposed,
+      raw: raw,
+      kind: kind,
+      step: step,
+      cut: cut,
+      reason: reason,
+      entangledWith: entangledWith,
+      effect: effect,
+      interval: interval,
+      pValue: pValue,
+    ),
   );
 }
+
+List<double> _pair(Interval i) => <double>[i.low, i.high];
 
 List<double> _exposure(
   DailyHabitSeries habits,
@@ -550,6 +574,23 @@ List<double> _exposure(
 ) => <double>[
   for (final DateTime day in days) habits.total(habit, day) > 0 ? 1 : 0,
 ];
+
+// [_clearsSampleGates], each side taken down as a gate of [judged].
+bool _sampleChecks(_Judged judged, List<double> x, InsightGates gates) {
+  final int exposed = x.where((v) => v == 1).length;
+  return judged.check(
+        'withDays',
+        exposed >= gates.minExposedDays,
+        value: exposed,
+        limit: gates.minExposedDays,
+      ) &
+      judged.check(
+        'withoutDays',
+        x.length - exposed >= gates.minUnexposedDays,
+        value: x.length - exposed,
+        limit: gates.minUnexposedDays,
+      );
+}
 
 bool _clearsSampleGates(List<double> x, InsightGates gates) {
   final int exposed = x.where((v) => v == 1).length;
@@ -614,14 +655,36 @@ HabitInsight _whatFollowsOne(
     conditions: conditions,
   );
 
-  if (days.length < gates.minDays || !_clearsSampleGates(x, gates)) {
+  if (!(judged.check(
+        'days',
+        days.length >= gates.minDays,
+        value: days.length,
+        limit: gates.minDays,
+      ) &
+      _sampleChecks(judged, x, gates))) {
     return judged.refuse(RefusalReason.tooFewDays);
   }
   final List<int> period = periodsOf(days, gates.minPeriodDays);
+  judged.note('periods', period.last + 1);
   // Halves by usable days, so each holds at least half of minDays.
-  if (period.last == 0
-      ? unevenHalves(x, days.length ~/ 2, gates)
-      : _mixedPeriods(x, period) < gates.minMixedPeriods) {
+  if (!(period.last == 0
+      ? judged.check(
+          'evenHalves',
+          !unevenHalves(x, days.length ~/ 2, gates),
+          value: judged.trail == null
+              ? null
+              : <double>[
+                  mean(x.sublist(0, days.length ~/ 2)),
+                  mean(x.sublist(days.length ~/ 2)),
+                ],
+          limit: gates.maxUseRateRatio,
+        )
+      : judged.check(
+          'mixedPeriods',
+          _mixedPeriods(x, period) >= gates.minMixedPeriods,
+          value: _mixedPeriods(x, period),
+          limit: gates.minMixedPeriods,
+        ))) {
     return judged.refuse(RefusalReason.uneven);
   }
   return _attribute(
@@ -894,8 +957,9 @@ HabitInsight _amongDaysOfUse(
     conditions: conditions,
   );
   final List<int> all = <int>[for (int r = 0; r < days.length; r++) r];
+  final _Judged first = judgedOn(all, kind == InsightKind.lastUse ? 60 : 1);
   final HabitInsight total = _amongDaysJudged(
-    judgedOn(all, kind == InsightKind.lastUse ? 60 : 1),
+    first,
     amount: amount,
     habitIds: habitIds,
     habits: habits,
@@ -914,23 +978,25 @@ HabitInsight _amongDaysOfUse(
     pickStep: false,
     cut: total.cut,
   );
-  return HabitFinding(
-    habitId: total.habitId,
-    metricId: total.metricId,
-    lagDays: total.lagDays,
-    usableDays: total.usableDays,
-    exposedDays: total.exposedDays,
-    raw: total.raw,
-    kind: total.kind,
-    step: total.step,
-    cut: total.cut,
-    effect: total.effect,
-    interval: total.interval,
-    standardized: total.standardized,
-    pValue: total.pValue,
-    spread: total.spread,
-    sameBedtime: held,
-    heldFixed: total.heldFixed,
+  return first.traced(
+    HabitFinding(
+      habitId: total.habitId,
+      metricId: total.metricId,
+      lagDays: total.lagDays,
+      usableDays: total.usableDays,
+      exposedDays: total.exposedDays,
+      raw: total.raw,
+      kind: total.kind,
+      step: total.step,
+      cut: total.cut,
+      effect: total.effect,
+      interval: total.interval,
+      standardized: total.standardized,
+      pValue: total.pValue,
+      spread: total.spread,
+      sameBedtime: held,
+      heldFixed: total.heldFixed,
+    ),
   );
 }
 
@@ -971,7 +1037,12 @@ HabitInsight _amongDaysJudged(
       judged.kind == InsightKind.lastUseLine;
   final List<DateTime> days = judged.days;
   final List<double> x = judged.x;
-  if (days.length < gates.minDays) {
+  if (!judged.check(
+    'days',
+    days.length >= gates.minDays,
+    value: days.length,
+    limit: gates.minDays,
+  )) {
     return judged.refuse(RefusalReason.tooFewDays);
   }
   final double sd = sqrt(sampleVariance(x));
@@ -979,7 +1050,18 @@ HabitInsight _amongDaysJudged(
     final List<double> sorted = x.toList()..sort();
     final double median = sorted[sorted.length ~/ 2];
     final int away = x.where((v) => (v - median).abs() >= 60).length;
-    if (sd < gates.minTimingSpreadMinutes || away < gates.minExposedDays) {
+    if (!(judged.check(
+          'timingSpreadMinutes',
+          !(sd < gates.minTimingSpreadMinutes),
+          value: sd,
+          limit: gates.minTimingSpreadMinutes,
+        ) &
+        judged.check(
+          'daysAnHourFromMedian',
+          away >= gates.minExposedDays,
+          value: away,
+          limit: gates.minExposedDays,
+        ))) {
       return judged.refuse(RefusalReason.steadyTiming);
     }
   } else {
@@ -988,8 +1070,18 @@ HabitInsight _amongDaysJudged(
       counts[v] = (counts[v] ?? 0) + 1;
     }
     final int commonest = counts.values.reduce(max);
-    if (x.length - commonest < gates.minExposedDays ||
-        sd < gates.minAmountSpread * mean(x)) {
+    if (!(judged.check(
+          'daysOffCommonestAmount',
+          x.length - commonest >= gates.minExposedDays,
+          value: x.length - commonest,
+          limit: gates.minExposedDays,
+        ) &
+        judged.check(
+          'amountSpreadOfMean',
+          !(sd < gates.minAmountSpread * mean(x)),
+          value: judged.trail == null ? null : sd / mean(x),
+          limit: gates.minAmountSpread,
+        ))) {
       return judged.refuse(RefusalReason.steadyAmount);
     }
     if (pickStep) {
@@ -1003,8 +1095,15 @@ HabitInsight _amongDaysJudged(
     if (onset != null && sampleVariance(onset) > 0)
       (column: onset, reason: RefusalReason.followsBedtime),
   ];
+  judged.note('periods', period.last + 1);
   if (!_sides(judged.kind)) {
-    if (period.last > 0 && _varyingPeriods(x, period) < gates.minMixedPeriods) {
+    if (period.last > 0 &&
+        !judged.check(
+          'varyingPeriods',
+          _varyingPeriods(x, period) >= gates.minMixedPeriods,
+          value: _varyingPeriods(x, period),
+          limit: gates.minMixedPeriods,
+        )) {
       return judged.refuse(RefusalReason.uneven);
     }
     return _attribute(
@@ -1024,7 +1123,7 @@ HabitInsight _amongDaysJudged(
               : doseStep(sd, whole: x.every((v) => v == v.roundToDouble())),
           gates,
         );
-  if (cuts.isEmpty) {
+  if (!judged.check('cuts', cuts.isNotEmpty, value: cuts.length)) {
     return judged.refuse(
       timing ? RefusalReason.steadyTiming : RefusalReason.steadyAmount,
     );
@@ -1052,12 +1151,20 @@ HabitInsight _amongDaysJudged(
     cut: at,
     shifts: judged.shifts,
     conditions: judged.conditions,
+    trail: judged.trail,
   );
+  sides.note('cut', at);
   // Only a cut handed in can fail this: the grid's all pass.
-  if (!_clearsSampleGates(over, gates)) {
+  if (!_sampleChecks(sides, over, gates)) {
     return sides.refuse(RefusalReason.tooFewDays);
   }
-  if (period.last > 0 && _mixedPeriods(over, period) < gates.minMixedPeriods) {
+  if (period.last > 0 &&
+      !sides.check(
+        'mixedPeriods',
+        _mixedPeriods(over, period) >= gates.minMixedPeriods,
+        value: _mixedPeriods(over, period),
+        limit: gates.minMixedPeriods,
+      )) {
     return sides.refuse(RefusalReason.uneven);
   }
   return _attribute(
@@ -1245,6 +1352,10 @@ HabitInsight _attribute(
   // Bonferroni over the cuts tried, for the interval and so for every gate
   // that reads it.
   final double level = 1 - (1 - gates.level) / searched;
+  judged
+    ..note('heldFixed', heldFixed.isEmpty ? null : (heldFixed.toList()..sort()))
+    ..note('cutsSearched', searched)
+    ..note('level', level);
 
   int exposedCount(String other) => others[other]!.where((v) => v == 1).length;
   final List<String> covariates = others.keys.toList()
@@ -1281,18 +1392,33 @@ HabitInsight _attribute(
   final double ss = x.fold<double>(0, (s, v) => s + (v - mx) * (v - mx));
   double inflation(List<String> ids, {required List<_Own> held}) =>
       (invert(gram(design(ids, held: held)))?[1][1] ?? double.infinity) * ss;
-  if (inflation(const <String>[], held: const <_Own>[]) >
-      gates.maxVarianceInflation) {
+  final double timeInflation = inflation(
+    const <String>[],
+    held: const <_Own>[],
+  );
+  if (!judged.check(
+    'timeTermsInflation',
+    !(timeInflation > gates.maxVarianceInflation),
+    value: timeInflation,
+    limit: gates.maxVarianceInflation,
+  )) {
     return judged.refuse(RefusalReason.uneven);
   }
   final List<_Own> held = <_Own>[];
   for (final _Own o in own) {
     if (!addsSomething(design(const <String>[], held: <_Own>[...held, o]))) {
+      judged.note('heldOut:${o.reason.name}', null);
       continue;
     }
     held.add(o);
     // What came before passed, so what inflates the column now is [o].
-    if (inflation(const <String>[], held: held) > gates.maxVarianceInflation) {
+    final double withOwn = inflation(const <String>[], held: held);
+    if (!judged.check(
+      'inflationWith:${o.reason.name}',
+      !(withOwn > gates.maxVarianceInflation),
+      value: withOwn,
+      limit: gates.maxVarianceInflation,
+    )) {
       return judged.refuse(o.reason);
     }
   }
@@ -1325,13 +1451,21 @@ HabitInsight _attribute(
     return best;
   }
 
+  judged.note('otherHabits', <int>[inModel.length, covariates.length]);
   final List<List<double>> rows = design(inModel, held: held);
-  if (invert(gram(rows)) == null) {
+  if (!judged.check('solvable', invert(gram(rows)) != null)) {
     return judged.refuse(RefusalReason.entangled, entangledWith: partner());
   }
 
   final LinearFit? fitted = fitLeastSquares(rows, y);
-  if (fitted == null) return judged.refuse(RefusalReason.tooFewDays);
+  if (!judged.check(
+    'residualDegreesOfFreedom',
+    fitted != null,
+    value: rows.length - rows.first.length,
+    limit: 1,
+  )) {
+    return judged.refuse(RefusalReason.tooFewDays);
+  }
   const int column = 1;
   final (
     :LinearFit fit,
@@ -1340,7 +1474,7 @@ HabitInsight _attribute(
   ) = judgeDays(
     rows,
     y,
-    fitted,
+    fitted!,
     column,
     days,
     gates,
@@ -1350,7 +1484,17 @@ HabitInsight _attribute(
   final Interval perUnit = fit.interval(column, level: level);
   final Interval interval = Interval(perUnit.low * step, perUnit.high * step);
   final double pValue = min(1.0, searched * fit.pValue(column));
-  if (fit.inverseGram[column][column] * ss > gates.maxVarianceInflation) {
+  judged
+    ..note('serialWidening', widening)
+    ..note('estimate', effect)
+    ..note('pValue', pValue);
+  final double modelInflation = fit.inverseGram[column][column] * ss;
+  if (!judged.check(
+    'inflation',
+    !(modelInflation > gates.maxVarianceInflation),
+    value: modelInflation,
+    limit: gates.maxVarianceInflation,
+  )) {
     return judged.refuse(
       RefusalReason.entangled,
       entangledWith: partner(),
@@ -1359,7 +1503,11 @@ HabitInsight _attribute(
       pValue: pValue,
     );
   }
-  if (interval.crossesZero) {
+  if (!judged.check(
+    'intervalClearOfZero',
+    !interval.crossesZero,
+    value: _pair(interval),
+  )) {
     return judged.refuse(
       RefusalReason.withinNoise,
       effect: effect,
@@ -1370,7 +1518,10 @@ HabitInsight _attribute(
   // A use comparison has a week of days on each side; an amount or a time
   // can hang on one extreme day.
   if (judged.kind != InsightKind.use &&
-      withoutMostTelling(rows, y, fit, column, level, inflation: widening)) {
+      !judged.check(
+        'clearWithoutMostTellingDay',
+        !withoutMostTelling(rows, y, fit, column, level, inflation: widening),
+      )) {
     return judged.refuse(
       RefusalReason.oneDay,
       effect: effect,
@@ -1379,11 +1530,17 @@ HabitInsight _attribute(
     );
   }
   final Interval? redrawn = bootstrap(level);
-  if (redrawn != null && redrawn.crossesZero) {
+  if (!judged.check(
+    'bootstrapClearOfZero',
+    !(redrawn != null && redrawn.crossesZero),
+    value: redrawn == null
+        ? null
+        : _pair(Interval(redrawn.low * step, redrawn.high * step)),
+  )) {
     return judged.refuse(
       RefusalReason.withinNoise,
       effect: effect,
-      interval: Interval(redrawn.low * step, redrawn.high * step),
+      interval: Interval(redrawn!.low * step, redrawn.high * step),
       pValue: pValue,
     );
   }
@@ -1391,22 +1548,24 @@ HabitInsight _attribute(
   final double perDeviation = _sides(judged.kind)
       ? fit.coefficients[column]
       : fit.coefficients[column] * sqrt(sampleVariance(x));
-  return HabitFinding(
-    habitId: judged.id,
-    metricId: judged.metricId,
-    lagDays: judged.lagDays,
-    usableDays: days.length,
-    exposedDays: judged.exposed,
-    raw: judged.raw,
-    kind: judged.kind,
-    step: step,
-    cut: judged.cut,
-    effect: effect,
-    interval: interval,
-    standardized: sd == 0 ? 0 : perDeviation / sd,
-    pValue: pValue,
-    spread: _sides(judged.kind) ? null : interquartileRange(x),
-    heldFixed: heldFixed,
+  return judged.traced(
+    HabitFinding(
+      habitId: judged.id,
+      metricId: judged.metricId,
+      lagDays: judged.lagDays,
+      usableDays: days.length,
+      exposedDays: judged.exposed,
+      raw: judged.raw,
+      kind: judged.kind,
+      step: step,
+      cut: judged.cut,
+      effect: effect,
+      interval: interval,
+      standardized: sd == 0 ? 0 : perDeviation / sd,
+      pValue: pValue,
+      spread: _sides(judged.kind) ? null : interquartileRange(x),
+      heldFixed: heldFixed,
+    ),
   );
 }
 
