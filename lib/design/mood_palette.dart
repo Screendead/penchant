@@ -40,10 +40,13 @@ typedef _Identity = ({double hue, double chroma});
 
 // From the prototype's dot colours (surprise #74AEA4, joy #C7B552, love
 // #C98B9A, flat #A8A091, sadness #8597AC, fear #90A473, anger #C48D70).
+// Joy moved 5 degrees toward green and anger from 49 to 30 degrees, softer,
+// to keep their darker inks off the amber habit's; love from 3 to 350
+// degrees, to keep its wash apart from anger's.
 const Map<String, _Identity> _identities = <String, _Identity>{
   'surprise': (hue: 182, chroma: 0.062),
   'joy': (hue: 104, chroma: 0.121),
-  'love': (hue: 3, chroma: 0.078),
+  'love': (hue: 350, chroma: 0.078),
   'flat': (hue: 83, chroma: 0.023),
   'sadness': (hue: 252, chroma: 0.037),
   'fear': (hue: 126, chroma: 0.072),

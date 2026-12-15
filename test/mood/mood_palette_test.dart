@@ -16,6 +16,8 @@ import 'package:tracker/mood/mood_vocabulary.dart';
 // and a half just-noticeable differences.
 const double _habitDistance = 0.06;
 const double _familyDistance = 0.03;
+// Washes are pale (or dark) by design, so closer, but never alike.
+const double _washDistance = 0.02;
 
 double _distance(Color a, Color b) {
   final List<double> x = moodOklab(a);
@@ -99,6 +101,11 @@ void main() {
                 _distance(all[i].value.fill, all[j].value.fill),
                 greaterThanOrEqualTo(_familyDistance),
                 reason: '${all[i].key} and ${all[j].key}',
+              );
+              expect(
+                _distance(all[i].value.wash, all[j].value.wash),
+                greaterThanOrEqualTo(_washDistance),
+                reason: '${all[i].key} and ${all[j].key} washes',
               );
             }
           }

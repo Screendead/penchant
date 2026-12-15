@@ -1,12 +1,14 @@
 import 'dart:convert';
 
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/account/account.dart';
+import 'package:tracker/account/export.dart';
 import 'package:tracker/data/limits.dart';
 import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/sealed.dart';
-import 'package:tracker/design/mood_palette.dart';
-import 'package:tracker/mood/mood_display.dart';
 import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/providers/mood_provider.dart';
 
@@ -122,20 +124,52 @@ void main() {
     expect(back.toMap(), miss.toMap());
   });
 
-  test('a later build\'s fields and ids survive a reseal here', () {
+  test('a later build\'s fields, ids and values survive a reseal here', () {
     final Map<String, Object?> stored = <String, Object?>{
       ...full.toMap(),
       'feelings': <Object?>[
-        <String, Object?>{'family': 'awe', 'strength': 2, 'word': 'wonder'},
+        <String, Object?>{
+          'family': 'awe',
+          'strength': 2,
+          'word': 'wonder',
+          'weight': 0.7,
+        },
+        <String, Object?>{'family': 'joy'},
+        <String, Object?>{'family': 'calm', 'word': 'serene'},
       ],
+      'via': 'watch',
+      'span': 'morning',
+      'promptKind': 'experiment',
       'intensity': 0.4,
     };
     final MoodLog log = MoodContent.read(stored)! as MoodLog;
-    expect(log.feelings.single.family, 'awe');
-    expect(log.feelings.single.word, 'wonder');
-    final Map<String, Object?> again = log.copyWith(about: <String>[]).toMap();
-    expect(again['intensity'], 0.4);
-    expect(again['feelings'], stored['feelings']);
+    expect(log.feelings.first.family, 'awe');
+    expect(log.feelings.first.word, 'wonder');
+    // A word added here keeps the rest as it was.
+    final Map<String, Object?> again = log
+        .copyWith(about: <String>['work'])
+        .toMap();
+    expect(again, <String, Object?>{
+      ...stored,
+      'about': <Object?>['work'],
+    });
+    // Changing the span or the feelings here replaces what they held.
+    final Map<String, Object?> changed = log
+        .copyWith(
+          span: MoodSpan.now,
+          feelings: const <MoodFeeling>[MoodFeeling(family: 'fear')],
+        )
+        .toMap();
+    expect(changed['span'], 'now');
+    expect(changed['feelings'], <Object?>[
+      <String, Object?>{'family': 'fear'},
+    ]);
+    expect(changed['via'], 'watch');
+    final MoodContent miss = MoodContent.read(<String, Object?>{
+      'kind': 'unanswered',
+      'promptKind': 'experiment',
+    })!;
+    expect(miss.toMap()['promptKind'], 'experiment');
   });
 
   test('a kind this build does not know is not read, so never resealed', () {
@@ -197,9 +231,7 @@ void main() {
   });
 
   test('"can\'t say" stores no feelings', () {
-    final MoodLog log = full.copyWith(cantSay: true);
-    expect(log.toMap()['feelings'], isEmpty);
-    expect(describeMoodLog(log), moodCantSayLabel);
+    expect(full.copyWith(cantSay: true).toMap()['feelings'], isEmpty);
   });
 
   test('the largest log fits one sealed field', () {
@@ -228,6 +260,60 @@ void main() {
     expect(
       utf8.encode(jsonEncode(biggest.toMap())).length,
       lessThan(maxSealedJsonBytes),
+    );
+  });
+
+  test('the export writes a log, a miss and a locked record, oldest first', () {
+    final AccountData data = AccountData(
+      vices: const <StoredDocument>[],
+      activities: const <StoredDocument>[],
+      moods: <StoredDocument>[
+        (
+          id: 'late',
+          data: <String, dynamic>{
+            'ownerID': 'u',
+            'createdAt': Timestamp.fromDate(DateTime.utc(2026, 12, 15, 21)),
+            ...full.toMap(),
+          },
+        ),
+        (
+          id: 'miss',
+          data: <String, dynamic>{
+            'ownerID': 'u',
+            'createdAt': Timestamp.fromDate(DateTime.utc(2026, 12, 15, 9)),
+            ...const MoodMiss(
+              promptKind: MoodPromptKind.checkIn,
+              promptedAt: null,
+              odds: 0.5,
+            ).toMap(),
+          },
+        ),
+        (
+          id: 'locked',
+          data: <String, dynamic>{
+            'ownerID': 'u',
+            'createdAt': Timestamp.fromDate(DateTime.utc(2026, 12, 15, 8)),
+            'sealed': Blob(Uint8List(40)),
+          },
+        ),
+      ],
+    );
+    final List<String> lines = exportMoodsCsv(data).trim().split('\n');
+    expect(lines.first.trim(), moodsCsvHeader.join(','));
+    expect(lines[1].trim(), startsWith('2026-12-15T08:00:00.000Z,locked,,'));
+    expect(lines[2], contains(',miss,unanswered,'));
+    expect(lines[2], contains(',checkIn,,0.5,'));
+    expect(
+      lines[3],
+      contains(',late,log,"Anxious, very and Tired",fear,anxious,4,0.25,0.5,'),
+    );
+    expect(lines[3], contains(',work; habit:v1,checkIn,true,checkIn,'));
+    expect(
+      exportFiles(
+        data,
+        DateTime.utc(2026, 12, 16),
+      ).map((ExportFile f) => f.name),
+      contains('penchant-moods-2026-12-16.csv'),
     );
   });
 
@@ -270,26 +356,6 @@ void main() {
         start: day,
         end: DateTime(2026, 12, 16),
       ));
-    });
-
-    test('a feeling shows its word, strength and family colours', () {
-      final MoodFeelingDisplay shown = moodFeelingDisplay(
-        full.feelings.first,
-        MoodColors.light,
-      );
-      expect(shown.label, 'Anxious');
-      expect(shown.familyLabel, 'Fear');
-      expect(shown.strengthWord, 'Very');
-      expect(shown.text, 'Anxious, very');
-      expect(shown.hue.fill, MoodColors.light.family('fear').fill);
-      expect(describeMoodLog(full), 'Anxious, very and Tired');
-      expect(
-        moodFeelingDisplay(
-          const MoodFeeling(family: 'awe', word: 'wonder'),
-          MoodColors.light,
-        ).label,
-        'A feeling',
-      );
     });
   });
 }

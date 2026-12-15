@@ -7,7 +7,8 @@ what is here.
 
 **The switch.** Settings › Preview › Mood (`lib/mood/mood_preview_settings.dart`), off by default, this device only
 (`moodPreviewProvider`, `lib/mood/mood_preview.dart`, shared_preferences `preview.mood`; kept across sign-out like the
-theme). Every mood surface watches it and is absent while it is off. It hides surfaces only: export, backup, restore,
+theme). Every mood surface watches it and is absent while it is off; it reads false until shared_preferences answer, so a
+consumer watches it rather than reading it once at launch. It hides surfaces only: export, backup, restore,
 account deletion and the server's orphan sweep cover `moods` whatever it says. Jack turns it on on the two household
 phones.
 
@@ -28,9 +29,10 @@ and is never resealed).
 - An unanswered prompt (`MoodMiss`): `promptKind`, `promptedAt`, `odds`, `zone`.
 - One document per prompt: a prompt's id is drawn when it is scheduled (`TrackerWrites.newMoodID`), and its log or its
   silence is written at that id, the silence only once it can no longer be answered.
-- Parsers never throw; ids stay strings, so a family or word a later build added survives a reseal here, and keys
-  this build does not know are kept (`MoodContent.rest`) and written back. Every stored name is pinned by
-  `test/mood/mood_record_test.dart`.
+- Parsers never throw, and a reseal here loses nothing a later build stored: ids stay strings, so a family or word
+  this build does not know survives; unknown keys, and a `span`, `via` or `promptKind` value this build cannot name,
+  are kept (`MoodContent.rest`, `MoodFeeling.rest`) and written back over its own; feelings past two are kept as
+  stored until the feelings are changed here. Every stored name is pinned by `test/mood/mood_record_test.dart`.
 - Rules (`firestore.rules`, `moods`): owner only; on create exactly `sealed`, `ownerID`, `createdAt`; an update changes
   `sealed` alone (a word, about tags or a second feeling added after the lift saved it); delete is Undo. Tests in
   `tests/firestore-rules/rules.test.js`.
@@ -39,8 +41,9 @@ and is never resealed).
   the caller; faked in `test/fake_writes.dart`.
 - Reads (`lib/providers/mood_provider.dart`): one query shape, `ownerID` and a `createdAt` window newest first (index
   `moods`: `ownerID` asc, `createdAt` desc; firebase.google.com/docs/firestore/query-data/index-overview).
-  `moodRecordsProvider(window)` every document, `moodsProvider(window)` the logs, `dayMoodsProvider(day)` a local day's
-  logs (the query reaches into the next morning for a "today overall" log written after midnight),
+  `moodRecordsProvider(window)` every document, `moodsProvider(window)` the logs by `createdAt`,
+  `dayMoodsProvider(day)` a local day's logs (by `Mood.dayKeyOf`: the query reaches into the next morning for a "today
+  overall" log written after midnight; anything placing logs on days, petals or history, goes by `dayKeyOf`),
   `unansweredMoodPromptsProvider(window)`; `moodDayWindow(day)`, `moodLogsOf`, `moodsOfDay`.
 - Backup and restore carry it like check-ins; restore renames the entry id and `habit:` tags inside the envelope as it
   renames entries and habits (`_Renames.mood`, `test/restore_test.dart`). The export adds `penchant-moods-<date>.csv`

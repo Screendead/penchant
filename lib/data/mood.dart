@@ -141,6 +141,7 @@ class MoodFeeling {
     this.strength,
     this.word,
     this.touch,
+    this.rest = const <String, Object?>{},
   });
 
   static MoodFeeling? read(Object? value) {
@@ -158,6 +159,11 @@ class MoodFeeling {
           : null,
       word: _id(value[feelingWordField]),
       touch: MoodTouch.read(value[feelingTouchField]),
+      rest: <String, Object?>{
+        for (final MapEntry<Object?, Object?> e in value.entries)
+          if (e.key is String && !_feelingKeys.contains(e.key))
+            e.key! as String: e.value,
+      },
     );
   }
 
@@ -169,10 +175,19 @@ class MoodFeeling {
   final String? word;
   final MoodTouch? touch;
 
-  MoodFeeling withWord(String? word) =>
-      MoodFeeling(family: family, strength: strength, word: word, touch: touch);
+  /// Keys a later build stored on the feeling, written back as they were.
+  final Map<String, Object?> rest;
+
+  MoodFeeling withWord(String? word) => MoodFeeling(
+    family: family,
+    strength: strength,
+    word: word,
+    touch: touch,
+    rest: rest,
+  );
 
   Map<String, Object?> toMap() => <String, Object?>{
+    ...rest,
     feelingFamilyField: family,
     feelingStrengthField: ?strength,
     feelingWordField: ?word,
@@ -191,10 +206,18 @@ class MoodFeeling {
   int get hashCode => Object.hash(family, strength, word, touch);
 }
 
+const Set<String> _feelingKeys = <String>{
+  feelingFamilyField,
+  feelingStrengthField,
+  feelingWordField,
+  feelingTouchField,
+};
+
 /// A document's sealed content. [read] never throws: a missing or mistyped
-/// value reads as absent, and keys this build does not know are kept in
-/// [rest] and written back, so a reseal here loses nothing a later build
-/// stored.
+/// value reads as absent, and keys this build does not know, and values of
+/// its own keys it cannot name (a later build's `via`), are kept in [rest]
+/// and written back over its own, so a reseal here loses nothing a later
+/// build stored.
 sealed class MoodContent {
   const MoodContent({this.zone, this.rest = const <String, Object?>{}});
 
@@ -202,7 +225,7 @@ sealed class MoodContent {
   static MoodContent? read(Map<String, Object?> content) {
     final Map<String, Object?> rest = <String, Object?>{
       for (final MapEntry<String, Object?> e in content.entries)
-        if (!_known.contains(e.key)) e.key: e.value,
+        if (!_known.contains(e.key) || _unnamed(e.key, e.value)) e.key: e.value,
     };
     final Object? kind = content[moodKindField];
     return switch (_named(MoodRecordKind.values, kind)) {
@@ -240,6 +263,17 @@ const Set<String> _known = <String>{
   zoneField,
 };
 
+const Map<String, List<Enum>> _enumFields = <String, List<Enum>>{
+  moodSpanField: MoodSpan.values,
+  moodViaField: MoodVia.values,
+  moodPromptKindField: MoodPromptKind.values,
+};
+
+// A string in one of this build's enum fields that names none of its values.
+bool _unnamed(String key, Object? value) =>
+    value is String &&
+    (_enumFields[key]?.every((Enum v) => v.name != value) ?? false);
+
 double? _odds(Object? value) =>
     value is num && value.isFinite && value > 0 && value <= 1
     ? value.toDouble()
@@ -260,6 +294,7 @@ final class MoodLog extends MoodContent {
     this.odds,
     this.activityID,
     this.vocab = moodVocabularyVersion,
+    this.laterFeelings = const <Object?>[],
     super.zone,
     super.rest,
   });
@@ -289,6 +324,9 @@ final class MoodLog extends MoodContent {
       odds: _odds(c[moodOddsField]),
       activityID: _id(c[moodActivityField]),
       vocab: vocab is int && vocab > 0 ? vocab : moodVocabularyVersion,
+      laterFeelings: feelings is List
+          ? feelings.skip(maxMoodFeelings).toList()
+          : const <Object?>[],
       zone: readZone(c[zoneField]),
       rest: rest,
     );
@@ -326,6 +364,10 @@ final class MoodLog extends MoodContent {
   /// The vocabulary version the ids were picked from.
   final int vocab;
 
+  /// Feelings past [maxMoodFeelings] that a later build stored, kept as they
+  /// were until the feelings are changed here.
+  final List<Object?> laterFeelings;
+
   /// A log names something: a feeling or "can't say".
   bool get answered => cantSay || feelings.isNotEmpty;
 
@@ -348,8 +390,13 @@ final class MoodLog extends MoodContent {
     odds: odds,
     activityID: activityID,
     vocab: vocab,
+    laterFeelings: feelings == null && cantSay != true
+        ? laterFeelings
+        : const <Object?>[],
     zone: zone,
-    rest: rest,
+    rest: span == null
+        ? rest
+        : (<String, Object?>{...rest}..remove(moodSpanField)),
   );
 
   MoodLog inZone(String? zone) => MoodLog(
@@ -365,21 +412,23 @@ final class MoodLog extends MoodContent {
     odds: odds,
     activityID: activityID,
     vocab: vocab,
+    laterFeelings: laterFeelings,
     zone: zone,
     rest: rest,
   );
 
   @override
   Map<String, Object?> toMap() => <String, Object?>{
-    ...rest,
     moodKindField: MoodRecordKind.log.name,
     moodFeelingsField: <Object?>[
-      if (!cantSay)
+      if (!cantSay) ...<Object?>[
         for (final MoodFeeling f in feelings.take(maxMoodFeelings)) f.toMap(),
+        ...laterFeelings,
+      ],
     ],
     moodCantSayField: cantSay,
     moodSpanField: span.name,
-    if (span == MoodSpan.today) moodDayField: ?day,
+    moodDayField: ?day,
     moodAboutField: about.take(maxMoodAbout).toList(),
     moodViaField: via.name,
     moodPromptedField: prompted,
@@ -389,6 +438,7 @@ final class MoodLog extends MoodContent {
     moodActivityField: ?activityID,
     moodVocabField: vocab,
     zoneField: ?zone,
+    ...rest,
   };
 }
 
@@ -418,12 +468,12 @@ final class MoodMiss extends MoodContent {
 
   @override
   Map<String, Object?> toMap() => <String, Object?>{
-    ...rest,
     moodKindField: MoodRecordKind.unanswered.name,
     moodPromptKindField: ?promptKind?.name,
     moodPromptedAtField: ?promptedAt?.toUtc().millisecondsSinceEpoch,
     moodOddsField: ?odds,
     zoneField: ?zone,
+    ...rest,
   };
 }
 

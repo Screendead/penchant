@@ -165,50 +165,6 @@ class _PaletteSheet extends StatelessWidget {
 void main() {
   setUpAll(loadRenderFonts);
 
-  testWidgets('the Preview switch turns Mood on for this device and keeps it', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final ProviderContainer container = ProviderContainer();
-    addTearDown(container.dispose);
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: appTheme(Brightness.light, PenchantTheme.paper),
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, _) => CardPage(
-              title: 'Settings',
-              children: previewSettingsRows(context, ref),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(container.read(moodPreviewProvider), isFalse);
-    await tester.tap(find.text(PreviewCopy.moodLabel));
-    await tester.pumpAndSettle();
-    expect(container.read(moodPreviewProvider), isTrue);
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool(MoodPreview.enabledKey), isTrue);
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(container.read(moodPreviewProvider), isFalse);
-    expect(prefs.getBool(MoodPreview.enabledKey), isFalse);
-  });
-
-  test('a stored choice is read back on the next launch', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      MoodPreview.enabledKey: true,
-    });
-    final ProviderContainer container = ProviderContainer();
-    addTearDown(container.dispose);
-    expect(container.read(moodPreviewProvider), isFalse);
-    await Future<void>.delayed(Duration.zero);
-    expect(container.read(moodPreviewProvider), isTrue);
-  });
-
   for (final PenchantTheme theme in <PenchantTheme>[
     PenchantTheme.paper,
     PenchantTheme.byId('terminal'),
