@@ -223,17 +223,36 @@ final experimentHabitsProvider = Provider.autoDispose<DailyHabitSeries?>((ref) {
   return DailyHabitSeries.fromUses(habitUsesFrom(journal).toList());
 });
 
-/// The plan that would test [insight] from the person's own days; null while
-/// the journal loads or when none would.
-ExperimentIdea? experimentIdeaOf(WidgetRef ref, HabitInsight insight) {
+/// The share of test days kept, from the plans finished
+/// ([experimentAdherence]); the prior while they load.
+final experimentAdherenceProvider = Provider.autoDispose<double>((ref) {
+  final List<ExperimentCard>? cards = ref.watch(experimentResultsProvider);
+  return experimentAdherence(<ExperimentResult>[
+    for (final ExperimentCard c in cards ?? const <ExperimentCard>[]) c.result,
+  ]);
+});
+
+/// The plan that would test [finding] from the person's own days, its
+/// estimate shrunk for the report's selection; null while anything loads or
+/// when none would.
+ExperimentIdea? experimentIdeaOf(WidgetRef ref, HabitFinding finding) {
   final DailyHabitSeries? habits = ref.watch(experimentHabitsProvider);
-  if (habits == null) return null;
-  return experimentIdea(insight, habits, today: ref.watch(todayProvider));
+  final InsightsResult? result = ref.watch(insightsProvider).value?.result;
+  if (habits == null || result is! InsightsComputed) return null;
+  return experimentIdea(
+    finding,
+    habits,
+    today: ref.watch(todayProvider),
+    cutoff: result.report.findingCutoff,
+    floors: result.report.floors,
+    adherence: ref.watch(experimentAdherenceProvider),
+  );
 }
 
-/// The one experiment Insights suggests: the most telling of the leaning
-/// links' plans ([rankExperimentIdeas]) not put off; null while one runs, the
-/// plan cannot be kept sealed, anything loads, or none would settle enough.
+/// The one experiment Insights suggests: the most telling of the plans the
+/// findings shown could be tested by ([experimentIdeas],
+/// [rankExperimentIdeas]) not put off; null while one runs, the plan cannot
+/// be kept sealed, anything loads, or none would settle enough.
 final experimentSuggestionProvider =
     Provider.autoDispose<ExperimentSuggestion?>((ref) {
       final ExperimentStore? store = ref.watch(experimentProvider).value;
@@ -264,12 +283,14 @@ final experimentSuggestionProvider =
       );
       final List<ExperimentSuggestion> ranked = rankExperimentIdeas(
         <ExperimentIdea>[
-          for (final HabitRefusal link in result.report.leaning)
-            if (live.contains(link.habitId))
-              if (experimentIdea(link, habits, today: today)
-                  case final ExperimentIdea idea
-                  when !store.putOff(idea.key, today))
-                idea,
+          for (final ExperimentIdea idea in experimentIdeas(
+            result.report,
+            habits,
+            today: today,
+            live: live,
+            adherence: ref.watch(experimentAdherenceProvider),
+          ))
+            if (!store.putOff(idea.key, today)) idea,
         ],
         spreadOf: (String metricId) => experimentSpread(of(metricId), today),
         coverageOf: (String metricId) =>

@@ -378,6 +378,8 @@ class ExperimentResultCard extends StatelessWidget {
                 ),
                 const SizedBox(height: DialSpace.xs),
                 Text(words.range(interval.low, interval.high), style: small),
+                if (result.looks > 1)
+                  Text(ExperimentWords.stricter(result), style: small),
                 if (result.clear) ...<Widget>[
                   Text(
                     words.basis(result, metricFloors[plan.metricId]?.family),

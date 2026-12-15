@@ -57,8 +57,8 @@ final HabitFinding _wine = HabitFinding(
 
 const UnitWords _cups = UnitWords(Unit.drink, 'cups', 'cup');
 
-// A leaning link on Coffee: deep sleep after days it runs past 14:00.
-const HabitRefusal _coffeeLink = HabitRefusal(
+// A finding on Coffee: less deep sleep after days it runs past 14:00.
+const HabitFinding _coffeeLink = HabitFinding(
   habitId: 'coffee',
   metricId: 'sleepDeep',
   lagDays: 1,
@@ -67,10 +67,10 @@ const HabitRefusal _coffeeLink = HabitRefusal(
   raw: null,
   kind: InsightKind.lastUseLine,
   cut: 14 * 60,
-  reason: RefusalReason.withinNoise,
   effect: -15,
-  interval: stats.Interval(-31, 1),
-  pValue: 0.07,
+  interval: stats.Interval(-27, -3),
+  standardized: -0.5,
+  pValue: 0.004,
 );
 
 ExperimentIdea _coffee(ExperimentKind kind) => ExperimentIdea(
@@ -81,15 +81,27 @@ ExperimentIdea _coffee(ExperimentKind kind) => ExperimentIdea(
   fromMinutes: 14 * 60,
   limit: kind == ExperimentKind.less ? 2 : null,
   effect: -15,
-  low: -31,
-  high: 1,
+  low: -27,
+  high: -3,
   share: 0.6,
-  lean: true,
+  shrink: 0.7,
   source: _coffeeLink,
 );
 
+// [f] as a "none from 18:00" plan, its estimate as it stands.
+ExperimentIdea _ideaOf(HabitFinding f) => ExperimentIdea(
+  habitId: f.habitId,
+  metricId: f.metricId,
+  lagDays: f.lagDays,
+  kind: ExperimentKind.none,
+  effect: f.effect,
+  low: f.interval.low,
+  high: f.interval.high,
+  source: f,
+);
+
 ExperimentPlan _plan(String metric, {int seed = 3}) => ExperimentPlan.start(
-  ExperimentIdea.ofFinding(
+  _ideaOf(
     HabitFinding(
       habitId: 'wine',
       metricId: metric,
@@ -245,7 +257,7 @@ void main() {
 
     for (final (String kind, ExperimentIdea idea, String habit)
         in <(String, ExperimentIdea, String)>[
-          ('none', ExperimentIdea.ofFinding(_wine), 'Wine'),
+          ('none', _ideaOf(_wine), 'Wine'),
           ('cutoff', _coffee(ExperimentKind.cutoff), 'Coffee'),
           ('less', _coffee(ExperimentKind.less), 'Coffee'),
         ]) {

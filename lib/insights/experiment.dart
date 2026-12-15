@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/recovery.dart';
+import 'package:tracker/insights/recovery_copy.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/what_follows.dart';
 
@@ -102,22 +104,12 @@ class ExperimentIdea {
     this.fromMinutes = experimentFromHour * 60,
     this.limit,
     this.share = 1,
-    this.lean = false,
+    this.shrink = 1,
+    this.z = 0,
+    this.line = 0,
+    this.adherence = experimentAdherencePrior,
     this.source,
   });
-
-  /// From [finding] as it stands, its rule "none from 18:00", for a
-  /// with-and-without finding when the journal is not at hand.
-  factory ExperimentIdea.ofFinding(HabitFinding finding) => ExperimentIdea(
-    habitId: finding.habitId,
-    metricId: finding.metricId,
-    lagDays: finding.lagDays,
-    kind: ExperimentKind.none,
-    effect: finding.effect,
-    low: finding.interval.low,
-    high: finding.interval.high,
-    source: finding,
-  );
 
   final String habitId;
   final String metricId;
@@ -144,15 +136,47 @@ class ExperimentIdea {
   /// link the rule would have changed.
   final double share;
 
-  /// From a link that leans ([isLeaning]) rather than a finding shown.
-  final bool lean;
+  /// The part of [effect] to expect again: under 1 for an estimate shown
+  /// only because it cleared a test ([conditionalShrink] of [z] at [line]).
+  final double shrink;
 
-  /// The finding or leaning link it was worked out from.
-  final HabitInsight? source;
+  /// The estimate's z on its p-value's scale, and the z it was picked for
+  /// clearing ([selectionOf]); both 0 for an estimate no test picked.
+  final double z;
+  final double line;
+
+  /// The share of test days whose rule is kept ([experimentAdherence]).
+  final double adherence;
+
+  /// The finding it was worked out from.
+  final HabitFinding? source;
 
   /// The difference to expect, after a test day less after an as-usual one:
-  /// [effect] reversed, on [share] of the days.
-  double get expected => -effect * share;
+  /// [effect] reversed and shrunk ([shrink]), on [share] of the days, kept
+  /// on [adherence] of them. Every chance a plan is stated with is for this.
+  double get expected => -effect * shrink * share * adherence;
+
+  /// [expected] before [shrink].
+  double get unshrunk => -effect * share * adherence;
+
+  /// The same plan, its estimate picked for clearing [line] as well.
+  ExperimentIdea pickedAbove(double line) => ExperimentIdea(
+    habitId: habitId,
+    metricId: metricId,
+    lagDays: lagDays,
+    kind: kind,
+    effect: effect,
+    low: low,
+    high: high,
+    fromMinutes: fromMinutes,
+    limit: limit,
+    share: share,
+    shrink: conditionalShrink(z, max(this.line, line)),
+    z: z,
+    line: max(this.line, line),
+    adherence: adherence,
+    source: source,
+  );
 
   /// What a dismissal names.
   String get key => '$habitId/$metricId/${kind.name}';
@@ -177,33 +201,34 @@ List<DateTime> experimentWindow(
   return daysFrom(from, end).toList();
 }
 
-/// The plan that would test [insight], its rule worked out from the
+/// The plan that would test [finding], its rule worked out from the
 /// person's own days of [habits] before [today]; null when no plan tests it,
 /// or the rule would change none of those days or none of the last
-/// [experimentRecentDays]:
-/// - [ExperimentKind.none] from 18:00 for a with-and-without link;
+/// [experimentRecentDays]. [cutoff] is the line [finding] was shown for
+/// clearing ([InsightsReport.findingCutoff]), so its estimate is shrunk
+/// ([selectionShrink]); null for an estimate no test picked. [adherence] as
+/// [ExperimentIdea.adherence].
+/// - [ExperimentKind.none] from 18:00 for a with-and-without link, which
+///   changes only a day whose every use is from 18:00: an earlier use keeps
+///   it a day with the habit;
 /// - [ExperimentKind.cutoff] at a time-of-use line's cut, else at the
 ///   median time of the last use, down to the hour;
 /// - [ExperimentKind.less] at half the usual day's amount (the median on
 ///   days with it), down to a whole amount when every amount is whole, and
 ///   under an amount line's cut; none at all is no "less".
 ExperimentIdea? experimentIdea(
-  HabitInsight insight,
+  HabitFinding finding,
   DailyHabitSeries habits, {
   required DateTime today,
+  double? cutoff,
+  Map<String, double> floors = const <String, double>{},
+  double adherence = experimentAdherencePrior,
 }) {
+  final HabitFinding insight = finding;
   final ExperimentKind? kind = experimentKindFor(insight);
-  final (double? effect, Interval? interval) = switch (insight) {
-    HabitFinding(:final double effect, :final Interval interval) => (
-      effect,
-      interval,
-    ),
-    HabitRefusal(:final double? effect, :final Interval? interval) => (
-      effect,
-      interval,
-    ),
-  };
-  if (kind == null || effect == null || interval == null) return null;
+  if (kind == null) return null;
+  final double effect = insight.effect;
+  final Interval interval = insight.interval;
   final String id = insight.habitId;
   final List<DateTime> days = experimentWindow(habits, id, today);
   final List<double> totals = <double>[
@@ -225,7 +250,7 @@ ExperimentIdea? experimentIdea(
   final List<double> change = <double>[];
   int binds = 0, crosses = 0;
   final DateTime recent = addDays(startOfDay(today), -experimentRecentDays);
-  bool bindsLately = false;
+  bool bindsLately = false, crossesLately = false;
   switch (kind) {
     case ExperimentKind.none:
     case ExperimentKind.cutoff:
@@ -245,9 +270,14 @@ ExperimentIdea? experimentIdea(
       }
       for (final (int i, int? m) in lasts.indexed) {
         if (m != null && m >= fromMinutes) {
-          if (!days[i].isBefore(recent)) bindsLately = true;
+          final bool lately = !days[i].isBefore(recent);
+          if (lately) bindsLately = true;
           binds++;
-          crosses++;
+          if (kind == ExperimentKind.cutoff ||
+              habits.firstUseMinutes(id, days[i])! >= fromMinutes) {
+            if (lately) crossesLately = true;
+            crosses++;
+          }
           change.add((m - fromMinutes).toDouble());
         }
       }
@@ -267,22 +297,29 @@ ExperimentIdea? experimentIdea(
       limit = cap;
       for (final (int i, double t) in totals.indexed) {
         if (t > cap) {
-          if (!days[i].isBefore(recent)) bindsLately = true;
+          final bool lately = !days[i].isBefore(recent);
+          if (lately) bindsLately = true;
           binds++;
           change.add(t - cap);
-          if (cut != null && t >= cut) crosses++;
+          if (cut != null && t >= cut) {
+            if (lately) crossesLately = true;
+            crosses++;
+          }
         }
       }
   }
-  // A habit given up since would make a plan that changes nothing.
-  if (binds == 0 || !bindsLately) return null;
   // A with-and-without link or a line moves only the days it takes across;
   // a slope moves every day the rule binds, by as much as it binds.
+  final bool byCrossing =
+      kind == ExperimentKind.none || (!slope && cut != null);
+  final int moved = byCrossing ? crosses : binds;
+  // A habit given up since would make a plan that changes nothing.
+  if (moved == 0 || !(byCrossing ? crossesLately : bindsLately)) return null;
   final double scale = slope ? mean(change) / insight.step : 1;
-  final int moved = slope || kind == ExperimentKind.none || cut == null
-      ? binds
-      : crosses;
   final double a = interval.low * scale, b = interval.high * scale;
+  final ({double z, double line})? picked = cutoff == null
+      ? null
+      : selectionOf(insight, cutoff: cutoff, floors: floors);
   return ExperimentIdea(
     habitId: id,
     metricId: insight.metricId,
@@ -294,9 +331,134 @@ ExperimentIdea? experimentIdea(
     low: min(a, b),
     high: max(a, b),
     share: moved / days.length,
-    lean: insight is HabitRefusal,
+    shrink: picked == null ? 1 : conditionalShrink(picked.z, picked.line),
+    z: picked?.z ?? 0,
+    line: picked?.line ?? 0,
+    adherence: adherence,
     source: insight,
   );
+}
+
+/// The plans [report]'s findings shown could be tested by, from [habits]
+/// before [today]: one for each finding of a habit in [live] that a plan
+/// tests ([experimentIdea]), except a line in the amount shown with its
+/// recovery, whose card offers none. Only findings shown, so a suggestion
+/// rests on nothing the false-discovery step refused.
+List<ExperimentIdea> experimentIdeas(
+  InsightsReport report,
+  DailyHabitSeries habits, {
+  required DateTime today,
+  required Set<String> live,
+  double adherence = experimentAdherencePrior,
+}) {
+  final List<HabitFinding> shown = <HabitFinding>[
+    for (final HabitFinding f in report.findings)
+      if (live.contains(f.habitId)) f,
+  ];
+  final Map<(String, String), Object> recovered = joinRecovery(
+    insightCards(shown, floors: report.floors),
+    <Recovery>[
+      for (final Recovery r in report.recovery)
+        if (live.contains(r.habitId)) r,
+    ],
+  ).joined;
+  return <ExperimentIdea>[
+    for (final HabitFinding f in shown)
+      if (f.kind != InsightKind.doseLine ||
+          !recovered.containsKey((f.habitId, f.metricId)))
+        ?experimentIdea(
+          f,
+          habits,
+          today: today,
+          cutoff: report.findingCutoff,
+          floors: report.floors,
+          adherence: adherence,
+        ),
+  ];
+}
+
+/// What [finding] was shown for, on its p-value's scale (so a line's
+/// Bonferroni over its cuts is in both): its z, and the line that z had to
+/// clear, the highest of: the false-discovery line [cutoff], the gates'
+/// level ([InsightGates.level]), and the z at which its size would have been
+/// the person's floor ([practicalSize]).
+({double z, double line}) selectionOf(
+  HabitFinding finding, {
+  required double cutoff,
+  Map<String, double> floors = const <String, double>{},
+}) {
+  final double z = normalUpperQuantile(max(finding.pValue, 1e-300) / 2);
+  final double test = min(cutoff, 1 - const InsightGates().level);
+  final double size = practicalSize(finding, floors: floors);
+  return (
+    z: z,
+    line: max(normalUpperQuantile(test / 2), size > 0 ? z / size : 0),
+  );
+}
+
+/// [selectionOf]'s [conditionalShrink].
+double selectionShrink(
+  HabitFinding finding, {
+  required double cutoff,
+  Map<String, double> floors = const <String, double>{},
+}) {
+  final ({double z, double line}) picked = selectionOf(
+    finding,
+    cutoff: cutoff,
+    floors: floors,
+  );
+  return conditionalShrink(picked.z, picked.line);
+}
+
+/// The share of an estimate to expect again when it was seen only because
+/// its z cleared [line]: an estimate picked that way runs large (the
+/// winner's curse), most of all near the line. The conditional
+/// maximum-likelihood correction (Zhong and Prentice 2008; for a
+/// Benjamini-Hochberg selection, Reid, Taylor and Tibshirani 2017): the mean
+/// whose normal, cut to |Z| > [line], has [z] as its mean, over [z].
+double conditionalShrink(double z, double line) {
+  if (z <= 0) return 0;
+  final double c = min(z, line);
+  double meanAbove(double mu) {
+    final double kept = normalUpper(c - mu) + normalUpper(c + mu);
+    return mu + (normalDensity(c - mu) - normalDensity(c + mu)) / kept;
+  }
+
+  double low = 0, high = z;
+  for (int i = 0; i < 60; i++) {
+    final double mid = (low + high) / 2;
+    if (meanAbove(mid) < z) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return (low + high) / 2 / z;
+}
+
+/// The share of test days kept when nothing says otherwise.
+const double experimentAdherencePrior = 0.8;
+
+// The weight of [experimentAdherencePrior], in test days the rule binds.
+const double _adherencePriorDays = 10;
+
+/// The share of test days whose rule is kept, from [past] plans: of their
+/// test days the rule would bind (estimated as its as-usual days that broke
+/// it would have), those kept, blended with [experimentAdherencePrior] as if
+/// from 10 such days.
+double experimentAdherence(Iterable<ExperimentResult> past) {
+  double binding = 0, missed = 0;
+  for (final ExperimentResult r in past) {
+    final int tests = r.days
+        .where((ExperimentDay d) => d != ExperimentDay.usual)
+        .length;
+    final int usual = r.days.length - tests;
+    final double rate = usual == 0 ? 0 : r.usualBroken / usual;
+    binding += max(tests * rate, r.missed.toDouble());
+    missed += r.missed;
+  }
+  return (binding - missed + experimentAdherencePrior * _adherencePriorDays) /
+      (binding + _adherencePriorDays);
 }
 
 // mulberry32, so a stored seed gives the same days on every build: dart:math's
@@ -452,10 +614,23 @@ class ExperimentPlan {
     for (int w = 0; w < weeks; w++) ...experimentWeek(seed, w),
   ].where((bool n) => n).length;
 
-  /// [extra] weeks more, from the day after [today] or straight after the
-  /// plan when it is still running.
+  /// The planned days at each look, counted from the start: the plan as
+  /// first set, then each run-on ([extended]), which starts a day or more
+  /// after the weeks before it.
+  List<int> get lookDays => <int>[
+    for (int w = 1; w <= weeks; w++)
+      if (w == weeks || daysBetween(weekStarts[w - 1], weekStarts[w]) != 7)
+        w * 7,
+  ];
+
+  /// Whether a finished plan judged unclear may run on: under two run-ons
+  /// so far ([experimentSpend]).
+  bool get canRunOn => lookDays.length < experimentSpend.length;
+
+  /// [extra] weeks more, from the day after [today], and never straight on
+  /// from the plan's last day, so [lookDays] sees where it was run on.
   ExperimentPlan extended(int extra, {required DateTime today}) {
-    final DateTime next = addDays(end, 1);
+    final DateTime next = addDays(end, 2);
     final DateTime tomorrow = addDays(startOfDay(today), 1);
     return copyWith(
       weekStarts: <DateTime>[
@@ -691,14 +866,28 @@ class ExperimentResult {
     required this.usualValues,
     required this.missing,
     required this.days,
+    this.usualBroken = 0,
+    this.level = experimentLevel,
+    this.looks = 1,
   });
 
   /// The mean after test days less the mean after "as usual" days.
   final double difference;
 
-  /// A 95% Welch interval for [difference]; null with under 2 values on
-  /// either side.
+  /// A Welch interval for [difference] at [level]; null with under 2 values
+  /// on either side.
   final Interval? interval;
+
+  /// The interval's level: [experimentLevel] at the planned look, higher
+  /// after a run-on ([experimentLevels]).
+  final double level;
+
+  /// Looks taken: 1, and 1 more for each run-on.
+  final int looks;
+
+  /// As-usual days on which the journal shows the rule broken, as it would
+  /// have been on a test day: how often the rule binds.
+  final int usualBroken;
   final int noneValues;
   final int usualValues;
 
@@ -766,12 +955,14 @@ ExperimentResult analyseExperiment(
   final List<ExperimentUse> all = uses.toList();
   final List<double> none = <double>[], usual = <double>[];
   final List<ExperimentDay> days = <ExperimentDay>[];
-  int missing = 0;
+  int missing = 0, usualBroken = 0;
   for (final ({DateTime day, bool none}) d in plan.schedule) {
+    final bool broke = brokeOn(plan, d.day, all);
+    if (!d.none && broke) usualBroken++;
     days.add(
       !d.none
           ? ExperimentDay.usual
-          : brokeOn(plan, d.day, all)
+          : broke
           ? ExperimentDay.missed
           : ExperimentDay.none,
     );
@@ -785,14 +976,99 @@ ExperimentResult analyseExperiment(
   final double difference = none.isEmpty || usual.isEmpty
       ? 0
       : mean(none) - mean(usual);
+  final List<double> levels = experimentLevels(plan.lookDays);
   return ExperimentResult(
     difference: difference,
-    interval: welchInterval(none, usual),
+    interval: welchInterval(none, usual, level: levels.last),
     noneValues: none.length,
     usualValues: usual.length,
     missing: missing,
     days: days,
+    usualBroken: usualBroken,
+    level: levels.last,
+    looks: levels.length,
   );
+}
+
+/// Of plans with no difference at all, the most whose result may come out
+/// clear by each look, cumulative: the planned look, then each of up to two
+/// run-ons. Without it, each run-on judged afresh at 95% raised the share to
+/// 7.8% after one and 9.7% after two. Most is spent at the planned look,
+/// which nearly every plan stops at.
+const List<double> experimentSpend = <double>[0.04, 0.0445, 0.049];
+
+/// The level a plan is judged at when it is not run on: 96%.
+const double experimentLevel = 0.96;
+
+final Map<String, List<double>> _levels = <String, List<double>>{};
+
+/// The level of the range each look of a plan ending after [lookDays]
+/// planned days ([ExperimentPlan.lookDays]) is judged at, so that with no
+/// difference the chance some look up to the k-th is clear is
+/// [experimentSpend][k] (an alpha-spending boundary, Lan and DeMets 1983).
+/// A look past the last spends nothing more. Each look's statistic is taken
+/// as a Brownian motion in planned days, so two looks correlate as the
+/// square root of their days' ratio; the boundaries come from recursive
+/// numerical integration (Armitage, McPherson and Rowe 1969).
+List<double> experimentLevels(List<int> lookDays) =>
+    _levels.putIfAbsent(lookDays.join(','), () => _levelsOf(lookDays));
+
+List<double> _levelsOf(List<int> t) {
+  // Grid points over the region still open; odd, for Simpson's rule.
+  const int n = 241;
+  double spent(int k) => experimentSpend[min(k, experimentSpend.length - 1)];
+  final List<double> out = <double>[1 - spent(0)];
+  double b = normalUpperQuantile(spent(0) / 2) * sqrt(t[0]);
+  List<double> grid(double b) => <double>[
+    for (int i = 0; i < n; i++) -b + 2 * b * i / (n - 1),
+  ];
+  double integral(List<double> xs, List<double> f) {
+    final double h = xs[1] - xs[0];
+    double sum = f.first + f.last;
+    for (int i = 1; i < n - 1; i++) {
+      sum += (i.isOdd ? 4 : 2) * f[i];
+    }
+    return sum * h / 3;
+  }
+
+  List<double> xs = grid(b);
+  List<double> density = <double>[
+    for (final double x in xs) normalDensity(x / sqrt(t[0])) / sqrt(t[0]),
+  ];
+  for (int k = 1; k < t.length; k++) {
+    final double sd = sqrt((t[k] - t[k - 1]).toDouble());
+    final double scale = sqrt(t[k].toDouble());
+    double open(double c) => integral(xs, <double>[
+      for (int i = 0; i < n; i++)
+        density[i] *
+            (1 -
+                normalUpper((c * scale - xs[i]) / sd) -
+                normalUpper((c * scale + xs[i]) / sd)),
+    ]);
+    double low = 0, high = 12;
+    for (int i = 0; i < 60; i++) {
+      final double mid = (low + high) / 2;
+      if (open(mid) < 1 - spent(k)) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    final double c = high;
+    out.add(1 - 2 * normalUpper(c));
+    if (k == t.length - 1) break;
+    b = c * scale;
+    final List<double> next = grid(b);
+    density = <double>[
+      for (final double s in next)
+        integral(xs, <double>[
+          for (int i = 0; i < n; i++)
+            density[i] * normalDensity((s - xs[i]) / sd) / sd,
+        ]),
+    ];
+    xs = next;
+  }
+  return out;
 }
 
 /// A [level] Welch interval for mean([a]) less mean([b]); null with under 2
@@ -815,17 +1091,21 @@ Interval? welchInterval(List<double> a, List<double> b, {double level = 0.95}) {
 int _perSide(int weeks, double coverage) =>
     max(2, (weeks * 7 ~/ 2 * coverage).floor());
 
-/// The 95% range's half-width to expect from [weeks] weeks, half the days
-/// each way, for a measure whose values spread by [spread] (a standard
-/// deviation) and are there on [coverage] of the days: t(2n - 2) × spread ×
-/// √(2 / n).
+// The t quantile of a range at [experimentLevel].
+const double _upper = 1 - (1 - experimentLevel) / 2;
+
+/// The range's half-width to expect from [weeks] weeks, half the days each
+/// way, judged at [experimentLevel], for a measure whose values spread by
+/// [spread] (a standard deviation) and are there on [coverage] of the days:
+/// t(2n - 2) × spread × √(2 / n).
 double expectedHalfWidth(double spread, int weeks, {double coverage = 1}) {
   final int n = _perSide(weeks, coverage);
-  return studentTQuantile(0.975, 2 * n - 2.0) * spread * sqrt(2 / n);
+  return studentTQuantile(_upper, 2 * n - 2.0) * spread * sqrt(2 / n);
 }
 
-/// About how often [weeks] weeks would give a range clear of zero if the true
-/// difference were [effect]: the t approximation P(T > t₀.₉₇₅ − |effect| / se).
+/// About how often [weeks] weeks would give a range clear of zero at
+/// [experimentLevel] if the true difference were [effect]: the t
+/// approximation P(T > t₀.₉₈ − |effect| / se).
 double expectedPower(
   double effect,
   double spread,
@@ -836,7 +1116,7 @@ double expectedPower(
   final double df = 2 * n - 2.0;
   final double se = spread * sqrt(2 / n);
   if (se == 0) return 1;
-  return studentTCdf(effect.abs() / se - studentTQuantile(0.975, df), df);
+  return studentTCdf(effect.abs() / se - studentTQuantile(_upper, df), df);
 }
 
 /// Nights (or days) needed to judge the spread.
@@ -903,10 +1183,25 @@ List<ExperimentSuggestion> rankExperimentIdeas(
   Map<String, double> floors = const <String, double>{},
 }) {
   final List<ExperimentSuggestion> out = <ExperimentSuggestion>[];
-  for (final ExperimentIdea idea in ideas) {
-    final double? spread = spreadOf(idea.metricId);
-    final double coverage = coverageOf(idea.metricId);
+  for (final ExperimentIdea shown in ideas) {
+    final double? spread = spreadOf(shown.metricId);
+    final double coverage = coverageOf(shown.metricId);
     if (spread == null || coverage <= 0) continue;
+    // Offered only when its estimate would make the longest plan likely
+    // enough to settle it: a second pick on the same estimate, so it is
+    // shrunk for that too.
+    final int n = _perSide(experimentLengths.last, coverage);
+    final double df = 2 * n - 2.0;
+    final double needed =
+        spread *
+        sqrt(2 / n) *
+        (studentTQuantile(_upper, df) -
+            studentTQuantile(1 - experimentSuggestMinPower, df));
+    final double raw = shown.unshrunk.abs();
+    if (raw < needed) continue;
+    final ExperimentIdea idea = shown.z > 0
+        ? shown.pickedAbove(shown.z * needed / raw)
+        : shown;
     double power(int w) =>
         expectedPower(idea.expected, spread, w, coverage: coverage);
     final int weeks = experimentLengths.firstWhere(

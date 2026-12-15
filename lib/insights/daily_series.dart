@@ -85,6 +85,7 @@ class DailyHabitSeries {
     this._totals,
     this._spans,
     this._lastUse,
+    this._firstUse,
     this._lateTotals,
   );
 
@@ -96,6 +97,8 @@ class DailyHabitSeries {
     final Map<String, (DateTime, DateTime)> spans =
         <String, (DateTime, DateTime)>{};
     final Map<String, Map<DateTime, int>> lastUse =
+        <String, Map<DateTime, int>>{};
+    final Map<String, Map<DateTime, int>> firstUse =
         <String, Map<DateTime, int>>{};
     final Map<String, Map<DateTime, double>> lateTotals =
         <String, Map<DateTime, double>>{};
@@ -120,6 +123,11 @@ class DailyHabitSeries {
           () => <DateTime, int>{},
         );
         last[lateDay] = max(last[lateDay] ?? minutes, minutes);
+        final Map<DateTime, int> first = firstUse.putIfAbsent(
+          use.habitId,
+          () => <DateTime, int>{},
+        );
+        first[lateDay] = min(first[lateDay] ?? minutes, minutes);
       }
       final Map<DateTime, double> late = lateTotals.putIfAbsent(
         use.habitId,
@@ -134,12 +142,13 @@ class DailyHabitSeries {
               day.isAfter(span.$2) ? day : span.$2,
             );
     }
-    return DailyHabitSeries._(totals, spans, lastUse, lateTotals);
+    return DailyHabitSeries._(totals, spans, lastUse, firstUse, lateTotals);
   }
 
   final Map<String, Map<DateTime, double>> _totals;
   final Map<String, (DateTime, DateTime)> _spans;
   final Map<String, Map<DateTime, int>> _lastUse;
+  final Map<String, Map<DateTime, int>> _firstUse;
   final Map<String, Map<DateTime, double>> _lateTotals;
 
   /// Every habit with an entry, including one whose entries are all zero.
@@ -153,6 +162,10 @@ class DailyHabitSeries {
   /// caught-up one ([timedUses]).
   int? lastUseMinutes(String habitId, DateTime day) =>
       _lastUse[habitId]?[startOfDay(day)];
+
+  /// As [lastUseMinutes], of the first use.
+  int? firstUseMinutes(String habitId, DateTime day) =>
+      _firstUse[habitId]?[startOfDay(day)];
 
   /// [habitId]'s total over the uses counting on [day] ([HabitUse.day]).
   double lateDayTotal(String habitId, DateTime day) =>

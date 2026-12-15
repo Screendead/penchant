@@ -778,6 +778,7 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
             top: i == 0 ? 0 : DialSpace.xs,
             onRunOn:
                 e.result.clear ||
+                    !e.plan.canRunOn ||
                     ref.watch(experimentProvider).value?.active != null
                 ? null
                 : () => ref.read(experimentProvider.notifier).runOn(e.plan),

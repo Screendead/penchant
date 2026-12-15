@@ -213,7 +213,7 @@ Map<String, Object?> _report(InsightsReport r) => <String, Object?>{
   'checkInUrges': <Object?>[
     for (final CheckInUrge u in r.checkInUrges) _checkInUrge(u),
   ],
-  'leaning': <Object?>[for (final HabitRefusal f in r.leaning) _insight(f)],
+  'findingCutoff': _od(r.findingCutoff),
 };
 
 InsightsReport _readReport(Map<String, Object?> m) => InsightsReport(
@@ -242,10 +242,7 @@ InsightsReport _readReport(Map<String, Object?> m) => InsightsReport(
   triggers: _list(m, 'triggers', _each(_readTriggers)),
   dayTags: _list(m, 'dayTags', _each(_readDayTags)),
   checkInUrges: _list(m, 'checkInUrges', _each(_readCheckInUrge)),
-  leaning: _list(m, 'leaning', (Object? v) {
-    final HabitInsight i = _readInsight(_map(v));
-    return i is HabitRefusal ? i : throw const _Bad();
-  }),
+  findingCutoff: _odbl(m, 'findingCutoff'),
 );
 
 Map<String, Object?> _checkInUrge(CheckInUrge u) => <String, Object?>{

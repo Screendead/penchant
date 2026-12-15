@@ -1,8 +1,7 @@
-// How often the engine's own comparisons, through leaning links, the plan's
-// rule and the ranking, end in a suggestion, and how often in any plan at
-// all (the suggestion or "Test this" on a finding shown): for a daily habit
-// whose late use costs deep sleep, and for one that costs nothing. Also how
-// often a with-and-without comparison leans with no effect, at two spreads.
+// How often the engine's own comparisons, through the findings shown, the
+// plan's rule and the ranking, end in a suggestion, and how often in any plan
+// at all (the suggestion or "Test this" on a finding shown): for a daily
+// habit whose late use costs deep sleep, and for one that costs nothing.
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -76,70 +75,28 @@ _comparisons = [
   }
   final DailyHabitSeries habits = DailyHabitSeries.fromUses(uses);
   final OutcomeSeries series = OutcomeSeries.fromOutcomes(outcomes);
-  final List<HabitInsight> judged = controlFalseDiscoveries(<HabitInsight>[
+  final List<HabitInsight> all = <HabitInsight>[
     for (final c in _comparisons)
       ...c(habits: habits, outcomes: series, metricId: 'sleepDeep'),
-  ]);
-  final List<HabitFinding> shown = <HabitFinding>[
-    ...judged.whereType<HabitFinding>(),
   ];
+  final InsightsReport report = InsightsReport(
+    findings: shownFindings(controlFalseDiscoveries(all)),
+    refused: const <HabitRefusal>[],
+    findingCutoff: falseDiscoveryLine(all),
+  );
+  final List<ExperimentIdea> ideas = experimentIdeas(
+    report,
+    habits,
+    today: _today,
+    live: const <String>{'coffee'},
+  );
   final Map<DateTime, double> values = series.days('sleepDeep');
   final List<ExperimentSuggestion> ranked = rankExperimentIdeas(
-    <ExperimentIdea>[
-      for (final HabitRefusal link in leaningLinks(judged, shown: shown))
-        ?experimentIdea(link, habits, today: _today),
-    ],
+    ideas,
     spreadOf: (_) => experimentSpread(values, _today),
     coverageOf: (_) => experimentCoverage(values, _today),
   );
-  return (
-    suggested: ranked.firstOrNull,
-    offered:
-        ranked.isNotEmpty ||
-        shown.any(
-          (HabitFinding f) =>
-              canExperiment(f) &&
-              experimentIdea(f, habits, today: _today) != null,
-        ),
-  );
-}
-
-double _leanRate(double spread, double effect, {int seeds = 400}) {
-  int lean = 0;
-  for (int seed = 0; seed < seeds; seed++) {
-    final Random r = Random(seed);
-    final List<HabitUse> uses = <HabitUse>[];
-    final List<DailyOutcome> outcomes = <DailyOutcome>[];
-    for (int i = 0; i < 35; i++) {
-      final DateTime day = addDays(DateTime(2026, 9, 1), i);
-      final bool used = i == 0 || i == 34 || r.nextBool();
-      if (used) {
-        uses.add(
-          HabitUse(
-            habitId: 'wine',
-            at: day.add(const Duration(hours: 20)),
-            amount: 2,
-          ),
-        );
-      }
-      outcomes.add(
-        DailyOutcome(
-          date: addDays(day, 1),
-          metricId: 'sleepDeep',
-          value: 70 + spread * _normal(r) - (used ? effect : 0),
-        ),
-      );
-    }
-    final List<HabitInsight> judged = controlFalseDiscoveries(
-      whatFollows(
-        habits: DailyHabitSeries.fromUses(uses),
-        outcomes: OutcomeSeries.fromOutcomes(outcomes),
-        metricId: 'sleepDeep',
-      ),
-    );
-    lean += leaningLinks(judged, shown: const <HabitFinding>[]).length;
-  }
-  return lean / seeds;
+  return (suggested: ranked.firstOrNull, offered: ideas.isNotEmpty);
 }
 
 void main() {
@@ -160,22 +117,12 @@ void main() {
       'any plan ${offered / seeds}; no effect: suggested '
       '${nullSuggested / seeds}, any plan ${nullOffered / seeds}',
     );
-    // The cut-off halves what a test day can show (half the days run late
-    // anyway), so a lean seldom clears the ranking's bar; a finding shown
-    // offers its own plan.
     expect(offered / seeds, greaterThan(0.4));
-    // The suggestion shows about as often with no effect (6.5% of 3,000
-    // runs) as with one (6.0%), so no order between them is asserted.
-    // Mostly findings shown by chance in a family of five comparisons.
+    // Only findings shown, so with no effect a plan is offered only for a
+    // finding shown by chance in a family of five comparisons, and the
+    // suggestion, its estimate shrunk for that, seldom shows.
     expect(nullOffered / seeds, lessThan(0.15));
-  });
-
-  test('a with-and-without link leans seldom with no effect', () {
-    final double tight = _leanRate(16, 0);
-    final double loose = _leanRate(35, 0);
-    // ignore: avoid_print
-    print('no effect, 35 days: leaning $tight at spread 16, $loose at 35');
-    expect(tight, lessThan(0.06));
-    expect(loose, lessThan(0.4));
+    expect(nullSuggested / seeds, lessThan(0.05));
+    expect(suggested, greaterThan(nullSuggested * 3));
   });
 }

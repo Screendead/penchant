@@ -1573,6 +1573,19 @@ List<double>? _measureColumn(
   return column;
 }
 
+/// The p-value below which a finding of [insights] passed
+/// [controlFalseDiscoveries] with the same [alongside]: Benjamini-Hochberg's
+/// line at the number it kept ([benjaminiHochbergLine]); null when it kept
+/// none. What an estimate shown was selected on.
+double? falseDiscoveryLine(
+  List<HabitInsight> insights, {
+  InsightGates gates = const InsightGates(),
+  List<double> alongside = const <double>[],
+}) => benjaminiHochbergLine(<double>[
+  for (final HabitInsight i in insights) ?insightPValue(i),
+  ...alongside,
+], gates.falseDiscoveryRate);
+
 /// [insights] with every finding that fails Benjamini-Hochberg at
 /// [InsightGates.falseDiscoveryRate] refused as [RefusalReason.chance]. The
 /// family is every result with a p-value, so a fitted habit refused for its

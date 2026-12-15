@@ -102,8 +102,8 @@ class ExperimentWords {
   String get _unitWords => copy.unit == 'min' ? 'minutes' : copy.unit;
 
   /// Under the length chips: how sure each would be, and what the chosen one
-  /// would likely tell of the difference the journal points to ([finding],
-  /// diluted by the days the rule changes).
+  /// would likely tell of the difference to expect ([finding],
+  /// [ExperimentIdea.expected]).
   String spreadNote({
     required double spread,
     required double finding,
@@ -128,11 +128,16 @@ class ExperimentWords {
         : '';
     return 'How sure the answer will be, in $_unitWords either way, from how '
         'much your $name already varies $swing '
-        '(${measureAmount(spread, copy, copy.decimals, locale)}). Your journal '
-        'points to ${measureAmount(finding, copy, copy.decimals, locale)} '
+        '(${measureAmount(spread, copy, copy.decimals, locale)}). $_expect '
+        '${measureAmount(finding, copy, copy.decimals, locale)} '
         '${copy.direction(finding)} after a test day: '
         '$weeks weeks $told$two.';
   }
+
+  // What [ExperimentIdea.expected] allows for, before its amount.
+  static const String _expect =
+      'Allowing for chance in what your journal found, the days the rule '
+      'changes and test days not kept, expect about';
 
   /// How often a plan that likely would tell a difference from none.
   static String chances(double power) => power >= 0.7
@@ -299,12 +304,23 @@ class ExperimentWords {
       _ => 'days with $habit',
     };
     final String after = night ? 'after' : 'the day after';
-    final String how = idea.lean
-        ? 'leans to ${_amount(idea.effect)} ${copy.direction(idea.effect)} '
-              '$name $after $side, not clear enough to show as a finding'
-        : 'shows ${_amount(idea.effect)} ${copy.direction(idea.effect)} '
-              '$name $after $side';
-    return 'You’d learn whether it changes your $name. Your journal $how; '
-        '$weeks weeks ${chances(power)}.';
+    return 'You’d learn whether it changes your $name. Your journal shows '
+        '${_amount(idea.effect)} ${copy.direction(idea.effect)} $name $after '
+        '$side. $_expect ${_amount(idea.expected)} '
+        '${copy.direction(idea.expected)} after a test day; $weeks weeks '
+        '${chances(power)}.';
+  }
+
+  /// Under a run-on's result: why its range is wider than the first look's.
+  static String stricter(ExperimentResult r) =>
+      'Judged more strictly because it ran on: its range is '
+      '${_percent(r.level)} sure rather than ${_percent(experimentLevel)}, so '
+      'running on can’t make chance look like a result.';
+
+  static String _percent(double level) {
+    final double p = level * 100;
+    return p == p.roundToDouble()
+        ? '${p.round()}%'
+        : '${p.toStringAsFixed(1)}%';
   }
 }

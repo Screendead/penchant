@@ -25,8 +25,20 @@ HabitFinding _finding({
   pValue: 0.001,
 );
 
+// [f] as a "none from 18:00" plan, its estimate as it stands.
+ExperimentIdea _ideaOf(HabitFinding f) => ExperimentIdea(
+  habitId: f.habitId,
+  metricId: f.metricId,
+  lagDays: f.lagDays,
+  kind: ExperimentKind.none,
+  effect: f.effect,
+  low: f.interval.low,
+  high: f.interval.high,
+  source: f,
+);
+
 ExperimentPlan _plan({int weeks = 6, int seed = 42}) => ExperimentPlan.start(
-  ExperimentIdea.ofFinding(_finding()),
+  _ideaOf(_finding()),
   today: DateTime(2026, 11, 13),
   weeks: weeks,
   seed: seed,
@@ -79,7 +91,10 @@ void main() {
         longer.schedule.take(42).map((d) => d.none).toList(),
         plan.schedule.map((d) => d.none).toList(),
       );
-      expect(longer.weekStarts[6], addDays(plan.end, 1));
+      // A day apart at least, so the run-on is seen as one.
+      expect(longer.weekStarts[6], addDays(plan.end, 2));
+      expect(plan.lookDays, <int>[42]);
+      expect(longer.lookDays, <int>[42, 70]);
     });
 
     test('weekends fall on both sides across seeds', () {
@@ -206,7 +221,7 @@ void main() {
       expect(r.values, 40);
     });
 
-    test('no effect: the range leaves out zero about 5% of the time', () {
+    test('no effect: the range leaves out zero about 4% of the time', () {
       final Random random = Random(2026);
       const int runs = 2000;
       int clear = 0;
@@ -220,8 +235,9 @@ void main() {
           clear++;
         }
       }
-      // 2000 runs at 5%: a standard error of about 0.5 points.
-      expect(clear / runs, closeTo(0.05, 0.015));
+      // 2000 runs at 4% (experimentSpend): a standard error of about 0.45
+      // points.
+      expect(clear / runs, closeTo(0.04, 0.015));
     });
 
     test('a planted 14 min effect: found about 4 times in 5, centred', () {
@@ -242,7 +258,78 @@ void main() {
       }
       expect(sum / runs, closeTo(14, 0.5));
       expect(clear / runs, closeTo(expectedPower(14, 16, 6), 0.05));
-      expect(covered / runs, closeTo(0.95, 0.02));
+      expect(covered / runs, closeTo(experimentLevel, 0.02));
+    });
+  });
+
+  group('run-ons', () {
+    // [plan] finished, then run on [times] times, each from the morning its
+    // last measure is in.
+    ExperimentPlan runOn(ExperimentPlan plan, int times) {
+      ExperimentPlan p = plan;
+      for (int i = 0; i < times; i++) {
+        p = p.extended(experimentExtendWeeks, today: p.lastOutcomeDay);
+      }
+      return p;
+    }
+
+    test('at most two, each judged more strictly', () {
+      final ExperimentPlan plan = _plan();
+      expect(plan.canRunOn, isTrue);
+      expect(runOn(plan, 1).canRunOn, isTrue);
+      expect(runOn(plan, 2).canRunOn, isFalse);
+      expect(runOn(plan, 2).lookDays, <int>[42, 70, 98]);
+      final List<double> levels = experimentLevels(<int>[42, 70, 98]);
+      expect(levels.first, experimentLevel);
+      expect(levels[1], greaterThan(0.98));
+      expect(levels[2], greaterThan(0.98));
+      // Without the boundary each look would be 95%; a plan as first set is
+      // judged at 96% whatever its length.
+      for (final int w in experimentLengths) {
+        expect(experimentLevels(<int>[w * 7]), <double>[experimentLevel]);
+      }
+    });
+
+    test('no effect: clear at some look at most 5% of the time', () {
+      final Random random = Random(88);
+      const int runs = 3000;
+      int first = 0, any = 0;
+      for (int i = 0; i < runs; i++) {
+        final ExperimentPlan last = runOn(_plan(seed: i), 2);
+        final Map<DateTime, double> outcomes = <DateTime, double>{
+          for (
+            DateTime d = addDays(last.start, 1);
+            !d.isAfter(last.lastOutcomeDay);
+            d = addDays(d, 1)
+          )
+            d: 60 + 16 * _normal(random),
+        };
+        bool clearAt(int times) => analyseExperiment(
+          runOn(_plan(seed: i), times),
+          outcomes: outcomes,
+          uses: const <ExperimentUse>[],
+        ).clear;
+        if (clearAt(0)) first++;
+        if (clearAt(0) || clearAt(1) || clearAt(2)) any++;
+      }
+      // Judged afresh at 95% each time, 9.7% (an independent check).
+      expect(first / runs, closeTo(0.04, 0.012));
+      expect(any / runs, lessThan(0.05 + 0.008));
+    });
+
+    test('a run-on\'s result says it was judged more strictly', () {
+      final ExperimentPlan plan = runOn(_plan(), 1);
+      final ExperimentResult r = analyseExperiment(
+        plan,
+        outcomes: _outcomes(plan, Random(4)),
+        uses: const <ExperimentUse>[],
+      );
+      expect(r.looks, 2);
+      expect(r.level, experimentLevels(<int>[42, 70])[1]);
+      expect(
+        ExperimentWords.stricter(r),
+        allOf(contains('ran on'), contains('rather than 96%')),
+      );
     });
   });
 

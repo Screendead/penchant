@@ -7,6 +7,8 @@ import 'package:tracker/data/unit.dart';
 import 'package:tracker/insights/daily_series.dart';
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/experiment_copy.dart';
+import 'package:tracker/insights/insights_report.dart';
+import 'package:tracker/insights/recovery.dart';
 import 'package:tracker/insights/stats.dart';
 import 'package:tracker/insights/what_follows.dart';
 
@@ -125,25 +127,29 @@ List<HabitUse> _uses({
       ),
 ];
 
-HabitFinding _link(InsightKind kind, {double? cut, double effect = -12}) =>
-    HabitFinding(
-      habitId: 'coffee',
-      metricId: 'sleepDeep',
-      lagDays: 1,
-      usableDays: 60,
-      exposedDays: 30,
-      raw: null,
-      kind: kind,
-      cut: cut,
-      step: switch (kind) {
-        InsightKind.lastUse => 60,
-        _ => 1,
-      },
-      effect: effect,
-      interval: Interval(effect - 10, effect + 10),
-      standardized: -0.3,
-      pValue: 0.01,
-    );
+HabitFinding _link(
+  InsightKind kind, {
+  double? cut,
+  double effect = -12,
+  double pValue = 0.01,
+}) => HabitFinding(
+  habitId: 'coffee',
+  metricId: 'sleepDeep',
+  lagDays: 1,
+  usableDays: 60,
+  exposedDays: 30,
+  raw: null,
+  kind: kind,
+  cut: cut,
+  step: switch (kind) {
+    InsightKind.lastUse => 60,
+    _ => 1,
+  },
+  effect: effect,
+  interval: Interval(effect - 10, effect + 10),
+  standardized: -0.3,
+  pValue: pValue,
+);
 
 void main() {
   group('days', () {
@@ -403,6 +409,218 @@ void main() {
     });
   });
 
+  group('honest chances', () {
+    test('"none from 18:00" moves only a day with no earlier use', () {
+      // An evening use every day, and on even days a morning one as well,
+      // which keeps the day a day with the habit under the rule.
+      final DailyHabitSeries habits = DailyHabitSeries.fromUses(<HabitUse>[
+        ..._uses(lastMinutes: (int i) => 20 * 60),
+        ..._uses(used: (int i) => i.isEven),
+      ]);
+      final ExperimentIdea idea = experimentIdea(
+        _link(InsightKind.use),
+        habits,
+        today: _today,
+      )!;
+      expect(idea.share, closeTo(0.5, 0.01));
+      // Every evening after a morning use: the rule moves no day.
+      expect(
+        experimentIdea(
+          _link(InsightKind.use),
+          DailyHabitSeries.fromUses(<HabitUse>[
+            ..._uses(lastMinutes: (int i) => 20 * 60),
+            ..._uses(),
+          ]),
+          today: _today,
+        ),
+        isNull,
+      );
+    });
+
+    test('the difference to expect allows for chance, share and keeping', () {
+      final DailyHabitSeries habits = DailyHabitSeries.fromUses(
+        _uses(lastMinutes: (int i) => i.isEven ? 20 * 60 : 9 * 60),
+      );
+      final HabitFinding finding = _link(InsightKind.use);
+      final ExperimentIdea idea = experimentIdea(
+        finding,
+        habits,
+        today: _today,
+        cutoff: 0.02,
+        adherence: 0.7,
+      )!;
+      expect(idea.shrink, selectionShrink(finding, cutoff: 0.02));
+      expect(idea.adherence, 0.7);
+      expect(idea.expected, closeTo(12 * idea.shrink * idea.share * 0.7, 1e-9));
+      // An estimate no test picked stands as it is.
+      expect(experimentIdea(finding, habits, today: _today)!.shrink, 1);
+    });
+
+    test('a shown estimate is shrunk, most near the line it cleared', () {
+      final double near = selectionShrink(
+        _link(InsightKind.use, pValue: 0.009),
+        cutoff: 0.01,
+      );
+      final double clear = selectionShrink(
+        _link(InsightKind.use, pValue: 0.0001),
+        cutoff: 0.01,
+      );
+      final double far = selectionShrink(
+        _link(InsightKind.use, pValue: 1e-12),
+        cutoff: 0.01,
+      );
+      expect(near, inExclusiveRange(0, 0.5));
+      expect(clear, inExclusiveRange(near, far));
+      expect(far, greaterThan(0.9));
+      expect(far, lessThanOrEqualTo(1));
+      // A stricter line, the same p-value: more of the estimate is selection.
+      expect(
+        selectionShrink(_link(InsightKind.use, pValue: 0.0001), cutoff: 0.001),
+        lessThan(clear),
+      );
+    });
+
+    test('test days kept: 80% with no plan behind, then the person\'s own', () {
+      expect(
+        experimentAdherence(const <ExperimentResult>[]),
+        experimentAdherencePrior,
+      );
+      ExperimentResult past({
+        required int tests,
+        required int missed,
+        required int usual,
+        required int usualBroken,
+      }) => ExperimentResult(
+        difference: 0,
+        interval: null,
+        noneValues: 0,
+        usualValues: 0,
+        missing: 0,
+        days: <ExperimentDay>[
+          for (int i = 0; i < tests; i++)
+            i < missed ? ExperimentDay.missed : ExperimentDay.none,
+          for (int i = 0; i < usual; i++) ExperimentDay.usual,
+        ],
+        usualBroken: usualBroken,
+      );
+      // The rule binds every day; 19 of 21 test days kept.
+      expect(
+        experimentAdherence(<ExperimentResult>[
+          past(tests: 21, missed: 2, usual: 21, usualBroken: 21),
+        ]),
+        closeTo((19 + 8) / (21 + 10), 1e-9),
+      );
+      // It binds half the days, so 5 missed of about 10 it bound.
+      expect(
+        experimentAdherence(<ExperimentResult>[
+          past(tests: 20, missed: 5, usual: 20, usualBroken: 10),
+        ]),
+        closeTo((5 + 8) / (10 + 10), 1e-9),
+      );
+    });
+  });
+
+  group('the suggestion draws only on findings shown', () {
+    final DailyHabitSeries habits = DailyHabitSeries.fromUses(
+      _uses(
+        lastMinutes: (int i) => (12 + i % 6) * 60,
+        total: (int i) => 1 + (i % 4).toDouble(),
+      ),
+    );
+    final HabitFinding line = _link(InsightKind.lastUseLine, cut: 14 * 60);
+    const HabitRefusal refused = HabitRefusal(
+      habitId: 'coffee',
+      metricId: 'sleepCore',
+      lagDays: 1,
+      usableDays: 60,
+      exposedDays: 30,
+      raw: null,
+      kind: InsightKind.lastUseLine,
+      cut: 14 * 60,
+      reason: RefusalReason.withinNoise,
+      effect: -20,
+      interval: Interval(-40, 1),
+      pValue: 0.06,
+    );
+
+    test('a finding shown gives a plan, its estimate shrunk', () {
+      final List<ExperimentIdea> ideas = experimentIdeas(
+        InsightsReport(
+          findings: <HabitFinding>[line],
+          refused: const <HabitRefusal>[refused],
+          findingCutoff: 0.02,
+        ),
+        habits,
+        today: _today,
+        live: const <String>{'coffee'},
+      );
+      expect(ideas.single.source, same(line));
+      expect(ideas.single.kind, ExperimentKind.cutoff);
+      expect(ideas.single.shrink, lessThan(1));
+    });
+
+    test('a refusal, a habit not live or a line with its recovery: none', () {
+      expect(
+        experimentIdeas(
+          const InsightsReport(
+            findings: <HabitFinding>[],
+            refused: <HabitRefusal>[refused],
+          ),
+          habits,
+          today: _today,
+          live: const <String>{'coffee'},
+        ),
+        isEmpty,
+      );
+      expect(
+        experimentIdeas(
+          InsightsReport(
+            findings: <HabitFinding>[line],
+            refused: const <HabitRefusal>[],
+            findingCutoff: 0.02,
+          ),
+          habits,
+          today: _today,
+          live: const <String>{},
+        ),
+        isEmpty,
+      );
+      final HabitFinding amount = _link(InsightKind.doseLine, cut: 3);
+      InsightsReport withRecovery(List<Recovery> recovery) => InsightsReport(
+        findings: <HabitFinding>[amount],
+        refused: const <HabitRefusal>[],
+        findingCutoff: 0.02,
+        recovery: recovery,
+      );
+      expect(
+        experimentIdeas(
+          withRecovery(const <Recovery>[]),
+          habits,
+          today: _today,
+          live: const <String>{'coffee'},
+        ).single.kind,
+        ExperimentKind.less,
+      );
+      expect(
+        experimentIdeas(
+          withRecovery(const <Recovery>[
+            Recovery(
+              habitId: 'coffee',
+              metricId: 'sleepDeep',
+              usableDays: 60,
+              heavyDays: 20,
+              cut: 3,
+            ),
+          ]),
+          habits,
+          today: _today,
+          live: const <String>{'coffee'},
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('coverage', () {
     test('a measure no longer recorded covers none of the next weeks', () {
       final Map<DateTime, double> stopped = <DateTime, double>{
@@ -443,7 +661,6 @@ void main() {
       low: effect - 20,
       high: effect + 20,
       share: share,
-      lean: true,
     );
 
     List<String> order(
