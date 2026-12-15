@@ -23,21 +23,44 @@ class TermHeading extends StatelessWidget {
       fontWeight: FontWeight.w500,
       fontFeatures: termLiteral,
     );
-    return Text.rich(
-      TextSpan(
-        children: <TextSpan>[
-          TextSpan(text: '== ', style: rule),
-          TextSpan(
-            text: text.toUpperCase(),
-            style: style.copyWith(
-              color: ansi.brightWhite,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          TextSpan(text: ' ==', style: rule),
-        ],
+    final TextSpan title = TextSpan(
+      text: text.toUpperCase(),
+      style: style.copyWith(
+        color: ansi.brightWhite,
+        fontWeight: FontWeight.w700,
       ),
-      semanticsLabel: text,
+    );
+    // The closing rule only where the line holds it: at large text a
+    // heading that wraps reads `== TITLE`, never a rule alone on a line.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        final TextSpan whole = TextSpan(
+          children: <TextSpan>[
+            TextSpan(text: '==\u00A0', style: rule),
+            title,
+            TextSpan(text: '\u00A0==', style: rule),
+          ],
+        );
+        final TextPainter fit = TextPainter(
+          text: whole,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final bool closes = fit.width <= box.maxWidth;
+        fit.dispose();
+        return Text.rich(
+          closes
+              ? whole
+              : TextSpan(
+                  children: <TextSpan>[
+                    TextSpan(text: '==\u00A0', style: rule),
+                    title,
+                  ],
+                ),
+          semanticsLabel: text,
+        );
+      },
     );
   }
 }
