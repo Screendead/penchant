@@ -1524,6 +1524,9 @@ wheel on the habit entry sheet, configurable prompts, coach daily mood, State of
 training, weight, urges and check-ins into today's engine both ways in their own false-discovery family, and the
 run without Health; 3 the new engine replacing today's cards; 4 the ask-and-test loop and the coach's cite and
 propose-experiment; 5 Watch and Mac; 6 Say it writes feelings.
+Stage 1 shipped (#494, 2026-12-15; build 2941 on Jack's iPhone and Mac, Ad Hoc 2942 on the second iPhone), behind
+Settings > Preview > Mood, off by default; the `moods` rules, index and the coach function deployed by CI. Next:
+stage 2.
 
 Round 31, nine options walked through (2026-12-14; page https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2, source
 `docs/pitch/round-31/`). All answered by Jack on 2026-12-15 and merged: the year look-back (#477), the dial's minute
