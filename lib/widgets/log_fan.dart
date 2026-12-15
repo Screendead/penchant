@@ -593,8 +593,9 @@ class _FanPageState extends State<_FanPage>
                       ),
                       child: Material(
                         color: scheme.surfaceContainerLow,
-                        shape: Skin.of(context)
-                            .pill(BorderSide(color: colors.line)),
+                        shape: Skin.of(
+                          context,
+                        ).pill(BorderSide(color: colors.line)),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: close,
@@ -900,8 +901,9 @@ class _WedgeState extends State<_Wedge> {
                           height: 120,
                           width: width,
                           child: MediaQuery(
-                            data: MediaQuery.of(context)
-                                .copyWith(textScaler: labels),
+                            data: MediaQuery.of(
+                              context,
+                            ).copyWith(textScaler: labels),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
