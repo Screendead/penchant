@@ -121,6 +121,16 @@ correction sees. In the in-repo `test/insights/experiment_suggestion_sim_test.da
 offered in over 40% of runs with the effect and the card shows in under 5% without one. "Not now" puts that idea (habit, measure, kind) off for 30 days (`ExperimentStore.dismissed`, in the
 sealed file, so it names no link outside it).
 
+*Why not* (Jack, 2026-12-15). A finding card that offers no plan says why in one muted line
+(`ExperimentWhyNot.card`). The button and the line come from one call (`experimentCardOffer`: the card's gates in
+`experimentCardBlock`, then `experimentOffer`, which `experimentIdea` wraps), so they cannot disagree; neither shows
+while anything loads. Each gate is an `ExperimentBlock`. With no suggestion, the top of Insights says why in one line
+(`experimentOutlook`, `ExperimentWhyNot.top`): no key, a plan running, no findings, the reason every finding shares,
+a plan put off and when it returns, a measure with too few recent values, or the strongest lead (highest chance at 8
+weeks) and the weeks it would need to reach the 30% bar (`experimentWeeksNeeded`, up to 156). Under it, or under the
+suggestion, small: findings shown and how many a plan could test. The card puts its button on the headline finding
+only, so a testable finding among a card's others counts at the top but offers no button.
+
 The days come from a stored seed (mulberry32, since `dart:math`'s `Random` promises no sequence across SDKs), the same
 for every kind: each week draws 3 or 4 test days, each pair of weeks 4 and 3, every week from its own stream so "Run it
 4 more weeks" keeps the days planned. The rule is always a limit against "as usual", never "have it". Today shows the

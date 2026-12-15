@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:intl/intl.dart';
 import 'package:tracker/data/unit.dart';
+import 'package:tracker/insights/daily_series.dart' show lateUseCutoffHour;
 import 'package:tracker/insights/experiment.dart';
 import 'package:tracker/insights/insights_report.dart';
 import 'package:tracker/insights/what_follows.dart';
@@ -323,4 +324,158 @@ class ExperimentWords {
         ? '${p.round()}%'
         : '${p.toStringAsFixed(1)}%';
   }
+}
+
+/// Why a finding card offers no plan, and what the top of Insights says when
+/// it suggests none.
+class ExperimentWhyNot {
+  static const String _prefix = 'Can’t be tested: ';
+  static const String _prefixNow = 'Can’t be tested now: ';
+
+  static String _measure(String metricId) =>
+      metricCopy(metricId)?.name ?? 'this measure';
+
+  static const int _recentWeeks = experimentRecentDays ~/ 7;
+
+  /// The line under a finding card that offers no plan, for [block] on
+  /// [habit]'s link with [metricId]; [kind] is the plan that would test it.
+  static String card(
+    ExperimentBlock block,
+    String habit,
+    String metricId, {
+    ExperimentKind? kind,
+  }) =>
+      switch (block) {
+        ExperimentBlock.running || ExperimentBlock.putOff => _prefixNow,
+        _ => _prefix,
+      } +
+      switch ((block, kind)) {
+        // "None from 18:00" changes a day only when all of it is from then.
+        (ExperimentBlock.changesNothing, ExperimentKind.none) =>
+          'none of the last $experimentWindowDays days had $habit only from '
+              '${experimentClock(experimentFromHour * 60)}, so “none from '
+              '${experimentClock(experimentFromHour * 60)}” would change none',
+        (ExperimentBlock.notLately, ExperimentKind.none) =>
+          'none of the last $_recentWeeks weeks had $habit only from '
+              '${experimentClock(experimentFromHour * 60)}',
+        _ => _one(block, habit, metricId),
+      };
+
+  static String _one(ExperimentBlock block, String habit, String metricId) =>
+      switch (block) {
+        ExperimentBlock.sameDay => 'it’s about the same day',
+        ExperimentBlock.otherMeasure =>
+          'experiments measure sleep, heart and activity, not '
+              '${_measure(metricId)}',
+        ExperimentBlock.inWords => 'it’s about a measure shown in words',
+        ExperimentBlock.noUnit =>
+          'experiments can’t measure ${_measure(metricId)} yet',
+        ExperimentBlock.withRecovery =>
+          'it’s shown with the recovery after heavy days',
+        ExperimentBlock.noKey =>
+          'experiments need the journal key on this phone',
+        ExperimentBlock.running => 'an experiment is already running',
+        ExperimentBlock.tooFewDays =>
+          '$habit was on under $experimentMinUseDays of the last '
+              '$experimentWindowDays days, too few to draw test days from',
+        ExperimentBlock.tooLate =>
+          'a cut-off for $habit would fall at '
+              '${experimentClock(lateUseCutoffHour * 60)} or later, too late '
+              'to keep',
+        ExperimentBlock.tooLittle =>
+          'half a usual day of $habit rounds down to none',
+        ExperimentBlock.changesNothing =>
+          'the rule would change none of the last $experimentWindowDays days',
+        ExperimentBlock.notLately =>
+          'the rule would change none of the last $_recentWeeks weeks',
+        ExperimentBlock.putOff => 'you put this experiment off',
+        ExperimentBlock.tooFewValues =>
+          'under $experimentSpreadMinValues values of ${_measure(metricId)} '
+              'in the last $experimentWindowDays days',
+        ExperimentBlock.notRecorded =>
+          'no ${_measure(metricId)} recorded in the last $_recentWeeks weeks',
+        ExperimentBlock.tooWeak =>
+          'under ${(experimentSuggestMinPower * 100).round()}% chance of a '
+              'clear answer in ${experimentLengths.last} weeks',
+      };
+
+  // [block] said of every finding at once.
+  static String _all(ExperimentBlock block) => switch (block) {
+    ExperimentBlock.sameDay => 'each is about the same day',
+    ExperimentBlock.otherMeasure =>
+      'each is about a measure other than sleep, heart or activity',
+    ExperimentBlock.inWords => 'each is about a measure shown in words',
+    ExperimentBlock.noUnit =>
+      'each is about a measure experiments can’t measure yet',
+    ExperimentBlock.withRecovery =>
+      'each is shown with the recovery after heavy days',
+    ExperimentBlock.tooFewDays =>
+      'each habit was on under $experimentMinUseDays of the last '
+          '$experimentWindowDays days',
+    ExperimentBlock.tooLate =>
+      'each cut-off would fall at '
+          '${experimentClock(lateUseCutoffHour * 60)} or later',
+    ExperimentBlock.tooLittle =>
+      'half a usual day of each habit rounds down to none',
+    ExperimentBlock.changesNothing =>
+      'no rule would change any of the last $experimentWindowDays days',
+    ExperimentBlock.notLately =>
+      'no rule would change any of the last $_recentWeeks weeks',
+    _ => _one(block, 'the habit', ''),
+  };
+
+  /// The top of Insights with no suggestion: why, in one line; null when
+  /// [outlook] has a suggestion. [nameOf] names a habit.
+  static String? top(
+    ExperimentOutlook outlook, {
+    required String Function(String habitId) nameOf,
+    required String locale,
+  }) {
+    if (outlook.suggestion != null) return null;
+    final ExperimentBlock? block = outlook.block;
+    if (block == ExperimentBlock.noKey) {
+      return 'No experiment yet: experiments need the journal key on this '
+          'phone.';
+    }
+    if (block == ExperimentBlock.running) {
+      return 'No new experiment while one is running.';
+    }
+    if (outlook.findings == 0) return 'No findings to test yet.';
+    if (outlook.testable == 0) {
+      return block == null
+          ? 'None of your findings can be tested yet; each card says why.'
+          : 'None of your findings can be tested yet: ${_all(block)}.';
+    }
+    return switch (block) {
+      ExperimentBlock.putOff =>
+        'The experiment you put off can be suggested again on '
+            '${DateFormat.MMMd(locale).format(outlook.until!)}.',
+      ExperimentBlock.tooFewValues =>
+        'No experiment yet: what your findings measure has under '
+            '$experimentSpreadMinValues values in the last '
+            '$experimentWindowDays days.',
+      ExperimentBlock.notRecorded =>
+        'No experiment yet: nothing your findings measure was recorded in '
+            'the last $_recentWeeks weeks.',
+      _ => switch (outlook.lead) {
+        final ({ExperimentIdea idea, int? weeks}) lead =>
+          'No experiment worth running yet: your strongest lead, '
+              '${nameOf(lead.idea.habitId)} and ${_measure(lead.idea.metricId)}, '
+              'would need ${_weeks(lead.weeks)} for even a '
+              '${(experimentSuggestMinPower * 100).round()}% chance of a '
+              'clear answer.',
+        null => 'No experiment worth running yet.',
+      },
+    };
+  }
+
+  static String _weeks(int? weeks) => switch (weeks) {
+    null => 'more than ${experimentLeadMaxWeeks ~/ 52} years',
+    final int w => 'about $w weeks',
+  };
+
+  /// "12 findings shown · 3 could be tested".
+  static String count(ExperimentOutlook outlook) =>
+      '${outlook.findings} finding${outlook.findings == 1 ? '' : 's'} shown · '
+      '${outlook.testable} could be tested';
 }

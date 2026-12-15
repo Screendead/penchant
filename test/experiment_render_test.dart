@@ -18,6 +18,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/design/app_theme.dart';
@@ -27,6 +29,10 @@ import 'package:tracker/insights/experiment_copy.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/experiment_page.dart';
 import 'package:tracker/insights/experiment.dart';
+import 'package:tracker/insights/experiment_file.dart';
+import 'package:tracker/insights/health_source.dart';
+import 'package:tracker/insights_page.dart';
+import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/insights/stats.dart' as stats;
 import 'package:tracker/insights/what_follows.dart';
 import 'package:tracker/providers/experiment_provider.dart';
@@ -35,6 +41,7 @@ import 'package:tracker/widgets/day_dial.dart';
 import 'package:tracker/widgets/experiment_widgets.dart';
 import 'package:tracker/widgets/settings_card.dart';
 
+import 'fake_sealer.dart';
 import 'insights_harness.dart';
 import 'render_fonts.dart';
 
@@ -407,5 +414,112 @@ void main() {
       await _shoot(tester, frame, 'experiment-runon-$n');
       debugDisableShadows = true;
     }, skip: _dir.isEmpty);
+
+    testWidgets('$n: Insights top with no suggestion', (
+      WidgetTester tester,
+    ) async {
+      String? top(ExperimentOutlook o) =>
+          ExperimentWhyNot.top(o, nameOf: (String _) => 'Wine', locale: 'en');
+      final List<ExperimentOutlook> outlooks = <ExperimentOutlook>[
+        ExperimentOutlook(
+          findings: 9,
+          testable: 3,
+          block: ExperimentBlock.tooWeak,
+          lead: (idea: _ideaOf(_wine), weeks: 23),
+        ),
+        const ExperimentOutlook(findings: 4, testable: 0),
+        const ExperimentOutlook(findings: 0, testable: 0),
+      ];
+      final GlobalKey frame = await pump(
+        tester,
+        theme: theme,
+        page(<Widget>[
+          for (final ExperimentOutlook o in outlooks)
+            ExperimentOutlookNote(
+              line: top(o),
+              count: ExperimentWhyNot.count(o),
+            ),
+        ]),
+        height: 330,
+      );
+      await _shoot(tester, frame, 'experiment-top-lines-$n');
+      debugDisableShadows = true;
+    }, skip: _dir.isEmpty);
+
+    // The whole page on the harness's year, with the key ([key]) and
+    // without: the top's line and count, and each finding card's reason.
+    for (final bool key in <bool>[true, false]) {
+      testWidgets('$n: Insights top and finding cards, key $key', (
+        WidgetTester tester,
+      ) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          healthConnectedKey: true,
+        });
+        debugDisableShadows = false;
+        tester.view.devicePixelRatio = 3;
+        tester.view.physicalSize = const Size(390 * 3, 1700 * 3);
+        tester.view.padding = const FakeViewPadding(
+          top: 47 * 3,
+          bottom: 34 * 3,
+        );
+        addTearDown(tester.view.reset);
+        final GlobalKey frame = GlobalKey();
+        final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: <Override>[
+              ...insightsOverrides(
+                health: FakeHealthSource(
+                  read: HealthValues(insightsJournal().health),
+                ),
+              ),
+              if (key) ...<Override>[
+                experimentFileProvider.overrideWithValue(
+                  ExperimentFile(
+                    DeviceFiles(
+                      caches: () async => Directory.systemTemp,
+                      support: () async => Directory.systemTemp,
+                    ).keptForUser('render', FakeFileSealer()),
+                  ),
+                ),
+                experimentProvider.overrideWith(_NoPlans.new),
+              ],
+            ],
+            child: RepaintBoundary(
+              key: frame,
+              child: MaterialApp(
+                navigatorKey: navigator,
+                debugShowCheckedModeBanner: false,
+                theme: theme,
+                home: const Scaffold(),
+              ),
+            ),
+          ),
+        );
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(builder: (_) => const InsightsPage()),
+        );
+        await tester.pumpAndSettle();
+        await _shoot(
+          tester,
+          frame,
+          'insights-why-not-${key ? 'key' : 'nokey'}-$n',
+        );
+        await tester.tap(find.text(InsightsPage.moreCosts));
+        await tester.pumpAndSettle();
+        await _shoot(
+          tester,
+          frame,
+          'insights-why-not-costs-${key ? 'key' : 'nokey'}-$n',
+        );
+        debugDisableShadows = true;
+      }, skip: _dir.isEmpty);
+    }
   }
+}
+
+// The key loaded and no plan yet.
+class _NoPlans extends Experiments {
+  @override
+  Future<ExperimentStore> build() async => ExperimentStore.empty;
 }

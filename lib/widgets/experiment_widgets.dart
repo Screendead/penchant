@@ -77,6 +77,47 @@ class _NewTag extends StatelessWidget {
   }
 }
 
+/// Under a finding card that offers no plan: why, in one muted line.
+class ExperimentWhyNotLine extends StatelessWidget {
+  const ExperimentWhyNotLine(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: DialSpace.xs),
+    child: Text(text, style: _small(context)),
+  );
+}
+
+/// The top of Insights with no suggestion: why ([line]), and how many
+/// findings are shown and could be tested ([count]), small; under a
+/// suggestion, the count alone.
+class ExperimentOutlookNote extends StatelessWidget {
+  const ExperimentOutlookNote({super.key, this.line, required this.count});
+
+  final String? line;
+  final String count;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (line case final String l)
+          Text(
+            l,
+            style: DialTypeScale.bodyS.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        Text(count, style: _small(context)),
+      ],
+    ),
+  );
+}
+
 /// The top of Insights: the one experiment worth running now, in plain
 /// words, with "Plan it" and "Not now".
 class ExperimentSuggestionCard extends StatelessWidget {
