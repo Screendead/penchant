@@ -34,7 +34,8 @@ class DiagnosticsPage extends ConsumerStatefulWidget {
   static const String stateOnly = 'State only';
   static const String full = 'Full';
   static const String stateSubtitle =
-      'Settings, counts and dates, sync and key status, and the event log';
+      'Settings, counts and dates, sync and key status, the event log, and '
+      'how Insights reached its findings';
   static const String fullSubtitle =
       'Everything in State only, and your journal, notes, food and training, '
       'opened';
@@ -45,9 +46,10 @@ class DiagnosticsPage extends ConsumerStatefulWidget {
       'this device only through the share sheet, and the copy made for it is '
       'removed once it is sent.';
   static const String bundleFoot =
-      'State only holds nothing you wrote: no entries, notes, meals or '
-      'values. The bundle leaves this device only through the share sheet, '
-      'to wherever you send it.';
+      'State only holds nothing you wrote: no entries, notes, meals or Health '
+      'readings. It does hold Insights’ working, each comparison’s '
+      'figures with habits numbered rather than named. The bundle leaves this '
+      'device only through the share sheet, to wherever you send it.';
   static const String failed = 'Couldn’t make the bundle. Try again.';
   static const String bundleSubject = 'Penchant debug bundle';
   static const String consoleSection = 'Console';

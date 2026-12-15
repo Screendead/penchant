@@ -3,8 +3,9 @@
 
 import 'dart:convert';
 
-/// What a bundle holds. [state] has no content: names, counts, dates,
-/// switches and codes. [full] adds what the person wrote, opened.
+/// What a bundle holds. [state] holds nothing the person wrote: counts,
+/// dates, switches, codes, and Insights' working with habits numbered, not
+/// named. [full] adds what the person wrote, opened.
 enum DiagScope {
   state('state'),
   full('full');
