@@ -791,5 +791,44 @@ do {
   check("no arguments is refused", HealthDays.entryWrite(nil) == nil)
 }
 
+// moodWrite: only a well-formed State of Mind sample gets through.
+do {
+  let good: [String: Any] = [
+    "syncID": "penchant.mood.abc", "version": NSNumber(value: 1_763_300_000_000 as Int64),
+    "at": NSNumber(value: 1_763_290_000_000 as Int64), "kind": "momentary", "valence": NSNumber(value: -0.6),
+    "labels": ["anxious", "worried"],
+  ]
+  let write = HealthDays.moodWrite(good)
+  check("a mood write parses", write?.valence == -0.6 && write?.daily == false, "\(String(describing: write))")
+  check("its labels are kept in order", write?.labels == ["anxious", "worried"], "\(String(describing: write))")
+  check("its time is the log's", write?.at == Date(timeIntervalSince1970: 1_763_290_000), "\(String(describing: write))")
+  func with(_ key: String, _ value: Any?) -> [String: Any] {
+    var args = good
+    args[key] = value
+    return args
+  }
+  check("a daily mood parses", HealthDays.moodWrite(with("kind", "daily"))?.daily == true)
+  check("no labels is fine", HealthDays.moodWrite(with("labels", [String]()))?.labels == [])
+  check("another kind is refused", HealthDays.moodWrite(with("kind", "weekly")) == nil)
+  check("an entry's sync id is refused", HealthDays.moodWrite(with("syncID", "penchant.entry.abc")) == nil)
+  check("a valence over 1 is refused", HealthDays.moodWrite(with("valence", NSNumber(value: 1.01))) == nil)
+  check("a valence of NaN is refused", HealthDays.moodWrite(with("valence", NSNumber(value: Double.nan))) == nil)
+  check("an unknown label is refused", HealthDays.moodWrite(with("labels", ["tired"])) == nil)
+  check("a missing version is refused", HealthDays.moodWrite(with("version", nil)) == nil)
+  check("no arguments is refused", HealthDays.moodWrite(nil) == nil)
+  check("Apple's 38 labels", HealthDays.stateOfMindLabels.count == 38)
+}
+
+// ownMood: the mood read skips what Penchant wrote, from any of its devices.
+do {
+  let app = "com.screendead.penchant"
+  check("this app's sample is its own", HealthDays.ownMood(source: app, app: app, syncID: nil))
+  check(
+    "a Penchant sync id is its own", HealthDays.ownMood(source: "x", app: app, syncID: "penchant.mood.abc"))
+  check("Apple's is not", !HealthDays.ownMood(source: "com.apple.Health", app: app, syncID: nil))
+  check("another app's sync id is not", !HealthDays.ownMood(source: "x", app: app, syncID: "abc"))
+  check("no bundle never matches", !HealthDays.ownMood(source: "", app: "", syncID: nil))
+}
+
 if failures > 0 { exit(1) }
 print("ok")

@@ -33,6 +33,9 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/firebase_init.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/health_write/health_write_sync.dart';
+import 'package:tracker/mood/mood_prompts.dart';
+import 'package:tracker/mood/mood_wheel_seam.dart';
+import 'package:tracker/mood/state_of_mind_sync.dart';
 import 'package:tracker/homepage.dart';
 import 'package:tracker/household/household_food_providers.dart';
 import 'package:tracker/household/household_bring_in.dart';
@@ -99,6 +102,7 @@ import 'package:tracker/widgets/rejected_writes_banner.dart';
 import 'package:tracker/writes/category_migration.dart';
 import 'package:tracker/writes/queued_write_journal.dart';
 import 'package:tracker/writes/quit_when_synced.dart';
+import 'package:tracker/mood/mood_history_page.dart';
 
 void main() {
   PenchantBinding.ensureInitialized();
@@ -160,6 +164,7 @@ void startApp() {
             ...keyServiceOverrides,
             appLockSavedProvider.overrideWithValue(saved[0] as bool),
             savedThemeProvider.overrideWithValue(theme),
+            moodWheelOpenerProvider.overrideWithValue(openPromptedMoodWheel),
           ],
           // Every provider reaches Firebase when first read, and nothing
           // reads one until MyApp builds, after Firebase has started.
@@ -296,6 +301,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen(plaintextMigrationProvider, (_, _) {});
     ref.listen(widgetSyncProvider, (_, _) {});
     ref.listen(healthWriteSyncProvider, (_, _) {});
+    ref.listen(stateOfMindSyncProvider, (_, _) {});
     ref.listen(nightOutSyncProvider, (_, _) {});
     ref.listen(widgetLogFlushProvider, (_, _) {});
     ref.listen(oneEventKeeperProvider, (_, _) {});
@@ -433,6 +439,8 @@ Widget routePage(String? name, {DateTime? now}) {
       return const WeeklyReviewPage();
     case ['insights', 'year']:
       return const YearPage();
+    case ['mood']:
+      return const MoodHistoryPage();
     case ['search']:
       return const NoteSearchPage();
     case ['train']:

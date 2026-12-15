@@ -22,6 +22,7 @@ import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/insights/calendar_source.dart';
 import 'package:tracker/journal_key/recovery_key_screens.dart';
 import 'package:tracker/manage_data.dart';
+import 'package:tracker/mood/mood_preview_settings.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/providers/appearance_provider.dart';
 import 'package:tracker/providers/mac_calendar_provider.dart';
@@ -467,6 +468,7 @@ class _SettingsState extends ConsumerState<Settings> {
             ),
           ],
         ),
+        ...previewSettingsRows(context, ref),
         DialCard(
           top: DialSpace.xl,
           children: <Widget>[

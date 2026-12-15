@@ -11,6 +11,7 @@ import 'package:tracker/data/vice.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/offline_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
@@ -167,6 +168,7 @@ Future<void> logOne(
   if (context.mounted) {
     SkinHost.mark(context, SkinOccasion.entrySaved, at: from);
   }
+  askMoodAfterLog(ref, activityID: activityID, viceID: vice.id);
   const InlineSpan queued = TextSpan(text: queuedMessage);
   if (offerUndo == null) {
     showBar(instead: offline ? queued : null);

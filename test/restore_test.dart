@@ -438,6 +438,84 @@ void main() {
     expect(plan.skipped[SkipReason.habitMissing], 3);
   });
 
+  test('a mood log keeps its feelings and is renamed with its entry and '
+      'habits', () async {
+    final OpenedBackup backup = await _backup(<String, List<StoredDocument>>{
+      ...await _journal(),
+      'moods': <StoredDocument>[
+        (
+          id: 'm1',
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'sealed': await _sealed('moods', 'm1', <String, Object?>{
+              'kind': 'log',
+              'feelings': <Object?>[
+                <String, Object?>{
+                  'family': 'fear',
+                  'strength': 3,
+                  'word': 'anxious',
+                  'touch': <String, Object?>{'x': 0.5, 'y': -0.25},
+                },
+              ],
+              'about': <Object?>['work', 'habit:v-sealed'],
+              'via': 'entrySheet',
+              'activity': 'a-sealed',
+              'futureField': 7,
+            }),
+          },
+        ),
+        (
+          id: 'm2',
+          data: <String, dynamic>{
+            'ownerID': _from,
+            'createdAt': _at,
+            'sealed': await _sealed('moods', 'm2', <String, Object?>{
+              'kind': 'unanswered',
+              'promptKind': 'checkIn',
+              'odds': 0.25,
+            }),
+          },
+        ),
+      ],
+    });
+    final RestorePlan plan = await _plan(backup);
+    String renamed(String collection, String id) => restoredID(
+      collection,
+      (id: id, data: const <String, dynamic>{}),
+      sourceUid: _from,
+      destinationUid: _to,
+    );
+    final RestoreWrite log = _write(plan, 'moods', 'm1');
+    expect(log.data.keys, <String>{'createdAt', 'ownerID', 'sealed'});
+    expect(log.data['createdAt'], _at);
+    expect(await _opened(log), <String, Object?>{
+      'kind': 'log',
+      'feelings': <Object?>[
+        <String, Object?>{
+          'family': 'fear',
+          'strength': 3,
+          'word': 'anxious',
+          'touch': <String, Object?>{'x': 0.5, 'y': -0.25},
+        },
+      ],
+      'about': <Object?>['work', 'habit:${renamed('vices', 'v-sealed')}'],
+      'via': 'entrySheet',
+      'activity': renamed('activities', 'a-sealed'),
+      'futureField': 7,
+    });
+    expect(
+      plan.ids('vices'),
+      contains(renamed('vices', 'v-sealed')),
+      reason: 'the tag names the restored habit',
+    );
+    expect(await _opened(_write(plan, 'moods', 'm2')), <String, Object?>{
+      'kind': 'unanswered',
+      'promptKind': 'checkIn',
+      'odds': 0.25,
+    });
+  });
+
   test('a collection this build does not know refuses the restore', () async {
     final OpenedBackup backup = await _backup(<String, List<StoredDocument>>{
       ...await _journal(),

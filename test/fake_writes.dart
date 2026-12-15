@@ -5,6 +5,7 @@ import 'package:tracker/data/category.dart';
 import 'package:tracker/data/day_note.dart';
 import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/habit_strength.dart';
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/unit.dart';
 import 'package:tracker/data/check_in.dart';
 import 'package:tracker/data/training.dart';
@@ -280,6 +281,102 @@ class FakeTrackerWrites implements TrackerWrites {
         collection: dayNotesCollection,
         op: WriteOp.delete,
       );
+
+  // Mood logs and unanswered prompts written here, by id.
+  final Map<String, Mood> moods = <String, Mood>{};
+
+  @override
+  String newMoodID() => 'mood-${++_ids}';
+
+  @override
+  SentWrite recordMood(
+    String moodID, {
+    required String ownerID,
+    required DateTime createdAt,
+    required MoodLog log,
+  }) {
+    _requireKey();
+    moods[moodID] = Mood(
+      id: moodID,
+      ownerID: ownerID,
+      createdAt: Timestamp.fromDate(createdAt),
+      content: log,
+    );
+    return _write(
+      Write('recordMood', moodID, {'createdAt': createdAt, ...log.toMap()}),
+      collection: moodsCollection,
+      op: WriteOp.create,
+    );
+  }
+
+  @override
+  SentWrite updateMood(String moodID, MoodLog log) {
+    _requireKey();
+    if (moods[moodID] case final Mood m) {
+      moods[moodID] = Mood(
+        id: m.id,
+        ownerID: m.ownerID,
+        createdAt: m.createdAt,
+        content: log,
+      );
+    }
+    return _write(
+      Write('updateMood', moodID, log.toMap()),
+      collection: moodsCollection,
+      op: WriteOp.update,
+    );
+  }
+
+  @override
+  SentWrite deleteMood(String moodID) {
+    moods.remove(moodID);
+    return _write(
+      Write('deleteMood', moodID),
+      collection: moodsCollection,
+      op: WriteOp.delete,
+    );
+  }
+
+  @override
+  SentWrite recordUnansweredMoodPrompt(
+    String promptID, {
+    required String ownerID,
+    required DateTime promptedAt,
+    required MoodPromptKind kind,
+    double? odds,
+  }) {
+    _requireKey();
+    final MoodMiss miss = MoodMiss(
+      promptKind: kind,
+      promptedAt: promptedAt,
+      odds: odds,
+    );
+    moods[promptID] = Mood(
+      id: promptID,
+      ownerID: ownerID,
+      createdAt: Timestamp.fromDate(promptedAt),
+      content: miss,
+    );
+    return _write(
+      Write('recordUnansweredMoodPrompt', promptID, miss.toMap()),
+      collection: moodsCollection,
+      op: WriteOp.create,
+    );
+  }
+
+  // [moodIDsSince] answers null, as offline with nothing cached.
+  bool moodsUnreadable = false;
+  int moodQueries = 0;
+
+  @override
+  Future<Set<String>?> moodIDsSince(String ownerID, DateTime since) async {
+    moodQueries++;
+    if (moodsUnreadable) return null;
+    return <String>{
+      for (final Mood m in moods.values)
+        if (m.ownerID == ownerID && !m.createdAt.toDate().isBefore(since)) m.id,
+    };
+  }
 
   // Urges written here, by id, for [readUrge].
   final Map<String, Urge> urges = <String, Urge>{};

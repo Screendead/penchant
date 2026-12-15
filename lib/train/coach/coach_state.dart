@@ -230,6 +230,10 @@ const int undoStateBytes = 200 * 1024;
 /// findings, which go only from there.
 const int coachHabitsWords = 2;
 
+/// The mood wording the person last agreed to: 1 names 14 days of daily mood
+/// (docs/fitness/coach-contract.md, "What is sent").
+const int coachMoodWords = 1;
+
 /// One session the coach placed, with the handle the request names it by.
 class PlannedSession {
   const PlannedSession(this.ref, this.snapshot);
@@ -671,6 +675,8 @@ class CoachState {
     this.seesHabits = false,
     this.habitsWords = 0,
     this.seesCalendar = false,
+    this.seesMood = false,
+    this.moodWords = 0,
     this.weeks = const <AuthoredWeek>[],
     this.memory = const <MemoryNote>[],
     this.nextMemory = 1,
@@ -725,6 +731,13 @@ class CoachState {
 
   /// "Share calendar busy times with your coach". Off until turned on.
   final bool seesCalendar;
+
+  /// "Share my mood and what drives it". Off until turned on. An older build
+  /// that rewrites the state drops it, which turns sharing off.
+  final bool seesMood;
+
+  /// The mood wording last agreed to; nothing goes below [coachMoodWords].
+  final int moodWords;
   final List<AuthoredWeek> weeks;
   final List<MemoryNote> memory;
   final int nextMemory;
@@ -831,6 +844,8 @@ class CoachState {
     bool? seesHabits,
     int? habitsWords,
     bool? seesCalendar,
+    bool? seesMood,
+    int? moodWords,
     List<AuthoredWeek>? weeks,
     List<MemoryNote>? memory,
     int? nextMemory,
@@ -871,6 +886,8 @@ class CoachState {
     seesHabits: seesHabits ?? this.seesHabits,
     habitsWords: habitsWords ?? this.habitsWords,
     seesCalendar: seesCalendar ?? this.seesCalendar,
+    seesMood: seesMood ?? this.seesMood,
+    moodWords: moodWords ?? this.moodWords,
     weeks: weeks ?? this.weeks,
     memory: memory ?? this.memory,
     nextMemory: nextMemory ?? this.nextMemory,
@@ -916,6 +933,8 @@ class CoachState {
     'seesHabits': seesHabits,
     if (habitsWords > 0) 'habitsWords': habitsWords,
     if (seesCalendar) 'seesCalendar': true,
+    if (seesMood) 'seesMood': true,
+    if (moodWords > 0) 'moodWords': moodWords,
     'weeks': <Object?>[for (final AuthoredWeek w in weeks) w.toJson()],
     'memory': <Object?>[for (final MemoryNote n in memory) n.toJson()],
     'nextMemory': nextMemory,
@@ -977,6 +996,8 @@ class CoachState {
       seesHabits: m['seesHabits'] == true,
       habitsWords: intIn(m['habitsWords'], 0, 1000) ?? 0,
       seesCalendar: m['seesCalendar'] == true,
+      seesMood: m['seesMood'] == true,
+      moodWords: intIn(m['moodWords'], 0, 1000) ?? 0,
       weeks: listOf<AuthoredWeek>(
         m['weeks'],
         AuthoredWeek.fromJson,

@@ -15,7 +15,7 @@ default (Jack, 2026-12-08; Coach switches): the Health switch sends weekly trend
 each recent workout's type, start, length, distance and average heart rate, each logged session's heart rate against
 its target, the weekly weight, the heart rate during a session when a bound breaks or the person talks to the coach
 mid-session, and at its current words a scale's latest body fat; habits sends daily totals and Insights findings; calendar sends busy spans
-only; an intake answer the person accepted from Health or the log goes as any answer does. HRV, resting heart rate
+only; mood (a preview) sends each day's mood as two means, three word ids and a count; an intake answer the person accepted from Health or the log goes as any answer does. HRV, resting heart rate
 and sleep are read by `recoveryInputsProvider`, turned into a `Readiness` on the device, and only its plain sentences
 are shown; the coach is sent its level alone. Notifications carry a session's title and length, never a Health
 figure. The Watch is sent workouts (names, minutes, heart-rate ranges in bpm) through WorkoutKit, and the watch app
@@ -644,7 +644,10 @@ Medal distance never goes. "Share habits with your coach" (`coachState.seesHabit
 never notes, tags, triggers, times, urges or check-ins, and never in a notification; under the words that name them
 (`habitsWords` 2) it adds Insights' findings on sleep, heart and skipped sessions (`coachFindingsProvider` reads the
 kept report and never runs the engine; Health-derived ones need Health too). "Share calendar busy times with your
-coach" (`seesCalendar`, iPhone only) sends 14 days of busy spans (`busySpans`). `coachTurnRequest` gates every block
+coach" (`seesCalendar`, iPhone only) sends 14 days of busy spans (`busySpans`). "Share my mood and what drives it"
+(`seesMood`, `moodWords`; shown under Settings › Preview › Mood, or while on; `train11`) sends, for each of the last 14 days
+with a mood log, its count, mean pleasantness and energy, top three word ids and prompted share (`coachMoodDays`;
+coach-contract.md, "What is sent"). `coachTurnRequest` gates every block
 on its switch itself. The all-on request is `request` in `functions/coach_talk_fixture.json`, which
 `coach_talk.test.js` feeds `validInput`; `UPDATE_COACH_REQUEST=1` rewrites it from the Dart test after a deliberate
 change. `set_block` and `record_retest` keep a block and append-only re-test results in `coachState`; the record shows

@@ -8,6 +8,7 @@ import 'package:tracker/ask/ask_from_siri.dart';
 import 'package:tracker/backup/backup_page.dart';
 import 'package:tracker/providers/show_day_provider.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/experiment_page.dart';
 import 'package:tracker/household/ui/tonight_card.dart';
 import 'package:tracker/insights/experiment.dart';
@@ -17,6 +18,10 @@ import 'package:tracker/account/guest_expiry.dart';
 import 'package:tracker/journal_key/recovery_key_screens.dart';
 import 'package:tracker/data/check_in.dart';
 import 'package:tracker/data/day.dart';
+import 'package:tracker/data/mood.dart';
+import 'package:tracker/design/mood_palette.dart';
+import 'package:tracker/mood/mood_dial.dart';
+import 'package:tracker/mood/mood_log_sheet.dart';
 import 'package:tracker/data/habit_line.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
@@ -132,6 +137,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
   final FocusNode _stripFocus = FocusNode(debugLabel: 'Trends strip');
 
   late final TodayLogTarget _logTarget = ref.read(todayLogTargetProvider);
+  late final AppLifecycleListener _resumed;
 
   @override
   void initState() {
@@ -188,11 +194,20 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
       (_, _) => _answerPendingCheckIn(),
       fireImmediately: true,
     );
+    ref.listenManual<MoodPromptRequest?>(
+      pendingMoodPromptProvider,
+      (_, _) => _openMoodPrompt(),
+      fireImmediately: true,
+    );
     // The answer waits for the journal key, which may load after the tap.
     ref.listenManual(sealerProvider, (_, _) {
       _answerPendingUrge();
       _answerPendingCheckIn();
+      _openMoodPrompt();
+      _sweepMoodPrompts();
     });
+    _resumed = AppLifecycleListener(onResume: _sweepMoodPrompts);
+    _sweepMoodPrompts();
     ref.listenManual<int?>(
       guestDaysLeftProvider,
       (int? _, int? days) => _warnGuest(days),
@@ -220,6 +235,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
 
   @override
   void dispose() {
+    _resumed.dispose();
     _logTarget.remove(_log);
     _logTarget.removeUrge(_urge);
     _logTarget.removeHold(_record);
@@ -446,6 +462,36 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
     });
   }
 
+  // A prompted wheel, after a check-in's answer or a habit log. Waits, still
+  // pending, for sign-in and the journal key. Its prompt closes with the
+  // wheel, and its silence is written if nothing was logged.
+  void _openMoodPrompt() {
+    if (ref.read(pendingMoodPromptProvider) == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        openPendingMoodPrompt(
+          context,
+          ProviderScope.containerOf(context, listen: false),
+        ),
+      );
+    });
+  }
+
+  // Unanswered prompts past answering, written once the key is here: at
+  // open, when the key loads, on each return to the app.
+  void _sweepMoodPrompts() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(
+          sweepMoodPrompts(ProviderScope.containerOf(context, listen: false)),
+        );
+      }
+    });
+  }
+
   void _record(Vice? vice) {
     RecordNewActivityDialog.show(context, initialViceID: vice?.id);
   }
@@ -668,6 +714,13 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
               ? unawaited(changeMealFood(context, m))
               : FoodPage.open(context, ref, day: day),
         ),
+      ...moodRimMarks(
+        moodsShownOn(ref, day),
+        day,
+        colors: MoodColors.of(context),
+        alwaysUse24HourFormat: h24,
+        onTap: (Mood m) => MoodLogSheet.show(context, m),
+      ),
     ];
     final String? spoken = summary == null
         ? null
@@ -793,6 +846,7 @@ class _ViceTrackerState extends ConsumerState<ViceTracker> {
             ),
           ),
         DayLine(day: day),
+        MoodDayLine(day: day),
         PendingDayNote(selectedDate: day),
         if (day == today) const LastNightLine(),
         const SizedBox(height: 3),

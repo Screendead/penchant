@@ -18,6 +18,8 @@ import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/formats.dart';
 import 'package:tracker/insights/after_event.dart';
+import 'package:tracker/mood/mood_history_page.dart';
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/insights/after_event_copy.dart';
 import 'package:tracker/insights/before_use.dart';
 import 'package:tracker/insights/before_use_copy.dart';
@@ -601,6 +603,13 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
               onTap: () =>
                   Navigator.of(context).pushNamed(WeeklyReviewPage.route),
             ),
+            if (ref.watch(moodPreviewProvider))
+              CardRow(
+                label: MoodHistoryPage.title,
+                subtitle: MoodHistoryPage.rowSubtitle,
+                glyph: DialGlyph.right,
+                onTap: () => MoodHistoryPage.open(context),
+              ),
           ],
         ),
         const CardFoot(InsightsPage.foot),

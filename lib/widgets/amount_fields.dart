@@ -7,6 +7,8 @@ import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/mood/entry_mood.dart';
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/providers/habit_summary_provider.dart';
 import 'package:tracker/widgets/strength_field.dart';
 import 'package:tracker/widgets/time_dial.dart';
@@ -37,6 +39,7 @@ class AmountFields extends ConsumerWidget {
     this.error,
     this.strength,
     this.strengthController,
+    this.feelings,
   });
 
   static const String quantityLabel = 'Quantity';
@@ -70,6 +73,11 @@ class AmountFields extends ConsumerWidget {
   final HabitStrength? strength;
   final TextEditingController? strengthController;
 
+  // While Mood is on, the entry's feelings from the wheel, given its old
+  // Feeling tags to show; without it, or with Mood off, Feeling tags stay in
+  // the triggers as before.
+  final Widget Function(List<String> oldFeelings)? feelings;
+
   num get _typed => parseAmount(quantityController.text) ?? 0;
 
   // A step of one keeps a typed fraction; a larger one lands on its multiples.
@@ -86,6 +94,15 @@ class AmountFields extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final int step = stepFor(ref.watch(storedTypicalsProvider)[viceID]);
+    final bool wheel = feelings != null && ref.watch(moodPreviewProvider);
+    // An old entry's Feeling tags are kept as stored, shown with the wheel's
+    // feelings rather than as triggers the picker no longer offers.
+    final List<String> oldFeelings = wheel
+        ? <String>[
+            for (final String t in triggers)
+              if (isFeelingTrigger(t)) t,
+          ]
+        : const <String>[];
     final DialColors colors = DialColors.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
@@ -174,14 +191,24 @@ class AmountFields extends ConsumerWidget {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TriggersField(
-            value: triggers,
-            onChanged: onTriggersChanged,
+            value: wheel ? withoutFeelingTriggers(triggers) : triggers,
+            onChanged: wheel
+                ? (List<String> picked) =>
+                      onTriggersChanged(<String>[...oldFeelings, ...picked])
+                : onTriggersChanged,
             viceID: viceID,
             viceName: viceName,
             at: () => timeController.value,
             enabled: enabled,
+            feelings: !wheel,
+            reserved: oldFeelings.length,
           ),
         ),
+        if (wheel)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: feelings!(oldFeelings),
+          ),
         const SizedBox(height: DialSpace.s),
         UrgeField(
           value: urge,

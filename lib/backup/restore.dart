@@ -11,6 +11,7 @@ import 'package:tracker/crypto/journal_field_sealer.dart';
 import 'package:tracker/crypto/sealer.dart' show SealException;
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/category.dart';
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/updated_at.dart';
 import 'package:tracker/household/household_key.dart';
@@ -27,6 +28,7 @@ const List<String> restorableCollections = <String>[
   'dayNotes',
   'urges',
   'checkIns',
+  'moods',
   'trainingProfiles',
   'trainingSessions',
   'coachState',
@@ -47,6 +49,7 @@ const Map<String, List<String>> _structuralFields = <String, List<String>>{
   'dayNotes': <String>['day', 'createdAt'],
   'urges': <String>['viceID', 'createdAt'],
   'checkIns': <String>['createdAt'],
+  'moods': <String>['createdAt'],
   'trainingProfiles': <String>['createdAt'],
   'trainingSessions': <String>['createdAt'],
   'coachState': <String>['createdAt', 'rev'],
@@ -69,6 +72,7 @@ const Map<String, int> _batchSize = <String, int>{
   'dayNotes': 400,
   'urges': 20,
   'checkIns': 400,
+  'moods': 400,
   'trainingProfiles': 400,
   'trainingSessions': 400,
   'coachState': 400,
@@ -277,7 +281,12 @@ Future<RestorePlan> planRestore(
               )
             : await _seal(
                 destination,
-                await _content(collection, doc, source),
+                collection == moodsCollection
+                    ? _Renames(
+                        sourceUid,
+                        destinationUid,
+                      ).mood(await _content(collection, doc, source))
+                    : await _content(collection, doc, source),
                 sealContext(collection, id),
               );
         final Set<String> known = <String>{
@@ -589,6 +598,7 @@ Map<String, Object> _structural(
         'createdAt': createdAt,
       };
     case 'checkIns' ||
+        'moods' ||
         'trainingProfiles' ||
         'trainingSessions' ||
         'coachMessages' ||
@@ -733,6 +743,25 @@ class _Renames {
         final List<dynamic> l => l,
         _ => const <dynamic>[],
       };
+
+  // A mood log names the entry it was made from and habits among its about
+  // tags.
+  Map<String, Object?> mood(Map<String, Object?> content) {
+    final Map<String, Object?> out = <String, Object?>{...content};
+    if (out[moodActivityField] case final String entry) {
+      out[moodActivityField] = id('activities', entry);
+    }
+    if (out[moodAboutField] case final List<dynamic> about) {
+      out[moodAboutField] = <dynamic>[
+        for (final Object? tag in about)
+          if (tag is String && moodTagHabit(tag) != null)
+            moodHabitTag(id('vices', moodTagHabit(tag)!))
+          else
+            tag,
+      ];
+    }
+    return out;
+  }
 
   void meal(Object? json) {
     for (final Object? item in _list(json, 'items')) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker/mood/entry_mood.dart';
 import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/widgets/strength_field.dart';
 import 'package:tracker/data/activity_content.dart';
@@ -470,6 +471,14 @@ class _ViceActivityEditorPageState
                         error: error,
                         strength: vice.strength,
                         strengthController: strengthController,
+                        feelings: (List<String> old) => EntryMoodField(
+                          oldFeelings: old,
+                          activityID: () => activity.id,
+                          viceID: vice.id,
+                          since: activity.createdAt.toDate(),
+                          at: () => timeController.value,
+                          enabled: !loading && !activity.locked,
+                        ),
                       ),
                       if (activity.content.followUp case final FollowUp saved
                           when !activity.locked)

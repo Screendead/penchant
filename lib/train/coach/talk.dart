@@ -59,6 +59,7 @@ import 'package:tracker/train/kitchen/meal_plan_store.dart';
 import 'package:tracker/train/kitchen/plan_check.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/apply.dart';
+import 'package:tracker/train/coach/coach_mood.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/food_request.dart';
 import 'package:tracker/train/coach/menu.dart';
@@ -456,6 +457,10 @@ class CoachTalk {
     final List<BusySpan>? busy = state.seesCalendar
         ? await _share(() => ref.read(coachBusyProvider.future))
         : null;
+    final List<CoachMoodDay>? mood =
+        state.seesMood && state.moodWords >= coachMoodWords
+        ? await _share(() => ref.read(coachMoodProvider.future))
+        : null;
     final List<SessionLog> every =
         await settledValue(ref, everySessionLogProvider) ?? logs;
     final RewardsReport record = rewardsReport(
@@ -639,6 +644,7 @@ class CoachTalk {
       habits: habits,
       findings: findings,
       busy: busy,
+      mood: mood,
       live: live?.toJson(liveAt!),
       meals: meals,
       photos: <(AlbumPhoto, Uint8List)>[

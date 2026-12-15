@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/dial_layout.dart';
+import 'package:tracker/data/mood_petals.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/data/vice_activity.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -46,9 +47,10 @@ class DialEntry {
   final String? event;
 }
 
-/// Something of the day that is no habit, in ink on the rim: a meal as a dot
-/// at its time, or a session as an arc as long as it lasts, hollow until it
-/// is done. [minute] is the minute of the day it is at, or starts.
+/// Something of the day that is no habit, on the rim: in ink, a meal as a
+/// dot at its time, or a session as an arc as long as it lasts, hollow until
+/// it is done; outside it, a mood log as a petal per feeling in its family's
+/// colour. [minute] is the minute of the day it is at, or starts.
 class RimMark {
   const RimMark.meal({
     required this.id,
@@ -56,6 +58,7 @@ class RimMark {
     required this.label,
     this.onTap,
   }) : minutes = null,
+       petals = null,
        done = true;
 
   const RimMark.session({
@@ -65,20 +68,34 @@ class RimMark {
     required this.done,
     required this.label,
     this.onTap,
-  });
+  }) : petals = null;
+
+  const RimMark.mood({
+    required this.id,
+    required this.minute,
+    required List<RimPetal> this.petals,
+    required this.label,
+    this.onTap,
+  }) : minutes = null,
+       done = true;
 
   final String id;
   final double minute;
 
-  /// How long a session lasts; null for a meal.
+  /// How long a session lasts; null for a meal or a mood.
   final double? minutes;
+
+  /// A mood log's feelings; null for a meal or a session.
+  final List<RimPetal>? petals;
   final bool done;
 
   /// For a screen reader.
   final String label;
   final VoidCallback? onTap;
 
-  bool get isMeal => minutes == null;
+  bool get isMeal => minutes == null && petals == null;
+  bool get isSession => minutes != null;
+  bool get isMood => petals != null;
   RimArc get arc => RimArc(minute, minutes!);
 }
 
@@ -662,7 +679,7 @@ class _DayDialState extends ConsumerState<DayDial>
     for (final RimMark m in widget.marks) {
       final bool? was = _knownMarks[m.id];
       if (was == m.done) continue;
-      if (finished && !m.isMeal && m.done) {
+      if (finished && m.isSession && m.done) {
         if (!_reduced) _doneAt[m.id] = _start();
       } else if (was == null) {
         (_reduced ? _fadeInAt : _popAt)[m.id] = _start();
@@ -908,9 +925,12 @@ class _DayDialState extends ConsumerState<DayDial>
     double best = double.infinity;
     RimMark? mark;
     final Map<String, double> dots = _dots(widget.marks);
+    final Map<String, double> petals = _petals(widget.marks);
     for (final RimMark m in widget.marks) {
       final double d = m.isMeal
           ? (dialPoint(dots[m.id]!, DialFace.disc) - local).distance
+          : m.isMood
+          ? (dialPoint(petals[m.id]!, MoodPetal.centre) - local).distance
           : m.arc.distanceTo(local);
       if (m.onTap != null &&
           d <= _hitRadius(RimDot.radius, scale) / scale &&
@@ -971,6 +991,13 @@ class _DayDialState extends ConsumerState<DayDial>
           if (m.isMeal) m.id: m.minute,
       });
 
+  static Map<String, double> _petals(List<RimMark> marks) =>
+      layoutPetals(<String, ({double minute, int petals})>{
+        for (final RimMark m in marks)
+          if (m.petals case final List<RimPetal> p)
+            m.id: (minute: m.minute, petals: p.length),
+      });
+
   // The design's slop, widened to the platform's minimum target.
   static double _hitRadius(double radius, double scale) =>
       max((radius + DialFace.beadHitSlop) * scale, DialSize.minTapTarget / 2);
@@ -1005,6 +1032,7 @@ class _DayDialState extends ConsumerState<DayDial>
         ? const <RimMark>[]
         : widget.marks;
     final Map<String, double> dots = _dots(shownMarks);
+    final Map<String, double> petals = _petals(shownMarks);
     final double contract = contracting && !_reduced
         ? 1 - DialMotion.exit.transform(left)
         : 1;
@@ -1096,7 +1124,7 @@ class _DayDialState extends ConsumerState<DayDial>
               ground: scheme.surface,
               marks: <_PlacedMark>[
                 for (final RimMark m in <RimMark>[
-                  ...shownMarks.where((RimMark m) => !m.isMeal),
+                  ...shownMarks.where((RimMark m) => m.isSession),
                   ...shownMarks.where((RimMark m) => m.isMeal),
                 ])
                   if (m.isMeal ? dots[m.id]! : m.arc.start case final double at)
@@ -1104,6 +1132,30 @@ class _DayDialState extends ConsumerState<DayDial>
                       angle: at,
                       end: m.isMeal ? null : m.arc.end,
                       filled: m.done ? _markFill(m.id) : 0,
+                      scale: contracting ? 1 : _beadScale(m.id, at).clamp(0, 2),
+                      opacity: contracting ? 1 - left : _beadOpacity(m.id),
+                    ),
+              ],
+            ),
+          ),
+        );
+
+        // Outside the rim, on the page's ground.
+        final Widget petalLayer = RepaintBoundary(
+          child: CustomPaint(
+            size: size,
+            painter: _PetalPainter(
+              ink: scheme.onSurface,
+              ground: Theme.of(context).scaffoldBackgroundColor,
+              logs: <_PlacedPetals>[
+                for (final RimMark m in shownMarks)
+                  if ((m.petals, petals[m.id]) case (
+                    final List<RimPetal> p,
+                    final double at,
+                  ))
+                    (
+                      angle: at,
+                      petals: p,
                       scale: contracting ? 1 : _beadScale(m.id, at).clamp(0, 2),
                       opacity: contracting ? 1 - left : _beadOpacity(m.id),
                     ),
@@ -1215,10 +1267,11 @@ class _DayDialState extends ConsumerState<DayDial>
                       ),
                     ExcludeSemantics(child: hand),
                     ExcludeSemantics(child: rim),
+                    ExcludeSemantics(child: petalLayer),
                     ExcludeSemantics(child: beadLayer),
                     if (!contracting)
                       for (final RimMark m in shownMarks)
-                        _markTarget(m, dots, centre, scale),
+                        _markTarget(m, dots, petals, centre, scale),
                     for (final _PlacedBead b in beads)
                       _beadTarget(b, scale, alwaysUse24Hour),
                     for (final _PlacedArc a in arcs)
@@ -1362,6 +1415,7 @@ class _DayDialState extends ConsumerState<DayDial>
   Widget _markTarget(
     RimMark m,
     Map<String, double> dots,
+    Map<String, double> petals,
     Offset centre,
     double scale,
   ) {
@@ -1369,6 +1423,11 @@ class _DayDialState extends ConsumerState<DayDial>
     final Rect bounds = m.isMeal
         ? Rect.fromCircle(
             center: dialPoint(dots[m.id]!, DialFace.disc),
+            radius: least / 2,
+          )
+        : m.isMood
+        ? Rect.fromCircle(
+            center: dialPoint(petals[m.id]!, MoodPetal.centre),
             radius: least / 2,
           )
         : m.arc.bounds;
@@ -1697,6 +1756,92 @@ class _RimPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RimPainter old) =>
       old.ink != ink || old.ground != ground || !listEquals(old.marks, marks);
+}
+
+typedef _PlacedPetals = ({
+  double angle,
+  List<RimPetal> petals,
+  double scale,
+  double opacity,
+});
+
+// Each petal grows from its base on the rim as a bead springs from its
+// centre. A hairline of the ground parts petals that touch, and parts them
+// from the spokes they cross.
+class _PetalPainter extends CustomPainter {
+  const _PetalPainter({
+    required this.ink,
+    required this.ground,
+    required this.logs,
+  });
+
+  final Color ink;
+  final Color ground;
+  final List<_PlacedPetals> logs;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(size.shortestSide / DialFace.side);
+    final Rect all = Rect.fromCircle(
+      center: Offset.zero,
+      radius: DialFace.side / 2,
+    );
+    for (final _PlacedPetals log in logs) {
+      if (log.scale <= 0 || log.opacity <= 0) continue;
+      if (log.opacity < 1) {
+        canvas.saveLayer(
+          all,
+          Paint()..color = ink.withValues(alpha: log.opacity),
+        );
+      }
+      final List<double> offsets = MoodPetal.spread(log.petals.length);
+      for (int i = 0; i < log.petals.length; i++) {
+        final RimPetal p = log.petals[i];
+        final double angle = log.angle + offsets[i];
+        final Offset base = dialPoint(angle, MoodPetal.base);
+        canvas
+          ..save()
+          ..translate(base.dx, base.dy)
+          ..scale(log.scale)
+          ..translate(-base.dx, -base.dy);
+        final Path petal = MoodPetal.path(
+          angle,
+          MoodPetal.reach(angle, MoodPetal.length(p.strength)),
+        );
+        if (p.fill case final Color fill) {
+          canvas
+            ..drawPath(
+              petal,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2.4
+                ..strokeJoin = StrokeJoin.round
+                ..color = ground,
+            )
+            ..drawPath(petal, Paint()..color = fill);
+        } else {
+          canvas
+            ..drawPath(petal, Paint()..color = ground)
+            ..drawPath(
+              petal,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.4
+                ..strokeJoin = StrokeJoin.round
+                ..color = ink,
+            );
+        }
+        canvas.restore();
+      }
+      if (log.opacity < 1) canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PetalPainter old) =>
+      old.ink != ink || old.ground != ground || !listEquals(old.logs, logs);
 }
 
 class _BeadsPainter extends CustomPainter {

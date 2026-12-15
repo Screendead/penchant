@@ -179,6 +179,7 @@ const Map<String, (String, String)> _nouns = <String, (String, String)>{
   'dayNotes': ('day note', 'day notes'),
   'urges': ('urge', 'urges'),
   'checkIns': ('check-in', 'check-ins'),
+  'moods': ('mood record', 'mood records'),
   'trainingProfiles': ('training plan', 'training plans'),
   'trainingSessions': ('training session', 'training sessions'),
   'coachState': ('coach record', 'coach records'),

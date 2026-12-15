@@ -19,6 +19,7 @@ const OWNED_COLLECTIONS = [
   'dayNotes',
   'urges',
   'checkIns',
+  'moods',
   'trainingProfiles',
   'trainingSessions',
   'coachState',

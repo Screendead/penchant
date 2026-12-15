@@ -7,6 +7,7 @@ import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/design/themes.dart';
+import 'package:tracker/design/mood_palette.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/design/train_theme.dart';
 
@@ -259,6 +260,7 @@ ThemeData _appTheme(Brightness brightness, PenchantTheme penchant) {
       DialColors.fromPalette(p),
       dialType,
       TrainColors.fromPalette(penchant.train(brightness)),
+      MoodColors.fromPalette(p),
       SkinTheme(skin: skin, palette: p),
     ],
     textSelectionTheme: TextSelectionThemeData(

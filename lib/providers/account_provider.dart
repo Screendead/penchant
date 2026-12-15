@@ -12,6 +12,7 @@ import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/providers/device_files_provider.dart';
 import 'package:tracker/providers/journal_read.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/daily_nudge.dart';
 import 'package:tracker/reminder/heavy_day_nudge.dart';
@@ -51,6 +52,9 @@ final accountProvider = Provider<Account>((ref) {
       // Off and withdrawn: a prompt names nothing, but the next account on
       // this device never turned them on.
       await ref.read(checkInsProvider.notifier).forget();
+      // Mood prompts not yet written were this account's.
+      await ref.read(moodAtEntriesProvider.notifier).forget();
+      await ref.read(moodPromptLedgerProvider).forget();
       try {
         await ref.read(nudgeSchedulerProvider).cancelTrain();
       } catch (_) {

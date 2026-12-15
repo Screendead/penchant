@@ -14,6 +14,7 @@ import 'package:tracker/train/bounds.dart';
 import 'package:tracker/train/coach/actions.dart';
 import 'package:tracker/train/coach/album.dart';
 import 'package:tracker/train/coach/block.dart';
+import 'package:tracker/train/coach/coach_mood.dart';
 import 'package:tracker/train/coach/coach_state.dart';
 import 'package:tracker/train/coach/intake.dart';
 import 'package:tracker/train/coach/intake_bank.dart'
@@ -48,6 +49,7 @@ const List<String> requestCaps = <String>[
   'train8',
   'train9',
   'train10',
+  'train11',
 ];
 const int logDays = 28;
 const int chatTurns = 20;
@@ -482,7 +484,8 @@ Map<String, Object?>? _specJson(SessionPlan plan) =>
 /// [questions] are the intake bank's and the coach's questions by id, for
 /// their wording. [health] goes only while the profile shares Health, and its
 /// day-by-day series only once the person agreed to words naming them;
-/// [habits] only while the coach state shares habits. [live] is the session
+/// [habits] only while the coach state shares habits, [mood] only while it
+/// shares mood under the words naming it. [live] is the session
 /// under way as `liveJson` gives it: its heart rate, and a heart-rate
 /// breach, go only while Health is shared under the words that name them.
 Map<String, Object?> coachTurnRequest({
@@ -508,6 +511,7 @@ Map<String, Object?> coachTurnRequest({
   List<CoachHabitShare>? habits,
   List<CoachFinding>? findings,
   List<BusySpan>? busy,
+  List<CoachMoodDay>? mood,
   CoachStats? stats,
   Map<SessionRef, EntryStatus>? statuses,
   List<CommitmentView>? commitments,
@@ -840,6 +844,12 @@ Map<String, Object?> coachTurnRequest({
         'busy': <Map<String, Object?>>[
           for (final BusySpan b in busySpans(busy, now))
             <String, Object?>{'start': _stamp(b.start), 'end': _stamp(b.end)},
+        ],
+      },
+    if (state.seesMood && state.moodWords >= coachMoodWords && mood != null)
+      'mood': <String, Object?>{
+        'days': <Map<String, Object?>>[
+          for (final CoachMoodDay d in mood.take(moodDays)) d.toJson(),
         ],
       },
     if (state.block != null || state.retestResults.isNotEmpty)

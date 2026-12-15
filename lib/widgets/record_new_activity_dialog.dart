@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +20,8 @@ import 'package:tracker/train/food/ui/event_flow.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/mood/entry_mood.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/vice_list_provider.dart';
@@ -84,6 +89,15 @@ class _RecordNewActivityDialogState
   );
   List<String> triggers = const <String>[];
   int? urge;
+  // The logs the wheel wrote from this sheet, linked to its entry; taken back
+  // out if the entry is never recorded, or with Undo log.
+  final List<String> moodIDs = <String>[];
+  bool recorded = false;
+  late final DateTime openedAt = clock.now();
+  late final TrackerWrites _writes = ref.read(trackerWritesProvider);
+  late final RejectedWrites _rejected = ref.read(
+    rejectedWritesProvider.notifier,
+  );
   final TextEditingController noteController = TextEditingController();
   final TextEditingController strengthController = TextEditingController();
   bool loading = false;
@@ -169,6 +183,7 @@ class _RecordNewActivityDialogState
 
     try {
       synced = await rejected.settle(event.sent!, 'Not saved: $entry');
+      recorded = true;
       countFreeTextUses(freeText, user.uid, triggers);
     } on FirebaseException catch (e, stack) {
       reportError(e, stack, context: 'while recording an activity');
@@ -195,6 +210,12 @@ class _RecordNewActivityDialogState
     }
 
     final String written = activityID;
+    final List<String> moods = <String>[...moodIDs];
+    // Feelings given on the sheet already answer for this entry; a prompt
+    // after it would ask twice.
+    if (moods.isEmpty) {
+      askMoodAfterLog(ref, activityID: written, viceID: vice.id);
+    }
     final NavigatorState navigator = Navigator.of(context)..pop();
     // Read on this device, so it is there at once or not worth waiting for.
     final CoachHas? coachHas = await event.coachHas.timeout(
@@ -205,7 +226,13 @@ class _RecordNewActivityDialogState
     RecordNewActivityDialog.showRecorded(
       messenger,
       synced: synced,
-      onUndo: () => undoLog(messenger, writes, rejected, written, entry),
+      onUndo: () {
+        unawaited(undoLog(messenger, writes, rejected, written, entry));
+        // The feelings were logged with this entry, and go with it.
+        for (final String id in moods) {
+          deleteEntryMood(writes, rejected, id);
+        }
+      },
       event: tapBar(
         navigator.context,
         event,
@@ -367,6 +394,22 @@ class _RecordNewActivityDialogState
                         error: error,
                         strength: chosen?.strength,
                         strengthController: strengthController,
+                        feelings: (List<String> old) => EntryMoodField(
+                          oldFeelings: old,
+                          activityID: () => activityID,
+                          viceID: chosen?.id,
+                          since: openedAt,
+                          at: () => timeController.value,
+                          enabled: !loading,
+                          onWritten: (String id) {
+                            // Held now: the sheet may be gone when they are
+                            // needed.
+                            _writes;
+                            _rejected;
+                            moodIDs.add(id);
+                          },
+                          onRemoved: moodIDs.remove,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       ListenableBuilder(
@@ -432,6 +475,11 @@ class _RecordNewActivityDialogState
 
   @override
   void dispose() {
+    if (!recorded) {
+      for (final String id in moodIDs) {
+        deleteEntryMood(_writes, _rejected, id);
+      }
+    }
     timeController.dispose();
     quantityController.dispose();
     noteController.dispose();

@@ -207,6 +207,7 @@ exist; raise the cap only with Jack's say-so.
 | `platform.md` | Mac helpers (`PenchantMenuBar`, `PenchantSync`), Swift packages, `lib/firebase_init.dart`, API key, macOS auth fields |
 | `server.md` | `functions/index.js`, `monthlySummaries`, `dailyOrphanCleanup`, the callables' shared limits |
 | `design.md` | `lib/design/`, fonts, habit colours, `lib/report/`, `lib/app_lock/` |
+| `mood.md` | `lib/mood/`, `lib/data/mood.dart`, `moods`, the mood palette, Settings › Preview |
 | `diagnostics.md` | `lib/diagnostics/`, Settings > About, the event log, debug bundles, `diag.event` calls anywhere |
 | `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift`, `ios/Runner/LiveWorkoutChannel.swift`, `ios/PenchantWatch/Train*.swift`, `functions/coach_talk.js` |
 
@@ -260,10 +261,10 @@ count in totals, Insights, Ask or the letter.
 
 **Insights** (`insights.md`). Nothing read from Health, Calendar, Reminders, places or photos leaves the device, except
 Train's coach's shares while their opt-in switches are on (Health trends, steps, workouts, each session's heart rate
-and weight; Insights findings; calendar busy times; Jack, 2026-12-08; `training.md`), a Train session's heart-rate
-summary on its sealed log, and a Full debug bundle its owner sends (`diagnostics.md`). The
-only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, and the
-workouts Train's watch app runs.
+and weight; Insights findings; calendar busy times; Jack, 2026-12-08; daily mood; `training.md`), a Train session's
+heart-rate summary on its sealed log, and a Full debug bundle its owner sends (`diagnostics.md`). The
+only Health writes are a strength habit's entries, on the person's say-so, whose types never join `readTypes`, the
+workouts Train's watch app runs, and mood logs as State of Mind behind a switch, its read skipping Penchant's own.
 Raise `healthReadTypesVersion` with any change to `readTypes`, and `insightsViewFormat` with any change to the report's
 types. Comparisons share the page's false-discovery family.
 
@@ -296,8 +297,12 @@ the player Start opens does not use it yet. The coach acts only through tool cal
 (`functions/coach_talk_fixture.json`), and the server refuses Train-only fields to an app that does not send
 `caps: ["train2"]`, so the function deploys before the app. Nothing read from Health or the journal leaves the device
 except through the coach's off-by-default switches (Jack, 2026-12-08): Health by the words agreed to (live heart rate
-only at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only. A log's
-heart-rate summary, feedback, breaches and timeline are stored on it, sealed.
+only at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only, mood (`train11`)
+as 14 days of daily means and word ids. A log's heart-rate summary, feedback, breaches and timeline are stored on it,
+sealed.
+
+**Mood** (`mood.md`; round 32, in stages). Hidden unless Settings › Preview › Mood is on (`moodPreviewProvider`).
+`moods` is born sealed, plaintext `ownerID` and `createdAt` only; vocabulary ids are permanent once sealed.
 
 **Diagnostics** (`diagnostics.md`). Record with `diag.event(DiagCode.x, {...})`: codes from the enum; values ids
 (`DiagId`), codes (`DiagReason`), numbers, bools, durations and enums, never text. A bundle leaves the device only

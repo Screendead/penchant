@@ -108,6 +108,9 @@ A habit's colour is its creation order, oldest first, archived included (equal `
 `style` is filled for habits 1-5, a ring for 6-10, a dotted ring for 11-15, then repeats. Pass `viceListProvider`'s
 full list, not the unarchived one, or archiving recolours later habits. Computed on device; stores nothing.
 
+**Mood colours** (`lib/design/mood_palette.dart`, `MoodColors`; `mood.md`). The seven mood families' fill, ink and
+wash, worked out from each theme's palette to the contrast floors, and kept apart from every habit colour by test.
+
 **Habits named beside food.** `CountChips` (`lib/train/food/ui/count_chips.dart`) is the one way a food, a meal or a
 coach's row names the habits it counts as: the bead, then "1 Junk food" in the habit's text colour; a habit that is gone
 is left out. Chosen among, habits are pills with their bead and an ink rim. Nothing else on those screens takes a habit

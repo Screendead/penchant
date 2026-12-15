@@ -1590,3 +1590,39 @@ test('a batch reaches the server, and save_batch is offered and kept, only from 
   assert.match(results(1)[1], /^Refused: unit \(Soup, 9 Dec: it made 4 servings and has no weight: log it by serving or pack; ask what the whole batch weighed/);
   assert.match(results(1)[2], /^Accepted\. This meal, part or all an estimate: 175 kcal, 12 g protein/);
 });
+
+// ------------------------------------------------------ mood (train11)
+
+const eleven = (more = {}) => ({ ...JSON.parse(JSON.stringify({ ...fixture.request, ...fixture.train11.request })), ...more });
+
+test('mood reaches the server only from an app with train11, as each day\'s numbers and vocabulary ids', () => {
+  assert.ok(talk.validInput(eleven()));
+  assert.equal(talk.validInput(eleven({ caps: fixture.train11.request.caps.filter((c) => c !== 'train11') })), null);
+  const changed = (edit) => {
+    const r = eleven();
+    edit(r.mood.days[0], r);
+    return talk.validInput(r);
+  };
+  assert.equal(changed((d) => { d.at = '09:10'; }), null);
+  assert.equal(changed((d) => { d.about = ['work']; }), null);
+  assert.equal(changed((d) => { d.pleasantness = 1.2; }), null);
+  assert.equal(changed((d) => { d.prompted = 2; }), null);
+  assert.equal(changed((d) => { d.logs = 0; }), null);
+  assert.equal(changed((d) => { d.words = ['habit:vice1']; }), null);
+  assert.equal(changed((d) => { d.words = ['a', 'b', 'c', 'd']; }), null);
+  assert.equal(changed((d, r) => { r.mood.days[1].date = d.date; }), null);
+  assert.equal(changed((d, r) => { r.mood.days = Array.from({ length: 15 }, (_, i) => ({ ...d, date: `2026-11-${String(10 + i).padStart(2, '0')}` })); }), null);
+  assert.ok(changed((d) => { delete d.pleasantness; delete d.energy; d.words = []; }));
+});
+
+test('mood shows in the brief as how they felt, and as not shared only to an app that could share it', () => {
+  const brief = JSON.stringify(talk.messageRequest(eleven()));
+  assert.match(brief, /How they felt, the days they logged a mood in the last 14 /);
+  assert.match(brief, /Mon 2026-12-07: 2 logs, pleasantness -0\.3, energy -0\.65, most picked: flat, 50% asked for by the app/);
+  assert.match(brief, /Tue 2026-12-08: 2 logs, pleasantness -0\.29, energy 0\.41, most picked: anxious, content, 50% asked for by the app/);
+  assert.match(JSON.stringify(talk.messageRequest(eleven({ mood: undefined }))), /Not shared with you: [^.]*mood\./);
+  assert.doesNotMatch(JSON.stringify(talk.messageRequest(fixture.request)), /Not shared with you: [^.]*mood/);
+  assert.equal(talk.logFields(eleven(), { reason: 'ok' }).mood, true);
+  assert.equal(talk.logFields(fixture.request, { reason: 'ok' }).mood, false);
+  assert.ok(!JSON.stringify(talk.logFields(eleven(), { reason: 'ok' })).includes('anxious'));
+});

@@ -14,6 +14,8 @@ import 'package:tracker/data/habit_strength.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/data/training.dart';
 import 'package:tracker/data/unit.dart';
+import 'package:tracker/data/limits.dart' show maxSealedJsonBytes;
+import 'package:tracker/data/mood.dart';
 import 'package:tracker/data/urge.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/notes/follow_up.dart';
@@ -147,7 +149,7 @@ class TrackerWrites {
   }
 
   /// Whether [addVice], [recordActivity], [setDayNote], [recordUrge],
-  /// [recordCheckIn] and Train's writes can write: the journal key has
+  /// [recordCheckIn], [recordMood] and Train's writes can write: the journal key has
   /// loaded. Callers check first and tell the user rather than lose input.
   bool get canCreate => _sealer != null;
 
@@ -661,6 +663,145 @@ class TrackerWrites {
         op: WriteOp.delete,
       ),
     );
+  }
+
+  CollectionReference<Map<String, dynamic>> get _moods =>
+      _firestore.collection(moodsCollection);
+
+  // On the device, so Undo can name the log before the server answers. A
+  // prompt draws its id when it is scheduled, and its log or its silence is
+  // written there.
+  String newMoodID() => _moods.doc().id;
+
+  // Born sealed. `createdAt` is the device clock when logged, as an urge's
+  // is, so a log made offline still falls in the window query. A log with no
+  // zone takes the device's.
+  SentWrite recordMood(
+    String moodID, {
+    required String ownerID,
+    required DateTime createdAt,
+    required MoodLog log,
+  }) {
+    final FieldSealer sealer = _createSealer();
+    final DocumentReference<Map<String, dynamic>> mood = _moods.doc(moodID);
+    final MoodLog content = log.zone == null ? log.inZone(_zone?.call()) : log;
+    _checkMoodSize(content);
+    return _issued(
+      SentWrite(
+        _sealing(
+          sealer,
+          mood,
+          content.toMap(),
+          (Blob envelope) => mood.set({
+            sealedField: envelope,
+            'ownerID': ownerID,
+            'createdAt': createdAt,
+          }),
+        ),
+        collection: _moods.id,
+        id: moodID,
+        op: WriteOp.create,
+      ),
+    );
+  }
+
+  // The whole envelope again (a word, about tags or a second feeling added
+  // after the lift saved it): the rules let nothing else change. Pass the
+  // log as read, so its zone and anything a later build stored survive.
+  SentWrite updateMood(String moodID, MoodLog log) {
+    final FieldSealer sealer = _createSealer();
+    final DocumentReference<Map<String, dynamic>> mood = _moods.doc(moodID);
+    _checkMoodSize(log);
+    return _issued(
+      SentWrite(
+        _sealing(
+          sealer,
+          mood,
+          log.toMap(),
+          (Blob envelope) => mood.update({sealedField: envelope}),
+        ),
+        collection: _moods.id,
+        id: moodID,
+        op: WriteOp.update,
+      ),
+    );
+  }
+
+  SentWrite deleteMood(String moodID) {
+    return _issued(
+      SentWrite(
+        _moods.doc(moodID).delete(),
+        collection: _moods.id,
+        id: moodID,
+        op: WriteOp.delete,
+      ),
+    );
+  }
+
+  // A prompt nobody answered, written once it can no longer be answered, at
+  // the prompt's own id. `createdAt` is when it came.
+  SentWrite recordUnansweredMoodPrompt(
+    String promptID, {
+    required String ownerID,
+    required DateTime promptedAt,
+    required MoodPromptKind kind,
+    double? odds,
+  }) {
+    final FieldSealer sealer = _createSealer();
+    final DocumentReference<Map<String, dynamic>> mood = _moods.doc(promptID);
+    return _issued(
+      SentWrite(
+        _sealing(
+          sealer,
+          mood,
+          MoodMiss(
+            promptKind: kind,
+            promptedAt: promptedAt,
+            odds: odds,
+            zone: _zone?.call(),
+          ).toMap(),
+          (Blob envelope) => mood.set({
+            sealedField: envelope,
+            'ownerID': ownerID,
+            'createdAt': promptedAt,
+          }),
+        ),
+        collection: _moods.id,
+        id: promptID,
+        op: WriteOp.create,
+      ),
+    );
+  }
+
+  // The ids written since [since], by the one query the rules allow (a get
+  // of a missing document is denied): from the server, or else this device's
+  // cache, which holds a log made offline. Null when neither answers, so a
+  // silence is written later, never over a log. A prompt's log or silence is
+  // created no earlier than the prompt, so [since] is the earliest prompt.
+  Future<Set<String>?> moodIDsSince(String ownerID, DateTime since) async {
+    final Query<Map<String, dynamic>> query = _firestore
+        .collection('moods')
+        .where('ownerID', isEqualTo: ownerID)
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+        .orderBy('createdAt', descending: true);
+    Set<String> ids(QuerySnapshot<Map<String, dynamic>> s) => <String>{
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d in s.docs) d.id,
+    };
+    try {
+      return ids(await query.get());
+    } on FirebaseException {
+      try {
+        return ids(await query.get(const GetOptions(source: Source.cache)));
+      } on FirebaseException {
+        return null;
+      }
+    }
+  }
+
+  static void _checkMoodSize(MoodContent content) {
+    if (content.encodedLength > maxSealedJsonBytes) {
+      throw ArgumentError('a mood log too large to seal');
+    }
   }
 
   String _ownerID() =>

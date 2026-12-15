@@ -5,6 +5,7 @@ import 'package:tracker/account/claude_access.dart';
 import 'package:tracker/data/vice.dart';
 import 'package:tracker/design/habit_mark.dart';
 import 'package:tracker/insights/calendar_source.dart';
+import 'package:tracker/mood/mood_preview.dart';
 import 'package:tracker/one_event/one_event.dart';
 import 'package:tracker/providers/calendar_provider.dart';
 import 'package:tracker/providers/train_provider.dart';
@@ -143,6 +144,23 @@ class _TrainCoachSettingsPageState
     await _coachEdit((CoachState c) => c.copyWith(seesCalendar: on));
   }
 
+  Future<void> _shareMood(bool on) async {
+    if (on &&
+        !await _agree(
+          TrainSettingsPage.moodTitle,
+          TrainSettingsPage.moodDisclosure,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    await _coachEdit(
+      (CoachState c) => c.copyWith(
+        seesMood: on,
+        moodWords: on ? coachMoodWords : c.moodWords,
+      ),
+    );
+  }
+
   Future<void> _shareTaps(Vice habit, bool on) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     saySave(
@@ -189,6 +207,10 @@ class _TrainCoachSettingsPageState
     final CoachState? coach = ref.watch(intakeCoachStateProvider).value;
     final bool coachWritable = coach?.writable ?? false;
     final CalendarSource? calendar = ref.watch(calendarSourceProvider);
+    // Mood is a preview: its switch shows where Mood does, and wherever it is
+    // on, so it can always be turned off.
+    final bool mood =
+        ref.watch(moodPreviewProvider) || (coach?.seesMood ?? false);
     if (profile == null) {
       return TrainRoute(
         eyebrow: TrainCoachSettingsPage.eyebrow,
@@ -227,7 +249,11 @@ class _TrainCoachSettingsPageState
                   onChanged: coachWritable ? _runsPlan : null,
                 ),
         ),
-        const SettingsFoot(TrainSettingsPage.runsPlanFoot),
+        SettingsFoot(
+          mood
+              ? TrainSettingsPage.runsPlanFootMood
+              : TrainSettingsPage.runsPlanFoot,
+        ),
         settingsGap,
         TrainCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -264,6 +290,7 @@ class _TrainCoachSettingsPageState
                     _needsEmail(TrainSettingsPage.healthLabel),
                     _needsEmail(TrainSettingsPage.habitsLabel),
                     _needsEmail(TrainSettingsPage.calendarLabel),
+                    if (mood) _needsEmail(TrainSettingsPage.moodLabel),
                   ]
                 : <Widget>[
                     TrainSwitchRow(
@@ -303,6 +330,13 @@ class _TrainCoachSettingsPageState
                           ? (bool on) => _shareCalendar(calendar, on)
                           : null,
                     ),
+                    if (mood)
+                      TrainSwitchRow(
+                        title: TrainSettingsPage.moodLabel,
+                        detail: TrainSettingsPage.moodSubtitle,
+                        value: coach?.seesMood ?? false,
+                        onChanged: coachWritable ? _shareMood : null,
+                      ),
                   ],
           ),
         ),

@@ -56,7 +56,8 @@ taps), with Done, the step count and Undo log on each; what it saves, and how, i
 (`claude-features.md`) and a note, the tags panel shows the note and turns each phrase the reader quotes into a selected chip the
 person can drop; with no reader, no note, an error or 10 s without an answer it is the hand picker, which is always
 there. Nothing is saved until Done. The record sheet and the entry editor keep `showTriggerPicker`, which returns
-the triggers alone.
+the triggers alone. While Mood is on, the pickers offer no Feeling tags and the sheet takes feelings from the wheel, linked
+to the entry (`mood.md`, Where moods show).
 
 Every Firebase Auth call goes through `ref.read(accountProvider)`, one `Account` (`lib/account/account.dart`):
 sign-in, register (plus verification email), Sign in with Apple, anonymous guest start, linking a guest to email and
@@ -126,7 +127,9 @@ guest leaves `userProvider`'s `User` anonymous, so guest checks ask `Account.isG
 whole by owner while a screen or Train's notices need them (a few hundred small documents in years; `training.md`,
 Weigh-ins); Today follows the last 100 days of meals
 (`mealLogDays`, for someone with coach state) and Train's logs of `sessionLogDays`; the cookbook listens to the last 52 weeks of meal plans, one document a week, only while it is open; history pages 50 at a time
-(`ViceActivityHistoryPage.pageSize`, plus one to learn whether older entries exist); the calendar sheet reads one
+(`ViceActivityHistoryPage.pageSize`, plus one to learn whether older entries exist); while Mood is on, Today listens
+to the shown day's moods (two days, for a late "today overall"), the entry sheet to the three days around its entry, and
+the mood history to 31 days of moods plus one plain read of 30 days of entries per open; the calendar sheet reads one
 month for its dots (the day query's shape and index); the editor listens to its one document; Manage Data counts each
 vice's activities with a server-side `count()`, which is not live, ignores writes queued on the device, and fails
 offline. Insights, Ask and the weekly review read every activity from 2000 (the date picker's floor) to today, an

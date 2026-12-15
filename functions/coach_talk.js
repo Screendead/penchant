@@ -9,7 +9,7 @@
 // reply's shape and each action's stateless bounds. Both sides run
 // coach_talk_fixture.json.
 
-const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, train10, turn, withChildren } = require('./coach/brief.js');
+const { hasPhotos, newPhotos, person, state, train3, train4, train5, train6, train7, train8, train9, train10, train11, turn, withChildren } = require('./coach/brief.js');
 const {
   AMOUNT_UNITS, FOOD_UNITS, FoodState, KEYS, MAX_BATCH_ITEMS, MAX_SERVINGS, MEAL_ID, PHOTO_ID, PHOTO_KINDS, SOURCES, figuresRefusal,
   foodReads, labelled,
@@ -175,6 +175,9 @@ const TRAIN9 = 'train9';
 // A batch they cooked saved as a food: save_batch, and a saved food's
 // `batch` in the request (coach-food-photos.md, "A cooked batch").
 const TRAIN10 = 'train10';
+// The person's daily mood, under "Share my mood and what drives it"
+// (coach-contract.md, "What is sent").
+const TRAIN11 = 'train11';
 const MAX_STALE = 12;
 const MAX_HABIT_AMOUNT = 1000;
 const OLD_MAX_MINUTES = 150;
@@ -631,6 +634,8 @@ const REF = /^\d{4}-\d{2}-\d{2}\/\d{1,2}$/;
 const BUSY_STAMP = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
 const VARIANT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const CAP = /^[a-z0-9]{1,16}$/;
+// A mood vocabulary id (docs/design/mood/vocabulary.json): a word or a family.
+const MOOD_WORD = /^[a-z]{1,40}$/;
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 const LINE_CONTROL = /[\p{Cf}\u0000-\u0009\u000B-\u001F\u007F]/u;
 const LINK = /https?:\/\/|www\./i;
@@ -976,6 +981,25 @@ const SPEND_IN = S.obj({
   budget: S.num(0, 1000000),
 }, ['currency', 'weeks']);
 
+// Each day's mood as the app summed it (train11): counts, two means from
+// the vocabulary's coordinates and vocabulary ids, never a time or a tag.
+const MOOD_IN = S.obj({
+  days: S.arr(
+    S.obj(
+      {
+        date: S.str(10, { pattern: DAY }),
+        logs: S.int(1, 200),
+        pleasantness: S.num(-1, 1),
+        energy: S.num(-1, 1),
+        words: S.arr(S.str(40, { pattern: MOOD_WORD }), 3),
+        prompted: S.num(0, 1),
+      },
+      ['date', 'logs', 'words', 'prompted'],
+    ),
+    14,
+  ),
+}, ['days']);
+
 const REQUEST = S.obj(
   {
     v: S.int(1, 1),
@@ -1288,6 +1312,7 @@ const REQUEST = S.obj(
       ),
       12,
     ),
+    mood: MOOD_IN,
     calendar: S.obj(
       {
         busy: S.arr(
@@ -1467,6 +1492,7 @@ function validInput(data) {
   if (!train3(data) && ['food', 'album', 'photos', 'again'].some((k) => data[k] !== undefined)) return null;
   if (!train6(data) && data.body !== undefined) return null;
   if (data.spend !== undefined && !train7(data)) return null;
+  if (data.mood !== undefined && (!train11(data) || new Set(data.mood.days.map((d) => d.date)).size !== data.mood.days.length)) return null;
   if (data.kitchen !== undefined && (!train7(data) || (data.kitchen.items || []).some((i) => (i.amount == null) !== (i.unit == null)))) return null;
   if (data.household !== undefined && !householdReads(data)) return null;
   if (!train9(data) && usesTrain9(data)) return null;
@@ -2404,6 +2430,7 @@ function logFields(input, turn) {
     refused: turn.refused || 0,
     health: input.health != null,
     habits: input.habits != null,
+    mood: input.mood != null,
     food: input.food != null,
     kitchen: input.kitchen?.items != null || input.household?.kitchen != null,
     household: input.household != null,

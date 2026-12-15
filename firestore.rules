@@ -254,6 +254,26 @@ service cloud.firestore {
         && validSealed(request.resource.data.sealed);
     }
 
+    // A mood log or a prompt nobody answered, born sealed: which it is, the
+    // feelings, strength, word, touch, about tags, how it was asked and its
+    // odds exist only inside the envelope, so lib/data/mood.dart is their only
+    // guard. `createdAt` is the device clock when logged, or when the prompt
+    // came. Only the envelope changes: a word, tags or a second feeling are
+    // added after the lift saved it.
+    match /moods/{moodID} {
+      allow read, delete: if ownsExisting();
+
+      allow create: if createsOwn()
+        && request.resource.data.keys().hasAll(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['sealed', 'ownerID', 'createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && validSealed(request.resource.data.sealed);
+
+      allow update: if ownsExisting()
+        && changedKeys().hasOnly(['sealed'])
+        && validSealed(request.resource.data.get('sealed', null));
+    }
+
     // Train's settings, one per person under their uid, born sealed: every
     // setting exists only inside the envelope, so lib/data/training.dart is
     // its only guard. Read by an ownerID query, since a get of a missing

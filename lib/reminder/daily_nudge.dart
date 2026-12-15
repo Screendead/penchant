@@ -10,6 +10,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/insights/experiment.dart';
+import 'package:tracker/mood/mood_prompts.dart';
 import 'package:tracker/reminder/check_ins.dart';
 import 'package:tracker/reminder/heavy_day.dart';
 import 'package:tracker/reminder/heavy_day_nudge.dart';
@@ -1084,6 +1085,11 @@ final dailyNudgeStartupProvider = FutureProvider<void>((Ref ref) async {
   ref.read(dailyNudgeProvider);
   ref.read(weeklyReviewReminderProvider);
   ref.read(checkInsProvider);
+  // Check-ins carry mood prompts only while mood prompts are on.
+  ref.listen<bool>(
+    moodPromptsActiveProvider,
+    (_, _) => unawaited(ref.read(checkInsProvider.notifier).syncMood()),
+  );
   final HeavyDayNudge heavy = ref.read(heavyDayNudgeProvider.notifier);
   ref.listen<HeavyDayVerdict?>(heavyDayVerdictProvider, (
     HeavyDayVerdict? _,

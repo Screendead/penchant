@@ -1803,6 +1803,150 @@ describe('checkIns', () => {
   });
 });
 
+// lib/data/mood.dart: a mood log or an unanswered prompt, born sealed, naming
+// no habit in plaintext. Only the envelope ever changes.
+describe('moods', () => {
+  const at = new Date('2026-12-15T20:05:00Z');
+  const newMood = (overrides = {}) => ({
+    sealed: envelope,
+    ownerID: ALICE,
+    createdAt: at,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'moods/aliceMood'), newMood());
+      await setDoc(doc(db, 'moods/bobMood'), newMood({ ownerID: BOB }));
+    });
+  });
+
+  describe('create', () => {
+    it('allows the owner a sealed mood', async () => {
+      await assertSucceeds(setDoc(doc(asAlice(), 'moods/new'), newMood()));
+      await assertSucceeds(addDoc(collection(asAlice(), 'moods'), newMood()));
+    });
+
+    it('denies a mood owned by someone else, or written signed out', async () => {
+      await assertFails(setDoc(doc(asAlice(), 'moods/new'), newMood({ ownerID: BOB })));
+      await assertFails(setDoc(doc(asGuest(), 'moods/new'), newMood()));
+    });
+
+    it('denies a mood without its envelope, or with content beside it', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, 'moods/new'), without(newMood(), 'sealed')));
+      for (const [key, value] of [
+        ['kind', 'log'],
+        ['feelings', [{ family: 'fear', strength: 3 }]],
+        ['cantSay', false],
+        ['span', 'now'],
+        ['day', '2026-12-15'],
+        ['about', ['work']],
+        ['via', 'wheel'],
+        ['prompted', true],
+        ['promptKind', 'checkIn'],
+        ['promptedAt', at],
+        ['odds', 0.33],
+        ['activity', 'aliceActivity'],
+        ['vocab', 1],
+        ['zone', 'Europe/London'],
+      ]) {
+        await assertFails(setDoc(doc(db, 'moods/new'), newMood({ [key]: value })));
+      }
+      await assertFails(setDoc(doc(db, 'moods/new'), { ...without(newMood(), 'sealed'), span: 'now' }));
+    });
+
+    it('denies a habit, a day, a missing, extra or mistyped field', async () => {
+      const db = asAlice();
+      for (const key of ['ownerID', 'createdAt']) {
+        await assertFails(setDoc(doc(db, 'moods/new'), without(newMood(), key)));
+      }
+      await assertFails(setDoc(doc(db, 'moods/new'), newMood({ viceID: 'aliceVice' })));
+      await assertFails(setDoc(doc(db, 'moods/new'), newMood({ updatedAt: serverTimestamp() })));
+      await assertFails(setDoc(doc(db, 'moods/new'), newMood({ createdAt: '2026-12-15' })));
+      await assertFails(setDoc(doc(db, 'moods/new'), newMood({ sealed: 'not bytes' })));
+    });
+
+    it('bounds the envelope as the other collections do', async () => {
+      const db = asAlice();
+      await assertFails(setDoc(doc(db, 'moods/new'), newMood({ sealed: bytesOf(29) })));
+      await assertFails(setDoc(doc(db, 'moods/new'), newMood({ sealed: bytesOf(4126) })));
+      await assertSucceeds(setDoc(doc(db, 'moods/new'), newMood({ sealed: bytesOf(4125) })));
+    });
+  });
+
+  describe('read', () => {
+    it('lets the owner read their moods and nobody else', async () => {
+      await assertSucceeds(getDoc(doc(asAlice(), 'moods/aliceMood')));
+      await assertSucceeds(getDocs(query(collection(asAlice(), 'moods'), where('ownerID', '==', ALICE))));
+      await assertSucceeds(
+        getDocs(
+          query(
+            collection(asAlice(), 'moods'),
+            where('ownerID', '==', ALICE),
+            where('createdAt', '>=', new Date('2026-12-15T00:00:00Z')),
+            where('createdAt', '<', new Date('2026-12-16T00:00:00Z')),
+            orderBy('createdAt', 'desc'),
+          ),
+        ),
+      );
+      await assertFails(getDoc(doc(asAlice(), 'moods/bobMood')));
+      await assertFails(getDoc(doc(asGuest(), 'moods/aliceMood')));
+      await assertFails(getDoc(doc(asAlice(), 'moods/missing')));
+      await assertFails(getDocs(collection(asAlice(), 'moods')));
+      await assertFails(getDocs(query(collection(asAlice(), 'moods'), where('ownerID', '==', BOB))));
+    });
+  });
+
+  describe('update', () => {
+    it('lets the owner replace the envelope', async () => {
+      await assertSucceeds(updateDoc(doc(asAlice(), 'moods/aliceMood'), { sealed: bytesOf(29 + 256, 2) }));
+    });
+
+    it('denies changing the owner or time, or adding a field', async () => {
+      const db = asAlice();
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { ownerID: BOB }));
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { createdAt: new Date() }));
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { updatedAt: serverTimestamp() }));
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { viceID: 'aliceVice' }));
+    });
+
+    it('denies plaintext content, removing the envelope, or an envelope out of bounds', async () => {
+      const db = asAlice();
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { about: ['work'] }));
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { sealed: deleteField() }));
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { sealed: bytesOf(29) }));
+      await assertFails(updateDoc(doc(db, 'moods/aliceMood'), { sealed: bytesOf(4126) }));
+    });
+
+    it('denies changing another user\'s mood', async () => {
+      await assertFails(updateDoc(doc(asAlice(), 'moods/bobMood'), { sealed: envelope }));
+      await assertFails(updateDoc(doc(asGuest(), 'moods/aliceMood'), { sealed: envelope }));
+    });
+  });
+
+  describe('delete', () => {
+    it('lets the owner delete their mood (Undo), and nobody else', async () => {
+      await assertFails(deleteDoc(doc(asBob(), 'moods/aliceMood')));
+      await assertFails(deleteDoc(doc(asGuest(), 'moods/aliceMood')));
+      await assertFails(deleteDoc(doc(asAlice(), 'moods/bobMood')));
+      await assertSucceeds(deleteDoc(doc(asAlice(), 'moods/aliceMood')));
+    });
+
+    it('allows the account deletion sweep over the owner\'s moods', async () => {
+      const db = asAlice();
+      const snapshot = await assertSucceeds(
+        getDocs(query(collection(db, 'moods'), where('ownerID', '==', ALICE), limit(500))),
+      );
+      const batch = writeBatch(db);
+      snapshot.docs.forEach((d) => batch.delete(d.ref));
+      await assertSucceeds(batch.commit());
+      assert.equal((await getDocs(query(collection(db, 'moods'), where('ownerID', '==', ALICE)))).size, 0);
+    });
+  });
+});
+
 // lib/data/training.dart: Train's settings, one born-sealed document per
 // person under their uid. Only the envelope ever changes.
 describe('trainingProfiles', () => {
