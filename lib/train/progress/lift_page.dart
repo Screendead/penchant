@@ -25,6 +25,7 @@ import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/chart_text.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/widgets/chart_look.dart';
 
 /// How much of an exercise's history the page shows.
 enum LiftRange {
@@ -544,8 +545,9 @@ class LiftChart extends StatelessWidget {
                 gridData: FlGridData(
                   drawVerticalLine: false,
                   horizontalInterval: step,
-                  getDrawingHorizontalLine: (double _) =>
-                      FlLine(color: dial.line, strokeWidth: 1),
+                  getDrawingHorizontalLine: (double _) => chartLook(
+                    context,
+                  ).grid(FlLine(color: dial.line, strokeWidth: 1)),
                 ),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(),
@@ -603,15 +605,17 @@ class LiftChart extends StatelessWidget {
                         FlSpot(_x(s.day), _y(s)),
                     ],
                     barWidth: 2.5,
-                    isStrokeCapRound: true,
+                    isStrokeCapRound: chartLook(context).roundCap(true),
                     color: hue.fill,
                     dotData: FlDotData(
                       getDotPainter:
                           (FlSpot _, double _, LineChartBarData _, int i) =>
-                              FlDotCirclePainter(
-                                radius: many ? 2 : 3,
-                                color: hue.fill,
-                                strokeWidth: 0,
+                              chartLook(context).dot(
+                                FlDotCirclePainter(
+                                  radius: many ? 2 : 3,
+                                  color: hue.fill,
+                                  strokeWidth: 0,
+                                ),
                               ),
                     ),
                   ),
@@ -623,11 +627,13 @@ class LiftChart extends StatelessWidget {
                       dotData: FlDotData(
                         getDotPainter:
                             (FlSpot _, double _, LineChartBarData _, int _) =>
-                                FlDotCirclePainter(
-                                  radius: 6,
-                                  color: train.sun.fill,
-                                  strokeColor: scheme.onSurface,
-                                  strokeWidth: 2,
+                                chartLook(context).dot(
+                                  FlDotCirclePainter(
+                                    radius: 6,
+                                    color: train.sun.fill,
+                                    strokeColor: scheme.onSurface,
+                                    strokeWidth: 2,
+                                  ),
                                 ),
                       ),
                     ),

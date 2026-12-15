@@ -18,6 +18,7 @@ import 'package:tracker/train/nutrition.dart';
 import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/chart_text.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/widgets/chart_look.dart';
 
 /// What a trend is drawn against: a range, or one amount with no [high].
 typedef FoodAim = ({double low, double? high, String words});
@@ -386,8 +387,9 @@ class FoodTrendChart extends StatelessWidget {
                 gridData: FlGridData(
                   drawVerticalLine: false,
                   horizontalInterval: scale.step / _fine,
-                  getDrawingHorizontalLine: (double _) =>
-                      FlLine(color: dial.line, strokeWidth: 1),
+                  getDrawingHorizontalLine: (double _) => chartLook(
+                    context,
+                  ).grid(FlLine(color: dial.line, strokeWidth: 1)),
                 ),
                 rangeAnnotations: RangeAnnotations(
                   horizontalRangeAnnotations: <HorizontalRangeAnnotation>[

@@ -27,6 +27,7 @@ import 'package:tracker/train/ui/train_ui.dart';
 import 'package:tracker/widgets/chart_text.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_shape.dart';
+import 'package:tracker/widgets/chart_look.dart';
 
 /// How much of the history the graph shows.
 enum WeightRange {
@@ -466,8 +467,9 @@ class WeightChart extends StatelessWidget {
                 gridData: FlGridData(
                   drawVerticalLine: false,
                   horizontalInterval: step,
-                  getDrawingHorizontalLine: (double _) =>
-                      FlLine(color: dial.line, strokeWidth: 1),
+                  getDrawingHorizontalLine: (double _) => chartLook(
+                    context,
+                  ).grid(FlLine(color: dial.line, strokeWidth: 1)),
                 ),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(),
@@ -531,11 +533,15 @@ class WeightChart extends StatelessWidget {
                       dotData: FlDotData(
                         getDotPainter:
                             (FlSpot _, double _, LineChartBarData _, int _) =>
-                                FlDotCirclePainter(
-                                  radius: points.length > 120 ? 2.5 : 3.5,
-                                  color: fromHealth ? scheme.surface : hue.fill,
-                                  strokeColor: hue.fill,
-                                  strokeWidth: fromHealth ? 1.5 : 0,
+                                chartLook(context).dot(
+                                  FlDotCirclePainter(
+                                    radius: points.length > 120 ? 2.5 : 3.5,
+                                    color: fromHealth
+                                        ? scheme.surface
+                                        : hue.fill,
+                                    strokeColor: hue.fill,
+                                    strokeWidth: fromHealth ? 1.5 : 0,
+                                  ),
                                 ),
                       ),
                     ),
@@ -545,7 +551,7 @@ class WeightChart extends StatelessWidget {
                         FlSpot(_x(p.at), _y(trend[i])),
                     ],
                     barWidth: 2.5,
-                    isStrokeCapRound: true,
+                    isStrokeCapRound: chartLook(context).roundCap(true),
                     color: scheme.onSurface,
                     dotData: const FlDotData(show: false),
                   ),
