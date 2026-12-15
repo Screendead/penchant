@@ -15,6 +15,8 @@ import 'package:tracker/account/account.dart';
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/read_document.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/firestore_retry.dart';
 import 'package:tracker/providers/signed_in_user.dart';
@@ -134,6 +136,11 @@ class FirestoreCoachStore implements CoachStore {
       final CoachState state = decodeState(bytes);
       return rev is int ? state.copyWith(rev: rev) : state;
     } catch (e, stack) {
+      diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+        'collection': DiagReason(coachStateCollection),
+        'error': DiagReason(e.runtimeType.toString()),
+        'strict': strict,
+      });
       if (strict) throw const CoachStateRefused('unreadable');
       reportError(e, stack, context: 'while opening the coach state');
       return const CoachState();

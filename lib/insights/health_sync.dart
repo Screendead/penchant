@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:tracker/crypto/sealed_files.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/diagnostics/diag_event.dart';
@@ -166,6 +167,34 @@ typedef _Span = ({DateTime start, DateTime end});
 /// [HealthSource.dailyValues] does; a store that cannot be read or written
 /// costs a full read, never a value.
 Future<HealthRead?> syncHealthDaily({
+  required HealthSource source,
+  required HealthStoreFile file,
+  required Set<HealthMetric> metrics,
+  required ({DateTime start, DateTime end}) range,
+  required DateTime today,
+  bool Function()? alive,
+}) async {
+  try {
+    return await _syncHealthDaily(
+      source: source,
+      file: file,
+      metrics: metrics,
+      range: range,
+      today: today,
+      alive: alive,
+    );
+  } catch (e) {
+    diag.event(DiagCode.healthSyncFailed, <String, Object>{
+      'error': DiagReason(switch (e) {
+        PlatformException(:final String code) => code,
+        _ => e.runtimeType.toString(),
+      }),
+    });
+    rethrow;
+  }
+}
+
+Future<HealthRead?> _syncHealthDaily({
   required HealthSource source,
   required HealthStoreFile file,
   required Set<HealthMetric> metrics,

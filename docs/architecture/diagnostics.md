@@ -25,8 +25,10 @@ sheet.
 - Stored as the sealed device file `diag-events` under Application Support (`keptForUser`; `sealing-and-backup.md`),
   attached by `diagKeeperProvider` (listened in `main.dart`, never by the headless flush) once a key is loaded. Events
   recorded before that (a decryption failure with no key) stay in memory and join the file on attach. Writes are
-  debounced 10 s and made as the app goes inactive or hidden. Another user's attach, sign-out and account deletion
-  (`diag.forget()` in `clearDeviceFiles`, before the files go) empty memory; `DeviceFiles.clearAll` removes the file.
+  debounced 10 s and made as the app goes inactive or hidden, only when memory holds something the file lacks, one at a
+  time (a flush during a write waits, then writes once more). Sign-out and account deletion call `diag.forget()` in
+  `clearDeviceFiles`, before the files go: memory empties and the next attach, for anyone, starts from the file alone;
+  another user's attach empties memory too. `DeviceFiles.clearAll` removes the file.
 - The viewer lists the newest 200 of the filtered events, newest first, filterable by area.
 
 Where events come from:
@@ -34,12 +36,12 @@ Where events come from:
 | Area | Where | Codes |
 | --- | --- | --- |
 | watch | `lib/train/live/live_channel.dart` | start asked (session id, kind, cardio, linked), ok, refused (problem), timeout (ms); the Watch's own failure (`fail`, problem, state); state changes; end (save); channel errors (method, code) |
-| health | `lib/insights/health_sync.dart` | each sync (ms, metrics, spans read, store held and kept, whole and changed days, written); unavailable; store unreadable or not written |
+| health | `lib/insights/health_sync.dart` | each sync (ms, metrics, spans read, store held and kept, whole and changed days, written); a sync that threw (platform code or type); unavailable; store unreadable or not written |
 | scheduler | `lib/train/train_watch.dart` | each scheduling's outcome and counts; platform errors |
 | claude | `lib/account/claude_access.dart` (`callClaude`, every callable) | function, ms, token retry; failure code |
 | coach | `lib/train/coach/talk.dart` | failed turn (failure, ms, trigger); reply refused (server reason); each action not applied (type, reason) |
-| writes | `lib/writes/rejected_writes.dart` | refused write (code, created or changed document id); held coach edit refused |
-| sealing | `lib/data/sealed.dart`, `lib/crypto/sealed_files.dart` | a document that will not open (collection, id, error type, key present), once per listener; a device file that will not open |
+| writes | `lib/writes/rejected_writes.dart` | refused write (code, created or changed document id, and `when`: `answered` inside the wait, with its collection; `queued`, refused later; `earlierLaunch`, found missing by the launch check); held coach edit refused |
+| sealing | `lib/data/sealed.dart`, `lib/crypto/sealed_files.dart`, `lib/train/coach/store.dart`, `lib/train/kitchen/meal_plan_store.dart`, `lib/household/` | a document that will not open (collection, id, error type), once per listener; the coach state; a plan's ticks; a household document, plan's ticks or summary (never the member's uid); a device file that will not open |
 | insights | `lib/insights/insights_timing.dart` | each stage (name, ms, ok) |
 | experiment | `lib/providers/experiment_provider.dart` | start, stop, run on, settled (habit id, metric, kind, weeks); save failed |
 
@@ -95,7 +97,7 @@ State only sections (`lib/diagnostics/state_sections.dart`):
   first-launch sealing's phase, the household's state (members counted, never named), the sealed device files' names.
 - `watch`: availability, Health access, state, link, a session present, start problem, the last summary's length.
 - `scheduler`: WorkoutKit available, asked, allowed, and the last scheduling's outcome and counts.
-- `experiment`: the running plan as `ExperimentPlan.toJson` (habit id, metric, weeks, rule, the finding's effect), and
+- `experiment`: the running plan as `ExperimentPlan.toJson` less the finding it tests (habit id, metric, weeks, rule), and
   how many finished and are put off.
 - `events`: the log as its file holds it.
 

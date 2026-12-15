@@ -374,7 +374,8 @@ Future<Object?> _experiment(DiagContext c) async {
   return <String, Object?>{
     'loaded': true,
     'kept': c.read(experimentFileProvider) != null,
-    'active': store.active?.toJson(),
+    // The finding it tests is an Insights result: not State only's.
+    'active': store.active?.toJson()?..remove('finding'),
     'finished': store.finished.length,
     'putOff': store.dismissed.length,
   };

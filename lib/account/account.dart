@@ -350,8 +350,7 @@ class Account {
   /// photos are counted, never read.
   Future<Map<String, CollectionCensus>> census() async {
     final String uid = _signedInUser().uid;
-    final Map<String, CollectionCensus> out = <String, CollectionCensus>{};
-    for (final String collection in ownedCollections) {
+    Future<CollectionCensus> count(String collection) async {
       final Query<Map<String, dynamic>> owned = _firestore
           .collection(collection)
           .where('ownerID', isEqualTo: uid);
@@ -382,14 +381,18 @@ class Account {
           cached = null;
         }
       }
-      out[collection] = (
-        server: server,
-        cached: cached,
-        first: first,
-        last: last,
-      );
+      return (server: server, cached: cached, first: first, last: last);
     }
-    return out;
+
+    final List<CollectionCensus> counted = await Future.wait(
+      <Future<CollectionCensus>>[
+        for (final String collection in ownedCollections) count(collection),
+      ],
+    );
+    return <String, CollectionCensus>{
+      for (final (int i, String collection) in ownedCollections.indexed)
+        collection: counted[i],
+    };
   }
 
   static const Duration _censusWait = Duration(seconds: 10);

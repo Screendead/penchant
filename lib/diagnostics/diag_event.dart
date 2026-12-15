@@ -26,6 +26,7 @@ enum DiagCode {
   watchEnd(DiagArea.watch, 'watch.end'),
   watchChannelError(DiagArea.watch, 'watch.channel.error'),
   healthSync(DiagArea.health, 'health.sync'),
+  healthSyncFailed(DiagArea.health, 'health.sync.failed'),
   healthUnavailable(DiagArea.health, 'health.unavailable'),
   healthStoreUnreadable(DiagArea.health, 'health.store.unreadable'),
   healthStoreWriteFailed(DiagArea.health, 'health.store.writeFailed'),

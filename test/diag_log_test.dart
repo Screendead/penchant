@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -28,6 +29,28 @@ class _MemoryStore implements DiagStore {
 
   Map<String, Object?> get json =>
       jsonDecode(utf8.decode(bytes!)) as Map<String, Object?>;
+}
+
+class _HeldStore implements DiagStore {
+  int writes = 0;
+  int _open = 0;
+  int most = 0;
+  Completer<void>? _held;
+
+  void release() => _held?.complete();
+
+  @override
+  Future<List<int>?> read() async => null;
+
+  @override
+  Future<void> write(List<int> next) async {
+    writes++;
+    _open++;
+    if (_open > most) most = _open;
+    final Completer<void> held = _held = Completer<void>();
+    await held.future;
+    _open--;
+  }
 }
 
 DiagLog _log() => DiagLog(random: Random(1), flushDelay: Duration.zero);
@@ -139,6 +162,28 @@ void main() {
     expect((store.json['runs']! as Map<String, Object?>).keys, hasLength(2));
   });
 
+  test('one write at a time, and none of an unchanged log', () async {
+    final _HeldStore store = _HeldStore();
+    final DiagLog log = _log();
+    await log.attach('u', store);
+    expect(store.writes, 0, reason: 'nothing to write');
+    log.event(DiagCode.watchState);
+    final Future<void> first = log.flush();
+    log.event(DiagCode.watchEnd);
+    final Future<void> second = log.flush();
+    final Future<void> third = log.flush();
+    expect(store.writes, 1);
+    store.release();
+    await pumpEventQueue();
+    expect(store.writes, 2, reason: 'the second waited for the first');
+    store.release();
+    await Future.wait(<Future<void>>[first, second, third]);
+    expect(store.writes, 2);
+    expect(store.most, 1);
+    await log.flush();
+    expect(store.writes, 2, reason: 'unchanged since');
+  });
+
   test('another user, or forget, empties memory', () async {
     final _MemoryStore a = _MemoryStore();
     final DiagLog log = _log()..event(DiagCode.watchState);
@@ -151,6 +196,10 @@ void main() {
     log.event(DiagCode.watchEnd);
     await log.flush();
     expect(a.writes, 1, reason: 'nothing written after forget');
+    // What sign-out's teardown recorded is not the next user's, nor the
+    // same user's.
+    await log.attach('a', a);
+    expect(log.events, hasLength(1), reason: 'only what the file held');
   });
 
   test('sealed in the user\'s kept files, and gone with them', () async {

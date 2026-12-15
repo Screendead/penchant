@@ -23,6 +23,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tracker/data/day.dart';
 import 'package:tracker/data/day_note.dart' show dayKey;
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_remote.dart';
 import 'package:tracker/household/household_service.dart';
@@ -240,6 +242,11 @@ class HouseholdMealPlanStore implements MealPlanStore {
         await opener.besideFile(envelope, context: _ticksContext(r.id)),
       );
     } on Object catch (e, stack) {
+      diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+        'collection': DiagReason('household.mealPlans.ticks'),
+        'doc': DiagId(r.id),
+        'error': DiagReason(e.runtimeType.toString()),
+      });
       reportError(e, stack, context: 'while opening a household plan\'s ticks');
       return null;
     }

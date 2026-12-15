@@ -32,6 +32,7 @@ final diagLogProvider = Provider<DiagLog>((ref) => diag);
 /// leaves the foreground.
 final diagKeeperProvider = Provider<void>((ref) {
   final DiagLog log = ref.watch(diagLogProvider);
+  ref.onDispose(log.detach);
   ref.listen<AsyncValue<PackageInfo>>(packageInfoProvider, (
     _,
     AsyncValue<PackageInfo> info,

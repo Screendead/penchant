@@ -47,10 +47,18 @@ class DiagLog {
   final List<DiagEvent> _timings = <DiagEvent>[];
   final Map<String, DiagRun> _runs = <String, DiagRun>{};
   String? _owner;
+  // Set by [forget]: the next attach starts empty, whoever it is for.
+  bool _forgotten = false;
   DiagStore? _store;
   bool _loading = false;
   int _generation = 0;
   Timer? _timer;
+  // What memory holds that the file does not.
+  bool _dirty = false;
+  // One write at a time: two overlapping writes of one sealed file could
+  // leave a torn one, which the next read deletes.
+  Future<void>? _writing;
+  bool _writeAgain = false;
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
   static String _runId(Random random) {
@@ -77,6 +85,7 @@ class DiagLog {
       );
       (code.timing ? _timings : _events).add(e);
       _trim();
+      _dirty = true;
       if (!_changes.isClosed) _changes.add(null);
       _schedule();
     } on AssertionError {
@@ -101,10 +110,13 @@ class DiagLog {
   );
 
   /// Keeps the log in [store] for [owner], loading what it holds. Events
-  /// recorded before belong to [owner] unless another user's were held.
+  /// recorded before belong to [owner], unless another user's were held or
+  /// the log was forgotten since.
   Future<void> attach(String owner, DiagStore store) async {
-    if (_owner != null && _owner != owner) _clear();
+    if (_owner != owner && (_owner != null || _forgotten)) _clear();
+    _forgotten = false;
     _owner = owner;
+    final bool held = _events.isNotEmpty || _timings.isNotEmpty;
     _store = store;
     final int generation = ++_generation;
     _loading = true;
@@ -118,7 +130,7 @@ class DiagLog {
       if (generation == _generation) _loading = false;
     }
     if (generation != _generation) return;
-    _trim();
+    if (_trim() || held) _dirty = true;
     if (!_changes.isClosed) _changes.add(null);
     await flush();
   }
@@ -138,6 +150,8 @@ class DiagLog {
     detach();
     _clear();
     _owner = null;
+    _forgotten = true;
+    _dirty = false;
     if (!_changes.isClosed) _changes.add(null);
   }
 
@@ -152,20 +166,40 @@ class DiagLog {
     _timer = Timer(flushDelay, () => unawaited(flush()));
   }
 
-  /// Writes the file now, if there is one to write.
-  Future<void> flush() async {
+  /// Writes the file now if memory holds anything it lacks. A flush while
+  /// one writes waits for it, then writes once more.
+  Future<void> flush() {
     _timer?.cancel();
     _timer = null;
-    final DiagStore? store = _store;
-    if (store == null || _loading) return;
-    try {
-      await store.write(utf8.encode(jsonEncode(toJson())));
-    } catch (_) {
-      // Tried again after the next event.
+    if (_writing case final Future<void> writing) {
+      _writeAgain = true;
+      return writing;
     }
+    return _writing = _drain().whenComplete(() {
+      _writing = null;
+      if (_writeAgain) unawaited(flush());
+    });
   }
 
-  void _trim() {
+  Future<void> _drain() async {
+    do {
+      _writeAgain = false;
+      final DiagStore? store = _store;
+      if (store == null || _loading || !_dirty) return;
+      _dirty = false;
+      try {
+        await store.write(utf8.encode(jsonEncode(toJson())));
+      } catch (_) {
+        // Tried again after the next event.
+        _dirty = true;
+        return;
+      }
+    } while (_writeAgain);
+  }
+
+  /// Whether anything was dropped.
+  bool _trim() {
+    final int before = _events.length + _timings.length;
     final DateTime from = clock.now().toUtc().subtract(keep);
     for (final (List<DiagEvent> list, int max) in <(List<DiagEvent>, int)>[
       (_events, maxEvents),
@@ -181,6 +215,7 @@ class DiagLog {
       for (final DiagEvent e in _timings) e.run,
     };
     _runs.removeWhere((String id, _) => !named.contains(id));
+    return _events.length + _timings.length < before;
   }
 
   void _merge(List<int> bytes) {

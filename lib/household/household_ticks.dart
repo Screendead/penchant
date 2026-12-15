@@ -17,6 +17,8 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker/data/sealed.dart';
+import 'package:tracker/diagnostics/diag_event.dart';
+import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/household/household_kitchen.dart';
 import 'package:tracker/household/household_providers.dart';
@@ -173,6 +175,11 @@ Future<ShoppingTicks?> _storedTicks(
       ),
     );
   } on Object catch (e, stack) {
+    diag.event(DiagCode.sealedOpenFailed, <String, Object>{
+      'collection': DiagReason('household.mealPlans.ticks'),
+      'doc': DiagId(planId),
+      'error': DiagReason(e.runtimeType.toString()),
+    });
     reportError(e, stack, context: 'while opening a household plan\'s ticks');
     return null;
   }

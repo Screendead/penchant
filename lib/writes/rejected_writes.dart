@@ -103,7 +103,16 @@ class RejectedWrites extends Notifier<List<RejectedWrite>> {
         creates: creates ? write.id : null,
         changes: creates ? null : write.id,
       ),
-    );
+    ).onError<FirebaseException>((FirebaseException e, StackTrace stack) {
+      diag.event(DiagCode.writeRejected, <String, Object>{
+        'code': DiagReason(e.code),
+        'collection': DiagReason(write.collection.split('/').last),
+        'creates': ?(creates ? DiagId(write.id) : null),
+        'changes': ?(creates ? null : DiagId(write.id)),
+        'when': DiagReason('answered'),
+      });
+      Error.throwWithStackTrace(e, stack);
+    });
   }
 
   // Once the earlier launches' queue has drained, checks the server's copy of
@@ -213,6 +222,8 @@ class RejectedWrites extends Notifier<List<RejectedWrite>> {
       'code': DiagReason(error?.code ?? 'none'),
       'creates': ?(creates == null ? null : DiagId(creates)),
       'changes': ?(changes == null ? null : DiagId(changes)),
+      // With no error, an earlier launch's write the server's copy lacks.
+      'when': DiagReason(error == null ? 'earlierLaunch' : 'queued'),
     });
     if (changes != null && _refusedCreates.contains(changes)) {
       return;
