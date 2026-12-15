@@ -19,7 +19,7 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show ByteData;
+import 'package:flutter/services.dart' show ByteData, Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +50,7 @@ import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/inbox_card.dart';
 import 'package:tracker/train/home/train_shell.dart';
 import 'package:tracker/train/model.dart';
+import 'package:tracker/train/photos/photo_source.dart';
 
 import 'render_fonts.dart';
 
@@ -92,6 +93,31 @@ class _Speech implements CoachSpeech {
 
   @override
   Future<void> stopSpeaking() async {}
+}
+
+class _Photos implements PhotoSource {
+  @override
+  bool get hasCamera => true;
+
+  @override
+  bool get takesDrops => false;
+
+  @override
+  Stream<PhotoPick> get dropped => const Stream<PhotoPick>.empty();
+
+  @override
+  Future<PhotoPick> camera() => choose(limit: 1);
+
+  @override
+  Future<PhotoPick> choose({required int limit}) async =>
+      const PhotoPick(PhotoPickStatus.cancelled);
+
+  @override
+  Future<PhotoPick> paste({required int limit}) async =>
+      const PhotoPick(PhotoPickStatus.cancelled);
+
+  @override
+  Future<bool> share(Uint8List jpeg, Rect from) async => true;
 }
 
 CoachMessage _person(DateTime at, String text) =>
@@ -387,6 +413,7 @@ class _Scene {
     this.page = false,
     this.full = false,
     this.inbox = false,
+    this.device = false,
   });
 
   final List<CoachMessage> messages;
@@ -409,6 +436,9 @@ class _Scene {
 
   /// With rows waiting in the inbox over the conversation.
   final bool inbox;
+
+  /// As on a phone: photos can be attached and the mic listens.
+  final bool device;
 }
 
 final Map<String, _Scene> _scenes = <String, _Scene>{
@@ -435,10 +465,12 @@ final Map<String, _Scene> _scenes = <String, _Scene>{
   'page': _Scene(messages: _conversation, state: _state, page: true),
   'markdown': _Scene(messages: _markdown, state: _state, full: true),
   'inbox': _Scene(messages: _conversation, state: _state, inbox: true),
+  'device': _Scene(messages: _conversation, state: _state, device: true),
 };
 
 /// Which scenes also render at twice the text size, and wide.
 const Set<String> _large = <String>{
+  'device',
   'markdown',
   'inbox',
   'empty',
@@ -579,9 +611,12 @@ void main() {
                   const AsyncData<TrainingProfile?>(null),
                 ),
                 coachSpeechProvider.overrideWithValue(
-                  s.voice ? _Speech() : null,
+                  s.voice || s.device ? _Speech() : null,
                 ),
-                coachCanListenProvider.overrideWith((Ref ref) async => s.voice),
+                coachCanListenProvider.overrideWith(
+                  (Ref ref) async => s.voice || s.device,
+                ),
+                if (s.device) photoSourceProvider.overrideWithValue(_Photos()),
               ],
               child: RepaintBoundary(
                 key: frame,

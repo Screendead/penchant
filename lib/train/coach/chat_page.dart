@@ -2384,7 +2384,15 @@ extension on _Composer {
         },
       ),
     );
-    final List<Widget> actions = <Widget>[
+    final TermAction send = TermAction(
+      label: CoachChatPage.send,
+      word: 'send',
+      color: c.prompt,
+      onTap: canSend ? onSend : null,
+    );
+    // Photos and the mic go on a line of their own, so the field keeps
+    // most of the line at 320 pt.
+    final List<Widget> extras = <Widget>[
       if (onAttach != null)
         TermAction(
           label: CoachChatPage.attach,
@@ -2392,13 +2400,8 @@ extension on _Composer {
           onTap: enabled && canAttach ? onAttach : null,
         ),
       CoachMicButton(voice: voice, enabled: micEnabled),
-      TermAction(
-        label: CoachChatPage.send,
-        word: 'send',
-        color: c.prompt,
-        onTap: canSend ? onSend : null,
-      ),
     ];
+    final bool narrow = termNarrow(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2408,30 +2411,24 @@ extension on _Composer {
           height: 1,
           child: ColoredBox(color: c.dim.withValues(alpha: 0.5)),
         ),
-        if (!termNarrow(context))
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              prompt,
-              Expanded(child: field),
-              // On the field's first line.
-              for (final Widget a in actions)
-                Padding(
-                  padding: const EdgeInsets.only(left: 10, top: 6),
-                  child: a,
-                ),
-            ],
-          )
-        else ...<Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              prompt,
-              Expanded(child: field),
-            ],
-          ),
-          Wrap(alignment: WrapAlignment.end, spacing: 14, children: actions),
-        ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            prompt,
+            Expanded(child: field),
+            // On the field's first line, where Return would be.
+            if (!narrow)
+              Padding(
+                padding: const EdgeInsets.only(left: 10, top: 6),
+                child: send,
+              ),
+          ],
+        ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 14,
+          children: <Widget>[...extras, if (narrow) send],
+        ),
       ],
     );
   }

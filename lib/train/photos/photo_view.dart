@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/tokens.dart';
 import 'package:tracker/train/photos/album_provider.dart';
@@ -214,7 +215,7 @@ class PhotoGrid extends ConsumerWidget {
       final double third = part(3);
       final double large = third * 2 + _gap;
       return ClipRRect(
-        borderRadius: BorderRadius.circular(DialRadius.tile),
+        borderRadius: skinRadius(context, DialRadius.tile),
         child: switch (photos.length) {
           1 => tile(0, w * 0.76, w * 0.95),
           2 => row(const <int>[0, 1]),

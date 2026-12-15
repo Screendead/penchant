@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tracker/design/skins/skin.dart';
+import 'package:tracker/design/skins/skin_shape.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracker/design/dial_icons.dart';
 import 'package:tracker/design/dial_theme.dart';
@@ -172,7 +174,7 @@ class AttachedPhotos extends ConsumerWidget {
                       liveRegion: true,
                       label: 'Adding photos',
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(DialRadius.tile),
+                        borderRadius: skinRadius(context, DialRadius.tile),
                         child: ColoredBox(
                           color: dial.surface2,
                           child: SizedBox.square(
@@ -231,7 +233,7 @@ class _Thumb extends StatelessWidget {
               child: GestureDetector(
                 onTap: onOpen,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(DialRadius.tile),
+                  borderRadius: skinRadius(context, DialRadius.tile),
                   child: CoachPhoto(photo),
                 ),
               ),
@@ -257,7 +259,7 @@ class _Thumb extends StatelessWidget {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerLow,
-                          shape: BoxShape.circle,
+                          shape: Skin.of(context).disc,
                           border: Border.all(
                             color: DialColors.of(context).line,
                           ),

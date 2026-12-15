@@ -98,7 +98,7 @@ class TermPromptLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final TermColors c = TermColors.of(context);
     final TextStyle base = termSessionStyle(context);
-    return Text.rich(
+    return SelectableText.rich(
       TextSpan(
         style: base.copyWith(color: c.typed),
         children: <InlineSpan>[
@@ -178,22 +178,25 @@ class TermRule extends StatelessWidget {
       height: 1,
       child: ColoredBox(color: c.dim.withValues(alpha: 0.5)),
     );
-    return Row(
-      children: <Widget>[
-        SizedBox(width: 14, child: rule),
-        // The words take what they need, wrapping only past the line.
-        Flexible(
-          flex: 100,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              words,
-              style: termSessionStyle(context).copyWith(color: c.dim),
+    // The words take what they need, wrapping only past the line; the
+    // rule runs on to the end.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) => Row(
+        children: <Widget>[
+          SizedBox(width: 14, child: rule),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth - 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                words,
+                style: termSessionStyle(context).copyWith(color: c.dim),
+              ),
             ),
           ),
-        ),
-        Expanded(child: rule),
-      ],
+          Expanded(child: rule),
+        ],
+      ),
     );
   }
 }
@@ -594,16 +597,23 @@ List<TextSpan> _inlines(String text, TermColors c) {
         ),
       );
     } else if (m[6] case final String label) {
-      out.add(
-        TextSpan(
-          text: label,
-          style: TextStyle(
-            color: c.link,
-            decoration: TextDecoration.underline,
-            decorationColor: c.link,
+      out
+        ..add(
+          TextSpan(
+            text: label,
+            style: TextStyle(
+              color: c.link,
+              decoration: TextDecoration.underline,
+              decorationColor: c.link,
+            ),
           ),
-        ),
-      );
+        )
+        ..add(
+          TextSpan(
+            text: ' (${m[7]})',
+            style: TextStyle(color: c.dim),
+          ),
+        );
     }
     at = m.end;
   }
@@ -631,8 +641,13 @@ class TermOutput extends StatefulWidget {
 }
 
 class _TermOutputState extends State<TermOutput>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   AnimationController? _typing;
+
+  // Typed once: kept alive in a scrolling list, so scrolling it out of
+  // sight and back does not type it again.
+  @override
+  bool get wantKeepAlive => widget.typed;
 
   @override
   void didChangeDependencies() {
@@ -641,10 +656,18 @@ class _TermOutputState extends State<TermOutput>
         _typing == null &&
         !MediaQuery.disableAnimationsOf(context)) {
       final int ms = (widget.text.length * 6).clamp(240, 1000);
-      _typing = AnimationController(
-        vsync: this,
-        duration: Duration(milliseconds: ms),
-      )..forward();
+      _typing =
+          AnimationController(
+              vsync: this,
+              duration: Duration(milliseconds: ms),
+            )
+            ..addStatusListener((AnimationStatus status) {
+              // Done: the words become selectable and read as they are.
+              if (status == AnimationStatus.completed && mounted) {
+                setState(() {});
+              }
+            })
+            ..forward();
     }
   }
 
@@ -656,10 +679,11 @@ class _TermOutputState extends State<TermOutput>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final AnimationController? typing = _typing;
     if (typing == null || typing.isCompleted) return _build(context, null);
     return Semantics(
-      label: widget.text,
+      label: termPlain(widget.text),
       child: ExcludeSemantics(
         child: AnimatedBuilder(
           animation: typing,
@@ -846,6 +870,26 @@ class _TermOutputState extends State<TermOutput>
     ),
   );
 }
+
+/// [text] with its Markdown marks taken out, as a screen reader should
+/// hear it.
+String termPlain(String text) => <String>[
+  for (final _Block b in _blocks(text))
+    switch (b) {
+      _Para(:final String text) ||
+      _Heading(:final String text) ||
+      _Quote(:final String text) => _plainInline(text),
+      _Item(:final String marker, :final String text) =>
+        marker == '-' ? _plainInline(text) : '$marker ${_plainInline(text)}',
+      _Code(:final List<String> lines) => lines.join('\n'),
+      _Rule() => '',
+    },
+].where((String s) => s.isNotEmpty).join('\n');
+
+String _plainInline(String text) => text.replaceAllMapped(
+  _inline,
+  (Match m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? m[6]!,
+);
 
 /// The width of one character cell in [style] at the text size on screen,
 /// for a block cursor.
