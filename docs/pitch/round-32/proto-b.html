@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feelings wheel: touch first, name second</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F4EF; --surface:#FFFFFF; --surface2:#EFECE5; --text:#1D1C1A; --muted:#635E56;
+  --line:#1D1C1A1A; --outline:#1D1C1A8C; --accent:#1D1C1A; --onAccent:#F6F4EF; --scrim:#1D1C1A33;
+  --warm:#9C8B70; --cool:#5F7486;
+  --fade:180ms;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#151412; --surface:#1F1D1B; --surface2:#2A2825; --text:#F3F0EA; --muted:#ACA79D;
+    --line:#F3F0EA1F; --outline:#F3F0EA66; --accent:#F3F0EA; --onAccent:#1D1C1A; --scrim:#0A0908A6;
+    --warm:#B8A88C; --cool:#8FA6BA; }
+}
+@media (prefers-reduced-motion: reduce){
+  :root{ --fade:150ms; }
+  *{ animation:none !important; transition-property:opacity !important; transition-duration:150ms !important; }
+}
+*{ box-sizing:border-box; }
+html,body{ margin:0; height:100%; background:#d9d5cc; }
+@media (prefers-color-scheme: dark){ html,body{ background:#000; } }
+body{ display:flex; align-items:center; justify-content:center; font-family:"Red Hat Text",system-ui,sans-serif; color:var(--text); }
+.phone{ position:relative; width:min(360px,100vw); height:min(740px,100vh); background:var(--bg); overflow:hidden;
+  border-radius:28px; box-shadow:0 10px 40px #0003; display:flex; flex-direction:column; }
+@media (max-width:400px), (max-height:760px){ .phone{ border-radius:0; box-shadow:none; } }
+h1,h2,.display{ font-family:"Red Hat Display",system-ui,sans-serif; }
+button{ font:inherit; color:inherit; }
+.screen{ position:absolute; inset:0; display:flex; flex-direction:column; transition:opacity var(--fade) ease; }
+.screen[hidden]{ display:none; }
+.taps{ position:absolute; top:6px; right:10px; font-size:11px; color:var(--muted); z-index:20; font-variant-numeric:tabular-nums; }
+
+/* Today */
+.today{ padding:28px 16px 16px; align-items:center; }
+.today h1{ align-self:flex-start; margin:8px 0 4px; font-size:28px; }
+.today .sub{ align-self:flex-start; color:var(--muted); font-size:14px; margin-bottom:8px; }
+.dial{ width:min(300px,86vw); aspect-ratio:1; }
+.dayline{ color:var(--muted); font-size:14px; text-align:center; min-height:40px; margin:8px 12px; }
+.logbtn{ margin-top:auto; width:64px; height:64px; border-radius:50%; border:0; background:var(--accent); color:var(--onAccent);
+  font-family:"Red Hat Display"; font-weight:700; font-size:15px; cursor:pointer; }
+.fan{ position:absolute; inset:0; background:var(--scrim); display:flex; align-items:flex-end; justify-content:center; z-index:10; }
+.fan[hidden]{ display:none; }
+.fanrow{ display:flex; gap:10px; margin-bottom:96px; flex-wrap:wrap; justify-content:center; padding:0 12px; }
+.wedge{ width:68px; height:68px; border-radius:50%; border:1.5px solid var(--outline); background:var(--surface); font-size:12px; font-weight:600; cursor:pointer; }
+.wedge.on{ background:var(--accent); color:var(--onAccent); border-color:var(--accent); }
+.wedge[aria-disabled="true"]{ opacity:.45; }
+.fanclose{ position:absolute; bottom:16px; left:50%; transform:translateX(-50%); width:64px; height:64px; border-radius:50%; border:0; background:var(--accent); color:var(--onAccent); font-size:22px; cursor:pointer; }
+
+/* Sheet */
+.sheet{ padding:10px 12px 10px; overflow-y:auto; }
+.top{ display:flex; align-items:center; gap:6px; height:40px; }
+.top h2{ flex:1; text-align:center; margin:0; font-size:18px; }
+.ghost{ background:none; border:0; padding:8px; min-width:44px; min-height:40px; cursor:pointer; color:var(--muted); font-size:14px; }
+.seg{ display:flex; align-self:center; background:var(--surface2); border-radius:10px; padding:2px; margin:2px 0 6px; }
+.seg button{ border:0; background:none; padding:6px 12px; border-radius:8px; font-size:13px; cursor:pointer; color:var(--muted); min-height:32px; }
+.seg button[aria-pressed="true"]{ background:var(--surface); color:var(--text); font-weight:600; box-shadow:0 1px 2px #0002; }
+.wheelwrap{ position:relative; flex:none; width:min(100%, 336px, calc(min(740px,100vh) - 340px)); aspect-ratio:1; align-self:center; touch-action:none; user-select:none; -webkit-user-select:none; outline:none; border-radius:50%; }
+.wheelwrap:focus-visible{ box-shadow:0 0 0 3px var(--outline); }
+.wheelwrap svg{ width:100%; height:100%; display:block; overflow:visible; }
+.readout{ position:absolute; pointer-events:none; transform:translate(-50%,-100%); background:var(--accent); color:var(--onAccent);
+  padding:5px 10px 6px; border-radius:10px; font-size:14px; font-weight:600; white-space:nowrap; opacity:0; transition:opacity var(--fade); text-align:center; line-height:1.15; z-index:5; }
+.readout.show{ opacity:1; }
+.readout small{ display:block; font-weight:400; font-size:11px; opacity:.8; letter-spacing:1px; }
+.readout.cancel{ background:var(--muted); }
+.chips{ min-height:96px; margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+.hint{ color:var(--muted); font-size:14px; text-align:center; margin:8px 12px; }
+.row{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+.chip{ border:1.5px solid var(--outline); background:var(--surface); border-radius:999px; padding:6px 12px; font-size:14px; min-height:36px; cursor:pointer; }
+.chip[aria-pressed="true"]{ background:var(--accent); color:var(--onAccent); border-color:var(--accent); }
+.chip.quiet{ border-style:dashed; color:var(--muted); }
+.chip.fine{ font-size:13px; padding:5px 10px; min-height:32px; }
+.chip:disabled{ opacity:.55; cursor:default; }
+.finer{ font-size:12px; color:var(--muted); text-align:center; }
+.typein{ display:flex; gap:6px; align-items:center; justify-content:center; margin-top:4px; }
+.typein input{ font:inherit; font-size:14px; border:1px solid var(--line); background:var(--surface); color:var(--text); border-radius:10px; padding:6px 10px; width:60%; min-height:34px; }
+.matches{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:4px; min-height:0; }
+.banner{ margin-top:auto; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:8px 10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.banner[hidden]{ display:none; }
+.banner .what{ flex:1 1 120px; font-size:14px; }
+.banner .what b{ font-family:"Red Hat Display"; }
+.banner .what small{ display:block; color:var(--muted); font-size:11px; }
+.btn{ border:1.5px solid var(--outline); background:none; border-radius:10px; padding:6px 10px; min-height:36px; font-size:13px; cursor:pointer; }
+.btn.solid{ background:var(--accent); color:var(--onAccent); border-color:var(--accent); }
+.btn[aria-pressed="true"]{ background:var(--surface2); font-weight:600; }
+.bar{ height:3px; background:var(--line); border-radius:2px; width:100%; overflow:hidden; }
+.bar i{ display:block; height:100%; background:var(--muted); width:100%; transform-origin:left; }
+
+/* Record */
+.record{ padding:24px 14px 14px; overflow:auto; }
+.record h2{ margin:4px 0 2px; font-size:20px; }
+.record p{ color:var(--muted); font-size:13px; margin:4px 0 10px; }
+.record h3{ font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:14px 0 4px; font-family:"Red Hat Text"; }
+pre{ font-family:ui-monospace,Menlo,monospace; font-size:11px; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; white-space:pre-wrap; word-break:break-word; margin:0; }
+.record .actions{ display:flex; gap:8px; margin-top:14px; }
+@media (max-width:359px){ .banner .what{ flex-basis:100%; } .chips{ min-height:84px; } }
+.saved .typein, .saved .matches{ display:none; }
+.sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="taps" id="taps" aria-live="off">taps 0</div>
+
+  <!-- Today -->
+  <section class="screen today" id="scrToday" aria-label="Today">
+    <h1>Today</h1>
+    <div class="sub" id="todayDate"></div>
+    <svg class="dial" id="dial" viewBox="-110 -110 220 220" aria-label="Day dial"></svg>
+    <div class="dayline" style="min-height:0;margin:2px 0 0">Feelings sit on the rim as small ink rings.</div>
+    <div class="dayline" id="dayline">No feelings logged today.</div>
+    <button class="logbtn" id="logBtn" aria-haspopup="true">Log</button>
+    <div class="fan" id="fan" hidden>
+      <div class="fanrow" role="menu" aria-label="Log">
+        <button class="wedge" role="menuitem" aria-disabled="true" data-off>Coffee</button>
+        <button class="wedge" role="menuitem" aria-disabled="true" data-off>Workout</button>
+        <button class="wedge" role="menuitem" aria-disabled="true" data-off>Food</button>
+        <button class="wedge on" role="menuitem" id="feelWedge">Feeling</button>
+      </div>
+      <button class="fanclose" id="fanClose" aria-label="Close">&times;</button>
+    </div>
+  </section>
+
+  <!-- Capture sheet -->
+  <section class="screen sheet" id="scrSheet" hidden aria-label="How are you?">
+    <div class="top">
+      <button class="ghost" id="closeBtn" aria-label="Close without saving">&times;</button>
+      <h2>How are you?</h2>
+      <button class="ghost" id="cantBtn">Can&rsquo;t say</button>
+    </div>
+    <div class="seg" role="group" aria-label="What this is about">
+      <button id="kMoment" aria-pressed="true">Right now</button>
+      <button id="kDay" aria-pressed="false">Today overall</button>
+    </div>
+    <div class="wheelwrap" id="wheel" tabindex="0" role="application"
+      aria-label="Feelings wheel. Left is unpleasant, right pleasant, up more energy, down less. Farther from the centre is stronger. Arrow keys move, Enter saves."
+      aria-describedby="live">
+      <svg id="wsvg" viewBox="-1.16 -1.16 2.32 2.32"></svg>
+      <div class="readout" id="readout"></div>
+    </div>
+    <div class="sr" id="live" aria-live="polite"></div>
+    <div class="chips" id="chips">
+      <div class="hint" id="hint">Touch where you are. Words come up as you move; let go to save.</div>
+    </div>
+    <div class="typein">
+      <label class="sr" for="typeBox">Type a feeling</label>
+      <input id="typeBox" placeholder="or type a word" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="matches" id="matches"></div>
+    <div class="banner" id="banner" hidden>
+      <div class="what"><b id="savedWhat">Saved</b><small id="closing">Closes by itself</small></div>
+      <button class="btn" id="undoBtn">Undo</button>
+      <button class="btn" id="mixBtn" aria-pressed="false">+ Mixed</button>
+      <button class="btn solid" id="doneBtn">Done</button>
+      <div class="bar"><i id="barFill"></i></div>
+    </div>
+  </section>
+
+  <!-- Record -->
+  <section class="screen record" id="scrRecord" hidden aria-label="What was stored">
+    <h2>What was stored</h2>
+    <p id="recSummary"></p>
+    <h3>Firestore document (plaintext part)</h3>
+    <pre id="recDoc"></pre>
+    <h3>Sealed content (encrypted with the journal key)</h3>
+    <pre id="recContent"></pre>
+    <h3>Apple Health State of Mind (only if that switch is on)</h3>
+    <pre id="recHealth"></pre>
+    <div class="actions">
+      <button class="btn solid" id="toToday">Back to Today</button>
+      <button class="btn" id="again">Log another</button>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+// Word placements are hand-set first guesses (angle in degrees: 0 pleasant, 90 more energy; r: strength 0..1).
+// The real build sets them from published valence/arousal word norms, then learns each person's own.
+const LEXICON_VERSION = 1;
+// [id, label, angle, r, parent id or "", Apple State of Mind label or ""]
+const W = [
+  // joy
+  ["happy","Happy",35,.70,"","happy"],["amused","Amused",50,.62,"happy","amused"],["delighted","Delighted",44,.86,"happy","happy"],
+  ["cheerful","Cheerful",40,.74,"","happy"],["jovial","Jovial",48,.80,"cheerful","amused"],["blissful","Blissful",15,.95,"cheerful","joyful"],
+  ["proud","Proud",25,.70,"","proud"],["triumphant","Triumphant",40,.96,"proud","proud"],["confident","Confident",18,.60,"proud","confident"],
+  ["optimistic","Optimistic",30,.55,"","hopeful"],["eager","Eager",60,.70,"optimistic","excited"],["hopeful","Hopeful",22,.48,"optimistic","hopeful"],
+  ["enthusiastic","Enthusiastic",58,.80,"","excited"],["excited","Excited",66,.86,"enthusiastic","excited"],["driven","Driven",55,.60,"enthusiastic","confident"],
+  ["elated","Elated",52,.95,"","joyful"],["euphoric","Euphoric",60,.99,"elated","joyful"],["jubilant","Jubilant",48,.92,"elated","joyful"],
+  ["enthralled","Enthralled",70,.76,"","amazed"],["enchanted","Enchanted",42,.70,"enthralled","amazed"],["rapt","Rapt",74,.68,"enthralled","amazed"],
+  ["joyful","Joyful",35,.86,"","joyful"],["content","Content",345,.55,"","content"],["pleased","Pleased",8,.58,"content","satisfied"],
+  ["satisfied","Satisfied",352,.64,"content","satisfied"],["brave","Brave",50,.58,"","brave"],["focused","Focused",62,.36,"",""],["alert","Alert",80,.52,"",""],
+  // love and calm
+  ["peaceful","Peaceful",315,.70,"","peaceful"],["relieved","Relieved",335,.60,"peaceful","relieved"],["atease","At ease",322,.48,"peaceful","calm"],
+  ["tender","Tender",5,.50,"",""],["compassionate","Compassionate",8,.44,"tender",""],["caring","Caring",12,.52,"tender",""],
+  ["passionate","Passionate",60,.82,"","passionate"],["infatuated","Infatuated",66,.76,"passionate","passionate"],["attracted","Attracted",40,.55,"passionate",""],
+  ["affectionate","Affectionate",15,.56,"",""],["fond","Fond",10,.44,"affectionate",""],["romantic","Romantic",30,.62,"affectionate","passionate"],
+  ["grateful","Grateful",3,.66,"","grateful"],["calm","Calm",300,.60,"","calm"],["relaxed","Relaxed",306,.66,"calm","calm"],["serene","Serene",296,.82,"calm","peaceful"],
+  ["nostalgic","Nostalgic",285,.30,"",""],["sentimental","Sentimental",330,.30,"",""],
+  // surprise
+  ["surprised","Surprised",90,.70,"","surprised"],["stunned","Stunned",95,.80,"","surprised"],["shocked","Shocked",100,.92,"stunned","surprised"],
+  ["confused","Confused",128,.40,"",""],["perplexed","Perplexed",115,.45,"confused",""],["disillusioned","Disillusioned",200,.45,"confused","disappointed"],
+  ["amazed","Amazed",76,.86,"","amazed"],["astonished","Astonished",85,.92,"amazed","amazed"],["awestruck","Awestruck",70,.82,"amazed","amazed"],
+  ["overcome","Overcome",104,.86,"","overwhelmed"],["speechless","Speechless",95,.60,"overcome","surprised"],["astounded","Astounded",88,.97,"overcome","amazed"],
+  ["moved","Moved",20,.50,"",""],["touched","Touched",10,.45,"moved","grateful"],["stimulated","Stimulated",60,.55,"moved","excited"],
+  ["craving","Craving",102,.62,"",""],["restless","Restless",98,.48,"",""],
+  // fear
+  ["scared","Scared",120,.75,"","scared"],["helpless","Helpless",214,.66,"scared","hopeless"],["frightened","Frightened",118,.86,"scared","scared"],
+  ["terrified","Terrified",115,.98,"","scared"],["panicked","Panicked",110,.95,"terrified","scared"],["hysterical","Hysterical",106,.96,"terrified","overwhelmed"],
+  ["insecure","Insecure",166,.45,"",""],["inferior","Inferior",195,.50,"insecure","ashamed"],["inadequate","Inadequate",189,.56,"insecure","discouraged"],
+  ["nervous","Nervous",110,.56,"","anxious"],["worried","Worried",124,.50,"nervous","worried"],["anxious","Anxious",115,.66,"nervous","anxious"],
+  ["horrified","Horrified",130,.92,"","scared"],["mortified","Mortified",150,.76,"horrified","embarrassed"],["dread","Full of dread",136,.72,"horrified","scared"],
+  ["stressed","Stressed",126,.70,"","stressed"],["overwhelmed","Overwhelmed",131,.82,"","overwhelmed"],["tense","Tense",121,.60,"","stressed"],
+  // anger
+  ["angry","Angry",140,.80,"","angry"],["furious","Furious",138,.98,"","angry"],["hateful","Hateful",150,.90,"furious","angry"],["hostile","Hostile",145,.86,"furious","angry"],
+  ["exasperated","Exasperated",150,.66,"","frustrated"],["agitated","Agitated",125,.72,"exasperated","stressed"],["frustrated","Frustrated",155,.60,"exasperated","frustrated"],
+  ["irritable","Irritable",146,.50,"","irritated"],["annoyed","Annoyed",152,.44,"irritable","annoyed"],["aggravated","Aggravated",144,.62,"irritable","irritated"],
+  ["envious","Envious",160,.55,"","jealous"],["resentful","Resentful",166,.62,"envious","angry"],["jealous","Jealous",156,.62,"envious","jealous"],
+  ["disgusted","Disgusted",166,.72,"","disgusted"],["contemptuous","Contemptuous",171,.60,"disgusted","disgusted"],["revolted","Revolted",161,.82,"disgusted","disgusted"],
+  ["embarrassed","Embarrassed",158,.50,"","embarrassed"],
+  // sadness
+  ["sad","Sad",210,.64,"","sad"],["depressed","Depressed",230,.86,"sad","sad"],["sorrowful","Sorrowful",215,.76,"sad","sad"],
+  ["hurting","Hurting",200,.80,"","sad"],["agony","In agony",190,.98,"hurting","sad"],["hurt","Hurt",200,.60,"hurting","sad"],
+  ["disappointed","Disappointed",195,.55,"","disappointed"],["dismayed","Dismayed",185,.60,"disappointed","disappointed"],["displeased","Displeased",175,.45,"disappointed","annoyed"],
+  ["ashamed","Ashamed",205,.60,"","ashamed"],["regretful","Regretful",210,.50,"ashamed","guilty"],["guilty","Guilty",200,.55,"ashamed","guilty"],
+  ["neglected","Neglected",215,.55,"","lonely"],["isolated","Isolated",225,.60,"neglected","lonely"],["lonely","Lonely",220,.62,"neglected","lonely"],
+  ["despairing","Despairing",222,.92,"","hopeless"],["grieving","Grieving",215,.86,"despairing","sad"],["powerless","Powerless",232,.72,"despairing","hopeless"],
+  ["hopeless","Hopeless",226,.80,"","hopeless"],["discouraged","Discouraged",210,.48,"","discouraged"],["low","Low",220,.45,"","sad"],
+  ["longing","Longing",196,.42,"",""],
+  // low energy and neutral
+  ["tired","Tired",270,.55,"","drained"],["sleepy","Sleepy",276,.76,"tired",""],["exhausted","Exhausted",256,.92,"tired","drained"],
+  ["drained","Drained",250,.70,"","drained"],["lethargic","Lethargic",262,.62,"drained","drained"],["bored","Bored",215,.38,"","indifferent"],
+  ["numb","Numb",240,.30,"","indifferent"],["flat","Flat",226,.28,"","indifferent"],["indifferent","Indifferent",252,.24,"","indifferent"],
+  ["okay","Okay",0,.06,"",""]
+];
+const WORDS = W.map(([id,label,deg,r,parent,apple])=>{
+  const a = deg*Math.PI/180; return {id,label,p:+(r*Math.cos(a)).toFixed(3),e:+(r*Math.sin(a)).toFixed(3),r,parent,apple};
+});
+const BY_ID = Object.fromEntries(WORDS.map(w=>[w.id,w]));
+const CHILDREN = {}; WORDS.forEach(w=>{ if(w.parent){ (CHILDREN[w.parent] ||= []).push(w.id); } });
+const FAMILIES = [["joy",48],["surprise",90],["fear",117],["anger",150],["sadness",208],["tired",262],["calm",305],["love",12]];
+
+const $ = id=>document.getElementById(id);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag,attrs,parent)=>{ const n=document.createElementNS(NS,tag); for(const k in attrs) n.setAttribute(k,attrs[k]); if(parent) parent.appendChild(n); return n; };
+
+const S = { taps:0, kind:"moment", points:[], cur:-1, mixed:false, saved:false, unplaced:false, unknown:false,
+  openedAt:0, writtenAt:null, nameAt:null, timer:null, tick:null, dragging:false, cancel:false, logs:[], via:"fan" };
+
+function tap(){ S.taps++; $("taps").textContent = "taps " + S.taps; }
+function show(id){ for(const s of ["scrToday","scrSheet","scrRecord"]) $(s).hidden = s!==id; }
+
+/* ---------- Today and the dial ---------- */
+function drawDial(){
+  const d=$("dial"); d.innerHTML="";
+  el("circle",{cx:0,cy:0,r:96,fill:"none",stroke:"var(--line)","stroke-width":10},d);
+  for(let h=0;h<24;h+=6){ const a=(h/24)*2*Math.PI-Math.PI/2; el("line",{x1:Math.cos(a)*84,y1:Math.sin(a)*84,x2:Math.cos(a)*90,y2:Math.sin(a)*90,stroke:"var(--outline)","stroke-width":1.5},d); }
+  const now=new Date(); const na=((now.getHours()+now.getMinutes()/60)/24)*2*Math.PI-Math.PI/2;
+  el("line",{x1:0,y1:0,x2:Math.cos(na)*80,y2:Math.sin(na)*80,stroke:"var(--text)","stroke-width":2,"stroke-linecap":"round"},d);
+  for(const L of S.logs){
+    const t=new Date(L.content.at); const a=((t.getHours()+t.getMinutes()/60)/24)*2*Math.PI-Math.PI/2;
+    const cx=Math.cos(a)*96, cy=Math.sin(a)*96;
+    el("circle",{cx,cy,r:8,fill:"var(--bg)",stroke:"var(--text)","stroke-width":1.5},d);
+    const pt=L.content.points[0];
+    if(pt){ el("circle",{cx:cx+pt.pleasant*5.5,cy:cy-pt.energy*5.5,r:2.2,fill:"var(--text)"},d); }
+    else { const q=el("text",{x:cx,y:cy+3,"font-size":8,"text-anchor":"middle",fill:"var(--text)"},d); q.textContent="?"; }
+  }
+}
+function dayline(){
+  if(!S.logs.length){ $("dayline").textContent="No feelings logged today."; return; }
+  const parts=S.logs.map(L=>{ const t=new Date(L.content.at); const hh=t.toTimeString().slice(0,5); const p=L.content.points[0];
+    const w=p&&p.words.length? p.words.map(i=>BY_ID[i].label.toLowerCase()).join(" and ") : (p? describePos(p.pleasant,p.energy) : "couldn’t say");
+    return hh+" "+w; });
+  $("dayline").textContent="Felt: "+parts.join(" · ");
+}
+
+/* ---------- The wheel ---------- */
+function drawWheel(){
+  const s=$("wsvg"); s.innerHTML="";
+  const defs=el("defs",{},s);
+  const g=el("linearGradient",{id:"wash",x1:0,y1:0,x2:1,y2:0},defs);
+  el("stop",{offset:"0%","stop-color":"var(--cool)","stop-opacity":.16},g);
+  el("stop",{offset:"50%","stop-color":"var(--surface)","stop-opacity":.0},g);
+  el("stop",{offset:"100%","stop-color":"var(--warm)","stop-opacity":.16},g);
+  const v=el("linearGradient",{id:"vwash",x1:0,y1:0,x2:0,y2:1},defs);
+  el("stop",{offset:"0%","stop-color":"var(--text)","stop-opacity":.05},v);
+  el("stop",{offset:"100%","stop-color":"var(--text)","stop-opacity":0},v);
+  el("circle",{cx:0,cy:0,r:1,fill:"var(--surface)"},s);
+  el("circle",{cx:0,cy:0,r:1,fill:"url(#wash)"},s);
+  el("circle",{cx:0,cy:0,r:1,fill:"url(#vwash)"},s);
+  for(const r of [.38,.75]) el("circle",{cx:0,cy:0,r,fill:"none",stroke:"var(--line)","stroke-width":.006},s);
+  el("circle",{cx:0,cy:0,r:1,fill:"none",stroke:"var(--outline)","stroke-width":.008},s);
+  el("line",{x1:-1,y1:0,x2:1,y2:0,stroke:"var(--line)","stroke-width":.006},s);
+  el("line",{x1:0,y1:-1,x2:0,y2:1,stroke:"var(--line)","stroke-width":.006},s);
+  el("circle",{cx:0,cy:0,r:.06,fill:"none",stroke:"var(--outline)","stroke-width":.006,"stroke-dasharray":".02 .02"},s);
+  for(const w of WORDS) el("circle",{cx:w.p,cy:-w.e,r:.008,fill:"var(--text)",opacity:.28},s);
+  // text sizes are set in pixels from the drawn wheel, never below 11 px, so a small screen keeps them legible
+  const px=(wheel.getBoundingClientRect().width||336)/2.32;
+  const famU=Math.max(11,.068*px)/px, axU=Math.max(11,.05*px)/px;
+  for(const [name,deg] of FAMILIES){ const a=deg*Math.PI/180; const t=el("text",{class:"fam",x:Math.cos(a)*.86,y:-Math.sin(a)*.86+famU*.35,"text-anchor":"middle","font-size":famU,"font-style":"italic",fill:"var(--muted)","font-family":"Red Hat Text"},s); t.textContent=name; }
+  const ax=[["more energy",0,-1.03,"middle"],["less energy",0,1.03+axU*.8,"middle"],["unpleasant",-.96,axU*1.1,"start"],["pleasant",.96,axU*1.1,"end"]];
+  for(const [txt,x,y,anchor] of ax){ const t=el("text",{class:"axis",x,y,"text-anchor":anchor,"font-size":axU,fill:"var(--muted)"},s); t.textContent=txt; }
+  S.dotLayer=el("g",{},s);
+}
+function drawDots(){
+  const L=S.dotLayer; L.innerHTML="";
+  S.points.forEach((pt,i)=>{
+    const cur=i===S.cur;
+    el("circle",{cx:pt.pleasant,cy:-pt.energy,r:cur?.075:.06,fill:"var(--text)","fill-opacity":cur?.12:.06,stroke:"var(--text)","stroke-width":.012},L);
+    el("circle",{cx:pt.pleasant,cy:-pt.energy,r:cur?.032:.024,fill:cur?"var(--text)":"none",stroke:"var(--text)","stroke-width":.012},L);
+  });
+}
+function nearest(p,e,n){
+  return WORDS.map(w=>({w,d:Math.hypot(w.p-p,w.e-e)})).sort((a,b)=>a.d-b.d).slice(0,n).map(x=>x.w);
+}
+function strengthDots(p,e){ const r=Math.hypot(p,e); return r<.38?"●○○":r<.75?"●●○":"●●●"; }
+function describePos(p,e){
+  const r=Math.hypot(p,e); if(r<.12) return "about neutral";
+  const s=r<.38?"a little ":r<.75?"":"very ";
+  const v=p>.15?"pleasant":p<-.15?"unpleasant":""; const en=e>.15?"keyed up":e<-.15?"low energy":"";
+  return s+[v,en].filter(Boolean).join(", ");
+}
+function wheelPoint(ev){
+  const b=$("wheel").getBoundingClientRect(); const scale=b.width/2.32;
+  const x=(ev.clientX-(b.left+b.width/2))/scale, y=-(ev.clientY-(b.top+b.height/2))/scale;
+  return {x,y,r:Math.hypot(x,y)};
+}
+function clampPt(x,y){ const r=Math.hypot(x,y); if(r>1){ x/=r; y/=r; } return {p:+x.toFixed(3),e:+y.toFixed(3)}; }
+function placeReadout(pt,cancel){
+  const ro=$("readout"), b=$("wheel").getBoundingClientRect(), scale=b.width/2.32;
+  let x=b.width/2+pt.pleasant*scale, y=b.height/2-pt.energy*scale;
+  if(cancel){ ro.innerHTML="Let go to cancel"; ro.classList.add("cancel"); }
+  else{ const top=nearest(pt.pleasant,pt.energy,1)[0]; const r=Math.hypot(pt.pleasant,pt.energy);
+    ro.innerHTML=(r<.12?"About neutral":top.label)+"<small>"+strengthDots(pt.pleasant,pt.energy)+"</small>"; ro.classList.remove("cancel"); }
+  // always above the point, so the thumb never covers the words; it may overlap the controls above the wheel
+  ro.style.left=Math.max(56,Math.min(b.width-56,x))+"px";
+  ro.style.top=(y-34)+"px";
+  ro.classList.add("show");
+}
+function hideReadout(){ $("readout").classList.remove("show"); }
+
+function curPoint(){ return S.points[S.cur]; }
+const wheel=$("wheel");
+wheel.addEventListener("pointerdown",ev=>{
+  const w=wheelPoint(ev); if(w.r>1.08) return;
+  ev.preventDefault(); wheel.setPointerCapture(ev.pointerId);
+  if(S.mixed && S.points.length<2){ const c=clampPt(w.x,w.y); S.points.push({pleasant:c.p,energy:c.e,words:[],offered:[],named:"none"}); S.cur=S.points.length-1; S.mixed=false; $("mixBtn").setAttribute("aria-pressed","false"); }
+  else if(S.cur<0){ const c=clampPt(w.x,w.y); S.points.push({pleasant:c.p,energy:c.e,words:[],offered:[],named:"none"}); S.cur=0; }
+  else { const c=curPoint(); S.snap={...c,words:[...c.words],offered:[...c.offered]}; }
+  S.unplaced=false; S.dragging=true; S.cancel=false; moveTo(w); pauseTimer();
+});
+wheel.addEventListener("pointermove",ev=>{ if(!S.dragging) return; moveTo(wheelPoint(ev)); });
+wheel.addEventListener("pointerup",ev=>{ if(!S.dragging) return; S.dragging=false; endGesture(); });
+wheel.addEventListener("pointercancel",()=>{ if(!S.dragging) return; S.dragging=false; S.cancel=true; endGesture(); });
+function moveTo(w){
+  S.cancel = w.r>1.25;
+  const c=clampPt(w.x,w.y); const pt=curPoint(); pt.pleasant=c.p; pt.energy=c.e;
+  pt.words=[]; pt.named="none"; drawDots(); placeReadout(pt,S.cancel); renderChips(true);
+}
+function endGesture(){
+  hideReadout();
+  if(S.cancel){ // dragged off the wheel: put a moved point back, drop a new one
+    if(S.snap){ S.points[S.cur]=S.snap; } else { S.points.splice(S.cur,1); S.cur=S.points.length-1; }
+    S.snap=null; drawDots(); renderChips(false);
+    if(!S.points.length){ S.saved=false; S.writtenAt=null; }
+    updateBanner(); if(S.saved) armTimer(); return;
+  }
+  S.snap=null;
+  tap(); commit();
+}
+function commit(){
+  if(!S.saved){ S.saved=true; S.writtenAt=new Date().toISOString(); }
+  const pt=curPoint(); if(pt){ pt.offered=nearest(pt.pleasant,pt.energy,4).map(w=>w.id); }
+  renderChips(false); updateBanner(); armTimer();
+  $("live").textContent="Saved. "+(pt? describePos(pt.pleasant,pt.energy) : "");
+}
+
+/* ---------- Words under the point ---------- */
+function renderChips(preview){
+  const box=$("chips"); box.innerHTML="";
+  const pt=curPoint();
+  if(!pt){ const h=document.createElement("div"); h.className="hint"; h.id="hint"; h.textContent="Touch where you are. Words come up as you move; let go to save."; box.appendChild(h); return; }
+  const ids = preview? nearest(pt.pleasant,pt.energy,4).map(w=>w.id) : (pt.offered.length? pt.offered : nearest(pt.pleasant,pt.energy,4).map(w=>w.id));
+  // a picked finer word stays visible even though it was not one of the four offered
+  const shown=[...ids]; for(const id of pt.words){ if(!shown.includes(id)) shown.push(id); }
+  const row=document.createElement("div"); row.className="row";
+  for(const id of shown){
+    const b=document.createElement("button"); b.className="chip"; b.textContent=BY_ID[id].label; b.dataset.word=id;
+    b.setAttribute("aria-pressed", pt.words.includes(id)?"true":"false"); b.disabled=preview;
+    b.addEventListener("click",()=>pickWord(id)); row.appendChild(b);
+  }
+  const u=document.createElement("button"); u.className="chip quiet"; u.textContent="No word for it"; u.dataset.word="_unknown";
+  u.setAttribute("aria-pressed", pt.named==="unknown"?"true":"false"); u.disabled=preview;
+  u.addEventListener("click",()=>{ tap(); pt.words=[]; pt.named = pt.named==="unknown"?"none":"unknown"; renderChips(false); updateBanner(); armTimer(); });
+  row.appendChild(u); box.appendChild(row);
+  const last=pt.words[pt.words.length-1];
+  const kids = last && CHILDREN[last];
+  if(!preview && kids){
+    const f=document.createElement("div"); f.className="finer"; f.textContent="More exactly"; box.appendChild(f);
+    const r2=document.createElement("div"); r2.className="row";
+    for(const k of kids){ const b=document.createElement("button"); b.className="chip fine"; b.textContent=BY_ID[k].label; b.dataset.word=k;
+      b.setAttribute("aria-pressed","false"); b.addEventListener("click",()=>pickFiner(last,k)); r2.appendChild(b); }
+    box.appendChild(r2);
+  }
+}
+function pickWord(id){
+  tap(); const pt=curPoint();
+  if(pt.words.includes(id)) pt.words=pt.words.filter(x=>x!==id);
+  else { if(pt.words.length>=2) pt.words.pop(); pt.words.push(id); }
+  pt.named = pt.words.length? "picked" : "none";
+  if(!S.nameAt) S.nameAt=Date.now();
+  renderChips(false); updateBanner(); armTimer();
+}
+function pickFiner(parent,child){
+  tap(); const pt=curPoint(); pt.words=[...new Set(pt.words.map(x=>x===parent?child:x))]; pt.named="picked";
+  if(!S.nameAt) S.nameAt=Date.now(); renderChips(false); updateBanner(); armTimer();
+}
+
+/* ---------- Type a word (keyboard and screen readers) ---------- */
+$("typeBox").addEventListener("input",()=>{
+  const q=$("typeBox").value.trim().toLowerCase(); const m=$("matches"); m.innerHTML=""; if(!q) return;
+  WORDS.filter(w=>w.label.toLowerCase().startsWith(q)).slice(0,4).forEach(w=>{
+    const b=document.createElement("button"); b.className="chip fine"; b.textContent=w.label; b.dataset.word=w.id;
+    b.addEventListener("click",()=>{
+      tap(); S.unplaced=false; if(S.cur<0 || S.mixed){ S.points.push({pleasant:w.p,energy:w.e,words:[],offered:[],named:"none"}); S.cur=S.points.length-1; S.mixed=false; $("mixBtn").setAttribute("aria-pressed","false"); }
+      const pt=curPoint(); pt.pleasant=w.p; pt.energy=w.e; pt.offered=nearest(w.p,w.e,4).map(x=>x.id);
+      pt.words=[w.id]; pt.named="picked"; if(!S.nameAt) S.nameAt=Date.now();
+      $("typeBox").value=""; m.innerHTML=""; drawDots(); if(!S.saved){ S.saved=true; S.writtenAt=new Date().toISOString(); }
+      renderChips(false); updateBanner(); armTimer();
+    }); m.appendChild(b);
+  });
+});
+
+/* ---------- Keyboard on the wheel ---------- */
+wheel.addEventListener("keydown",ev=>{
+  const k=ev.key; const step=ev.shiftKey?.15:.05;
+  const mv={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,step],ArrowDown:[0,-step]}[k];
+  if(mv){ ev.preventDefault();
+    S.unplaced=false;
+    if(S.cur<0 || (S.mixed && S.points.length<2)){ S.points.push({pleasant:0,energy:0,words:[],offered:[],named:"none"}); S.cur=S.points.length-1; S.mixed=false; }
+    const pt=curPoint(); const c=clampPt(pt.pleasant+mv[0],pt.energy+mv[1]); pt.pleasant=c.p; pt.energy=c.e; pt.words=[]; pt.named="none";
+    drawDots(); placeReadout(pt,false); renderChips(true); pauseTimer();
+    $("live").textContent=nearest(pt.pleasant,pt.energy,1)[0].label+", "+describePos(pt.pleasant,pt.energy);
+  } else if((k==="Enter"||k===" ") && S.cur>=0){ ev.preventDefault(); hideReadout(); tap(); commit(); }
+});
+
+/* ---------- Banner, undo, mixed, auto-close ---------- */
+function updateBanner(){
+  $("banner").hidden=!S.saved; $("scrSheet").classList.toggle("saved",S.saved); if(!S.saved) return;
+  const bits=S.points.map(pt=> pt.words.length? pt.words.map(i=>BY_ID[i].label).join(" and ") : (pt.named==="unknown"? "No word for it" : describePos(pt.pleasant,pt.energy)));
+  $("savedWhat").textContent = S.unplaced? "Saved: couldn’t say" : "Saved: "+bits.join(" + ");
+  $("mixBtn").disabled = S.points.length>=2 || S.unplaced;
+}
+const WINDOW=8000;
+function pauseTimer(){ clearTimeout(S.timer); clearInterval(S.tick); }
+function armTimer(){
+  pauseTimer(); if(!S.saved) return;
+  const end=Date.now()+WINDOW; const fill=$("barFill");
+  if(!reduced){ fill.style.transition="none"; fill.style.transform="scaleX(1)"; void fill.offsetWidth; fill.style.transition="transform "+WINDOW+"ms linear"; fill.style.transform="scaleX(0)"; }
+  const upd=()=>{ $("closing").textContent="Closes by itself in "+Math.max(0,Math.ceil((end-Date.now())/1000))+" s; tap a word to add it"; };
+  upd(); S.tick=setInterval(upd,1000);
+  S.timer=setTimeout(finish,WINDOW);
+}
+$("undoBtn").addEventListener("click",()=>{ pauseTimer(); resetCapture(); $("live").textContent="Removed."; });
+$("mixBtn").addEventListener("click",()=>{ tap(); S.mixed=!S.mixed; $("mixBtn").setAttribute("aria-pressed",String(S.mixed));
+  if(S.mixed){ pauseTimer(); $("savedWhat").textContent="Touch the second feeling"; } else armTimer(); });
+$("doneBtn").addEventListener("click",()=>{ finish(); });
+$("cantBtn").addEventListener("click",()=>{ tap(); S.points=[]; S.cur=-1; S.unplaced=true; S.saved=true; S.writtenAt=new Date().toISOString(); drawDots(); renderChips(false); updateBanner(); armTimer(); });
+$("closeBtn").addEventListener("click",()=>{ pauseTimer(); resetCapture(); show("scrToday"); });
+$("kMoment").addEventListener("click",()=>setKind("moment"));
+$("kDay").addEventListener("click",()=>setKind("day"));
+function setKind(k){ S.kind=k; $("kMoment").setAttribute("aria-pressed",String(k==="moment")); $("kDay").setAttribute("aria-pressed",String(k==="day")); }
+
+function resetCapture(){
+  Object.assign(S,{points:[],cur:-1,mixed:false,saved:false,unplaced:false,writtenAt:null,nameAt:null,dragging:false,cancel:false,snap:null});
+  $("mixBtn").setAttribute("aria-pressed","false"); $("banner").hidden=true; drawDots(); renderChips(false); hideReadout();
+}
+
+/* ---------- The stored record ---------- */
+function healthValence(pt){ const half=Math.sqrt(Math.max(1e-6,1-pt.energy*pt.energy)); return Math.max(-1,Math.min(1,pt.pleasant/half)); }
+function buildRecord(){
+  const at=S.writtenAt;
+  const content={
+    v:1, lexicon:LEXICON_VERSION, kind:S.kind, at, writtenAt:S.writtenAt,
+    source:"self", via:S.via,
+    points:S.points.map(pt=>({pleasant:pt.pleasant, energy:pt.energy, words:[...pt.words], offered:[...pt.offered], named:pt.named})),
+    unplaced:S.unplaced,
+    nameMs: S.nameAt? S.nameAt-S.openedAt : null
+  };
+  const doc={ ownerID:"<uid>", createdAt:"<device clock, "+at+">", sealed:"<file envelope of the content below, about "+JSON.stringify(content).length+" bytes before sealing>" };
+  const labels=[...new Set(S.points.flatMap(pt=>pt.words.map(i=>BY_ID[i].apple).filter(Boolean)))];
+  const health = S.unplaced? {written:false, why:"nothing to place: Health needs a valence"} : {
+    kind: S.kind==="day"?"dailyMood":"momentaryEmotion",
+    valence: +(S.points.reduce((a,pt)=>a+healthValence(pt),0)/S.points.length).toFixed(3),
+    labels, associations:[], lost:"energy, strength, the second point's place, words with no Apple label"
+  };
+  return {doc,content,health};
+}
+function finish(){
+  pauseTimer(); if(!S.saved || (!S.points.length && !S.unplaced)){ resetCapture(); show("scrToday"); return; }
+  const rec=buildRecord(); S.logs.push(rec); window.lastRecord=rec;
+  $("recSummary").textContent = "Logged in "+S.taps+" tap"+(S.taps===1?"":"s")+" from Today. Closing the sheet is not counted: it closes by itself.";
+  $("recDoc").textContent=JSON.stringify(rec.doc,null,2);
+  $("recContent").textContent=JSON.stringify(rec.content,null,2);
+  $("recHealth").textContent=JSON.stringify(rec.health,null,2);
+  show("scrRecord");
+}
+$("toToday").addEventListener("click",()=>{ resetCapture(); drawDial(); dayline(); S.taps=0; $("taps").textContent="taps 0"; show("scrToday"); });
+$("again").addEventListener("click",()=>{ resetCapture(); drawDial(); dayline(); S.taps=0; $("taps").textContent="taps 0"; show("scrToday"); });
+
+/* ---------- Today wiring ---------- */
+$("logBtn").addEventListener("click",()=>{ tap(); $("fan").hidden=false; });
+$("fanClose").addEventListener("click",()=>{ $("fan").hidden=true; });
+document.querySelectorAll("[data-off]").forEach(b=>b.addEventListener("click",()=>{}));
+$("feelWedge").addEventListener("click",()=>{ tap(); $("fan").hidden=true; resetCapture(); S.openedAt=Date.now(); S.via="fan"; show("scrSheet"); drawWheel(); drawDots(); wheel.focus({preventScroll:true}); });
+
+$("todayDate").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+drawDial(); drawWheel(); renderChips(false);
+window.addEventListener("resize",()=>{ hideReadout(); if(!$("scrSheet").hidden){ drawWheel(); drawDots(); } });
+window.__proto = {S, WORDS, buildRecord};
+</script>
+</body>
+</html>

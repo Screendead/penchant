@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Penchant: say it, and it becomes the wheel (prototype D)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#F6F4EF; --ink:#1D1C1A; --ink2:#5E5B55; --ink3:#9A968E; --line:#DEDAD1; --card:#FFFFFF; --wash:#ECE8DF;
+  --hl:rgba(29,28,26,.10); --outer:#E4E0D7; --shadow:0 1px 0 rgba(0,0,0,.04),0 6px 24px rgba(0,0,0,.08);
+  --head:'Red Hat Display',system-ui,sans-serif; --body:'Red Hat Text',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --ground:#1B1A18; --ink:#EEEBE4; --ink2:#B4AFA6; --ink3:#7C776F; --line:#34322E; --card:#24231F; --wash:#2C2A26;
+    --hl:rgba(238,235,228,.14); --outer:#0F0E0D; --shadow:0 6px 24px rgba(0,0,0,.4); }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--outer);display:grid;place-items:center;font-family:var(--body);color:var(--ink);-webkit-tap-highlight-color:transparent}
+.phone{position:relative;width:min(360px,100vw);height:min(740px,100vh);height:min(740px,100dvh);background:var(--ground);overflow:hidden}
+@media (min-width:400px) and (min-height:780px){ .phone{border-radius:34px;box-shadow:var(--shadow);border:1px solid var(--line)} }
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.field:focus-within{border-color:var(--ink2)}
+textarea:focus-visible{outline:none}
+h1,h2,h3{font-family:var(--head);margin:0}
+.demo{position:absolute;top:8px;right:10px;z-index:30;font-size:11px;color:var(--ink3);background:var(--wash);border-radius:10px;padding:3px 8px;pointer-events:none}
+
+/* Today */
+.today{padding:44px 20px 20px;align-items:center}
+.today h1{align-self:flex-start;font-size:28px;font-weight:700}
+.today .date{align-self:flex-start;color:var(--ink2);font-size:14px;margin-top:2px}
+.dialwrap{flex:1;display:grid;place-items:center;width:100%}
+.dialwrap svg{width:min(250px,72vw);height:auto}
+.dayline{font-size:13px;color:var(--ink2);text-align:center;min-height:36px;padding:0 6px;line-height:1.4}
+.logbtn{width:64px;height:64px;border-radius:50%;background:var(--ink);color:var(--ground);font-family:var(--head);font-weight:700;font-size:15px;margin-top:10px}
+.fan{position:absolute;inset:0;background:rgba(20,19,17,.35);display:none;z-index:10}
+.fan.on{display:block}
+.fanarc{position:absolute;left:50%;bottom:40px;width:300px;height:220px;transform:translateX(-50%)}
+.wedge{position:absolute;width:74px;height:74px;border-radius:50%;background:var(--card);color:var(--ink2);font-size:12px;display:grid;place-items:center;text-align:center;box-shadow:var(--shadow);opacity:.75}
+.hub{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:104px;height:104px;border-radius:50%;background:var(--ink);color:var(--ground);display:grid;place-items:center;text-align:center;font-family:var(--head);font-weight:700;font-size:15px;line-height:1.15;box-shadow:var(--shadow)}
+.hub small{display:block;font-family:var(--body);font-weight:500;font-size:11px;opacity:.8}
+
+/* Capture */
+.top{display:flex;align-items:center;gap:8px;padding:14px 14px 6px;min-height:52px}
+.iconbtn{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;font-size:22px;color:var(--ink2)}
+.top h2{font-size:20px;font-weight:700;flex:1}
+.scroll{flex:1;overflow-y:auto;padding:0 16px 16px;-webkit-overflow-scrolling:touch}
+.field{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 54px 10px 12px}
+textarea{width:100%;border:0;outline:0;resize:none;background:transparent;font:16px/1.4 var(--body);color:var(--ink);min-height:68px}
+textarea::placeholder{color:var(--ink3)}
+.mic{position:absolute;right:8px;bottom:8px;width:44px;height:44px;border-radius:22px;background:var(--wash);display:grid;place-items:center}
+.mic svg{width:20px;height:20px}
+.mic.live{background:var(--ink);color:var(--ground)}
+.mic.live::after{content:"";position:absolute;inset:-4px;border-radius:26px;border:2px solid var(--ink);animation:pulse 1.2s ease-out infinite}
+@keyframes pulse{from{opacity:.8;transform:scale(.9)}to{opacity:0;transform:scale(1.25)}}
+.listening{font-size:12px;color:var(--ink2);margin:6px 2px 0;min-height:16px}
+.readfrom{font-size:13px;color:var(--ink2);margin:10px 2px 0;line-height:1.5}
+.readfrom mark{background:none;color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.readfrom mark.c{text-decoration-style:dotted}
+.readfrom mark.b{text-decoration-style:wavy;text-decoration-thickness:1px}
+.readfrom mark.x{text-decoration:line-through}
+.sec{margin-top:14px}
+.sec h3{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:0 2px 6px;font-family:var(--body)}
+.wheelrow{display:flex;justify-content:center;margin-top:8px}
+.wheelrow svg{width:170px;height:170px;touch-action:manipulation}
+.wheelrow path{cursor:pointer;stroke:var(--ground);stroke-width:2}
+.wheelrow text{font-family:var(--body);font-size:10.5px;fill:var(--ink);pointer-events:none;font-weight:600}
+.hint{font-size:12px;color:var(--ink3);text-align:center;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.wchip{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:22px;min-height:44px;overflow:hidden}
+.wchip.low{border:1.5px dashed var(--ink2)}
+.wchip .nm{padding:0 6px 0 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;text-align:left}
+.wchip .nm b{font-weight:600;font-size:14px}
+.wchip .nm i{font-style:normal;font-size:10.5px;color:var(--ink3)}
+.dots{min-height:44px;padding:0 6px;display:flex;align-items:center;gap:3px}
+.dots span{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink)}
+.dots span.f{background:var(--ink)}
+.xbtn{min-width:36px;min-height:44px;color:var(--ink3);font-size:18px;padding-right:6px}
+.negrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.neg{font-size:12px;color:var(--ink2);border:1px dashed var(--line);border-radius:16px;padding:0 10px;min-height:32px}
+.neg s{color:var(--ink3)}
+.seg{display:flex;background:var(--wash);border-radius:14px;padding:3px}
+.seg button{flex:1;min-height:40px;border-radius:11px;font-size:12.5px;color:var(--ink2)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg button.read{text-decoration:underline dotted;text-underline-offset:3px}
+.hscroll{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.tchip{flex:none;min-height:40px;border-radius:20px;border:1px solid var(--line);padding:0 12px;font-size:13px;color:var(--ink2);background:transparent;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tchip.on{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.tchip .ln{opacity:.75;font-size:12px}
+.tchip .rm{margin-left:2px;opacity:.7;font-size:15px;padding:6px 0 6px 4px}
+.keep{display:flex;width:100%;align-items:center;justify-content:space-between;margin-top:16px;font-size:13px;color:var(--ink2);min-height:44px;text-align:left}
+.sw{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:11px;background:var(--card);transition:left .15s}
+.sw.on{background:var(--ink)}
+.sw.on::after{left:21px}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--ground)}
+.bar .sum{flex:1;font-size:12px;color:var(--ink2);line-height:1.3;min-width:0}
+.save{min-height:48px;padding:0 22px;border-radius:24px;background:var(--ink);color:var(--ground);font-family:var(--head);font-weight:700;font-size:16px;white-space:nowrap}
+.save:disabled{opacity:.35;cursor:default}
+
+/* Sheet */
+.scrim{position:absolute;inset:0;background:rgba(20,19,17,.35);display:none;z-index:20}
+.scrim.on{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;background:var(--ground);border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.sheet .sh{display:flex;align-items:center;padding:10px 8px 4px 16px}
+.sheet .sh h3{flex:1;font-size:17px}
+.ftabs{display:flex;gap:6px;overflow-x:auto;padding:4px 14px 8px;scrollbar-width:none}
+.ftabs::-webkit-scrollbar{display:none}
+.ftabs button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;font-size:13px;border:1px solid var(--line);color:var(--ink2)}
+.ftabs button.on{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.mids{overflow-y:auto;padding:0 14px 18px}
+.mrow{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mrow button{min-height:40px;padding:0 10px;border-radius:12px;font-size:14px}
+.mrow .m{font-weight:600;min-width:96px;text-align:left}
+.mrow .o{color:var(--ink2);font-size:13px;background:var(--wash)}
+.mrow button.cur{outline:2px solid var(--ink)}
+.hlist{padding:6px 14px 18px;display:flex;flex-direction:column;gap:6px}
+.hlist button{min-height:44px;border-radius:12px;background:var(--card);border:1px solid var(--line);text-align:left;padding:0 14px}
+
+/* Record */
+.rec .scroll{padding-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:13.5px;line-height:1.45}
+.card h3{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px;font-family:var(--body)}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:2px 0}
+pre{margin:0;font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
+.taps{font-family:var(--head);font-size:30px;font-weight:700}
+.sub{color:var(--ink2);font-size:13px}
+.learned{font-size:10px;border:1px solid var(--ink3);border-radius:6px;padding:0 4px;margin-left:4px;color:var(--ink2)}
+@media (max-width:340px){
+  .scroll{padding:0 12px 14px}
+  .wheelrow svg{width:156px;height:156px}
+  .save{padding:0 16px}
+  .seg button{font-size:11.5px}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="demo" id="tapbadge" aria-live="polite">taps 0</div>
+
+  <!-- Today -->
+  <section class="screen today on" id="sToday" aria-label="Today">
+    <h1>Today</h1>
+    <div class="date" id="todayDate"></div>
+    <div class="dialwrap"><svg viewBox="-110 -110 220 220" id="dial" aria-label="Day dial"></svg></div>
+    <div class="dayline" id="dayline">No feelings logged today.</div>
+    <button class="logbtn" data-tap id="logBtn" aria-label="Log">Log</button>
+    <div class="fan" id="fan">
+      <div class="fanarc">
+        <div class="wedge" style="left:0;top:110px">Coffee</div>
+        <div class="wedge" style="left:40px;top:28px">Wine</div>
+        <div class="wedge" style="right:40px;top:28px">Workout</div>
+        <div class="wedge" style="right:0;top:110px">Food</div>
+        <button class="hub" data-tap id="hubBtn">Say it<small>How are you?</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Capture -->
+  <section class="screen" id="sCap" aria-label="How are you">
+    <div class="top">
+      <button class="iconbtn" id="closeCap" aria-label="Close">&times;</button>
+      <h2>How are you?</h2>
+    </div>
+    <div class="scroll" id="capScroll">
+      <div class="field">
+        <textarea id="txt" rows="3" maxlength="500" placeholder="How you feel and why, in a sentence or two" aria-label="How you feel and why"></textarea>
+        <button class="mic" data-tap id="mic" aria-label="Speak (simulated in this prototype)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+      </div>
+      <div class="listening" id="listening"></div>
+      <div class="readfrom" id="readfrom" hidden></div>
+
+      <div class="wheelrow"><svg viewBox="-90 -90 180 180" id="wheel" role="group" aria-label="Feelings wheel: tap a family to add a word"></svg></div>
+      <div class="hint" id="wheelHint">Tap a wedge to add a feeling</div>
+      <div class="chips" id="chips"></div>
+      <div class="negrow" id="negrow"></div>
+
+      <div class="sec"><h3>Energy</h3><div class="seg" id="energy" role="radiogroup" aria-label="Energy"></div></div>
+      <div class="sec"><h3>Because of</h3><div class="hscroll" id="causes"></div></div>
+      <div class="sec"><h3>In your body</h3><div class="hscroll" id="bodyRow"></div></div>
+      <button class="keep" id="keep" role="switch" aria-checked="true"><span>Keep my words with this log</span><span class="sw on" aria-hidden="true"></span></button>
+    </div>
+    <div class="bar">
+      <div class="sum" id="sum">Say or type how you feel.</div>
+      <button class="save" data-tap id="save" disabled>Save</button>
+    </div>
+    <div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+  </section>
+
+  <!-- Record -->
+  <section class="screen rec" id="sRec" aria-label="Saved">
+    <div class="top"><h2>Saved</h2></div>
+    <div class="scroll" id="recScroll"></div>
+    <div class="bar"><div class="sum">Demo only: nothing left this page.</div><button class="save" id="again">Log another</button></div>
+  </section>
+</div>
+
+<script>
+'use strict';
+// ---------- Wheel (redesigned: seven families; Off added, Stressed added, duplicates replaced) ----------
+const FAMILIES = [
+ {id:'fear',name:'Fear',mids:[
+  ['scared','Scared',-.6,.6,[['helpless','Helpless'],['frightened','Frightened']]],
+  ['terror','Terror',-.9,.9,[['hysterical','Hysterical'],['panic','Panic']]],
+  ['insecure','Insecure',-.5,.1,[['inferior','Inferior'],['inadequate','Inadequate']]],
+  ['nervous','Nervous',-.5,.5,[['worried','Worried'],['anxious','Anxious']]],
+  ['horror','Horror',-.8,.7,[['mortified','Mortified'],['dread','Dread']]],
+  ['stressed','Stressed',-.6,.6,[['overwhelmed','Overwhelmed'],['pressured','Pressured']]]]},
+ {id:'anger',name:'Anger',mids:[
+  ['rage','Rage',-.9,.9,[['hate','Hate'],['hostile','Hostile']]],
+  ['exasperated','Exasperated',-.6,.6,[['agitated','Agitated'],['frustrated','Frustrated']]],
+  ['irritable','Irritable',-.5,.4,[['annoyed','Annoyed'],['aggravated','Aggravated']]],
+  ['envy','Envy',-.5,.3,[['resentful','Resentful'],['jealous','Jealous']]],
+  ['disgust','Disgust',-.7,.4,[['contempt','Contempt'],['revolted','Revolted']]]]},
+ {id:'sadness',name:'Sad',mids:[
+  ['suffering','Suffering',-.8,.1,[['agony','Agony'],['hurt','Hurt']]],
+  ['sadness','Sadness',-.7,-.4,[['depressed','Depressed'],['sorrow','Sorrow']]],
+  ['disappointed','Disappointed',-.5,-.2,[['dismayed','Dismayed'],['displeased','Displeased']]],
+  ['shameful','Shameful',-.6,0,[['regretful','Regretful'],['guilty','Guilty']]],
+  ['neglected','Neglected',-.6,-.3,[['isolated','Isolated'],['lonely','Lonely']]],
+  ['despair','Despair',-.9,-.5,[['grief','Grief'],['powerless','Powerless']]]]},
+ {id:'surprise',name:'Surprise',mids:[
+  ['stunned','Stunned',0,.7,[['shocked','Shocked'],['dazed','Dazed']]],
+  ['confused','Confused',-.2,.3,[['disillusioned','Disillusioned'],['perplexed','Perplexed']]],
+  ['amazed','Amazed',.6,.7,[['astonished','Astonished'],['awestruck','Awe-struck']]],
+  ['overcome','Overcome',.1,.6,[['speechless','Speechless'],['astounded','Astounded']]],
+  ['moved','Moved',.5,.3,[['stimulated','Stimulated'],['touched','Touched']]]]},
+ {id:'joy',name:'Joy',mids:[
+  ['content','Content',.6,-.2,[['pleased','Pleased'],['satisfied','Satisfied']]],
+  ['happy','Happy',.7,.3,[['amused','Amused'],['delighted','Delighted']]],
+  ['cheerful','Cheerful',.7,.4,[['jovial','Jovial'],['blissful','Blissful']]],
+  ['proud','Proud',.7,.4,[['triumphant','Triumphant'],['illustrious','Illustrious']]],
+  ['optimistic','Optimistic',.6,.3,[['eager','Eager'],['hopeful','Hopeful']]],
+  ['enthusiastic','Enthusiastic',.7,.7,[['excited','Excited'],['zeal','Zeal']]],
+  ['elation','Elation',.9,.8,[['euphoric','Euphoric'],['jubilation','Jubilation']]],
+  ['enthralled','Enthralled',.8,.6,[['enchanted','Enchanted'],['rapture','Rapture']]]]},
+ {id:'love',name:'Love',mids:[
+  ['peaceful','Peaceful',.6,-.6,[['relieved','Relieved'],['calm','Calm']]],
+  ['tenderness','Tenderness',.7,0,[['compassionate','Compassionate'],['caring','Caring']]],
+  ['desire','Desire',.5,.6,[['infatuation','Infatuation'],['passion','Passion']]],
+  ['longing','Longing',.1,.1,[['attracted','Attracted'],['sentimental','Sentimental']]],
+  ['affectionate','Affectionate',.7,.1,[['fondness','Fondness'],['romantic','Romantic']]]]},
+ {id:'off',name:'Off',mids:[
+  ['tired','Tired',-.2,-.8,[['drained','Drained'],['sleepy','Sleepy']]],
+  ['bored','Bored',-.3,-.5,[['flat','Flat'],['uninterested','Uninterested']]],
+  ['numb','Numb',-.4,-.7,[['empty','Empty'],['detached','Detached']]],
+  ['restless','Restless',-.3,.5,[['fidgety','Fidgety'],['unsettled','Unsettled']]]]}
+];
+const NODE = new Map(); // path -> {name, fam, mid, v, a, depth}
+for (const f of FAMILIES) for (const [mid,mname,v,a,outs] of f.mids){
+  NODE.set(f.id+'.'+mid,{name:mname,fam:f.id,mid,v,a,depth:2});
+  for (const [o,oname] of outs) NODE.set(f.id+'.'+mid+'.'+o,{name:oname,fam:f.id,mid,v,a,depth:3});
+}
+for (const f of FAMILIES){ const ms=f.mids; NODE.set(f.id,{name:f.name==='Sad'?'Sad':f.name,fam:f.id,mid:null,v:ms.reduce((t,m)=>t+m[2],0)/ms.length,a:ms.reduce((t,m)=>t+m[3],0)/ms.length,depth:1}); }
+NODE.get('anger').name='Angry'; NODE.get('fear').name='Afraid'; NODE.get('surprise').name='Surprised'; NODE.get('off').name='Off';
+const famOf = p => p.split('.')[0];
+const FAMNAME = Object.fromEntries(FAMILIES.map(f=>[f.id,f.name]));
+
+// ---------- Phrase table (version p1). [phrase, path, confidence, default strength] ----------
+const LEX = new Map();
+for (const [p,n] of NODE) LEX.set(n.name.toLowerCase().replace('-',' '),{p,c:.9,n:2});
+LEX.set('sadness',{p:'sadness.sadness',c:.9,n:2});
+const SYN = [
+ ['anxiety','fear.nervous.anxious',.8],['on edge','fear.nervous.anxious',.75],['nervy','fear.nervous',.75],
+ ['worry','fear.nervous.worried',.7],['worrying','fear.nervous.worried',.75],['afraid','fear.scared',.8],
+ ['terrified','fear.terror',.85,3],['panicky','fear.terror.panic',.8],['panicking','fear.terror.panic',.8,3],
+ ['dreading','fear.horror.dread',.8],['stress','fear.stressed',.75],['stressy','fear.stressed',.7],
+ ['under pressure','fear.stressed.pressured',.8],['swamped','fear.stressed.overwhelmed',.65],
+ ['not good enough','fear.insecure.inadequate',.75],['useless','fear.insecure.inadequate',.6],
+ ['embarrassed','fear.horror.mortified',.65],
+ ['angry','anger',.85],['mad','anger.rage',.5],['furious','anger.rage',.85,3],['fuming','anger.rage',.8,3],['livid','anger.rage',.85,3],
+ ['pissed off','anger.exasperated.frustrated',.75],['fed up','anger.exasperated.frustrated',.7],['frustrating','anger.exasperated.frustrated',.6],
+ ['irritated','anger.irritable.annoyed',.8],['grumpy','anger.irritable',.75],['cranky','anger.irritable',.75],['snappy','anger.irritable',.7],
+ ['annoying','anger.irritable.annoyed',.55],['wound up','anger.irritable.aggravated',.7],['envious','anger.envy',.85],['bitter','anger.envy.resentful',.6],
+ ['disgusted','anger.disgust.revolted',.8],
+ ['sad','sadness.sadness',.85],['down','sadness.sadness',.55],['low','sadness.sadness',.55],['miserable','sadness.sadness.depressed',.65],
+ ['gutted','sadness.disappointed',.75],['let down','sadness.disappointed.dismayed',.7],['ashamed','sadness.shameful',.8],
+ ['regret','sadness.shameful.regretful',.7],['left out','sadness.neglected.isolated',.75],['hopeless','sadness.despair.powerless',.75],
+ ['grieving','sadness.despair.grief',.85],['heartbroken','sadness.suffering.agony',.7,3],['upset','sadness.sadness',.6],['tearful','sadness.sadness',.65],
+ ['surprised','surprise',.8],['all over the place','surprise.confused',.6],['blown away','surprise.amazed',.75],['in awe','surprise.amazed.awestruck',.8],
+ ['good','joy.happy',.45],['great','joy.happy',.5],['chuffed','joy.proud',.8],['buzzing','joy.enthusiastic.excited',.7],["can't wait",'joy.enthusiastic.excited',.75],
+ ['over the moon','joy.elation.euphoric',.8,3],['ecstatic','joy.elation.euphoric',.85,3],['laughing','joy.happy.amused',.6],['motivated','joy.optimistic.eager',.7],
+ ['relaxed','love.peaceful.calm',.8],['chilled','love.peaceful.calm',.7],['chilled out','love.peaceful.calm',.75],['settled','love.peaceful',.7],
+ ['grateful','love.tenderness',.6],['thankful','love.tenderness',.6],['loved','love.affectionate',.7],['loving','love.affectionate',.7],
+ ['in love','love.desire.infatuation',.75],['nostalgic','love.longing.sentimental',.8],['missing','love.longing',.55],
+ ['knackered','off.tired.drained',.8],['shattered','off.tired.drained',.8],['exhausted','off.tired.drained',.85,3],['wiped','off.tired.drained',.75],
+ ['worn out','off.tired.drained',.8],['run down','off.tired.drained',.7],['drowsy','off.tired.sleepy',.8],['meh','off.bored.flat',.5],
+ ['checked out','off.numb.detached',.65],["can't settle",'off.restless.unsettled',.8],['wired','off.restless',.5]
+];
+for (const [ph,p,c,n] of SYN) LEX.set(ph,{p,c,n:n||2});
+// everyday words that are wheel words only sometimes: kept, but read as "check this"
+for (const [ph,c] of [['flat',.5],['hate',.6],['moved',.5],['touched',.6],['empty',.5],['caring',.6],['hurt',.6],['overcome',.6],['content',.7],['desire',.6]]) LEX.get(ph).c=c;
+LEX.delete('off'); LEX.delete('love');
+const MAXL = 4;
+const MOD2 = {'a bit':1,'a little':1,'kind of':1,'sort of':1,'a tad':1};
+const MOD1 = {bit:1,slightly:1,kinda:1,somewhat:1,mildly:1,pretty:2,quite:2,fairly:2,really:3,very:3,so:3,super:3,properly:3,extremely:3,absolutely:3,totally:3,completely:3,massively:3,incredibly:3,well:3,too:3};
+const NEG = new Set(['not','never','no','hardly','nor','without']);
+const SCOPE_END = new Set(['but','just','and','though','although','yet']);
+
+const CAUSES = [['work','Work'],['people','People'],['body','Body'],['food','Food'],['sleep','Sleep'],['training','Training'],['habit','A habit'],['money','Money'],['home','Home'],['world','News & weather']];
+const CAUSENAME = Object.fromEntries(CAUSES);
+const HABITS = [{id:'vice_coffee_demo',name:'Coffee',cues:['coffee','coffees','espresso','latte','caffeine']},
+                {id:'vice_wine_demo',name:'Wine',cues:['wine','drink','drinks','drinking','drank','pint','pints','beer','beers','hungover','hangover','booze']},
+                {id:'vice_vape_demo',name:'Vape',cues:['vape','vaping','nicotine','smoke','smoking','cigarette']}];
+const CUE = new Map();
+const addCues=(t,ws)=>ws.forEach(w=>CUE.set(w,{t}));
+addCues('work',['work','job','boss','meeting','meetings','deadline','deadlines','email','emails','office','shift','client','clients','presentation','interview','project','colleague','colleagues','manager']);
+addCues('people',['friend','friends','mate','mates','partner','wife','husband','girlfriend','boyfriend','mum','dad','mom','family','kids','son','daughter','sister','brother','argument','row','date','people']);
+addCues('body',['pain','sore','ill','injury','injured','knee','period','cramps','cold','flu','migraine']);
+addCues('food',['ate','eating','dinner','lunch','breakfast','food','meal','sugar','snack','snacks','pizza','takeaway','cake','chocolate']);
+addCues('sleep',['sleep','slept','insomnia','woke','waking','bed','nap','night']);
+addCues('training',['run','ran','running','gym','workout','session','training','lift','lifted','lifting','swim','swam','ride','yoga','pb','climb','climbing']);
+addCues('money',['money','rent','bills','bill','payday','broke','debt','mortgage','spent','spending']);
+addCues('home','house home landlord cleaning mess chores housework neighbours'.split(' '));
+addCues('world','news weather rain raining politics traffic commute'.split(' '));
+for (const h of HABITS) for (const w of h.cues) CUE.set(w,{t:'habit',habit:h.id});
+
+const BODY = [
+ ['tightChest','Tight chest',[['chest','tight'],['chest','tightness']]],
+ ['racingHeart','Racing heart',[['heart','racing'],['heart','pounding'],['palpitations']]],
+ ['butterflies','Butterflies',[['butterflies']]],
+ ['tense','Tense',[['tense'],['tension'],['jaw'],['shoulders']]],
+ ['heavy','Heavy',[['heavy']]],
+ ['jittery','Shaky or jittery',[['jittery'],['shaky'],['wired'],['shaking'],['trembling']]],
+ ['headache','Headache',[['headache'],['head','hurts'],['migraine']]],
+ ['queasy','Queasy',[['queasy'],['nauseous'],['sick']]],
+ ['hungry','Hungry',[['hungry'],['starving']]],
+ ['tiredEyes','Tired eyes',[['eyes','tired'],['eyes','sore']]],
+ ['warm','Warm',[['flushed'],['sweaty'],['hot']]],
+ ['loose','Loose and easy',[['loose'],['limber']]]
+];
+const BODYNAME = Object.fromEntries(BODY.map(b=>[b[0],b[1]]));
+const ENERGY = ['Drained','Low','Steady','Up','Wired'];
+
+// ---------- State ----------
+const phrasebook = new Map(); // quote (lower) -> path, learned from your swaps; rebuilt from logs in the real app
+let st, taps = 0, openedAt = 0;
+function fresh(){
+  st = {text:'',via:'typed',removed:new Set(),added:[],nOverride:new Map(),restored:new Set(),
+        swaps:new Map(),causeRemoved:new Set(),causeAdded:[],linkOverride:new Map(),bodyOverride:new Map(),energyOverride:null,keep:true,read:null};
+}
+fresh();
+
+// ---------- Phrase reader ----------
+function tokenize(s){
+  const out=[]; const re=/[A-Za-z']+|[.,;!?]/g; let m;
+  while((m=re.exec(s))){ const raw=m[0]; out.push({t:raw.toLowerCase(),raw,s:m.index,e:m.index+raw.length,p:/^[.,;!?]$/.test(raw)}); }
+  return out;
+}
+function readText(text){
+  const s=text.replace(/[\u2018\u2019]/g,"'");
+  const tk=tokenize(s); const words=[]; const negated=[];
+  for(let i=0;i<tk.length;i++){
+    if(tk[i].p) continue;
+    let hit=null;
+    for(let L=Math.min(MAXL,tk.length-i);L>=1&&!hit;L--){
+      const seg=tk.slice(i,i+L); if(seg.some(x=>x.p)) continue;
+      const key=seg.map(x=>x.t).join(' ');
+      if(phrasebook.has(key)) hit={p:phrasebook.get(key),c:.9,n:2,L,learned:true,orig:(LEX.get(key)||{}).p};
+      else if(LEX.has(key)){ const e=LEX.get(key); hit={p:e.p,c:e.c,n:e.n,L}; }
+    }
+    if(!hit) continue;
+    const ti=i, tj=i+hit.L-1; i=tj;
+    // strength and negation look back up to 3 tokens, stopping at punctuation or a scope word
+    let mod=null, neg=false;
+    for(let k=ti-1,steps=0;k>=0&&steps<3;k--,steps++){
+      const t=tk[k]; if(t.p||SCOPE_END.has(t.t)) break;
+      if(mod===null){
+        const pair=k>=1?tk[k-1].t+' '+t.t:'';
+        if(MOD2[pair]!==undefined) mod=MOD2[pair]; else if(MOD1[t.t]!==undefined) mod=MOD1[t.t];
+      }
+      if(NEG.has(t.t)||t.t.endsWith("n't")) neg=true;
+    }
+    const n=mod===null?hit.n:mod;
+    const q=s.slice(tk[ti].s,tk[tj].e);
+    const w={p:hit.p,n,c:hit.c,q,at:[tk[ti].s,tk[tj].e],ti,tj,src:hit.learned?'learned':'read',orig:hit.orig||null};
+    (neg?negated:words).push(w);
+  }
+  // causes: cue words, plus "with" + a capitalised name -> people
+  const causes=[];
+  for(let i=0;i<tk.length;i++){
+    const t=tk[i]; if(t.p) continue;
+    let c=CUE.get(t.t), qs=t.s, qe=t.e;
+    if(!c && t.t==='with' && tk[i+1] && /^[A-Z]/.test(tk[i+1].raw) && !LEX.has(tk[i+1].t)){ c={t:'people'}; qe=tk[i+1].e; }
+    if(c) causes.push({t:c.t,habit:c.habit||null,q:s.slice(qs,qe),ti:i,at:[qs,qe]});
+  }
+  // body: all tokens of a pattern within 4 tokens of each other
+  const body=[];
+  for(const [id,,alts] of BODY){
+    let found=null;
+    for(const alt of alts){
+      for(let i=0;i<tk.length&&!found;i++){
+        if(tk[i].t!==alt[0]) continue;
+        let lo=i,hi=i,ok=true;
+        for(const w of alt.slice(1)){
+          let j=-1; for(let k=Math.max(0,i-4);k<=Math.min(tk.length-1,i+4);k++) if(tk[k].t===w){j=k;break;}
+          if(j<0){ok=false;break;} lo=Math.min(lo,j); hi=Math.max(hi,j);
+        }
+        if(ok) found={id,q:s.slice(tk[lo].s,tk[hi].e),at:[tk[lo].s,tk[hi].e]};
+      }
+      if(found) break;
+    }
+    if(found) body.push(found);
+  }
+  return {tk,words,negated,causes,body,s};
+}
+const sentenceOf=(tk,i)=>{let n=0;for(let k=0;k<i;k++) if(/[.!?]/.test(tk[k].t)) n++;return n;};
+
+// ---------- Combine reading with your nudges ----------
+function compose(){
+  const r=st.read||{tk:[],words:[],negated:[],causes:[],body:[],s:''};
+  const words=[]; const seen=new Set(); const dropped=[];
+  const restoredNeg=r.negated.filter(w=>st.restored.has(w.q.toLowerCase()));
+  for(const w of [...r.words,...restoredNeg]){
+    const key='q:'+w.q.toLowerCase();
+    if(st.removed.has(key)){ dropped.push({p:w.p,q:w.q,why:'removed'}); continue; }
+    const sw=st.swaps.get(w.q.toLowerCase());
+    const out={...w,key,src:sw?'swapped':(st.restored.has(w.q.toLowerCase())?'restored':w.src),was:sw?sw.was:(w.src==='learned'?w.orig:null)};
+    if(st.nOverride.has(key)) out.n=st.nOverride.get(key);
+    if(seen.has(out.p)) continue; seen.add(out.p); words.push(out);
+  }
+  for(const w of r.negated) if(!st.restored.has(w.q.toLowerCase())) dropped.push({p:w.p,q:w.q,why:'not'});
+  for(const a of st.added){
+    if(seen.has(a.p)) continue; seen.add(a.p);
+    const key='a:'+a.p; words.push({p:a.p,n:st.nOverride.get(key)||a.n,c:1,q:null,at:null,src:'added',key,ti:null});
+  }
+  words.splice(6);
+  // causes, each tied to the nearest feeling in the same sentence (else nearest at all)
+  const causes=[]; const ckeys=new Set();
+  const linkFor=(c)=>{
+    const ov=st.linkOverride.get(c.key); if(ov && words.some(w=>w.p===ov)) return {p:ov,by:'you'};
+    const cand=words.filter(w=>w.ti!=null); if(!cand.length) return words[0]?{p:words[0].p,by:'reader'}:null;
+    const sc=sentenceOf(r.tk,c.ti);
+    const score=w=>Math.min(Math.abs(w.ti-c.ti),Math.abs(w.tj-c.ti))+(sentenceOf(r.tk,w.ti)===sc?0:100)+(w.ti<c.ti?0:.5);
+    cand.sort((a,b)=>score(a)-score(b)); return {p:cand[0].p,by:'reader'};
+  };
+  for(const c of r.causes){
+    const key=c.t+(c.habit?':'+c.habit:''); if(ckeys.has(key)||st.causeRemoved.has(key)) continue;
+    ckeys.add(key); const cc={...c,key,src:'read'}; cc.link=linkFor(cc); causes.push(cc);
+  }
+  for(const a of st.causeAdded){
+    const key=a.t+(a.habit?':'+a.habit:''); if(ckeys.has(key)||st.causeRemoved.has(key)) continue;
+    ckeys.add(key); const cc={t:a.t,habit:a.habit||null,q:null,ti:null,key,src:'added'};
+    const ov=st.linkOverride.get(key);
+    cc.link=ov&&words.some(w=>w.p===ov)?{p:ov,by:'you'}:(words.length?{p:strongest(words).p,by:'you'}:null);
+    causes.push(cc);
+  }
+  causes.splice(4);
+  // body
+  const body=[]; const readIds=new Set(r.body.map(b=>b.id));
+  for(const [id] of BODY){
+    const ov=st.bodyOverride.get(id); const on=ov===undefined?readIds.has(id):ov;
+    if(on){ const b=r.body.find(x=>x.id===id); body.push({id,q:b?b.q:null,src:b&&ov===undefined?'read':'you'}); }
+  }
+  body.splice(4);
+  // valence and energy from fixed word coordinates, weighted by strength
+  let sw=0,sv=0,sa=0; for(const w of words){const nd=NODE.get(w.p); sw+=w.n; sv+=nd.v*w.n; sa+=nd.a*w.n;}
+  const valence=sw?sv/sw:null, arousal=sw?sa/sw:null;
+  const energyRead=arousal==null?null:(arousal<-.5?0:arousal<-.15?1:arousal<.2?2:arousal<.55?3:4);
+  const low=words.filter(w=>w.c<.6&&w.src==='read');
+  return {words,dropped,causes,body,valence,arousal,energyRead,low};
+}
+const strongest=ws=>ws.reduce((a,b)=>b.n>a.n?b:a,ws[0]);
+
+// ---------- Rendering ----------
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function polar(r,a){return [r*Math.cos(a),r*Math.sin(a)];}
+function wedgePath(r0,r1,a0,a1){
+  const [x0,y0]=polar(r1,a0),[x1,y1]=polar(r1,a1),[x2,y2]=polar(r0,a1),[x3,y3]=polar(r0,a0);
+  const lg=(a1-a0)>Math.PI?1:0;
+  return `M${x0.toFixed(2)},${y0.toFixed(2)}A${r1},${r1} 0 ${lg} 1 ${x1.toFixed(2)},${y1.toFixed(2)}L${x2.toFixed(2)},${y2.toFixed(2)}A${r0},${r0} 0 ${lg} 0 ${x3.toFixed(2)},${y3.toFixed(2)}Z`;
+}
+function renderWheel(v){
+  const n=FAMILIES.length, gap=.025; let h='';
+  const famN={}; for(const w of v.words){const f=famOf(w.p); famN[f]=Math.max(famN[f]||0,w.n);}
+  FAMILIES.forEach((f,i)=>{
+    const a0=-Math.PI/2+i*2*Math.PI/n+gap, a1=-Math.PI/2+(i+1)*2*Math.PI/n-gap;
+    const k=famN[f.id]||0; const op=k?(.16+.24*k):.06;
+    const [tx,ty]=polar(59,(a0+a1)/2);
+    const lbl=`${f.name}${k?', strength '+k+' of 3':''}. Add a word`;
+    h+=`<path d="${wedgePath(34,86,a0,a1)}" style="fill:var(--ink);fill-opacity:${op}" data-fam="${f.id}" data-tap role="button" tabindex="0" aria-label="${esc(lbl)}"></path>`;
+    h+=`<text x="${tx.toFixed(1)}" y="${(ty+3.5).toFixed(1)}" text-anchor="middle" style="fill:${k>=2?'var(--ground)':'var(--ink)'}">${f.name}</text>`;
+  });
+  const e=st.energyOverride??v.energyRead;
+  h+=`<text x="0" y="-2" text-anchor="middle" style="font-size:9.5px;fill:var(--ink3);font-weight:500">${v.words.length?'energy':''}</text>`;
+  h+=`<text x="0" y="11" text-anchor="middle" style="font-size:12px">${e==null?'':ENERGY[e]}</text>`;
+  $('wheel').innerHTML=h;
+}
+function renderReadFrom(v){
+  const r=st.read; const el=$('readfrom');
+  if(!r||!r.s.trim()){el.hidden=true;return;}
+  const marks=[];
+  for(const w of v.words) if(w.at) marks.push([w.at[0],w.at[1],'']);
+  for(const d of r.negated) if(!st.restored.has(d.q.toLowerCase())) marks.push([d.at[0],d.at[1],'x']);
+  for(const c of v.causes) if(c.at) marks.push([c.at[0],c.at[1],'c']);
+  for(const b of r.body) if(v.body.some(x=>x.id===b.id&&x.q)) marks.push([b.at[0],b.at[1],'b']);
+  marks.sort((a,b)=>a[0]-b[0]);
+  let out='',pos=0;
+  for(const [s,e,cls] of marks){ if(s<pos) continue; out+=esc(r.s.slice(pos,s))+`<mark class="${cls}">${esc(r.s.slice(s,e))}</mark>`; pos=e; }
+  out+=esc(r.s.slice(pos));
+  el.innerHTML='Read from: '+out; el.hidden=false;
+}
+function renderChips(v){
+  let h='';
+  for(const w of v.words){
+    const nd=NODE.get(w.p);
+    const tag=w.src==='learned'?'<span class="learned">learned from you</span>':w.src==='added'?'added':w.src==='swapped'?'swapped':w.src==='restored'?'restored':(w.c<.6?'check this':'“'+esc(w.q)+'”');
+    h+=`<div class="wchip${w.c<.6&&w.src==='read'?' low':''}">
+      <button class="nm" data-tap data-swap="${esc(w.key)}" aria-label="${esc(nd.name)}: swap for another word"><b>${esc(nd.name)}</b><i>${tag}</i></button>
+      <button class="dots" data-tap data-n="${esc(w.key)}" aria-label="Strength ${w.n} of 3, tap to change">${[1,2,3].map(k=>`<span class="${k<=w.n?'f':''}"></span>`).join('')}</button>
+      <button class="xbtn" data-tap data-rm="${esc(w.key)}" aria-label="Remove ${esc(nd.name)}">&times;</button></div>`;
+  }
+  $('chips').innerHTML=h;
+  $('wheelHint').textContent=v.words.length?'Tap a word to swap it, the dots for strength, a wedge to add':'Tap a wedge to add a feeling';
+  const neg=st.read?st.read.negated.filter(w=>!st.restored.has(w.q.toLowerCase())):[];
+  $('negrow').innerHTML=neg.map(w=>`<button class="neg" data-tap data-restore="${esc(w.q.toLowerCase())}" aria-label="Read as not ${esc(NODE.get(w.p).name)}. Tap to count it anyway">“${esc(w.q)}” after a not: <s>${esc(NODE.get(w.p).name)}</s> · count it</button>`).join('');
+}
+function renderEnergy(v){
+  const cur=st.energyOverride??v.energyRead;
+  $('energy').innerHTML=ENERGY.map((e,i)=>`<button data-tap data-energy="${i}" role="radio" aria-checked="${cur===i}" class="${cur===i?'on':''} ${v.energyRead===i&&st.energyOverride==null?'read':''}">${e}</button>`).join('');
+}
+function causeLabel(c){ return c.t==='habit'&&c.habit?HABITS.find(h=>h.id===c.habit).name:CAUSENAME[c.t]; }
+function renderCauses(v){
+  let h='';
+  for(const c of v.causes){
+    h+=`<button class="tchip on" data-tap data-clink="${esc(c.key)}" aria-label="${esc(causeLabel(c))}${c.link?', explains '+esc(NODE.get(c.link.p).name):''}. Tap to tie it to another feeling">${esc(causeLabel(c))}${c.link?`<span class="ln">→ ${esc(NODE.get(c.link.p).name.toLowerCase())}</span>`:''}<span class="rm" data-crm="${esc(c.key)}" role="button" aria-label="Remove ${esc(causeLabel(c))}">&times;</span></button>`;
+  }
+  const on=new Set(v.causes.map(c=>c.t));
+  const habitsLeft=HABITS.some(hb=>!v.causes.some(c=>c.habit===hb.id));
+  for(const [t,name] of CAUSES) if(t==='habit'?habitsLeft:!on.has(t)) h+=`<button class="tchip" data-tap data-cadd="${t}">${name}</button>`;
+  $('causes').innerHTML=h;
+}
+function renderBody(v){
+  const on=new Set(v.body.map(b=>b.id));
+  $('bodyRow').innerHTML=[...v.body.map(b=>`<button class="tchip on" data-tap data-body="${b.id}" aria-pressed="true">${esc(BODYNAME[b.id])}</button>`),
+    ...BODY.filter(b=>!on.has(b[0])).map(b=>`<button class="tchip" data-tap data-body="${b[0]}" aria-pressed="false">${esc(b[1])}</button>`)].join('');
+}
+function renderBar(v){
+  const save=$('save'); save.disabled=!v.words.length;
+  save.textContent=v.low.length?'Save anyway':'Save';
+  if(!v.words.length){$('sum').textContent=st.text.trim()?'No feeling read yet. Tap a wedge to add one.':'Say or type how you feel.';return;}
+  const ws=v.words.map(w=>NODE.get(w.p).name.toLowerCase()).join(', ');
+  $('sum').textContent=ws+(v.causes.length?' · because of '+v.causes.map(causeLabel).join(', ').toLowerCase():'');
+}
+let view=null;
+function render(){
+  view=compose();
+  renderWheel(view); renderReadFrom(view); renderChips(view); renderEnergy(view); renderCauses(view); renderBody(view); renderBar(view);
+}
+
+// ---------- Sheet: swap or add a word ----------
+let sheetCtx=null;
+function openSheet(ctx){
+  sheetCtx=ctx; drawSheet(); $('scrim').classList.add('on');
+  const first=$('sheet').querySelector('button'); if(first) first.focus();
+}
+function closeSheet(){ $('scrim').classList.remove('on'); sheetCtx=null; }
+function drawSheet(){
+  const c=sheetCtx; const sh=$('sheet');
+  if(c.kind==='habit'){
+    sh.innerHTML=`<div class="sh"><h3>Which habit?</h3><button class="iconbtn" data-close aria-label="Close">&times;</button></div>
+      <div class="hlist">${HABITS.map(h=>`<button data-tap data-pickhabit="${h.id}">${esc(h.name)}</button>`).join('')}</div>`;
+    return;
+  }
+  const f=FAMILIES.find(x=>x.id===c.fam);
+  const title=c.kind==='swap'?`Swap “${esc(NODE.get(c.cur).name)}”`:`Add a feeling`;
+  sh.innerHTML=`<div class="sh"><h3>${title}</h3><button class="iconbtn" data-close aria-label="Close">&times;</button></div>
+    <div class="ftabs">${FAMILIES.map(x=>`<button data-ftab="${x.id}" class="${x.id===c.fam?'on':''}">${x.name}</button>`).join('')}</div>
+    <div class="mids"><div class="mrow"><button class="m${c.cur===f.id?' cur':''}" data-tap data-pick="${f.id}">${esc(NODE.get(f.id).name)}, nothing more exact</button></div>${f.mids.map(([mid,mname,,,outs])=>{
+      const mp=f.id+'.'+mid;
+      return `<div class="mrow"><button class="m${c.cur===mp?' cur':''}" data-tap data-pick="${mp}">${mname}</button>${outs.map(([o,on])=>`<button class="o${c.cur===mp+'.'+o?' cur':''}" data-tap data-pick="${mp}.${o}">${on}</button>`).join('')}</div>`;
+    }).join('')}</div>`;
+}
+function pick(path){
+  const c=sheetCtx;
+  if(c.kind==='add'){ st.added.push({p:path,n:2}); }
+  else if(c.kind==='swap'){
+    const w=view.words.find(x=>x.key===c.key);
+    if(w.src==='added'){ const a=st.added.find(x=>x.p===w.p); if(a) a.p=path; if(st.nOverride.has(w.key)){st.nOverride.set('a:'+path,st.nOverride.get(w.key));} }
+    else {
+      const q=w.q.toLowerCase(); const was=(st.swaps.get(q)||{}).was||(w.src==='learned'?w.orig:w.p);
+      st.swaps.set(q,{was}); phrasebook.set(q,path);
+      for(const [k,v] of st.linkOverride) if(v===w.p) st.linkOverride.set(k,path);
+    }
+  }
+  closeSheet(); reread();
+}
+
+// ---------- Events ----------
+function reread(){ st.read=readText(st.text); render(); }
+let readTimer=null;
+$('txt').addEventListener('input',e=>{ st.text=e.target.value; clearTimeout(readTimer); readTimer=setTimeout(reread,120); });
+
+document.addEventListener('click',e=>{
+  const tapEl=e.target.closest('[data-tap]'); if(tapEl&&$('phone').contains(tapEl)){ taps++; $('tapbadge').textContent='taps '+taps; }
+}, true);
+
+$('logBtn').onclick=()=>$('fan').classList.add('on');
+$('fan').onclick=e=>{ if(e.target.id==='fan'){ $('fan').classList.remove('on'); } };
+$('hubBtn').onclick=()=>{ $('fan').classList.remove('on'); openCapture(); };
+function openCapture(){
+  fresh(); $('txt').value=''; $('listening').textContent=''; openedAt=Date.now();
+  $('keep').querySelector('.sw').classList.add('on'); $('keep').setAttribute('aria-checked','true');
+  show('sCap'); render(); setTimeout(()=>$('txt').focus(),50);
+}
+function show(id){ for(const s of document.querySelectorAll('.screen')) s.classList.toggle('on',s.id===id); }
+$('closeCap').onclick=()=>{ stopMic(); show('sToday'); };
+
+// Simulated on-device speech: types a sample sentence as if dictated.
+const SAMPLES=[
+ "Pretty anxious about the deadline tomorrow, chest is tight. Slept badly.",
+ "Really proud after the run this morning but knackered now.",
+ "A bit meh. Too much coffee and I'm jittery. Not angry, just fed up with work.",
+ "Lovely dinner with Sam, feeling calm and grateful."
+];
+let sampleIx=0, micTimer=null;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stopMic(){ clearInterval(micTimer); micTimer=null; $('mic').classList.remove('live'); if($('listening').textContent.startsWith('Listening')) $('listening').textContent='Heard on this phone. Nothing was sent.'; }
+$('mic').onclick=()=>{
+  if(micTimer){ stopMic(); return; }
+  const s=SAMPLES[sampleIx++%SAMPLES.length]; st.via='spoken';
+  $('mic').classList.add('live'); $('listening').textContent='Listening… (prototype: plays a sample sentence)';
+  const base=$('txt').value?$('txt').value.replace(/\s*$/,' '):'';
+  if(reduce){ $('txt').value=base+s; st.text=$('txt').value; reread(); setTimeout(stopMic,300); return; }
+  let i=0;
+  micTimer=setInterval(()=>{
+    i+=2; $('txt').value=base+s.slice(0,i); st.text=$('txt').value; reread();
+    if(i>=s.length){ clearInterval(micTimer); micTimer=null; setTimeout(stopMic,600); $('mic').classList.add('live'); }
+  },28);
+};
+$('keep').onclick=()=>{ st.keep=!st.keep; $('keep').querySelector('.sw').classList.toggle('on',st.keep); $('keep').setAttribute('aria-checked',String(st.keep)); };
+
+$('capScroll').addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-fam],[data-crm]'); if(!t) return;
+  const d=t.dataset;
+  if(d.crm){ e.stopPropagation(); st.causeRemoved.add(d.crm); st.causeAdded=st.causeAdded.filter(a=>(a.t+(a.habit?':'+a.habit:''))!==d.crm); render(); return; }
+  if(d.fam){ openSheet({kind:'add',fam:d.fam}); return; }
+  if(d.swap){ const w=view.words.find(x=>x.key===d.swap); openSheet({kind:'swap',key:w.key,cur:w.p,fam:famOf(w.p)}); return; }
+  if(d.n){ const w=view.words.find(x=>x.key===d.n); st.nOverride.set(w.key,w.n%3+1); render(); return; }
+  if(d.rm){ if(d.rm.startsWith('a:')) st.added=st.added.filter(a=>'a:'+a.p!==d.rm); else st.removed.add(d.rm); render(); return; }
+  if(d.restore){ st.restored.add(d.restore); render(); return; }
+  if(d.energy!==undefined){ const i=+d.energy; st.energyOverride=(st.energyOverride===i?null:i); render(); return; }
+  if(d.clink){ const c=view.causes.find(x=>x.key===d.clink); if(!view.words.length) return;
+    const ix=c.link?view.words.findIndex(w=>w.p===c.link.p):-1; st.linkOverride.set(c.key,view.words[(ix+1)%view.words.length].p); render(); return; }
+  if(d.cadd){ if(d.cadd==='habit'){ openSheet({kind:'habit'}); return; } st.causeRemoved.delete(d.cadd); st.causeAdded.push({t:d.cadd}); render(); return; }
+  if(d.body){ const on=view.body.some(b=>b.id===d.body); st.bodyOverride.set(d.body,!on); render(); return; }
+});
+$('wheel').addEventListener('keydown',e=>{ const t=e.target.closest('[data-fam]'); if(t&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); taps++; $('tapbadge').textContent='taps '+taps; openSheet({kind:'add',fam:t.dataset.fam}); }});
+$('scrim').addEventListener('click',e=>{
+  if(e.target.id==='scrim'||e.target.closest('[data-close]')){ closeSheet(); return; }
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.ftab){ sheetCtx.fam=t.dataset.ftab; drawSheet(); return; }
+  if(t.dataset.pick){ pick(t.dataset.pick); return; }
+  if(t.dataset.pickhabit){ st.causeRemoved.delete('habit:'+t.dataset.pickhabit); st.causeAdded.push({t:'habit',habit:t.dataset.pickhabit}); closeSheet(); render(); }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&sheetCtx) closeSheet(); });
+
+// ---------- Save: the record it would store ----------
+const saved=[];
+function localISO(d){ const z=n=>String(n).padStart(2,'0'); const off=-d.getTimezoneOffset(); const sg=off>=0?'+':'-';
+  return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${sg}${z(Math.floor(Math.abs(off)/60))}:${z(Math.abs(off)%60)}`; }
+$('save').onclick=()=>{
+  stopMic(); const v=compose(); if(!v.words.length) return;
+  const now=new Date();
+  const rec={v:1,at:localISO(now),via:st.via};
+  if(st.keep&&st.text.trim()) rec.text=st.text.trim();
+  rec.reader={by:'phrase',ver:'p1'};
+  rec.words=v.words.map(w=>{const o={p:w.p,n:w.n,src:w.src==='restored'?'read':w.src};
+    if(w.q&&st.keep){o.q=w.q;o.at=w.at;} else if(w.q){o.at=w.at;}
+    if(w.was) o.was=w.was; if(w.src!=='added') o.c=+w.c.toFixed(2); return o;});
+  if(v.dropped.length) rec.dropped=v.dropped.map(d=>({p:d.p,why:d.why,...(st.keep?{q:d.q}:{})}));
+  rec.energy=st.energyOverride==null?null:st.energyOverride-2;
+  if(v.causes.length) rec.causes=v.causes.map(c=>({t:c.t,...(c.habit?{habit:c.habit}:{}),...(c.q&&st.keep?{q:c.q}:{}),for:c.link?c.link.p:null,linkedBy:c.link?c.link.by:null}));
+  if(v.body.length) rec.body=v.body.map(b=>({s:b.id,...(b.q&&st.keep?{q:b.q}:{})}));
+  rec.secs=Math.round((Date.now()-openedAt)/1000);
+  saved.push({rec,v,time:now});
+  showRecord(rec,v);
+};
+function showRecord(rec,v){
+  const fam={}; for(const w of v.words){const f=famOf(w.p); fam[f]=Math.max(fam[f]||0,w.n);}
+  const depth=v.words.reduce((s,w)=>s+NODE.get(w.p).depth,0)/v.words.length;
+  const edits=v.words.filter(w=>w.src!=='read'&&w.src!=='learned').length+v.dropped.filter(d=>d.why==='removed').length+(st.energyOverride!=null?1:0)
+             +v.causes.filter(c=>c.link&&c.link.by==='you').length+[...st.bodyOverride.keys()].length;
+  const e=st.energyOverride??v.energyRead;
+  const learnedNow=[...st.swaps.entries()].map(([q,s])=>`“${esc(q)}” now reads as ${esc(NODE.get(phrasebook.get(q)).name)} (was ${esc(NODE.get(s.was).name)})`);
+  $('recScroll').innerHTML=`
+   <div class="card"><div class="taps">${taps} taps</div><div class="sub">from Today's Log button to Save${rec.via==='spoken'?', spoken':', typed'} · ${rec.secs}s</div></div>
+   <div class="card"><h3>What you logged</h3><ul>
+     <li>${v.words.map(w=>esc(NODE.get(w.p).name)+' '+'●'.repeat(w.n)+'○'.repeat(3-w.n)).join(' · ')}</li>
+     <li>Energy: ${e==null?'not read':ENERGY[e]}${st.energyOverride==null?' (read from your words)':' (set by you)'}</li>
+     ${v.causes.length?`<li>Because of: ${v.causes.map(c=>esc(causeLabel(c))+(c.link?' → '+esc(NODE.get(c.link.p).name.toLowerCase()):'')).join(', ')}</li>`:''}
+     ${v.body.length?`<li>Body: ${v.body.map(b=>esc(BODYNAME[b.id])).join(', ')}</li>`:''}
+     ${learnedNow.length?`<li>Learned: ${learnedNow.join('; ')}. Try saying it again.</li>`:''}
+   </ul></div>
+   <div class="card"><h3>Stored, all inside the sealed envelope</h3><pre>${esc(JSON.stringify(rec,null,1))}</pre>
+     <div class="sub" style="margin-top:8px">Beside it in plaintext: ownerID and createdAt only. Valence and energy are worked out from the table, never stored twice.</div></div>
+   <div class="card"><h3>What the model gets from this log</h3><ul>
+     <li>At ${esc(rec.at.slice(11,16))}, ${rec.via==='checkIn'?'random-time':'self-chosen'} sample</li>
+     <li>Families: ${FAMILIES.map(f=>f.name+' '+(fam[f.id]||0)).join(', ')}</li>
+     <li>Pleasantness ${v.valence.toFixed(2)}, energy ${v.arousal.toFixed(2)} (−1 to 1)</li>
+     <li>Range: ${v.words.length} word${v.words.length>1?'s':''}, depth ${depth.toFixed(1)} of 3</li>
+     ${v.causes.length?`<li>Stated causes, to be tested: ${v.causes.map(c=>esc(c.t)+(c.link?'→'+esc(famOf(c.link.p)):'')).join(', ')}</li>`:''}
+     ${v.body.length?`<li>Body, to check against heart rate ±10 min: ${v.body.map(b=>esc(b.id)).join(', ')}</li>`:''}
+     <li>Corrections in this log: ${edits} (sets how far the reader is trusted)</li>
+   </ul></div>
+   <div class="card"><h3>The coach, only with “Share how I've felt” on</h3>
+     <div>Today: ${Object.keys(fam).map(f=>FAMNAME[f].toLowerCase()+' '+fam[f]).join(', ')}; ${v.causes.map(c=>esc(c.t)).join(', ')||'no causes'}${v.body.length?'; body: '+v.body.length:''}. Never your words or quotes.</div></div>`;
+  show('sRec'); $('recScroll').scrollTop=0;
+}
+$('again').onclick=()=>{ taps=0; $('tapbadge').textContent='taps 0'; drawToday(); show('sToday'); };
+
+// ---------- Today: the dial with ink marks for feelings ----------
+function drawToday(){
+  const d=new Date(); $('todayDate').textContent=d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  let h=`<circle r="96" style="fill:none;stroke:var(--line);stroke-width:10"/>`;
+  for(let i=0;i<24;i++){ const a=-Math.PI/2+i*Math.PI/12; const [x0,y0]=polar(84,a),[x1,y1]=polar(i%6?87:80,a); h+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" style="stroke:var(--ink3);stroke-width:${i%6?1:1.5}"/>`; }
+  for(const s of saved){
+    const t=s.time; const a=-Math.PI/2+(t.getHours()+t.getMinutes()/60)*Math.PI/12;
+    const [x,y]=polar(96,a); const n=Math.max(...s.v.words.map(w=>w.n)); const out=s.v.valence>=0?1:-1; const [nx,ny]=polar(96+out*11,a);
+    h+=`<line x1="${x}" y1="${y}" x2="${nx}" y2="${ny}" style="stroke:var(--ink);stroke-width:2"/><circle cx="${x}" cy="${y}" r="6" style="fill:var(--ground);stroke:var(--ink);stroke-width:${n}"/>`;
+  }
+  h+=`<text x="0" y="6" text-anchor="middle" style="font:600 15px var(--head);fill:var(--ink2)">${saved.length?saved.length+' feeling'+(saved.length>1?'s':''):''}</text>`;
+  $('dial').innerHTML=h;
+  $('dayline').textContent=saved.length?saved.map(s=>{const t=s.time; return `${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} ${NODE.get(strongest(s.v.words).p).name.toLowerCase()}${s.v.causes[0]?' ('+causeLabel(s.v.causes[0]).toLowerCase()+')':''}`;}).join(' · '):'No feelings logged today.';
+}
+drawToday();
+window.__proto={readText,compose,FAMILIES,LEX};
+</script>
+</body>
+</html>

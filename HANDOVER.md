@@ -1504,6 +1504,21 @@ coach, weekly meal plans from the coach, and, asked as "Possible?", linked accou
 
 ## Calls waiting on Jack (UNDECIDED)
 
+Round 32, a mood tracker and one model of what affects what (2026-12-15). Jack asked for "a mood tracker feature ...
+more in-depth than just 0-5; a wheel modelled off of the attached image, but redesigned to be easy to use as UI even
+on small screens ... at least 3 distinct options", every option feeding the coach and the analysis, and "all of the
+data fed into the app from all sources" in "one single model that works out which things affect which others".
+"Worth patenting" is a bar for depth, not a filing (Jack, same day). Page: https://claude.ai/artifact/ARd3BeV3M8Kxn2dRQJqm4o
+(slug `4c524eb2-5ff7-4ad7-8c2c-0f16661498fc`), source `docs/pitch/round-32/` (built from
+`~/development/tracker-tools/round-32/`); designs, critique, prior art, vocabulary and simulations in
+`docs/design/mood/`. Ten calls, answers at `answers/<id>` (capture-1, addons-say, addons-guess, engine-1,
+inputs-urges, inputs-health, inputs-applehealth, coach-switch, coach-cards, build-1). Claude's recommendations: the
+combined wheel; Say it writes feelings after the wheel ships; no guessing yet; the engine that puts each thing on its
+own clock; urges and check-ins as inputs, never totals; run without Health on the phone, Mac later; write State of
+Mind behind an off-by-default switch; a coach switch, off by default, with cite and propose-experiment; the new model
+in shadow beside today's cards; start now behind a switch on the two household phones. Nothing is built until he
+answers.
+
 Round 31, nine options walked through (2026-12-14; page https://claude.ai/artifact/BLdj86KoL1pALtPosUjDj2, source
 `docs/pitch/round-31/`). All answered by Jack on 2026-12-15 and merged: the year look-back (#477), the dial's minute
 clock (#478), the dinner card (#473) as built; "I had this" (#475) also takes the meal's ingredients out of the
