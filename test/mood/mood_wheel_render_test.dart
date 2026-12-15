@@ -155,7 +155,7 @@ void main() {
                     unarchivedViceListProvider.overrideWithValue(
                       AsyncData<List<Vice>>(_habits.take(3).toList()),
                     ),
-                    moodWordUsesProvider.overrideWithValue(_uses),
+                    moodWordUsesProvider.overrideWith((ref, _) => _uses),
                   ],
                   child: RepaintBoundary(
                     key: frame,
@@ -195,7 +195,7 @@ void main() {
               if (state != 'fan') {
                 await tester.tap(find.text(LogButton.mood));
                 await _settle(tester);
-                if (state != 'empty') {
+                if (state != 'empty' && state != 'cant-say') {
                   await tester.ensureVisible(find.byType(MoodWheel));
                   await _settle(tester);
                 }
@@ -251,9 +251,33 @@ void main() {
                       );
                     }
                   case 'cant-say':
+                    await tester.ensureVisible(
+                      find.byKey(MoodSheet.cantSayKey),
+                    );
+                    await _settle(tester);
                     await tester.tap(find.byKey(MoodSheet.cantSayKey));
                 }
                 await _settle(tester);
+              }
+              // Each state is what it says, so a missed tap fails here.
+              switch (state) {
+                case 'touching':
+                  expect(find.text(MoodWheelCopy.letGo1), findsNothing);
+                  expect(find.text(MoodSheetCopy.title), findsOneWidget);
+                  expect(find.text(MoodWheelCopy.outIsStronger1), findsNothing);
+                case 'saved' || 'about':
+                  expect(find.byKey(MoodSheet.feelingKey(0)), findsOneWidget);
+                  expect(find.byKey(MoodSheet.undoKey), findsOneWidget);
+                case 'armed':
+                  expect(find.text(MoodWheelCopy.second1), findsOneWidget);
+                case 'two':
+                  expect(find.byKey(MoodSheet.feelingKey(1)), findsOneWidget);
+                case 'words':
+                  expect(find.text('Fear words'), findsOneWidget);
+                case 'cant-say':
+                  expect(find.text(MoodSheetCopy.cantSayHint), findsOneWidget);
+                case 'fan':
+                  expect(find.text(LogButton.mood), findsOneWidget);
               }
               expect(tester.takeException(), isNull);
               if (_dir.isNotEmpty) {

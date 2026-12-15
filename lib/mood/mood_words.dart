@@ -81,11 +81,16 @@ MoodWindow moodWordUseWindow(DateTime now) {
   return (start: addDays(today, -moodWordUseDays), end: addDays(today, 1));
 }
 
-/// The person's word counts over [moodWordUseWindow]; empty until the logs
-/// load or if they cannot.
-final moodWordUsesProvider = Provider.autoDispose<Map<String, int>>((ref) {
-  final List<Mood> logs =
-      ref.watch(moodsProvider(moodWordUseWindow(clock.now()))).value ??
-      const <Mood>[];
-  return moodWordUses(<MoodLog>[for (final Mood m in logs) ?m.log]);
-});
+/// The person's word counts over [moodWordUseWindow], leaving out the log at
+/// [except] (the one the sheet has open, so a word picked there never moves
+/// its own chip); empty until the logs load or if they cannot.
+final moodWordUsesProvider = Provider.autoDispose
+    .family<Map<String, int>, String?>((ref, except) {
+      final List<Mood> logs =
+          ref.watch(moodsProvider(moodWordUseWindow(clock.now()))).value ??
+          const <Mood>[];
+      return moodWordUses(<MoodLog>[
+        for (final Mood m in logs)
+          if (m.id != except) ?m.log,
+      ]);
+    });

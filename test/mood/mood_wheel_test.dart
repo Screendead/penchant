@@ -4,6 +4,7 @@
 
 import 'dart:math' as math;
 
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:tracker/mood/mood_vocabulary.dart';
 import 'package:tracker/mood/mood_wheel.dart';
 import 'package:tracker/mood/mood_words.dart';
 import 'package:tracker/providers/log_zone_provider.dart';
+import 'package:tracker/providers/mood_provider.dart';
 import 'package:tracker/providers/tracker_writes_provider.dart';
 import 'package:tracker/providers/unarchived_vice_list_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -213,6 +215,36 @@ void main() {
       );
     });
 
+    test('leave out the log the sheet has open', () {
+      Mood log(String id, String word) => Mood(
+        id: id,
+        ownerID: ownerID,
+        createdAt: Timestamp.now(),
+        content: MoodLog(
+          feelings: <MoodFeeling>[MoodFeeling(family: 'fear', word: word)],
+        ),
+      );
+      final ProviderContainer container = ProviderContainer(
+        overrides: [
+          moodsProvider.overrideWith(
+            (ref, _) => AsyncData<List<Mood>>(<Mood>[
+              log('a', 'stressed'),
+              log('b', 'anxious'),
+              log('open', 'anxious'),
+            ]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      // Picking Anxious in the open log does not lift it past Stressed.
+      expect(
+        moodShortlist('fear', container.read(moodWordUsesProvider('open'))),
+        <String>['anxious', 'stressed'],
+      );
+      expect(container.read(moodWordUsesProvider('open'))['anxious'], 1);
+      expect(container.read(moodWordUsesProvider(null))['anxious'], 2);
+    });
+
     test('order the word sheet’s rows by use of the row’s words', () {
       final List<MoodWordRow> rows = moodWordRows('fear', <String, int>{
         'overwhelmed': 3,
@@ -262,7 +294,7 @@ void main() {
             unarchivedViceListProvider.overrideWithValue(
               AsyncData<List<Vice>>(<Vice>[fakeVice('coffee', name: 'Coffee')]),
             ),
-            moodWordUsesProvider.overrideWithValue(uses),
+            moodWordUsesProvider.overrideWith((ref, _) => uses),
           ],
           child: MaterialApp(
             theme: appTheme(Brightness.light, PenchantTheme.paper),
@@ -400,6 +432,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(saved(id).log!.about, <String>['work', 'habit:coffee']);
 
+      await tester.ensureVisible(find.text(MoodSheetCopy.todayOverall));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(MoodSheetCopy.todayOverall));
       await tester.pumpAndSettle();
       expect(saved(id).log!.span, MoodSpan.today);

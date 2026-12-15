@@ -462,55 +462,63 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
   Widget _controls(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DialColors colors = DialColors.of(context);
+    final Widget when = PillSegments<MoodSpan>(
+      segments: const <({MoodSpan value, String label, String spoken})>[
+        (
+          value: MoodSpan.now,
+          label: MoodSheetCopy.rightNow,
+          spoken: MoodSheetCopy.rightNow,
+        ),
+        (
+          value: MoodSpan.today,
+          label: MoodSheetCopy.todayOverall,
+          spoken: MoodSheetCopy.todayOverall,
+        ),
+      ],
+      selected: _span,
+      onChanged: (MoodSpan span) => setState(() {
+        _span = span;
+        if (_saved != null) _sync();
+      }),
+    );
+    final Widget cantSay = PillToggle(
+      key: MoodSheet.cantSayKey,
+      selected: _capture.draft.cantSay,
+      exclusive: false,
+      color: Colors.transparent,
+      selectedColor: scheme.primary,
+      selectedSide: BorderSide(color: scheme.primary),
+      restForeground: scheme.onSurface,
+      minHeight: 40,
+      padding: const EdgeInsets.symmetric(horizontal: DialSpace.s),
+      onPressed: () => _change(_capture.toggleCantSay),
+      child: Text(
+        moodCantSayLabel,
+        style: TextStyle(
+          color: _capture.draft.cantSay ? scheme.onPrimary : scheme.onSurface,
+          decorationColor: colors.line,
+        ),
+      ),
+    );
+    // Neither changes height as a log fills in, so the wheel under them
+    // stays put either way: one row, the switch scrolling sideways, until
+    // large text, then Can't say under the switch.
+    final bool large = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Padding(
       padding: const EdgeInsets.fromLTRB(DialSpace.s, 4, DialSpace.s, 4),
-      child: Wrap(
-        spacing: DialSpace.xs,
-        runSpacing: DialSpace.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: <Widget>[
-          PillSegments<MoodSpan>(
-            segments: const <({MoodSpan value, String label, String spoken})>[
-              (
-                value: MoodSpan.now,
-                label: MoodSheetCopy.rightNow,
-                spoken: MoodSheetCopy.rightNow,
-              ),
-              (
-                value: MoodSpan.today,
-                label: MoodSheetCopy.todayOverall,
-                spoken: MoodSheetCopy.todayOverall,
-              ),
-            ],
-            selected: _span,
-            onChanged: (MoodSpan span) => setState(() {
-              _span = span;
-              if (_saved != null) _sync();
-            }),
-          ),
-          PillToggle(
-            key: MoodSheet.cantSayKey,
-            selected: _capture.draft.cantSay,
-            exclusive: false,
-            color: Colors.transparent,
-            selectedColor: scheme.primary,
-            selectedSide: BorderSide(color: scheme.primary),
-            restForeground: scheme.onSurface,
-            minHeight: 40,
-            padding: const EdgeInsets.symmetric(horizontal: DialSpace.s),
-            onPressed: () => _change(_capture.toggleCantSay),
-            child: Text(
-              moodCantSayLabel,
-              style: TextStyle(
-                color: _capture.draft.cantSay
-                    ? scheme.onPrimary
-                    : scheme.onSurface,
-                decorationColor: colors.line,
-              ),
+      child: large
+          ? Wrap(
+              spacing: DialSpace.xs,
+              runSpacing: DialSpace.xs,
+              children: <Widget>[when, cantSay],
+            )
+          : Row(
+              children: <Widget>[
+                Flexible(child: when),
+                const SizedBox(width: DialSpace.xs),
+                cantSay,
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -520,9 +528,9 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final TextStyle hint = DialTypeScale.bodyS.copyWith(color: colors.muted);
     final Widget row;
     if (d.cantSay) {
-      row = Text(MoodSheetCopy.cantSayHint, style: hint, maxLines: 2);
+      row = Text(MoodSheetCopy.cantSayHint, style: hint);
     } else if (d.feelings.isEmpty) {
-      row = Text(MoodSheetCopy.startHint, style: hint, maxLines: 2);
+      row = Text(MoodSheetCopy.startHint, style: hint);
     } else {
       row = Row(
         children: <Widget>[
@@ -553,34 +561,44 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
       );
     }
     // One height whatever it holds, a line of chips scrolling sideways or
-    // two lines of hint: the wheel under it never moves.
+    // either hint in full: the wheel under it never moves.
     final TextScaler scaler = MediaQuery.textScalerOf(context);
-    final double height = math.max(
-      44,
-      math.max(
-        scaler.scale(14) * 1.2 + 14,
-        scaler.scale(hint.fontSize ?? 13) * (hint.height ?? 1.3) * 2 + 4,
-      ),
-    );
     const EdgeInsets inset = EdgeInsets.symmetric(horizontal: DialSpace.s);
-    return SizedBox(
-      height: height,
-      child: d.feelings.isEmpty
-          ? Padding(
-              padding: inset,
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: row,
-              ),
-            )
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: inset,
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: row,
-              ),
-            ),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        double tallest = math.max(44, scaler.scale(14) * 1.2 + 14);
+        for (final String text in <String>[
+          MoodSheetCopy.startHint,
+          MoodSheetCopy.cantSayHint,
+        ]) {
+          final TextPainter p = TextPainter(
+            text: TextSpan(text: text, style: hint),
+            textScaler: scaler,
+            textDirection: Directionality.of(context),
+          )..layout(maxWidth: constraints.maxWidth - inset.horizontal);
+          tallest = math.max(tallest, p.height + 8);
+          p.dispose();
+        }
+        return SizedBox(
+          height: tallest,
+          child: d.feelings.isEmpty
+              ? Padding(
+                  padding: inset,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: row,
+                  ),
+                )
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: inset,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: row,
+                  ),
+                ),
+        );
+      },
     );
   }
 
@@ -624,7 +642,9 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
         ),
       ]);
     }
-    final Map<String, int> uses = ref.watch(moodWordUsesProvider);
+    final Map<String, int> uses = ref.watch(
+      moodWordUsesProvider(widget.moodID),
+    );
     final List<String> shortlist = moodShortlist(f.family, uses);
     return _section(context, MoodSheetCopy.wordFor, <Widget>[
       Wrap(
@@ -676,7 +696,11 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
         if (_about.contains(moodHabitTag(v.id))) v,
     ];
     void toggle(String tag) => setState(() {
-      _about.contains(tag) ? _about.remove(tag) : _about.add(tag);
+      if (_about.contains(tag)) {
+        _about.remove(tag);
+      } else if (_about.length < maxMoodAbout) {
+        _about.add(tag);
+      }
       if (_saved != null) _sync();
     });
     return _section(context, MoodSheetCopy.about, <Widget>[

@@ -87,10 +87,13 @@ It returns `(id, log)`; `log` is null when nothing was left saved, so a prompt's
   change reseals it (`updateMood`), undoing back to nothing deletes it. About tags and "Today overall" wait for an
   answer. Done only closes; the sheet has no drag-to-close and no tap-outside close, and a back gesture or Escape is
   Done. "Today overall" stores `day` as `lateDayOf` (before 05:00 it is the day before, as a late use is).
-- The header holds the title, or the last change and Undo in its place; it and the feelings row keep one height at a
-  given text size, so the wheel never moves as a log fills in.
+- The header holds the title, or the last change and Undo in its place; it, the controls and the feelings row keep one
+  height at a given text size, so the wheel never moves as a log fills in. Text is held to 2x in the sheet, 1.5x in
+  the header, 1.3x on the wedges; the hub's two words do not scale (the header and the feelings row say the same).
+- About tags stop at `maxMoodAbout`.
 - Word chips (`lib/mood/mood_words.dart`): the person's three most-used words in the active family over the last 90
-  days (`moodWordUsesProvider`, one `moodsProvider` window fixed for the day), ties in vocabulary order, then the
+  days (`moodWordUsesProvider(openID)`, one `moodsProvider` window fixed for the day, leaving out the log the sheet
+  has open so a pick never reorders its own chips), ties in vocabulary order, then the
   current word if it is not among them, then "All <family> words". With no history only the last shows. The word
   sheet has a row per everyday word, finer words as chips on it, rows ordered by use of the row's words.
 - Tests: `test/mood/mood_wheel_test.dart` (touch to record, undo, mixed, can't say, chips, keyboard, what is written,
