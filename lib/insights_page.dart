@@ -732,6 +732,8 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
           top: top,
         ),
     ];
+    final ExperimentOutlook? outlook = ref.watch(experimentOutlookProvider);
+    final ExperimentSuggestion? suggestion = outlook?.suggestion;
     return <Widget>[
       if (costs.firstDay case final DateTime first)
         CardFoot(InsightsPage.span(first)),
@@ -739,8 +741,16 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
         const CardFoot(InsightsPage.updating)
       else if (view.hoursPending)
         const CardFoot(InsightsPage.hoursAfterPending),
-      if (ref.watch(experimentSuggestionProvider)
-          case final ExperimentSuggestion suggestion) ...<Widget>[
+      if (outlook != null && suggestion == null)
+        ExperimentOutlookNote(
+          line: ExperimentWhyNot.top(
+            outlook,
+            nameOf: costs.nameOf,
+            locale: formatLocale,
+          ),
+          count: ExperimentWhyNot.count(outlook),
+        ),
+      if (outlook != null && suggestion != null) ...<Widget>[
         const CardSectionLabel(ExperimentWords.suggestionHeading),
         ExperimentSuggestionCard(
           suggestion: suggestion,
@@ -762,6 +772,7 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
               .read(experimentProvider.notifier)
               .dismiss(suggestion.idea.key),
         ),
+        ExperimentOutlookNote(count: ExperimentWhyNot.count(outlook)),
       ],
       _LastNightSection(vices: vices, marks: costs.marks),
       if (ref.watch(experimentResultsProvider)
@@ -1934,16 +1945,14 @@ class _FindingCard extends ConsumerWidget {
     final TextStyle small = DialTypeScale.bodyS.copyWith(color: colors.muted);
     final String? bedtime = bedtimeLine(finding, locale, unit: unit);
     final Recovery? after = recoveryOf(finding);
-    // One experiment at a time, and only once the plan can be kept sealed.
-    final ExperimentStore? experiments = ref.watch(experimentProvider).value;
-    final ExperimentIdea? idea =
-        after == null &&
-            canExperiment(finding) &&
-            experiments != null &&
-            experiments.active == null &&
-            ref.watch(experimentFileProvider) != null
-        ? experimentIdeaOf(ref, finding)
-        : null;
+    // The button and the line saying why there is none come from one call,
+    // so they can never disagree; neither while anything loads.
+    final ExperimentOffer? offer = experimentCardOffer(
+      ref,
+      finding,
+      withRecovery: after != null,
+    );
+    final ExperimentIdea? idea = offer?.idea;
     return DialCard(
       top: top,
       children: <Widget>[
@@ -2045,6 +2054,15 @@ class _FindingCard extends ConsumerWidget {
                 const SizedBox(height: DialSpace.s),
                 LineOffer(habitId: card.habitId, cut: line.cut!),
               ],
+              if (offer?.block case final ExperimentBlock block)
+                ExperimentWhyNotLine(
+                  ExperimentWhyNot.card(
+                    block,
+                    habit,
+                    finding.metricId,
+                    kind: experimentKindFor(finding),
+                  ),
+                ),
               if (idea != null)
                 ExperimentButton(
                   onPressed: () => Navigator.of(context).push(
