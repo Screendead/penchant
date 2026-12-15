@@ -70,7 +70,8 @@ colours mean habits only), and the families 0.03 apart.
 **The wheel** (`lib/mood/mood_sheet.dart`, `lib/mood/mood_wheel.dart`; the prototype is `proto-e.html`). Opened from a
 Mood wedge in the Log fan while the switch is on, or by `showMoodSheet(context, opening:)`: `MoodOpening()` for the
 person's own log, `MoodOpening.prompted(moodID:, prompt: MoodPrompt(kind:, at:, odds:), via:)` for a prompt (the log
-lands at the prompt's id), `MoodOpening.forEntry(activityID:, viceID:)` from a habit entry (linked, about its habit).
+lands at the prompt's id), `MoodOpening.forEntry(activityID:, viceID:, at:)` from a habit entry (linked, about its habit, and written at the
+entry's time `at` rather than when the finger lifts).
 It returns `(id, log)`; `log` is null when nothing was left saved, so a prompt's caller writes the miss at `id`.
 - Seven wedges, one a family in vocabulary order clockwise from 12 o'clock (the first straddles the top), never
   re-laid-out. Geometry is pure in `lib/data/mood_wheel_layout.dart` (`MoodWheelShape`), the prototype's proportions on
@@ -117,7 +118,7 @@ then: Today watches `dayMoodsProvider` only through `moodsShownOn`).
   day; a tap brings that day's list into view), a pleasantness-by-energy map (each feeling at its word's hand-set
   place, else its family's, jittered by its id; the last 7 days full colour, older ones faded; unknown ids and "can't
   say" have no place), plain counts before habits (`moodsBeforeHabits`, `lib/mood/mood_counts.dart`: for each habit,
-  the logs about now named in the two hours up to one of its entries or with it, each log once per habit, read from the
+  the logs about now named in the two hours up to one of its entries or linked to one, each log once per habit, read from the
   same 30 days of entries through `viceActivityRangeProvider`; no claim that one led to the other, and nothing leaves
   the device), then each day's logs. A row opens `MoodLogSheet`: each feeling's word (the family's middle-ring words,
   More for the rest) and strength, what it was about (the fixed tags and the habits, an archived habit's tag kept),
@@ -129,8 +130,10 @@ then: Today watches `dayMoodsProvider` only through `moodsShownOn`).
   the tree keeps the node, since stored entries, Trends' trigger bars, Insights, the note reader and the export read
   it. An old entry's Feeling tags show under "How you felt" as the words they map to (`moodOfFeelingTag`), with no
   remove, and are written back as stored whatever else changes. "How did you feel?" opens the wheel as
-  `MoodOpening.forEntry` (linked by `activity`, about the habit), which writes as the finger lifts, at that moment;
-  the field shows the linked log (`entryMoodProvider`: around the entry's own time and around today), a feeling taken
+  `MoodOpening.forEntry` (linked by `activity`, about the habit), which writes as the finger lifts, stamped with the
+  entry's time as the sheet shows it, so its petal sits by the entry's bead; the field shows the linked log
+  (`entryMoodProvider`: the day before the entry to the day after; an entry later moved further loses sight of its
+  log and offers the wheel again), a feeling taken
   off updates or deletes it, and Change feelings opens `MoodLogSheet` on it, since the wheel starts empty. A new
   entry's sheet takes the logs the wheel wrote back out if the entry is never recorded, and Undo log takes them too;
   deleting an entry later leaves its feelings, which stay true. The sheet opens the wheel through
