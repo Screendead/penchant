@@ -33,7 +33,8 @@ round 16 `mood-floor` A, after Norman 2003) and words it without numbers (`Metri
 pleasant", Health's labels for levels). Each change to `readTypes` raises `healthReadTypesVersion`. The device keeps the version it last showed the sheet for (`healthAskedVersion`), and `healthAskAgainProvider` (Insights' "Allow new Health data" card, and the sheet `askHealthAgainOnce` shows once a run from Train and the intake) asks only while that is below the current one: HealthKit's `getRequestStatusForAuthorization` can only veto (`unnecessary`), never ask again for a set already asked for, since it says `shouldRequest` for as long as any type stays undetermined and HealthKit never says what was allowed to be read.
 
 **Calendar and Reminders** (iOS, plus the Mac's tag picker below; EventKit, full access asked from a card on Insights, read-only, nothing kept on
-the device or sent anywhere: each open reads again). `ios/Runner/CalendarChannel.swift` gives each timed event's start,
+the device or sent anywhere but in a Full debug bundle its owner sends, as each event's times and number of people
+(`diagnostics.md`): each open reads again). `ios/Runner/CalendarChannel.swift` gives each timed event's start,
 end and number of people listed, never who (`lib/insights/calendar_source.dart`, a year per read), which
 `lib/insights/after_event.dart` compares with the hour after, and `lib/insights/calendar_days.dart` makes into daily
 features (time in meetings, events, back-to-back runs, events of `calendarCrowdedAttendees` or more people, events over

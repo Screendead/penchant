@@ -344,6 +344,16 @@ class Account {
     };
   }
 
+  /// For a Full debug bundle: every owned document of [collection] from
+  /// the server, opened as the export opens them; one that will not open
+  /// keeps its envelope.
+  Future<List<StoredDocument>> readOpened(String collection) =>
+      _readOwned(collection, _signedInUser().uid);
+
+  /// For a Full debug bundle: the household opened, as the export has it.
+  Future<HouseholdExport?> openedHousehold() async =>
+      _households?.opened(_signedInUser().uid);
+
   /// For a debug bundle: per owned collection, how many documents the
   /// server counts and the cache holds, and the earliest and latest
   /// `createdAt` among those cached. A count that fails is null; coach

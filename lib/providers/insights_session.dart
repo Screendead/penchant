@@ -8,6 +8,7 @@ import 'package:tracker/insights/day_tags.dart';
 import 'package:tracker/insights/daylight.dart';
 import 'package:tracker/insights/health_sample_cache.dart';
 import 'package:tracker/insights/health_source.dart';
+import 'package:tracker/insights/insights_report.dart' show InsightsInput;
 import 'package:tracker/insights/places.dart';
 import 'package:tracker/providers/insights_provider.dart';
 import 'package:tracker/providers/user_provider.dart';
@@ -76,6 +77,19 @@ class InsightsSession {
     return null;
   }
 
+  /// For a Full debug bundle, the run the page shows: the newest computed
+  /// with hours-after samples, else the newest computed.
+  (EngineInputs, InsightsComputed)? get lastComputed {
+    (EngineInputs, InsightsComputed)? daily;
+    for (final (EngineInputs inputs, InsightsResult result)
+        in _results.reversed) {
+      if (result is! InsightsComputed) continue;
+      if (inputs.samples.isNotEmpty) return (inputs, result);
+      daily ??= (inputs, result);
+    }
+    return daily;
+  }
+
   void keepResult(EngineInputs inputs, InsightsResult result) {
     _results
       ..removeWhere(((EngineInputs, InsightsResult) e) => e.$1 == inputs)
@@ -128,6 +142,24 @@ class EngineInputs {
 
   /// Every answered check-in that opened.
   final List<CheckInAnswer> checkIns;
+
+  /// What the engine is given for these inputs.
+  InsightsInput toInput() => InsightsInput.from(
+    activities: activities,
+    health: health,
+    today: today,
+    samples: samples,
+    events: events,
+    reminders: reminders,
+    training: training,
+    stays: stays,
+    location: location,
+    dayTags: dayTags,
+    checkIns: checkIns,
+    archived: <String>{
+      if (archived.isNotEmpty) ...archived.split(engineArchivedSeparator),
+    },
+  );
 
   @override
   bool operator ==(Object other) =>

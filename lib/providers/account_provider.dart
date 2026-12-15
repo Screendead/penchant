@@ -5,6 +5,7 @@ import 'package:tracker/account/account.dart';
 import 'package:tracker/account/export.dart';
 import 'package:tracker/data/sealed.dart';
 import 'package:tracker/diagnostics/diag_log.dart';
+import 'package:tracker/diagnostics/diag_share.dart';
 import 'package:tracker/household/household_lifecycle.dart';
 import 'package:tracker/household/household_providers.dart';
 import 'package:tracker/providers/device_files_provider.dart';
@@ -30,6 +31,7 @@ final accountProvider = Provider<Account>((ref) {
       // Before the files go, so no write of the log outlives them.
       diag.forget();
       await ref.read(deviceFilesProvider).clearAll();
+      await ref.read(diagBundleFilesProvider).sweep();
       // Its plan went with the files; its notifications go too.
       try {
         await ref.read(nudgeSchedulerProvider).cancelExperiment();

@@ -12,6 +12,7 @@ import 'package:tracker/diagnostics/diag_event.dart';
 import 'package:tracker/diagnostics/diag_keeper.dart';
 import 'package:tracker/diagnostics/diag_log.dart';
 import 'package:tracker/diagnostics/diag_sections.dart';
+import 'package:tracker/diagnostics/diag_share.dart';
 import 'package:tracker/errors/report_error.dart';
 import 'package:tracker/providers/account_provider.dart';
 import 'package:tracker/train/ui/train_chips.dart';
@@ -35,6 +36,12 @@ class DiagnosticsPage extends ConsumerStatefulWidget {
   static const String fullSubtitle =
       'Everything in State only, and your journal, notes, food and training, '
       'opened';
+  static const String fullFoot =
+      'Full is everything you wrote, unencrypted: entries, notes, meals, '
+      'training, weigh-ins and Health values, and the calendar times and '
+      'places Insights compares. Send it only to your own Mac. It leaves '
+      'this device only through the share sheet, and the copy made for it is '
+      'removed once it is sent.';
   static const String bundleFoot =
       'State only holds nothing you wrote: no entries, notes, meals or '
       'values. The bundle leaves this device only through the share sheet, '
@@ -104,6 +111,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   @override
   void initState() {
     super.initState();
+    // A bundle left by a share the app did not see finish.
+    unawaited(ref.read(diagBundleFilesProvider).sweep());
     _changes = ref.read(diagLogProvider).changes.listen((_) {
       if (mounted) setState(() {});
     });
@@ -123,27 +132,29 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
       context,
       listen: false,
     );
+    final DiagBundleFiles files = ref.read(diagBundleFilesProvider);
+    final ExportShare share = ref.read(exportShareProvider);
     setState(() => _sending = true);
     try {
       await ref.read(diagLogProvider).flush();
       final DiagBundle bundle = await collectDiagBundle(container, _scope);
-      await ref
-          .read(exportShareProvider)
-          .share(
-            <ExportFile>[
-              ExportFile(
-                name: diagBundleFileName(
-                  build: bundle.build,
-                  at: bundle.createdAt,
-                  scope: bundle.scope,
-                ),
-                mimeType: 'application/json',
-                contents: bundle.encode(),
-              ),
-            ],
-            origin: origin,
-            subject: DiagnosticsPage.bundleSubject,
-          );
+      final String name = diagBundleFileName(
+        build: bundle.build,
+        at: bundle.createdAt,
+        scope: bundle.scope,
+      );
+      final String path = await files.stage(name, bundle.encode());
+      try {
+        await share.share(
+          <ExportFile>[
+            ExportFile(name: name, mimeType: 'application/json', path: path),
+          ],
+          origin: origin,
+          subject: DiagnosticsPage.bundleSubject,
+        );
+      } finally {
+        files.shared();
+      }
     } catch (e, stack) {
       reportError(e, stack, context: 'while sending a debug bundle');
       messenger.showSnackBar(
@@ -209,7 +220,11 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
             ),
           ],
         ),
-        const CardFoot(DiagnosticsPage.bundleFoot),
+        CardFoot(
+          _scope == DiagScope.full
+              ? DiagnosticsPage.fullFoot
+              : DiagnosticsPage.bundleFoot,
+        ),
         const CardSectionLabel(DiagnosticsPage.consoleSection),
         const DialCard(
           top: 0,

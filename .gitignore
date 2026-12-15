@@ -49,3 +49,7 @@ app.*.map.json
 # Licensed faces copied in by tools/private-fonts.sh; never committed.
 /assets/private_fonts/*
 !/assets/private_fonts/README.md
+
+# Debug bundles: a Full one is a journal unsealed. They live outside the repository (tools/debug-bundle/README.md).
+penchant-debug-*.json
+*.debug.json

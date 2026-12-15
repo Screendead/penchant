@@ -77,6 +77,8 @@ final Map<String, Widget> _pages = <String, Widget>{
   'claude': const ClaudeSettingsPage(),
   'about': const AboutPage(),
   'diagnostics': const DiagnosticsPage(),
+  // The same page with Full chosen, its warning showing.
+  'diagnostics-full': const DiagnosticsPage(),
 };
 
 // A morning's events for the Diagnostics page's log.
@@ -182,7 +184,7 @@ void main() {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final User user = FakeUser(ownerID, email: 'sam@example.com');
         final GlobalKey frame = GlobalKey();
-        if (page.key == 'diagnostics') _seedEvents();
+        if (page.key.startsWith('diagnostics')) _seedEvents();
 
         await withClock(Clock.fixed(_now), () async {
           await tester.pumpWidget(
@@ -241,6 +243,11 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          if (page.key == 'diagnostics-full') {
+            await tester.tap(find.text(DiagnosticsPage.full));
+            await tester.pumpAndSettle();
+            expect(find.text(DiagnosticsPage.fullSubtitle), findsOneWidget);
+          }
           // Down to the foot, so every row is laid out and checked.
           final Finder list = find.byType(Scrollable).first;
           final ScrollableState scroll = tester.state<ScrollableState>(list);
