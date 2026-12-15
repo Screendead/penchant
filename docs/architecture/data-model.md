@@ -220,6 +220,10 @@ changes the plan and up to 15 items in one transaction (`HouseholdRemote.changeA
 `ticks` (a second file envelope, at most 64 KiB) change alone in a plain update that leaves `rev` as it is, so a tick
 queues offline (`coach-kitchen.md`, "Ticks").
 
+**Mood** (round 32; `mood.md`). `moods` holds one mood log or one unanswered prompt a document, born sealed in the
+field envelope with plaintext `ownerID` and `createdAt` only (the device clock); an update changes `sealed` alone.
+Read by `ownerID` and a `createdAt` window newest first (index as `urges`).
+
 **Food spend** (round 29; `training.md`, Food spend). `foodSpend` holds one food shop a document, born sealed in the
 file envelope, at most 4 KiB, with plaintext `ownerID` and `createdAt` only; an update changes `sealed` alone. Inside:
 the shop's own time, the total (0.01 to 10,000, two places), an ISO 4217 currency code (a new shop takes the latest

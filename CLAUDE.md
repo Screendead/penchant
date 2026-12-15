@@ -207,6 +207,7 @@ exist; raise the cap only with Jack's say-so.
 | `platform.md` | Mac helpers (`PenchantMenuBar`, `PenchantSync`), Swift packages, `lib/firebase_init.dart`, API key, macOS auth fields |
 | `server.md` | `functions/index.js`, `monthlySummaries`, `dailyOrphanCleanup`, the callables' shared limits |
 | `design.md` | `lib/design/`, fonts, habit colours, `lib/report/`, `lib/app_lock/` |
+| `mood.md` | `lib/mood/`, `lib/data/mood.dart`, `moods`, the mood palette, Settings › Preview |
 | `training.md` | `lib/train/`, `lib/data/training.dart`, `lib/providers/train_provider.dart`, `ios/Runner/WorkoutChannel.swift`, `ios/Runner/LiveWorkoutChannel.swift`, `ios/PenchantWatch/Train*.swift`, `functions/coach_talk.js` |
 
 Flutter over Firebase Auth + Firestore (project `screendead-vice-tracker`) for iOS 15+ and macOS 12+ only; both
@@ -297,6 +298,9 @@ the player Start opens does not use it yet. The coach acts only through tool cal
 except through the coach's off-by-default switches (Jack, 2026-12-08): Health by the words agreed to (live heart rate
 only at words 4), habits as 28 days of daily totals and Insights findings, calendar as busy spans only. A log's
 heart-rate summary, feedback, breaches and timeline are stored on it, sealed.
+
+**Mood** (`mood.md`; round 32, in stages). Hidden unless Settings › Preview › Mood is on (`moodPreviewProvider`).
+`moods` is born sealed, plaintext `ownerID` and `createdAt` only; vocabulary ids are permanent once sealed.
 
 **Design** (`design.md`). `lib/design/tokens.json` is the source of truth, `tokens.dart` mirrors it
 (`test/design_tokens_test.dart`). Screens take colours from the theme, never literals (`test/theme_test.dart`); no

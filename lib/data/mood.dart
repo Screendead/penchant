@@ -174,9 +174,9 @@ class MoodFeeling {
 
   Map<String, Object?> toMap() => <String, Object?>{
     feelingFamilyField: family,
-    feelingStrengthField: strength,
-    feelingWordField: word,
-    feelingTouchField: touch?.toMap(),
+    feelingStrengthField: ?strength,
+    feelingWordField: ?word,
+    feelingTouchField: ?touch?.toMap(),
   };
 
   @override

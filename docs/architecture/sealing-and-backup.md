@@ -96,6 +96,10 @@ skipping what is there, so a cut-short run finishes on the next. A collection re
 `macos/Runner/MainFlutterWindow.swift` (`files.user-selected.read-write`). `integration_test/backup_test.dart` saves and
 restores on the emulators.
 
+**Mood.** `moods` (`mood.md`) is born sealed in the field envelope; backup carries it whole and restore reseals it
+like a check-in, renaming inside the envelope the entry it was made from and its `habit:` about tags
+(`_Renames.mood`); the export adds a moods CSV.
+
 **Train.** `trainingProfiles` and `trainingSessions` are born sealed (`bornSealedCollections`); their content is read
 only by `lib/data/training.dart`. Restore writes the profile under the destination uid, since the rules fix its id.
 `coachState/{uid}` (one file envelope, plaintext `rev`) and `coachMessages` (field envelopes) are born sealed too and
